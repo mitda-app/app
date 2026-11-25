@@ -8,8 +8,12 @@
       ],
       "@/assets/*": [
         "./assets/*"
+      ],
+      "@convex/*": [
+        "./convex/*"
       ]
-    }
+    },
+    "allowImportingTsExtensions": true
   },
   "include": [
     "**/*.ts",

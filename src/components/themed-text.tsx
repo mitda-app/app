@@ -1,57 +1,23 @@
-import { Platform, StyleSheet, Text, type TextProps } from 'react-native';
+import { Text, type TextProps } from 'react-native';
 
-import { Fonts, ThemeColor } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { colors, type, useBrand } from '@/constants/theme';
+
+type Tone = 'label' | 'secondaryLabel' | 'tertiaryLabel' | 'destructive' | 'accent' | 'onAccent' | 'onAccentContainer';
 
 export type ThemedTextProps = TextProps & {
-  type?: 'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
-  themeColor?: ThemeColor;
+  variant?: keyof typeof type;
+  tone?: Tone;
 };
 
-export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
-  const theme = useTheme();
-
-  return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
+export function ThemedText({ style, variant = 'body', tone = 'label', ...rest }: ThemedTextProps) {
+  const brand = useBrand();
+  const color = tone in brand ? brand[tone as keyof typeof brand] : colors[tone as keyof typeof colors];
+  return (
+    <Text
+      // Huge hero text would push content off-screen at accessibility sizes (FOUNDATIONS: display exception).
+      maxFontSizeMultiplier={variant === 'display' ? 1.6 : undefined}
+      style={[type[variant], { color }, style]}
+      {...rest}
+    />
+  );
 }
-
-const styles = StyleSheet.create({
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 500,
-  },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 700,
-  },
-  default: {
-    fontSize: 16,
-    lineHeight: 24,
-    fontWeight: 500,
-  },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
-  subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
-  },
-  link: {
-    lineHeight: 30,
-    fontSize: 14,
-  },
-  linkPrimary: {
-    lineHeight: 30,
-    fontSize: 14,
-    color: '#3c87f7',
-  },
-  code: {
-    fontFamily: Fonts.mono,
-    fontWeight: Platform.select({ android: 700 }) ?? 500,
-    fontSize: 12,
-  },
-});

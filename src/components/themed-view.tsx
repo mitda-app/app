@@ -1,16 +1,13 @@
 import { View, type ViewProps } from 'react-native';
 
-import { ThemeColor } from '@/constants/theme';
-import { useTheme } from '@/hooks/use-theme';
+import { colors } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 
 export type ThemedViewProps = ViewProps & {
-  lightColor?: string;
-  darkColor?: string;
-  type?: ThemeColor;
+  surface?: 'background' | 'groupedBackground' | 'surface' | 'surfaceRaised' | 'fill';
 };
 
-export function ThemedView({ style, lightColor, darkColor, type, ...otherProps }: ThemedViewProps) {
-  const theme = useTheme();
-
-  return <View style={[{ backgroundColor: theme[type ?? 'background'] }, style]} {...otherProps} />;
+export function ThemedView({ style, surface = 'background', ...rest }: ThemedViewProps) {
+  useColorScheme(); // re-render on scheme change so Android semantic colors stay current
+  return <View style={[{ backgroundColor: colors[surface] }, style]} {...rest} />;
 }

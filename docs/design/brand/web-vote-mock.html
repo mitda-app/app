@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="de"><head><meta charset="utf-8"><title>mitda – Runde 3</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:opsz,wght@9..40,400;9..40,600;9..40,700&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font-family:'DM Sans',system-ui,sans-serif}
+h2{font-size:16px;margin:6px 0 10px}
+.U{font-family:'Unbounded';font-weight:800}
+.sw{display:flex;gap:8px;margin-bottom:18px}.sw div{flex:1;height:78px;border-radius:12px;padding:8px;font-size:12px;display:flex;flex-direction:column;justify-content:flex-end;line-height:1.3}
+.hero{border-radius:18px;padding:26px;background:radial-gradient(120% 90% at 100% 100%,#A5467C 0%,#D98BB5 35%,#FAC7E1 70%);color:#14121F;position:relative;overflow:hidden;margin-bottom:22px;min-height:300px}
+.blob{position:absolute;border-radius:50%;filter:blur(1px)}
+.btn{display:inline-block;border-radius:99px;padding:11px 20px;font-weight:700;font-size:14px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:22px}
+.card{border-radius:16px;padding:12px}
+.in{border-radius:12px;padding:10px;position:relative}
+.img{height:74px;border-radius:10px;background:linear-gradient(135deg,#D98BB5,#A5467C 60%,#4a1838);position:relative;margin-bottom:10px}
+.sticker{position:absolute;top:8px;left:8px;transform:rotate(-3deg);font-size:11px;font-weight:700;padding:3px 7px;border-radius:6px}
+.burst{position:absolute;width:80px;height:80px;display:grid;place-items:center;text-align:center;font-size:9px;line-height:1.1;font-family:'Unbounded';font-weight:800;clip-path:polygon(50% 0,61% 12%,77% 6%,80% 22%,96% 26%,90% 41%,100% 54%,87% 64%,90% 81%,73% 82%,65% 97%,50% 88%,35% 97%,27% 82%,10% 81%,13% 64%,0 54%,10% 41%,4% 26%,20% 22%,23% 6%,39% 12%)}
+.t{font-family:'Unbounded';font-weight:800;font-size:15px;line-height:1.15;margin-bottom:4px;padding-right:72px}.m{font-size:12px;opacity:.7;margin-bottom:10px}
+.cta{border-radius:99px;padding:9px;text-align:center;font-weight:700;font-size:13px}
+.lbl{font-size:12px;color:var(--muted-foreground,#555);margin:-4px 0 14px}
+</style></head><body>
+<h2>The reference palette, with roles as in the reference</h2>
+<div class="sw">
+ <div style="background:#FAC7E1;color:#2A0A1E"><b>Flamingo #FAC7E1</b>Brand surface: hero, drop, share card, web</div>
+ <div style="background:#A5467C;color:#fff"><b>Plum Pink #A5467C</b>Depth + deals: gradients, deal burst</div>
+ <div style="background:#004AFD;color:#fff"><b>Electric Blue #004AFD</b>Action: buttons, links</div>
+ <div style="background:#2A0A1E;color:#FAC7E1"><b>Ink #2A0A1E</b>Text on pink, dark brand surfaces</div>
+</div>
+
+<div class="hero">
+ <div class="blob" style="width:220px;height:220px;right:-40px;top:-60px;background:radial-gradient(circle at 35% 35%,#ffd9ec,#A5467C 60%,#5a1d42)"></div>
+ <div class="blob" style="width:90px;height:90px;right:150px;bottom:30px;background:radial-gradient(circle at 35% 35%,#9fb6ff,#004AFD 65%,#00238a)"></div>
+ <div class="U" style="font-size:14px;letter-spacing:.5px;margin-bottom:34px">mitda</div>
+ <div class="U" style="font-size:34px;line-height:1.02;max-width:380px;position:relative">Freitag.<br>Wer ist mitda?</div>
+ <p style="font-size:15px;max-width:330px;margin:14px 0 18px;line-height:1.45;position:relative">Lena hat 3 Pläne vorgeschlagen. Stimm ab, ganz ohne Account.</p>
+ <span class="btn" style="background:#004AFD;color:#fff;position:relative">Abstimmen ›</span>
+</div>
+<div class="lbl">↑ Web voting page / Wochenend-Drop: here the brand can go big, like in the reference.</div>
+
+<div class="pair">
+ <div class="card" style="background:#F2F2F7"><div class="in" style="background:#fff;color:#14121F">
+  <div class="img"><span class="sticker" style="background:#FAC7E1;color:#2A0A1E">Geheimtipp</span></div>
+  <div class="burst" style="top:46px;right:4px;background:#A5467C;color:#fff">ab 4<br>Shots<br>aufs Haus</div>
+  <div class="t">Kneipenquiz im Weltecho</div><div class="m">Heute · 20:00 · letzte Bahn 0:41</div>
+  <div class="cta" style="background:#004AFD;color:#fff">Bist du mitda?</div></div></div>
+ <div class="card" style="background:#000"><div class="in" style="background:#1E0C18;color:#F7EAF1">
+  <div class="img"><span class="sticker" style="background:#2A0A1E;color:#FAC7E1">Geheimtipp</span></div>
+  <div class="burst" style="top:46px;right:4px;background:#A5467C;color:#fff">ab 4<br>Shots<br>aufs Haus</div>
+  <div class="t" style="color:#FAC7E1">Kneipenquiz im Weltecho</div><div class="m">Heute · 20:00 · letzte Bahn 0:41</div>
+  <div class="cta" style="background:#004AFD;color:#fff">Bist du mitda?</div></div></div>
+</div>
+<div class="lbl">↑ In the app (native system background, light/dark): pink only in content, blue = action, plum = deal.</div>
+</body></html>
