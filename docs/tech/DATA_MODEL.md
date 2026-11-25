@@ -12,9 +12,8 @@ Product context: [../PRODUCT.md](../PRODUCT.md). Self-hosted Convex. The schema 
 | `organizer` | id, name, contact, members (user ids + role) | Venues and organizers who submit content |
 | `deal` | see below | Group deals |
 | `redemption` | id, deal_id, tier_id, user_id, group_size_confirmed, code, redeemed_at, confirmed_by | Single-use code |
-| `plan` | id, creator_id (nullable for future guest plans), title, date, share_token, status (`open`/`locked`), winner_option_id | Created by the compose flow |
-| `plan_option` | id, plan_id, kind (`event`/`place`/`deal`/`text`), ref_id?, text? | 2–5 per plan |
-| `vote` | id, plan_option_id, voter_user_id? **or** guest_token, display_name, created_at | Guests vote by device token ([SHARING.md](SHARING.md#guest-voting)) |
+| `plan` | id, city_id, share_token, event_ids (2–5, inline), status (`open`/`locked`) | Created by the compose flow. Built: `convex/plans.ts`. Later: creator_id, title/date, winner, non-event options (place/deal/text) |
+| `vote` | id, plan_id, event_id, guest_token, display_name | One per guest token per plan, changeable. Guests vote by device token ([SHARING.md](SHARING.md#guest-voting)). Later: voter_user_id |
 | `weather_forecast` | city_id, hour, temp, precip_probability, condition, fetched_at | Filled by a job ([WEATHER.md](WEATHER.md)) |
 | `transit_cache` | from_stop_id, to_stop_id, service_date, last_departure, arrival, legs (json), fetched_at | See [TRANSIT.md](TRANSIT.md) |
 | `user_profile` | user_id, display_name, home_stop_id? (optional, coarse), filters (json), age_confirmed | **Never store a precise home address** |

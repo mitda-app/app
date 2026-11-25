@@ -66,4 +66,20 @@ export default defineSchema({
     // Venues define tiers freely (PRODUCT §3 P1); inline array instead of a deal_tier table.
     tiers: v.array(v.object({ minGroupSize: v.number(), perk: v.string() })),
   }).index('by_place_status', ['placeId', 'status']),
+
+  // Group vote (docs/tech/SHARING.md). Options inline: 2–5 events, no plan_option table needed yet.
+  plans: defineTable({
+    cityId: v.id('cities'),
+    shareToken: v.string(),
+    eventIds: v.array(v.id('events')),
+    status: v.union(v.literal('open'), v.literal('locked')),
+  }).index('by_token', ['shareToken']),
+
+  // One vote per guest per plan; the guest can change it. guestToken never leaves the server.
+  votes: defineTable({
+    planId: v.id('plans'),
+    eventId: v.id('events'),
+    guestToken: v.string(),
+    displayName: v.string(),
+  }).index('by_plan_guest', ['planId', 'guestToken']),
 });

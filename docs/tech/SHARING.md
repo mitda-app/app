@@ -19,6 +19,8 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 
 ## Option A — vote link
 
+> **Built (v1):** compose mode in the feed (header button → pick 2–5 events → share), `/v/<token>` vote page with name + one tap per option, votes visible to everyone with the link. **Not yet:** OpenGraph preview image, flamingo brand look + DM Sans, registration prompt, universal links, per-IP rate limit (a 50-voter cap per plan stands in), 90-day guest-data cleanup, guest token persistence on native (memory only).
+
 - URL: `https://<domain>/v/<share_token>`. The token is random, unguessable and non-sequential.
 - The link preview (OpenGraph image + title) is the **same share card as in B**, so it looks good in WhatsApp even before anyone clicks.
 - The web vote page must be **fast and work without an account or install**: static shell + one API call, with a target of under ~1 s on mobile.

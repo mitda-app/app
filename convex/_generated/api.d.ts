@@ -11,8 +11,10 @@
 import type * as events from "../events.js";
 import type * as feed from "../feed.js";
 import type * as lib_deals from "../lib/deals.js";
+import type * as lib_plan from "../lib/plan.js";
 import type * as lib_time from "../lib/time.js";
 import type * as places from "../places.js";
+import type * as plans from "../plans.js";
 import type * as seed from "../seed.js";
 
 import type {
@@ -25,8 +27,10 @@ declare const fullApi: ApiFromModules<{
   events: typeof events;
   feed: typeof feed;
   "lib/deals": typeof lib_deals;
+  "lib/plan": typeof lib_plan;
   "lib/time": typeof lib_time;
   places: typeof places;
+  plans: typeof plans;
   seed: typeof seed;
 }>;
 

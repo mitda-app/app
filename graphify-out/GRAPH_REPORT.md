@@ -1,17 +1,17 @@
 # Graph Report - chems  (2026-11-25)
 
 ## Corpus Check
-- 71 files · ~25,928 words
+- 86 files · ~77,752 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 3 file(s) not represented in the graph (top: .example 1, (none) 1, .css 1)
 
 ## Summary
-- 468 nodes · 916 edges · 35 communities (20 shown, 15 thin omitted)
-- Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 6 edges (avg confidence: 0.95)
+- 632 nodes · 1365 edges · 43 communities (27 shown, 16 thin omitted)
+- Extraction: 98% EXTRACTED · 2% INFERRED · 0% AMBIGUOUS · INFERRED: 32 edges (avg confidence: 0.87)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `e9addd54`
+- Built from commit: `67caaa1b`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -26,7 +26,7 @@
 - dependencies
 - package.json
 - tsconfig.json
-- Transit — "Wie komm ich heim?"
+- build6.py
 - Motion & Haptics
 - Welcome to your Expo app 👋
 - AGENTS.md
@@ -42,8 +42,10 @@
 - SKILL.md
 - expo-status-bar@~58.0.5
 - expo-symbols@~58.0.5
+- build4.py
+- build2.py
 - expo-constants@~58.0.16
-- share.ts
+- Foundations — Tokens & Brand Layer
 - expo-web-browser
 - expo-haptics
 - expo-splash-screen@~58.0.14
@@ -51,47 +53,52 @@
 - react-native-reanimated
 - react-native-web@~0.21.4
 - react-native-worklets@0.13.0
+- chip.android.tsx
+- build3.py
+- server.d.ts
+- Design System — Index & Rules
+- Logo — mitda
 
 ## God Nodes (most connected - your core abstractions)
-1. `react-native` - 20 edges
-2. `ThemedText()` - 20 edges
-3. `t` - 18 edges
-4. `convex` - 17 edges
-5. `EventDetail()` - 17 edges
-6. `PlaceDetail()` - 17 edges
-7. `Product Brief — mitda` - 16 edges
-8. `Touchable()` - 14 edges
-9. `colors` - 14 edges
-10. `expo` - 13 edges
+1. `ThemedText()` - 24 edges
+2. `react-native` - 21 edges
+3. `t` - 20 edges
+4. `convex` - 20 edges
+5. `hand()` - 18 edges
+6. `VotePage()` - 18 edges
+7. `Pen` - 17 edges
+8. `EventDetail()` - 17 edges
+9. `PlaceDetail()` - 17 edges
+10. `hand()` - 16 edges
 
 ## Surprising Connections (you probably didn't know these)
-- `Component map` --references--> `Button()`  [INFERRED]
-  docs/design/PLATFORMS.md → src/components/button.tsx
 - `Brand colors (hook-only: `useBrand()`)` --references--> `useBrand()`  [INFERRED]
   docs/design/FOUNDATIONS.md → src/constants/theme.ts
+- `Component map` --references--> `Button()`  [INFERRED]
+  docs/design/PLATFORMS.md → src/components/button.tsx
 - `Where tokens live` --references--> `useBrand()`  [INFERRED]
   docs/design/FOUNDATIONS.md → src/constants/theme.ts
 - `Semantic colors (static-safe)` --references--> `useColorScheme()`  [INFERRED]
   docs/design/FOUNDATIONS.md → src/hooks/use-color-scheme.web.ts
-- `Where tokens live` --references--> `shareLink()`  [INFERRED]
+- `Where tokens live` --references--> `openInMaps()`  [INFERRED]
   docs/design/FOUNDATIONS.md → src/utils/share.ts
 
 ## Import Cycles
 - None detected.
 
-## Communities (35 total, 15 thin omitted)
+## Communities (43 total, 16 thin omitted)
 
 ### Community 0 - "feed/index.tsx"
 Cohesion: 0.07
-Nodes (74): api, components, internal, expo-router, react, react-native, EventRoute(), ErrorBoundary() (+66 more)
+Nodes (87): api, components, internal, Where tokens live, expo-router, react, react-native, EventRoute() (+79 more)
 
 ### Community 1 - "convex"
-Cohesion: 0.07
-Nodes (37): get, list, DataModel, Doc, Id, TableNames, action, ActionCtx (+29 more)
+Cohesion: 0.08
+Nodes (38): get, list, DataModel, Doc, Id, TableNames, action, env (+30 more)
 
 ### Community 2 - "PRODUCT.md"
 Cohesion: 0.05
-Nodes (40): Design System — Index & Rules, Named anti-patterns (reject in review), Owner decisions (2026-11-25), Personality, Review checklist (before calling a screen done), The golden rules, Tools for agents, Architecture (proposal) (+32 more)
+Nodes (42): Architecture (proposal), Auth model, Background job rules, Compliance checklist (must exist before public launch), Components, Local development, Stack, Core entities (+34 more)
 
 ### Community 3 - "expo"
 Cohesion: 0.07
@@ -121,9 +128,9 @@ Nodes (12): expo-glass-effect@~58.0.5, expo-image@~58.0.18, react-native-safe-ar
 Cohesion: 0.20
 Nodes (9): expo/tsconfig.base, compilerOptions, allowImportingTsExtensions, paths, strict, extends, include, @/assets/* (+1 more)
 
-### Community 10 - "Transit — "Wie komm ich heim?""
-Cohesion: 0.22
-Nodes (9): Algorithm: "last connection home", Caching (essential: keeps load and cost low), Data sources, Failure behaviour, Later, Options, Privacy, Transit — "Wie komm ich heim?" (+1 more)
+### Community 10 - "build6.py"
+Cohesion: 0.08
+Nodes (33): add(), ang(), cap(), finger(), hand(), left_n(), lerp(), mark() (+25 more)
 
 ### Community 11 - "Motion & Haptics"
 Cohesion: 0.17
@@ -157,29 +164,57 @@ Nodes (3): Design, graphify, Product
 Cohesion: 0.29
 Nodes (7): Component map, Liquid Glass rules, Material 3 Expressive rules (Android), Navigation structure (proposal, confirm when building tabs), Platform targets, Platforms — iOS, Android, Web, Web rules
 
-### Community 29 - "share.ts"
+### Community 26 - "build4.py"
 Cohesion: 0.08
-Nodes (24): Brand colors (hook-only: `useBrand()`), Brand display font, Brand layer: where "playful" lives, Color, Elevation, Foundations — Tokens & Brand Layer, Icons, Imagery (+16 more)
+Nodes (35): bounds(), curve(), D(), ellipse(), from_d(), grow(), line(), roundoff() (+27 more)
+
+### Community 27 - "build2.py"
+Cohesion: 0.29
+Nodes (7): face(), lockup(), m_path(), save(), stickers(), svg(), wordmark_units()
+
+### Community 29 - "Foundations — Tokens & Brand Layer"
+Cohesion: 0.13
+Nodes (14): Brand colors (hook-only: `useBrand()`), Brand display font, Brand layer: where "playful" lives, Color, Elevation, Foundations — Tokens & Brand Layer, Icons, Imagery (+6 more)
+
+### Community 37 - "chip.android.tsx"
+Cohesion: 0.22
+Nodes (4): @expo/ui@~58.0.29, @expo/ui, ChipProps, SegmentedProps
+
+### Community 38 - "build3.py"
+Cohesion: 0.33
+Nodes (5): card(), save(), svg(), symbol(), word()
+
+### Community 39 - "server.d.ts"
+Cohesion: 0.25
+Nodes (6): ActionCtx, DatabaseReader, DatabaseWriter, Env, MutationCtx, QueryCtx
+
+### Community 40 - "Design System — Index & Rules"
+Cohesion: 0.29
+Nodes (7): Design System — Index & Rules, Named anti-patterns (reject in review), Owner decisions (2026-11-25), Personality, Review checklist (before calling a screen done), The golden rules, Tools for agents
+
+### Community 42 - "Logo — mitda"
+Cohesion: 0.33
+Nodes (5): Decided, Logo — mitda, Parked (backup), Rejected, Rules for the hand (owner feedback)
 
 ## Knowledge Gaps
 - **1 isolated node(s):** `expo/tsconfig.base`
-  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 223 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
-- **15 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
+  These have ≤1 connection - possible missing edges or undocumented components. (Counts symbols only; 264 node(s) total have ≤1 connection when file, concept and rationale nodes are included.)
+- **16 thin communities (<3 nodes) omitted from report** — run `graphify query` to explore isolated nodes.
 
 ## Suggested Questions
 _Questions this graph is uniquely positioned to answer:_
 
-- **Why does `Foundations — Tokens & Brand Layer` connect `share.ts` to `PRODUCT.md`?**
-  _High betweenness centrality (0.262) - this node is a cross-community bridge._
+- **Why does `Foundations — Tokens & Brand Layer` connect `Foundations — Tokens & Brand Layer` to `feed/index.tsx`, `design/README.md`?**
+  _High betweenness centrality (0.158) - this node is a cross-community bridge._
 - **What connects `expo/tsconfig.base` to the rest of the system?**
   _1 weakly-connected nodes found - possible documentation gaps or missing edges._
 - **Should `feed/index.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.07252747252747253 - nodes in this community are weakly interconnected._
-- **Why does `Where tokens live` connect `share.ts` to `feed/index.tsx`?**
-  _High betweenness centrality (0.247) - this node is a cross-community bridge._
+  _Cohesion score 0.06770625083300014 - nodes in this community are weakly interconnected._
+- **Why does `Where tokens live` connect `feed/index.tsx` to `Foundations — Tokens & Brand Layer`?**
+  _High betweenness centrality (0.150) - this node is a cross-community bridge._
 - **Should `convex` be split into smaller, more focused modules?**
-  _Cohesion score 0.06936026936026936 - nodes in this community are weakly interconnected._
-- **Why does `convex` connect `convex` to `feed/index.tsx`, `package.json`, `dependencies`?**
-  _High betweenness centrality (0.197) - this node is a cross-community bridge._
+  _Cohesion score 0.08020050125313283 - nodes in this community are weakly interconnected._
+- **Why does `convex` connect `convex` to `feed/index.tsx`, `package.json`, `dependencies`, `server.d.ts`?**
+  _High betweenness centrality (0.132) - this node is a cross-community bridge._
 - **Should `PRODUCT.md` be split into smaller, more focused modules?**
-  _Cohesion score 0.05241090146750524 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.053061224489795916 - nodes in this community are weakly interconnected._

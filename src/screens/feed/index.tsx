@@ -1,15 +1,22 @@
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
+import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
+import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, space } from '@/constants/theme';
+import { colors, MaxContentWidth, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
+import { haptic } from '@/utils/haptics';
+import { shareLink } from '@/utils/share';
 
 import { EventCard, EventCardSkeleton } from './event-card';
 
@@ -32,8 +39,51 @@ export function Feed() {
   const items = useQuery(api.feed.list, { citySlug: 'chemnitz', range, now, category, ...flags });
   const filtered = Object.values(flags).some(Boolean) || category !== undefined;
 
+  // Compose mode (PRODUCT §3 P2): pick 2–5 events, share a vote link.
+  const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const createPlan = useMutation(api.plans.create);
+  const [picked, setPicked] = useState<Id<'events'>[] | null>(null);
+  const [composeError, setComposeError] = useState<string>();
+  const [sharing, setSharing] = useState(false);
+  const toggleCompose = () => {
+    setPicked(picked ? null : []);
+    setComposeError(undefined);
+  };
+  const togglePick = (id: Id<'events'>) => {
+    if (!picked) return;
+    if (picked.includes(id)) return setPicked(picked.filter((p) => p !== id));
+    if (picked.length >= 5) {
+      haptic.error();
+      return setComposeError(t('compose.max'));
+    }
+    haptic.select();
+    setComposeError(undefined);
+    setPicked([...picked, id]);
+  };
+  const share = async () => {
+    if (!picked || picked.length < 2 || sharing) return;
+    setSharing(true);
+    try {
+      const token = await createPlan({ eventIds: picked });
+      setPicked(null);
+      await shareLink(`/v/${token}`, t('vote.shareTitle'));
+      router.push({ pathname: '/v/[token]', params: { token } });
+    } catch {
+      haptic.error();
+      setComposeError(t('compose.error'));
+    } finally {
+      setSharing(false);
+    }
+  };
+  const composeLabel = picked ? t('compose.cancel') : t('compose.start');
+
   const header = (
     <View style={{ gap: space.md, paddingBottom: space.xs }}>
+      {/* Native header button on iOS/Android; web has no native toolbar, so the toggle sits in the content. */}
+      {process.env.EXPO_OS === 'web' ? (
+        <Button variant="tonal" icon="vote" label={composeLabel} onPress={toggleCompose} style={{ alignSelf: 'flex-start' }} />
+      ) : null}
       <Segmented
         options={RANGES}
         value={range}
@@ -63,7 +113,9 @@ export function Feed() {
       <FlatList
         data={items ?? []}
         keyExtractor={(item) => item._id}
-        renderItem={({ item }) => <EventCard item={item} />}
+        renderItem={({ item }) => (
+          <EventCard item={item} selection={picked ? { selected: picked.includes(item._id), onToggle: () => togglePick(item._id) } : undefined} />
+        )}
         ListHeaderComponent={header}
         ListEmptyComponent={
           items === undefined ? (
@@ -96,12 +148,49 @@ export function Feed() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           padding: space.lg,
+          // Room for the compose bar so the last card can scroll above it.
+          paddingBottom: picked ? space.xxxl * 3 : space.lg,
           gap: space.md,
           maxWidth: MaxContentWidth,
           width: '100%',
           alignSelf: 'center',
         }}
       />
+      {process.env.EXPO_OS !== 'web' ? (
+        <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button onPress={toggleCompose} selected={!!picked}>
+            <Stack.Toolbar.Label>{composeLabel}</Stack.Toolbar.Label>
+          </Stack.Toolbar.Button>
+        </Stack.Toolbar>
+      ) : null}
+      {picked ? (
+        <View
+          style={{
+            position: 'absolute',
+            left: 0,
+            right: 0,
+            bottom: 0,
+            gap: space.sm,
+            padding: space.lg,
+            paddingBottom: insets.bottom + space.lg,
+            backgroundColor: colors.background,
+            borderTopWidth: 1,
+            borderTopColor: colors.separator,
+          }}>
+          <View style={{ gap: space.sm, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
+            <ThemedText
+              variant="subhead"
+              tone={composeError ? 'destructive' : 'secondaryLabel'}
+              accessibilityLiveRegion="polite"
+              style={{ textAlign: 'center' }}>
+              {composeError ?? t('compose.hint')}
+            </ThemedText>
+            {picked.length >= 2 ? (
+              <Button icon="share" label={t('compose.share', { count: picked.length })} onPress={share} />
+            ) : null}
+          </View>
+        </View>
+      ) : null}
     </ThemedView>
   );
 }

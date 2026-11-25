@@ -104,6 +104,9 @@ export const icons = {
   cancelled: icon('calendar.badge.exclamationmark', 'event_busy'),
   empty: icon('moon.zzz', 'search_off'),
   offline: icon('wifi.slash', 'wifi_off'),
+  vote: icon('checklist', 'how_to_vote'),
+  checked: icon('checkmark.circle.fill', 'check_circle'),
+  unchecked: icon('circle', 'radio_button_unchecked'),
 } as const;
 
 export const iconSize = { inline: 16, body: 20, button: 24, hero: 28 } as const;
