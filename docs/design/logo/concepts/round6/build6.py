@@ -13,7 +13,6 @@ I_STEM, I_AXIS, I_GAP_Y = "M52 584 167 560 281 584V0H52Z", 166.5, 622   # the i 
 DOT_AREA = 45400                                                     # ink of the font's own i-dot (font units²)
 DENT = 24 / 229            # depth of the V dent in the top of the i, per stem width
 BUMP = (70 / 163, 37 / 163)   # the pointed bump on the stem of the d: where its tip sits, how far it sticks out
-SLASH = 280 / 804          # run per rise of Unbounded's own "/"
 
 def rot(v, deg):
     c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg)); return (v[0] * c - v[1] * s, v[0] * s + v[1] * c)
@@ -39,20 +38,7 @@ def stem(pen, base, u, r, w, sweep, tip, down=0.0):
     cut(pen, add(o, mul(out, r)), add(o, mul(out, r + w)), rot(out, 90), tip)
     pen.arc(o, r + w, a + sweep, a - down)
 
-def notched(pen, w, r0, lengths, drop, inset, depth):
-    """Fingers as ONE bent stem: flat tips in steps, with a V dent (the top of the i) between neighbours."""
-    o = (-r0, 0.0); n = len(lengths); pt = lambda r, a: add(o, mul(unit(a), r))
-    sw = [math.degrees(ln / (r0 + (i + .5) * w)) for i, ln in enumerate(lengths)]
-    pen.arc(o, r0, 0, sw[0])
-    for i in range(n):
-        r1 = r0 + (i + 1) * w
-        if i == n - 1: pen.L(pt(r1, sw[i])); break
-        pen.L(pt(r1 - inset, sw[i]))
-        pen.L(pt(r1, min(sw[i], sw[i + 1]) - math.degrees(depth / r1)))
-        pen.L(pt(r1 + inset, sw[i + 1]))
-    pen.arc(o, r0 + n * w, sw[-1], -drop)
-
-def hand(w, gap, r0, splay, lengths, tip, drop, thumb, heel, pull, tilt=0, vee=None):
+def hand(w, gap, r0, splay, lengths, tip, drop, thumb, heel, pull, tilt=0):
     """Palm = a fat bowl; fingers = bent stems that leave it at sharp notches; the thumb is a lobe of the bowl.
     lengths: finger lengths, pinky first. drop: how far (deg) the thumb crotch sits below the index base.
     thumb: (heading deg, reach, width, bend deg). heel: lowest point of the palm. pull: handles of the bowl,
@@ -60,8 +46,7 @@ def hand(w, gap, r0, splay, lengths, tip, drop, thumb, heel, pull, tilt=0, vee=N
     pen = Pen(); u = (1.0, 0.0); p0 = (0.0, 0.0); r = r0
     pen.M(heel)
     pen.C((heel[0] * (1 - pull[0]), heel[1]), (0, heel[1] * pull[1]), p0)       # bowl, up to the pinky
-    if vee: notched(pen, w, r0, lengths, drop, *vee)
-    for i, ln in enumerate([] if vee else lengths):
+    for i, ln in enumerate(lengths):
         stem(pen, pen.cur, u, r, w, math.degrees(ln / (r + w / 2)), tip, drop if i == len(lengths) - 1 else 0)
         if i < len(lengths) - 1: pen.L(add(pen.cur, mul(u, gap)))               # flat bottom of the slit
         u = rot(u, -splay); r += w + gap                # next finger: same curvature on the facing edges
@@ -85,12 +70,12 @@ def swish(c, r, t, gap, spans, tilt=0):
 # ------------------------------------------------------------------ the three variants
 def variant(key):
     palm = dict(heel=(185, -245), pull=(.62, .62, .44, .78), tilt=8)
-    if key == "a":      # Schnitt: four fingers, cut flat like Unbounded's stems
-        h = hand(w=60, gap=14, r0=140, splay=3, lengths=[92, 124, 134, 112], tip="flat", drop=17, thumb=(42, 108, 64, 12), **palm)
-    elif key == "b":    # Drei: three fat fingers with i-dot tips
-        h = hand(w=82, gap=17, r0=150, splay=4, lengths=[80, 112, 94], tip=(.44, .58), drop=17, thumb=(42, 92, 80, 12), **palm)
+    if key == "a":      # Kerbe: four fingers, each tip the top of the i (flat, with its shallow V dent)
+        h = hand(w=58, gap=17, r0=140, splay=3, lengths=[92, 124, 134, 112], tip="dent", drop=17, thumb=(42, 108, 64, 12), **palm)
+    elif key == "b":    # Punkt: three fat fingers, each tip half an i-dot
+        h = hand(w=80, gap=20, r0=150, splay=4, lengths=[80, 112, 94], tip=(.44, .58), drop=17, thumb=(42, 92, 80, 12), **palm)
     else:               # Spitze: four fingers, each tip the pointed bump of the d
-        h = hand(w=60, gap=14, r0=140, splay=3, lengths=[84, 116, 126, 104], tip="bump", drop=17, thumb=(42, 104, 64, 12), **palm)
+        h = hand(w=58, gap=17, r0=140, splay=3, lengths=[84, 116, 126, 104], tip="bump", drop=17, thumb=(42, 104, 64, 12), **palm)
     r = 200                                             # motion lines: as far from the hand as from each other
     while clearance(swish((150, -90), r, 34, 24, [(-41, -17), (-36, -20)], tilt=8), h) < 24: r += 1
     return h, swish((150, -90), r, 34, 24, [(-41, -17), (-36, -20)], tilt=8)
@@ -171,6 +156,28 @@ def wordmark(key, weight=2.4, ink=INK, blue=BLUE):
     top = measure(*in_word(key, weight))["y1"]
     return f'<g transform="translate(0 {top:.1f}) scale(1 -1)">{out}</g>', 25, 0, x - 25 - 38, top + 17
 
+NAMES = {"a": ("A · Kerbe", "Every tip is the top of the i: flat, with its shallow V dent."),
+         "b": ("B · Punkt", "Three fat fingers, each tip half an i-dot. The softest one."),
+         "c": ("C · Spitze", "Every tip is the pointed bump from the stem of the d.")}
+
+def board():
+    """Overview for the pick: per variant the wordmark (light + dark), the app icon and true 64/32/16 px icons."""
+    out = f'<rect width="1880" height="1010" fill="{PAPER}"/>'
+    for i, key in enumerate("abc"):
+        x = 20 + i * 620
+        for y, h, bg, ink, blue in ((20, 250, FLAM, INK, BLUE), (290, 150, INK, FLAM, BLUE_DARK)):
+            body, x0, y0, w, hh = wordmark(key, ink=ink, blue=blue); s = (h * .54) / hh
+            out += (f'<rect x="{x}" y="{y}" width="600" height="{h}" rx="28" fill="{bg}"/>'
+                    f'<g transform="translate({x + 300 - (w / 2 + x0) * s:.1f} {y + (h - hh * s) / 2:.1f}) scale({s:.4f})">{body}</g>')
+        out += f'<g transform="translate({x} 460)">{icon(key, 400)}</g>'
+        for sz, sy in ((64, 460), (32, 544), (16, 596)):
+            out += (f'<g transform="translate({x + 440} {sy})">{icon(key, sz)}</g>'
+                    f'<text x="{x + 452 + sz}" y="{sy + sz / 2 + 5}" font-family="Segoe UI,sans-serif" font-size="14" fill="{INK}" opacity=".6">{sz} px</text>')
+        name, note = NAMES[key]
+        out += (f'<text x="{x}" y="910" font-family="Segoe UI,sans-serif" font-size="30" font-weight="700" fill="{INK}">{name}</text>'
+                f'<text x="{x}" y="944" font-family="Segoe UI,sans-serif" font-size="19" fill="{INK}" opacity=".75">{note}</text>')
+    save("r6-board.svg", svg(1880, 1010, out, "mitda logo round 6: three waving hands"))
+
 if __name__ == "__main__":
     for key in "abc":
         h, m = variant(key); print(key, "lines to hand %.1f" % clearance(m, h))
@@ -181,3 +188,4 @@ if __name__ == "__main__":
         hm = in_word(key, 2.4); b = measure(*hm)
         l = measure(hm[1]); print(key, "anchors", len(hm[0].cmds) - 2, "word box %.0f x %.0f" % (b["x1"] - b["x0"], b["y1"] - b["y0"]),
               "hand x %.0f..%.0f top %.0f | lines x %.0f..%.0f y %.0f..%.0f" % (measure(hm[0])["x0"], measure(hm[0])["x1"], b["y1"], l["x0"], l["x1"], l["y0"], l["y1"]))
+    board()

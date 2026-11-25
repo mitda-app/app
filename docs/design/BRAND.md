@@ -1,7 +1,7 @@
 # Brand — mitda
 
 > Part of the [design system](README.md). Who mitda is, how it sounds and how it looks. Token values live in [FOUNDATIONS.md](FOUNDATIONS.md#brand-colors-hook-only-usebrand). Code: `src/constants/theme.ts`.
-> Status: decided by the owner on 2026-11-25. The logo comes later (`docs/design/logo/`).
+> Status: decided by the owner on 2026-11-25. Logo: the waving hand as the i-dot, see [logo/README.md](logo/README.md) (accepted 2026-11-26, still open for edits).
 
 ## Name & line
 
@@ -64,6 +64,6 @@ Inspiration: a fintech landing page with the same three colours (flamingo surfac
 
 ## Open
 
-- Logo / app icon (wordmark in Unbounded is the placeholder).
+- Logo: accepted for now, may still be refined ([logo/README.md](logo/README.md)). The app's icon assets still show the old icon.
 - Trademark search for "mitda" (PRODUCT §10).
 - Colour-blindness check of plum burst vs. blue button.
