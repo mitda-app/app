@@ -1,8 +1,13 @@
+import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
-import { mutation, query } from './_generated/server';
+import { internal } from './_generated/api';
+import { internalMutation, mutation, query } from './_generated/server';
 import { activeDeal, dealValidAt } from './lib/deals';
 import { checkName, checkToken, MAX_VOTERS, newShareToken } from './lib/plan';
+import { hit } from './lib/rateLimit';
+
+const DAY = 24 * 60 * 60 * 1000;
 
 /** Compose: 2–5 published events → a plan with an unguessable share token. No account needed (yet). */
 export const create = mutation({
@@ -16,7 +21,8 @@ export const create = mutation({
     if (events.some((e) => e!.cityId !== cityId)) throw new ConvexError('mixed cities');
 
     const shareToken = newShareToken();
-    await ctx.db.insert('plans', { cityId, shareToken, eventIds: ids, status: 'open' });
+    const creatorId = (await getAuthUserId(ctx)) ?? undefined;
+    await ctx.db.insert('plans', { cityId, shareToken, eventIds: ids, status: 'open', creatorId });
     return shareToken;
   },
 });
@@ -67,10 +73,21 @@ export const get = query({
   },
 });
 
-/** Guest vote: one per device token per plan, changing it replaces the old one. */
-export const vote = mutation({
-  args: { token: v.string(), guestToken: v.string(), displayName: v.string(), eventId: v.id('events') },
+/**
+ * Guest vote: one per device token per plan, changing it replaces the old one.
+ * Internal: clients vote via POST /vote (convex/http.ts), which adds the IP hash for the rate limit.
+ */
+export const vote = internalMutation({
+  args: {
+    token: v.string(),
+    guestToken: v.string(),
+    displayName: v.string(),
+    eventId: v.string(),
+    ipHash: v.string(),
+    userId: v.optional(v.id('users')),
+  },
   handler: async (ctx, args) => {
+    await hit(ctx, `vote:${args.ipHash}:${args.token}`, 20, 10 * 60 * 1000);
     const guestToken = checkToken(args.guestToken);
     const displayName = checkName(args.displayName);
     const plan = await ctx.db
@@ -78,16 +95,44 @@ export const vote = mutation({
       .withIndex('by_token', (q) => q.eq('shareToken', args.token))
       .unique();
     if (!plan || plan.status !== 'open') throw new ConvexError('plan closed');
-    if (!plan.eventIds.includes(args.eventId)) throw new ConvexError('unknown option');
+    const eventId = plan.eventIds.find((id) => id === args.eventId);
+    if (!eventId) throw new ConvexError('unknown option');
 
     const existing = await ctx.db
       .query('votes')
       .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id).eq('guestToken', guestToken))
       .unique();
-    if (existing) return ctx.db.patch(existing._id, { eventId: args.eventId, displayName });
+    if (existing) return ctx.db.patch(existing._id, { eventId, displayName, userId: existing.userId ?? args.userId });
 
     const count = (await ctx.db.query('votes').withIndex('by_plan_guest', (q) => q.eq('planId', plan._id)).take(MAX_VOTERS)).length;
     if (count >= MAX_VOTERS) throw new ConvexError('plan full');
-    await ctx.db.insert('votes', { planId: plan._id, eventId: args.eventId, guestToken, displayName });
+    await ctx.db.insert('votes', { planId: plan._id, eventId, guestToken, displayName, userId: args.userId });
+  },
+});
+
+/** Daily (convex/crons.ts): delete plans older than 90 days with their votes, and stale rate-limit rows. */
+export const cleanup = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const cutoff = Date.now() - 90 * DAY;
+    const plans = await ctx.db
+      .query('plans')
+      .withIndex('by_creation_time', (q) => q.lt('_creationTime', cutoff))
+      .take(50);
+    for (const plan of plans) {
+      const votes = await ctx.db
+        .query('votes')
+        .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
+        .collect();
+      await Promise.all(votes.map((vote) => ctx.db.delete(vote._id)));
+      await ctx.db.delete(plan._id);
+    }
+    const limits = await ctx.db
+      .query('rateLimits')
+      .withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - DAY))
+      .take(500);
+    await Promise.all(limits.filter((l) => l.windowStart < Date.now() - DAY).map((l) => ctx.db.delete(l._id)));
+    // More left than one batch: continue right away instead of waiting a day.
+    if (plans.length === 50) await ctx.scheduler.runAfter(0, internal.plans.cleanup, {});
   },
 });

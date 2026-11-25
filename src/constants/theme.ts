@@ -42,8 +42,35 @@ export function useBrand() {
   return brandPalette[useColorScheme() === 'dark' ? 'dark' : 'light'];
 }
 
+/** MapLibre paint needs plain hex, not platform colors. Matches the OpenFreeMap positron/dark base styles. */
+export const mapPalette = {
+  light: { label: '#1C1C1E', halo: '#FFFFFF', pinStroke: '#FFFFFF' },
+  dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF' },
+} as const;
+
 /** Bundled in the root layout via useFonts; the key doubles as the family name on every platform. */
 export const DISPLAY_FONT = 'Unbounded_800ExtraBold';
+/** Body font on brand surfaces outside native screens (web vote page, BRAND.md "Type"). Web only. */
+export const BRAND_BODY_FONT = 'DMSans_400Regular';
+export const BRAND_BODY_FONT_BOLD = 'DMSans_700Bold';
+
+/**
+ * Brand surface (BRAND.md "Reference look"): full-bleed flamingo with a plum corner, ink text, blue as the only action.
+ * Used on the web vote page and share cards only. Fixed colours, same in dark mode, like a poster.
+ */
+export const brandSurface = {
+  ink: '#2A0A1E',
+  flamingo: '#FAC7E1',
+  plum: '#A5467C',
+  blue: '#004AFD',
+  onBlue: '#FFFFFF',
+  /** Translucent white for cards on the flamingo surface. */
+  card: 'rgba(255, 255, 255, 0.55)',
+  cardSelected: '#FFFFFF',
+  gradient: 'radial-gradient(120% 90% at 100% 100%, #A5467C 0%, #D98BB5 35%, #FAC7E1 70%)',
+  sphere: 'radial-gradient(circle at 35% 35%, #ffd9ec, #A5467C 60%, #5a1d42)',
+  sphereBlue: 'radial-gradient(circle at 35% 35%, #9fb6ff, #004AFD 65%, #00238a)',
+} as const;
 
 /** Text roles: iOS = HIG text styles, Android/web = M3 roles. Sizes scale with the user's text size. */
 export const type = {
@@ -62,6 +89,16 @@ export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xx
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 9999 } as const;
 export const shadow = { floating: '0 4px 16px rgba(0, 0, 0, 0.12)' } as const;
 export const MaxContentWidth = 720;
+
+/** Native chrome only: no custom bar backgrounds, so iOS draws Liquid Glass + scroll-edge effects. Shared by every Stack. */
+export const stackScreenOptions = {
+  headerBackButtonDisplayMode: 'minimal',
+  headerTransparent: ios,
+  headerShadowVisible: false,
+  headerLargeTitleShadowVisible: false,
+  headerLargeStyle: { backgroundColor: 'transparent' },
+  contentStyle: { backgroundColor: colors.background },
+} as const;
 
 /** Minimum touch target: 44pt iOS, 48dp Android. */
 export const touchTarget = ios ? 44 : 48;
@@ -107,6 +144,20 @@ export const icons = {
   vote: icon('checklist', 'how_to_vote'),
   checked: icon('checkmark.circle.fill', 'check_circle'),
   unchecked: icon('circle', 'radio_button_unchecked'),
+  apple: icon('apple.logo', 'account_circle'),
+  google: icon('globe', 'account_circle'),
+  mail: icon('envelope', 'mail'),
+  account: icon('person.crop.circle', 'account_circle'),
+  image: icon('photo', 'image'),
+  signOut: icon('rectangle.portrait.and.arrow.right', 'logout'),
+  trash: icon('trash', 'delete'),
+  add: icon('plus', 'add'),
+  calendar: icon('calendar', 'event'),
+  repeat: icon('repeat', 'repeat'),
+  store: icon('storefront', 'storefront'),
+  admin: icon('shield', 'shield'),
+  inbox: icon('tray', 'inbox'),
+  bolt: icon('bolt', 'bolt'),
 } as const;
 
 export const iconSize = { inline: 16, body: 20, button: 24, hero: 28 } as const;

@@ -31,3 +31,16 @@
 body {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
+
+/* Brand surface (web vote page, BRAND.md): a fixed flamingo poster in light and dark mode, so semantic colours inside
+   it switch to ink-on-pink. Set with dataSet={{ brand: 'surface' }} on the container. */
+[data-brand='surface'] {
+  --label: #2a0a1e;
+  --secondary-label: rgba(42, 10, 30, 0.72);
+  --tertiary-label: rgba(42, 10, 30, 0.45);
+  --fill: rgba(255, 255, 255, 0.6);
+  --surface: rgba(255, 255, 255, 0.55);
+  --separator: rgba(42, 10, 30, 0.15);
+  --destructive: #b3261e;
+  color-scheme: light;
+}

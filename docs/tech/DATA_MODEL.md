@@ -9,11 +9,13 @@ Product context: [../PRODUCT.md](../PRODUCT.md). Self-hosted Convex. The schema 
 | `city` | id, name, slug, center (geo), timezone | Only Chemnitz at launch |
 | `place` | id, city_id, name, location (geo), address, category[], opening_hours, **setting** (`indoor`/`outdoor`/`mixed`), price_level (1–3), tags[] (e.g. `alcohol_free_friendly`, `student`, `free`), nearest_stop_ids[], verified_at, status | Permanent venues/spots |
 | `event` | id, city_id, place_id?, title, starts_at, ends_at, category[], **setting**, price_min/max, is_free, age_min, ticket_url, source, source_url, verified_at, status (`draft`/`published`/`cancelled`/`hidden`) | Date-bound |
-| `organizer` | id, name, contact, members (user ids + role) | Venues and organizers who submit content |
+| `organizers`, `memberships`, `invites`, `requests`, `event_series`, `audit_log` | see [MANAGE.md](MANAGE.md#data) | Venue dashboard: who owns and may edit what, join/claim requests, repeating events. Schema built |
 | `deal` | see below | Group deals |
 | `redemption` | id, deal_id, tier_id, user_id, group_size_confirmed, code, redeemed_at, confirmed_by | Single-use code |
-| `plan` | id, city_id, share_token, event_ids (2–5, inline), status (`open`/`locked`) | Created by the compose flow. Built: `convex/plans.ts`. Later: creator_id, title/date, winner, non-event options (place/deal/text) |
-| `vote` | id, plan_id, event_id, guest_token, display_name | One per guest token per plan, changeable. Guests vote by device token ([SHARING.md](SHARING.md#guest-voting)). Later: voter_user_id |
+| `plan` | id, city_id, share_token, event_ids (2–5, inline), status (`open`/`locked`), creator_id? | Created by the compose flow. Built: `convex/plans.ts`. Deleted after 90 days with its votes. Later: title/date, winner, non-event options (place/deal/text) |
+| `vote` | id, plan_id, event_id, guest_token, display_name, user_id? | One per guest token per plan, changeable. Guests vote by device token ([SHARING.md](SHARING.md#guest-voting)); `user_id` is set when the guest signs up |
+| `users` | id, name? | App users. Identities (email, Apple, Google) live in the Convex Auth components ([AUTH.md](AUTH.md)) |
+| `rate_limits` | key (purpose + salted IP hash + plan), window_start, count | Fixed-window counters for the vote endpoint; stale rows removed daily |
 | `weather_forecast` | city_id, hour, temp, precip_probability, condition, fetched_at | Filled by a job ([WEATHER.md](WEATHER.md)) |
 | `transit_cache` | from_stop_id, to_stop_id, service_date, last_departure, arrival, legs (json), fetched_at | See [TRANSIT.md](TRANSIT.md) |
 | `user_profile` | user_id, display_name, home_stop_id? (optional, coarse), filters (json), age_confirmed | **Never store a precise home address** |

@@ -42,7 +42,7 @@ Use `process.env.EXPO_OS` for platform branches (not `Platform.OS`). Use platfor
 | **Toast / feedback** | No toasts in HIG → inline state change + haptic; symbol effect | `Snackbar` (`@expo/ui/jetpack-compose`) | Inline | e.g. "Link kopiert". |
 | **Empty state** | `@expo/ui/swift-ui` `ContentUnavailableView` | Custom (illustration + text + action) | Custom | Witty copy + one next step. |
 | **Share** | Native share sheet (see SYSTEM_INTEGRATION) | Android sharesheet | Web Share API / copy | |
-| **Map** | Apple Maps (`expo-maps`) | Google Maps (`expo-maps`) | Link out | |
+| **Map** | Apple Maps (`expo-maps`) | MapLibre native + OpenFreeMap tiles (free, no key; Google Maps looked generic: fixed controls, logo, no pin labels) | MapLibre GL + OpenFreeMap tiles | `src/components/event-map(.android/.web).tsx`. Pins = places with events in range, labelled on iOS/Android. |
 
 `@expo/ui` usage: wrap every tree in `Host` (import from `@expo/ui`). `@expo/ui/swift-ui` is iOS-only, `@expo/ui/jetpack-compose` Android-only: isolate in platform files. See skill `expo:expo-ui`.
 
@@ -83,4 +83,4 @@ Web exists mainly for **shared links** (`/e/:id`, `/p/:id`, vote page) opened fr
 
 ## Navigation structure (proposal, confirm when building tabs)
 
-`NativeTabs` with: **Entdecken** (feed) · **Deals** · **Plan** (compose & share, Überrasch mich) · search tab. Each tab owns a native stack. Event/place details are pushed (zoom on iOS), compose/share and deal code are sheets.
+`NativeTabs` with: **Entdecken** (feed) · **Karte** (built, 2026-11-25) · later **Deals** · **Plan** (compose & share, Überrasch mich) · search tab. Event/place pages are pushed on the root stack, over the tabs. Each tab owns a native stack. Event/place details are pushed (zoom on iOS), compose/share and deal code are sheets.

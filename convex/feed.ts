@@ -68,7 +68,7 @@ export const list = query({
         priceMin: event.priceMin ?? null,
         ageMin: event.ageMin ?? null,
         isSample: event.source === 'sample',
-        place: place ? { _id: place._id, name: place.name } : null,
+        place: place ? { _id: place._id, name: place.name, lat: place.lat, lng: place.lng } : null,
         // Show the smallest tier as the teaser ("ab 4 Personen: …").
         deal: deal ? { title: deal.title, firstTier: [...deal.tiers].sort((a, b) => a.minGroupSize - b.minGroupSize)[0] ?? null } : null,
       }));

@@ -19,7 +19,7 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 
 ## Option A — vote link
 
-> **Built (v1):** compose mode in the feed (header button → pick 2–5 events → share), `/v/<token>` vote page with name + one tap per option, votes visible to everyone with the link. **Not yet:** OpenGraph preview image, flamingo brand look + DM Sans, registration prompt, universal links, per-IP rate limit (a 50-voter cap per plan stands in), 90-day guest-data cleanup, guest token persistence on native (memory only).
+> **Built (v2, 2026-11-25):** compose mode in the feed → share sheet with A (vote link, primary) and B (image & text, muted). `/v/<token>` vote page: pink brand look on web (native screen in the app), name + one tap per option, votes visible to everyone with the link, soft sign-up prompt after voting ([AUTH.md](AUTH.md)). Link preview via `generateMetadata` (server-rendered OG tags) with the share card from `GET <convex-site>/card?t=<token>` (Convex node action: satori + resvg, fonts embedded by `scripts/embed-card-fonts.mjs`). Votes go through `POST <convex-site>/vote` with a per-IP+plan limit (20 / 10 min, salted IP hash). Guest token persists in the keychain/keystore on native. Plans and votes are deleted after 90 days (daily cron). Universal links / App Links for `mitda.de` (`/v`, `/e`, `/p`, `/auth`): see "Deep links" below.
 
 - URL: `https://<domain>/v/<share_token>`. The token is random, unguessable and non-sequential.
 - The link preview (OpenGraph image + title) is the **same share card as in B**, so it looks good in WhatsApp even before anyone clicks.
@@ -54,3 +54,14 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 ## Measuring
 
 Track A vs. B usage and conversions (vote page opens → votes → registrations) with privacy-friendly analytics. Revisit the hierarchy with data.
+
+## Deep links (mitda.de)
+
+- App config (`app.json`): bundle id / package `de.mitda.app`, iOS `associatedDomains: applinks:mitda.de`, Android `intentFilters` with `autoVerify` for `/v/ /e/ /p/ /auth/`.
+- Verification files: `APPLE_TEAM_ID=… ANDROID_CERT_SHA256=… node scripts/well-known.mjs` writes `public/.well-known/apple-app-site-association` and `assetlinks.json` before `expo export`. Serve the Apple file as `application/json`.
+- They only work once `https://mitda.de` serves the web app over HTTPS and a build with these entitlements is installed. Until then links open in the browser, which is the intended fallback.
+- `EXPO_PUBLIC_WEB_URL=https://mitda.de` makes shared links use the domain.
+
+## Rate limit caveat
+
+The vote endpoint reads the client IP from `X-Forwarded-For` (first hop). The reverse proxy in front of Convex must overwrite that header, or clients can spoof it.

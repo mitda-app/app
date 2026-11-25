@@ -1,11 +1,13 @@
+import * as SecureStore from 'expo-secure-store';
+
 // Guest identity for voting without an account (docs/tech/SHARING.md#guest-voting).
-// shortcut: native keeps it in memory only (no storage dependency yet); persist it once the app has a storage module.
+// Web: localStorage (memory during server rendering). Native: the keychain / keystore via expo-secure-store.
 const memory: Record<string, string> = {};
-// Web server rendering has no localStorage: fall back to memory there too.
-const web = typeof localStorage !== 'undefined';
+const web = process.env.EXPO_OS === 'web';
+const hasLocalStorage = typeof localStorage !== 'undefined';
 const store = {
-  get: (k: string) => (web ? localStorage.getItem(k) : (memory[k] ?? null)),
-  set: (k: string, v: string) => (web ? localStorage.setItem(k, v) : (memory[k] = v)),
+  get: (k: string) => (web ? (hasLocalStorage ? localStorage.getItem(k) : (memory[k] ?? null)) : SecureStore.getItem(k)),
+  set: (k: string, v: string) => (web ? (hasLocalStorage ? localStorage.setItem(k, v) : (memory[k] = v)) : SecureStore.setItem(k, v)),
 };
 
 export function guestToken() {
@@ -20,3 +22,11 @@ export function guestToken() {
 
 export const savedName = () => store.get('mitda.name') ?? '';
 export const saveName = (name: string) => store.set('mitda.name', name);
+
+// Invite page a signed-out visitor was on, kept for an hour so sign-in can lead back to it (src/screens/invite).
+export const savePendingInvite = (path: string) => store.set('mitda.invite', `${Date.now() + 3600_000} ${path}`);
+export function takePendingInvite() {
+  const [until, path] = (store.get('mitda.invite') ?? '').split(' ');
+  if (path) store.set('mitda.invite', '');
+  return Number(until) > Date.now() ? path : undefined;
+}

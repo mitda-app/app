@@ -7,9 +7,11 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 |---|---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, components, hosting, background jobs, compliance | PRODUCT §9 |
 | [DATA_MODEL.md](DATA_MODEL.md) | Entities, deal tiers, place attributes, visibility rules | PRODUCT §3 P1, §4 |
+| [AUTH.md](AUTH.md) | Accounts: email link, Apple, Google; guest-vote claiming; deletion | PRODUCT §3 P2 |
 | [SHARING.md](SHARING.md) | Vote link (A), share card + text (B), guest voting, deep links | PRODUCT §3 P2 |
 | [TRANSIT.md](TRANSIT.md) | "Wie komm ich heim?": last connection home, automated | PRODUCT §3 P3 |
 | [WEATHER.md](WEATHER.md) | Weather-aware ranking, automated | PRODUCT §7 |
+| [MANAGE.md](MANAGE.md) | Venue & admin dashboard: roles, review, join/claim requests, team invites, repeating events | PRODUCT §3 P1/P5, §7 |
 | [SURPRISE_ME.md](SURPRISE_ME.md) | "Überrasch mich" evening builder + Kneipentour preset | PRODUCT §7 |
 
 ## Ground rules for all agents

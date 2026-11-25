@@ -1,0 +1,21 @@
+// Writes the universal-link / App Link verification files that https://mitda.de must serve.
+// Run before `expo export`: APPLE_TEAM_ID=… ANDROID_CERT_SHA256=… node scripts/well-known.mjs [outDir]
+// Both values are public identifiers, not secrets. Serve the Apple file as application/json (no extension).
+import { mkdirSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+const { APPLE_TEAM_ID, ANDROID_CERT_SHA256 } = process.env;
+const ID = 'de.mitda.app';
+const PATHS = ['/v/*', '/e/*', '/p/*', '/auth/*', '/invite/*'];
+const dir = join(process.argv[2] ?? 'public', '.well-known');
+mkdirSync(dir, { recursive: true });
+
+if (APPLE_TEAM_ID) {
+  const details = [{ appIDs: [`${APPLE_TEAM_ID}.${ID}`], components: PATHS.map((p) => ({ '/': p })) }];
+  writeFileSync(join(dir, 'apple-app-site-association'), JSON.stringify({ applinks: { details } }, null, 2));
+} else console.warn('APPLE_TEAM_ID not set: skipped apple-app-site-association');
+
+if (ANDROID_CERT_SHA256) {
+  const target = { namespace: 'android_app', package_name: ID, sha256_cert_fingerprints: ANDROID_CERT_SHA256.split(',') };
+  writeFileSync(join(dir, 'assetlinks.json'), JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target }], null, 2));
+} else console.warn('ANDROID_CERT_SHA256 not set: skipped assetlinks.json');

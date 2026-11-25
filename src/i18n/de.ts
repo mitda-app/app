@@ -1,3 +1,5 @@
+import { de as manage } from './manage';
+
 export const de = {
   feed: {
     title: 'Entdecken',
@@ -16,6 +18,14 @@ export const de = {
     deal: 'ab %{count} Pers.: %{perk}',
     age: 'ab %{age}',
     sample: 'Beispieldaten',
+  },
+  map: {
+    title: 'Karte',
+    events: { one: '1 Event', other: '%{count} Events' },
+    nudge: { one: '1 Ort mit Programm auf der Karte', other: '%{count} Orte mit Programm auf der Karte' },
+    nudgeEmpty: 'Alles auf der Karte ansehen',
+    empty: 'Fürs Wochenende ist noch nichts auf der Karte.',
+    emptyTonight: 'Heute ist nichts auf der Karte. Schau aufs Wochenende.',
   },
   filter: {
     free: 'Kostenlos',
@@ -92,6 +102,61 @@ export const de = {
     error: 'Stimme nicht gespeichert. Versuch’s nochmal.',
     notFound: 'Diese Abstimmung gibt’s nicht (mehr).',
     noVotes: 'Noch keine Stimmen',
+    rateLimited: 'Kurz durchatmen: zu viele Stimmen in kurzer Zeit. Gleich nochmal.',
+    ogTitle: 'Wer ist mitda? Stimm ab',
+    ogDescription: 'Deine Leute planen was. Stimm ab, ganz ohne App und ohne Account.',
+    promptTitle: 'Willst du wissen, was rauskommt?',
+    promptResult: 'Du bekommst Bescheid, sobald feststeht, wohin’s geht.',
+    promptReminder: 'Erinnerung kurz vorher, damit keiner hängen bleibt.',
+    promptDeals: 'Gruppen-Deals für eure Runde.',
+    promptCta: 'Kostenlos anmelden',
+  },
+  share: {
+    title: 'Teilen',
+    a: 'Abstimmungs-Link teilen',
+    aHint: 'Empfohlen. Freunde stimmen ohne App ab.',
+    b: 'Als Bild & Text teilen',
+    bHint: 'Für eine WhatsApp-Umfrage.',
+    textHeadline: 'Was machen wir? 🗳️',
+    textTip: '(Tipp: als WhatsApp-Umfrage einfügen)',
+    textLink: 'Oder direkt abstimmen:',
+    copied: 'Text ist kopiert. Füg ihn in WhatsApp als Umfrage ein.',
+    copiedWeb: 'Text ist kopiert, das Bild ist im neuen Tab. Speichern und in WhatsApp teilen.',
+    error: 'Teilen hat nicht geklappt. Versuch’s nochmal.',
+    openVote: 'Zur Abstimmung',
+  },
+  account: {
+    title: 'Konto',
+    intro: 'Melde dich an, dann bekommst du Ergebnisse und Erinnerungen zu euren Plänen.',
+    signedIn: 'Du bist angemeldet.',
+    signedInAs: 'Angemeldet als %{name}',
+    signOut: 'Abmelden',
+    delete: 'Konto löschen',
+    deleting: 'Wird gelöscht …',
+    deleteConfirm: 'Konto und deine Stimmen endgültig löschen? Das geht nicht rückgängig.',
+    deleteHint: 'Löscht dein Konto, deine Anmeldedaten und deine Stimmen sofort.',
+    cancel: 'Abbrechen',
+  },
+  auth: {
+    apple: 'Mit Apple anmelden',
+    google: 'Mit Google anmelden',
+    or: 'oder per E-Mail-Link',
+    email: 'E-Mail',
+    emailPlaceholder: 'du@beispiel.de',
+    sendLink: 'Login-Link schicken',
+    sending: 'Wird geschickt …',
+    sentTitle: 'Check dein Postfach',
+    sent: 'Wir haben einen Link an %{email} geschickt. Öffne ihn auf diesem Gerät, er gilt 10 Minuten.',
+    otherEmail: 'Andere Adresse nehmen',
+    errorEmail: 'Die E-Mail-Adresse sieht nicht ganz richtig aus.',
+    errorTooMany: 'Zu viele Versuche. Warte kurz und probier’s dann nochmal.',
+    errorGeneric: 'Anmelden hat nicht geklappt. Versuch’s nochmal.',
+    privacy: 'Wir speichern nur, was fürs Anmelden nötig ist. Kein Abo, keine Werbung.',
+    linkFailedTitle: 'Link geht nicht',
+    linkOtherDevice: 'Öffne den Link auf dem Gerät, auf dem du ihn angefordert hast.',
+    linkExpired: 'Der Link ist abgelaufen oder schon benutzt. Fordere einfach einen neuen an.',
+    tryAgain: 'Neuen Link anfordern',
+    backToApp: 'Zurück zur App …',
   },
   setting: {
     indoor: 'Drinnen',
@@ -103,6 +168,8 @@ export const de = {
     student: 'Studi-freundlich',
     free: 'Kostenloser Eintritt',
   },
+  // Venue dashboard: one file per area in ./manage (never add manage strings here).
+  manage,
 };
 
 export type Strings = typeof de;

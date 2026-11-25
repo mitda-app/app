@@ -1,0 +1,225 @@
+import { useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { api } from '@convex/_generated/api';
+import { Button } from '@/components/button';
+import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
+import { DetailState, Message } from '@/components/screen-state';
+import { Segmented } from '@/components/segmented';
+import { ThemedText } from '@/components/themed-text';
+import { space } from '@/constants/theme';
+import { i18n, t } from '@/i18n';
+import { formatLong, formatWeekdays } from '@/utils/format';
+import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
+
+import { Page, PageSkeleton } from '../page';
+import { confirm, detailArgs, detailsOf, Done, MoreDetails, outcomeOf, PickOne, PlaceChips, usePlaces, useRun, type Details, type Outcome, type Places } from './shared';
+
+type SeriesData = NonNullable<FunctionReturnType<typeof api.series.get>>;
+type Rule = Pick<SeriesData['series'], 'freq' | 'weekday' | 'nth' | 'startTime'>;
+
+const FREQS = (['weekly', 'biweekly', 'monthly'] as const).map((value) => ({ value, label: t(`manage.content.freq.${value}`) }));
+const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: formatWeekdays([value]) }));
+const nthKey = (nth: number) => (nth === -1 ? 'last' : nth);
+const NTHS = [1, 2, 3, 4, -1].map((value) => ({ value, label: t(`manage.content.nth.${nthKey(value)}`) }));
+const hours = new Intl.NumberFormat(i18n.locale);
+const HOURS = [1, 2, 3, 4, 5, 6];
+
+// 2024-01-01 was a Monday.
+const dayName = (weekday: number) => new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, 0, weekday));
+/** "Jeden Dienstag, 19:30". */
+const ruleText = (s: Rule) =>
+  `${t(`manage.content.rule.${s.freq}`, { day: dayName(s.weekday), nth: t(`manage.content.nthIn.${nthKey(s.nth ?? 1)}`) })}, ${s.startTime}`;
+
+export function ManageSeriesList({ org }: { org: string }) {
+  const router = useRouter();
+  const list = useQuery(api.series.list, { organizerId: org });
+  const go = (path: string) => () => router.push(`/manage/${org}/series/${path}` as Href);
+  return (
+    <Page title={t('manage.content.series')}>
+      {!list ? (
+        <PageSkeleton />
+      ) : (
+        <Section footer={list.length === 0 ? t('manage.content.noSeries') : undefined}>
+          {list.map((s) => (
+            <ListRow
+              key={s._id}
+              icon="repeat"
+              title={s.title}
+              subtitle={ruleText(s)}
+              badge={s.status === 'ended' ? { label: t('manage.content.ended'), tone: 'muted' } : reviewBadge(s.review, s.status)}
+              onPress={go(s._id)}
+            />
+          ))}
+          <ListRow icon="add" title={t('manage.content.newSeries')} onPress={go('new')} />
+        </Section>
+      )}
+    </Page>
+  );
+}
+
+/** Create (`id` unset; `title` / `placeId` carried over from the event form) and edit with the upcoming dates (`id`). */
+export function ManageSeries({ org, id, title, placeId }: { org: string; id?: string; title?: string; placeId?: string }) {
+  const router = useRouter();
+  const places = usePlaces(org);
+  const data = useQuery(api.series.get, id ? { organizerId: org, seriesId: id } : 'skip');
+  if (!places || (id && !data)) {
+    return (
+      <DetailState
+        loading={!places || data === undefined}
+        notFound={{ title: t('common.notFound'), back: t('manage.content.series'), onBack: () => router.replace(`/manage/${org}/series` as Href) }}
+      />
+    );
+  }
+  // An ended series can't be edited (the server refuses); its remaining dates are ordinary events.
+  if (data?.series.status === 'ended') {
+    return (
+      <Page title={data.series.title}>
+        <Message icon="repeat" title={t('manage.content.endedTitle')} body={ruleText(data.series)} />
+      </Page>
+    );
+  }
+  // Mounted once the data has loaded, so the fields can start from its values.
+  return <SeriesForm org={org} places={places} data={data ?? undefined} title={title} placeId={placeId} />;
+}
+
+function SeriesForm({ org, places, data, title, placeId }: { org: string; places: Places; data: SeriesData | undefined; title?: string; placeId?: string }) {
+  const router = useRouter();
+  const create = useMutation(api.series.create);
+  const update = useMutation(api.series.update);
+  const skip = useMutation(api.series.skip);
+  const unskip = useMutation(api.series.unskip);
+  const end = useMutation(api.series.end);
+  const { busy, error, run, fail } = useRun();
+  const [now] = useState(() => Date.now());
+  const series = data?.series;
+
+  const [d, setD] = useState<Details>(() => {
+    const base = detailsOf(series, places);
+    return series ? base : { ...base, title: title ?? '', placeId: places.some((p) => p._id === placeId) ? placeId : base.placeId };
+  });
+  const set = (patch: Partial<Details>) => setD((prev) => ({ ...prev, ...patch }));
+  const [freq, setFreq] = useState(series?.freq ?? 'weekly');
+  const [weekday, setWeekday] = useState(series?.weekday ?? isoWeekday(now));
+  const [nth, setNth] = useState(series?.nth ?? 1);
+  // The time of day travels through DateTimeField as ms on today's date.
+  const [startTime, setStartTime] = useState(series ? fromHHMM(series.startTime, now) : undefined);
+  const [durationMin, setDurationMin] = useState(series?.durationMin);
+  const [startsOn, setStartsOn] = useState(series ? fromYmd(series.startsOn) : startOfDay(now));
+  const [endsOn, setEndsOn] = useState(series?.endsOn ? fromYmd(series.endsOn) : undefined);
+  const [more, setMore] = useState(!!series);
+  const [done, setDone] = useState<Outcome>();
+
+  if (done) return <Done outcome={done} />;
+
+  const submit = () => {
+    if (startTime === undefined) return fail(t('manage.error.badTime'));
+    const args = {
+      organizerId: org,
+      ...detailArgs(d),
+      startTime: toHHMM(startTime),
+      durationMin,
+      freq,
+      weekday,
+      nth: freq === 'monthly' ? nth : undefined,
+      startsOn: toYmd(startsOn),
+      endsOn: endsOn === undefined ? undefined : toYmd(endsOn),
+    };
+    run(
+      () => (series ? update({ ...args, seriesId: series._id }) : create(args)),
+      (r) => (series && r.review !== 'pending' ? router.back() : setDone(outcomeOf(r))),
+    );
+  };
+  const durations = [...new Set([...HOURS.map((h) => h * 60), ...(durationMin === undefined ? [] : [durationMin])])].map((value) => ({
+    value,
+    label: t('manage.content.hours', { n: hours.format(value / 60) }),
+  }));
+
+  return (
+    <FormScreen
+      title={series ? series.title : t('manage.content.newSeries')}
+      submitLabel={t(series ? 'manage.shell.save' : 'manage.content.createSeries')}
+      onSubmit={submit}
+      busy={busy}
+      error={error}>
+      {series && data ? (
+        <Section
+          title={t('manage.content.dates')}
+          footer={t(data.events.length > 0 ? 'manage.content.datesHint' : series.review ? 'manage.content.datesAfterReview' : 'manage.content.noDates')}>
+          {/* shortcut: a date skipped before its event existed (beyond 8 weeks) isn't listed, add the rule's dates here when someone needs to undo that */}
+          {data.events.map((e) => {
+            const date = { organizerId: org, seriesId: series._id, date: e.occurrence };
+            return (
+              <ListRow
+                key={e._id}
+                title={formatLong(e.startsAt)}
+                badge={reviewBadge(undefined, e.status) ?? (e.detached ? { label: t('manage.content.detached'), tone: 'muted' } : undefined)}
+                onPress={() => router.push(`/manage/${org}/event/${e._id}` as Href)}
+                trailing={
+                  series.skipDates.includes(e.occurrence) ? (
+                    <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date))} />
+                  ) : e.status === 'published' ? (
+                    <Button variant="tonal" label={t('manage.content.skip')} onPress={() => run(() => skip(date))} />
+                  ) : undefined
+                }
+              />
+            );
+          })}
+        </Section>
+      ) : null}
+
+      <Section>
+        <Field label={t('manage.content.title')} value={d.title} onChangeText={(next) => set({ title: next })} placeholder={t('manage.content.eventPlaceholder')} maxLength={120} />
+      </Section>
+      {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(next) => set({ placeId: next })} /> : null}
+
+      <Section title={t('manage.content.repeat')}>
+        <View style={{ padding: space.lg }}>
+          <Segmented options={FREQS} value={freq} onChange={setFreq} />
+        </View>
+        {freq === 'monthly' ? <ChoiceChips single options={NTHS} value={[nth]} onChange={([next]) => setNth(next)} /> : null}
+        <ChoiceChips single options={WEEKDAYS} value={[weekday]} onChange={([next]) => setWeekday(next)} />
+        <DateTimeField label={t('manage.content.start')} mode="time" value={startTime} onChange={setStartTime} />
+        <DateTimeField label={t('manage.content.firstDate')} mode="date" value={startsOn} onChange={setStartsOn} />
+        <SwitchRow label={t('manage.content.hasEndDate')} value={endsOn !== undefined} onValueChange={(on) => setEndsOn(on ? startsOn : undefined)} />
+        {endsOn === undefined ? null : <DateTimeField label={t('manage.content.endDate')} mode="date" value={endsOn} onChange={setEndsOn} />}
+      </Section>
+
+      {more ? (
+        <>
+          <Section title={t('manage.content.duration')}>
+            <PickOne options={durations} value={durationMin} onChange={setDurationMin} />
+          </Section>
+          <MoreDetails d={d} set={set} />
+        </>
+      ) : (
+        <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />
+      )}
+
+      {series ? (
+        <Section>
+          <ListRow
+            icon="trash"
+            title={t('manage.content.endSeries')}
+            onPress={() =>
+              confirm(t('manage.content.endConfirm'), t('manage.content.endSeries'), () =>
+                run(
+                  () => end({ organizerId: org, seriesId: series._id }),
+                  () => router.back(),
+                ),
+              )
+            }
+          />
+        </Section>
+      ) : null}
+      {series ? (
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {t('manage.content.allFollowing')}
+        </ThemedText>
+      ) : null}
+    </FormScreen>
+  );
+}

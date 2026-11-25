@@ -30,6 +30,8 @@ export function publicDeal(deal: Doc<'deals'>) {
     validFromTime: deal.validFromTime ?? null,
     validToTime: deal.validToTime ?? null,
     requiresAge18: deal.requiresAge18,
-    tiers: [...deal.tiers].sort((a, b) => a.minGroupSize - b.minGroupSize),
+    tiers: [...deal.tiers]
+      .sort((a, b) => a.minGroupSize - b.minGroupSize)
+      .map((t) => ({ minGroupSize: t.minGroupSize, perk: t.perk, price: t.price ?? null, regularPrice: t.regularPrice ?? null })),
   };
 }

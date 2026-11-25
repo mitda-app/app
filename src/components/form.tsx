@@ -1,0 +1,368 @@
+/**
+ * Form kit for the venue dashboard (docs/tech/MANAGE.md). Contract: src/screens/manage/README.md.
+ * Every piece pads itself, so it sits directly inside a `Section` (one grouped surface, hairlines between rows).
+ */
+import { Host, Switch } from '@expo/ui';
+import { DateTimePicker } from '@expo/ui/community/datetime-picker';
+import { Stack } from 'expo-router';
+import { Children, useState, type ReactNode } from 'react';
+import { ScrollView, TextInput, View, type TextInputProps } from 'react-native';
+
+import { Badge } from '@/components/badge';
+import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
+import { Icon } from '@/components/icon';
+import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Touchable } from '@/components/touchable';
+import { colors, MaxContentWidth, radius, space, touchTarget, type, type icons } from '@/constants/theme';
+import { i18n, t } from '@/i18n';
+import { formatEuro, parseEuro } from '@/utils/money';
+
+const os = process.env.EXPO_OS;
+const pad = { paddingHorizontal: space.lg, paddingVertical: space.md } as const;
+
+export type BadgeSpec = { label: string; tone: 'default' | 'muted' };
+
+function Caption({ error, hint }: { error?: string; hint?: string }) {
+  if (!error && !hint) return null;
+  return (
+    <ThemedText variant="caption" tone={error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion={error ? 'polite' : 'none'}>
+      {error ?? hint}
+    </ThemedText>
+  );
+}
+
+/** Labelled text input. */
+export function Field({
+  label,
+  value,
+  onChangeText,
+  placeholder,
+  error,
+  hint,
+  multiline,
+  keyboardType,
+  autoCapitalize,
+  maxLength,
+}: {
+  label: string;
+  value: string;
+  onChangeText: (text: string) => void;
+  placeholder?: string;
+  error?: string;
+  hint?: string;
+  multiline?: boolean;
+  keyboardType?: TextInputProps['keyboardType'];
+  autoCapitalize?: TextInputProps['autoCapitalize'];
+  maxLength?: number;
+}) {
+  return (
+    <View style={[pad, { gap: space.xs }]}>
+      <ThemedText variant="subhead" tone="secondaryLabel">
+        {label}
+      </ThemedText>
+      <TextInput
+        value={value}
+        onChangeText={onChangeText}
+        placeholder={placeholder}
+        placeholderTextColor={colors.tertiaryLabel}
+        aria-label={label}
+        aria-invalid={!!error}
+        multiline={multiline}
+        keyboardType={keyboardType}
+        autoCapitalize={autoCapitalize}
+        maxLength={maxLength}
+        style={[
+          type.body,
+          {
+            minHeight: multiline ? touchTarget * 2 : touchTarget,
+            paddingHorizontal: space.md,
+            paddingVertical: space.sm,
+            textAlignVertical: multiline ? 'top' : 'center',
+            borderRadius: radius.md,
+            borderCurve: 'continuous',
+            backgroundColor: colors.fill,
+            color: colors.label,
+          },
+        ]}
+      />
+      <Caption error={error} hint={hint} />
+    </View>
+  );
+}
+
+/** Euro input ("12,50") ⇄ integer cents. Empty or not a price reports `undefined`. */
+export function MoneyField({ label, cents, onChange }: { label: string; cents: number | undefined; onChange: (cents: number | undefined) => void }) {
+  // shortcut: the text is seeded once, so a later change of `cents` from outside isn't shown; mount the form after its data has loaded.
+  const [text, setText] = useState(cents === undefined ? '' : formatEuro(cents));
+  return (
+    <Field
+      label={`${label} (€)`}
+      value={text}
+      onChangeText={(next) => {
+        setText(next);
+        onChange(parseEuro(next));
+      }}
+      placeholder="0,00"
+      keyboardType="decimal-pad"
+      maxLength={9}
+      error={text.trim() && parseEuro(text) === undefined ? t('manage.shell.badMoney') : undefined}
+    />
+  );
+}
+
+/** Native switch (SwiftUI Toggle / M3 Switch) with its label; the whole row toggles. */
+export function SwitchRow({ label, hint, value, onValueChange }: { label: string; hint?: string; value: boolean; onValueChange: (value: boolean) => void }) {
+  return (
+    <View style={[pad, { gap: space.xs }]}>
+      <Host matchContents={{ vertical: true }} style={{ width: '100%' }}>
+        <Switch label={label} value={value} onValueChange={onValueChange} />
+      </Host>
+      <Caption hint={hint} />
+    </View>
+  );
+}
+
+/** Grouped form section: one surface, hairline between its children. Wrap anything that isn't a kit piece in a padded View. */
+export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      {title ? (
+        <ThemedText variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>
+          {title}
+        </ThemedText>
+      ) : null}
+      <View style={{ borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface }}>
+        {Children.toArray(children).map((child, i) => (
+          <View key={i} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.separator }}>
+            {child}
+          </View>
+        ))}
+      </View>
+      {footer ? (
+        <ThemedText variant="caption" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
+          {footer}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/** List row; pressable with a chevron when `onPress` is set. `trailing` sits before the chevron (e.g. a switch). */
+export function ListRow({
+  title,
+  subtitle,
+  badge,
+  icon,
+  onPress,
+  trailing,
+}: {
+  title: string;
+  subtitle?: string;
+  badge?: BadgeSpec;
+  icon?: keyof typeof icons;
+  onPress?: () => void;
+  trailing?: ReactNode;
+}) {
+  const content = (
+    <>
+      {icon ? <Icon name={icon} color={colors.secondaryLabel} /> : null}
+      <View style={{ flex: 1, gap: space.xxs }}>
+        <ThemedText variant="headline">{title}</ThemedText>
+        {subtitle ? (
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {subtitle}
+          </ThemedText>
+        ) : null}
+        {badge ? (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Badge label={badge.label} muted={badge.tone === 'muted'} />
+          </View>
+        ) : null}
+      </View>
+      {trailing}
+      {onPress ? <Icon name="chevron" size="inline" color={colors.tertiaryLabel} /> : null}
+    </>
+  );
+  const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }] as const;
+  return onPress ? (
+    <Touchable row accessibilityRole="button" onPress={onPress} style={style}>
+      {content}
+    </Touchable>
+  ) : (
+    <View style={style}>{content}</View>
+  );
+}
+
+/** Multi-select chips; `single` keeps exactly the tapped one. */
+export function ChoiceChips<T extends string | number>({
+  options,
+  value,
+  onChange,
+  single,
+}: {
+  options: readonly { value: T; label: string }[];
+  value: T[];
+  onChange: (value: T[]) => void;
+  single?: boolean;
+}) {
+  return (
+    <View style={[pad, { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }]}>
+      {options.map((o) => {
+        const selected = value.includes(o.value);
+        return (
+          <Chip
+            key={o.value}
+            label={o.label}
+            selected={selected}
+            onPress={() => onChange(single ? [o.value] : selected ? value.filter((v) => v !== o.value) : [...value, o.value])}
+          />
+        );
+      })}
+    </View>
+  );
+}
+
+type Mode = 'date' | 'time' | 'datetime';
+const two = (n: number) => String(n).padStart(2, '0');
+/** Device-local "YYYY-MM-DDTHH:mm", the value format of <input type="datetime-local">. */
+const localIso = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+const dateOpts = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } as const;
+const timeOpts = { hour: '2-digit', minute: '2-digit' } as const;
+const showLocal = (ms: number, mode: Mode) =>
+  new Intl.DateTimeFormat(i18n.locale, { ...(mode !== 'time' && dateOpts), ...(mode !== 'date' && timeOpts) }).format(ms);
+
+/**
+ * Date and/or time as epoch ms. iOS: compact SwiftUI DatePicker; Android: M3 dialogs; web: the browser's input.
+ * No clear action: for an optional value, show the field behind a `SwitchRow`.
+ */
+export function DateTimeField({
+  label,
+  value,
+  onChange,
+  mode,
+  error,
+}: {
+  label: string;
+  value: number | undefined;
+  onChange: (value: number) => void;
+  mode: Mode;
+  error?: string;
+}) {
+  // shortcut: device-local time (venue timezone = device timezone), upgrade when a second city in another timezone exists.
+  const [step, setStep] = useState<'date' | 'time'>(); // Android: which dialog is open
+  // Unset: the pickers open at the next full hour (fixed per mount).
+  const [fallback] = useState(() => Math.ceil(Date.now() / 3_600_000) * 3_600_000);
+  const date = new Date(value ?? fallback);
+  const set = (d: Date) => onChange(mode === 'date' ? new Date(d).setHours(0, 0, 0, 0) : d.getTime());
+
+  let control: ReactNode;
+  if (os === 'web') {
+    const iso = localIso(date);
+    control = (
+      <input
+        type={mode === 'datetime' ? 'datetime-local' : mode}
+        aria-label={label}
+        aria-invalid={!!error}
+        value={value === undefined ? '' : mode === 'date' ? iso.slice(0, 10) : mode === 'time' ? iso.slice(11) : iso}
+        onChange={(e) => {
+          const v = e.target.value;
+          // Local wall-clock strings parse as device-local time. A cleared input is ignored (no clear action, see above).
+          const next = new Date(mode === 'date' ? `${v}T00:00` : mode === 'time' ? `${iso.slice(0, 10)}T${v}` : v);
+          if (v && !Number.isNaN(next.getTime())) set(next);
+        }}
+        style={{
+          minHeight: touchTarget,
+          padding: `0 ${space.md}px`,
+          border: 'none',
+          borderRadius: radius.md,
+          backgroundColor: colors.fill as string,
+          color: colors.label as string,
+          fontFamily: 'inherit',
+          fontSize: type.body.fontSize,
+        }}
+      />
+    );
+  } else if (os === 'ios' && value !== undefined) {
+    control = <DateTimePicker value={date} mode={mode} display="compact" onValueChange={(_, d) => set(d)} />;
+  } else {
+    control = (
+      <Button
+        variant="tonal"
+        label={value === undefined ? t('manage.shell.pick') : showLocal(value, mode)}
+        onPress={() => (os === 'ios' ? set(date) : setStep(mode === 'time' ? 'time' : 'date'))}
+      />
+    );
+  }
+
+  return (
+    <View style={[pad, { gap: space.xs }]}>
+      <View style={{ minHeight: touchTarget, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+        <ThemedText>{label}</ThemedText>
+        {control}
+      </View>
+      <Caption error={error} />
+      {os === 'android' && step ? (
+        <DateTimePicker
+          value={date}
+          mode={step}
+          is24Hour
+          onValueChange={(_, d) => {
+            set(d);
+            // Android has no combined picker: the date dialog is followed by the time dialog.
+            setStep(step === 'date' && mode === 'datetime' ? 'time' : undefined);
+          }}
+          onDismiss={() => setStep(undefined)}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+/** Form page: sets the Stack title, scrolls with the keyboard, shows the error above the one filled submit button. */
+export function FormScreen({
+  title,
+  children,
+  submitLabel,
+  onSubmit,
+  busy,
+  error,
+}: {
+  title: string;
+  children: ReactNode;
+  submitLabel: string;
+  onSubmit: () => void;
+  busy?: boolean;
+  error?: string;
+}) {
+  return (
+    <ThemedView style={{ flex: 1 }}>
+      <Stack.Screen options={{ title }} />
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        automaticallyAdjustKeyboardInsets
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
+        {children}
+        <View style={{ gap: space.sm }}>
+          {error ? (
+            <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
+              {error}
+            </ThemedText>
+          ) : null}
+          <View aria-busy={busy}>
+            <Button label={busy ? t('manage.shell.saving') : submitLabel} onPress={() => (busy ? undefined : onSubmit())} />
+          </View>
+        </View>
+      </ScrollView>
+    </ThemedView>
+  );
+}
+
+/** Badge for an item's review / publish state; live items (published, active) get none. */
+export function reviewBadge(review: 'pending' | 'rejected' | null | undefined, status: string): BadgeSpec | undefined {
+  if (review) return { label: t(`manage.shell.${review}`), tone: 'default' };
+  if (status === 'draft' || status === 'paused' || status === 'cancelled' || status === 'hidden') return { label: t(`manage.shell.${status}`), tone: 'muted' };
+  return undefined;
+}

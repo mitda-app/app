@@ -1,6 +1,6 @@
 import { useMutation, useQuery } from 'convex/react';
 import { Stack, useRouter } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { FlatList, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -16,9 +16,10 @@ import { colors, MaxContentWidth, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
 import { haptic } from '@/utils/haptics';
-import { shareLink } from '@/utils/share';
+import { pinsOf } from '@/utils/map-pins';
 
 import { EventCard, EventCardSkeleton } from './event-card';
+import { MapTile } from './map-tile';
 
 type Range = 'tonight' | 'weekend';
 type Flag = 'free' | 'deals' | 'indoor' | 'alcoholFree';
@@ -38,6 +39,7 @@ export function Feed() {
 
   const items = useQuery(api.feed.list, { citySlug: 'chemnitz', range, now, category, ...flags });
   const filtered = Object.values(flags).some(Boolean) || category !== undefined;
+  const pins = useMemo(() => pinsOf(items ?? []), [items]);
 
   // Compose mode (PRODUCT §3 P2): pick 2–5 events, share a vote link.
   const router = useRouter();
@@ -67,8 +69,7 @@ export function Feed() {
     try {
       const token = await createPlan({ eventIds: picked });
       setPicked(null);
-      await shareLink(`/v/${token}`, t('vote.shareTitle'));
-      router.push({ pathname: '/v/[token]', params: { token } });
+      router.push({ pathname: '/share/[token]', params: { token } });
     } catch {
       haptic.error();
       setComposeError(t('compose.error'));
@@ -82,7 +83,10 @@ export function Feed() {
     <View style={{ gap: space.md, paddingBottom: space.xs }}>
       {/* Native header button on iOS/Android; web has no native toolbar, so the toggle sits in the content. */}
       {process.env.EXPO_OS === 'web' ? (
-        <Button variant="tonal" icon="vote" label={composeLabel} onPress={toggleCompose} style={{ alignSelf: 'flex-start' }} />
+        <View style={{ flexDirection: 'row', gap: space.sm }}>
+          <Button variant="tonal" icon="vote" label={composeLabel} onPress={toggleCompose} />
+          <Button variant="plain" icon="account" label={t('account.title')} onPress={() => router.push('/account')} />
+        </View>
       ) : null}
       <Segmented
         options={RANGES}
@@ -105,6 +109,7 @@ export function Feed() {
           <Chip key={c} label={t(`category.${c}`)} selected={category === c} onPress={() => setCategory(category === c ? undefined : c)} />
         ))}
       </ScrollView>
+      {picked ? null : <MapTile pins={pins} />}
     </View>
   );
 
@@ -158,6 +163,11 @@ export function Feed() {
       />
       {process.env.EXPO_OS !== 'web' ? (
         <Stack.Toolbar placement="right">
+          <Stack.Toolbar.Button onPress={() => router.push('/account')}>
+            {/* Android header icons must be images, so Android shows the label; iOS uses it for VoiceOver. */}
+            {process.env.EXPO_OS === 'ios' ? <Stack.Toolbar.Icon sf="person.crop.circle" /> : null}
+            <Stack.Toolbar.Label>{t('account.title')}</Stack.Toolbar.Label>
+          </Stack.Toolbar.Button>
           <Stack.Toolbar.Button onPress={toggleCompose} selected={!!picked}>
             <Stack.Toolbar.Label>{composeLabel}</Stack.Toolbar.Label>
           </Stack.Toolbar.Button>

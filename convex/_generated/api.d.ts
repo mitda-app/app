@@ -8,14 +8,31 @@
  * @module
  */
 
+import type * as admin from "../admin.js";
+import type * as auth from "../auth.js";
+import type * as card from "../card.js";
+import type * as crons from "../crons.js";
+import type * as email from "../email.js";
 import type * as events from "../events.js";
 import type * as feed from "../feed.js";
+import type * as http from "../http.js";
+import type * as lib_access from "../lib/access.js";
 import type * as lib_deals from "../lib/deals.js";
+import type * as lib_env from "../lib/env.js";
+import type * as lib_manage from "../lib/manage.js";
 import type * as lib_plan from "../lib/plan.js";
+import type * as lib_rateLimit from "../lib/rateLimit.js";
+import type * as lib_series from "../lib/series.js";
+import type * as lib_team from "../lib/team.js";
 import type * as lib_time from "../lib/time.js";
+import type * as manage from "../manage.js";
 import type * as places from "../places.js";
 import type * as plans from "../plans.js";
+import type * as requests from "../requests.js";
 import type * as seed from "../seed.js";
+import type * as series from "../series.js";
+import type * as team from "../team.js";
+import type * as users from "../users.js";
 
 import type {
   ApiFromModules,
@@ -24,14 +41,31 @@ import type {
 } from "convex/server";
 
 declare const fullApi: ApiFromModules<{
+  admin: typeof admin;
+  auth: typeof auth;
+  card: typeof card;
+  crons: typeof crons;
+  email: typeof email;
   events: typeof events;
   feed: typeof feed;
+  http: typeof http;
+  "lib/access": typeof lib_access;
   "lib/deals": typeof lib_deals;
+  "lib/env": typeof lib_env;
+  "lib/manage": typeof lib_manage;
   "lib/plan": typeof lib_plan;
+  "lib/rateLimit": typeof lib_rateLimit;
+  "lib/series": typeof lib_series;
+  "lib/team": typeof lib_team;
   "lib/time": typeof lib_time;
+  manage: typeof manage;
   places: typeof places;
   plans: typeof plans;
+  requests: typeof requests;
   seed: typeof seed;
+  series: typeof series;
+  team: typeof team;
+  users: typeof users;
 }>;
 
 /**
@@ -60,4 +94,9 @@ export declare const internal: FilterApi<
   FunctionReference<any, "internal">
 >;
 
-export declare const components: {};
+export declare const components: {
+  auth: import("@convex-dev/auth/_generated/component.js").ComponentApi<"auth">;
+  authEmail: import("@convex-dev/auth/components/email/_generated/component.js").ComponentApi<"authEmail">;
+  authApple: import("@convex-dev/auth/components/apple/_generated/component.js").ComponentApi<"authApple">;
+  authGoogle: import("@convex-dev/auth/components/google/_generated/component.js").ComponentApi<"authGoogle">;
+};

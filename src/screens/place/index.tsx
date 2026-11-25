@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { Link, Stack, useRouter } from 'expo-router';
+import { Link, Stack, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
@@ -12,7 +12,7 @@ import { DetailState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, radius, space } from '@/constants/theme';
+import { colors, MaxContentWidth, radius, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 import { de, type Strings } from '@/i18n/de';
 import { formatDate, formatPrice, formatShort } from '@/utils/format';
@@ -124,7 +124,30 @@ export function PlaceDetail({ id }: { id: string }) {
         <ThemedText variant="caption" tone="secondaryLabel">
           {t('event.verified', { date: formatDate(place.verifiedAt) })}
         </ThemedText>
+        <ClaimLink id={place._id} />
       </ScrollView>
     </ThemedView>
+  );
+}
+
+/** Way into the venue dashboard for the owner. Kept quiet: most visitors are guests. */
+function ClaimLink({ id }: { id: string }) {
+  const state = useQuery(api.requests.claimState, { placeId: id });
+  if (state === 'pending') {
+    return (
+      <ThemedText variant="caption" tone="secondaryLabel">
+        {t('manage.requests.claimPending')}
+      </ThemedText>
+    );
+  }
+  if (state !== 'claimable' && state !== 'mine') return null;
+  return (
+    <Link href={(state === 'mine' ? '/manage' : `/manage/claim/${id}`) as Href} asChild>
+      <Touchable accessibilityRole="link" style={{ alignSelf: 'flex-start', minHeight: touchTarget, justifyContent: 'center' }}>
+        <ThemedText variant="caption" tone="secondaryLabel" style={{ textDecorationLine: 'underline' }}>
+          {t(state === 'mine' ? 'manage.requests.claimManage' : 'manage.requests.claimLink')}
+        </ThemedText>
+      </Touchable>
+    </Link>
   );
 }

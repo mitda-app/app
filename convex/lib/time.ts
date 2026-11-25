@@ -37,8 +37,8 @@ export function wallClock(ms: number, tz: string) {
 }
 
 /** UTC ms for a wall-clock time in `tz`. Day overflow (d = 32) is normalised. */
-export function fromWallClock(y: number, m: number, d: number, h: number, tz: string) {
-  const guess = Date.UTC(y, m - 1, d, h);
+export function fromWallClock(y: number, m: number, d: number, h: number, tz: string, min = 0) {
+  const guess = Date.UTC(y, m - 1, d, h, min);
   const offset = (ms: number) => {
     const w = wallClock(ms, tz);
     return Date.UTC(w.y, w.m - 1, w.d, w.h, w.min) - Math.floor(ms / 60000) * 60000;

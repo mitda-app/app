@@ -7,6 +7,7 @@ import { ThemedText } from '@/components/themed-text';
 import { radius, space, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatWeekdays } from '@/utils/format';
+import { formatEuro } from '@/utils/money';
 
 type Deal = NonNullable<NonNullable<FunctionReturnType<typeof api.places.get>>['deal']>;
 
@@ -60,6 +61,18 @@ export function DealBox({ deal }: { deal: Deal }) {
             <ThemedText tone="onAccentContainer" style={{ flex: 1 }}>
               {tier.perk}
             </ThemedText>
+            {tier.price == null ? null : (
+              <View style={{ alignItems: 'flex-end' }}>
+                <ThemedText variant="headline" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'] }}>
+                  {formatEuro(tier.price)} €
+                </ThemedText>
+                {tier.regularPrice == null ? null : (
+                  <ThemedText variant="caption" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'], textDecorationLine: 'line-through' }}>
+                    {formatEuro(tier.regularPrice)} €
+                  </ThemedText>
+                )}
+              </View>
+            )}
           </View>
         ))}
       </View>
