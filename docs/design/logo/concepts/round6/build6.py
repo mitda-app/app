@@ -12,6 +12,7 @@ G = json.load(open(os.path.join(HERE, "..", "glyphs.json")))
 I_STEM, I_AXIS, I_GAP_Y = "M52 584 167 560 281 584V0H52Z", 166.5, 622   # the i without its dot; dot bottom = 622
 DOT_AREA = 45400                                                     # ink of the font's own i-dot (font units²)
 DENT = 24 / 229            # depth of the V dent in the top of the i, per stem width
+BUMP = (70 / 163, 37 / 163)   # the pointed bump on the stem of the d: where its tip sits, how far it sticks out
 SLASH = 280 / 804          # run per rise of Unbounded's own "/"
 
 def rot(v, deg):
@@ -21,9 +22,10 @@ def cut(pen, lc, rc, up, tip):
     """End of a stem from corner lc to corner rc; up points out of the stem."""
     w = math.hypot(*sub(rc, lc)); out = norm(sub(rc, lc))
     if tip == "dent": pen.L(sub(lerp(lc, rc, .5), mul(up, w * DENT))); pen.L(rc)   # top of the Unbounded i
+    elif tip == "bump": pen.L(add(lerp(lc, rc, BUMP[0]), mul(up, w * BUMP[1]))); pen.L(rc)   # the point on the d's stem
     elif tip == "flat": pen.L(rc)
     else:                                                                         # round: half an i-dot
-        h, k = w * tip, .58; top = add(lerp(lc, rc, .5), mul(up, h))
+        h, k = w * tip[0], tip[1]; top = add(lerp(lc, rc, .5), mul(up, h))
         pen.C(add(lc, mul(up, h * k)), sub(top, mul(out, w / 2 * k)), top)
         pen.C(add(top, mul(out, w / 2 * k)), add(rc, mul(up, h * k)), rc)
 
@@ -37,7 +39,20 @@ def stem(pen, base, u, r, w, sweep, tip, down=0.0):
     cut(pen, add(o, mul(out, r)), add(o, mul(out, r + w)), rot(out, 90), tip)
     pen.arc(o, r + w, a + sweep, a - down)
 
-def hand(w, r0, splay, lengths, tip, drop, thumb, heel, pull, tilt=0):
+def notched(pen, w, r0, lengths, drop, inset, depth):
+    """Fingers as ONE bent stem: flat tips in steps, with a V dent (the top of the i) between neighbours."""
+    o = (-r0, 0.0); n = len(lengths); pt = lambda r, a: add(o, mul(unit(a), r))
+    sw = [math.degrees(ln / (r0 + (i + .5) * w)) for i, ln in enumerate(lengths)]
+    pen.arc(o, r0, 0, sw[0])
+    for i in range(n):
+        r1 = r0 + (i + 1) * w
+        if i == n - 1: pen.L(pt(r1, sw[i])); break
+        pen.L(pt(r1 - inset, sw[i]))
+        pen.L(pt(r1, min(sw[i], sw[i + 1]) - math.degrees(depth / r1)))
+        pen.L(pt(r1 + inset, sw[i + 1]))
+    pen.arc(o, r0 + n * w, sw[-1], -drop)
+
+def hand(w, gap, r0, splay, lengths, tip, drop, thumb, heel, pull, tilt=0, vee=None):
     """Palm = a fat bowl; fingers = bent stems that leave it at sharp notches; the thumb is a lobe of the bowl.
     lengths: finger lengths, pinky first. drop: how far (deg) the thumb crotch sits below the index base.
     thumb: (heading deg, reach, width, bend deg). heel: lowest point of the palm. pull: handles of the bowl,
@@ -45,9 +60,11 @@ def hand(w, r0, splay, lengths, tip, drop, thumb, heel, pull, tilt=0):
     pen = Pen(); u = (1.0, 0.0); p0 = (0.0, 0.0); r = r0
     pen.M(heel)
     pen.C((heel[0] * (1 - pull[0]), heel[1]), (0, heel[1] * pull[1]), p0)       # bowl, up to the pinky
-    for i, ln in enumerate(lengths):
+    if vee: notched(pen, w, r0, lengths, drop, *vee)
+    for i, ln in enumerate([] if vee else lengths):
         stem(pen, pen.cur, u, r, w, math.degrees(ln / (r + w / 2)), tip, drop if i == len(lengths) - 1 else 0)
-        u = rot(u, -splay); r += w                      # next finger: same curvature on the facing edges
+        if i < len(lengths) - 1: pen.L(add(pen.cur, mul(u, gap)))               # flat bottom of the slit
+        u = rot(u, -splay); r += w + gap                # next finger: same curvature on the facing edges
     heading, reach, tw, bend = thumb
     t0, d0, d1 = pen.cur, unit(heading - bend), unit(heading + bend)
     lc = add(t0, mul(unit(heading), reach)); rc = add(lc, mul(rot(d1, -90), tw))
@@ -56,28 +73,35 @@ def hand(w, r0, splay, lengths, tip, drop, thumb, heel, pull, tilt=0):
     pen.C(sub(rc, mul(d1, pull[2] * (rc[1] - heel[1]))), (heel[0] + pull[3] * (rc[0] - heel[0]), heel[1]), heel)
     pen.Z(); return pen.transformed(lambda p: rot(p, tilt))
 
-def slashes(at, h1, h2, t, gap, run=SLASH, tilt=0):
-    """Two motion lines: small Unbounded slashes (flat cuts, sharp corners). at = foot of the first one."""
+def swish(c, r, t, gap, spans, tilt=0):
+    """Two motion lines: arcs around c that echo the palm, cut flat like stems. spans: (from deg, to deg) each."""
     pen = Pen()
-    for x, y, h in ((at[0], at[1], h1), (at[0] + t + gap, at[1] + (h1 - h2) * .12, h2)):
-        pen.M((x, y)); pen.L((x + h * run, y + h)); pen.L((x + h * run + t, y + h)); pen.L((x + t, y)); pen.Z()
+    for i, (a0, a1) in enumerate(spans):
+        ri = r + i * (t + gap)
+        pen.M(add(c, mul(unit(a0), ri))); pen.arc(c, ri, a0, a1)
+        pen.L(add(c, mul(unit(a1), ri + t))); pen.arc(c, ri + t, a1, a0); pen.Z()
     return pen.transformed(lambda p: rot(p, tilt))
 
 # ------------------------------------------------------------------ the three variants
 def variant(key):
-    if key == "a":      # Stiele: four fingers, each one a small i-stem
-        h = hand(w=70, r0=140, splay=4, lengths=[92, 124, 134, 112], tip="dent", drop=14,
-                 thumb=(32, 84, 78, 8), heel=(160, -236), pull=(.62, .62, .7, .7), tilt=8)
-        m = slashes((330, -262), 100, 66, 30, 24)
+    palm = dict(heel=(185, -245), pull=(.62, .62, .44, .78), tilt=8)
+    if key == "a":      # Schnitt: four fingers, cut flat like Unbounded's stems
+        h = hand(w=60, gap=14, r0=140, splay=3, lengths=[92, 124, 134, 112], tip="flat", drop=17, thumb=(42, 108, 64, 12), **palm)
     elif key == "b":    # Drei: three fat fingers with i-dot tips
-        h = hand(w=94, r0=150, splay=5.5, lengths=[84, 116, 98], tip=.42, drop=14,
-                 thumb=(32, 70, 90, 8), heel=(160, -236), pull=(.62, .62, .7, .7), tilt=8)
-        m = slashes((330, -262), 100, 66, 30, 24)
-    else:
-        h = hand(w=70, r0=140, splay=4, lengths=[92, 124, 134, 112], tip="flat", drop=14,
-                 thumb=(32, 84, 78, 8), heel=(160, -236), pull=(.62, .62, .7, .7), tilt=8)
-        m = slashes((330, -262), 100, 66, 30, 24)
-    return h, m
+        h = hand(w=82, gap=17, r0=150, splay=4, lengths=[80, 112, 94], tip=(.44, .58), drop=17, thumb=(42, 92, 80, 12), **palm)
+    else:               # Spitze: four fingers, each tip the pointed bump of the d
+        h = hand(w=60, gap=14, r0=140, splay=3, lengths=[84, 116, 126, 104], tip="bump", drop=17, thumb=(42, 104, 64, 12), **palm)
+    r = 200                                             # motion lines: as far from the hand as from each other
+    while clearance(swish((150, -90), r, 34, 24, [(-41, -17), (-36, -20)], tilt=8), h) < 24: r += 1
+    return h, swish((150, -90), r, 34, 24, [(-41, -17), (-36, -20)], tilt=8)
+
+def clearance(a, b):
+    """Smallest distance between two outlines (flattened)."""
+    def seg(p, q, r):
+        d = sub(r, q); t = max(0, min(1, ((p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1]) / (d[0]**2 + d[1]**2 or 1)))
+        return math.hypot(p[0] - q[0] - t * d[0], p[1] - q[1] - t * d[1])
+    pa, pb = [p for poly in flat(a) for p in poly], [poly for poly in flat(b)]
+    return min(seg(p, q, r) for p in pa for poly in pb for q, r in zip(poly, poly[1:] + poly[:1]))
 
 # ------------------------------------------------------------------ measuring and fitting
 def flat(pen, steps=24):
@@ -113,13 +137,13 @@ def in_word(key, weight):
     """Hand in font units over the i: ink = weight x the dot, centre of mass on the stem axis,
     lowest point where the font's dot ends."""
     h, m = variant(key); s = math.sqrt(weight * DOT_AREA / measure(h, m)["area"])
-    mh, mb = measure(h), measure(h, m)
-    return placed(key, lambda p: ((p[0] - mh["cx"]) * s + I_AXIS, (p[1] - mb["y0"]) * s + I_GAP_Y))
+    mh = measure(h)
+    return placed(key, lambda p: ((p[0] - mh["cx"]) * s + I_AXIS, (p[1] - mh["y0"]) * s + I_GAP_Y))
 
-def in_tile(key, size=512, fill=.60):
+def in_tile(key, size=512, fill=.66):
     """Hand in a size x size tile (y down), bounding box = fill x tile, centred between box and centre of mass."""
     h, m = variant(key); b = measure(h, m); s = size * fill / max(b["x1"] - b["x0"], b["y1"] - b["y0"])
-    cx, cy = (b["cx"] + (b["x0"] + b["x1"]) / 2) / 2, (b["cy"] + (b["y0"] + b["y1"]) / 2) / 2
+    cx, cy = .3 * b["cx"] + .35 * (b["x0"] + b["x1"]), .3 * b["cy"] + .35 * (b["y0"] + b["y1"])
     return placed(key, lambda p: ((p[0] - cx) * s + size / 2, size / 2 - (p[1] - cy) * s))
 
 # ------------------------------------------------------------------ files
@@ -135,23 +159,25 @@ def icon(key, size=512, blue=BLUE, bg=FLAM, radius=.225):
     return f'<rect width="{size}" height="{size}" rx="{size * radius}" fill="{bg}"/>' + both(in_tile(key, size), blue)
 
 KERN = {"td": -13, "da": -4}
-def wordmark(key, weight=1.25, ink=INK, blue=BLUE):
+def wordmark(key, weight=2.4, ink=INK, blue=BLUE):
     """Font units, y up; returns (svg body, x0, y0, width, height) with the flip applied."""
     x, out = 0, ""
     for i, c in enumerate("mitda"):
         d = I_STEM if c == "i" else G[c]["d"]
         out += f'<path fill="{ink}" transform="translate({x} 0)" d="{d}"/>'
         if c == "i":
-            hx = x; out += f'<g transform="translate({x} 0)">{both(in_word(key, weight), blue)}</g>'
+            out += f'<g transform="translate({x} 0)">{both(in_word(key, weight), blue)}</g>'
         x += G[c]["adv"] + KERN.get("mitda"[i:i + 2], 0)
-    hm = in_word(key, weight); top = measure(*hm)["y1"]
+    top = measure(*in_word(key, weight))["y1"]
     return f'<g transform="translate(0 {top:.1f}) scale(1 -1)">{out}</g>', 25, 0, x - 25 - 38, top + 17
 
 if __name__ == "__main__":
     for key in "abc":
+        h, m = variant(key); print(key, "lines to hand %.1f" % clearance(m, h))
         save(f"r6-{key}-icon.svg", svg(512, 512, icon(key)))
         body, x0, y0, w, h = wordmark(key)
         save(f"r6-{key}-wordmark.svg", f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{x0} {y0} {w:.0f} {h:.0f}" '
              f'role="img" aria-labelledby="title"><title id="title">mitda</title>{body}</svg>')
-        hm = in_word(key, 1.25); b = measure(*hm)
-        print(key, "anchors", len(hm[0].cmds) - 2, "word box %.0f x %.0f" % (b["x1"] - b["x0"], b["y1"] - b["y0"]))
+        hm = in_word(key, 2.4); b = measure(*hm)
+        l = measure(hm[1]); print(key, "anchors", len(hm[0].cmds) - 2, "word box %.0f x %.0f" % (b["x1"] - b["x0"], b["y1"] - b["y0"]),
+              "hand x %.0f..%.0f top %.0f | lines x %.0f..%.0f y %.0f..%.0f" % (measure(hm[0])["x0"], measure(hm[0])["x1"], b["y1"], l["x0"], l["x1"], l["y0"], l["y1"]))

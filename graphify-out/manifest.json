@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "convex/_generated/api.d.ts": {
-    "mtime": 1795621412.6990266,
-    "seen": 1795623494.454444,
-    "ast_hash": "8264380120540597e4b3c5e4833ada5e",
+    "mtime": 1795636091.4144323,
+    "seen": 1795636257.086377,
+    "ast_hash": "13a1570f6c646b9950e80674104b9ed9",
     "semantic_hash": ""
   },
   "convex/_generated/api.js": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "convex/schema.ts": {
-    "mtime": 1795620036.300379,
-    "seen": 1795620594.9965687,
-    "ast_hash": "2d7ae0a420e40f73fef127dd4991bc4d",
+    "mtime": 1795635961.294729,
+    "seen": 1795636257.086377,
+    "ast_hash": "235e1a20245b840a88b3bff49e738633",
     "semantic_hash": ""
   },
   "convex/seed.ts": {
@@ -138,9 +138,9 @@
     "semantic_hash": ""
   },
   "src/constants/theme.ts": {
-    "mtime": 1795631370.410421,
-    "seen": 1795631423.362209,
-    "ast_hash": "55b489b8341c7f5f97ec3b69a399da80",
+    "mtime": 1795635993.0364478,
+    "seen": 1795636257.086377,
+    "ast_hash": "a91f203bf30adde15e8fc0489ed82d30",
     "semantic_hash": ""
   },
   "src/hooks/use-color-scheme.ts": {
@@ -156,15 +156,15 @@
     "semantic_hash": ""
   },
   "src/i18n/de.ts": {
-    "mtime": 1795624092.8804107,
-    "seen": 1795629709.1642413,
-    "ast_hash": "38ade326857483405d6efb9a408a6a62",
+    "mtime": 1795636007.19374,
+    "seen": 1795636257.086377,
+    "ast_hash": "304c1a10e92a5fd942d0354db6f2aec3",
     "semantic_hash": ""
   },
   "src/i18n/en.ts": {
-    "mtime": 1795624092.8824084,
-    "seen": 1795629709.1642413,
-    "ast_hash": "cd989d63b6fb11a3f4c07c43fc4bc6d4",
+    "mtime": 1795636007.1964412,
+    "seen": 1795636257.086377,
+    "ast_hash": "09a3ba961b5361b09fe1afec07d38962",
     "semantic_hash": ""
   },
   "src/i18n/index.ts": {
@@ -174,15 +174,15 @@
     "semantic_hash": ""
   },
   "src/screens/feed/event-card.tsx": {
-    "mtime": 1795624012.2537966,
-    "seen": 1795629709.1642413,
-    "ast_hash": "d0251250c44ad8e1a9b1e8aae2051bbe",
+    "mtime": 1795636021.1570697,
+    "seen": 1795636257.086377,
+    "ast_hash": "70045df2f2ee6633f50654ff5c331a5e",
     "semantic_hash": ""
   },
   "src/screens/feed/index.tsx": {
-    "mtime": 1795624020.1103823,
-    "seen": 1795629709.1642413,
-    "ast_hash": "e2ea261723c1be1db6c70f9efc5de9e8",
+    "mtime": 1795636057.664169,
+    "seen": 1795636257.086377,
+    "ast_hash": "1a1d08bd5451e766091a93790aeac1d6",
     "semantic_hash": ""
   },
   "tsconfig.json": {
@@ -222,9 +222,9 @@
     "semantic_hash": ""
   },
   "docs/tech/DATA_MODEL.md": {
-    "mtime": 1795620221.0448625,
-    "seen": 1795620594.9970758,
-    "ast_hash": "95421a5309c9750b7eb2432749a991d4",
+    "mtime": 1795636246.4220872,
+    "seen": 1795636257.086377,
+    "ast_hash": "9d44673649c6dd7bcc05446748839036",
     "semantic_hash": ""
   },
   "docs/tech/README.md": {
@@ -234,9 +234,9 @@
     "semantic_hash": ""
   },
   "docs/tech/SHARING.md": {
-    "mtime": 1795620221.1841614,
-    "seen": 1795620594.9970758,
-    "ast_hash": "0691f087c9f38aefe255cf7a768766fe",
+    "mtime": 1795636246.4241219,
+    "seen": 1795636257.086377,
+    "ast_hash": "47519c83f9e11f2911ab363d9725926e",
     "semantic_hash": ""
   },
   "docs/tech/SURPRISE_ME.md": {
@@ -474,9 +474,501 @@
     "semantic_hash": ""
   },
   "docs/design/brand/web-vote-mock.html": {
-    "mtime": 1795631349.4944985,
-    "seen": 1795631423.362712,
-    "ast_hash": "2ff477a5129b5f0edc0c75f877f65904",
+    "mtime": 1795631446.3063936,
+    "seen": 1795636257.086377,
+    "ast_hash": "28c01911e02a8b3d5097088e6e542343",
+    "semantic_hash": ""
+  },
+  "convex/lib/plan.test.ts": {
+    "mtime": 1795635983.7355735,
+    "seen": 1795636257.086377,
+    "ast_hash": "b8b439b3de1545ee78497c67ad8867cc",
+    "semantic_hash": ""
+  },
+  "convex/lib/plan.ts": {
+    "mtime": 1795635977.0559468,
+    "seen": 1795636257.086377,
+    "ast_hash": "2df27a43aba5f1227efa6c259ecc9a68",
+    "semantic_hash": ""
+  },
+  "convex/plans.ts": {
+    "mtime": 1795635973.6717477,
+    "seen": 1795636257.086377,
+    "ast_hash": "8e1ac63e141a13881a4c7920cc53cdbe",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/build5.py": {
+    "mtime": 1795634893.2216208,
+    "seen": 1795636257.086377,
+    "ast_hash": "d5f0995a1a0d58ddff3a91742f253f4b",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/geo.py": {
+    "mtime": 1795633593.2086604,
+    "seen": 1795636257.086377,
+    "ast_hash": "169a9577c04293e5dcf5bda29768870a",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/glyphs.json": {
+    "mtime": 1795631711.8386123,
+    "seen": 1795636257.086377,
+    "ast_hash": "2c54b997da8232be42e5b847f7574125",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/build.py": {
+    "mtime": 1795631711.7922683,
+    "seen": 1795636257.086377,
+    "ast_hash": "91446fec5aceb1d8193aac7a64c18e94",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/build2.py": {
+    "mtime": 1795632157.263494,
+    "seen": 1795636257.086377,
+    "ast_hash": "b967a6aa4ca7361708a3ffaee1a37250",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/build3.py": {
+    "mtime": 1795633037.0356727,
+    "seen": 1795636257.086377,
+    "ast_hash": "8777c5d5e3abb1345c363b0f6e05601a",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/build4.py": {
+    "mtime": 1795634002.5319843,
+    "seen": 1795636257.086377,
+    "ast_hash": "53058ff9987162079755dff24872547d",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round6/build6.py": {
+    "mtime": 1795636204.635038,
+    "seen": 1795636257.086377,
+    "ast_hash": "5caf12b00951cc8583dde50104c9fb15",
+    "semantic_hash": ""
+  },
+  "src/app/v/[token].tsx": {
+    "mtime": 1795636077.8382437,
+    "seen": 1795636257.086377,
+    "ast_hash": "ef37a5fee95bbfc3aa84417f2556efc6",
+    "semantic_hash": ""
+  },
+  "src/screens/vote/index.tsx": {
+    "mtime": 1795636129.2035184,
+    "seen": 1795636257.086377,
+    "ast_hash": "b4b77d660d76f4f8bf88994ad878c147",
+    "semantic_hash": ""
+  },
+  "src/utils/guest.ts": {
+    "mtime": 1795636085.5300543,
+    "seen": 1795636257.086377,
+    "ast_hash": "732e64afd9eb25ddbed84259cbf6dbec",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/README.md": {
+    "mtime": 1795634954.5933225,
+    "seen": 1795636257.086377,
+    "ast_hash": "0719438218ce4256801886f306c9e317",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/archive/m-face/r4-face-and-hand-board.png": {
+    "mtime": 1795634732.7786305,
+    "seen": 1795636257.086377,
+    "ast_hash": "e3eb2e6cbc25130a15d6ae8609b80ded",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/archive/m-face/r4-face-board.png": {
+    "mtime": 1795634732.727546,
+    "seen": 1795636257.086377,
+    "ast_hash": "326ff565aba9d7fdc2101f46c7aaffe1",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/archive/m-face/r4-face-board.svg": {
+    "mtime": 1795634732.7180345,
+    "seen": 1795636257.086377,
+    "ast_hash": "7c88d46a2a95203338707f556487d34f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/archive/m-face/r4-face-dots.svg": {
+    "mtime": 1795634732.7195342,
+    "seen": 1795636257.086377,
+    "ast_hash": "bdd784721985a58adc8018ff099bb86d",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/archive/m-face/r4-face-googly.svg": {
+    "mtime": 1795634732.721048,
+    "seen": 1795636257.086377,
+    "ast_hash": "7695979de490c6c76add98b257c2aeca",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/archive/m-face/r4-face-sleepy.svg": {
+    "mtime": 1795634732.7230482,
+    "seen": 1795636257.086377,
+    "ast_hash": "37d959663376329093b26c667571c226",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/archive/m-face/r4-face-wink.svg": {
+    "mtime": 1795634732.725047,
+    "seen": 1795636257.086377,
+    "ast_hash": "e763ed6116626d096e27348c26b286d8",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/r5-try.svg": {
+    "mtime": 1795634895.9352608,
+    "seen": 1795636257.086377,
+    "ast_hash": "4da47ac0176358793840a735e87aa579",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/a-symbol.svg": {
+    "mtime": 1795631711.731793,
+    "seen": 1795636257.086377,
+    "ast_hash": "027f0834756a5ff9d568b8668b8dfed1",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/a-wordmark.svg": {
+    "mtime": 1795631711.7332919,
+    "seen": 1795636257.086377,
+    "ast_hash": "d4466158dfab69d935a5504af00fd164",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/b-symbol.svg": {
+    "mtime": 1795631711.7322905,
+    "seen": 1795636257.086377,
+    "ast_hash": "07be9993895a6c280894a9da3f178e57",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/b-wordmark.svg": {
+    "mtime": 1795631711.7337925,
+    "seen": 1795636257.086377,
+    "ast_hash": "0f5627c314dc342455043adf694bd5e3",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/c-symbol.svg": {
+    "mtime": 1795631711.7327943,
+    "seen": 1795636257.086377,
+    "ast_hash": "1ccaaf2201a8d17de3e328cf75400801",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/c-wordmark.svg": {
+    "mtime": 1795631711.7342935,
+    "seen": 1795636257.086377,
+    "ast_hash": "2d02af90cfa4869751383827df5e4d07",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/concepts.png": {
+    "mtime": 1795631712.7442658,
+    "seen": 1795636257.086377,
+    "ast_hash": "f67c25aaa40696d2330d3a50a1f54972",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round1/concepts.svg": {
+    "mtime": 1795631711.9891078,
+    "seen": 1795636257.086377,
+    "ast_hash": "80f08588241dcc91590bd5153c5b3fe5",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/concepts-r2.png": {
+    "mtime": 1795632158.3834865,
+    "seen": 1795636257.086377,
+    "ast_hash": "69288f1046604cd8dbdd53d9fe10d045",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/concepts-r2.svg": {
+    "mtime": 1795632157.5527542,
+    "seen": 1795636257.086377,
+    "ast_hash": "021c4220f8261b7f054fef3695ab21d4",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-a-lockup.svg": {
+    "mtime": 1795632157.3617253,
+    "seen": 1795636257.086377,
+    "ast_hash": "448b8e2d558c34c05623adfaf81d00d6",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-a-symbol.png": {
+    "mtime": 1795632094.4631171,
+    "seen": 1795636257.086377,
+    "ast_hash": "2439e98c014f90c4a67580d9344d31e4",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-a-symbol.svg": {
+    "mtime": 1795632157.3612251,
+    "seen": 1795636257.086377,
+    "ast_hash": "8de7b27b843a8d928f1a313d9b59e80d",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-b-lockup.svg": {
+    "mtime": 1795632157.3627248,
+    "seen": 1795636257.086377,
+    "ast_hash": "227e038de9ec2cb4c194088cd5672177",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-b-moods.png": {
+    "mtime": 1795632146.9470234,
+    "seen": 1795636257.086377,
+    "ast_hash": "74240c2b530d2f104a6697a87fe0dc7d",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-b-moods.svg": {
+    "mtime": 1795632157.3632271,
+    "seen": 1795636257.086377,
+    "ast_hash": "952253be601daee03208c5f97674cb3f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-b-symbol.png": {
+    "mtime": 1795632095.5408304,
+    "seen": 1795636257.086377,
+    "ast_hash": "df9c837fa6a16106d79105baaa69a0e1",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-b-symbol.svg": {
+    "mtime": 1795632157.3622248,
+    "seen": 1795636257.086377,
+    "ast_hash": "37b1c000f49313de1224b9ae9fbb7e23",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-c-lockup.png": {
+    "mtime": 1795632097.7572055,
+    "seen": 1795636257.086377,
+    "ast_hash": "776345ff79471646fb5d840b4a46e380",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-c-lockup.svg": {
+    "mtime": 1795632157.3632271,
+    "seen": 1795636257.086377,
+    "ast_hash": "d05c52f1f89589e3a0811c624b04479f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-c-symbol.png": {
+    "mtime": 1795632096.558386,
+    "seen": 1795636257.086377,
+    "ast_hash": "8e29744d8a085aa84b8a97e091efd2a1",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round2/r2-c-symbol.svg": {
+    "mtime": 1795632157.3642347,
+    "seen": 1795636257.086377,
+    "ast_hash": "6fc5f64de7cca483a6ed84ecc97ba914",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/concepts-r3.png": {
+    "mtime": 1795633039.2792287,
+    "seen": 1795636257.086377,
+    "ast_hash": "3dc531af3e3f9b9e5f058727872c6eb6",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/concepts-r3.svg": {
+    "mtime": 1795633038.4706995,
+    "seen": 1795636257.086377,
+    "ast_hash": "105ad9e56f11c6ab721bd8a1ed9f0e80",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-a1-lockup.svg": {
+    "mtime": 1795633037.1217637,
+    "seen": 1795636257.086377,
+    "ast_hash": "77b1fe7d3cb840edfa99115774e24e6f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-a1-symbol.svg": {
+    "mtime": 1795633037.121265,
+    "seen": 1795636257.086377,
+    "ast_hash": "2982e588050ad86438ecef269260bfb9",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-a2-lockup.svg": {
+    "mtime": 1795633037.1227643,
+    "seen": 1795636257.086377,
+    "ast_hash": "9d491828fad613d61b5b41cb9be48994",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-a2-symbol.svg": {
+    "mtime": 1795633037.1222641,
+    "seen": 1795636257.086377,
+    "ast_hash": "7925474d9e49f78b9dc00fd0564aed34",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b-variants.png": {
+    "mtime": 1795633038.1167924,
+    "seen": 1795636257.086377,
+    "ast_hash": "3d592a4e86f825d87ad08b28013078ea",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b-variants.svg": {
+    "mtime": 1795633037.118264,
+    "seen": 1795636257.086377,
+    "ast_hash": "54b5fddeb35a0ca0c95f066d0a0b9134",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b1-symbol.svg": {
+    "mtime": 1795633037.118264,
+    "seen": 1795636257.086377,
+    "ast_hash": "adfa585cf51d8375a521a026959541d1",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b2-symbol.svg": {
+    "mtime": 1795633037.118766,
+    "seen": 1795636257.086377,
+    "ast_hash": "855208df5d6e8037200fc990a5584750",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b3-symbol.svg": {
+    "mtime": 1795633037.119264,
+    "seen": 1795636257.086377,
+    "ast_hash": "c9ed470282e6e10b852f54e69c09a4ff",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b4-symbol.svg": {
+    "mtime": 1795633037.119763,
+    "seen": 1795636257.086377,
+    "ast_hash": "d07b8c3cb0ac845ccb4f6bbfbc7afd38",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b5-symbol.svg": {
+    "mtime": 1795633037.120264,
+    "seen": 1795636257.086377,
+    "ast_hash": "ff581ee63a1dd899bd7fb57dcc87ccce",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-b6-symbol.svg": {
+    "mtime": 1795633037.1207643,
+    "seen": 1795636257.086377,
+    "ast_hash": "7f210a311eebb73a1e9cd30abf787e2b",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-w-icon.svg": {
+    "mtime": 1795633037.1237688,
+    "seen": 1795636257.086377,
+    "ast_hash": "7eb9f141cb1bd9f2a6476d5fbe32a30d",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-w-lockup.svg": {
+    "mtime": 1795633037.1237688,
+    "seen": 1795636257.086377,
+    "ast_hash": "5d7b8d23573bf556db82ad216090495f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round3/r3-w-symbol.svg": {
+    "mtime": 1795633037.1227643,
+    "seen": 1795636257.086377,
+    "ast_hash": "405c6a929f4deffbdfb0ca18a4d63051",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-face-board.png": {
+    "mtime": 1795633991.1725457,
+    "seen": 1795636257.086377,
+    "ast_hash": "326ff565aba9d7fdc2101f46c7aaffe1",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-face-board.svg": {
+    "mtime": 1795634002.6944003,
+    "seen": 1795636257.086377,
+    "ast_hash": "7c88d46a2a95203338707f556487d34f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-face-dots.svg": {
+    "mtime": 1795634002.7271554,
+    "seen": 1795636257.086377,
+    "ast_hash": "bdd784721985a58adc8018ff099bb86d",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-face-googly.svg": {
+    "mtime": 1795634002.7276528,
+    "seen": 1795636257.086377,
+    "ast_hash": "7695979de490c6c76add98b257c2aeca",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-face-sleepy.svg": {
+    "mtime": 1795634002.7286527,
+    "seen": 1795636257.086377,
+    "ast_hash": "37d959663376329093b26c667571c226",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-face-wink.svg": {
+    "mtime": 1795634002.7281537,
+    "seen": 1795636257.086377,
+    "ast_hash": "e763ed6116626d096e27348c26b286d8",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-hand-board.png": {
+    "mtime": 1795633992.4697711,
+    "seen": 1795636257.086377,
+    "ast_hash": "bce6bf571d972c0cff62cc3e7da9f06f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-hand-board.svg": {
+    "mtime": 1795634002.7166395,
+    "seen": 1795636257.086377,
+    "ast_hash": "5bf6f610cd613e6ac88a6a12689c472e",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-hand-spread.svg": {
+    "mtime": 1795634002.7355106,
+    "seen": 1795636257.086377,
+    "ast_hash": "3dc3ce8156b67ff45077a95577edfd31",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-hand-swing.svg": {
+    "mtime": 1795634002.7311566,
+    "seen": 1795636257.086377,
+    "ast_hash": "895d643db2c472506c8e1860d22c4e55",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-hand-three.svg": {
+    "mtime": 1795634002.7336538,
+    "seen": 1795636257.086377,
+    "ast_hash": "f3cc36b3b5e9c75e931a9084df7f9558",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-logo-board.png": {
+    "mtime": 1795634003.728335,
+    "seen": 1795636257.086377,
+    "ast_hash": "e3eb2e6cbc25130a15d6ae8609b80ded",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-logo-board.svg": {
+    "mtime": 1795634002.7266545,
+    "seen": 1795636257.086377,
+    "ast_hash": "42b05fd06b0404cc3fd8ffbdc751072b",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round4/r4-wordmark.svg": {
+    "mtime": 1795634002.7365224,
+    "seen": 1795636257.086377,
+    "ast_hash": "3a6f991dabd8047cc1f72ae056db5d1c",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round6/r6-a-icon.svg": {
+    "mtime": 1795636207.9573257,
+    "seen": 1795636257.086377,
+    "ast_hash": "ec425256ee27add2c4990ded6aa54a96",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round6/r6-a-wordmark.svg": {
+    "mtime": 1795636211.9345465,
+    "seen": 1795636257.086377,
+    "ast_hash": "43665c66597014bed6b1161f2b22b06b",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round6/r6-b-icon.svg": {
+    "mtime": 1795636220.4702811,
+    "seen": 1795636257.086377,
+    "ast_hash": "15ebcddd40841ffd184a468aab820364",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round6/r6-b-wordmark.svg": {
+    "mtime": 1795636229.295744,
+    "seen": 1795636257.086377,
+    "ast_hash": "9c4ab70089fecb9268ef1da88a85007f",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round6/r6-c-icon.svg": {
+    "mtime": 1795636238.6564968,
+    "seen": 1795636257.086377,
+    "ast_hash": "1f41c1173a59ca72ed7f4dc19e093d52",
+    "semantic_hash": ""
+  },
+  "docs/design/logo/concepts/round6/r6-c-wordmark.svg": {
+    "mtime": 1795636242.6234348,
+    "seen": 1795636257.086377,
+    "ast_hash": "8b3dcb3c9bc23fc1b979d18368da8035",
     "semantic_hash": ""
   },
   "package-lock.json": {
