@@ -23,7 +23,9 @@ async function motis<T>(path: string): Promise<T | null> {
     }
     return (await res.json()) as T;
   } catch (e) {
-    console.warn('transit unreachable', (e as Error).name);
+    // Message and cause name the host and the reason (DNS, refused, timeout); the URL with the home stop is never logged.
+    const err = e as Error & { cause?: { code?: string; message?: string } };
+    console.warn('transit unreachable', err.name, err.message, err.cause?.code ?? err.cause?.message ?? '');
     return null;
   }
 }
