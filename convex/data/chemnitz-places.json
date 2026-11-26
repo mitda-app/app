@@ -9,7 +9,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/102849627",
@@ -33,7 +36,9 @@
    "activity"
   ],
   "setting": "outdoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "way/130668682",
@@ -45,7 +50,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5891312834",
@@ -57,7 +65,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1151604058",
@@ -69,7 +80,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/4248381866",
@@ -81,7 +95,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/93459722",
@@ -105,7 +122,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/3522156129",
@@ -130,7 +150,9 @@
   ],
   "setting": "indoor",
   "tags": [
-   "free"
+   "free",
+   "alcohol_free_friendly",
+   "solo"
   ]
  },
  {
@@ -143,7 +165,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12468409102",
@@ -179,7 +204,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/11971270298",
@@ -191,7 +219,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9243461937",
@@ -203,7 +234,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/8796382403",
@@ -215,7 +249,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2817515658",
@@ -239,7 +276,9 @@
    "activity"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "node/13588443241",
@@ -251,7 +290,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2559511138",
@@ -263,7 +305,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12504519101",
@@ -287,7 +332,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/3105329252",
@@ -299,7 +347,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2319210492",
@@ -311,7 +362,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/14157464852",
@@ -323,7 +377,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2775256052",
@@ -335,7 +392,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5172418269",
@@ -347,7 +407,9 @@
    "activity"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "node/7176264059",
@@ -371,7 +433,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/298251298",
@@ -395,7 +460,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2307531374",
@@ -419,7 +487,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13941731954",
@@ -431,7 +502,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2747382370",
@@ -443,7 +517,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/860483523",
@@ -455,7 +532,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2833059116",
@@ -467,7 +547,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2423711912",
@@ -479,7 +562,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13820979220",
@@ -491,7 +577,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/420538201",
@@ -503,7 +592,18 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ],
+  "stockImage": {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/3/35/Bahnbetriebswerk_Parkeisenbahn_Chemnitz_%281%29.jpg/1280px-Bahnbetriebswerk_Parkeisenbahn_Chemnitz_%281%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "Bahnbetriebswerk Parkeisenbahn Chemnitz (1)",
+   "creator": "Aagnverglaser",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Bahnbetriebswerk_Parkeisenbahn_Chemnitz_(1).jpg"
+  }
  },
  {
   "osm": "node/2563162778",
@@ -527,7 +627,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1579667833",
@@ -539,7 +642,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/6364101385",
@@ -551,7 +657,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/118359783",
@@ -575,7 +684,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2423706516",
@@ -587,7 +699,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2910563062",
@@ -599,7 +714,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5516283020",
@@ -611,7 +729,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13835280401",
@@ -623,7 +744,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/76021610",
@@ -635,7 +759,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12013315352",
@@ -647,7 +774,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/613735592",
@@ -659,7 +789,18 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ],
+  "stockImage": {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/0/0c/ECOC2025-Seats-Chemnitz.jpg/1280px-ECOC2025-Seats-Chemnitz.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "ECOC2025-Seats-Chemnitz",
+   "creator": "Acediscovery",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:ECOC2025-Seats-Chemnitz.jpg"
+  }
  },
  {
   "osm": "way/27074403",
@@ -671,7 +812,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2439725525",
@@ -695,7 +839,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2245274808",
@@ -707,7 +854,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2418551505",
@@ -743,7 +893,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5012827514",
@@ -791,7 +944,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2499618703",
@@ -803,7 +959,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1014038446",
@@ -815,7 +974,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/339871269",
@@ -827,7 +989,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/61849560",
@@ -839,7 +1004,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/61849934",
@@ -851,7 +1019,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1028598069",
@@ -863,7 +1034,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/538850002",
@@ -887,7 +1061,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/25570891",
@@ -899,7 +1076,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2478046281",
@@ -911,7 +1091,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/93180774",
@@ -923,7 +1106,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13028560502",
@@ -947,7 +1133,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/4720934407",
@@ -959,7 +1148,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/6634409544",
@@ -971,7 +1163,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/207841787",
@@ -983,7 +1178,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/109097067",
@@ -995,7 +1193,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/628077929",
@@ -1019,7 +1220,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/10209903740",
@@ -1031,7 +1235,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/275564583",
@@ -1043,7 +1250,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "relation/10628591",
@@ -1055,7 +1265,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "relation/17502873",
@@ -1067,7 +1280,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12183640883",
@@ -1079,7 +1295,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13175837066",
@@ -1091,7 +1310,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2721132804",
@@ -1103,7 +1325,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9268796034",
@@ -1116,7 +1341,9 @@
    "games"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "way/59506172",
@@ -1128,7 +1355,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13144834432",
@@ -1153,7 +1383,9 @@
    "games"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "node/6267686160",
@@ -1166,7 +1398,9 @@
    "games"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "node/567378909",
@@ -1178,7 +1412,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/99520721",
@@ -1190,7 +1427,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/845023144",
@@ -1202,7 +1442,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/3990180097",
@@ -1214,7 +1457,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1139092539",
@@ -1226,7 +1472,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12441541182",
@@ -1276,7 +1525,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/94332625",
@@ -1288,7 +1540,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/8009435952",
@@ -1300,7 +1555,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1026414857",
@@ -1312,7 +1570,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12956794754",
@@ -1324,7 +1585,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/832444978",
@@ -1336,7 +1600,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2818191049",
@@ -1349,7 +1616,9 @@
   ],
   "setting": "indoor",
   "tags": [
-   "free"
+   "free",
+   "alcohol_free_friendly",
+   "solo"
   ]
  },
  {
@@ -1362,7 +1631,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12877071825",
@@ -1374,7 +1646,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/860681323",
@@ -1386,7 +1661,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12877066185",
@@ -1398,7 +1676,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12877076868",
@@ -1410,7 +1691,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/92310179",
@@ -1446,7 +1730,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/479676368",
@@ -1470,7 +1757,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/33682420",
@@ -1506,7 +1796,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/444746347",
@@ -1518,7 +1811,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1161767566",
@@ -1530,7 +1826,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/791150357",
@@ -1542,7 +1841,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/3207439361",
@@ -1554,7 +1856,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12303045505",
@@ -1566,7 +1871,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/567378911",
@@ -1578,7 +1886,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9206606074",
@@ -1590,7 +1901,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1667817482",
@@ -1602,7 +1916,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2927610477",
@@ -1614,7 +1931,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/198795881",
@@ -1638,7 +1958,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12729235382",
@@ -1650,7 +1973,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/44032502",
@@ -1662,7 +1988,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1434904932",
@@ -1674,7 +2003,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/4573855643",
@@ -1698,7 +2030,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/99347587",
@@ -1710,7 +2045,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/3207448261",
@@ -1722,7 +2060,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/94567352",
@@ -1734,7 +2075,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/119676455",
@@ -1746,7 +2090,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/144274418",
@@ -1758,7 +2105,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/997114127",
@@ -1770,7 +2120,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1035948621",
@@ -1782,7 +2135,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12290359491",
@@ -1794,7 +2150,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2435835465",
@@ -1806,7 +2165,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2596591169",
@@ -1818,7 +2180,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/102602774",
@@ -1830,7 +2195,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1040162755",
@@ -1842,7 +2210,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/965623279",
@@ -1854,7 +2225,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12416184239",
@@ -1866,7 +2240,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12844881978",
@@ -1878,7 +2255,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2774894116",
@@ -1902,7 +2282,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9198051770",
@@ -1914,7 +2297,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/72786767",
@@ -1927,7 +2313,9 @@
   ],
   "setting": "indoor",
   "tags": [
-   "free"
+   "free",
+   "alcohol_free_friendly",
+   "solo"
   ]
  },
  {
@@ -1952,7 +2340,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13157716208",
@@ -1964,7 +2355,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1500655667",
@@ -1988,7 +2382,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2418162445",
@@ -2012,7 +2409,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12180998349",
@@ -2036,7 +2436,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/4132653746",
@@ -2048,7 +2451,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9876352128",
@@ -2061,7 +2467,9 @@
   ],
   "setting": "indoor",
   "tags": [
-   "free"
+   "free",
+   "alcohol_free_friendly",
+   "solo"
   ]
  },
  {
@@ -2098,7 +2506,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2488515915",
@@ -2110,7 +2521,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/296031522",
@@ -2122,7 +2536,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9813273313",
@@ -2158,7 +2575,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2248994244",
@@ -2194,7 +2614,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/92694045",
@@ -2206,7 +2629,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/118373570",
@@ -2218,7 +2644,18 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ],
+  "stockImage": {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/f/f9/K%C3%A1roly_Patk%C3%B3_-_F%C3%BCrd%C5%91z%C5%91k_%28Balatoni_strand%29.jpg/1280px-K%C3%A1roly_Patk%C3%B3_-_F%C3%BCrd%C5%91z%C5%91k_%28Balatoni_strand%29.jpg?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "Károly Patkó - Fürdőzők (Balatoni strand)",
+   "creator": "Derbrauni",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:K%C3%A1roly_Patk%C3%B3_-_F%C3%BCrd%C5%91z%C5%91k_(Balatoni_strand).jpg"
+  }
  },
  {
   "osm": "way/277798598",
@@ -2230,7 +2667,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/414142989",
@@ -2242,7 +2682,18 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ],
+  "stockImage": {
+   "url": "https://thumb.wikimedia.org/wikipedia/commons/thumb/a/ad/Chemnitz%2C_Rathausstra%C3%9Fe.JPG/1280px-Chemnitz%2C_Rathausstra%C3%9Fe.JPG?utm_source=commons.wikimedia.org&utm_campaign=imageinfo&utm_content=thumbnail",
+   "title": "Chemnitz, Rathausstraße",
+   "creator": "Dguendel",
+   "license": "CC BY 4.0",
+   "licenseUrl": "https://creativecommons.org/licenses/by/4.0",
+   "pageUrl": "https://commons.wikimedia.org/wiki/File:Chemnitz,_Rathausstra%C3%9Fe.JPG"
+  }
  },
  {
   "osm": "node/4064856363",
@@ -2254,7 +2705,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12180998348",
@@ -2266,7 +2720,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/11094205427",
@@ -2278,7 +2735,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/11373724084",
@@ -2302,7 +2762,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1447944168",
@@ -2314,7 +2777,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/47863002",
@@ -2326,7 +2792,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12957703530",
@@ -2338,7 +2807,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/845023134",
@@ -2364,7 +2836,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/46694661",
@@ -2388,7 +2863,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/90995425",
@@ -2412,7 +2890,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5367452068",
@@ -2424,7 +2905,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/4063666134",
@@ -2436,7 +2920,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12531788499",
@@ -2460,7 +2947,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/4352203449",
@@ -2484,7 +2974,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/8037711254",
@@ -2496,7 +2989,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12151325951",
@@ -2508,7 +3004,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1162193435",
@@ -2532,7 +3031,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/412860192",
@@ -2544,7 +3046,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2950999683",
@@ -2556,7 +3061,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2096291747",
@@ -2568,7 +3076,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1078969754",
@@ -2580,7 +3091,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/213139018",
@@ -2592,7 +3106,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/197249494",
@@ -2604,7 +3121,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/93215386",
@@ -2616,7 +3136,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/355834728",
@@ -2640,7 +3163,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9440770752",
@@ -2652,7 +3178,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/2441134171",
@@ -2676,7 +3205,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/294662836",
@@ -2700,7 +3232,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/10315683",
@@ -2712,7 +3247,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/28034194",
@@ -2724,7 +3262,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1163806774",
@@ -2748,7 +3289,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/999450781",
@@ -2760,7 +3304,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1039082319",
@@ -2772,7 +3319,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/320896696",
@@ -2796,7 +3346,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/30860364",
@@ -2808,7 +3361,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1311772007",
@@ -2820,7 +3376,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/130132675",
@@ -2832,7 +3391,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/444646041",
@@ -2844,7 +3406,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/129915014",
@@ -2856,7 +3421,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/589090088",
@@ -2868,7 +3436,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/4461353299",
@@ -2880,7 +3451,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12717856042",
@@ -2892,7 +3466,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1236543108",
@@ -2904,7 +3481,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/414142987",
@@ -2917,7 +3497,9 @@
   ],
   "setting": "indoor",
   "tags": [
-   "free"
+   "free",
+   "alcohol_free_friendly",
+   "solo"
   ]
  },
  {
@@ -2930,7 +3512,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5679084521",
@@ -2966,7 +3551,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12912325268",
@@ -2978,7 +3566,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/712497527",
@@ -2990,7 +3581,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/331120137",
@@ -3002,7 +3596,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/241680974",
@@ -3014,7 +3611,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "relation/11518582",
@@ -3026,7 +3626,9 @@
    "activity"
   ],
   "setting": "outdoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "way/31108400",
@@ -3038,7 +3640,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5940193521",
@@ -3062,7 +3667,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1801397168",
@@ -3074,7 +3682,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/343261297",
@@ -3086,7 +3697,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/12430292670",
@@ -3110,7 +3724,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9783971620",
@@ -3122,7 +3739,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/13327634517",
@@ -3134,7 +3754,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/293206161",
@@ -3146,7 +3769,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/94924586",
@@ -3158,7 +3784,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/437115499",
@@ -3194,7 +3823,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/1264061513",
@@ -3206,7 +3838,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/9608235090",
@@ -3218,7 +3853,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/66062584",
@@ -3230,7 +3868,10 @@
    "culture"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/5408487989",
@@ -3242,7 +3883,9 @@
    "activity"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "way/1373672704",
@@ -3254,7 +3897,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/330203534",
@@ -3266,7 +3912,10 @@
    "cafe"
   ],
   "setting": "mixed",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/999450776",
@@ -3278,7 +3927,10 @@
    "sport"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/104668399",
@@ -3302,7 +3954,9 @@
    "activity"
   ],
   "setting": "outdoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "way/323328392",
@@ -3314,7 +3968,9 @@
    "activity"
   ],
   "setting": "outdoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly"
+  ]
  },
  {
   "osm": "node/1260018312",
@@ -3352,7 +4008,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/1328942089",
@@ -3364,7 +4023,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "node/8247753278",
@@ -3376,7 +4038,10 @@
    "cafe"
   ],
   "setting": "indoor",
-  "tags": []
+  "tags": [
+   "alcohol_free_friendly",
+   "solo"
+  ]
  },
  {
   "osm": "way/113721089",

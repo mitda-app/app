@@ -6,18 +6,23 @@ import { Host, Switch } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Stack, usePreventRemove } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
-import { Alert, ScrollView, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { ScrollView, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
+import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
+import { Appear } from '@/components/motion';
+import { pageContent } from '@/components/page';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, MaxWideWidth, radius, space, touchTarget, type, type icons, WideBreakpoint } from '@/constants/theme';
+import { colors, control, MaxWideWidth, radius, space, touchTarget, type, type icons, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
+import { confirm } from '@/utils/confirm';
 import { formatEuro, parseEuro } from '@/utils/money';
 
 const os = process.env.EXPO_OS;
@@ -129,12 +134,8 @@ export function SwitchRow({ label, hint, value, onValueChange }: { label: string
 export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      {title ? (
-        <ThemedText variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>
-          {title}
-        </ThemedText>
-      ) : null}
-      <View style={{ borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: colors.surface }}>
+      {title ? <SectionHeader title={title} /> : null}
+      <View style={cardSurface}>
         {Children.toArray(children).map((child, i) => (
           <View key={i} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.separator }}>
             {child}
@@ -150,35 +151,60 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
   );
 }
 
-/** List row; pressable with a chevron when `onPress` is set. `trailing` sits before the chevron (e.g. a switch). */
+/**
+ * The one list row of the app (COMPONENTS.md "Rows"); pressable with a chevron when `onPress` is set.
+ * `leading`: anything in front instead of an icon (avatar, thumbnail, time stub, check mark).
+ * `meta`: a quiet line above the title (time · place). `badges`: several tags in a row. `trailing` sits before the
+ * chevron (a switch, a button, a price). `selected`: the row of a list-detail layout that is open.
+ */
 export function ListRow({
   title,
   subtitle,
+  meta,
   badge,
+  badges,
   icon,
+  leading,
   onPress,
   trailing,
+  selected,
+  accessibilityRole = 'button',
+  accessibilityLabel,
 }: {
   title: string;
   subtitle?: string;
+  meta?: string;
   badge?: BadgeSpec;
+  badges?: BadgeSpec[];
   icon?: keyof typeof icons;
+  leading?: ReactNode;
   onPress?: () => void;
   trailing?: ReactNode;
+  selected?: boolean;
+  accessibilityRole?: 'button' | 'link' | 'checkbox';
+  accessibilityLabel?: string;
 }) {
+  const tags = badges ?? (badge ? [badge] : []);
   const content = (
     <>
-      {icon ? <Icon name={icon} color={colors.secondaryLabel} /> : null}
+      {leading ?? (icon ? <Icon name={icon} color={colors.secondaryLabel} /> : null)}
       <View style={{ flex: 1, gap: space.xxs }}>
+        {meta ? (
+          <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
+            {meta}
+          </ThemedText>
+        ) : null}
         <ThemedText variant="headline">{title}</ThemedText>
         {subtitle ? (
           <ThemedText variant="subhead" tone="secondaryLabel">
             {subtitle}
           </ThemedText>
         ) : null}
-        {badge ? (
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Badge label={badge.label} muted={badge.tone === 'muted'} />
+        {tags.length ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+            {tags.map((b) => (
+              <Badge key={b.label} label={b.label} muted={b.tone === 'muted'} />
+            ))}
           </View>
         ) : null}
       </View>
@@ -186,9 +212,9 @@ export function ListRow({
       {onPress ? <Icon name="chevron" size="inline" color={colors.tertiaryLabel} /> : null}
     </>
   );
-  const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }] as const;
+  const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }, selected ? { backgroundColor: colors.fill } : null] as const;
   return onPress ? (
-    <Touchable row accessibilityRole="button" onPress={onPress} style={style}>
+    <Touchable row accessibilityRole={accessibilityRole} accessibilityLabel={accessibilityLabel} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} style={style}>
       {content}
     </Touchable>
   ) : (
@@ -258,10 +284,10 @@ export function DateTimeField({
   const date = new Date(value ?? fallback);
   const set = (d: Date) => onChange(mode === 'date' ? new Date(d).setHours(0, 0, 0, 0) : d.getTime());
 
-  let control: ReactNode;
+  let picker: ReactNode;
   if (os === 'web') {
     const iso = localIso(date);
-    control = (
+    picker = (
       <input
         type={mode === 'datetime' ? 'datetime-local' : mode}
         aria-label={label}
@@ -274,7 +300,7 @@ export function DateTimeField({
           if (v && !Number.isNaN(next.getTime())) set(next);
         }}
         style={{
-          minHeight: touchTarget,
+          minHeight: control.md,
           padding: `0 ${space.md}px`,
           border: 'none',
           borderRadius: radius.md,
@@ -286,9 +312,9 @@ export function DateTimeField({
       />
     );
   } else if (os === 'ios' && value !== undefined) {
-    control = <DateTimePicker value={date} mode={mode} display="compact" onValueChange={(_, d) => set(d)} />;
+    picker = <DateTimePicker value={date} mode={mode} display="compact" onValueChange={(_, d) => set(d)} />;
   } else {
-    control = (
+    picker = (
       <Button
         variant="tonal"
         label={value === undefined ? t('manage.shell.pick') : showLocal(value, mode)}
@@ -299,9 +325,9 @@ export function DateTimeField({
 
   return (
     <View style={[pad, { gap: space.xs }]}>
-      <View style={{ minHeight: touchTarget, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
+      <View style={{ minHeight: control.md, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
         <ThemedText>{label}</ThemedText>
-        {control}
+        {picker}
       </View>
       <Caption error={error} />
       {os === 'android' && step ? (
@@ -328,18 +354,15 @@ export function DateTimeField({
 export function useLeaveGuard(dirty: boolean) {
   const [left, setLeft] = useState(false);
   const disable = usePreventRemove(dirty && !left, ({ repeat }) => {
-    const leave = () => {
-      setLeft(true);
-      repeat();
-    };
-    if (os === 'web') {
-      if (window.confirm(t('manage.content.leaveConfirm'))) leave();
-      return;
-    }
-    Alert.alert(t('manage.content.leaveConfirm'), undefined, [
-      { text: t('manage.content.stay'), style: 'cancel' },
-      { text: t('manage.content.leave'), style: 'destructive', onPress: leave },
-    ]);
+    confirm({
+      title: t('manage.content.leaveConfirm'),
+      action: t('manage.content.leave'),
+      cancel: t('manage.content.stay'),
+      onConfirm: () => {
+        setLeft(true);
+        repeat();
+      },
+    });
   });
   return () => {
     setLeft(true);
@@ -379,11 +402,15 @@ export function FormScreen({
   const insets = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= WideBreakpoint && !!aside;
   const [folded, setFolded] = useState(false);
-  const asideHead = asideTitle ? (
-    <ThemedText variant="headline" accessibilityRole="header" style={{ flex: 1, paddingHorizontal: space.xs }}>
-      {asideTitle}
-    </ThemedText>
-  ) : null;
+  const fold = (
+    <Button
+      variant="plain"
+      icon={folded ? 'eye' : 'eyeOff'}
+      label={t(folded ? 'manage.content.previewShow' : 'manage.content.previewHide')}
+      accessibilityState={{ expanded: !folded }}
+      onPress={() => setFolded(!folded)}
+    />
+  );
 
   const form = (
     <View style={{ flex: wide ? 3 : 1 }}>
@@ -391,20 +418,11 @@ export function FormScreen({
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
+        contentContainerStyle={pageContent}>
         {aside && !wide ? (
           <View style={{ gap: space.sm }}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              {asideHead ?? <View style={{ flex: 1 }} />}
-              <Button
-                variant="plain"
-                icon={folded ? 'eye' : 'eyeOff'}
-                label={t(folded ? 'manage.content.previewShow' : 'manage.content.previewHide')}
-                accessibilityState={{ expanded: !folded }}
-                onPress={() => setFolded(!folded)}
-              />
-            </View>
-            {folded ? null : aside}
+            {asideTitle ? <SectionHeader title={asideTitle} accessory={fold} /> : <View style={{ alignItems: 'flex-end' }}>{fold}</View>}
+            {folded ? null : <Appear>{aside}</Appear>}
           </View>
         ) : null}
         {children}
@@ -414,16 +432,12 @@ export function FormScreen({
           borderTopWidth: 1,
           borderTopColor: colors.separator,
           backgroundColor: colors.background,
-          paddingHorizontal: space.lg,
+          paddingHorizontal: pageContent.padding,
           paddingTop: space.md,
           paddingBottom: Math.max(insets.bottom, space.md),
         }}>
-        <View style={{ gap: space.sm, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
-          {error ? (
-            <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-              {error}
-            </ThemedText>
-          ) : null}
+        <View style={{ gap: space.sm, maxWidth: pageContent.maxWidth, width: '100%', alignSelf: 'center' }}>
+          <StatusLine text={error} error />
           {/* wrap-reverse: when both don't fit in one row, the submit button stays on top. */}
           <View style={{ flexDirection: 'row', flexWrap: 'wrap-reverse', gap: space.sm }}>
             {secondary ? <Button variant="tonal" label={secondary.label} onPress={secondary.onPress} disabled={disabled || busy} style={{ flexGrow: 1 }} /> : null}
@@ -440,8 +454,8 @@ export function FormScreen({
       {wide ? (
         <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>
           {form}
-          <ScrollView style={{ flex: 2 }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
-            {asideHead}
+          <ScrollView style={{ flex: 2 }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: pageContent.padding, gap: space.sm }}>
+            {asideTitle ? <SectionHeader title={asideTitle} /> : null}
             {aside}
           </ScrollView>
         </View>

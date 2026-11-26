@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 
 import { query } from './_generated/server';
 import { activeDeal, dealValidAt, publicDeal } from './lib/deals';
+import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
 import { isSolo } from './lib/social';
 
@@ -32,6 +33,7 @@ export const get = query({
       ageMin: event.ageMin ?? null,
       ageMax: event.ageMax ?? null,
       solo: isSolo(event, visiblePlace),
+      proof: proofOf(event, event.tier ?? visiblePlace?.tier ?? 'normal'),
       ticketUrl: event.ticketUrl ?? null,
       source: event.source,
       sourceUrl: event.sourceUrl ?? null,

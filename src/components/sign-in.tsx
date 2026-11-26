@@ -7,15 +7,18 @@ import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
+import { Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { LegalNote } from '@/components/legal';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { duration, ease, iconSize, providerButton, radius, space, stickerTilt, touchTarget, type } from '@/constants/theme';
+import { colors, control, duration, ease, iconSize, providerButton, radius, space, stickerTilt, type, usePoster } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
@@ -57,7 +60,7 @@ function ProviderButton({ provider, onPress }: { provider: 'apple' | 'google'; o
         onPress();
       }}
       style={{
-        minHeight: touchTarget + space.sm,
+        minHeight: control.lg,
         paddingHorizontal: space.xl,
         flexDirection: 'row',
         gap: space.sm,
@@ -69,7 +72,9 @@ function ProviderButton({ provider, onPress }: { provider: 'apple' | 'google'; o
         backgroundColor: c.bg,
       }}>
       <Image source={marks[provider]} tintColor={c.fg} style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
-      <Text style={[type.headline, { color: c.fg }]}>{t(`auth.${provider}`)}</Text>
+      <ThemedText variant="headline" style={{ color: c.fg }}>
+        {t(`auth.${provider}`)}
+      </ThemedText>
     </Touchable>
   );
 }
@@ -96,13 +101,22 @@ export function ProviderButtons() {
   const googleButton = <ProviderButton key="google" provider="google" onPress={() => run(google.signIn)} />;
   return (
     <View style={{ gap: space.md }}>
+      <StatusLine text={failed || flowError ? t('auth.errorGeneric') : undefined} error />
       {os === 'ios' ? [appleButton, googleButton] : [googleButton, appleButton]}
-      {failed || flowError ? (
-        <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-          {t('auth.errorGeneric')}
-        </ThemedText>
-      ) : null}
+      <LegalNote note="signIn" />
     </View>
+  );
+}
+
+/** The capsule text field of the brand posters (setup name, magic-link email), in the poster's colours. */
+export function BrandInput(props: Omit<TextInputProps, 'style' | 'placeholderTextColor'>) {
+  const p = usePoster();
+  return (
+    <TextInput
+      placeholderTextColor={p.muted}
+      {...props}
+      style={[type.title, { minHeight: control.lg, paddingHorizontal: space.lg, borderRadius: radius.full, backgroundColor: p.card, color: p.fg }]}
+    />
   );
 }
 
@@ -194,11 +208,10 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
           {t('auth.emailTitle')}
         </ThemedText>
         <ThemedText style={{ color: muted }}>{t('auth.emailBody')}</ThemedText>
-        <TextInput
+        <BrandInput
           value={email}
           onChangeText={setEmail}
           placeholder={t('auth.emailPlaceholder')}
-          placeholderTextColor={muted}
           aria-label={t('auth.email')}
           autoComplete="email"
           keyboardType="email-address"
@@ -207,14 +220,10 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
           autoFocus
           returnKeyType="send"
           onSubmitEditing={send}
-          style={[type.title, { minHeight: touchTarget + space.sm, paddingHorizontal: space.lg, borderRadius: radius.full, backgroundColor: card, color: fg }]}
         />
-        <Button icon="mail" label={pending ? t('auth.sending') : t('auth.sendLink')} onPress={send} />
-        {error ? (
-          <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-            {error}
-          </ThemedText>
-        ) : null}
+        <StatusLine text={error} error />
+        <Button icon="mail" label={t('auth.sendLink')} busy={pending} onPress={send} />
+        <LegalNote note="signIn" style={{ color: muted }} />
       </View>
       {back}
     </>
@@ -239,5 +248,42 @@ export function SignIn({ intro }: { intro?: string }) {
         }}
       />
     </View>
+  );
+}
+
+/**
+ * Soft sign-up prompt for guests on the public pages (vote, list; SHARING.md, SOCIAL.md "Sign-ups"): concrete benefits,
+ * never a wall. Without `onPress` the button opens the sign-in right here (web has no sheets).
+ * `fonts`: the web vote page is a brand surface with its own body font (BRAND.md).
+ */
+export function SignUpPrompt({
+  title,
+  lines,
+  cta,
+  onPress,
+  fonts,
+}: {
+  title: string;
+  lines: string[];
+  cta: string;
+  onPress?: () => void;
+  fonts?: { body?: TextStyle; bold?: TextStyle };
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Card>
+      <ThemedText variant="headline" accessibilityRole="header" style={fonts?.bold}>
+        {title}
+      </ThemedText>
+      {lines.map((line) => (
+        <View key={line} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
+          <Icon name="checked" size="inline" color={colors.secondaryLabel} />
+          <ThemedText variant="subhead" style={[fonts?.body, { flex: 1 }]}>
+            {line}
+          </ThemedText>
+        </View>
+      ))}
+      {open ? <SignIn /> : <Button variant="tonal" icon="account" label={cta} onPress={onPress ?? (() => setOpen(true))} />}
+    </Card>
   );
 }

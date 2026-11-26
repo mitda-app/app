@@ -10,6 +10,12 @@ export const de = {
   duplicate: 'Duplizieren',
   delete: 'Löschen',
   deleteConfirm: 'Wirklich löschen? Das lässt sich nicht rückgängig machen.',
+  deleted: 'Gelöscht.',
+  cancelledDone: 'Event abgesagt.',
+  uncancelled: 'Event findet wieder statt.',
+  skipped: 'Termin fällt aus.',
+  unskipped: 'Termin findet statt.',
+  seriesEnded: 'Serie beendet.',
   ok: 'Fertig',
   done: {
     published: 'Ist online',
@@ -31,6 +37,8 @@ export const de = {
   ageMax: 'Höchstalter',
   ageTo: 'bis %{age}',
   ticketUrl: 'Ticket-Link',
+  solo: 'Auch solo gut',
+  soloHint: 'Für Leute, die allein kommen: Quiz, Open Mic, Spieleabend. Sie bekommen das Zeichen „Auch solo“.',
 
   // Events
   events: 'Events',
@@ -203,6 +211,12 @@ export const en: typeof de = {
   duplicate: 'Duplicate',
   delete: 'Delete',
   deleteConfirm: 'Really delete? This can’t be undone.',
+  deleted: 'Deleted.',
+  cancelledDone: 'Event cancelled.',
+  uncancelled: 'The event is back on.',
+  skipped: 'Date skipped.',
+  unskipped: 'Date is back on.',
+  seriesEnded: 'Series ended.',
   ok: 'Done',
   done: {
     published: 'It’s live',
@@ -224,6 +238,8 @@ export const en: typeof de = {
   ageMax: 'Maximum age',
   ageTo: 'up to %{age}',
   ticketUrl: 'Ticket link',
+  solo: 'Good on your own',
+  soloHint: 'For people who come alone: quiz, open mic, games night. They get the “Good solo” badge.',
 
   events: 'Events',
   upcoming: 'Upcoming',

@@ -1,19 +1,19 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { Stack, usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
+import { Page, PageTitle } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { SignIn } from '@/components/sign-in';
-import { ThemedText } from '@/components/themed-text';
+import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { Page, PageSkeleton } from '@/screens/manage/page';
+import { PageSkeleton } from '@/screens/manage/page';
 import { savePendingInvite, takePendingInvite } from '@/utils/guest';
-import { haptic } from '@/utils/haptics';
-import { errorText } from '@/utils/manage-error';
 
 /**
  * Brings a fresh sign-in back to the invite it started from. Lives in the root layout because the emailed
@@ -40,8 +40,8 @@ export function InvitePage({ token }: { token: string }) {
   const [now] = useState(() => Date.now());
   const invite = useQuery(api.team.invite, { token, now });
   const accept = useMutation(api.team.acceptInvite);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const { run, busy, error } = useRun();
+  const [accepted, setAccepted] = useState(false);
   const signedOut = !isLoading && !isAuthenticated;
   const state = invite?.state;
 
@@ -49,48 +49,34 @@ export function InvitePage({ token }: { token: string }) {
     if (state === 'open' && signedOut) savePendingInvite(`/invite/${token}`);
   }, [state, signedOut, token]);
 
-  const submit = async () => {
-    if (busy) return;
-    setBusy(true);
-    setError(undefined);
-    try {
+  const submit = () =>
+    run(async () => {
       const { organizerId } = await accept({ token });
-      haptic.success();
+      setAccepted(true);
       router.replace(`/manage/${organizerId}` as Href);
-    } catch (e) {
-      haptic.error();
-      setError(errorText(e));
-      setBusy(false);
-    }
-  };
+    });
 
   let content;
   if (invite === undefined) content = <PageSkeleton />;
   else if (invite === null) content = <Message icon="empty" title={t('manage.team.notFound')} body={t('manage.team.askNew')} />;
-  // `busy`: accepting flips the state to 'member' a moment before this page is replaced.
-  else if (invite.state === 'member' && !busy) {
+  // `busy`, `accepted`: accepting flips the state to 'member' a moment before this page is replaced.
+  else if (invite.state === 'member' && !busy && !accepted) {
     content = <Message icon="checked" title={t('manage.team.member')} action={{ label: t('manage.team.toManage'), onPress: () => router.replace('/manage' as Href) }} />;
   } else if (invite.state === 'used' || invite.state === 'expired') {
     content = <Message icon="time" title={t(`manage.team.${invite.state}`)} body={t('manage.team.askNew')} />;
   } else {
     content = (
       <>
-        <View style={{ gap: space.sm }}>
-          <ThemedText variant="title" accessibilityRole="header">
-            {t('manage.team.inviteOpen', { name: invite.organizerName, role: t(`manage.team.role.${invite.role}`) })}
-          </ThemedText>
-          <ThemedText tone="secondaryLabel">{t(`manage.team.roleHint.${invite.role}`)}</ThemedText>
-        </View>
+        <PageTitle
+          title={t('manage.team.inviteOpen', { name: invite.organizerName, role: t(`manage.team.role.${invite.role}`) })}
+          subtitle={t(`manage.team.roleHint.${invite.role}`)}
+        />
         {isLoading ? (
           <PageSkeleton />
         ) : isAuthenticated ? (
-          <View style={{ gap: space.sm }} aria-busy={busy}>
-            {error ? (
-              <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-                {error}
-              </ThemedText>
-            ) : null}
-            <Button label={busy ? t('manage.team.accepting') : t('manage.team.accept')} onPress={submit} />
+          <View style={{ gap: space.sm }}>
+            <StatusLine text={error} error />
+            <Button label={t('manage.team.accept')} busy={busy} onPress={submit} />
           </View>
         ) : (
           <SignIn intro={t('manage.team.inviteSignIn')} />
@@ -99,5 +85,11 @@ export function InvitePage({ token }: { token: string }) {
     );
   }
 
-  return <Page title={t('manage.team.inviteTitle')}>{content}</Page>;
+  return (
+    <Page>
+      {/* One title only: the bar stays blank, the invitation itself is the page's title. */}
+      <Stack.Screen options={{ title: t('manage.team.inviteTitle'), headerTitle: '' }} />
+      {content}
+    </Page>
+  );
 }

@@ -6,27 +6,27 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { ChoiceChips, Field, FormScreen, ListRow, Section } from '@/components/form';
-import { DetailState } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
+import { useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
-import { haptic } from '@/utils/haptics';
-import { errorText } from '@/utils/manage-error';
 import { copyLink, shareLink } from '@/utils/share';
 
 import { imageArgs, imageOf, ImageSection, type ImageState } from './image';
-import { useToast } from './toast';
+import { InfoCard, PageState } from './page';
 
 type Place = NonNullable<FunctionReturnType<typeof api.manage.place>>;
 
+// The lists of both place forms (this one and the admin's, admin/place.tsx).
 // Venue kinds out of category.*; the rest of that list describes events.
-const CATEGORIES = ['bar', 'club', 'beergarden', 'cafe', 'culture', 'sport', 'games', 'activity', 'market'];
-const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
-const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repeat(Number(value)) }));
+export const CATEGORIES = ['bar', 'club', 'beergarden', 'cafe', 'culture', 'sport', 'games', 'activity', 'market'];
+export const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
+export const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repeat(Number(value)) }));
 
 /** Known keys plus whatever the place already has, so saving never drops a label we have no copy for. */
-const options = (scope: 'category' | 'tag', known: string[], current: string[]) =>
+export const options = (scope: 'category' | 'tag', known: string[], current: string[]) =>
   [...new Set([...known, ...current])].map((value) => ({ value, label: t(`${scope}.${value}`, { defaultValue: value }) }));
 
 export function ManagePlace({ org, id }: { org: string; id: string }) {
@@ -34,10 +34,7 @@ export function ManagePlace({ org, id }: { org: string; id: string }) {
   const place = useQuery(api.manage.place, { organizerId: org, placeId: id });
   if (!place) {
     return (
-      <DetailState
-        loading={place === undefined}
-        notFound={{ title: t('common.notFound'), back: t('manage.shell.title'), onBack: () => router.replace(`/manage/${org}` as Href) }}
-      />
+      <PageState title={t('manage.shell.placeTitle')} loading={place === undefined} back={t('manage.shell.title')} onBack={() => router.replace(`/manage/${org}` as Href)} />
     );
   }
   return <PlaceForm org={org} place={place} />;
@@ -56,24 +53,18 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
   const [priceLevel, setPriceLevel] = useState(place.priceLevel);
   const [image, setImage] = useState(() => imageOf(place));
   const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const { busy, error, run, fail } = useRun();
 
-  const submit = async () => {
-    if (image.uploading) return setError(t('manage.shell.image.wait'));
-    setBusy(true);
-    setError(undefined);
-    try {
-      const saved = await updatePlace({ organizerId: org, placeId: place._id, name, address, categories, tags, setting, priceLevel, ...imageArgs(image) });
-      haptic.success();
-      // The toast lives in ManageLayout, so it stays while this screen closes.
-      toast.show(t(saved.pendingChange ? 'manage.shell.savedPending' : 'manage.shell.saved'));
-      router.back();
-    } catch (e) {
-      haptic.error();
-      setError(errorText(e));
-      setBusy(false);
-    }
+  const submit = () => {
+    if (image.uploading) return fail(t('manage.shell.image.wait'));
+    run(
+      () => updatePlace({ organizerId: org, placeId: place._id, name, address, categories, tags, setting, priceLevel, ...imageArgs(image) }),
+      (saved) => {
+        // The toast lives at the app root, so it stays while this screen closes.
+        router.back();
+        return t(saved.pendingChange ? 'manage.shell.savedPending' : 'manage.shell.saved');
+      },
+    );
   };
 
   const pending = place.pendingChange;
@@ -89,9 +80,13 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
     <FormScreen title={t('manage.shell.placeTitle')} submitLabel={t('manage.shell.save')} onSubmit={submit} busy={busy} error={error}>
       {/* The reason stays until the next name/address change is sent in. */}
       {place.reviewNote && !pending ? (
-        <Section footer={place.status === 'hidden' ? undefined : t('manage.shell.placeRejectedHint')}>
-          <ListRow icon="warning" title={t(place.status === 'hidden' ? 'manage.shell.placeHidden' : 'manage.shell.placeRejected')} subtitle={place.reviewNote} />
-        </Section>
+        <InfoCard
+          alert
+          icon="warning"
+          title={t(place.status === 'hidden' ? 'manage.shell.placeHidden' : 'manage.shell.placeRejected')}
+          body={place.reviewNote}
+          hint={place.status === 'hidden' ? undefined : t('manage.shell.placeRejectedHint')}
+        />
       ) : null}
       {place.status === 'published' ? (
         <Section>

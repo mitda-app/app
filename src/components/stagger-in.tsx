@@ -13,7 +13,8 @@ export function StaggerIn({ index, play = true, children }: { index: number; pla
   const staggered = index < stagger.max;
   const p = useSharedValue(staggered ? 0 : 1);
   useEffect(() => {
-    if (staggered) p.set(play ? withDelay(index * stagger.gap, withSpring(1, spring.default)) : 0);
+    // A row whose index moved past the staggered ones while hidden must not stay hidden.
+    p.set(!staggered ? 1 : play ? withDelay(index * stagger.gap, withSpring(1, spring.default)) : 0);
   }, [p, play, index, staggered]);
   // The spring may overshoot a hair: fine for the rise, never for opacity.
   const style = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()), transform: [{ translateY: (1 - p.get()) * stagger.rise }] }));

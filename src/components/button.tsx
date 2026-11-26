@@ -3,7 +3,7 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget, unfitOpacity, useBrand, type icons } from '@/constants/theme';
+import { colors, control, radius, space, useBrand, type icons } from '@/constants/theme';
 
 /**
  * Content-layer button. Capsule on every platform (HIG capsule = M3 Expressive round button).
@@ -48,7 +48,7 @@ export function Button({
       onPress={onPress}
       style={[
         {
-          minHeight: touchTarget,
+          minHeight: control.md,
           paddingHorizontal: space.xl,
           flexDirection: 'row',
           gap: space.sm,
@@ -57,7 +57,6 @@ export function Button({
           borderRadius: radius.full,
           backgroundColor: variant === 'filled' ? brand.accent : variant === 'tonal' ? colors.fill : 'transparent',
         },
-        off ? { opacity: unfitOpacity } : null,
         style,
       ]}>
       {icon ? <Icon name={icon} size="inline" color={fg} /> : null}

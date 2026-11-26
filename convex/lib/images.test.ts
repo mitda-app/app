@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cleanImageUrl } from './images.ts';
+import { cleanImageUrl, fetchableUrl, imageType } from './images.ts';
 
 test('image links: https only, trimmed, bounded', () => {
   assert.equal(cleanImageUrl('https://example.com/a.jpg'), 'https://example.com/a.jpg');
@@ -20,5 +20,37 @@ test('image links: https only, trimmed, bounded', () => {
     'https://example.com/' + 'a'.repeat(500),
   ]) {
     assert.equal(cleanImageUrl(bad), undefined, String(bad));
+  }
+});
+
+test('server copy: only public https hosts', () => {
+  assert.equal(fetchableUrl('https://upload.wikimedia.org/a.jpg'), true);
+  assert.equal(fetchableUrl('https://cdn.example.com/x.webp?w=800'), true);
+  for (const bad of [
+    'http://example.com/a.jpg',
+    'https://example.com:8443/a.jpg',
+    'https://user:pw@example.com/a.jpg',
+    'https://127.0.0.1/a.jpg',
+    'https://2130706433/a.jpg', // 127.0.0.1 as a number
+    'https://0x7f.1/a.jpg',
+    'https://169.254.169.254/latest/meta-data',
+    'https://[::1]/a.jpg',
+    'https://localhost/a.jpg',
+    'https://foo.localhost/a.jpg',
+    'https://backend/a.jpg', // single-label docker name
+    'https://printer.local/a.jpg',
+    'https://db.internal./a.jpg',
+    'not a url',
+  ]) {
+    assert.equal(fetchableUrl(bad), false, bad);
+  }
+});
+
+test('server copy: image types we keep', () => {
+  assert.equal(imageType('image/jpeg'), 'image/jpeg');
+  assert.equal(imageType('Image/PNG; charset=binary'), 'image/png');
+  assert.equal(imageType('image/webp'), 'image/webp');
+  for (const bad of [null, '', 'text/html', 'image/svg+xml', 'image/heic', 'application/octet-stream']) {
+    assert.equal(imageType(bad), null, String(bad));
   }
 });

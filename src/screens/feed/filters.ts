@@ -1,14 +1,65 @@
 import { useSyncExternalStore } from 'react';
+import { AppState } from 'react-native';
 
-import { t } from '@/i18n';
+import { feedWindow, nightDay, nightOffset, wallClock, type FeedRange } from '@convex/lib/time';
+import { i18n, t } from '@/i18n';
 import { de, type Strings } from '@/i18n/de';
 
-// The "Wann" menu, shared by Entdecken and the map. Windows: convex/lib/time.ts.
-export type Range = 'tonight' | 'tomorrow' | 'weekend' | 'week';
-export const RANGES: Range[] = ['tonight', 'tomorrow', 'weekend', 'week'];
-export const WHEN_SECTIONS = [{ options: RANGES.map((r) => ({ value: r, label: t(`feed.range.${r}`) })) }];
+// The day strip, shared by Entdecken and the map. Windows: convex/lib/time.ts ("week" stays valid there, the strip has no use for it).
+export type Range = Exclude<FeedRange, 'week'>;
+export const RANGES: Range[] = ['tonight', 'tomorrow', 'weekend', 'day2', 'day3', 'day4', 'day5', 'day6'];
 
-// One "Wann" for the whole app, so Entdecken and the map always show the same day (same store shape as utils/plan-tray).
+// One city for now; every label is in its time, not the device's (same as utils/format.ts).
+const TZ = 'Europe/Berlin';
+const HOUR = 3600_000;
+const fmt = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, ...options });
+const shortDay = fmt({ weekday: 'short' });
+const longDay = fmt({ weekday: 'long' });
+const dateLine = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
+
+/** Noon of the day a single-night range starts on; null for the weekend. */
+const dayOf = (range: Range, now: number) => {
+  const n = nightOffset(range);
+  return n === null ? null : nightDay(n, now, TZ);
+};
+/** day2 … day6 have no name of their own: they are called by their weekday. */
+const weekdayOf = (range: Range, now: number) => (range.startsWith('day') ? dayOf(range, now) : null);
+
+/** The strip's entries: Heute · Morgen · Wochenende · Mi · Do … */
+export const dayOptions = (now: number) =>
+  RANGES.map((range) => {
+    const day = weekdayOf(range, now);
+    return day === null
+      ? { value: range, label: t(`feed.range.${range}`) }
+      : { value: range, label: shortDay.format(day), accessibilityLabel: longDay.format(day) };
+  });
+
+/** "Heute Abend, Felix." / "Samstag." */
+export function heroTitle(range: Range, now: number, name: string | undefined) {
+  const day = weekdayOf(range, now);
+  return t(`feed.${name ? 'heroNamed' : 'hero'}.${day === null ? range : 'day'}`, { name, day: day === null ? undefined : longDay.format(day) });
+}
+
+/** "Do., 26. Nov." for a single night, "Fr. – So., 29. Nov." for the weekend (from today on once it has begun). */
+export function dateLabel(range: Range, now: number) {
+  const day = dayOf(range, now);
+  if (day !== null) return dateLine.format(day);
+  const [from, to] = feedWindow('weekend', now, TZ);
+  // A night belongs to the day it starts on; the window ends Monday 06:00.
+  const first = from - 6 * HOUR;
+  const last = to - 12 * HOUR;
+  return shortDay.format(first) === shortDay.format(last) ? dateLine.format(last) : `${shortDay.format(first)} – ${dateLine.format(last)}`;
+}
+
+/** The timeline's group of an event: the time of day within one night, the day when the range spans several. */
+export function timeGroup(range: Range, startsAt: number) {
+  if (range === 'weekend') return longDay.format(startsAt - 6 * HOUR);
+  const h = wallClock(startsAt, TZ).h;
+  return t(`feed.group.${h < 6 ? 'late' : h < 18 ? 'day' : h < 21 ? 'evening' : 'night'}`);
+}
+
+// One store for the whole app (same shape as utils/plan-tray): the day, so Entdecken and the map always show the same
+// one, and the filters, so the filter sheet (its own route) can change what the feed shows.
 // `now` is fixed per pick so the subscriptions aren't recreated every render.
 let when: { range: Range; now: number } = { range: 'tonight', now: Date.now() };
 const listeners = new Set<() => void>();
@@ -16,16 +67,27 @@ const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => listeners.delete(l);
 };
+const emit = () => listeners.forEach((l) => l());
 const getWhen = () => when;
+// Back in the app after a while (the next day, even): the clock moves on, so "Heute" is today again.
+const STALE = 10 * 60_000;
+AppState.addEventListener('change', (state) => {
+  if (state === 'active' && Date.now() - when.now > STALE) pickRange(when.range);
+});
+/** Returns the new `now`. */
 export function pickRange(range: Range) {
   when = { range, now: Date.now() };
-  listeners.forEach((l) => l());
+  emit();
+  return when.now;
 }
 export const useWhen = () => useSyncExternalStore(subscribe, getWhen, getWhen);
 
 export type KindFilter = 'all' | 'events' | 'places';
-export type Flag = 'free' | 'deals' | 'indoor' | 'alcoholFree';
-export const FLAGS: Flag[] = ['free', 'deals', 'indoor', 'alcoholFree'];
+export type Flag = 'free' | 'deals' | 'indoor' | 'alcoholFree' | 'solo' | 'following';
+// Extras has two groups: facts about the place, and "Für dich" (docs/tech/SOCIAL.md).
+export const FACT_FLAGS: Flag[] = ['free', 'deals', 'indoor', 'alcoholFree'];
+export const SOCIAL_FLAGS: Flag[] = ['solo', 'following'];
+export const FLAGS: Flag[] = [...FACT_FLAGS, ...SOCIAL_FLAGS];
 export const KINDS: KindFilter[] = ['all', 'events', 'places'];
 /**
  * Every category, for the feed filter, setup and the account card. One source: the label map in i18n/de.ts. A new
@@ -33,3 +95,29 @@ export const KINDS: KindFilter[] = ['all', 'events', 'places'];
  */
 export type Category = keyof Strings['category'];
 export const CATEGORIES = Object.keys(de.category) as Category[];
+
+/** What the feed is narrowed to. `flags` holds only the ones that are on, so equal filters are equal query arguments. */
+export type Filters = { kind: KindFilter; category?: Category; flags: Partial<Record<Flag, true>> };
+const NO_FILTERS: Filters = { kind: 'all', flags: {} };
+let filters = NO_FILTERS;
+const getFilters = () => filters;
+const setFilters = (next: Filters) => {
+  filters = next;
+  emit();
+};
+export const useFilters = () => useSyncExternalStore(subscribe, getFilters, getFilters);
+export const setKind = (kind: KindFilter) => setFilters({ ...filters, kind });
+/** Picking the chosen category again clears it. */
+export const toggleCategory = (category: Category) => setFilters({ ...filters, category: filters.category === category ? undefined : category });
+export function toggleFlag(flag: Flag) {
+  const { [flag]: on, ...rest } = filters.flags;
+  setFilters({ ...filters, flags: on ? rest : { ...rest, [flag]: true } });
+}
+export const resetFilters = () => setFilters(NO_FILTERS);
+
+/** The active filters in words, in the sheet's order: "Events", "Bars", "Kostenlos". Empty when nothing is filtered. */
+export const filterLabels = ({ kind, category, flags }: Filters): string[] => [
+  ...(kind === 'all' ? [] : [t(`filter.${kind}`)]),
+  ...(category ? [t(`category.${category}`)] : []),
+  ...FLAGS.filter((f) => flags[f]).map((f) => t(`filter.${f}`)),
+];

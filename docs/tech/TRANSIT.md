@@ -18,10 +18,10 @@ Status: decided 2026-11-26, not built yet. Owner priority: best user experience 
 
 | Source | Content | Licence | Use |
 |---|---|---|---|
-| **DELFI Germany-wide GTFS, cut to Saxony** (via gtfs.de / opendata-oepnv.de) | All networks incl. VMS buses/trams **and regional trains** (DB, MRB, Erzgebirgsbahn) | Check before launch, attribution required | Main timetable. Imported **daily** |
+| **DELFI Germany-wide GTFS, cut to Saxony** ([gtfs.de free feed](https://gtfs.de/de/feeds/de_full/)) | All networks incl. every VMS bus/tram **and regional trains** (DB, MRB, Erzgebirgsbahn) | Creative Commons 4.0 (per gtfs.de), attribution required | Main and only timetable. The free feed is refreshed **weekly** (last on a Saturday); we check daily and import when it changed |
 | **Germany-wide GTFS-RT** ([gtfs.de realtime](https://gtfs.de/de/realtime/)) | Delays, cancellations | CC BY-SA 4.0 (credit; anything we pass on under the same licence) | Live data on the night, read by MOTIS |
-| VMS GTFS ([vms.de downloads](https://www.vms.de/vms/service/downloads/)) | VMS buses, trams, Chemnitz-Bahn | CC BY 4.0, "VMS GmbH" | Cross-check that DELFI covers every small-town bus; fallback |
-| VMS live data (ITCS) | Live positions for almost all VMS buses | Not public | **Ask VMS for access** (fits P5 local relationships) |
+| VMS GTFS ([vms.de downloads](https://www.vms.de/vms/service/downloads/)) | VMS buses, trams, Chemnitz-Bahn | CC BY 4.0, "VMS GmbH" | **Not needed:** DELFI contains all of it (measured below). Fallback only |
+| VMS live data (ITCS) | Live positions for almost all VMS buses | Not public | Mostly reaches us already through the gtfs.de feed (measured below). Asking VMS directly is optional, for the remaining gaps |
 | OpenStreetMap | Walking paths to stops | ODbL, attribution | Footpaths in MOTIS |
 
 Checked 2026-11-26 in the VMS GTFS: 404 lines (387 bus, 11 tram, 1 cable car) from 12 operators, good small-town coverage (e.g. Annaberg 101 stops, Olbernhau 81, Oberwiesenthal 27). **But no regional trains except the Chemnitz-Bahn (C11–C15)**, so VMS alone misses the late train to Zwickau, Leipzig or Annaberg. Its calendar ended 2026-12-12 (timetable year change). No platform or wheelchair data.
@@ -35,8 +35,24 @@ Checked 2026-11-26 in the VMS GTFS: 404 lines (387 bus, 11 tram, 1 cable car) fr
 | OpenTripPlanner | Same data, so same accuracy, but heavier on RAM |
 | VMS EFA endpoint | Unofficial and undocumented, **don't use** |
 
-The client never calls MOTIS. A Convex action (`transit proxy`) calls it, applies the timeout and caches results, so the engine can be swapped by changing only the proxy.
-Server size: measure with the real Saxony import before building. It may fit next to Convex, or need a small second VPS.
+The client never calls MOTIS. Convex actions in `convex/transit.ts` call it (`home`: last connection, `stops`: home-stop search) with a 3 s timeout, so the engine can be swapped by changing only that file. The rules live in `convex/lib/transit.ts` (tested in `transit.test.ts`). `TRANSIT_URL` points Convex at MOTIS; empty = transit lines hidden.
+
+**Deployment:** the `transit/` folder is a Docker image (MOTIS 2.11.4 + Python) deployed on Coolify. On first start it downloads the feed and OSM, cuts Saxony (`cut_saxony.py`, tested at build), imports and serves (8.6 min, peak ~2.6 GB RAM, measured end to end). Every night at 02:xx UTC it re-downloads the feed and re-imports only if the file changed, while the old data keeps serving; then it swaps folders and restarts (6 s). OSM is refreshed every 30 days.
+### Measured 2026-11-26 (MOTIS v2.11.4, Docker, Saxony cut + Saxony OSM)
+
+| What | Result |
+|---|---|
+| Input | DELFI Germany GTFS 283 MB → Saxony cut 21 MB (136k trips, 1,928 lines incl. 163 rail); Saxony OSM 258 MB |
+| DELFI vs VMS | Same small-town stops (Annaberg 101 = 101, Olbernhau 81 = 81) and trip for trip: Fri 27.11. 10,405 bus trips vs 10,301 in VMS, trams/Chemnitz-Bahn/cable car identical |
+| Import | 0.6 min, **peak ~2.3 GB RAM** (sampled every 2 s, so the true peak may be a bit higher), **629 MB data on disk** |
+| Server | **~340–365 MB RAM** while serving; route queries 100–900 ms; stop search for the home-stop picker works |
+| Live feed | gtfs.de free GTFS-RT loads in ~1 s per minute; at Zentralhaltestelle on a Thursday evening 19/27 bus, 16/20 tram, 3/5 Chemnitz-Bahn departures had live times |
+| Real answers (Fri night from Zentralhaltestelle) | Zwickau Hbf: last 23:21 RB30 → 00:18, next 04:00 · Mittweida: 23:26 C14 → 23:54 · Annaberg-Buchholz Süd: 22:15 C11 > RB80 → 23:48 · Olbernhau West: 21:56 C13 > RB81 → 23:09 |
+
+**Sizing:** serving fits next to Convex on a small VPS. The weekly import needs ~2.5 GB free RAM for a minute, so either the VPS has ~4 GB total, or the import runs elsewhere (e.g. a CI job) and only the 629 MB `data` folder is copied over; `motis server` needs only that folder.
+
+Lean config used: no map tiles, no route shapes, no railviz (our own map draws everything); geocoding on (home-stop search); `osr_footpath: true` (walking times along real OSM paths); GTFS-RT `https://realtime.gtfs.de/realtime-free.pb`, updated every 60 s.
+Gotchas: the image runs as uid 100:101, so its data volume must be owned by that user; MOTIS memory-maps its data, so don't put `data` on a Windows bind mount.
 
 ## Keeping answers correct (freshness)
 
@@ -49,8 +65,8 @@ When a change reaches us depends on how early the operator publishes it:
 | On the night (cancellation, delay) | Live data only | Within about a minute via GTFS-RT |
 
 Rules:
-1. **Never store an answer as final.** Compute when a page is opened, cache the result **tagged with the timetable version** it came from. A new import makes every older cached answer invalid on its own; no change tracking needed.
-2. **Daily import** at night (free). Each import gets a version id.
+1. **Never store an answer as final.** Compute when a page is opened (no server cache, see Caching), so every answer comes from the newest import.
+2. **Daily check, import when the feed changed** (the free feed changes weekly). Each import gets a version id.
 3. **Live feed always on** in MOTIS, so the night itself uses delays and cancellations.
 4. **Re-check saved plans and reminders on the night:** once in the afternoon and once about 30 min before the last departure. Notify only if the answer changed.
 5. **Dates beyond the feed's calendar** show "Fahrplan noch nicht veröffentlicht".
@@ -65,18 +81,17 @@ Input: venue location, home stop (or coarse home town), service date, earliest d
 3. Return: departure time, departure stop, walking time to the stop, changes, arrival time, and whether live data was used.
 4. Nothing found: "Keine Verbindung mehr. Erste Verbindung: 05:12".
 
-## Caching
+## Caching and ids
 
-- Key: `(origin_stop_cluster, home_stop_id, service_date, feed_version)`. Venues map to their nearest stops (`place.nearest_stop_ids`, computed once per import from GTFS stops).
-- Cached answers are valid until the next import. Answers that use live data are short-lived (minutes) and only computed for the night-of checks.
-- No blanket precomputing: compute on demand. Re-checks run only for saved plans and active reminders, which keeps server work small.
-- Stored in `transit_cache` ([DATA_MODEL.md](DATA_MODEL.md)).
+- **No server-side cache (2026-11-26):** a cached answer would store a person's home town on the server, which the privacy rule forbids, and MOTIS answers in 0.1–0.9 s. The device keeps answers for the session. Revisit only if load requires it.
+- **No stored stop ids:** the free feed uses short generated ids (`3h7x`) that can change per release. Venues route from their coordinates, the home stop is kept as name + coordinates, and MOTIS finds the stops itself (up to 30 min walking at either end).
+- No precomputing: compute on demand. Re-checks run only for saved plans and active reminders.
 
 ## Privacy: where the home stop lives
 
 - The home location is a **stop or town**, never a street address. Optional and deletable.
 - **Stored on the device by default.** Each route request sends it to the proxy once; it's not stored or logged on the server.
-- **Only when the person turns on the night reminder** is the home stop stored server-side (`user_profile.home_stop_id`), because the server has to run the re-checks and send the push. Turning the reminder off deletes it there.
+- **Only when the person turns on the night reminder** is the home stop stored server-side (`user_profile.home_stop`, name + coordinates), because the server has to run the re-checks and send the push. Turning the reminder off deletes it there.
 
 ## Failure behaviour
 
@@ -91,9 +106,9 @@ If MOTIS is down or slow (>3 s timeout), hide the transit line and show only the
 
 ## Open
 
-- DELFI GTFS licence and update frequency; confirm DELFI includes every VMS small-town bus (compare against the VMS feed).
-- Whether the gtfs.de live feed includes VMS buses; request VMS live data access.
-- MOTIS memory/disk for the Saxony import (measure).
+- Exact wording of the gtfs.de Creative Commons licence (BY vs BY-SA) for the timetable feed, and the attribution text to show.
+- Whether to pay for a more frequently updated gtfs.de/DELFI feed if weekly turns out too slow for short-notice changes (watch it first).
+- Where the weekly import runs (VPS with ~4 GB, or CI copying the `data` folder).
 - Default event duration when an event has no end time.
 
 ## Later

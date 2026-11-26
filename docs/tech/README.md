@@ -12,7 +12,12 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [TRANSIT.md](TRANSIT.md) | "Wie komm ich heim?": last connection home, automated | PRODUCT §3 P3 |
 | [AGE.md](AGE.md) | One self-declared age for alcohol deals and age-limited events; alcohol-free variants | PRODUCT §5, §10.4 |
 | [WEATHER.md](WEATHER.md) | Weather-aware ranking, automated | PRODUCT §7 |
+| [LEGAL.md](LEGAL.md) | Impressum, privacy, terms, partner terms: decisions and open to-dos | PRODUCT §10.4 |
 | [MANAGE.md](MANAGE.md) | Venue & admin dashboard: roles, review, join/claim requests, team invites, repeating events | PRODUCT §3 P1/P5, §7 |
+| [SOCIAL.md](SOCIAL.md) | Auch solo, Offene Runde (age pools), Crew, friend signals, Folgen, Listen | PRODUCT §4, §7.2 |
+| [DEVICE_TESTING.md](DEVICE_TESTING.md) | Dev-client builds on real phones without developer accounts: local Android APK, iOS IPA via GitHub Actions + Feather | — |
+| [HYPE.md](HYPE.md) | Social proof: which entries are "Beliebt" / "Gerade angesagt", the signals, open tracking, admin override | PRODUCT §4 |
+| [RANKING.md](RANKING.md) | What gets to whom: editorial tier, interests, age fit; picks rail, compact rows, "Für dich" | PRODUCT §3 P4, §7 |
 | [SURPRISE_ME.md](SURPRISE_ME.md) | "Überrasch mich" evening builder + Kneipentour preset | PRODUCT §7 |
 
 ## Ground rules for all agents

@@ -6,7 +6,8 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { audit, isTrusted, needsReview, requireRole, TRUST_AFTER } from './lib/access';
 import { publicDeal } from './lib/deals';
-import { cleanImageUrl, imageFor } from './lib/images';
+import { cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
+import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { announce } from './follows';
 import { checkDeal, checkEvent, checkPriceLevel, labels, publishState, text } from './lib/manage';
@@ -77,6 +78,11 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
     priceMax: e.priceMax ?? null,
     ageMin: e.ageMin ?? null,
     ageMax: e.ageMax ?? null,
+    tier: e.tier ?? null, // null = like its place; set by admins (admin.rankEvent)
+    fitAgeMin: e.fitAgeMin ?? null,
+    fitAgeMax: e.fitAgeMax ?? null,
+    hype: e.hype ?? null, // computed hourly (convex/hype.ts); admins may override it
+    hypeOverride: e.hypeOverride ?? null,
     ticketUrl: e.ticketUrl ?? null,
     solo: e.solo ?? false,
     status: e.status,
@@ -110,13 +116,10 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
 // --- Images (docs/tech/DATA_MODEL.md#images) ---
 
 const imageArgs = { imageUrl: v.optional(v.string()), imageId: v.optional(v.id('_storage')), imageHidden: v.optional(v.boolean()) };
-// Also in src/utils/pick-image.ts. No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
-const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden'>;
 
 /** Checked image fields; like every other field the form sends all three, so an unset one is cleared. Deletes the upload it replaces. */
-async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged) {
+async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId'>) {
   const imageUrl = cleanImageUrl(args.imageUrl);
   if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
   if (args.imageId !== old?.imageId) {
@@ -125,7 +128,10 @@ async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged) {
     if (args.imageId && !(file && IMAGE_TYPES.includes(file.contentType ?? '') && file.size <= MAX_IMAGE_BYTES)) throw new ConvexError('bad image');
     if (old?.imageId) await ctx.storage.delete(old.imageId);
   }
-  return { imageUrl, imageId: args.imageId, imageHidden: args.imageHidden || undefined };
+  // Our copy of the link (convex/mirror.ts) stays only while the link does; a new link is copied after the save.
+  const keep = imageUrl === old?.imageUrl;
+  if (!keep && old?.imageCopyId) await ctx.storage.delete(old.imageCopyId);
+  return { imageUrl, imageCopyId: keep ? old?.imageCopyId : undefined, imageId: args.imageId, imageHidden: args.imageHidden || undefined };
 }
 
 /** The entry's own image fields for its form, plus a URL to show the upload. */
@@ -275,6 +281,7 @@ export const updatePlace = mutation({
       verifiedAt: Date.now(),
       ...identity,
     });
+    await mirrorImages(ctx, [{ table: 'places', id: p._id }]);
     await audit(ctx, access, 'place.update', { organizerId: access.organizer._id, target: p._id });
     return { pendingChange: changed && !access.asAdmin };
   },
@@ -351,6 +358,7 @@ export const createEvent = mutation({
       verifiedAt: Date.now(),
     });
     await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
+    await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
     await announce(ctx, 'events', eventId);
     await audit(ctx, access, 'event.create', { organizerId: access.organizer._id, target: eventId });
     return { eventId, status: state.status, review: state.review ?? null };
@@ -375,6 +383,7 @@ export const updateEvent = mutation({
       ...(e.seriesId && { detached: true }), // "only this date": series edits no longer touch it
       verifiedAt: Date.now(),
     });
+    await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
     await announce(ctx, 'events', e._id);
     await audit(ctx, access, 'event.update', { organizerId: access.organizer._id, target: e._id });
     return { status: state.status, review: state.review ?? null };
@@ -410,6 +419,7 @@ export const deleteEvent = mutation({
     if (e.status !== 'draft' || e.seriesId) throw new ConvexError('bad status');
     await ctx.db.delete(e._id);
     if (e.imageId) await ctx.storage.delete(e.imageId);
+    if (e.imageCopyId) await ctx.storage.delete(e.imageCopyId);
     await audit(ctx, access, 'event.delete', { organizerId: access.organizer._id, target: e._id, detail: e.title });
   },
 });

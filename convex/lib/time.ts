@@ -1,6 +1,11 @@
 // Time windows for the feed, computed in the city's timezone (DST-safe).
 
-export type FeedRange = 'tonight' | 'tomorrow' | 'weekend' | 'week';
+// `day2` … `day6`: the single night that starts 2 … 6 days from "tonight" (the day strip's weekdays).
+export type FeedRange = 'tonight' | 'tomorrow' | 'weekend' | 'week' | `day${2 | 3 | 4 | 5 | 6}`;
+
+/** How many nights after "tonight" a single-night range starts (tomorrow = 1, day3 = 3); null for weekend and week. */
+export const nightOffset = (range: FeedRange) =>
+  range === 'tonight' ? 0 : range === 'tomorrow' ? 1 : range.startsWith('day') ? Number(range.slice(3)) : null;
 
 const fmtCache = new Map<string, Intl.DateTimeFormat>();
 function fmt(tz: string) {
@@ -52,11 +57,18 @@ export function feedWindow(range: FeedRange, now: number, tz: string): [number, 
   // The day "tonight" ends on: before 06:00 we are still in last night.
   const endDay = w.h < 6 ? w.d : w.d + 1;
   if (range === 'tonight') return [now, fromWallClock(w.y, w.m, endDay, 6, tz)];
-  if (range === 'tomorrow') return [fromWallClock(w.y, w.m, endDay, 6, tz), fromWallClock(w.y, w.m, endDay + 1, 6, tz)];
+  const n = nightOffset(range);
+  if (n) return [fromWallClock(w.y, w.m, endDay + n - 1, 6, tz), fromWallClock(w.y, w.m, endDay + n, 6, tz)];
   if (range === 'week') return [now, fromWallClock(w.y, w.m, endDay + 6, 6, tz)];
   // Weekend: Friday 17:00 → Monday 06:00. Sat/Sun look back to this Friday.
   const toFriday = w.weekday <= 5 ? 5 - w.weekday : -(w.weekday - 5);
   const start = fromWallClock(w.y, w.m, w.d + toFriday, 17, tz);
   const end = fromWallClock(w.y, w.m, w.d + toFriday + 3, 6, tz);
   return [Math.max(now, start), end];
+}
+
+/** Noon of the calendar day on which the night `offset` nights after "tonight" starts: for its weekday and date label. */
+export function nightDay(offset: number, now: number, tz: string) {
+  const w = wallClock(now, tz);
+  return fromWallClock(w.y, w.m, (w.h < 6 ? w.d - 1 : w.d) + offset, 12, tz);
 }

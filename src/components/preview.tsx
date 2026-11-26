@@ -6,12 +6,13 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Badge } from '@/components/badge';
+import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space, touchTarget, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
-import { card, CardFrame } from '@/screens/feed/event-card';
+import { CardFrame } from '@/screens/feed/event-card';
 import { formatDay, formatPrice, formatTime } from '@/utils/format';
 import { formatEuro } from '@/utils/money';
 
@@ -58,7 +59,7 @@ export function EventPreview({
   const when = [formatDay(startsAt), placeName].filter(Boolean).join(' · ');
   return (
     <Picture label={[t('kind.event'), title, formatTime(startsAt), when, price].filter(Boolean).join(', ')}>
-      <View style={card}>
+      <View style={cardSurface}>
         <CardFrame
           kind="event"
           id={SEED}
@@ -115,7 +116,7 @@ export function PlacePreview({
     .join(' · ');
   return (
     <Picture label={[t('kind.place'), name, meta].filter(Boolean).join(', ')}>
-      <View style={card}>
+      <View style={cardSurface}>
         <CardFrame
           kind="place"
           id={SEED}

@@ -5,9 +5,9 @@
 ## Where tokens live
 
 - **One entry point: `src/constants/theme.ts`** (implemented 2026-11-25). Don't add a second `src/theme/` folder. If it grows past ~200 lines, split it into `src/constants/theme/{colors,type,space,motion}.ts` with an `index.ts`, keeping the same import path.
-- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `type`, `space`, `radius`, `shadow`, `spring`, `ease`, `duration`, `icons`, `iconSize`, `touchTarget`, `MaxContentWidth`.
+- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `brandArt`, `brandSurface`, `usePoster()`, `type`, `space`, `radius`, `shadow`, `touchTarget`, `control`, `titleBar`, `MaxContentWidth`, `icons`, `iconSize`; chrome: `stackScreenOptions` / `useStackScreenOptions()`, `sheetScreenOptions`, `liquidGlass` / `glassSheet`; motion ([MOTION.md](MOTION.md#2-tokens)): `spring`, `ease`, `duration`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`.
 - Web: semantic colors are CSS variables (`var(--label)` …) defined in `src/global.css` with a `prefers-color-scheme` block, so they need no hook and survive static rendering.
-- Shared components: `ThemedText` (`variant`, `tone`), `ThemedView` (`surface`), `Touchable` (platform press feedback), `Button`, `Icon`, `Chip` (+ `.android` M3 FilterChip), `Segmented` (+ `.ios` SwiftUI / `.android` M3), `Badge`, `Skeleton`, `Message` / `DetailState`, `DealBox`. Helpers: `utils/haptics.ts` (`haptic.*`), `utils/share.ts` (`shareLink`, `openInMaps`).
+- Shared components: the catalogue is [COMPONENTS.md](COMPONENTS.md). A thing that appears twice is one shared component; screens compose them. Helpers: `utils/haptics.ts` (`haptic.*`), `utils/confirm.ts` (`confirm`), `utils/share.ts` (`shareLink`, `openInMaps`).
 - Text goes through `ThemedText` with a `variant` from the type roles below. Screens never set `fontSize`.
 - Components import tokens; screens import components. One-off optical nudges may stay inline **with a comment**.
 
@@ -28,9 +28,9 @@ Resolved on-device via `Color` from `expo-router`. They adapt to light/dark, Inc
 | `secondaryLabel` | `secondaryLabel` | `onSurfaceVariant` | `#3C3C43` (60 %) / `#EBEBF5` (60 %) | Meta text (time · venue) |
 | `tertiaryLabel` | `tertiaryLabel` | `outline` | `#3C3C43` (30 %) / `#EBEBF5` (30 %) | Placeholder, disabled |
 | `separator` | `separator` | `outlineVariant` | `#C6C6C8` / `#38383A` | Hairlines |
-| `control` | brand accent (app tint) | `primary` | brand accent | Switches, links, selected states inside native controls |
 | `destructive` | `systemRed` | `error` | `#FF3B30` / `#FF453A` | Delete, errors |
-| `success` | `systemGreen` | fixed `#1E8E3E` / `#81C995` | `#34C759` / `#30D158` | Redeemed, "Kostenlos" |
+
+Not defined: there is no `colors.control` and no `colors.success`. Native controls take the app tint (iOS) or dynamic `primary` (Android) themselves; our own selected states use the brand `accent`. Nothing in the app uses a success green; add the token here and in the theme first if one is needed. (`control` in the theme is the control-height token, see [Spacing](#spacing).)
 
 Rules:
 - Android: call `useColorScheme()` inside any component rendering these, so React Compiler memoization doesn't hold a stale theme.
@@ -55,7 +55,7 @@ Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand
 - `deal` vs. black background is 3.8:1: fine for the burst shape, never for text.
 - **Never put `accent` and `deal` on each other** (1.1:1, they flicker).
 - **Budget: max 2 brand-filled *controls* per screen** (e.g. one CTA + one active filter pill). Pictures don't count: brand art, the kind pill and the deal sticker on a card or hero are content (owner, 2026-11-26: "more of our colours").
-- **Brand art** (`brandArt` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in poster colours, the same in light and dark. Events are pink (flamingo or plum), places are ink with a blue circle, so the kind reads from the colour. The kind pill on top: Event = ink, Ort = flamingo. The deal sticker: plum, white edge, tilted 4°.
+- **Brand art** (`brandArt` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in poster colours, the same in light and dark. Events are pink (flamingo or plum), places are ink with a blue circle, so the kind reads from the colour. The kind pill on top: Event = ink, Ort = flamingo. The deal sticker (`DealSticker`): a plum pill with a white edge, tilted 4°.
 - iOS: set the accent as the app tint, except toolbar/header icons, which stay monochrome (Liquid Glass rule).
 - Android: native controls use dynamic `primary`. The accent appears only on our own content components and the FAB.
 
@@ -69,8 +69,9 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 
 | Role (`variant`) | iOS (HIG style) | Android (M3 role) | Use |
 |---|---|---|---|
-| `display` | 34/41, **Unbounded ExtraBold**, −0.5 tracking | 36/44, same font | Hero titles: Wochenend-Drop, Überrasch-mich result, event/place hero title |
-| `displaySmall` | 24/28, same font | same | Deal headline, share-sheet headline |
+| `poster` | 44/50, **Unbounded ExtraBold**, −1 tracking | same | The poster headline on sign-in and setup ("Bist du mitda?"), the number of a hero `Stepper` |
+| `display` | 34/41, same font, −0.5 tracking | 36/44, same font | Screen titles (tab roots, pushed consumer pages), `ask` sheet titles |
+| `displaySmall` | 24/28, same font | same | Deal headline, `moment` sheet titles, `editorial` section headers |
 | `displayStub` | 17/22, same font | same | The time on feed cards ("ticket stub"), short numbers only |
 | `title` | 22/28 Bold (title2) | 24/32 Regular (headlineSmall) | Section titles inside content |
 | `headline` | 17/22 Semibold (headline) | 16/24 Medium (titleMedium) | Card titles, row titles |
@@ -78,8 +79,10 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 | `subhead` | 15/20 Regular (subheadline) | 14/20 Regular (bodyMedium) | Meta (time · venue), descriptions |
 | `label` | 15/20 Semibold | 14/20 Medium (labelLarge) | Buttons, chips, badges |
 | `caption` | 12/16 Regular (caption1) | 12/16 Regular (bodySmall) | Fine print (deal conditions, attribution) |
+| `captionStrong` | 12/16 Semibold | same | Pills and stickers on pictures (kind pill, deal sticker) |
 
-- Screen titles come from the **native stack header** (large title on iOS root screens). Exception, detail screens: set `title` (back labels, web tab) with `headerTitle: ''`, and show the name once as a `display` hero with `accessibilityRole="header"`.
+- **Screen titles** (owner, 2026-11-26; same rule as [PLATFORMS.md](PLATFORMS.md#navigation-structure)). No native large titles anywhere. Tab roots: `display` title pinned at the top in the platform's own bar (Liquid Glass panel on iOS, M3 top app bar on Android, frosted bar on web) (`TitledScreen`), no native bar. Pushed consumer pages: native bar with only the back button; `Page` sets `title` (back labels, web tab) with `headerTitle: ''` and shows the name once as a `display` title in the content (`PageTitle`, `accessibilityRole="header"`). Dashboard pages: the native bar title, no display title. Never both a bar title and a display title.
+- **Section headers** (`SectionHeader`): two levels only. `editorial` (`displaySmall`) for the sections of a content page, `group` (`headline`) for rows, settings and forms.
 - No Ultralight/Thin/Light weights. Minimum size 11pt/sp.
 - `fontVariant: ['tabular-nums']` on times, prices, countdowns and codes.
 - `selectable` on text users may want to copy (addresses, deal codes).
@@ -88,8 +91,8 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 
 - **Unbounded** (OFL, Google Fonts): wide, chunky, bold (owner decision 2026-11-25, see [BRAND.md](BRAND.md#type)). It's very wide, so keep display lines short and check long German titles at large text sizes.
 - One weight (ExtraBold 800) from `@expo-google-fonts/unbounded`, loaded with `useFonts` in the root layout (native waits for it; web doesn't block). Family name `Unbounded_800ExtraBold` on all platforms. Set weight via `fontFamily`, never `fontWeight`.
-- Body text on brand surfaces outside native screens (web voting page, share cards) uses **DM Sans**, not installed yet. Inside the app everything else stays the system font.
-- Only for the `display` role and the deal headline. Never body text, buttons or navigation.
+- Body text on brand surfaces outside native screens (web voting page, share cards) uses **DM Sans** (`@expo-google-fonts/dm-sans`, Regular and Bold, loaded on web only; `BRAND_BODY_FONT` / `BRAND_BODY_FONT_BOLD`). Inside the app everything else stays the system font.
+- Only for the display roles (`poster`, `display`, `displaySmall`, `displayStub`). Never body text, buttons or the native bar.
 - Exception to rule 6: `display` may use `maxFontSizeMultiplier={1.6}` (huge hero text pushes content off-screen at AX sizes). Everything else scales without a cap.
 
 ## Spacing
@@ -106,10 +109,20 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 | Card inner padding | `lg` (16) |
 | Gap between feed cards | `md` (12) |
 | Gap inside a card (title ↔ meta) | `xs` (4) |
-| Gap between sections | `xxl` (32) |
+| Gap between sections | `xl` (24) |
 | Chip row gap | `sm` (8) |
 
-Prefer `gap` over margins. Pad scroll content with `contentContainerStyle`, not the ScrollView itself. Max content width 720 (web/tablet), centered.
+Prefer `gap` over margins. Pad scroll content with `contentContainerStyle`, not the ScrollView itself. Max content width 720 (web/tablet), centered. Pages get all of this from `pageContent` (`src/components/page.tsx`); don't retype it.
+
+**Touch target and control heights.** `touchTarget` is 44 on iOS and 48 on Android and web. Heights come from `control`, never from arithmetic on `touchTarget` in a component:
+
+| `control.` | Value (iOS / Android, web) | Use |
+|---|---|---|
+| `sm` | 36 / 40 | Chips and pills, with `control.slop` (4) as `hitSlop` |
+| `md` | 44 / 48 | Buttons |
+| `lg` | 52 / 56 | Brand-screen buttons and inputs, a hero stepper's buttons |
+
+`titleBar` (`blur` 16, `gap` 12): the pinned title of a tab root, blur strength of the web bar and the room between the bar and the first content.
 
 ## Shape
 
@@ -125,7 +138,8 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 | Image inside a padded card | concentric: outer − padding (20 − 8 = `md` 12) | same |
 | Filter toggle | `full` capsule | `sm` 8 (M3 chip, system-drawn) |
 | Button | `full` (system) | `full` (M3 Expressive, system) |
-| Sticker badge | `sm` 8 | `sm` 8 |
+| Sticker and pill on a picture (deal sticker, kind pill) | `full` capsule | same |
+| Badge (price, age, category) | `sm` 8 | `sm` 8 |
 | Floating control | `full` capsule / circle | `lg` 16 (FAB, system) |
 | Sheets, dialogs, menus | system | system |
 
@@ -136,12 +150,12 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 - **iOS:** content is flat. Separate layers by background contrast (`groupedBackground` vs `surface`), not shadows. Depth comes from glass chrome.
 - **Android:** tonal elevation: step up `surfaceContainerLowest → Highest`. No shadows on content.
-- **One shadow token** for the non-glass floating fallback: `shadow.floating = '0 4px 16px rgba(0,0,0,0.12)'` (`boxShadow`, never legacy shadow/elevation props).
+- **Two shadow tokens** (`boxShadow`, never legacy shadow/elevation props): `shadow.floating = '0 4px 16px rgba(0,0,0,0.12)'` for the non-glass floating fallback and the toast, and `shadow.sticker = '0 2px 6px rgba(0,0,0,0.18)'` for the deal sticker on a picture.
 
 ## Icons
 
 - `SymbolView` from `expo-symbols` with a per-platform name: `name={{ ios: 'calendar.badge.plus', android: 'calendar_add_on', web: 'calendar_add_on' }}`. Keep the mapping for each icon in one place (an `icons` map in the theme), not scattered.
-- Sizes: 16 (inline with caption), 20 (inline with body), 24 (buttons, toolbar), 28 (empty states/hero).
+- Sizes (`iconSize`): `inline` 16 (with caption), `body` 20 (with body), `button` 24 (buttons, toolbar), `hero` 28 (empty states/hero), `art` 44 (the category mark on brand art).
 - Weight matches adjacent text. Outline when inactive, `.fill` / filled when selected.
 - iOS symbol effects carry meaning (see [MOTION.md](MOTION.md#symbol-effects)). Every icon-only control has an `accessibilityLabel`.
 
@@ -157,8 +171,8 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 Only in content, only these devices:
 
 1. **Display font** on hero titles (above).
-2. **Sticker badges.** Qualitative signals from PRODUCT §4 ("Geheimtipp", "Neu", "Heute fast ausgebucht", "Kostenlos"). Rendered as small `label`-weight stickers on images: `accentContainer` or white background, `radius.sm`, rotated **−3°**. Max **one sticker per card**, only on imagery.
+2. **Sticker badges.** Qualitative signals from PRODUCT §4 ("Geheimtipp", "Neu", "Heute fast ausgebucht", "Kostenlos"). Rendered as small `captionStrong` pills on images. The one built so far is the deal sticker (`DealSticker` in `src/components/media.tsx`): plum with a 2 px white edge (`brandArt.sticker`), `radius.full`, `shadow.sticker`, rotated **4°**, with the deal icon and the group size. Interest stickers on the brand screens take their tilt from `stickerTilt`. Max **one sticker per card**, only on imagery.
 3. **Deal burst.** The deal marker is a burst/cookie shape (M3 Expressive shape language) in `deal` (plum) with `onDeal` text, shipped as an SVG asset rendered with `expo-image`. It's identical on all platforms because it is brand content. This is our signature element.
-4. **Springy rewards.** Expressive springs + haptic + symbol effect only on the rare moments listed in [MOTION.md](MOTION.md#delight-moments).
+4. **Springy rewards.** Expressive springs + haptic + symbol effect only on the rare moments listed in [MOTION.md](MOTION.md#delight-moments). Text and cards never scale past 100 %; only brand art overshoots (`Pop`, `pop` token).
 5. **Voice.** Short, local, witty, du-form (PRODUCT P4). Emoji are allowed inside editorial copy (Drop descriptions), never as UI icons, and max one per text block.
 6. **Empty and error states** get personality ("Heute ist Chemnitz im Winterschlaf. Wie wär's mit dem Wochenende?") plus one concrete next action.

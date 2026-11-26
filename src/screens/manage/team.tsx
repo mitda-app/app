@@ -2,41 +2,36 @@ import { useMutation, useQuery } from 'convex/react';
 import { ConvexError } from 'convex/values';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { Segmented } from '@/components/segmented';
-import { ThemedText } from '@/components/themed-text';
+import { StaggerIn } from '@/components/stagger-in';
+import { StatusLine } from '@/components/status-line';
+import { useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 import { shareLink } from '@/utils/share';
 
-import { Page, PageSkeleton } from './page';
+import { useRowAction } from './admin/actions';
+import { Actions, ExpandRow, ListSkeleton, Page, Tray } from './page';
 
 const ROLES = (['owner', 'manager', 'staff'] as const).map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
 type Role = (typeof ROLES)[number]['value'];
-
-function confirm(action: string, body: string, onConfirm: () => void) {
-  if (process.env.EXPO_OS === 'web') {
-    if (window.confirm(body)) onConfirm();
-    return;
-  }
-  Alert.alert(action, body, [
-    { text: t('manage.team.cancel'), style: 'cancel' },
-    { text: action, style: 'destructive', onPress: onConfirm },
-  ]);
-}
 
 /** Members for everyone on the team; roles, removal and invite links for owners. */
 export function ManageTeam({ org }: { org: string }) {
   const organizerId = org as Id<'organizers'>;
   const router = useRouter();
+  const toast = useToast();
   // Fixed per mount so the subscription isn't recreated every render.
   const [now] = useState(() => Date.now());
   // After leaving, the query would throw 'forbidden' into the error page while the screen is still closing.
@@ -53,103 +48,107 @@ export function ManageTeam({ org }: { org: string }) {
   const revokeInvite = useMutation(api.team.revokeInvite);
   const [open, setOpen] = useState<string>(); // member whose owner actions are shown
   const [inviteRole, setInviteRole] = useState<Role>('manager');
-  const [inviting, setInviting] = useState(false);
-  const [note, setNote] = useState<{ text: string; error?: boolean }>();
+  // The members and invites are rows without a form: their actions answer with a toast. The invite has its own button.
+  const act = useRowAction();
+  const inviting = useRun();
 
   if (!team) {
     return (
       <Page title={t('manage.team.title')}>
-        <PageSkeleton />
+        <ListSkeleton rows={3} thumb={false} />
       </Page>
     );
   }
 
   const me = team.members.find((m) => m.isMe);
   const isOwner = team.myRole === 'owner';
-  const done = () => void haptic.success();
-  const fail = (e: unknown) => {
-    haptic.error();
-    setNote({ text: errorText(e), error: true });
-  };
   const share = async (token: string) => {
-    const result = await shareLink(`/invite/${token}`, t('manage.team.shareText'));
-    setNote(result === 'copied' ? { text: t('manage.team.copied') } : undefined);
-  };
-  const invite = async () => {
-    if (inviting) return;
-    setInviting(true);
-    setNote(undefined);
-    await createInvite({ organizerId, role: inviteRole }).then(({ token }) => share(token), fail);
-    setInviting(false);
+    // Copying fires its own haptic (copyLink).
+    if ((await shareLink(`/invite/${token}`, t('manage.team.shareText'))) === 'copied') toast.show(t('manage.team.copied'));
   };
   const leave = (membershipId: Id<'memberships'>) => {
     // Checked here as well, because leaving navigates away before the server answers.
-    if (isOwner && team.members.filter((m) => m.role === 'owner').length === 1) return fail(new ConvexError('last owner'));
-    confirm(t('manage.team.leave'), t('manage.team.leaveConfirm'), () => {
-      setLeft(true);
-      // shortcut: any other failure only rolls the venue back into /manage without a message; show one there if that ever happens in practice.
-      leaveTeam({ organizerId, membershipId }).catch(() => {});
-      // The venue's home screen underneath must go too: its query is forbidden from now on.
-      if (router.canDismiss()) router.dismissAll();
-      router.replace('/manage' as Href);
+    if (isOwner && team.members.filter((m) => m.role === 'owner').length === 1) {
+      haptic.error();
+      return toast.show(errorText(new ConvexError('last owner')));
+    }
+    confirm({
+      title: t('manage.team.leave'),
+      body: t('manage.team.leaveConfirm'),
+      action: t('manage.team.leave'),
+      onConfirm: () => {
+        setLeft(true);
+        // shortcut: any other failure only rolls the venue back into /manage without a message; show one there if that ever happens in practice.
+        leaveTeam({ organizerId, membershipId }).catch(() => {});
+        // The venue's home screen underneath must go too: its query is forbidden from now on.
+        if (router.canDismiss()) router.dismissAll();
+        router.replace('/manage' as Href);
+      },
     });
   };
 
   return (
     <Page title={t('manage.team.title')}>
       <Section title={t('manage.team.members')}>
-        {team.members.map((m) => {
+        {team.members.map((m, i) => {
           const name = m.name ?? t<string>('manage.team.noName');
+          const shown = isOwner && open === m.membershipId;
           return (
-            <View key={m.membershipId}>
-              <ListRow
+            <StaggerIn key={m.membershipId} index={i}>
+              <ExpandRow
                 title={name}
                 subtitle={t(`manage.team.role.${m.role}`)}
                 badge={m.isMe ? { label: t('manage.team.you'), tone: 'muted' } : undefined}
-                onPress={isOwner ? () => setOpen(open === m.membershipId ? undefined : m.membershipId) : undefined}
+                open={shown}
+                onToggle={isOwner ? () => setOpen(shown ? undefined : m.membershipId) : undefined}
               />
-              {isOwner && open === m.membershipId ? (
-                <View style={{ paddingHorizontal: space.lg, paddingBottom: space.md, gap: space.sm }}>
-                  {/* No success haptic: the native picker brings its own. */}
-                  <Segmented
-                    options={ROLES}
-                    value={m.role}
-                    onChange={(role) => {
-                      setNote(undefined);
-                      setRole({ organizerId, membershipId: m.membershipId, role }).catch(fail);
-                    }}
-                  />
+              {shown ? (
+                <Tray>
+                  <View style={{ width: '100%' }}>
+                    <Segmented options={ROLES} value={m.role} onChange={(role) => act(() => setRole({ organizerId, membershipId: m.membershipId, role }), t('manage.team.roleChanged'))} />
+                  </View>
                   {m.isMe ? null : (
                     <Button
                       variant="plain"
+                      tone="destructive"
                       icon="trash"
                       label={t('manage.team.remove')}
                       onPress={() =>
-                        confirm(t('manage.team.remove'), t('manage.team.removeConfirm', { name }), () => {
-                          setNote(undefined);
-                          removeMember({ organizerId, membershipId: m.membershipId }).then(done, fail);
+                        confirm({
+                          title: t('manage.team.remove'),
+                          body: t('manage.team.removeConfirm', { name }),
+                          action: t('manage.team.remove'),
+                          onConfirm: () => act(() => removeMember({ organizerId, membershipId: m.membershipId }), t('manage.team.removed', { name })),
                         })
                       }
                     />
                   )}
-                </View>
+                </Tray>
               ) : null}
-            </View>
+            </StaggerIn>
           );
         })}
-        {me ? <ListRow icon="signOut" title={t('manage.team.leave')} onPress={() => leave(me.membershipId)} /> : null}
+        {me ? (
+          <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
+            <Button variant="plain" tone="destructive" icon="signOut" label={t('manage.team.leave')} onPress={() => leave(me.membershipId)} />
+          </View>
+        ) : null}
       </Section>
-      {note ? (
-        <ThemedText variant="subhead" tone={note.error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion="polite">
-          {note.text}
-        </ThemedText>
-      ) : null}
 
       {isOwner ? (
         <Section title={t('manage.team.invite')} footer={t('manage.team.inviteHint')}>
-          <View style={{ padding: space.lg, gap: space.md }} aria-busy={inviting}>
+          <View style={{ padding: space.lg, gap: space.md }}>
             <Segmented options={ROLES} value={inviteRole} onChange={setInviteRole} />
-            <Button icon="share" label={t('manage.team.createInvite')} onPress={invite} />
+            <View style={{ gap: space.sm }}>
+              <StatusLine text={inviting.error} error />
+              <Button
+                icon="share"
+                label={t('manage.team.createInvite')}
+                busy={inviting.busy}
+                // The new link shows under "open invites" and goes straight to the share sheet.
+                onPress={() => inviting.run(() => createInvite({ organizerId, role: inviteRole }), ({ token }) => void share(token))}
+              />
+            </View>
           </View>
         </Section>
       ) : null}
@@ -158,18 +157,23 @@ export function ManageTeam({ org }: { org: string }) {
           {team.invites.map((i) => (
             <View key={i.id}>
               <ListRow title={t(`manage.team.role.${i.role}`)} subtitle={t('manage.team.expires', { date: formatDate(i.expiresAt) })} />
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', paddingHorizontal: space.sm, paddingBottom: space.sm }}>
+              <Actions style={{ paddingHorizontal: space.sm, paddingBottom: space.sm }}>
                 <Button variant="plain" icon="share" label={t('manage.team.shareAgain')} onPress={() => share(i.token)} />
                 <Button
                   variant="plain"
+                  tone="destructive"
                   icon="trash"
                   label={t('manage.team.revoke')}
-                  onPress={() => {
-                    setNote(undefined);
-                    revokeInvite({ organizerId, inviteId: i.id }).then(done, fail);
-                  }}
+                  onPress={() =>
+                    confirm({
+                      title: t('manage.team.revoke'),
+                      body: t('manage.team.revokeConfirm'),
+                      action: t('manage.team.revoke'),
+                      onConfirm: () => act(() => revokeInvite({ organizerId, inviteId: i.id }), t('manage.team.revoked')),
+                    })
+                  }
                 />
-              </View>
+              </Actions>
             </View>
           ))}
         </Section>

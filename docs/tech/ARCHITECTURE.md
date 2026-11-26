@@ -67,7 +67,7 @@ Tests: `node --test convex/lib/*.test.ts`.
 
 ## Compliance checklist (must exist before public launch)
 
-- Impressum + privacy policy (web and in-app)
+- Impressum + privacy policy + terms (web and in-app): `/legal/imprint`, `/legal/privacy`, `/legal/terms` in `src/screens/legal`, linked from Einstellungen. Drafts: the operator details are placeholders («…») and the texts need a lawyer's check
 - Account deletion in-app (an App Store requirement too)
 - "Anzeige/Gesponsert" label component for any paid placement
 - Age gate for alcohol deals and 18+ events

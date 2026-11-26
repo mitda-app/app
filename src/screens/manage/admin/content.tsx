@@ -1,4 +1,3 @@
-import { BottomSheet } from '@expo/ui';
 import { useMutation, useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
@@ -9,18 +8,20 @@ import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ListRow, reviewBadge, Section, type BadgeSpec } from '@/components/form';
-import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
 import { MenuPill } from '@/components/menu-pill';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
+import { Sheet } from '@/components/sheet';
+import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
-import { Touchable } from '@/components/touchable';
-import { colors, space, touchTarget, type icons } from '@/constants/theme';
+import { useToast } from '@/components/toast';
+import { colors, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDate, formatTime, formatWeekdays } from '@/utils/format';
 
-import { useToast } from '../toast';
-import { ReasonForm, useRun } from './actions';
+import { Actions } from '../page';
+import { ReasonForm, SheetHost, useRowAction } from './actions';
 import { AdminScreen, ItemRow, ListSkeleton, SearchField, Thumb, ThumbIcon, useSelection } from './panes';
 import { PlacePane } from './place';
 
@@ -56,7 +57,7 @@ const muted = (label: string): BadgeSpec => ({ label, tone: 'muted' });
 /** Row actions in one native sheet; "hide" asks for the reason in the same sheet (two sheets in a row don't chain on iOS). */
 function RowSheet({ row, onClose }: { row: Row; onClose: () => void }) {
   const router = useRouter();
-  const run = useRun();
+  const run = useRowAction();
   const hide = useMutation(api.admin.hide);
   const updatePlace = useMutation(api.admin.updatePlace);
   const [asking, setAsking] = useState(false);
@@ -78,32 +79,29 @@ function RowSheet({ row, onClose }: { row: Row; onClose: () => void }) {
     { icon: 'history', label: t('manage.admin.history'), onPress: go(`/manage/admin/log?target=${row.id}`) },
   ];
   return (
-    <BottomSheet isPresented onDismiss={onClose}>
+    <SheetHost onClose={onClose}>
       {asking ? (
         <ReasonForm
+          onClose={onClose}
           title={t('manage.admin.hideTitle', { name: row.title })}
           presets={HIDE_REASONS}
           action={t('manage.admin.hide')}
-          onClose={onClose}
           onSubmit={(reason) => act(() => hide({ kind: row.hide!, id: row.id, reason }), t('manage.admin.hiddenDone'))()}
         />
       ) : (
-        <View style={{ gap: space.md, paddingBottom: space.xl }}>
-          <ThemedText variant="title" accessibilityRole="header" style={{ paddingHorizontal: space.lg }}>
-            {row.title}
-          </ThemedText>
+        <Sheet title={row.title} onClose={onClose}>
           <Section>
             {actions.map((a) => (a ? <ListRow key={a.label} icon={a.icon} title={a.label} onPress={a.onPress} /> : null))}
           </Section>
-        </View>
+        </Sheet>
       )}
-    </BottomSheet>
+    </SheetHost>
   );
 }
 
 /** Shown while curated content has no owner: without the house organizer admins can't open it in the venue forms. */
 function House({ missing }: { missing: boolean }) {
-  const run = useRun();
+  const run = useRowAction();
   const ensureHouse = useMutation(api.adminContent.ensureHouse);
   const adoptCurated = useMutation(api.adminContent.adoptCurated);
   const adoptAll = async () => {
@@ -119,10 +117,10 @@ function House({ missing }: { missing: boolean }) {
   };
   return (
     <Section title={t('manage.admin.houseTitle')} footer={t('manage.admin.houseHint')}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, padding: space.lg }}>
+      <Actions style={{ padding: space.lg }}>
         {missing ? <Button variant="tonal" icon="add" label={t('manage.admin.houseCreate')} onPress={() => run(() => ensureHouse({}), t('manage.admin.houseCreated'))} /> : null}
         <Button variant="tonal" label={t('manage.admin.adopt')} onPress={() => run(adoptAll, (sum) => t('manage.admin.adopted', sum))} />
-      </View>
+      </Actions>
     </Section>
   );
 }
@@ -292,25 +290,18 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
         />
       ) : (
         <Section footer={t(rows.length >= 200 ? 'manage.admin.rowsCapped' : 'manage.admin.rows', { count: rows.length })}>
-          {rows.map((row) => (
-            <ItemRow
-              key={row.id}
-              thumb={row.thumb}
-              title={row.title}
-              subtitle={row.subtitle}
-              badges={row.badges}
-              selected={wide && row.id === selected}
-              onPress={() => press(row)}
-              trailing={
-                <Touchable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('manage.admin.moreFor', { name: row.title })}
-                  onPress={() => setMenu(row)}
-                  style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
-                  <Icon name="more" color={colors.secondaryLabel} />
-                </Touchable>
-              }
-            />
+          {rows.map((row, i) => (
+            <StaggerIn key={row.id} index={i}>
+              <ItemRow
+                thumb={row.thumb}
+                title={row.title}
+                subtitle={row.subtitle}
+                badges={row.badges}
+                selected={wide && row.id === selected}
+                onPress={() => press(row)}
+                trailing={<IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={t('manage.admin.moreFor', { name: row.title })} onPress={() => setMenu(row)} />}
+              />
+            </StaggerIn>
           ))}
         </Section>
       )}
@@ -325,7 +316,7 @@ export function AdminContent({ selected, filter }: { selected?: string; filter?:
   // Phone: the place editor is its own pushed screen.
   if (selected && !wide) {
     return (
-      <AdminScreen title={t(selected === 'new' ? 'manage.admin.newPlace' : 'manage.admin.editPlace')} section="content" hero={false}>
+      <AdminScreen title={t(selected === 'new' ? 'manage.admin.newPlace' : 'manage.admin.editPlace')} section="content">
         <PlacePane id={selected} swap={swap} done={done} />
       </AdminScreen>
     );

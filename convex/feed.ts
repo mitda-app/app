@@ -6,6 +6,8 @@ import { query, type QueryCtx } from './_generated/server';
 import { followedPlaces } from './follows';
 import { activeDeal, dealTeaser, dealValidAt } from './lib/deals';
 import { imageFor } from './lib/images';
+import { proofOf } from './lib/hype';
+import { hypeWeight, tierWeight } from './lib/rank';
 import { isSolo } from './lib/social';
 import { feedWindow } from './lib/time';
 import { classify, DEFAULT_EVENT_MS, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
@@ -17,11 +19,11 @@ async function myFollows(ctx: QueryCtx) {
   return userId ? followedPlaces(ctx, userId) : new Set<string>();
 }
 
-const SAMPLE_CAP = 200; // shortcut: in-memory filtering, fine for one city; add filtered indexes past ~1k events/week
+const SAMPLE_CAP = 1000; // shortcut: in-memory filtering, fine for one city; add filtered indexes past ~1k events/week
 
 /**
  * One event card row. `place` = its published place or null, `deal` = the deal valid at the event's start or null,
- * `weather` = the card's weather badge (WEATHER.md), only the feed sets it.
+ * `weather` = the card's weather badge (WEATHER.md), only the feed sets it. `proof` = its social-proof label (HYPE.md).
  */
 export async function eventRow(
   ctx: QueryCtx,
@@ -30,6 +32,7 @@ export async function eventRow(
   deal: Doc<'deals'> | null,
   weather: WeatherBadge = null,
 ) {
+  const tier = event.tier ?? place?.tier ?? 'normal';
   return {
     _id: event._id,
     title: event.title,
@@ -39,6 +42,10 @@ export async function eventRow(
     priceMin: event.priceMin ?? null,
     ageMin: event.ageMin ?? null,
     ageMax: event.ageMax ?? null,
+    tier,
+    proof: proofOf(event, tier),
+    fitAgeMin: event.fitAgeMin ?? null,
+    fitAgeMax: event.fitAgeMax ?? null,
     solo: isSolo(event, place),
     isSample: event.source === 'sample',
     ...(await imageFor(ctx, event, place)),
@@ -48,13 +55,16 @@ export async function eventRow(
   };
 }
 
-/** One place card row. */
-export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'deals'> | null, weather: WeatherBadge = null) {
+/** One place card row. `now` only where "Neu" may show (the feed). */
+export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'deals'> | null, weather: WeatherBadge = null, now?: number) {
   return {
     _id: place._id,
     name: place.name,
     categories: place.categories,
     priceLevel: place.priceLevel,
+    tier: place.tier ?? 'normal',
+    proof: proofOf(place, place.tier ?? 'normal', now),
+    isFree: place.tags.includes('free'),
     solo: isSolo(null, place),
     ...(await imageFor(ctx, place)),
     deal: deal ? dealTeaser(deal) : null,
@@ -65,7 +75,18 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
 export const list = query({
   args: {
     citySlug: v.string(),
-    range: v.union(v.literal('tonight'), v.literal('tomorrow'), v.literal('weekend'), v.literal('week')),
+    range: v.union(
+      v.literal('tonight'),
+      v.literal('tomorrow'),
+      v.literal('weekend'),
+      v.literal('week'),
+      // Single nights 2 … 6 days ahead (the day strip): convex/lib/time.ts.
+      v.literal('day2'),
+      v.literal('day3'),
+      v.literal('day4'),
+      v.literal('day5'),
+      v.literal('day6'),
+    ),
     // Client passes its clock; queries can't use Date.now() without losing caching.
     now: v.number(),
     free: v.optional(v.boolean()),
@@ -119,6 +140,7 @@ export const list = query({
       return true;
     });
     // The list stays in time order; weather only badges outdoor events (they may still happen, the organizer decides).
+    // Ranking ("Für dich", picks, compact rows) happens on the client from tier + fitAge: docs/tech/RANKING.md.
     const rows = await forecast(ctx, city._id);
     return Promise.all(
       visible.map(({ event, place, deal }) => {
@@ -133,7 +155,8 @@ const PLACE_CAP = 30;
 
 /**
  * Places for the feed's "Orte" section: they have no time, so the same filters apply minus the range.
- * Ranked by deal (×2) times tonight's weather factor (rain: indoor first), then by name.
+ * Ranked by editorial tier × hype × deal (×2) × tonight's weather factor (rain: indoor first), then by name. The viewer's own
+ * fit is applied on the client (docs/tech/RANKING.md), so this query stays shared in the cache.
  */
 export const places = query({
   args: {
@@ -173,7 +196,8 @@ export const places = query({
     const withDeals = await Promise.all(
       matching.map(async (place) => {
         const deal = await activeDeal(ctx, place._id);
-        return { place, deal, score: (deal ? 2 : 1) * weatherFactor(w, place.setting) };
+        const tier = place.tier ?? 'normal';
+        return { place, deal, score: tierWeight[tier] * hypeWeight(proofOf(place, tier)) * (deal ? 2 : 1) * weatherFactor(w, place.setting) };
       }),
     );
     return Promise.all(
@@ -181,7 +205,7 @@ export const places = query({
         .filter(({ deal }) => !args.deals || deal)
         .sort((a, b) => b.score - a.score || a.place.name.localeCompare(b.place.name))
         .slice(0, PLACE_CAP)
-        .map(({ place, deal }) => placeRow(ctx, place, deal, weatherBadge(w, place.setting))),
+        .map(({ place, deal }) => placeRow(ctx, place, deal, weatherBadge(w, place.setting), args.now)),
     );
   },
 });

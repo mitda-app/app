@@ -1,35 +1,20 @@
 import { BottomSheet } from '@expo/ui';
-import { useRef, useState } from 'react';
-import { Alert, View } from 'react-native';
+import { useRef, useState, type ReactNode } from 'react';
 
 import { Button } from '@/components/button';
-import { Chip } from '@/components/chip';
-import { Field } from '@/components/form';
-import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
+import { ChoiceChips, Field, Section } from '@/components/form';
+import { Sheet } from '@/components/sheet';
+import { useToast } from '@/components/toast';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
-import { useToast } from '../toast';
-
-/** Native alert (web: `confirm`) before something destructive or hard to take back. `body` = the consequence in one line. */
-export function confirm(question: string, action: string, onConfirm: () => void, body?: string) {
-  if (process.env.EXPO_OS === 'web') {
-    if (window.confirm(body ? `${question}\n\n${body}` : question)) onConfirm();
-    return;
-  }
-  Alert.alert(question, body, [
-    { text: t('account.cancel'), style: 'cancel' },
-    { text: action, style: 'destructive', onPress: onConfirm },
-  ]);
-}
-
 /**
- * Runs an admin mutation with feedback: success haptic + toast (`done`), or error haptic + the backend's reason as a toast.
+ * Runs the action of a row in a list that has no form (COMPONENTS.md "Feedback"): success haptic + toast (`done`), or
+ * error haptic + the backend's reason as a toast. A form uses `useRun` (src/hooks/use-run.ts) and shows its error inline.
  * One call at a time per hook, so a double tap doesn't send twice. Resolves to whether it worked.
  */
-export function useRun() {
+export function useRowAction() {
   const toast = useToast();
   const busy = useRef(false);
   return async <T,>(run: () => Promise<T>, done?: string | ((result: T) => string | undefined)) => {
@@ -51,42 +36,44 @@ export function useRun() {
   };
 }
 
+/**
+ * A sheet inside a screen (a row's actions, a reason): the native `BottomSheet` around the app's `Sheet` body.
+ * No Cancel button: swiping down (web: the backdrop) closes it.
+ */
+export function SheetHost({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  return (
+    <BottomSheet isPresented onDismiss={onClose} contentPadding={0}>
+      {children}
+    </BottomSheet>
+  );
+}
+
 type ReasonProps = {
   title: string;
   presets: readonly string[];
   /** Label of the destructive button. */
   action: string;
   onSubmit: (reason: string | undefined) => void;
-  onClose: () => void;
 };
 
 /** Asks why (reject, hide): preset reasons as chips, or free text. The reason goes to the venue. Sheet content. */
-export function ReasonForm({ title, presets, action, onSubmit, onClose }: ReasonProps) {
+export function ReasonForm({ title, presets, action, onSubmit, onClose }: ReasonProps & { onClose?: () => void }) {
   const [reason, setReason] = useState('');
   return (
-    <View style={{ gap: space.md, paddingBottom: space.xl }}>
-      <ThemedText variant="title" accessibilityRole="header" style={{ paddingHorizontal: space.lg }}>
-        {title}
-      </ThemedText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg }}>
-        {presets.map((p) => (
-          <Chip key={p} label={p} selected={reason === p} onPress={() => setReason(reason === p ? '' : p)} />
-        ))}
-      </View>
-      <Field label={t('manage.admin.reasonLabel')} hint={t('manage.admin.reasonHint')} value={reason} onChangeText={setReason} multiline maxLength={300} />
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg }}>
-        <Button variant="tonal" label={t('account.cancel')} onPress={onClose} style={{ flexGrow: 1 }} />
-        <Button variant="tonal" tone="destructive" label={action} style={{ flexGrow: 1 }} onPress={() => onSubmit(reason.trim() || undefined)} />
-      </View>
-    </View>
+    <Sheet title={title} onClose={onClose} actions={<Button variant="plain" tone="destructive" label={action} onPress={() => onSubmit(reason.trim() || undefined)} />}>
+      <Section>
+        <ChoiceChips options={presets.map((p) => ({ value: p, label: p }))} value={presets.includes(reason) ? [reason] : []} onChange={(picked) => setReason(picked.at(-1) ?? '')} />
+        <Field label={t('manage.admin.reasonLabel')} hint={t('manage.admin.reasonHint')} value={reason} onChangeText={setReason} multiline maxLength={300} />
+      </Section>
+    </Sheet>
   );
 }
 
-/** `ReasonForm` in a native sheet. Mount it while it is open, so every use starts empty. */
-export function ReasonSheet({ open, ...form }: ReasonProps & { open: boolean }) {
+/** `ReasonForm` in its own sheet. Mount it while it is open, so every use starts empty. */
+export function ReasonSheet({ onClose, ...form }: ReasonProps & { onClose: () => void }) {
   return (
-    <BottomSheet isPresented={open} onDismiss={form.onClose}>
-      <ReasonForm {...form} />
-    </BottomSheet>
+    <SheetHost onClose={onClose}>
+      <ReasonForm {...form} onClose={onClose} />
+    </SheetHost>
   );
 }

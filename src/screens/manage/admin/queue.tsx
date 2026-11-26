@@ -2,12 +2,15 @@ import type { OptimisticLocalStore } from 'convex/browser';
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
+import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
+import { Appear, Pop } from '@/components/motion';
+import { pageContent } from '@/components/page';
 import type { LatLng } from '@/components/pin-picker';
 import { DealPreview, EventPreview, PlacePreview } from '@/components/preview';
 import { Message } from '@/components/screen-state';
@@ -15,9 +18,11 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { EventCardSkeleton } from '@/screens/feed/event-card';
+import { confirm } from '@/utils/confirm';
 import { formatDate, formatLong, formatWeekdays } from '@/utils/format';
 
-import { confirm, ReasonSheet, useRun } from './actions';
+import { Actions, ExpandRow } from '../page';
+import { ReasonSheet, useRowAction } from './actions';
 import { AdminScreen, useWide } from './panes';
 import { PinField } from './pin';
 
@@ -61,7 +66,7 @@ function Decide({
   children?: ReactNode;
 }) {
   const router = useRouter();
-  const run = useRun();
+  const run = useRowAction();
   const [asking, setAsking] = useState(false);
   const shown = facts.filter(Boolean);
   return (
@@ -72,14 +77,13 @@ function Decide({
           {shown.join('\n')}
         </ThemedText>
       ) : null}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      <Actions>
         <Button variant="tonal" icon="check" label={t('manage.admin.approve')} style={{ flexGrow: 1 }} onPress={() => run(approve, t('manage.admin.approved'))} />
-        <Button variant="tonal" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
         {edit ? <Button variant="tonal" icon="edit" label={t('manage.admin.edit')} style={{ flexGrow: 1 }} onPress={() => router.push(edit as Href)} /> : null}
-      </View>
+        <Button variant="plain" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
+      </Actions>
       {asking ? (
         <ReasonSheet
-          open
           title={t('manage.admin.rejectTitle')}
           presets={REJECT_REASONS}
           action={t('manage.admin.reject')}
@@ -97,7 +101,7 @@ function Decide({
 function RequestCard({ r }: { r: Queue['requests'][number] }) {
   const approve = useMutation(api.admin.approveRequest).withOptimisticUpdate(dropRow(r._id));
   const reject = useMutation(api.admin.rejectRequest).withOptimisticUpdate(dropRow(r._id));
-  const run = useRun();
+  const run = useRowAction();
   const [pin, setPin] = useState<LatLng | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
   const [asking, setAsking] = useState(false);
@@ -122,28 +126,34 @@ function RequestCard({ r }: { r: Queue['requests'][number] }) {
         badge={{ label: t(`manage.requests.kind.${r.kind}`), tone: 'muted' }}
       />
       {mapOpen ? (
-        <PinField value={pin ?? start} onChange={setPin} />
+        <Appear>
+          <PinField value={pin ?? start} onChange={setPin} />
+        </Appear>
       ) : (
-        <ListRow
+        <ExpandRow
           icon="place"
           title={t(r.kind === 'join' ? 'manage.admin.setPin' : 'manage.admin.fixPin')}
           subtitle={r.kind === 'join' ? t('manage.admin.setPinHint') : undefined}
-          onPress={() => setMapOpen(true)}
+          open={false}
+          onToggle={() => setMapOpen(true)}
         />
       )}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, padding: space.lg }}>
+      <Actions style={{ padding: space.lg }}>
         <Button
           variant="tonal"
           icon="check"
           label={t('manage.admin.approve')}
           style={{ flexGrow: 1 }}
-          onPress={() => (r.kind === 'join' && !pin ? confirm(t('manage.admin.noPinConfirm'), t('manage.admin.approve'), send, t('manage.admin.noPinBody')) : send())}
+          onPress={() =>
+            r.kind === 'join' && !pin
+              ? confirm({ title: t('manage.admin.noPinConfirm'), body: t('manage.admin.noPinBody'), action: t('manage.admin.approve'), destructive: false, onConfirm: send })
+              : send()
+          }
         />
-        <Button variant="tonal" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
-      </View>
+        <Button variant="plain" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
+      </Actions>
       {asking ? (
         <ReasonSheet
-          open
           title={t('manage.admin.rejectTitle')}
           presets={(['notReachable', 'notOwner', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`))}
           action={t('manage.admin.reject')}
@@ -158,19 +168,18 @@ function RequestCard({ r }: { r: Queue['requests'][number] }) {
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactNode[] }) {
+function Group({ title, children }: { title: string; children: ReactElement[] }) {
   const wide = useWide();
   if (children.length === 0) return null;
   return (
     <View style={{ gap: space.md }}>
-      <ThemedText variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>
-        {`${title} (${children.length})`}
-      </ThemedText>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xl }}>
-        {children.map((child, i) => (
-          <View key={i} style={{ flexGrow: 1, flexBasis: wide ? '45%' : '100%', maxWidth: wide ? '50%' : '100%' }}>
+      <SectionHeader title={`${title} (${children.length})`} />
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: pageContent.gap }}>
+        {children.map((child) => (
+          // Keyed by the item, so a decided card fades out and the rest slide up.
+          <Appear key={child.key} style={{ flexGrow: 1, flexBasis: wide ? '45%' : '100%', maxWidth: wide ? '50%' : '100%' }}>
             {child}
-          </View>
+          </Appear>
         ))}
       </View>
     </View>
@@ -180,7 +189,9 @@ function Group({ title, children }: { title: string; children: ReactNode[] }) {
 /** /manage/admin/queue: everything that waits for a decision, shown the way guests will see it. */
 export function AdminQueue() {
   const queue = useQuery(api.admin.queue);
-  const run = useRun();
+  const run = useRowAction();
+  // The queue was seen with something in it: clearing it is the moment worth a pop, an already empty queue is not.
+  const [hadWork, setHadWork] = useState(false);
   const reviewItem = useMutation(api.admin.reviewItem).withOptimisticUpdate((store, { id }) => dropRow(id)(store));
   const approveAll = useMutation(api.admin.approveAllFrom).withOptimisticUpdate((store, { organizerId }) => {
     const q = store.getQuery(api.admin.queue, {});
@@ -210,15 +221,20 @@ export function AdminQueue() {
     venues.set(item.organizerId, venue);
   }
   const bulk = [...venues].filter(([, venue]) => venue.count > 1);
+  const empty = Object.values(queue).every((group) => group.length === 0);
+  if (!empty && !hadWork) setHadWork(true);
 
   return (
     <AdminScreen title={title} section="queue">
-      {Object.values(queue).every((group) => group.length === 0) ? (
-        <Message icon="checked" title={t('manage.admin.emptyTitle')} body={t('manage.admin.empty')} />
+      {empty ? (
+        // The approval itself already fired the haptic and its toast.
+        <Pop play={hadWork}>
+          <Message icon="checked" title={t('manage.admin.emptyTitle')} body={t('manage.admin.empty')} />
+        </Pop>
       ) : null}
 
       {bulk.length > 0 ? (
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <Actions>
           {bulk.map(([organizerId, venue]) => (
             <Button
               key={organizerId}
@@ -226,16 +242,20 @@ export function AdminQueue() {
               icon="checked"
               label={t('manage.admin.approveAll', venue)}
               onPress={() =>
-                confirm(t('manage.admin.approveAllConfirm', venue), t('manage.admin.approve'), () =>
-                  run(
-                    () => approveAll({ organizerId: organizerId as Queue['series'][number]['organizerId'] }),
-                    (done) => t('manage.admin.approvedCount', { count: done.events + done.deals + done.series }),
-                  ),
-                )
+                confirm({
+                  title: t('manage.admin.approveAllConfirm', venue),
+                  action: t('manage.admin.approve'),
+                  destructive: false,
+                  onConfirm: () =>
+                    run(
+                      () => approveAll({ organizerId: organizerId as Queue['series'][number]['organizerId'] }),
+                      (done) => t('manage.admin.approvedCount', { count: done.events + done.deals + done.series }),
+                    ),
+                })
               }
             />
           ))}
-        </View>
+        </Actions>
       ) : null}
 
       <Group title={t('manage.admin.requests')}>

@@ -26,6 +26,8 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §5 (audience 14–27) and §10.
 8. **Pushes and the Wochenend-Drop** name alcohol only for users known to be 18+. Users known to be under 16 get no marketing pushes (GDPR Art. 8). Applies when push sending is built.
 9. **Ads by channel** (marketing, not code): alcohol deals only in ads targeted 18+ and on posters in bars, clubs and at the university; campaigns near schools use motifs without alcohol.
 
+10. **Open rounds have two age pools** (under 18 / 18+) that never see each other; a round needs a known age. See [SOCIAL.md](SOCIAL.md#offene-runde).
+
 ## Data
 
 | Where | Field | Notes |

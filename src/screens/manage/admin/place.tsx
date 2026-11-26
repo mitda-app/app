@@ -6,35 +6,30 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { TIERS } from '@convex/lib/rank';
 import { ChoiceChips, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
 import type { LatLng } from '@/components/pin-picker';
 import { PlacePreview } from '@/components/preview';
-import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
 import { formatDate } from '@/utils/format';
-import { haptic } from '@/utils/haptics';
-import { errorText } from '@/utils/manage-error';
 
-import { useToast } from '../toast';
-import { useRun } from './actions';
-import { ListSkeleton, Submit, type PaneProps } from './panes';
+import { HypeSection } from '../content/rank';
+import { ListSkeleton, NotFound } from '../page';
+import { CATEGORIES, options, PRICE_LEVELS, SETTINGS } from '../place';
+import { useRowAction } from './actions';
+import { Submit, type PaneProps } from './panes';
 import { PinField } from './pin';
 
 type Place = FunctionReturnType<typeof api.adminContent.places>[number];
 
-// Same lists as the venue's place form (src/screens/manage/place.tsx).
-const CATEGORIES = ['bar', 'club', 'beergarden', 'cafe', 'culture', 'sport', 'games', 'activity', 'market'];
-const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
-const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repeat(Number(value)) }));
+const TIER_OPTIONS = TIERS.map((value) => ({ value, label: t(`manage.admin.tier.${value}`) }));
 const STATUSES = (['published', 'hidden'] as const).map((value) => ({ value, label: t(`manage.admin.status.${value}`) }));
-/** Known keys plus whatever the place already has, so saving never drops a label we have no copy for. */
-const options = (scope: 'category' | 'tag', known: string[], current: string[]) =>
-  [...new Set([...known, ...current])].map((value) => ({ value, label: t(`${scope}.${value}`, { defaultValue: value }) }));
 const padded = { padding: space.lg } as const;
 
 /** The fields both forms share. */
@@ -96,33 +91,26 @@ function useFields(place?: Place) {
 }
 
 function Create({ swap }: Pick<PaneProps, 'swap'>) {
-  const toast = useToast();
   const organizers = useQuery(api.admin.organizers);
   const house = useQuery(api.adminContent.houseOrganizer, {});
   const createPlace = useMutation(api.adminContent.createPlace);
   const form = useFields();
   const [picked, setPicked] = useState<Id<'organizers'>>();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const { busy, error, run, fail } = useRun();
   const organizerId = picked ?? house ?? undefined;
   const venue = organizers?.find((o) => o._id === organizerId);
 
-  const submit = async () => {
+  const submit = () => {
     const { pin, imageUrl, ...values } = form.values;
-    if (!organizerId) return setError(t('manage.admin.newNeedsHouse'));
-    if (!pin) return setError(t('manage.admin.pinMissing'));
-    setBusy(true);
-    setError(undefined);
-    try {
-      const id = await createPlace({ organizerId, ...values, ...pin, imageUrl: imageUrl || undefined });
-      haptic.success();
-      toast.show(t('manage.admin.placeCreated'));
-      swap(id);
-    } catch (e) {
-      haptic.error();
-      setError(errorText(e));
-      setBusy(false);
-    }
+    if (!organizerId) return fail(t('manage.admin.newNeedsHouse'));
+    if (!pin) return fail(t('manage.admin.pinMissing'));
+    run(
+      () => createPlace({ organizerId, ...values, ...pin, imageUrl: imageUrl || undefined }),
+      (id) => {
+        swap(id);
+        return t('manage.admin.placeCreated');
+      },
+    );
   };
 
   return (
@@ -148,40 +136,35 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
 
 function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
   const router = useRouter();
-  const toast = useToast();
-  const run = useRun();
+  const act = useRowAction();
   const updatePlace = useMutation(api.admin.updatePlace);
   const form = useFields(place);
   const [status, setStatus] = useState(place.status);
+  const [tier, setTier] = useState(place.tier);
+  const [hype, setHype] = useState(place.hypeOverride ?? ('auto' as const));
   const [imageHidden, setImageHidden] = useState(place.noImage);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const { busy, error, run } = useRun();
 
   const submit = async () => {
     const { pin, imageUrl, name, address, ...values } = form.values;
-    setBusy(true);
-    setError(undefined);
-    try {
-      await updatePlace({
-        placeId: place._id,
-        ...values,
-        // Sending name or address applies it at once and drops a change that waits for review, so only when edited.
-        ...(name !== place.name && { name }),
-        ...(address !== place.address && { address }),
-        ...(pin && pin),
-        status,
-        imageUrl: imageUrl || null,
-        imageHidden,
-      });
-      haptic.success();
-      toast.show(t('manage.admin.saved'));
-      setBusy(false);
-      done();
-    } catch (e) {
-      haptic.error();
-      setError(errorText(e));
-      setBusy(false);
-    }
+    const saved = await run(
+      () =>
+        updatePlace({
+          placeId: place._id,
+          ...values,
+          // Sending name or address applies it at once and drops a change that waits for review, so only when edited.
+          ...(name !== place.name && { name }),
+          ...(address !== place.address && { address }),
+          ...(pin && pin),
+          status,
+          tier,
+          hypeOverride: hype === 'auto' ? null : hype,
+          imageUrl: imageUrl || null,
+          imageHidden,
+        }),
+      t('manage.admin.saved'),
+    );
+    if (saved) done();
   };
 
   return (
@@ -197,8 +180,14 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
         <View style={padded}>
           <Segmented options={STATUSES} value={status} onChange={setStatus} />
         </View>
-        <ListRow icon="shield" title={t('manage.admin.stillRight')} onPress={() => run(() => updatePlace({ placeId: place._id, verified: true }), t('manage.admin.verifiedDone'))} />
+        <ListRow icon="shield" title={t('manage.admin.stillRight')} onPress={() => act(() => updatePlace({ placeId: place._id, verified: true }), t('manage.admin.verifiedDone'))} />
       </Section>
+      <Section title={t('manage.admin.tier.title')} footer={t('manage.admin.tier.hint')}>
+        <View style={padded}>
+          <Segmented options={TIER_OPTIONS} value={tier} onChange={setTier} />
+        </View>
+      </Section>
+      <HypeSection computed={place.hype} value={hype} onChange={setHype} />
       {form.rest}
       <Section>
         <SwitchRow label={t('manage.shell.image.hidden')} hint={t('manage.shell.image.hiddenHint')} value={imageHidden} onValueChange={setImageHidden} />
@@ -224,7 +213,7 @@ export function PlacePane({ id, swap, done }: PaneProps) {
   if (id === 'new') return <Create swap={swap} />;
   if (!places) return <ListSkeleton rows={4} />;
   const place = places.find((p) => p._id === id);
-  if (!place) return <Message icon="empty" title={t('common.notFound')} />;
+  if (!place) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
   // Mounted once the place has loaded, so the fields can start from its values.
   return <Edit key={place._id} place={place} done={done} />;
 }

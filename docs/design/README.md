@@ -1,16 +1,18 @@
 # Design System — Index & Rules
 
 > Source of truth for **how the app looks, moves and integrates with the OS**. Product intent: [../PRODUCT.md](../PRODUCT.md). Tech: [../tech/README.md](../tech/README.md).
-> Coding agents: read this file before any UI work, then the topic doc you need. If a screen can't follow a rule, ask the owner. Don't invent a local exception.
-> Status: v1, 2026-11-25. Research basis: Apple HIG + "Adopting Liquid Glass" (iOS 26, refined in iOS 27), Material 3 Expressive, and Expo SDK 58 APIs installed in this repo.
+> Coding agents: read this file and [COMPONENTS.md](COMPONENTS.md) before any UI work, then the topic doc you need. If a screen can't follow a rule, ask the owner. Don't invent a local exception.
+> Status: v1, 2026-11-25, updated 2026-11-26. Research basis: Apple HIG + "Adopting Liquid Glass" (iOS 26, refined in iOS 27), Material 3 Expressive, and Expo SDK 58 APIs installed in this repo.
 
 | Doc | Covers |
 |---|---|
 | [BRAND.md](BRAND.md) | Who mitda is: name, personality, voice, colour roles, fonts, the web voting page look |
+| [COMPONENTS.md](COMPONENTS.md) | The catalogue of shared components (screens, sheet, building blocks), the feedback and haptics map, the motion vocabulary. Read before any UI work |
 | [PLATFORMS.md](PLATFORMS.md) | iOS (Liquid Glass) vs Android (Material 3 Expressive) vs web: which component/API to use for each UI need |
 | [FOUNDATIONS.md](FOUNDATIONS.md) | Tokens: color, typography, spacing, shape, elevation, icons, imagery, brand layer |
 | [MOTION.md](MOTION.md) | Animation decisions, spring/easing tokens per platform, transitions, haptics, reduced motion |
 | [SYSTEM_INTEGRATION.md](SYSTEM_INTEGRATION.md) | OS features (share, calendar, maps, notifications, widgets, Live Activities, …), MVP vs later |
+| [AUDIT.md](AUDIT.md) | Open migration work towards COMPONENTS.md (temporary; deleted when empty) |
 
 ## Owner decisions (2026-11-25)
 
@@ -18,6 +20,20 @@
 2. **Android color: dynamic chrome + fixed brand accent.** Surfaces, bars and controls use the user's wallpaper palette (Material You, Android 12+). Deals, the primary CTA and brand moments keep the fixed brand accent.
 3. **MVP system integrations:** baseline (share sheet, calendar, maps, haptics, context menus/previews, notifications, predictive back, themed icon) **+ Live Activities + home-screen widgets.** App Clip / Instant App is post-MVP.
 4. **Stack stays Expo / React Native.** It renders real native UI (UIKit/SwiftUI, Compose) instead of imitating it, which is what makes points 1–3 possible.
+
+## Owner decisions (2026-11-26)
+
+Detail lives in [COMPONENTS.md](COMPONENTS.md) and the topic docs. Where these differ from the block above or from older text, these win.
+
+1. **One of each.** UI that appears twice is one shared component. Screens compose, they don't rebuild. [COMPONENTS.md](COMPONENTS.md) is the catalogue.
+2. **Sheets: two kinds.** `ask` (left-aligned, no hero) and `moment` (centred, hero on top). The OS owns the transition. On iOS 26+ sheets are glass (transparent content, via `sheetScreenOptions`). No Cancel or "Später" buttons on native (swiping down is cancel); web gets a close button.
+3. **Titles.** Tab roots: the display title is pinned in the platform's own bar (Liquid Glass panel on iOS, M3 top app bar on Android, frosted bar on web), and content (lists, the map) runs underneath (`TitledScreen`). Pushed consumer pages: native bar with only the back button, display title in the content. Dashboard pages: native bar title. See [PLATFORMS.md](PLATFORMS.md#navigation-structure).
+4. **Section headers: two levels.** `editorial` (display font) and `group` (headline).
+5. **Feedback.** Errors sit inline above the action. "Saved" and "copied" are a toast (our own, on every platform, mounted at the root). No Done pages, except at the end of a multi-step flow.
+6. **Arrival pop.** Text and cards never scale past 100 %. Only brand art overshoots (`pop` token, `Pop` component).
+7. **Native adoptions.** Glass sheets, `Link.AppleZoom` from feed to detail, tab bar `minimizeBehavior="onScrollDown"`, a stack cross-fade under Reduce Motion (`useStackScreenOptions()`). Rows stay our own `Section` / `ListRow` and the empty state stays our `Message` on every platform.
+8. **Motion: one vocabulary of six moves** (arrive, roll, select, appear, ready, commit) for the consumer app and the dashboard alike. The dashboard also gets a few delight moments. See [MOTION.md](MOTION.md#motion-vocabulary).
+9. **Haptics: one map** ([COMPONENTS.md](COMPONENTS.md#feedback-one-rule-per-outcome)). `useRun`, `Stepper`, `Chip`, `MenuPill` and `Segmented` own theirs; callers don't add another.
 
 ## Personality
 
@@ -31,16 +47,16 @@
 
 Every UI change must satisfy these. They're ordered by how often they get broken.
 
-1. **Use the native thing first.** Before building any control, check [PLATFORMS.md](PLATFORMS.md#component-map). Expo Router (stack, `NativeTabs`, `formSheet`, `Link.Menu`/`Link.Preview`) → `@expo/ui` → React Native core → custom. Custom components are allowed only for **content** (cards, badges, deal tiers), never for chrome (tab bars, headers, back buttons, sheets, switches, menus).
-2. **Each platform wears its own uniform.** No FAB, ripple or Material chips on iOS. No glass, iOS back chevrons, large-title text or iOS switches on Android. Web gets the neutral brand baseline (see PLATFORMS.md).
-3. **Glass is for the navigation/control layer only.** Never on cards, rows or backgrounds. Custom glass (`GlassView`) only for a few floating controls over content. See [PLATFORMS.md](PLATFORMS.md#liquid-glass-rules).
+1. **Use the native thing first.** Before building any control, check [PLATFORMS.md](PLATFORMS.md#component-map). Expo Router (stack, `NativeTabs`, `formSheet`, `Link.Menu`/`Link.Preview`) → `@expo/ui` → React Native core → custom. Custom components are allowed only for **content** (cards, rows, badges, deal tiers), never for chrome (tab bars, headers, back buttons, sheets, switches, menus). Custom means shared: take it from [COMPONENTS.md](COMPONENTS.md), never rebuild it in a screen.
+2. **Each platform wears its own uniform.** No FAB, ripple or Material chips on iOS. No glass, blur chrome, iOS back chevrons or iOS switches on Android. Web gets the neutral brand baseline (see PLATFORMS.md).
+3. **Glass is for the navigation/control layer only.** Never on cards, rows or backgrounds. Custom glass (`GlassView`) only for a few floating controls over content. The pinned title of a tab root is the one other custom chrome material. See [PLATFORMS.md](PLATFORMS.md#liquid-glass-rules).
 4. **No hardcoded visual values.** Colors, sizes, spacing, radii, shadows and motion come from the theme (`src/constants/theme.ts`, see [FOUNDATIONS.md](FOUNDATIONS.md#where-tokens-live)). A literal that appears twice is a token.
 5. **Semantic colors, brand colours by role.** Text/backgrounds/separators use platform semantic colors (they adapt to dark mode, contrast settings and Material You). Brand colours keep their roles (blue = action, flamingo = brand surface, plum = deal, see [BRAND.md](BRAND.md#colour)), and there are **max 1–2 brand-filled controls per screen** (pictures, brand art and stickers on cards are content and don't count, see [FOUNDATIONS.md](FOUNDATIONS.md)).
 6. **Text always scales.** Never `allowFontScaling={false}`, never fixed heights around text. Check at the largest accessibility size.
 7. **Motion needs a purpose and the right tier** ([MOTION.md](MOTION.md#1-should-it-animate)). Frequent actions get no or near-invisible motion; delight is reserved for rare moments. Springs come from the tokens, never ad-hoc numbers. Reduce Motion is handled in the same change.
 8. **Navigation transitions are native.** Never rebuild push/pop, sheets or tab switches in JS. Tabs never slide.
 9. **Haptics: one per user action, same frame as the visual, never the only feedback.**
-10. **Touch targets: 44×44pt iOS, 48×48dp Android** (use `hitSlop` if the visual is smaller). Every pressable has a pressed state.
+10. **Touch targets: 44×44pt iOS, 48×48 Android and web** (`touchTarget`; use `hitSlop` if the visual is smaller). Every pressable has a pressed state.
 11. **Icons: one component, two families.** `SymbolView` from `expo-symbols` with `name={{ ios: 'sf.name', android: 'material_name', web: 'material_name' }}`. Never emoji as icons, never Ionicons/FontAwesome.
 12. **Every data screen has four states:** loading (skeleton matching the layout), error (with retry), empty (with a next step), content. Never flash "empty" during the first load.
 13. **Both color schemes, both platforms.** Check dark mode first. It's the evening, going-out use case.
@@ -53,6 +69,7 @@ Take screenshots on **iOS and Android, light and dark**, and run through:
 - [ ] No glass in the content layer; custom glass has a Reduce Transparency fallback (rule 3)
 - [ ] No hex/px literals outside the theme; accent used ≤ 2 times (rules 4–5)
 - [ ] Largest text size: nothing clipped, primary action reachable (rule 6)
+- [ ] Nothing rebuilt that COMPONENTS.md already has (rows, cards, sheet body, stepper, confirm, error line)
 - [ ] Reduce Motion on: no translation/scale/overshoot, state changes still visible (rule 7)
 - [ ] Back works everywhere: iOS edge swipe, Android predictive back, web browser back
 - [ ] Hierarchy: the one most important thing on screen is obvious within 1 second
@@ -65,8 +82,9 @@ Take screenshots on **iOS and Android, light and dark**, and run through:
 
 | Name | Looks like | Instead |
 |---|---|---|
-| **The Web Modal** | Centered custom dialog for picking/composing | `formSheet` route, `@expo/ui` BottomSheet, or `Link.Menu` |
-| **Everything's a Card** | Each detail row in its own shadowed box | Grouped `@expo/ui` `List`/`ListItem`; cards only for feed items with imagery |
+| **The Web Modal** | Centered custom dialog for picking/composing | `formSheet` route (`sheetScreenOptions`) or `@expo/ui` BottomSheet with the `Sheet` body, or `Link.Menu` |
+| **Everything's a Card** | Each detail row in its own shadowed box | Grouped `Section` + `ListRow`; cards only for feed items with imagery and the few `Card` uses in COMPONENTS.md |
+| **The Local Copy** | A row, card, sheet body, stepper, confirm or error line rebuilt inside a screen | The shared component from [COMPONENTS.md](COMPONENTS.md); extend it if a variant is missing |
 | **Glass Soup** | Glass cards, glass on glass, tinted glass everywhere | Glass only on chrome + max 1–2 floating controls |
 | **The Wrong Uniform** | FAB on iOS, iOS chevron on Android | Per-platform map in PLATFORMS.md |
 | **Emoji Iconography** | 🔥🎉 as icons | `SymbolView`; emoji only inside editorial copy |

@@ -66,6 +66,7 @@ Inspiration: a fintech landing page with the same three colours (flamingo surfac
 ## The brand in the app (2026-11-26)
 
 - **One title for every tab:** no bar, an Unbounded line at the top ("Heute Abend.", "Karte.", "Deine Pläne.").
+- **Entdecken is a front page, Pläne is your evening** (owner, 2026-11-26): one lead, rails with a reason, then the whole evening by time; Pläne leads with what is next.
 - **Cards are pictures first:** photo or brand art on top with the kind pill (Event / Ort) and the plum deal sticker, then the title, then the time in Unbounded.
 - **Brand art:** entries without a photo get two circles and a category mark in the brand colours. Events are pink, places are ink.
 - **Deals are plum** everywhere as text (`dealText`), never blue.

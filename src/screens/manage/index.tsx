@@ -4,6 +4,7 @@ import { Redirect, useRouter, type Href } from 'expo-router';
 import { api } from '@convex/_generated/api';
 import { ListRow, Section } from '@/components/form';
 import { Message } from '@/components/screen-state';
+import { StaggerIn } from '@/components/stagger-in';
 import { t } from '@/i18n';
 
 import { Block, Hero, Page, PageSkeleton } from './page';
@@ -35,15 +36,16 @@ export function ManageIndex() {
       ) : (
         <Block title={t('manage.shell.organizers')}>
           <Section>
-            {organizers.map((o) => (
-              <ListRow
-                key={o._id}
-                icon="store"
-                title={o.name}
-                subtitle={t(`manage.team.role.${o.role}`)}
-                badge={o.trusted ? undefined : { label: t('manage.shell.inSetup'), tone: 'muted' }}
-                onPress={() => router.push(`/manage/${o._id}` as Href)}
-              />
+            {organizers.map((o, i) => (
+              <StaggerIn key={o._id} index={i}>
+                <ListRow
+                  icon="store"
+                  title={o.name}
+                  subtitle={t(`manage.team.role.${o.role}`)}
+                  badge={o.trusted ? undefined : { label: t('manage.shell.inSetup'), tone: 'muted' }}
+                  onPress={() => router.push(`/manage/${o._id}` as Href)}
+                />
+              </StaggerIn>
             ))}
           </Section>
         </Block>

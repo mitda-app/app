@@ -1,6 +1,6 @@
 import { useQuery } from 'convex/react';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import Animated, { useAnimatedRef, useDerivedValue, useReducedMotion, useScrollViewOffset, useSharedValue } from 'react-native-reanimated';
@@ -9,12 +9,16 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@convex/_generated/api';
 import type { Vibe } from '@convex/lib/surprise';
 import { Button } from '@/components/button';
+import { Card, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
+import { Appear } from '@/components/motion';
+import { pageContent, PageTitle } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
+import { Stepper } from '@/components/stepper';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { colors, duration, MaxContentWidth, radius, shadow, shuffle, space, touchTarget } from '@/constants/theme';
+import { control, duration, shadow, shuffle, space, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { t } from '@/i18n';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
@@ -32,16 +36,6 @@ const BUDGETS = [
 const GROUP = { min: 1, max: 20, default: 4 };
 const LETTERS = ['A', 'B', 'C'] as const;
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
-
-/** One line of the setup card: what it asks on the left, the control on the right (below it when the text is large). */
-function SetupRow({ label, children }: { label: string; children: ReactNode }) {
-  return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-      <ThemedText variant="headline">{label}</ThemedText>
-      {children}
-    </View>
-  );
-}
 
 /**
  * "Überrasch mich" (docs/tech/SURPRISE_ME.md). Top: who is coming and what for, in one card. Below: the table with up
@@ -143,54 +137,42 @@ export function Surprise() {
 
   return (
     <ThemedView style={{ flex: 1 }} onLayout={(e) => viewH.set(e.nativeEvent.layout.height)}>
+      {/* The display title in the content is the page's title; the bar only carries the back button. */}
+      <Stack.Screen options={{ headerTitle: '' }} />
+      {/* Not `Page`: the deck needs the scroll offset, so the scroll view is Reanimated's. */}
       <Animated.ScrollView
         ref={scroll}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
-          padding: space.lg,
+          ...pageContent,
           // Room for the floating button so the last card can scroll above it.
-          paddingBottom: insets.bottom + touchTarget + space.xxl,
-          gap: space.xl,
-          maxWidth: MaxContentWidth,
-          width: '100%',
-          alignSelf: 'center',
+          paddingBottom: pageContent.paddingBottom + insets.bottom + control.md,
         }}>
-        <View style={{ gap: space.sm }}>
-          <ThemedText variant="display" accessibilityRole="header">
-            {tour ? t('surprise.heroTour') : t('surprise.hero')}
-          </ThemedText>
-          <ThemedText tone="secondaryLabel">{t('surprise.intro')}</ThemedText>
-        </View>
+        <PageTitle title={tour ? t('surprise.heroTour') : t('surprise.hero')} subtitle={t('surprise.intro')} />
 
-        <View style={{ gap: space.lg, padding: space.lg, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: colors.surface }}>
-          <SetupRow label={t('surprise.group')}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-              <Button
-                variant="tonal"
-                label="−"
-                accessibilityLabel={t('surprise.fewer')}
-                disabled={groupSize <= GROUP.min}
-                onPress={() => setGroupSize(groupSize - 1)}
+        <Card style={{ gap: space.lg }}>
+          <SectionHeader
+            title={t('surprise.group')}
+            accessory={
+              <Stepper
+                value={groupSize}
+                min={GROUP.min}
+                max={GROUP.max}
+                onChange={setGroupSize}
+                text={t('surprise.people', { count: groupSize })}
+                label={t('surprise.group')}
+                fewer={t('surprise.fewer')}
+                more={t('surprise.more')}
               />
-              <ThemedText variant="headline" accessibilityLiveRegion="polite" style={{ fontVariant: ['tabular-nums'], textAlign: 'center' }}>
-                {t('surprise.people', { count: groupSize })}
-              </ThemedText>
-              <Button
-                variant="tonal"
-                label="+"
-                accessibilityLabel={t('surprise.more')}
-                disabled={groupSize >= GROUP.max}
-                onPress={() => setGroupSize(groupSize + 1)}
-              />
-            </View>
-          </SetupRow>
+            }
+          />
           {/* The native segmented control is full width, so it sits under its label like the chips. */}
           <View style={{ gap: space.sm }}>
-            <ThemedText variant="headline">{t('surprise.budget')}</ThemedText>
+            <SectionHeader title={t('surprise.budget')} />
             <Segmented options={BUDGETS} value={budget} onChange={setBudget} />
           </View>
           <View style={{ gap: space.sm }}>
-            <ThemedText variant="headline">{t('surprise.vibe')}</ThemedText>
+            <SectionHeader title={t('surprise.vibe')} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               {VIBES.map((v) => (
                 <Chip
@@ -206,7 +188,7 @@ export function Surprise() {
               <Chip label={t('surprise.tour')} selected={tour} onPress={() => setTour(!tour)} />
             </View>
           </View>
-        </View>
+        </Card>
 
         {/* The table: the cards are its direct children, so their layout y is in the coordinates of `deckTop`. */}
         <View
@@ -228,16 +210,12 @@ export function Surprise() {
               <Animated.View style={[{ gap: space.sm }, fade]} pointerEvents={dealt ? 'auto' : 'none'}>
                 {single ? (
                   <>
-                    <ThemedText variant="displaySmall" accessibilityRole="header">
-                      {t('surprise.fewTitle')}
-                    </ThemedText>
+                    <SectionHeader level="editorial" title={t('surprise.fewTitle')} />
                     <ThemedText tone="secondaryLabel">{t('surprise.fewBody')}</ThemedText>
                   </>
                 ) : (
                   <>
-                    <ThemedText variant="displaySmall" accessibilityRole="header">
-                      {t('surprise.plans')}
-                    </ThemedText>
+                    <SectionHeader level="editorial" title={t('surprise.plans')} />
                     {shown.length > 1 ? (
                       <Segmented
                         options={LETTERS.slice(0, shown.length).map((l) => ({ value: l, label: t('surprise.plan', { letter: l }) }))}
@@ -271,9 +249,9 @@ export function Surprise() {
       <Deck phase={phase} cards={stops.length} top={deckY} />
 
       {/* The one brand-filled action, always in reach. Pressing it mid-shuffle just shuffles on. */}
-      <View pointerEvents="box-none" style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center' }}>
+      <Appear style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center', pointerEvents: 'box-none' }}>
         <Button icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} style={{ boxShadow: shadow.floating }} />
-      </View>
+      </Appear>
     </ThemedView>
   );
 }

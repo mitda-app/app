@@ -10,6 +10,8 @@ import { dealAgeMin } from './lib/age';
 import { cleanImageUrl, imageFor } from './lib/images';
 import { checkCoords, checkPriceLevel, checkReason, labels, text } from './lib/manage';
 import { notifyOrganizer, notifyUser } from './lib/notify';
+import { hypeOverride, tier } from './schema';
+import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 
 // Exported helpers are shared with convex/adminContent.ts.
@@ -454,6 +456,8 @@ export const updatePlace = mutation({
     tags: v.optional(v.array(v.string())),
     imageUrl: v.optional(v.union(v.string(), v.null())), // null removes the link
     imageHidden: v.optional(v.boolean()),
+    tier,
+    hypeOverride: v.optional(v.union(hypeOverride, v.null())), // null = automatic (docs/tech/HYPE.md)
   },
   handler: async (ctx, { placeId, lat, lng, status, verified, ...args }) => {
     const user = await requireAdmin(ctx);
@@ -478,15 +482,41 @@ export const updatePlace = mutation({
       ...(args.setting && { setting: args.setting }),
       ...(args.priceLevel !== undefined && { priceLevel: checkPriceLevel(args.priceLevel) }),
       ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
-      ...(args.imageUrl !== undefined && { imageUrl }),
+      ...(args.imageUrl !== undefined && imageUrl !== place.imageUrl && { imageUrl, imageCopyId: undefined }), // a new link gets a new copy
       ...(args.imageHidden !== undefined && { imageHidden: args.imageHidden || undefined }),
+      ...(args.tier && { tier: args.tier === 'normal' ? undefined : args.tier }),
+      ...(args.hypeOverride !== undefined && { hypeOverride: args.hypeOverride ?? undefined }),
     };
     await ctx.db.patch(placeId, patch);
+    if ('imageCopyId' in patch) {
+      if (place.imageCopyId) await ctx.storage.delete(place.imageCopyId);
+      await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
+    }
     await audit(ctx, { user }, 'admin.place.update', {
       organizerId: place.organizerId,
       target: placeId,
       detail: Object.keys(patch).join(','),
     });
+  },
+});
+
+/** How an event ranks (docs/tech/RANKING.md): its own tier (null = like its place), the ages it suits best, and its social-proof override (null = automatic). */
+export const rankEvent = mutation({
+  args: {
+    eventId: v.id('events'),
+    tier: v.union(v.literal('highlight'), v.literal('normal'), v.literal('listed'), v.null()),
+    fitAgeMin: v.union(v.number(), v.null()),
+    fitAgeMax: v.union(v.number(), v.null()),
+    hypeOverride: v.union(hypeOverride, v.null()),
+  },
+  handler: async (ctx, { eventId, tier, fitAgeMin, fitAgeMax, hypeOverride: forced }) => {
+    const user = await requireAdmin(ctx);
+    const event = await ctx.db.get(eventId);
+    if (!event) throw new ConvexError('no event');
+    const ok = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0 && n <= 99);
+    if (!ok(fitAgeMin) || !ok(fitAgeMax) || (fitAgeMin !== null && fitAgeMax !== null && fitAgeMax < fitAgeMin)) throw new ConvexError('bad age');
+    await ctx.db.patch(eventId, { tier: tier ?? undefined, fitAgeMin: fitAgeMin ?? undefined, fitAgeMax: fitAgeMax ?? undefined, hypeOverride: forced ?? undefined });
+    await audit(ctx, { user }, 'admin.event.rank', { organizerId: event.organizerId, target: eventId, detail: [tier ?? 'place', fitAgeMin, fitAgeMax, forced ?? 'auto'].join(',') });
   },
 });
 

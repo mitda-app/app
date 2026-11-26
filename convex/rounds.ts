@@ -8,6 +8,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { audit, requireUser } from './lib/access';
 import { fitsAge } from './lib/age';
+import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
 import { hit } from './lib/rateLimit';
 import { ageOf, checkRound, firstName, isAdult } from './lib/social';
@@ -192,12 +193,16 @@ export const report = mutation({
   },
 });
 
-/** "Pläne" tab: upcoming rounds I host or asked to join. */
+/** "Pläne" tab: upcoming rounds I host or asked to join, with the event picture. `names` (host first) only once I am in, as in `forEvent`. */
 export const mine = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
+    // The same pool rule as `forEvent`: no age, no rounds; and never a round of the other pool.
+    const me = await ctx.db.get(userId);
+    const age = me ? ageOf(me, now) : undefined;
+    if (age === undefined) return [];
     const hosted = await ctx.db
       .query('rounds')
       .withIndex('by_host', (q) => q.eq('hostId', userId))
@@ -212,20 +217,27 @@ export const mine = query({
     ];
     const out = await Promise.all(
       rows.map(async ({ round, my }) => {
-        if (!round || round.startsAt < now - 6 * HOUR) return null;
+        if (!round || round.startsAt < now - 6 * HOUR || round.adult !== isAdult(age)) return null;
         const event = await ctx.db.get(round.eventId);
         if (!event) return null;
-        const place = event.placeId ? await ctx.db.get(event.placeId) : null;
+        const found = event.placeId ? await ctx.db.get(event.placeId) : null;
+        const place = found?.status === 'published' ? found : null;
         const members = await membersOf(ctx, round._id);
+        const accepted = members.filter((m) => m.status === 'accepted');
+        const inside = my === 'pending' ? [] : [round.hostId, ...accepted.map((m) => m.userId)];
+        const names = await Promise.all(inside.map(async (id) => firstName((await ctx.db.get(id))?.name)));
         return {
           _id: round._id,
           eventId: event._id,
           title: event.title,
           startsAt: event.startsAt,
+          categories: event.categories,
           cancelled: event.status !== 'published',
-          placeName: place?.status === 'published' ? place.name : null,
+          placeName: place?.name ?? null,
+          ...(await imageFor(ctx, event, place)),
           my,
-          people: round.groupSize + members.filter((m) => m.status === 'accepted').length,
+          names: names.filter(Boolean),
+          people: round.groupSize + accepted.length,
           requests: my === 'host' ? members.filter((m) => m.status === 'pending').length : 0,
         };
       }),

@@ -40,6 +40,7 @@ type Env = {
   readonly IP_HASH_SALT: string;
   readonly RESEND_API_KEY: string;
   readonly SITE_URL: string;
+  readonly TRANSIT_URL: string | undefined;
 };
 
 /**

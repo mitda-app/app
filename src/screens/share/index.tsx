@@ -5,18 +5,17 @@ import { File, Paths } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
-import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { duration, MaxContentWidth, space } from '@/constants/theme';
+import { Sheet } from '@/components/sheet';
+import { duration } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
+import { CrewNotifyButton } from '@/screens/crew';
 import { formatPrice, formatShort } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { publicUrl, shareLink } from '@/utils/share';
@@ -86,25 +85,23 @@ export function ShareSheet({ token }: { token: string }) {
   };
 
   return (
-    <ThemedView style={{ padding: space.lg, paddingTop: space.xxl, gap: space.xl, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
-      {/* The rare brand moment: the plan exists. The sheet has no bar title, the headline is the title. */}
-      <View style={{ alignItems: 'center', gap: space.sm }}>
-        <BrandMark kind="symbol" size={56} />
-        <ThemedText variant="displaySmall" accessibilityRole="header" style={{ textAlign: 'center' }}>
-          {t('share.headline')}
-        </ThemedText>
-      </View>
-      <View style={{ gap: space.sm }}>
-        <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
-        {/* The link is the one filled action (PRODUCT §3 P2); image & text sits right below as the quiet alternative. */}
-        <Button icon="share" label={t('share.a')} onPress={() => shareLink(path, t('vote.shareTitle'))} />
-        <Button variant="plain" icon="image" label={t('share.b')} onPress={shareB} />
-      </View>
-      {note ? (
-        <ThemedText variant="subhead" tone={note.error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
-          {note.text}
-        </ThemedText>
-      ) : null}
-    </ThemedView>
+    // The rare brand moment: the plan exists.
+    <Sheet
+      kind="moment"
+      hero={<BrandMark kind="symbol" size={56} />}
+      title={t('share.headline')}
+      // A note, not a toast: the sheet stays open and would cover one.
+      status={note ?? {}}
+      actions={
+        <>
+          {/* The link is the one filled action (PRODUCT §3 P2); the rest sits below as the quiet alternatives. */}
+          <Button icon="share" label={t('share.a')} onPress={() => shareLink(path, t('vote.shareTitle'))} />
+          <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
+          {/* Only with a crew: one push with the vote link to the people you usually plan with (docs/tech/SOCIAL.md). */}
+          <CrewNotifyButton token={token} />
+          <Button variant="plain" icon="image" label={t('share.b')} onPress={shareB} />
+        </>
+      }
+    />
   );
 }

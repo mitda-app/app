@@ -1,6 +1,6 @@
 import { Touchable } from '@/components/touchable';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space, touchTarget, useBrand } from '@/constants/theme';
+import { colors, control, radius, space, useBrand } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 export type ChipProps = { label: string; selected: boolean; onPress: () => void };
@@ -16,9 +16,9 @@ export function Chip({ label, selected, onPress }: ChipProps) {
       }}
       accessibilityRole="togglebutton"
       accessibilityState={{ checked: selected }}
-      hitSlop={{ top: 4, bottom: 4 }}
+      hitSlop={{ top: control.slop, bottom: control.slop }}
       style={{
-        minHeight: touchTarget - space.sm,
+        minHeight: control.sm,
         paddingHorizontal: space.lg,
         justifyContent: 'center',
         borderRadius: radius.full,

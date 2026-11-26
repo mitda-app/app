@@ -4,8 +4,11 @@ import type { StyleProp, ViewStyle } from 'react-native';
 import { useBrand } from '@/constants/theme';
 import { CITY_CENTER, useStaggeredPins, type Pin } from '@/utils/map-pins';
 
-/** `play` false clears the pins (tab in the background), so they pop in again on the next visit. */
-export type EventMapProps = { pins: Pin[]; play?: boolean; onPinPress?: (placeId: string) => void; style?: StyleProp<ViewStyle> };
+/**
+ * `play` false clears the pins (tab in the background), so they pop in again on the next visit.
+ * `topInset`: height of a title pinned over the map; Android and web move their attribution below it (Apple Maps keeps its own at the bottom).
+ */
+export type EventMapProps = { pins: Pin[]; play?: boolean; onPinPress?: (placeId: string) => void; topInset?: number; style?: StyleProp<ViewStyle> };
 
 const camera = { coordinates: { latitude: CITY_CENTER.lat, longitude: CITY_CENTER.lng }, zoom: 13 };
 

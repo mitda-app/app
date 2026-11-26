@@ -1,0 +1,376 @@
+// Listen (docs/tech/SOCIAL.md): the bookmark button, the "which list?" sheet, the public list page and the Pläne-tab group.
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { ConvexError } from 'convex/values';
+import { Stack, useRouter, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { DEFAULT_LIST } from '@convex/lib/social';
+import { BrandMark } from '@/components/brand-mark';
+import { Button } from '@/components/button';
+import { SectionHeader } from '@/components/card';
+import { Field, ListRow, Section } from '@/components/form';
+import { Icon } from '@/components/icon';
+import { LegalNote } from '@/components/legal';
+import { Appear } from '@/components/motion';
+import { Page, PageTitle } from '@/components/page';
+import { DetailState, Message } from '@/components/screen-state';
+import { Sheet, useCloseSheet } from '@/components/sheet';
+import { SignUpPrompt } from '@/components/sign-in';
+import { Skeleton } from '@/components/skeleton';
+import { StaggerIn } from '@/components/stagger-in';
+import { StatusLine } from '@/components/status-line';
+import { ThemedText } from '@/components/themed-text';
+import { useToast } from '@/components/toast';
+import { Touchable } from '@/components/touchable';
+import { colors, control, radius, space, touchTarget, type, useBrand } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
+import { useGate } from '@/hooks/use-nudge';
+import { useRun } from '@/hooks/use-run';
+import { t } from '@/i18n';
+import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
+import { confirm } from '@/utils/confirm';
+import { haptic } from '@/utils/haptics';
+import { shareLink } from '@/utils/share';
+
+type Item = { kind: 'event' | 'place'; id: string };
+const web = process.env.EXPO_OS === 'web';
+const TITLE_MAX = 40; // checkListTitle in convex/lib/social.ts
+
+function errorText(e: unknown) {
+  const code = e instanceof ConvexError ? e.data : undefined;
+  return t(
+    code === 'list full'
+      ? 'social.lists.errorFull'
+      : code === 'too many'
+        ? 'social.lists.errorTooMany'
+        : code === 'bad title'
+          ? 'social.lists.errorTitle'
+          : 'social.lists.error',
+  );
+}
+
+/** `useRun` with the lists' own error texts (its own speaks the dashboard's codes). */
+function useListRun() {
+  const base = useRun();
+  const run = async (call: () => Promise<unknown>, done?: string) => {
+    let reason: unknown;
+    const ok = await base.run(
+      () =>
+        call().catch((e) => {
+          reason = e;
+          throw e;
+        }),
+      done,
+    );
+    if (!ok) base.setError(errorText(reason));
+    return ok;
+  };
+  return { ...base, run };
+}
+
+/** `toggle` that flips the check at once (button and sheet read the same query); the server's answer replaces it. */
+function useToggle() {
+  return useMutation(api.lists.toggle).withOptimisticUpdate((store, { kind, id, listId }) => {
+    const lists = store.getQuery(api.lists.forItem, { kind, id });
+    if (!lists) return;
+    store.setQuery(
+      api.lists.forItem,
+      { kind, id },
+      lists.length
+        ? lists.map((l, i) => ((listId ? l._id === listId : i === 0) ? { ...l, has: !l.has } : l))
+        : // First save ever: the server creates the default list.
+          [{ _id: 'pending' as Id<'lists'>, title: DEFAULT_LIST, has: true }],
+    );
+  });
+}
+
+/** The bookmark next to the main button on event and place pages. Tap: the default list. Long-press: pick lists. */
+export function SaveButton({ kind, id }: Item) {
+  const brand = useBrand();
+  const router = useRouter();
+  const gate = useGate();
+  const toast = useToast();
+  const { isAuthenticated } = useConvexAuth();
+  const lists = useQuery(api.lists.forItem, isAuthenticated ? { kind, id } : 'skip');
+  const toggle = useToggle();
+  const saved = !!lists?.some((l) => l.has);
+
+  const pick = () => {
+    if (gate('save')) router.push(`/save?kind=${kind}&id=${id}` as Href);
+  };
+  const press = () => {
+    if (!gate('save') || !lists) return;
+    // Saved on another list only: the default-list toggle would add it a second time instead of taking it out.
+    if (saved && !lists[0].has) return pick();
+    haptic.select();
+    // A refusal (a full list) rolls the icon back; the toast names the reason.
+    toggle({ kind, id }).catch((e) => {
+      haptic.error();
+      toast.show(errorText(e));
+    });
+  };
+
+  return (
+    // Not `IconButton`: it has no long-press, hint or accessibility actions.
+    <Touchable
+      accessibilityRole="button"
+      accessibilityLabel={t(saved ? 'social.lists.saved' : 'social.lists.save')}
+      accessibilityHint={t('social.lists.pickHint')}
+      accessibilityState={{ selected: saved }}
+      accessibilityActions={[{ name: 'longpress', label: t('social.lists.pick') }]}
+      onAccessibilityAction={pick}
+      onPress={press}
+      onLongPress={pick}
+      style={{ width: control.md, height: control.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.fill }}>
+      <Icon name={saved ? 'saved' : 'save'} color={saved ? brand.accent : colors.label} />
+    </Touchable>
+  );
+}
+
+/** "Auf welche Liste?" (/save, a formSheet): a check per list, and a field for a new one. */
+export function SaveSheet({ kind, id }: Item) {
+  const brand = useBrand();
+  const close = useCloseSheet();
+  const lists = useQuery(api.lists.forItem, { kind, id });
+  const toggle = useToggle();
+  const create = useMutation(api.lists.create);
+  const [title, setTitle] = useState('');
+  const { run, busy, error, setError, fail } = useListRun();
+  const add = async () => {
+    if (await run(() => create({ title, kind, id }))) close();
+  };
+
+  return (
+    <Sheet
+      title={t('social.lists.sheetTitle')}
+      status={{ text: error, error: true }}
+      actions={<Button icon="add" label={t('social.lists.create')} onPress={add} busy={busy} disabled={!title.trim()} />}>
+      {/* shortcut: no ScrollView in a fitToContents sheet (sheet.tsx), so 20 lists on a small phone can run past the screen; switch to fixed detents + a list if people hit that. */}
+      {lists === undefined ? (
+        <Skeleton height={touchTarget} />
+      ) : lists.length ? (
+        <Section>
+          {lists.map((l) => (
+            // Not `ListRow`: a pressable one draws a chevron and has no `checked` state for screen readers.
+            <Touchable
+              key={l._id}
+              row
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: l.has }}
+              onPress={() => {
+                haptic.select();
+                setError(undefined);
+                toggle({ kind, id, listId: l._id }).catch((e) => fail(errorText(e)));
+              }}
+              style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md }}>
+              <ThemedText variant="headline" style={{ flex: 1 }}>
+                {l.title}
+              </ThemedText>
+              <Icon name={l.has ? 'checked' : 'unchecked'} color={l.has ? brand.accent : colors.tertiaryLabel} />
+            </Touchable>
+          ))}
+        </Section>
+      ) : null}
+      <Section>
+        <Field
+          label={t('social.lists.newLabel')}
+          value={title}
+          onChangeText={setTitle}
+          placeholder={t('social.lists.newPlaceholder')}
+          autoCapitalize="sentences"
+          maxLength={TITLE_MAX}
+        />
+      </Section>
+    </Sheet>
+  );
+}
+
+/** Your lists, or how to start one (the /saved page). Nothing signed out: the account row asks to sign in first. */
+export function MyLists() {
+  const router = useRouter();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const lists = useQuery(api.lists.mine, isAuthenticated ? {} : 'skip');
+  if (isLoading || (isAuthenticated && !lists)) return <Skeleton height={touchTarget * 3} />;
+  if (!lists) return null;
+  if (lists.length === 0) {
+    return (
+      <Message
+        icon="saved"
+        title={t('social.lists.emptyTitle')}
+        body={t('social.lists.emptyMine')}
+        action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+      />
+    );
+  }
+  return (
+    <Section>
+      {lists.map((l, i) => (
+        <StaggerIn key={l._id} index={i}>
+          <ListRow title={l.title} subtitle={t('social.lists.count', { count: l.count })} onPress={() => router.push(`/l/${l.token}` as Href)} />
+        </StaggerIn>
+      ))}
+    </Section>
+  );
+}
+
+/** The list page's scaffold. Like the vote page: on the web the wordmark stands in for the app header. */
+function Frame({ title, children }: { title: string; children: ReactNode }) {
+  const router = useRouter();
+  return (
+    <Page automaticallyAdjustKeyboardInsets>
+      <Stack.Screen options={{ title, headerTitle: '', headerShown: !web }} />
+      {web ? (
+        <Touchable accessibilityRole="link" accessibilityLabel="mitda" onPress={() => router.push('/')} style={{ alignSelf: 'flex-start' }}>
+          <BrandMark kind="wordmark" size={112} />
+        </Touchable>
+      ) : null}
+      {children}
+    </Page>
+  );
+}
+
+/** A list by its link (/l/<token>): public like a vote link, so it works on the web without an account. */
+export function ListPage({ token }: { token: string }) {
+  const router = useRouter();
+  const back = useCloseSheet();
+  const gate = useGate();
+  const toast = useToast();
+  const { age } = useAge();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  // Fixed per mount: a moving clock would resubscribe the query on every render.
+  const [now] = useState(() => Date.now());
+  const list = useQuery(api.lists.get, { token, now });
+  const rename = useMutation(api.lists.rename);
+  const remove = useMutation(api.lists.remove);
+  const [draft, setDraft] = useState<string>(); // set while renaming
+  const [leaving, setLeaving] = useState(false);
+  const { run, busy, error, setError } = useListRun();
+
+  // `leaving`: the deleted list turns null a moment before the screen is gone; keep the skeleton instead of "not found".
+  if (list === undefined || leaving) {
+    return (
+      <Frame title="">
+        <View style={{ gap: space.sm }}>
+          <Skeleton width="30%" height={type.label.lineHeight} />
+          <Skeleton width="80%" height={type.display.lineHeight} />
+        </View>
+        <View style={{ gap: space.lg }}>
+          <EventCardSkeleton />
+          <EventCardSkeleton />
+        </View>
+      </Frame>
+    );
+  }
+  if (list === null) {
+    return <DetailState loading={false} notFound={{ title: t('social.lists.notFound'), back: t('social.lists.toFeed'), onBack: () => router.replace('/') }} />;
+  }
+
+  const saveName = async () => {
+    if (await run(() => rename({ listId: list._id, title: draft ?? '' }), t('social.lists.renamed'))) setDraft(undefined);
+  };
+  const removeList = async () => {
+    setLeaving(true);
+    if (await run(() => remove({ listId: list._id }), t('social.lists.removed'))) back();
+    else setLeaving(false);
+  };
+  const cancelRename = () => {
+    setError(undefined);
+    setDraft(undefined);
+  };
+  const share = async () => {
+    // `shareLink` fires the haptic of a copy itself.
+    if ((await shareLink(`/l/${token}`, list.title)) === 'copied') toast.show(t('social.lists.copied'));
+  };
+
+  const both = list.events.length > 0 && list.places.length > 0;
+  const renaming = draft !== undefined;
+
+  return (
+    <Frame title={list.title}>
+      <View style={{ gap: space.lg }}>
+        <PageTitle
+          title={list.title}
+          subtitle={list.owner ? t('social.lists.by', { name: list.owner }) : undefined}
+          eyebrow={
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+              <Icon name="saved" size="inline" color={colors.secondaryLabel} />
+              <ThemedText variant="label" tone="secondaryLabel">
+                {t('social.lists.label')}
+              </ThemedText>
+            </View>
+          }
+        />
+        {renaming ? (
+          <Appear style={{ gap: space.sm }}>
+            <Section>
+              <Field label={t('social.lists.renameLabel')} value={draft} onChangeText={setDraft} autoCapitalize="sentences" maxLength={TITLE_MAX} />
+            </Section>
+            <StatusLine text={error} error />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              <Button variant="tonal" label={t('social.lists.renameSave')} onPress={saveName} busy={busy} disabled={!draft.trim()} style={{ flexGrow: 1 }} />
+              <Button variant="plain" label={t('social.lists.cancel')} onPress={cancelRename} disabled={busy} />
+            </View>
+          </Appear>
+        ) : null}
+        <Button icon="share" label={t('social.lists.share')} onPress={share} />
+      </View>
+
+      {list.events.length + list.places.length === 0 ? (
+        <Message
+          icon="hand"
+          title={t('social.lists.emptyTitle')}
+          body={t(list.mine ? 'social.lists.emptyMine' : 'social.lists.emptyOther')}
+          action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+        />
+      ) : (
+        // A plain map like the Drop: at most 50 entries.
+        <View style={{ gap: space.lg }}>
+          {both ? <SectionHeader level="editorial" title={t('social.lists.events')} /> : null}
+          {list.events.map((item, i) => (
+            <StaggerIn key={item._id} index={i}>
+              <EventCard item={item} age={age} />
+            </StaggerIn>
+          ))}
+          {both ? <SectionHeader level="editorial" title={t('social.lists.places')} /> : null}
+          {list.places.map((item, i) => (
+            <StaggerIn key={item._id} index={list.events.length + i}>
+              <PlaceCard item={item} age={age} />
+            </StaggerIn>
+          ))}
+        </View>
+      )}
+
+      {/* Where people land from a chat: after the list, what an account would get them (SOCIAL.md "Sign-ups"). */}
+      {!isAuthenticated && !isLoading ? (
+        <SignUpPrompt
+          title={t('social.lists.promptTitle')}
+          lines={[t('social.lists.promptSave'), t('social.lists.promptShare'), t('social.lists.promptFree')]}
+          cta={t('social.lists.promptCta')}
+          onPress={() => gate('save')}
+        />
+      ) : null}
+
+      {list.mine && !renaming ? (
+        <View style={{ gap: space.sm }}>
+          <StatusLine text={error} error align="center" />
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
+            <Button variant="plain" icon="edit" label={t('social.lists.rename')} onPress={() => setDraft(list.title)} />
+            <Button
+              variant="plain"
+              icon="trash"
+              tone="destructive"
+              label={t('social.lists.remove')}
+              onPress={() =>
+                confirm({ title: t('social.lists.remove'), body: t('social.lists.removeConfirm'), action: t('social.lists.remove'), cancel: t('social.lists.cancel'), onConfirm: removeList })
+              }
+            />
+          </View>
+        </View>
+      ) : null}
+      <LegalNote />
+    </Frame>
+  );
+}

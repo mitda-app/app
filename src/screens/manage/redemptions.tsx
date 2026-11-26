@@ -1,18 +1,19 @@
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { ListRow, Section } from '@/components/form';
-import { Icon } from '@/components/icon';
-import { Skeleton } from '@/components/skeleton';
-import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { Pop } from '@/components/motion';
+import { RollingNumber } from '@/components/rolling-number';
+import { Message } from '@/components/screen-state';
+import { StaggerIn } from '@/components/stagger-in';
+import { stagger } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
+import { haptic } from '@/utils/haptics';
 
-import { Block, Page, StubRow } from './page';
+import { Block, InfoCard, Page, PageSkeleton, StatTile, StatTiles, StubRow } from './page';
 
 type Data = FunctionReturnType<typeof api.redemptions.forOrganizer>;
 
@@ -37,42 +38,43 @@ export function useRedemptions(org: string) {
   return { data, clock };
 }
 
-const number = (n: number) => n.toLocaleString(i18n.locale);
-
 /** How redemption works, for whoever stands behind the bar. */
 export function HowItWorks() {
-  return (
-    <View style={{ flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: colors.surface }}>
-      <Icon name="eye" color={colors.secondaryLabel} />
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <ThemedText variant="headline">{t('manage.shell.redemptions.howTitle')}</ThemedText>
-        <ThemedText variant="subhead" tone="secondaryLabel">
-          {t('manage.shell.redemptions.how')}
-        </ThemedText>
-      </View>
-    </View>
-  );
+  return <InfoCard icon="eye" title={t('manage.shell.redemptions.howTitle')} hint={t('manage.shell.redemptions.how')} />;
 }
 
-/** Today's redemptions, newest first; the ones a guest is showing right now are marked. `limit` cuts the list on "Heute". */
+/**
+ * Today's redemptions, newest first; the ones a guest is showing right now are marked. `limit` cuts the list on "Heute".
+ * A redemption that comes in while the list is open pops (with a haptic): a guest is at the bar right now.
+ */
 export function RedemptionList({ rows, clock, limit }: { rows: Data['today']; clock: number; limit?: number }) {
+  // What was there when the list opened arrives as a list; only what comes after is news.
+  const [initial] = useState(() => new Set<string>(rows.map((r) => r._id)));
+  const newest = rows[0]?._id;
+  const arrived = newest !== undefined && !initial.has(newest);
+  useEffect(() => {
+    if (arrived) haptic.success();
+  }, [arrived, newest]);
   return (
     <Section>
-      {rows.slice(0, limit).map((r) => (
-        <StubRow
-          key={r._id}
-          time={r.time}
-          marked={r.showUntil > clock}
-          title={r.perk}
-          subtitle={[
-            r.dealTitle ?? t('manage.shell.redemptions.deletedDeal'),
-            t('manage.shell.redemptions.group', { count: r.groupSize }),
-            r.alcoholFree ? t('manage.shell.redemptions.alcoholFree') : null,
-          ]
-            .filter(Boolean)
-            .join(' · ')}
-          badge={r.showUntil > clock ? { label: t('manage.shell.redemptions.live'), tone: 'default' } : undefined}
-        />
+      {rows.slice(0, limit).map((r, i) => (
+        <StaggerIn key={r._id} index={initial.has(r._id) ? i : stagger.max}>
+          <Pop play={i === 0 && arrived}>
+            <StubRow
+              time={r.time}
+              marked={r.showUntil > clock}
+              title={r.perk}
+              subtitle={[
+                r.dealTitle ?? t('manage.shell.redemptions.deletedDeal'),
+                t('manage.shell.redemptions.group', { count: r.groupSize }),
+                r.alcoholFree ? t('manage.shell.redemptions.alcoholFree') : null,
+              ]
+                .filter(Boolean)
+                .join(' · ')}
+              badge={r.showUntil > clock ? { label: t('manage.shell.redemptions.live'), tone: 'default' } : undefined}
+            />
+          </Pop>
+        </StaggerIn>
       ))}
     </Section>
   );
@@ -86,32 +88,13 @@ export function Counts({ counts }: { counts: Data['counts'] }) {
     { key: 'month', value: counts.month },
     { key: 'avg', value: counts.avgGroupSize ?? 0 },
   ].filter((tile) => tile.value > 0) as { key: 'today' | 'week' | 'month' | 'avg'; value: number }[];
-  if (tiles.length === 0) return <ThemedText tone="secondaryLabel">{t('manage.shell.redemptions.noNumbers')}</ThemedText>;
+  if (tiles.length === 0) return <Message icon="chart" title={t('manage.shell.redemptions.noNumbers')} />;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+    <StatTiles>
       {tiles.map((tile) => (
-        <View
-          key={tile.key}
-          accessible
-          style={{ flexGrow: 1, flexBasis: '40%', gap: space.xxs, padding: space.lg, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: colors.surface }}>
-          <ThemedText variant="displaySmall" style={{ fontVariant: ['tabular-nums'] }}>
-            {number(tile.value)}
-          </ThemedText>
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {t(`manage.shell.redemptions.counts.${tile.key}`)}
-          </ThemedText>
-        </View>
+        <StatTile key={tile.key} value={tile.value} label={t(`manage.shell.redemptions.counts.${tile.key}`)} />
       ))}
-    </View>
-  );
-}
-
-export function RedemptionsSkeleton() {
-  return (
-    <View style={{ gap: space.md }}>
-      <Skeleton width="50%" height={28} />
-      <Skeleton height={touchTarget * 3} />
-    </View>
+    </StatTiles>
   );
 }
 
@@ -122,8 +105,8 @@ export function ManageRedemptions({ org }: { org: string }) {
   if (!data) {
     return (
       <Page title={title}>
-        <RedemptionsSkeleton />
-        <RedemptionsSkeleton />
+        <PageSkeleton />
+        <PageSkeleton />
       </Page>
     );
   }
@@ -133,11 +116,7 @@ export function ManageRedemptions({ org }: { org: string }) {
         <Counts counts={data.counts} />
       </Block>
       <Block title={t('manage.shell.redemptions.today')}>
-        {data.today.length > 0 ? (
-          <RedemptionList rows={data.today} clock={clock} />
-        ) : (
-          <ThemedText tone="secondaryLabel">{t('manage.shell.redemptions.emptyTitle')}</ThemedText>
-        )}
+        {data.today.length > 0 ? <RedemptionList rows={data.today} clock={clock} /> : <Message icon="deal" title={t('manage.shell.redemptions.emptyTitle')} />}
         <HowItWorks />
       </Block>
       {data.deals.length > 0 ? (
@@ -150,9 +129,9 @@ export function ManageRedemptions({ org }: { org: string }) {
                 title={d.title ?? t('manage.shell.redemptions.deletedDeal')}
                 subtitle={[d.placeName, t('manage.shell.redemptions.guests', { count: d.guestsMonth })].filter(Boolean).join(' · ')}
                 trailing={
-                  <ThemedText variant="displayStub" style={{ fontVariant: ['tabular-nums'] }}>
-                    {number(d.month)}
-                  </ThemedText>
+                  <RollingNumber value={d.month} variant="displayStub">
+                    {d.month.toLocaleString(i18n.locale)}
+                  </RollingNumber>
                 }
               />
             ))}

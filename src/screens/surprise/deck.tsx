@@ -16,7 +16,7 @@ import Animated, {
 
 import { BrandMark } from '@/components/brand-mark';
 import { ThemedText } from '@/components/themed-text';
-import { duration, ease, radius, shadow, shuffle, space, spring, usePoster } from '@/constants/theme';
+import { duration, ease, pop, radius, shadow, shuffle, space, spring, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
 
 /** 'deck' = cards are gathered and being shuffled, 'table' = dealt. */
@@ -87,7 +87,7 @@ export function Deck({ phase, cards, top }: { phase: Phase; cards: number; top: 
   }, [phase, reduce, cards, clock, shown]);
   const style = useAnimatedStyle(() => ({
     opacity: shown.get(),
-    transform: [{ translateY: top.get() }, { scale: interpolate(shown.get(), [0, 1], [0.92, 1]) }],
+    transform: [{ translateY: top.get() }, { scale: interpolate(shown.get(), [0, 1], [pop.from, 1]) }],
   }));
   if (reduce) return null;
   return (

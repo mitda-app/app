@@ -7,7 +7,7 @@ import { parseBirth, serializeBirth, type Birth } from './age';
 const memory: Record<string, string> = {};
 const web = process.env.EXPO_OS === 'web';
 const hasLocalStorage = typeof localStorage !== 'undefined';
-const store = {
+export const store = {
   get: (k: string) => (web ? (hasLocalStorage ? localStorage.getItem(k) : (memory[k] ?? null)) : SecureStore.getItem(k)),
   set: (k: string, v: string) => (web ? (hasLocalStorage ? localStorage.setItem(k, v) : (memory[k] = v)) : SecureStore.setItem(k, v)),
 };

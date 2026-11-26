@@ -19,7 +19,7 @@ Product context: [../PRODUCT.md §3 P1, P5, §6.5, §7](../PRODUCT.md). Decided 
 | Manager | `'manager'` | Places, events, deals, series |
 | Staff | `'staff'` | Nothing yet; reserved for code redemption (P1) |
 
-Checks live **only on the server**: every manage/admin function starts with `requireRole` / `requireAdmin` from `convex/lib/access.ts`, and every mutation writes an `auditLog` row via `audit`. The UI hides, it never protects.
+Checks live **only on the server**: every manage/admin function starts with `requireRole` / `requireAdmin` from `convex/lib/access.ts`, and every mutation writes an `auditLog` row via `audit` (deleted after 3 years by the daily `plans.cleanup` cron). The UI hides, it never protects.
 
 First admin: `npx convex run users:setAdmin '{"userId":"<id>","isAdmin":true}'`.
 

@@ -11,9 +11,8 @@ import { centreOut, CITY_CENTER, MAP_STYLE } from '@/utils/map-pins';
 
 import type { EventMapProps } from './event-map';
 
-
 /** Web map: MapLibre GL + OpenFreeMap (expo-maps has no web). Loaded in an effect, so server rendering never touches it. */
-export function EventMap({ pins, play = true, onPinPress, style }: EventMapProps) {
+export function EventMap({ pins, play = true, onPinPress, topInset = 0, style }: EventMapProps) {
   const ref = useRef<HTMLElement>(null);
   const [map, setMap] = useState<MapLibreMap>();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -41,6 +40,12 @@ export function EventMap({ pins, play = true, onPinPress, style }: EventMapProps
       created?.remove();
     };
   }, [scheme]);
+
+  // A title pinned over the map: MapLibre's top controls (the attribution) start below it.
+  useEffect(() => {
+    const top = map?.getContainer().querySelector<HTMLElement>('.maplibregl-ctrl-top-right');
+    if (top) top.style.top = `${topInset}px`;
+  }, [map, topInset]);
 
   useEffect(() => {
     if (!map || !play) return;

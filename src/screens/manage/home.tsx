@@ -1,4 +1,3 @@
-import { Host, Switch } from '@expo/ui';
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
@@ -7,19 +6,19 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { ListRow, reviewBadge, Section } from '@/components/form';
+import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
-import { Skeleton } from '@/components/skeleton';
+import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { useToast } from '@/components/toast';
+import { colors, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
-import { Block, Columns, Hero, Page, StubRow } from './page';
-import { Counts, HowItWorks, RedemptionList, RedemptionsSkeleton, useRedemptions } from './redemptions';
-import { useToast } from './toast';
+import { Block, Columns, Hero, InfoCard, Page, PageSkeleton, StubRow } from './page';
+import { Counts, HowItWorks, RedemptionList, useRedemptions } from './redemptions';
 
 type Home = FunctionReturnType<typeof api.manage.home>;
 type Deal = Home['deals'][number];
@@ -28,22 +27,18 @@ const HOME_REDEMPTIONS = 5;
 // Same night rule as the feed and the server: before 06:00 it is still last night.
 const night = (ms: number) => formatDate(ms - 6 * 3_600_000);
 
-/** Skeleton in the shape of "Heute": hero, status line, then blocks of rows. */
+/** Skeleton in the shape of "Heute": blocks of rows in the page's columns. */
 function HomeSkeleton() {
   return (
     <Page title="" wide>
-      <View style={{ gap: space.sm }}>
-        <Skeleton width="70%" height={touchTarget} />
-        <Skeleton width="45%" height={20} />
-      </View>
       <Columns
         left={
           <>
-            <RedemptionsSkeleton />
-            <RedemptionsSkeleton />
+            <PageSkeleton />
+            <PageSkeleton />
           </>
         }
-        right={<RedemptionsSkeleton />}
+        right={<PageSkeleton />}
       />
     </Page>
   );
@@ -85,7 +80,6 @@ function HeroControls({ org, activity = true }: { org: string; activity?: boolea
           icon="bell"
           label={unread > 0 ? t('manage.shell.activityUnread', { n: unread > 99 ? '99+' : unread }) : t('manage.shell.activity')}
           onPress={() => router.push(`/manage/${org}/activity` as Href)}
-          style={{ minHeight: touchTarget - space.sm, paddingHorizontal: space.lg }}
         />
       ) : null}
     </>
@@ -96,7 +90,7 @@ function HeroControls({ org, activity = true }: { org: string; activity?: boolea
 function RedemptionsBlock({ org, numbers }: { org: string; numbers?: boolean }) {
   const router = useRouter();
   const { data, clock } = useRedemptions(org);
-  if (!data) return <RedemptionsSkeleton />;
+  if (!data) return <PageSkeleton />;
   const more = data.today.length - HOME_REDEMPTIONS;
   return (
     <>
@@ -132,7 +126,7 @@ function Checklist({ org, home, now }: { org: string; home: Home; now: number })
   const place = useQuery(api.manage.place, first ? { organizerId: org, placeId: first._id } : 'skip');
   // "Heute" only knows the next 7 days; a first event may be further out.
   const upcoming = useQuery(api.manage.events, { organizerId: org, scope: 'upcoming', now });
-  if ((first && place === undefined) || upcoming === undefined) return <Skeleton height={touchTarget * 4} />;
+  if ((first && place === undefined) || upcoming === undefined) return <PageSkeleton />;
 
   const steps = [
     ...(first ? [{ key: 'picture' as const, done: !!(place?.imageId || place?.imageUrl), path: `place/${first._id}` }] : []),
@@ -233,19 +227,10 @@ export function ManageHome({ org }: { org: string }) {
   const attention =
     rejected.length > 0 || waiting > 0 ? (
       <Block title={t('manage.shell.attention')}>
-        <Section>
-          {rejected.map((r) => (
-            <ListRow
-              key={r.key}
-              icon="warning"
-              title={r.title}
-              subtitle={r.note ?? t('manage.shell.noReason')}
-              badge={{ label: t('manage.shell.fix'), tone: 'default' }}
-              onPress={go(r.path)}
-            />
-          ))}
-          {waiting > 0 ? <ListRow icon="time" title={t('manage.shell.waiting', { count: waiting })} subtitle={t('manage.shell.waitingHint')} /> : null}
-        </Section>
+        {rejected.map((r) => (
+          <InfoCard key={r.key} alert icon="warning" title={r.title} body={r.note ?? t('manage.shell.noReason')} action={{ label: t('manage.shell.fix'), onPress: go(r.path) }} />
+        ))}
+        {waiting > 0 ? <InfoCard icon="time" title={t('manage.shell.waiting', { count: waiting })} hint={t('manage.shell.waitingHint')} /> : null}
       </Block>
     ) : null;
 
@@ -277,7 +262,7 @@ export function ManageHome({ org }: { org: string }) {
             {attention}
 
             <Block title={t('manage.shell.tonightTitle')}>
-              {tonight.length > 0 ? eventRows(tonight, false) : <ThemedText tone="secondaryLabel">{t('manage.shell.noTonight')}</ThemedText>}
+              {tonight.length > 0 ? eventRows(tonight, false) : <Message icon="calendar" title={t('manage.shell.noTonight')} action={{ label: t('manage.shell.newEvent'), onPress: go('event/new') }} />}
             </Block>
 
             <Block title={t('manage.shell.week')}>
@@ -292,23 +277,15 @@ export function ManageHome({ org }: { org: string }) {
               {deals.length > 0 ? (
                 <Section>
                   {deals.map((d) => (
-                    <ListRow
-                      key={d._id}
-                      title={d.title}
-                      subtitle={d.placeName}
-                      badge={reviewBadge(d.review, d.status)}
-                      onPress={go(`deal/${d._id}`)}
-                      trailing={
-                        <Host matchContents>
-                          {/* Waiting for review: nothing to switch until an admin has decided. */}
-                          <Switch value={d.status === 'active'} disabled={d.review === 'pending'} onValueChange={(on) => toggle(d, on)} />
-                        </Host>
-                      }
-                    />
+                    <View key={d._id}>
+                      <ListRow title={d.title} subtitle={d.placeName} badge={reviewBadge(d.review, d.status)} onPress={go(`deal/${d._id}`)} />
+                      {/* Waiting for review: nothing to switch until an admin has decided. */}
+                      {d.review === 'pending' ? null : <SwitchRow label={t('manage.content.active')} value={d.status === 'active'} onValueChange={(on) => toggle(d, on)} />}
+                    </View>
                   ))}
                 </Section>
               ) : (
-                <ThemedText tone="secondaryLabel">{t('manage.shell.noDeals')}</ThemedText>
+                <Message icon="deal" title={t('manage.shell.noDeals')} action={{ label: t('manage.shell.newDeal'), onPress: go('deal/new') }} />
               )}
             </Block>
           </>

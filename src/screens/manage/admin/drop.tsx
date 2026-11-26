@@ -6,16 +6,21 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
+import { SectionHeader } from '@/components/card';
 import { DateTimeField, Field, Section, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
+import { Appear } from '@/components/motion';
 import { EventPreview, PlacePreview } from '@/components/preview';
 import { Message } from '@/components/screen-state';
+import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { confirm } from '@/utils/confirm';
 import { formatDate, formatLong, formatShort, formatTime } from '@/utils/format';
 
-import { confirm, useRun } from './actions';
+import { Actions, NotFound } from '../page';
 import { AdminScreen, ItemRow, ListSkeleton, SearchField, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
 
 type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
@@ -27,7 +32,6 @@ const CITY = 'chemnitz';
 const MAX_PICKS = 7; // convex/lib/drop.ts
 const WEEK = 7 * 86_400_000;
 const SHOWN_CANDIDATES = 12;
-const buttons = { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm } as const;
 
 const statusBadge = (status: Status): BadgeSpec => ({ label: t(`manage.admin.dropStatus.${status}`), tone: status === 'scheduled' ? 'default' : 'muted' });
 const when = (pick: { startsAt: number | null; placeName: string | null }) =>
@@ -57,7 +61,7 @@ function Preview({ title, intro, picks }: { title: string; intro: string; picks:
 }
 
 function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick<PaneProps, 'swap' | 'done'>) {
-  const run = useRun();
+  const { busy, error, run } = useRun();
   const save = useMutation(api.drop.save);
   const setStatus = useMutation(api.drop.setStatus);
   const publishNow = useMutation(api.drop.publishNow);
@@ -67,7 +71,6 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const [publishAt, setPublishAt] = useState(drop?.publishAt ?? slot);
   const [picks, setPicks] = useState<DropPick[]>(drop?.items ?? []);
   const [search, setSearch] = useState('');
-  const [busy, setBusy] = useState(false);
   // Events of the week the drop is for, and every published place.
   const candidates = useQuery(api.drop.candidates, { citySlug: drop?.citySlug ?? CITY, from: publishAt, to: publishAt + WEEK, search });
   const status: Status = drop?.status ?? 'draft';
@@ -86,16 +89,13 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       items: picks.map(({ kind, id, blurb }) => ({ kind, id, blurb })),
     });
   /** Every action saves first, so what is scheduled or sent is what is on screen. */
-  const act = async (after: ((dropId: Id<'drops'>) => Promise<unknown>) | undefined, doneText: (result: unknown) => string) => {
-    setBusy(true);
-    await run(async () => {
+  const act = (after: ((dropId: Id<'drops'>) => Promise<unknown>) | undefined, doneText: (result: unknown) => string) =>
+    run(async () => {
       const dropId = await persist();
       const result = await after?.(dropId);
       if (!drop) swap(dropId);
       return result;
     }, doneText);
-    setBusy(false);
-  };
   const move = (i: number, by: number) => {
     const next = [...picks];
     [next[i], next[i + by]] = [next[i + by], next[i]];
@@ -112,13 +112,9 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       </Section>
 
       <Section title={t('manage.admin.picks', { count: picks.length, max: MAX_PICKS })}>
-        {picks.length === 0 ? (
-          <View style={{ padding: space.lg }}>
-            <ThemedText tone="secondaryLabel">{t('manage.admin.picksEmpty')}</ThemedText>
-          </View>
-        ) : null}
+        {picks.length === 0 ? <Message icon="drop" title={t('manage.admin.picksEmpty')} /> : null}
         {picks.map((p, i) => (
-          <View key={`${p.kind}:${p.id}`}>
+          <Appear key={`${p.kind}:${p.id}`}>
             <ItemRow
               thumb={<ThumbIcon icon={p.kind === 'event' ? 'calendar' : 'place'} />}
               title={`${i + 1}. ${p.title ?? t('manage.admin.pickGone')}`}
@@ -133,12 +129,12 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
               </View>
             ) : null}
             <Field label={t('manage.admin.blurb')} value={p.blurb} onChangeText={(text) => patch(i, text)} multiline maxLength={200} />
-            <View style={[buttons, { paddingHorizontal: space.lg, paddingBottom: space.md }]}>
+            <Actions style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
               {i > 0 ? <Button variant="tonal" label={t('manage.admin.moveUp')} onPress={() => move(i, -1)} /> : null}
               {i < picks.length - 1 ? <Button variant="tonal" label={t('manage.admin.moveDown')} onPress={() => move(i, 1)} /> : null}
-              <Button variant="tonal" tone="destructive" icon="close" label={t('manage.admin.removePick')} onPress={() => setPicks(picks.filter((_, j) => j !== i))} />
-            </View>
-          </View>
+              <Button variant="plain" tone="destructive" icon="trash" label={t('manage.admin.removePick')} onPress={() => setPicks(picks.filter((_, j) => j !== i))} />
+            </Actions>
+          </Appear>
         ))}
       </Section>
 
@@ -151,9 +147,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
             <ListSkeleton rows={3} />
           </View>
         ) : open.length === 0 ? (
-          <View style={{ padding: space.lg }}>
-            <ThemedText tone="secondaryLabel">{t('manage.admin.candidatesEmpty')}</ThemedText>
-          </View>
+          <Message icon="search" title={t('manage.admin.candidatesEmpty')} />
         ) : null}
         {open.slice(0, SHOWN_CANDIDATES).map((c) => (
           <ItemRow
@@ -168,19 +162,18 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       </Section>
 
       <View style={{ gap: space.md }}>
-        <ThemedText variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>
-          {t('manage.admin.dropPreview')}
-        </ThemedText>
+        <SectionHeader title={t('manage.admin.dropPreview')} />
         <Preview title={title} intro={intro} picks={picks} />
       </View>
 
-      <Submit label={t(published ? 'manage.shell.save' : 'manage.admin.saveDraft')} busy={busy} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
+      <Submit label={t(published ? 'manage.shell.save' : 'manage.admin.saveDraft')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
       {published ? null : (
-        <View style={buttons} aria-busy={busy}>
+        <Actions>
           {status === 'scheduled' ? (
             <Button
               variant="tonal"
               label={t('manage.admin.unschedule')}
+              disabled={busy}
               style={{ flexGrow: 1 }}
               onPress={() => act((dropId) => setStatus({ dropId, status: 'draft' }), () => t('manage.admin.unscheduled'))}
             />
@@ -189,6 +182,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
               variant="tonal"
               icon="time"
               label={t('manage.admin.schedule')}
+              disabled={busy}
               style={{ flexGrow: 1 }}
               onPress={() => act((dropId) => setStatus({ dropId, status: 'scheduled' }), () => t('manage.admin.scheduled', { date: formatLong(publishAt) }))}
             />
@@ -197,14 +191,16 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
             variant="tonal"
             icon="bell"
             label={t('manage.admin.publishNow')}
+            disabled={busy}
             style={{ flexGrow: 1 }}
             onPress={() =>
-              confirm(
-                t('manage.admin.publishNowConfirm'),
-                t('manage.admin.publishNow'),
-                () => act((dropId) => publishNow({ dropId }), (result) => t('manage.admin.publishedTo', { count: (result as { sentTo: number }).sentTo })),
-                t('manage.admin.publishNowBody'),
-              )
+              confirm({
+                title: t('manage.admin.publishNowConfirm'),
+                body: t('manage.admin.publishNowBody'),
+                action: t('manage.admin.publishNow'),
+                destructive: false,
+                onConfirm: () => act((dropId) => publishNow({ dropId }), (result) => t('manage.admin.publishedTo', { count: (result as { sentTo: number }).sentTo })),
+              })
             }
           />
           {drop ? (
@@ -213,15 +209,20 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
               tone="destructive"
               icon="trash"
               label={t('manage.admin.deleteDrop')}
+              disabled={busy}
               style={{ flexGrow: 1 }}
               onPress={() =>
-                confirm(t('manage.admin.deleteDropConfirm', { name: drop.title }), t('manage.admin.deleteDrop'), async () => {
-                  if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) done(true);
+                confirm({
+                  title: t('manage.admin.deleteDropConfirm', { name: drop.title }),
+                  action: t('manage.admin.deleteDrop'),
+                  onConfirm: async () => {
+                    if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) done(true);
+                  },
                 })
               }
             />
           ) : null}
-        </View>
+        </Actions>
       )}
     </>
   );
@@ -233,7 +234,7 @@ function DropPane({ id, swap, done }: PaneProps) {
   const drop = useQuery(api.drop.adminGet, isNew ? 'skip' : { dropId: id as Id<'drops'> });
   const slot = useQuery(api.drop.nextSlot, isNew ? { now } : 'skip');
   if (isNew ? slot === undefined : drop === undefined) return <ListSkeleton rows={4} thumb={false} />;
-  if (!isNew && !drop) return <Message icon="empty" title={t('common.notFound')} />;
+  if (!isNew && !drop) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
   // Mounted once loaded, so the fields start from the stored values; the status in the key resets it after publish.
   return <Editor key={drop ? `${drop._id}:${drop.status}` : 'new'} drop={drop ?? undefined} slot={slot ?? now} swap={swap} done={done} />;
 }
@@ -253,16 +254,17 @@ function List({ initial }: { initial?: string }) {
         <Message icon="drop" title={t('manage.admin.noDrops')} body={t('manage.admin.noDropsBody')} action={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }} />
       ) : (
         <Section>
-          {drops.map((d) => (
-            <ItemRow
-              key={d._id}
-              thumb={<ThumbIcon icon="drop" />}
-              title={d.title}
-              subtitle={`${formatDate(d.publishAt)}, ${formatTime(d.publishAt)} · ${t('manage.admin.pickCount', { count: d.itemCount })}`}
-              badges={[statusBadge(d.status)]}
-              selected={wide && d._id === selected}
-              onPress={() => open(d._id)}
-            />
+          {drops.map((d, i) => (
+            <StaggerIn key={d._id} index={i}>
+              <ItemRow
+                thumb={<ThumbIcon icon="drop" />}
+                title={d.title}
+                subtitle={`${formatDate(d.publishAt)}, ${formatTime(d.publishAt)} · ${t('manage.admin.pickCount', { count: d.itemCount })}`}
+                badges={[statusBadge(d.status)]}
+                selected={wide && d._id === selected}
+                onPress={() => open(d._id)}
+              />
+            </StaggerIn>
           ))}
         </Section>
       )}
@@ -276,7 +278,7 @@ export function AdminDrop({ selected }: { selected?: string }) {
   // Phone: the editor is its own pushed screen.
   if (selected && !wide) {
     return (
-      <AdminScreen title={t(selected === 'new' ? 'manage.admin.newDrop' : 'manage.admin.editDrop')} section="drop" hero={false}>
+      <AdminScreen title={t(selected === 'new' ? 'manage.admin.newDrop' : 'manage.admin.editDrop')} section="drop">
         <DropPane id={selected} swap={swap} done={done} />
       </AdminScreen>
     );

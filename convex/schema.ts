@@ -3,18 +3,37 @@ import { v } from 'convex/values';
 
 // See docs/tech/DATA_MODEL.md. Times are epoch ms (UTC); render in the city's timezone.
 const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
+// Editorial quality (docs/tech/RANKING.md). Unset = 'normal' on places, "like its place" on events. Admins only.
+export const tier = v.optional(v.union(v.literal('highlight'), v.literal('normal'), v.literal('listed')));
 // Venue dashboard (docs/tech/MANAGE.md). 'pending' = waits for admin review, 'rejected' = admin said no.
 const review = v.optional(v.union(v.literal('pending'), v.literal('rejected')));
 // Optional picture of a place or event (docs/tech/DATA_MODEL.md#images). imageId (upload) wins over imageUrl (pasted link).
 // imageHidden = show no picture at all, not even the place's or the brand fallback.
+// Clients only ever get storage URLs: links and stock photos are copied into storage by convex/mirror.ts (privacy).
 export const imageFields = {
   imageUrl: v.optional(v.string()),
+  imageCopyId: v.optional(v.id('_storage')), // our copy of imageUrl; cleared when the link changes
   imageId: v.optional(v.id('_storage')),
   imageHidden: v.optional(v.boolean()),
   // Free Wikimedia Commons photo found once at creation by convex/stock.ts when there is no own picture; shown with its credit.
+  // storageId = our copy of `url` (may be shared by several entries, so never deleted with one of them).
   stockImage: v.optional(
-    v.object({ url: v.string(), title: v.string(), creator: v.string(), license: v.string(), licenseUrl: v.string(), pageUrl: v.string() }),
+    v.object({
+      url: v.string(),
+      storageId: v.optional(v.id('_storage')),
+      title: v.string(),
+      creator: v.string(),
+      license: v.string(),
+      licenseUrl: v.string(),
+      pageUrl: v.string(),
+    }),
   ),
+};
+// Social proof (docs/tech/HYPE.md). `hype` is written by the hourly job (convex/hype.ts), `hypeOverride` by admins only.
+export const hypeOverride = v.union(v.literal('never'), v.literal('beliebt'), v.literal('angesagt'), v.literal('geheimtipp'));
+const hypeFields = {
+  hype: v.optional(v.union(v.literal('beliebt'), v.literal('angesagt'))),
+  hypeOverride: v.optional(hypeOverride),
 };
 export const role = v.union(v.literal('owner'), v.literal('manager'), v.literal('staff'));
 
@@ -39,6 +58,8 @@ export default defineSchema({
     tags: v.array(v.string()), // e.g. alcohol_free_friendly, student, free
     verifiedAt: v.number(),
     status: v.union(v.literal('published'), v.literal('hidden')),
+    tier,
+    ...hypeFields,
     ...imageFields,
     organizerId: v.optional(v.id('organizers')), // unset = curated by admins, claimable
     // Name/address edits by venues always wait for an admin (impersonation guard).
@@ -61,6 +82,10 @@ export default defineSchema({
     isFree: v.boolean(),
     ageMin: v.optional(v.number()),
     ageMax: v.optional(v.number()),
+    tier,
+    ...hypeFields,
+    fitAgeMin: v.optional(v.number()), // soft: the ages it suits best, ranking only (docs/tech/RANKING.md)
+    fitAgeMax: v.optional(v.number()),
     ticketUrl: v.optional(v.string()),
     source: v.string(), // 'sample' | 'manual' | 'organizer' | feed name
     sourceUrl: v.optional(v.string()),
@@ -128,6 +153,7 @@ export default defineSchema({
     creatorId: v.optional(v.id('users')),
     dealAge: v.optional(v.number()), // the planner's age, only when under 18: the plan shows deals the way they may see them
     crewNotifiedAt: v.optional(v.number()), // the planner's crew got its one push (convex/crew.ts)
+    winnerId: v.optional(v.id('events')), // set when the planner fixes the plan (plans.lock): it never changes afterwards
   })
     .index('by_token', ['shareToken'])
     .index('by_creator', ['creatorId']),
@@ -344,6 +370,11 @@ export default defineSchema({
     alert: v.boolean(), // a DWD warning (moderate or worse) is active in this hour
     fetchedAt: v.number(),
   }).index('by_city_hour', ['cityId', 'hour']),
+
+  // Opens of a detail page per item per UTC day (docs/tech/HYPE.md): a counter, no person. Deleted after five weeks.
+  opens: defineTable({ item: v.string(), day: v.number(), count: v.number() })
+    .index('by_item_day', ['item', 'day'])
+    .index('by_day', ['day']),
 
   // Fixed-window counters. key = purpose + salted IP hash (+ plan), never a raw IP.
   rateLimits: defineTable({ key: v.string(), windowStart: v.number(), count: v.number() }).index('by_key', ['key']),

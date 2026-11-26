@@ -7,19 +7,18 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
-import { Section } from '@/components/form';
+import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
-import { Skeleton } from '@/components/skeleton';
-import { ThemedText } from '@/components/themed-text';
-import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget, type icons } from '@/constants/theme';
+import { StaggerIn } from '@/components/stagger-in';
+import { useToast } from '@/components/toast';
+import { colors, radius, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDate } from '@/utils/format';
+import { haptic } from '@/utils/haptics';
 
 import { ago } from './ago';
-import { Hero, Page } from './page';
-import { useToast } from './toast';
+import { Actions, ListSkeleton, Page } from './page';
 
 type Notice = FunctionReturnType<typeof api.notify.mine>[number];
 
@@ -48,24 +47,20 @@ function Row({ n, now, onPress }: { n: Notice; now: number; onPress: () => void 
   const body = detail ? (kind.reason ? t('manage.shell.notice.reason', { reason: detail }) : detail) : t(`manage.shell.notice.${kind.key}.body`);
   const unread = !n.readAt;
   return (
-    <Touchable
-      row
-      accessibilityRole="button"
+    <ListRow
       accessibilityLabel={[unread ? t('manage.shell.notice.unread') : null, title, body, when(n._creationTime, now)].filter(Boolean).join(', ')}
+      leading={
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          {/* The dot keeps its place on a read row, so the titles line up. */}
+          <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: unread ? colors.label : 'transparent' }} />
+          <Icon name={kind.icon} color={unread ? colors.label : colors.secondaryLabel} />
+        </View>
+      }
+      meta={when(n._creationTime, now)}
+      title={title}
+      subtitle={body}
       onPress={onPress}
-      style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'flex-start', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md }}>
-      <Icon name={kind.icon} color={unread ? colors.label : colors.secondaryLabel} />
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <ThemedText variant={unread ? 'headline' : 'body'}>{title}</ThemedText>
-        <ThemedText variant="subhead" tone="secondaryLabel">
-          {body}
-        </ThemedText>
-        <ThemedText variant="caption" tone="tertiaryLabel">
-          {when(n._creationTime, now)}
-        </ThemedText>
-      </View>
-      {unread ? <View style={{ width: space.sm, height: space.sm, marginTop: space.sm, borderRadius: radius.full, backgroundColor: colors.label }} /> : null}
-    </Touchable>
+    />
   );
 }
 
@@ -89,11 +84,8 @@ export function ManageActivity({ org }: { org: string }) {
 
   if (!rows) {
     return (
-      <Page title="">
-        <Hero title={title} />
-        <Skeleton height={touchTarget * 2} />
-        <Skeleton height={touchTarget * 2} />
-        <Skeleton height={touchTarget * 2} />
+      <Page title={title}>
+        <ListSkeleton rows={4} thumb={false} />
       </Page>
     );
   }
@@ -118,20 +110,29 @@ export function ManageActivity({ org }: { org: string }) {
   const unread = rows.filter((n) => !n.readAt);
   const markAll = () => {
     markRead({ ids: unread.map((n) => n._id) }).then(
-      () => toast.show(t('manage.shell.notice.allRead')),
+      () => {
+        haptic.success();
+        toast.show(t('manage.shell.notice.allRead'));
+      },
       () => {},
     );
   };
 
   return (
-    <Page title="">
-      <Hero title={title}>{unread.length > 0 ? <Button variant="tonal" icon="check" label={t('manage.shell.notice.markAll')} onPress={markAll} /> : null}</Hero>
+    <Page title={title}>
+      {unread.length > 0 ? (
+        <Actions>
+          <Button variant="tonal" icon="check" label={t('manage.shell.notice.markAll')} onPress={markAll} />
+        </Actions>
+      ) : null}
       {rows.length === 0 ? (
         <Message icon="bell" title={t('manage.shell.notice.emptyTitle')} body={t('manage.shell.notice.empty')} action={{ label: t('manage.shell.notice.back'), onPress: () => router.back() }} />
       ) : (
         <Section>
-          {rows.map((n) => (
-            <Row key={n._id} n={n} now={now} onPress={() => open(n)} />
+          {rows.map((n, i) => (
+            <StaggerIn key={n._id} index={i}>
+              <Row n={n} now={now} onPress={() => open(n)} />
+            </StaggerIn>
           ))}
         </Section>
       )}

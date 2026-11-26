@@ -1,16 +1,23 @@
 import { Stack } from 'expo-router';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
 
-import { Badge } from '@/components/badge';
-import type { BadgeSpec } from '@/components/form';
+import { Button } from '@/components/button';
+import { Card, cardSurface, SectionHeader } from '@/components/card';
+import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
+import { Media, type Kind } from '@/components/media';
+import { Appear } from '@/components/motion';
+import { pageContent } from '@/components/page';
+import { RollingNumber } from '@/components/rolling-number';
+import { Message } from '@/components/screen-state';
 import { ScreenTitle } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, MaxWideWidth, space, touchTarget, WideBreakpoint } from '@/constants/theme';
+import { colors, control, MaxWideWidth, radius, space, touchTarget, WideBreakpoint, type icons } from '@/constants/theme';
+import { i18n, t } from '@/i18n';
 import { formatDay, formatTime } from '@/utils/format';
 
 /** Wide web: room for two columns (docs/tech/MANAGE.md "Rework v2"). Always false on a phone. */
@@ -19,7 +26,7 @@ export function useWide() {
 }
 
 /**
- * Non-form dashboard page: Stack title + scrolling column at the content width. Forms use `FormScreen`.
+ * Non-form dashboard page: Stack title + scrolling column with the app's `pageContent`. Forms use `FormScreen`.
  * `wide`: the column may grow to `MaxWideWidth` on wide web; lay the children out with `Columns`.
  */
 export function Page({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
@@ -31,22 +38,14 @@ export function Page({ title, children, wide }: { title: string; children: React
         contentInsetAdjustmentBehavior="automatic"
         keyboardShouldPersistTaps="handled"
         automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          padding: space.lg,
-          // Room for a toast above the last row.
-          paddingBottom: space.xxxl + space.xl,
-          gap: space.xl,
-          maxWidth: wide && isWide ? MaxWideWidth : MaxContentWidth,
-          width: '100%',
-          alignSelf: 'center',
-        }}>
+        contentContainerStyle={[pageContent, wide && isWide ? { maxWidth: MaxWideWidth } : null]}>
         {children}
       </ScrollView>
     </ThemedView>
   );
 }
 
-/** Loading state shaped like a titled section of rows. */
+/** The dashboard's one page skeleton: a heading over a block of rows. */
 export function PageSkeleton() {
   return (
     <View style={{ gap: space.md }}>
@@ -57,25 +56,54 @@ export function PageSkeleton() {
   );
 }
 
-/** The page's display title (same font and place as the app's tab titles), one status line, then controls. Use with `<Page title="">`. */
+/** The dashboard's one thumbnail size (rows, their skeleton). */
+const THUMB = control.lg;
+
+/** The dashboard's one list skeleton: rows of two lines, with a picture and a search field where the list has them. */
+export function ListSkeleton({ rows = 6, search, thumb = true }: { rows?: number; search?: boolean; thumb?: boolean }) {
+  return (
+    <View style={{ gap: space.lg }}>
+      {search ? <Skeleton height={touchTarget} /> : null}
+      {Array.from({ length: rows }, (_, i) => (
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+          {thumb ? <Skeleton width={THUMB} height={THUMB} /> : null}
+          <View style={{ flex: 1, gap: space.sm }}>
+            <Skeleton width="60%" height={18} />
+            <Skeleton width="40%" height={14} />
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Not found (deleted, bad id): the same message everywhere, with the way back. */
+export function NotFound({ back, onBack }: { back: string; onBack: () => void }) {
+  return <Message icon="empty" title={t('common.notFound')} action={{ label: back, onPress: onBack }} />;
+}
+
+/** A detail screen before its form can mount: the page skeleton while loading, `NotFound` otherwise. */
+export function PageState({ title, loading, back, onBack }: { title: string; loading: boolean; back: string; onBack: () => void }) {
+  return <Page title={title}>{loading ? <PageSkeleton /> : <NotFound back={back} onBack={onBack} />}</Page>;
+}
+
+/** The display title of the dashboard's overview pages (home, /manage, admin overview), one status line, then controls. Use with `<Page title="">`. */
 export function Hero({ title, line, children }: { title: string; line?: string; children?: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
       <ScreenTitle>{title}</ScreenTitle>
       {line ? <ThemedText tone="secondaryLabel">{line}</ThemedText> : null}
-      {children ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, paddingTop: space.xs }}>{children}</View> : null}
+      {children ? <Actions style={{ paddingTop: space.xs }}>{children}</Actions> : null}
     </View>
   );
 }
 
-/** A titled part of a page. The heading wears the display font, like the feed's section titles. */
+/** A titled part of an overview page (`SectionHeader` editorial). Rows, settings and forms use `Section` instead. */
 export function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
     <View style={{ gap: space.md }}>
       <View style={{ gap: space.xxs }}>
-        <ThemedText variant="displaySmall" accessibilityRole="header">
-          {title}
-        </ThemedText>
+        <SectionHeader title={title} level="editorial" />
         {hint ? (
           <ThemedText variant="subhead" tone="secondaryLabel">
             {hint}
@@ -100,10 +128,15 @@ export function Columns({ left, right }: { left: ReactNode; right: ReactNode }) 
   }
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl }}>
-      <View style={{ flex: 3, gap: space.xl }}>{left}</View>
-      <View style={{ flex: 2, gap: space.xl }}>{right}</View>
+      <View style={{ flex: 3, gap: pageContent.gap }}>{left}</View>
+      <View style={{ flex: 2, gap: pageContent.gap }}>{right}</View>
     </View>
   );
+}
+
+/** A row of buttons that wraps: page controls, the actions of a card. */
+export function Actions({ children, style }: { children: ReactNode; style?: ComponentProps<typeof View>['style'] }) {
+  return <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }, style]}>{children}</View>;
 }
 
 /**
@@ -127,40 +160,133 @@ export function StubRow({
   marked?: boolean;
   onPress?: () => void;
 }) {
+  return (
+    <ListRow
+      leading={
+        <View style={{ alignItems: 'center', minWidth: THUMB }}>
+          <ThemedText variant="displayStub" tone={marked ? 'dealText' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
+            {formatTime(time)}
+          </ThemedText>
+          {day ? (
+            <ThemedText variant="caption" tone="secondaryLabel">
+              {formatDay(time)}
+            </ThemedText>
+          ) : null}
+        </View>
+      }
+      title={title}
+      subtitle={subtitle}
+      badge={badge}
+      onPress={onPress}
+    />
+  );
+}
+
+/** Square picture of a list row: the entry's photo or its brand art. */
+export function Thumb({ image, kind, seed, categories = [] }: { image: string | null; kind: Kind; seed: string; categories?: readonly string[] }) {
+  return (
+    <View style={{ width: THUMB, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
+      <Media image={image} kind={kind} seed={seed} categories={categories} aspect={1} />
+    </View>
+  );
+}
+
+/** Same footprint as `Thumb` for rows without a picture (deals, series, people). */
+export function ThumbIcon({ icon }: { icon: keyof typeof icons }) {
+  return (
+    <View style={{ width: THUMB, height: THUMB, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}>
+      <Icon name={icon} size="button" color={colors.secondaryLabel} />
+    </View>
+  );
+}
+
+/**
+ * A row that opens a tray below it (`Tray`), not a page: `chevronDown` instead of the navigation chevron.
+ * Without `onToggle` it is a plain row (a viewer who may not open it).
+ */
+export function ExpandRow({ open, onToggle, ...row }: Omit<ComponentProps<typeof ListRow>, 'onPress' | 'trailing'> & { open: boolean; onToggle?: () => void }) {
+  if (!onToggle) return <ListRow {...row} />;
+  return (
+    // `ListRow` draws the navigation chevron on every pressable row, so the press sits on a wrapper.
+    <Touchable row accessibilityRole="button" accessibilityState={{ expanded: open }} onPress={onToggle}>
+      <ListRow {...row} trailing={<Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />} />
+    </Touchable>
+  );
+}
+
+/** The actions an `ExpandRow` reveals. */
+export function Tray({ children }: { children: ReactNode }) {
+  return (
+    <Appear>
+      <Actions style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>{children}</Actions>
+    </Appear>
+  );
+}
+
+const tile = { flexGrow: 1, flexBasis: '40%', gap: space.xxs } as const;
+
+/** One number with its label; a changing number rolls. With `onPress` the tile is the way to the list behind the number. */
+export function StatTile({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   const content = (
     <>
-      <View style={{ alignItems: 'center', minWidth: space.xxxl + space.sm }}>
-        <ThemedText variant="displayStub" tone={marked ? 'dealText' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
-          {formatTime(time)}
-        </ThemedText>
-        {day ? (
-          <ThemedText variant="caption" tone="secondaryLabel">
-            {formatDay(time)}
-          </ThemedText>
-        ) : null}
-      </View>
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <ThemedText variant="headline">{title}</ThemedText>
-        {subtitle ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {subtitle}
-          </ThemedText>
-        ) : null}
-        {badge ? (
-          <View style={{ alignSelf: 'flex-start' }}>
-            <Badge label={badge.label} muted={badge.tone === 'muted'} />
-          </View>
-        ) : null}
-      </View>
-      {onPress ? <Icon name="chevron" size="inline" color={colors.tertiaryLabel} /> : null}
+      <RollingNumber value={value} variant="displaySmall">
+        {value.toLocaleString(i18n.locale)}
+      </RollingNumber>
+      <ThemedText variant="subhead" tone="secondaryLabel">
+        {label}
+      </ThemedText>
     </>
   );
-  const style = { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md } as const;
   return onPress ? (
-    <Touchable row accessibilityRole="button" onPress={onPress} style={style}>
+    <Touchable accessibilityRole="link" onPress={onPress} style={[cardSurface, tile, { minHeight: touchTarget, padding: space.lg }]}>
       {content}
     </Touchable>
   ) : (
-    <View style={style}>{content}</View>
+    <Card accessible style={tile}>
+      {content}
+    </Card>
+  );
+}
+
+/** `StatTile`s side by side, wrapping. */
+export function StatTiles({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>{children}</View>;
+}
+
+/**
+ * The dashboard's one info card: how something works, what happens next, or (`alert`) what was rejected and why.
+ * `body` is the reason in the admin's words, `hint` what to do about it.
+ */
+export function InfoCard({
+  icon,
+  title,
+  body,
+  hint,
+  alert,
+  action,
+}: {
+  icon: keyof typeof icons;
+  title: string;
+  body?: string | null;
+  hint?: string;
+  alert?: boolean;
+  action?: { label: string; onPress: () => void };
+}) {
+  return (
+    <Card accessibilityRole={alert ? 'alert' : undefined} style={[{ flexDirection: 'row' }, alert ? { borderWidth: 1, borderColor: colors.destructive } : null]}>
+      <Icon name={icon} color={alert ? colors.destructive : colors.secondaryLabel} />
+      <View style={{ flex: 1, gap: space.xs }}>
+        <ThemedText variant="headline" accessibilityRole="header">
+          {title}
+        </ThemedText>
+        {body ? <ThemedText>{body}</ThemedText> : null}
+        {hint ? (
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {hint}
+          </ThemedText>
+        ) : null}
+        {action ? <Button variant="tonal" label={action.label} onPress={action.onPress} style={{ alignSelf: 'flex-start', marginTop: space.xs }} /> : null}
+      </View>
+    </Card>
   );
 }

@@ -7,18 +7,22 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { Appear } from '@/components/motion';
+import { pageContent } from '@/components/page';
 import { EventPreview } from '@/components/preview';
-import { DetailState } from '@/components/screen-state';
-import { Skeleton } from '@/components/skeleton';
-import { space, touchTarget } from '@/constants/theme';
+import { space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { confirm } from '@/utils/confirm';
 import { formatLong } from '@/utils/format';
 import { fromHHMM, fromYmd, nextWeekSameTime } from '@/utils/manage-dates';
 
-import { imageArgs, imageOf, ImageSection, type ImageState } from '../image';
+import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
+import { ExpandRow, ListSkeleton, PageState } from '../page';
+import { RankSection } from './rank';
 import {
   badAges,
-  confirm,
+  Danger,
   detailArgs,
   detailsOf,
   Done,
@@ -26,9 +30,9 @@ import {
   outcomeOf,
   PlaceChips,
   ReviewNotice,
+  savedText,
   useDirty,
   usePlaces,
-  useRun,
   type Details,
   type Outcome,
   type Places,
@@ -47,9 +51,11 @@ export function ManageEvent({ org, id, from, date }: { org: string; id?: string;
   const [deleting, setDeleting] = useState(false);
   if (!places || (sourceId && !source)) {
     return (
-      <DetailState
+      <PageState
+        title={t(id ? 'manage.content.editEvent' : 'manage.content.newEvent')}
         loading={!places || source === undefined || deleting}
-        notFound={{ title: t('common.notFound'), back: t('manage.content.events'), onBack: () => router.replace(`/manage/${org}/events` as Href) }}
+        back={t('manage.content.events')}
+        onBack={() => router.replace(`/manage/${org}/events` as Href)}
       />
     );
   }
@@ -66,20 +72,17 @@ function Templates({ org, now }: { org: string; now: number }) {
   const templates = past?.filter((e, i) => past.findIndex((x) => x.title === e.title) === i);
   return (
     <Section footer={open && templates?.length === 0 ? t('manage.content.noPast') : undefined}>
-      <ListRow icon="calendar" title={t('manage.content.fromPast')} subtitle={t('manage.content.fromPastHint')} onPress={() => setOpen(!open)} />
+      <ExpandRow icon="calendar" title={t('manage.content.fromPast')} subtitle={t('manage.content.fromPastHint')} open={open} onToggle={() => setOpen(!open)} />
       {open && !templates ? (
         <View style={{ padding: space.lg }}>
-          <Skeleton height={touchTarget} />
+          <ListSkeleton rows={2} thumb={false} />
         </View>
       ) : null}
       {open
         ? templates?.map((e) => (
-            <ListRow
-              key={e._id}
-              title={e.title}
-              subtitle={[formatLong(e.startsAt), e.placeName].filter(Boolean).join(' · ')}
-              onPress={() => router.setParams({ from: e._id })}
-            />
+            <Appear key={e._id}>
+              <ListRow title={e.title} subtitle={[formatLong(e.startsAt), e.placeName].filter(Boolean).join(' · ')} onPress={() => router.setParams({ from: e._id })} />
+            </Appear>
           ))
         : null}
     </Section>
@@ -130,29 +133,34 @@ function EventForm({
     router.back();
   };
 
-  if (done) return <Done outcome={done} />;
+  const title = t(existing ? 'manage.content.editEvent' : 'manage.content.newEvent');
+  if (done) return <Done title={title} outcome={done} />;
 
   // A private draft stays private with "Als Entwurf speichern"; everything else is saved as what it is.
   const canDraft = !existing || (existing.status === 'draft' && !existing.review);
   const submit = (draft: boolean) => {
-    if (busy) return;
     if (startsAt === undefined) return fail(t('manage.error.badStart'));
     if (badAges(d)) return fail(t('manage.error.badAge'));
     if (image.uploading) return fail(t('manage.shell.image.wait'));
     const args = { organizerId: org, ...detailArgs(d), ...imageArgs(image), startsAt, endsAt, draft: draft || undefined };
     run(
       () => (existing ? updateEvent({ ...args, eventId: existing._id }) : createEvent(args)),
-      // Saving a live event changes nothing about its state: no message needed.
-      (r) => (existing && existing.status !== 'draft' ? back() : setDone(outcomeOf(r))),
+      // A new event ends on its closing page; an edit says what became of it and goes back.
+      (r) => {
+        if (!existing) return setDone(outcomeOf(r));
+        back();
+        return savedText(outcomeOf(r), existing.status !== 'draft');
+      },
     );
   };
   const setStatus = (status: 'cancelled' | 'published') => {
-    if (existing) run(() => setEventStatus({ organizerId: org, eventId: existing._id, status }));
+    if (existing) run(() => setEventStatus({ organizerId: org, eventId: existing._id, status }), t(status === 'cancelled' ? 'manage.content.cancelledDone' : 'manage.content.uncancelled'));
   };
   const remove = async () => {
     if (!existing) return;
     onDeleting(true);
-    if (!(await run(() => deleteEvent({ organizerId: org, eventId: existing._id }), back))) onDeleting(false);
+    if (await run(() => deleteEvent({ organizerId: org, eventId: existing._id }), t('manage.content.deleted'))) back();
+    else onDeleting(false);
   };
 
   const link = image.imageUrl.trim();
@@ -160,7 +168,7 @@ function EventForm({
 
   return (
     <FormScreen
-      title={t(existing ? 'manage.content.editEvent' : 'manage.content.newEvent')}
+      title={title}
       submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'manage.shell.save')}
       onSubmit={() => submit(false)}
       secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
@@ -174,7 +182,7 @@ function EventForm({
           startsAt={startsAt ?? Math.ceil(now / HOUR) * HOUR}
           placeName={places.find((p) => p._id === d.placeId)?.name}
           // Same rule as ImageSection: the upload (also the local file right after picking) wins over the link.
-          image={image.preview ?? (/^https:\/\/\S+$/.test(link) ? link : null)}
+          image={image.preview ?? (isImageLink(link) ? link : null)}
           noImage={image.imageHidden}
           categories={d.categories}
           isFree={d.isFree}
@@ -233,32 +241,37 @@ function EventForm({
         </Section>
       )}
 
-      {more ? <MoreDetails d={d} set={set} /> : <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />}
+      {more ? (
+        <Appear style={{ gap: pageContent.gap }}>
+          <MoreDetails d={d} set={set} />
+        </Appear>
+      ) : (
+        <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />
+      )}
 
+      {existing ? <RankSection event={existing} /> : null}
       {existing ? (
         <Section>
           <ListRow icon="copy" title={t('manage.content.duplicate')} onPress={() => router.push(`/manage/${org}/event/new?from=${existing._id}` as Href)} />
           {existing.status === 'cancelled' ? (
             <ListRow
               title={t('manage.content.uncancel')}
-              onPress={() => confirm(t('manage.content.uncancelConfirm'), t('manage.content.uncancel'), () => setStatus('published'))}
+              onPress={() => confirm({ title: t('manage.content.uncancelConfirm'), action: t('manage.content.uncancel'), destructive: false, onConfirm: () => setStatus('published') })}
             />
           ) : null}
         </Section>
       ) : null}
       {/* Destructive actions sit apart, below everything else. Series dates can't be deleted (the daily job would recreate them): skip the date in the series instead. */}
       {existing?.status === 'published' || (existing?.status === 'draft' && !existing.seriesId) ? (
-        <Section title={t('manage.content.danger')}>
-          {existing.status === 'published' ? (
-            <ListRow
-              icon="cancelled"
-              title={t('manage.content.cancelEvent')}
-              onPress={() => confirm(t('manage.content.cancelConfirm'), t('manage.content.cancelEvent'), () => setStatus('cancelled'))}
-            />
-          ) : (
-            <ListRow icon="trash" title={t('manage.content.delete')} onPress={() => confirm(t('manage.content.deleteConfirm'), t('manage.content.delete'), remove)} />
-          )}
-        </Section>
+        existing.status === 'published' ? (
+          <Danger
+            icon="cancelled"
+            label={t('manage.content.cancelEvent')}
+            onPress={() => confirm({ title: t('manage.content.cancelConfirm'), action: t('manage.content.cancelEvent'), onConfirm: () => setStatus('cancelled') })}
+          />
+        ) : (
+          <Danger label={t('manage.content.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('manage.content.delete'), onConfirm: remove })} />
+        )
       ) : null}
     </FormScreen>
   );

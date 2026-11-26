@@ -8,13 +8,12 @@ import { api } from '@convex/_generated/api';
 import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
-import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
-import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDay } from '@/utils/format';
 
+import { Block, PageSkeleton, StatTile, StatTiles } from '../page';
 import { AdminScreen, SECTIONS, useWide } from './panes';
 
 type Overview = FunctionReturnType<typeof api.adminContent.overview>;
@@ -70,21 +69,6 @@ function Coverage({ days }: { days: Overview['coverage'][number]['days'] }) {
   );
 }
 
-function Stat({ label, value }: { label: string; value: number | string }) {
-  return (
-    <View style={{ flexGrow: 1, flexBasis: '30%', minWidth: 96, gap: space.xxs }}>
-      <ThemedText variant="title" style={{ fontVariant: ['tabular-nums'] }}>
-        {value}
-      </ThemedText>
-      <ThemedText variant="caption" tone="secondaryLabel">
-        {label}
-      </ThemedText>
-    </View>
-  );
-}
-
-const statGrid = { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, padding: space.lg } as const;
-
 /** /manage/admin: what needs an admin, how full the feed is this week, raw numbers, and the ways into every section. */
 export function AdminOverview() {
   const router = useRouter();
@@ -97,101 +81,74 @@ export function AdminOverview() {
   const open = overview ? OPEN.filter((o) => overview.open[o.key] > 0) : [];
 
   return (
-    <AdminScreen title={t('manage.admin.title')} section="overview">
+    <AdminScreen title={t('manage.admin.title')} section="overview" hero>
       {!overview ? (
-        <View style={{ gap: space.xl }}>
-          <View style={{ flexDirection: 'row', gap: space.md }}>
-            <Skeleton width="48%" height={touchTarget * 2} />
-            <Skeleton width="48%" height={touchTarget * 2} />
-          </View>
-          <Skeleton height={BAR_HEIGHT + touchTarget * 2} />
-          <Skeleton height={touchTarget * 3} />
-        </View>
+        <PageSkeleton />
       ) : (
         <>
           {open.length === 0 ? (
             <Message icon="checked" title={t('manage.admin.emptyTitle')} body={t('manage.admin.empty')} />
           ) : (
-            <View style={{ gap: space.sm }}>
-              <ThemedText variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>
-                {t('manage.admin.needsYou')}
-              </ThemedText>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+            <Block title={t('manage.admin.needsYou')}>
+              <StatTiles>
                 {open.map((o) => (
-                  <Touchable
-                    key={o.key}
-                    accessibilityRole="link"
-                    onPress={go(o.path)}
-                    style={{
-                      flexGrow: 1,
-                      flexBasis: '45%',
-                      minHeight: touchTarget,
-                      padding: space.lg,
-                      gap: space.xs,
-                      borderRadius: radius.xl,
-                      borderCurve: 'continuous',
-                      backgroundColor: colors.surface,
-                    }}>
-                    <ThemedText variant="displaySmall" style={{ fontVariant: ['tabular-nums'] }}>
-                      {String(overview.open[o.key])}
-                    </ThemedText>
-                    <ThemedText variant="subhead" tone="secondaryLabel">
-                      {t(`manage.admin.open.${o.key}`)}
-                    </ThemedText>
-                  </Touchable>
+                  <StatTile key={o.key} value={overview.open[o.key]} label={t(`manage.admin.open.${o.key}`)} onPress={go(o.path)} />
                 ))}
-              </View>
-            </View>
+              </StatTiles>
+            </Block>
           )}
 
           {overview.coverage.map((city) => (
-            <Section
-              key={city.cityId}
-              title={overview.coverage.length > 1 ? `${t('manage.admin.coverage')}: ${city.cityName}` : t('manage.admin.coverage')}
-              footer={t('manage.admin.coverageHint', { count: THIN })}>
-              <Coverage days={city.days} />
-            </Section>
+            <Block key={city.cityId} title={overview.coverage.length > 1 ? `${t('manage.admin.coverage')}: ${city.cityName}` : t('manage.admin.coverage')}>
+              <Section footer={t('manage.admin.coverageHint', { count: THIN })}>
+                <Coverage days={city.days} />
+              </Section>
+            </Block>
           ))}
 
-          <Section title={t('manage.admin.numbers')}>
-            <View style={statGrid}>
+          <Block title={t('manage.admin.numbers')}>
+            <StatTiles>
               {(['users', 'organizers', 'places', 'publishedEvents', 'activeDeals', 'plans7d'] as const).map((key) => (
-                <Stat key={key} label={t(`manage.admin.number.${key}`)} value={overview.numbers[key]} />
+                <StatTile key={key} value={overview.numbers[key]} label={t(`manage.admin.number.${key}`)} />
               ))}
-            </View>
-          </Section>
+            </StatTiles>
+          </Block>
 
-          <Section title={t('manage.admin.redemptions')} footer={stats?.truncated ? t('manage.admin.truncated') : undefined}>
+          <Block title={t('manage.admin.redemptions')} hint={stats?.truncated ? t('manage.admin.truncated') : undefined}>
             {stats ? (
-              <View style={statGrid}>
-                <Stat label={t('manage.admin.red.week')} value={stats.total.week} />
-                <Stat label={t('manage.admin.red.month')} value={stats.total.month} />
-                <Stat label={t('manage.admin.red.guestsMonth')} value={stats.total.guestsMonth} />
-              </View>
+              <StatTiles>
+                <StatTile value={stats.total.week} label={t('manage.admin.red.week')} />
+                <StatTile value={stats.total.month} label={t('manage.admin.red.month')} />
+                <StatTile value={stats.total.guestsMonth} label={t('manage.admin.red.guestsMonth')} />
+              </StatTiles>
             ) : (
-              <View style={{ padding: space.lg }}>
-                <Skeleton height={touchTarget} />
-              </View>
+              <PageSkeleton />
             )}
-            {(stats?.organizers ?? []).slice(0, 5).map((o) => (
-              <ListRow
-                key={o.organizerId ?? 'none'}
-                title={o.name ?? t('manage.admin.noVenue')}
-                subtitle={t('manage.admin.red.line', { week: o.week, month: o.month })}
-                onPress={o.organizerId ? go(`/manage/admin/organizer/${o.organizerId}`) : undefined}
-              />
-            ))}
-          </Section>
+            {stats && stats.organizers.length > 0 ? (
+              <Section>
+                {stats.organizers.slice(0, 5).map((o) => (
+                  <ListRow
+                    key={o.organizerId ?? 'none'}
+                    title={o.name ?? t('manage.admin.noVenue')}
+                    subtitle={t('manage.admin.red.line', { week: o.week, month: o.month })}
+                    onPress={o.organizerId ? go(`/manage/admin/organizer/${o.organizerId}`) : undefined}
+                  />
+                ))}
+              </Section>
+            ) : null}
+          </Block>
         </>
       )}
 
       {/* Wide screens have the section nav on the left. */}
       {wide ? null : (
-        <Section title={t('manage.admin.sections')}>
-          {SECTIONS.filter((s) => s.key !== 'overview').map((s) => (
-            <ListRow key={s.key} icon={s.icon} title={t(`manage.admin.nav.${s.key}`)} onPress={go(s.path)} />
-          ))}
-        </Section>
+        <Block title={t('manage.admin.sections')}>
+          <Section>
+            {SECTIONS.filter((s) => s.key !== 'overview').map((s) => (
+              <ListRow key={s.key} icon={s.icon} title={t(`manage.admin.nav.${s.key}`)} onPress={go(s.path)} />
+            ))}
+          </Section>
+        </Block>
       )}
     </AdminScreen>
   );

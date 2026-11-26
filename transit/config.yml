@@ -1,0 +1,18 @@
+# MOTIS config for "Wie komm ich heim?" (docs/tech/TRANSIT.md). Measured settings, see "Measured 2026-11-26".
+# No map tiles, shapes or railviz: our own map draws everything. Geocoding stays on for the home-stop search.
+osm: /data/in/sachsen.osm.pbf
+timetable:
+  first_day: TODAY
+  num_days: 365
+  railviz: false
+  with_shapes: false
+  update_interval: 60
+  datasets:
+    sn:
+      path: /data/in/sachsen.zip
+      rt:
+        - url: https://realtime.gtfs.de/realtime-free.pb
+street_routing: true
+osr_footpath: true
+geocoding: true
+reverse_geocoding: true

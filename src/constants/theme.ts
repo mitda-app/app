@@ -4,10 +4,11 @@
  */
 import '@/global.css';
 
+import { isLiquidGlassAvailable } from 'expo-glass-effect';
 import { Color } from 'expo-router';
 import type { SymbolViewProps } from 'expo-symbols';
 import { Platform, type ColorValue, type TextStyle } from 'react-native';
-import { cubicBezier, Easing } from 'react-native-reanimated';
+import { cubicBezier, Easing, useReducedMotion } from 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
@@ -154,6 +155,19 @@ export const shadow = { floating: '0 4px 16px rgba(0, 0, 0, 0.12)', sticker: '0 
 export const unfitOpacity = 0.5;
 /** Initials bubbles for people (src/components/avatar-stack.tsx). `overlap` is the share of the diameter a bubble covers of its neighbour. */
 export const avatar = { size: { sm: 24, md: 32, lg: 44 }, overlap: 0.28, ring: 2 } as const;
+/** Width of a card in the feed's picks rail: one and a half cards show on a phone, so it reads as scrollable. */
+export const railCard = 232;
+/** The lead card on Entdecken: `aspect` of its picture (width / height). */
+export const leadCard = { aspect: 1.25 } as const;
+/** A row of Entdecken's timeline: least width of the time column (so thumbnails line up) and the square thumbnail's side. */
+export const timelineRow = { time: 60, thumb: 52 } as const;
+/**
+ * Scroll-linked parallax (the lead card's picture): the picture is drawn `scale` times too large and moves at
+ * `factor` of the scroll, never further than the extra room. Off under Reduce Motion.
+ */
+export const parallax = { factor: 0.12, scale: 1.16 } as const;
+/** Pläne tab cards (src/screens/plans): picture shapes as width / height, and the height of a vote card's share bar. */
+export const planCard = { hero: 1.8, poster: 1.6, strip: 3.2, bar: 6 } as const;
 export const MaxContentWidth = 720;
 /** Dashboard on wide web: from this window width on, list and detail sit side by side (docs/tech/MANAGE.md). */
 export const WideBreakpoint = 1000;
@@ -171,10 +185,39 @@ export const stackScreenOptions = {
   contentStyle: { backgroundColor: colors.background },
 } as const;
 
+/** Reduce Motion (MOTION.md §6): pushes and modals cross-fade instead of sliding. Every Stack takes its options from here. */
+export function useStackScreenOptions() {
+  return useReducedMotion() ? ({ ...stackScreenOptions, animation: 'fade' } as const) : stackScreenOptions;
+}
+
+/** iOS 26+: the system draws the sheet as Liquid Glass when our content has no background of its own. */
+export const liquidGlass = ios && isLiquidGlassAvailable();
+export const glassSheet = liquidGlass;
+
+/** Every sheet route (COMPONENTS.md "Sheet"): fits its content, has a grabber, and the OS owns the transition. */
+export const sheetScreenOptions = {
+  headerShown: false,
+  presentation: 'formSheet',
+  sheetAllowedDetents: 'fitToContents',
+  sheetGrabberVisible: true,
+  animation: 'default',
+  ...(glassSheet && { contentStyle: { backgroundColor: 'transparent' } }),
+} as const;
+
 /** Minimum touch target: 44pt iOS, 48dp Android. */
 export const touchTarget = ios ? 44 : 48;
 
-export const duration = { press: 120, small: 180, enter: 250, image: 200 } as const;
+/** Control heights. `sm`: chips and pills (hitSlop makes up the touch target). `md`: buttons. `lg`: brand-screen buttons and inputs, steppers' hero buttons. */
+export const control = { sm: touchTarget - space.sm, md: touchTarget, lg: touchTarget + space.sm, slop: space.xs } as const;
+
+/** `hold`: HoldToConfirm fill. `toast` / `toastUndo`: how long a toast stays (with an undo the user has to decide and reach). */
+export const duration = { press: 120, small: 180, enter: 250, image: 200, hold: 1200, toast: 4000, toastUndo: 8000 } as const;
+
+/** Arrival pop (`Pop`): text and cards grow from `from` to 1 and never past it; brand art (hand, stickers) may overshoot to `art`. */
+export const pop = { from: 0.92, art: 1.06 } as const;
+
+/** Pinned title bar of a tab root (`TitledScreen`). `blur`: the frosted bar on web. `gap`: room between the bar and the first content. */
+export const titleBar = { blur: 16, gap: space.md } as const;
 
 /**
  * Arriving content (MOTION.md §3): the first `max` rows come in `gap` ms apart, rising by `rise`.
@@ -248,6 +291,7 @@ export const icons = {
   trash: icon('trash', 'delete'),
   search: icon('magnifyingglass', 'search'),
   bell: icon('bell', 'notifications'),
+  settings: icon('gearshape', 'settings'),
   chart: icon('chart.bar', 'bar_chart'),
   edit: icon('pencil', 'edit'),
   eye: icon('eye', 'visibility'),
@@ -255,6 +299,7 @@ export const icons = {
   qr: icon('qrcode', 'qr_code_2'),
   drop: icon('sparkles', 'auto_awesome'),
   filter: icon('line.3.horizontal.decrease', 'filter_list'),
+  filterOn: icon('line.3.horizontal.decrease.circle.fill', 'filter_alt'),
   copy: icon('doc.on.doc', 'content_copy'),
   more: icon('ellipsis', 'more_horiz'),
   pause: icon('pause.fill', 'pause'),
@@ -265,6 +310,7 @@ export const icons = {
   warning: icon('exclamationmark.triangle', 'warning'),
   help: icon('questionmark.circle', 'help'),
   add: icon('plus', 'add'),
+  minus: icon('minus', 'remove'),
   calendar: icon('calendar', 'event'),
   repeat: icon('repeat', 'repeat'),
   store: icon('storefront', 'storefront'),
@@ -287,6 +333,8 @@ export const icons = {
   solo: icon('figure.wave', 'emoji_people'),
   flag: icon('flag', 'flag'),
   list: icon('list.bullet', 'list'),
+  /** "Heute": something of yours is on today (iOS: pulses, MOTION.md "Symbol effects"). */
+  live: icon('dot.radiowaves.left.and.right', 'sensors'),
   // Category marks on brand art (src/components/media.tsx).
   catQuiz: icon('questionmark.bubble.fill', 'quiz'),
   catMusic: icon('music.note', 'music_note'),

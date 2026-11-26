@@ -21,12 +21,13 @@ Left out on purpose: public profiles, followers between people, an activity feed
 
 No new tab. Each feature sits where its context is:
 
-- **Feed:** "Auch solo" badge and one crew line on the card. Extras menu gets a second group "Für dich": *Auch solo*, *Folge ich*.
+- **Feed:** "Auch solo" badge and one crew line on the card. The filter sheet has a group "Für dich": *Auch solo*, *Folge ich*.
 - **Event page:** bookmark next to the plan button; crew line under the facts; a section "Offene Runden" below the buttons.
 - **Place page:** *Folgen* and the bookmark in one row under Route / Teilen; crew line under the facts.
-- **Pläne tab = the social home:** crew strip → your rounds → your votes → your lists. Empty groups are hidden, so a new user sees exactly what they see today.
+- **Pläne tab** (rebuilt 2026-11-26): everything you are in on, by state. *Als Nächstes* (one hero card: the next fixed plan's winner or a round you host or were accepted into) → *Braucht dich* (join requests, the collected tray with "Wer ist mitda?") → *Läuft* (open votes as cards; the creator closes one with "Festmachen", `plans.lock`, which stores the winner) → *Gemerkt* (a rail from your lists) → *Deal-Codes* → crew, followed places, past plans. Empty groups are hidden. With nothing at all the tab is a starter: three things on tonight and Überrasch mich.
+  - Known gap: a plan made signed out has no `creatorId`, so it can't be fixed.
 - **Share sheet:** "Crew Bescheid sagen" once a crew exists.
-- **Account:** crew visibility switch, followed places.
+- **Account:** identity, settings and "Mein Laden" only. Crew, *Folge ich* and *Gemerkt* are reached from the Pläne tab.
 
 ## Look
 

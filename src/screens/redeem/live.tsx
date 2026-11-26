@@ -1,22 +1,24 @@
 import { useConvexAuth, useQuery } from 'convex/react';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
-import { ScrollView, Text, View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
+import { ScrollView, View, type ViewStyle } from 'react-native';
+import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
+import { Pop } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { useCloseSheet } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { brandSurface, MaxContentWidth, radius, space, spring, touchTarget, type, useBrand } from '@/constants/theme';
+import { brandSurface, MaxContentWidth, radius, space, useBrand } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { formatTime } from '@/utils/format';
 
@@ -78,7 +80,6 @@ export function RedeemLive({ id }: { id: string }) {
   const brand = useBrand();
   const insets = useSafeAreaInsets();
   const close = useCloseSheet();
-  const reduce = useReducedMotion();
   const { isLoading, isAuthenticated } = useConvexAuth();
   // Not before the session is known: a signed-out answer would flash "not found".
   const r = useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id as Id<'redemptions'> });
@@ -90,12 +91,6 @@ export function RedeemLive({ id }: { id: string }) {
   }, []);
 
   const fresh = !!r && now - r.time < FRESH_MS;
-  const scale = useSharedValue(1);
-  const pop = useAnimatedStyle(() => ({ transform: [{ scale: scale.get() }] }));
-  useEffect(() => {
-    // Stays at or below 1, so the text is never scaled up and blurred.
-    if (fresh && !reduce) scale.set(withSequence(withSpring(0.92, spring.fast), withSpring(1, spring.expressive)));
-  }, [fresh, reduce, scale]);
 
   if (!r) {
     return (
@@ -181,39 +176,44 @@ export function RedeemLive({ id }: { id: string }) {
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <View style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
             <Icon name="deal" size="inline" color={on} />
-            <Text style={[type.label, { color: on }]}>{t('redeem.live.heading')}</Text>
+            <ThemedText variant="label" style={{ color: on }}>
+              {t('redeem.live.heading')}
+            </ThemedText>
           </View>
-          <Touchable
-            accessibilityRole="button"
-            accessibilityLabel={t('sheet.close')}
-            onPress={close}
-            style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: on + '33' }}>
-            <Icon name="close" size="inline" color={on} />
-          </Touchable>
+          <IconButton icon="close" label={t('sheet.close')} onPress={close} color={on} background={on + '33'} />
         </View>
 
         <View style={{ gap: space.sm }}>
-          {where ? <Text style={[type.headline, { color: muted }]}>{where}</Text> : null}
-          <Animated.View style={[{ transformOrigin: 'left center' }, pop]}>
-            <Text accessibilityRole="header" maxFontSizeMultiplier={1.6} style={[type.poster, { color: on }]}>
+          {where ? (
+            <ThemedText variant="headline" style={{ color: muted }}>
+              {where}
+            </ThemedText>
+          ) : null}
+          <Pop play={fresh} style={{ transformOrigin: 'left center' }}>
+            <ThemedText variant="poster" accessibilityRole="header" maxFontSizeMultiplier={1.6} style={{ color: on }}>
               {r.perk}
-            </Text>
-          </Animated.View>
+            </ThemedText>
+          </Pop>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             <Icon name="group" color={on} />
-            <Text style={[type.title, { color: on }]}>{group}</Text>
+            <ThemedText variant="title" style={{ color: on }}>
+              {group}
+            </ThemedText>
           </View>
-          {r.alcoholFree ? <Text style={[type.subhead, { color: muted }]}>{t('redeem.live.alcoholFree')}</Text> : null}
+          {r.alcoholFree ? (
+            <ThemedText variant="subhead" style={{ color: muted }}>
+              {t('redeem.live.alcoholFree')}
+            </ThemedText>
+          ) : null}
         </View>
 
         {r.checkId ? (
-          <View
-            accessible
-            accessibilityRole="alert"
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, borderRadius: radius.xl, borderCurve: 'continuous', backgroundColor: brandSurface.flamingo }}>
+          <Card accessible accessibilityRole="alert" style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: brandSurface.flamingo }}>
             <Icon name="idCard" size="button" color={brandSurface.ink} />
-            <Text style={[type.headline, { flex: 1, color: brandSurface.ink }]}>{t('redeem.live.checkId')}</Text>
-          </View>
+            <ThemedText variant="headline" style={{ flex: 1, color: brandSurface.ink }}>
+              {t('redeem.live.checkId')}
+            </ThemedText>
+          </Card>
         ) : null}
 
         <View style={{ flex: 1, justifyContent: 'center' }}>
@@ -222,12 +222,12 @@ export function RedeemLive({ id }: { id: string }) {
 
         {/* One fixed sentence for the screen reader; the ticking digits below are for eyes only, so nothing is announced every second. */}
         <View accessible accessibilityLabel={t('redeem.live.a11y', { at, until: formatTime(r.showUntil) })} style={{ alignItems: 'center', gap: space.xs }}>
-          <Text style={[type.display, { color: on, fontVariant: ['tabular-nums'] }]} maxFontSizeMultiplier={1.6}>
+          <ThemedText variant="display" style={{ color: on, fontVariant: ['tabular-nums'] }}>
             {clockFmt.format(now)}
-          </Text>
-          <Text style={[type.headline, { color: muted, fontVariant: ['tabular-nums'], textAlign: 'center' }]}>
+          </ThemedText>
+          <ThemedText variant="headline" style={{ color: muted, fontVariant: ['tabular-nums'], textAlign: 'center' }}>
             {t('redeem.live.left', { time: `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}` })}
-          </Text>
+          </ThemedText>
         </View>
       </ScrollView>
     </View>

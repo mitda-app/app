@@ -20,9 +20,26 @@ Principles, shared by Apple and Google:
 
 Before writing motion, name its purpose in one word: *feedback, spatial, state, continuity, explanation* or *delight* (rare tier only). If you can't name one, don't build it.
 
+### Motion vocabulary
+
+One vocabulary of six moves for the consumer app and the dashboard alike (owner, 2026-11-26), plus two for the front page (Slide, Drift; the owner asked for richer native motion the same day). If a motion isn't one of these or a [delight moment](#delight-moments), don't build it. When to use each: [COMPONENTS.md](COMPONENTS.md#motion-vocabulary).
+
+| Move | What happens | Implementation |
+|---|---|---|
+| **Arrive** | A list or page appears | `StaggerIn` (`stagger`, `spring.default`), see §3 |
+| **Roll** | A number the user changes | `RollingNumber` |
+| **Select** | A chip, check, save, follow or vote option changes state | Colour/icon change over `duration.small`, inside the shared control |
+| **Appear** | A block that is only sometimes there | `Appear`: fades over `duration.small`, neighbours slide |
+| **Ready** | The primary action becomes available | `Button` goes from disabled to filled |
+| **Commit** | The action worked | Haptic, then the sheet closes or a toast shows |
+| **Slide** | One of several places on a line is picked | `DayStrip`: one highlight slides and resizes with `spring.fast`, labels cross-fade over `duration.small`. Reduce Motion: each day's own fill fades in place |
+| **Drift** | A lead picture while its page scrolls | `LeadCard`: the picture moves at `parallax.factor` of the scroll offset on the UI thread, inside an overscan of `parallax.scale`. Reduce Motion: still |
+
+Delight on top, rare moments only: `Pop` (`src/components/motion.tsx`).
+
 ## 2. Tokens
 
-Exported from the theme as `spring.*`, `ease.*`, `duration.*`, resolved per platform. Use the semantic name; never put numbers in a component.
+Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`, resolved per platform. Use the semantic name; never put numbers in a component.
 
 ### Springs (Reanimated `withSpring` configs)
 
@@ -45,14 +62,24 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, resolved per plat
 | Token | Value | Use |
 |---|---|---|
 | `ease.out` | `Easing.bezier(0.23, 1, 0.32, 1)` / CSS `cubicBezier(0.23, 1, 0.32, 1)` | Enter, exit, default |
+| `ease.cssOut` | `cubicBezier(0.23, 1, 0.32, 1)` | `ease.out` for Reanimated CSS transitions (`transitionTimingFunction`) |
 | `ease.inOut` | `Easing.bezier(0.77, 0, 0.175, 1)` | Something moving on screen |
+| `ease.cssPop` | `cubicBezier(0.34, 1.56, 0.64, 1)` | Overshoots by about 10 % and settles: the pop of a picked interest sticker (brand art only) |
 | `duration.press` | 120 ms | Press-in feedback |
-| `duration.small` | 180 ms | Toggle, chip, exit of small elements |
+| `duration.small` | 180 ms | Toggle, chip, exit of small elements, `Appear` |
 | `duration.enter` | 250 ms | Element entering |
 | `duration.image` | 200 ms | Image placeholder crossfade |
+| `duration.hold` | 1200 ms | `HoldToConfirm` fill |
+| `duration.toast` / `duration.toastUndo` | 4000 ms / 8000 ms | How long a toast stays (longer with an undo) |
 | `stagger` | `gap` 50 ms, `max` 5 rows, `rise` 16, `pinSteps` 12 | Arriving content (§3) and the Drop's picks |
+| `parallax` | `factor` 0.12, `scale` 1.16 | Drift of the lead picture |
+| `pop` | `from` 0.92, `art` 1.06 | Arrival pop (`Pop`): text and cards grow from `from` to 1 and never past it; brand art may overshoot to `art` |
+| `shuffle` | see the theme | The Überrasch mich shuffle ([delight moments](#delight-moments)) |
+| `wave` | `beat` 180 ms, `angles` −14° / 12° / −8° / 0° | The hand's wave (`WavingHand`); `haptic.wave` pulses on the same beat |
+| `stickerFloat` | `rise` 4, `sway` 1.5, `period` 2600 ms, `stagger` 230 ms, `cascade` 70 ms, `off` 0.93, `on` 0.99 | Interest stickers on the brand screens bob gently; a picked one grows from `off` to `on` (both below 1) |
+| `marquee` | `speed` 28 pt/s | The one-line run of interest stickers on the account card |
 
-Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations ≤ 300 ms (platform transitions may be longer; don't override them).
+Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations ≤ 300 ms (platform transitions may be longer; don't override them). `hold` and the toast durations are waiting times, not animations.
 
 ## 3. Transitions
 
@@ -60,33 +87,42 @@ Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations 
 |---|---|---|---|
 | Feed → event/place detail | Native push with **zoom** from the card image (`Link.AppleZoom` → `Link.AppleZoomTarget` on the hero) | Native push (M3 default) | Never a JS transition |
 | Back | Edge swipe, interactive | **Predictive back** (shows destination while dragging) | Must work on every screen |
-| Sheets (compose, filters, deal code) | `formSheet` + detents (system spring) | M3 bottom sheet (system) | Never animate a sheet by hand |
+| Sheets (compose, deal code, age) | `sheetScreenOptions`: `formSheet`, fit-to-content (system spring); glass on iOS 26+ | M3 bottom sheet (system) | The OS owns the sheet transition. Never animate a sheet by hand; motion happens inside it, from the vocabulary |
 | Tab switch | none | none | Tabs never slide. The tab's content may arrive (see "Arriving content") |
+| Scrolling a tab | Tab bar minimises (`minimizeBehavior="onScrollDown"`) | none | System animation |
 | Long-press | `Link.Preview` peek + `Link.Menu` | `Link.Menu` | System animation |
 | Loading → content | Skeleton crossfade `duration.image` | same | Never a spinner blink |
 | Filter change | Filter capsule animates selection (`duration.small`); results arrive as below | same | |
-| **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`) | same | Purpose: *continuity*. Standard spring, never expressive. Only the list's first rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
-| Reduce Motion on | Stack `animation: 'fade'` | same | See §6 |
+| **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`) | same | Purpose: *continuity*. Standard spring, never expressive. Only the front page's head blocks (context line, lead, rails), never timeline rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
+| Reduce Motion on | Stack `animation: 'fade'` via `useStackScreenOptions()` | same | Every Stack takes its options from the hook. See §6 |
 
 ## 4. Press & gesture feedback
 
 - **iOS custom pressables** (cards, capsules): `scale: 0.97` on press-in over `duration.press` with `ease.out`, via a Reanimated CSS transition. Full-width rows get a background highlight instead of scale.
-- **Android custom pressables:** M3 state layer, `android_ripple={{ color: <label at 12 %>, foreground: true }}`, no scale. Ripple is the Material uniform; scale is iOS.
+- **Android custom pressables:** M3 state layer, `android_ripple={{ color: colors.fill, foreground: true }}`, no scale. Ripple is the Material uniform; scale is iOS.
+- **Web custom pressables:** opacity 0.7 while pressed.
+- All three live in `Touchable` (`src/components/touchable.tsx`), which also owns the one disabled look (`unfitOpacity`). Never write press feedback in a screen.
 - Native components (`@expo/ui`, stack, tabs) bring their own feedback. Don't add any.
 - Feedback starts on **press-in**, commits on press-out. Set `pressRetentionOffset`.
 - Gestures: `react-native-gesture-handler` + shared values on the UI thread. Never `PanResponder`, never `setState` per frame. Dismiss on velocity **or** distance. Rubber-band at edges.
 
 ## 5. Haptics
 
-Install `expo-haptics` when first needed (`npx expo install expo-haptics`). Native `@expo/ui` controls, sheets, menus and pull-to-refresh already fire system haptics; don't double them.
+Always through `haptic` in `src/utils/haptics.ts`: Einstellungen → Haptik off silences it (native controls follow the system setting instead). Native `@expo/ui` controls, sheets, menus and pull-to-refresh already fire system haptics; don't double them.
 
-| Moment | iOS (`expo-haptics`) | Android | 
-|---|---|---|
-| Value ticks (custom segmented/slider, vote option picked) | `selectionAsync()` | `AndroidHaptics.Segment_Tick` |
-| Drag commits / item snaps into place | `impactAsync(Light)` | `AndroidHaptics.Gesture_End` |
-| Toggle on/off (custom) | `impactAsync(Light)` | `AndroidHaptics.Toggle_On` / `Toggle_Off` |
-| Success: link copied, added to calendar, plan shared, deal redeemed | `notificationAsync(Success)` | `AndroidHaptics.Confirm` |
-| Failure: invalid code, network error on submit | `notificationAsync(Error)` | `AndroidHaptics.Reject` |
+Actions that can't be taken back (redeeming a deal, deleting the account) use `HoldToConfirm` (`src/components/hold-to-confirm.tsx`): hold until the bar fills; screen reader, Reduce Motion and web get a button with a confirm dialog.
+
+Which outcome gets which haptic is one map: [COMPONENTS.md](COMPONENTS.md#feedback-one-rule-per-outcome) (owner, 2026-11-26). `useRun`, `Stepper`, `Chip`, `MenuPill` and `Segmented` fire their own; callers don't add another. Close, cancel, back and navigate get none.
+
+| Helper | Moment | iOS (`expo-haptics`) | Android |
+|---|---|---|---|
+| `haptic.select()` | Value ticks: step, pick, segment, menu option, vote option | `selectionAsync()` | `AndroidHaptics.Segment_Tick` |
+| `haptic.toggle(on)` | Toggle on/off (custom chip) | `impactAsync(Light)` | `AndroidHaptics.Toggle_On` / `Toggle_Off` |
+| `haptic.success()` | Saved, copied, sent, removed, plan shared, deal redeemed | `notificationAsync(Success)` | `AndroidHaptics.Confirm` |
+| `haptic.error()` | Invalid code, network error on submit | `notificationAsync(Error)` | `AndroidHaptics.Reject` |
+| `haptic.tap()` | Button press on the brand screens (sign-in, setup) | `impactAsync(Light)` | `AndroidHaptics.Virtual_Key` |
+| `haptic.wave()` | End of setup, once | `impactAsync(Soft)` ×2, then `notificationAsync(Success)` | `Segment_Frequent_Tick` ×2, then `Confirm` |
+| not implemented | Drag commits / item snaps into place | `impactAsync(Light)` | `AndroidHaptics.Gesture_End` |
 
 - Android always uses `Haptics.performAndroidHapticsAsync(AndroidHaptics.*)` (system haptic constants: crisp, no VIBRATE permission). Never `impactAsync`/`notificationAsync` on Android (Vibrator-simulated, buzzy), never `Vibration`. **No haptic beats a buzzy one.** Wrap both platforms in one `haptic.success()` / `haptic.select()` … helper.
 - On the brand screens (sign-in, setup) every press gets `haptic.tap()`. **`haptic.wave()`** (three soft pulses on the hand's wave beat) is reserved for the one signature moment: the end of setup ("Lena ist mitda.").
@@ -105,25 +141,28 @@ iOS SF Symbol effects (`SymbolView` `animationSpec`) carry meaning. Use each onl
 | `variableColor` | Progress/signal | Transit countdown (later) |
 | `scale` | Selected (persistent) | Avoid; native controls handle selection |
 
-Android: swap outline → filled icon plus a `spring.expressiveFast` scale 0.9 → 1 on the same moments. No other icon motion.
+Android: swap outline → filled icon plus a `spring.expressiveFast` scale `pop.from` → 1 on the same moments (the + of a feed row: `PlanToggle`). No other icon motion.
 
 ## Delight moments
 
-The **only** places that get expressive springs + success haptic + symbol effect. Each is rare and caused by the user:
+The **only** places that get expressive springs + success haptic + symbol effect. Each is rare and caused by the user.
+
+**Arrival pop** (owner, 2026-11-26): use `Pop` (`src/components/motion.tsx`, `pop` token). Text and cards dip to `pop.from` and settle at 100 %, never past it (scaled-up text blurs). Only brand art (the hand, a sticker, the logo; `art` prop) overshoots, to `pop.art`. Reduce Motion: nothing moves.
 
 1. **Deal redeemed** (staff confirmed headcount): the deal burst pops (`spring.expressive`), success haptic, checkmark draws on. The one "confetti" moment of the app (Lottie later, illustration only).
-2. **Plan shared / vote result arrives:** result card pops in, success haptic.
+2. **Plan shared / vote result arrives:** result card pops in, success haptic. In the Pläne tab: the "Als Nächstes" card pops once per plan when a vote this device saw open is fixed (`screens/plans/fixed.ts`).
 3. **Überrasch mich shuffle** (owner decision 2026-11-26, the one long animation): on "Neu mischen" and on first load the stop cards gather into a deck (`spring.default`), the deck of card backs riffles and cuts while the next evening loads (at least `shuffle.min`), then the new cards are dealt to their places (`spring.expressive`, `shuffle.dealStagger` apart). Interruptible: pressing again mid-deal gathers them back. Changing the setup swaps the cards in place, no shuffle. Reduce Motion: no deck, the cards crossfade. Tokens: `shuffle` in the theme; code: `src/screens/surprise/deck.tsx`.
 4. **Wochenend-Drop opened** (once per week): 5 picks stagger in the same way.
-5. **Onboarding first run** (Erstiwoche kit).
+5. **Onboarding first run** (Erstiwoche kit), ending in setup done ("Lena ist mitda.": the hand waves, `haptic.wave()`).
+6. **Dashboard** (owner, 2026-11-26; a work tool, so only these three): the **first event published**, a **submission approved**, the **first redemption of a deal**. Same `Pop` and success haptic, nothing longer.
 
-Everything else uses the standard tokens. "Bounce everything" is an anti-pattern.
+Everything else uses the six moves of the [vocabulary](#motion-vocabulary) with the standard tokens. "Bounce everything" is an anti-pattern.
 
 ## 6. Reduced motion & accessibility
 
 Reduce Motion means **fewer and gentler, not zero**:
 - Keep: opacity/color changes that explain a state change, haptics.
-- Drop: translation, scale, overshoot, stagger, parallax. Stack transitions become `animation: 'fade'`.
+- Drop: translation, scale, overshoot, stagger, parallax. Stack transitions become `animation: 'fade'` (`useStackScreenOptions()`, used by every Stack).
 - Reanimated: `reduceMotion: ReduceMotion.System` (default) on springs/timings; `useReducedMotion()` for branching.
 - Motion is never the only carrier of information.
 - Never animate to a hardcoded height (text scales). Animate transforms or measure with `onLayout`.

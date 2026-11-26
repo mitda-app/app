@@ -2,11 +2,10 @@ import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
-import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, radius, space, touchTarget } from '@/constants/theme';
+import { colors, glassSheet, MaxContentWidth, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 /** Closes a sheet route. Opened directly on web there is nothing to go back to. */
@@ -16,32 +15,79 @@ export function useCloseSheet() {
 }
 
 /**
- * Content of a `formSheet` route with `fitToContents` (age, name, interests): display title, optional line, content.
- * No ScrollView: it would collapse the measured height.
+ * The body of every sheet (COMPONENTS.md "Sheet"), in a `formSheet` route (`sheetScreenOptions`) or an `@expo/ui` BottomSheet.
+ * Slots, always in this order: hero → title + one line → the one main thing (children) → status → actions → fine print.
+ * `ask` (default): we need something from you. Left-aligned, no hero.
+ * `moment`: something just happened. Centred, hero on top.
+ * No Cancel button: swiping down is cancel. Web has no swipe, so it gets the close button.
+ * No ScrollView: it would collapse the measured height of a fit-to-content sheet.
  */
-export function Sheet({ title, body, children }: { title: string; body?: string; children: ReactNode }) {
-  const close = useCloseSheet();
+export function Sheet({
+  kind = 'ask',
+  hero,
+  title,
+  body,
+  children,
+  status,
+  actions,
+  footnote,
+  onClose,
+}: {
+  kind?: 'ask' | 'moment';
+  /** `moment` only: the hand, the logo, a sticker. */
+  hero?: ReactNode;
+  title: string;
+  body?: string;
+  children?: ReactNode;
+  /** How the action went. Its line is always reserved, so the sheet never jumps. Omit on sheets with nothing to report. */
+  status?: { text?: string; error?: boolean };
+  /** One filled primary first, at most one quiet alternative, destructive last as red text. */
+  actions?: ReactNode;
+  footnote?: string;
+  /** Inside a BottomSheet (not a route): what the web close button does. Routes close themselves. */
+  onClose?: () => void;
+}) {
+  const back = useCloseSheet();
+  const close = onClose ?? back;
+  const centred = kind === 'moment';
   return (
-    <ThemedView style={{ padding: space.xl, paddingTop: space.xxl, gap: space.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
-      <View style={{ gap: space.sm }}>
-        <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
-          <ThemedText variant="display" accessibilityRole="header" style={{ flex: 1 }}>
-            {title}
+    <View
+      style={{
+        padding: space.xl,
+        paddingTop: space.xxl,
+        gap: space.lg,
+        width: '100%',
+        maxWidth: MaxContentWidth,
+        alignSelf: 'center',
+        // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
+        backgroundColor: glassSheet ? undefined : colors.background,
+      }}>
+      {process.env.EXPO_OS === 'web' ? (
+        <IconButton icon="close" label={t('sheet.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} />
+      ) : null}
+      {centred && hero ? <View style={{ alignItems: 'center' }}>{hero}</View> : null}
+      <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && process.env.EXPO_OS === 'web' ? space.xxxl : 0 }}>
+        <ThemedText variant={centred ? 'displaySmall' : 'display'} accessibilityRole="header" style={{ textAlign: centred ? 'center' : 'left' }}>
+          {title}
+        </ThemedText>
+        {body ? (
+          <ThemedText tone="secondaryLabel" style={{ textAlign: centred ? 'center' : 'left' }}>
+            {body}
           </ThemedText>
-          {/* Native sheets close by swipe or back; the web modal has neither. */}
-          {process.env.EXPO_OS === 'web' ? (
-            <Touchable
-              accessibilityRole="button"
-              accessibilityLabel={t('sheet.close')}
-              onPress={close}
-              style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.fill }}>
-              <Icon name="close" size="inline" color={colors.label} />
-            </Touchable>
-          ) : null}
-        </View>
-        {body ? <ThemedText tone="secondaryLabel">{body}</ThemedText> : null}
+        ) : null}
       </View>
       {children}
-    </ThemedView>
+      {actions || status ? (
+        <View style={{ gap: space.sm }}>
+          {status ? <StatusLine text={status.text} error={status.error} align={centred ? 'center' : 'left'} reserve /> : null}
+          {actions}
+        </View>
+      ) : null}
+      {footnote ? (
+        <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center' }}>
+          {footnote}
+        </ThemedText>
+      ) : null}
+    </View>
   );
 }

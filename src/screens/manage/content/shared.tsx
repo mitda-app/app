@@ -2,20 +2,19 @@
 import { useQuery } from 'convex/react';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Alert, View } from 'react-native';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { Button } from '@/components/button';
 import { ChoiceChips, Field, MoneyField, Section, SwitchRow } from '@/components/form';
-import { Icon } from '@/components/icon';
+import { Pop } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
-import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space } from '@/constants/theme';
+import { space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
-import { haptic } from '@/utils/haptics';
-import { errorText } from '@/utils/manage-error';
+import { formatWeekdays } from '@/utils/format';
 
-import { Page } from '../page';
+import { InfoCard, Page } from '../page';
 
 /** The organizer's places for the place chips; undefined while loading. */
 export function usePlaces(org: string) {
@@ -25,44 +24,8 @@ export function usePlaces(org: string) {
 }
 export type Places = NonNullable<ReturnType<typeof usePlaces>>;
 
-export function confirm(question: string, action: string, onConfirm: () => void) {
-  if (process.env.EXPO_OS === 'web') {
-    if (window.confirm(question)) onConfirm();
-    return;
-  }
-  Alert.alert(question, undefined, [
-    { text: t('account.cancel'), style: 'cancel' },
-    { text: action, style: 'destructive', onPress: onConfirm },
-  ]);
-}
-
-/** Busy / error state of a form plus `run`: a mutation with the usual haptics and error text. Resolves to whether it worked. */
-export function useRun() {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
-  const run = async <T,>(call: () => Promise<T>, then?: (result: T) => void) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      const result = await call();
-      haptic.success();
-      then?.(result);
-      return true;
-    } catch (e) {
-      haptic.error();
-      setError(errorText(e));
-      return false;
-    } finally {
-      setBusy(false);
-    }
-  };
-  /** A check the form fails before calling the server. */
-  const fail = (message: string) => {
-    haptic.error();
-    setError(message);
-  };
-  return { busy, error, setError, run, fail };
-}
+/** Weekday chips, Monday first (ISO 1–7). */
+export const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: formatWeekdays([value]) }));
 
 /** Whether the form differs from what it started with; `snapshot` is its state as one string. Feeds `useLeaveGuard`. */
 export function useDirty(snapshot: string) {
@@ -78,29 +41,24 @@ export function ReviewNotice({ review, note }: { review: 'pending' | 'rejected' 
   if (!review) return null;
   const rejected = review === 'rejected';
   return (
-    <View
-      accessibilityRole={rejected ? 'alert' : undefined}
-      style={{
-        flexDirection: 'row',
-        gap: space.md,
-        padding: space.lg,
-        borderRadius: radius.xl,
-        borderCurve: 'continuous',
-        backgroundColor: colors.surface,
-        borderWidth: rejected ? 1 : 0,
-        borderColor: colors.destructive,
-      }}>
-      <Icon name={rejected ? 'warning' : 'time'} color={rejected ? colors.destructive : colors.secondaryLabel} />
-      <View style={{ flex: 1, gap: space.xs }}>
-        <ThemedText variant="headline" accessibilityRole="header">
-          {t(rejected ? 'manage.content.rejectedTitle' : 'manage.content.pendingTitle')}
-        </ThemedText>
-        {rejected && note ? <ThemedText>{note}</ThemedText> : null}
-        <ThemedText variant="subhead" tone="secondaryLabel">
-          {t(rejected ? 'manage.content.rejectedHint' : 'manage.content.pendingHint')}
-        </ThemedText>
+    <InfoCard
+      alert={rejected}
+      icon={rejected ? 'warning' : 'time'}
+      title={t(rejected ? 'manage.content.rejectedTitle' : 'manage.content.pendingTitle')}
+      body={rejected ? note : undefined}
+      hint={t(rejected ? 'manage.content.rejectedHint' : 'manage.content.pendingHint')}
+    />
+  );
+}
+
+/** The one destructive action of a form: apart from the rest, below everything else, asked about before it runs. */
+export function Danger({ icon = 'trash', label, onPress }: { icon?: keyof typeof icons; label: string; onPress: () => void }) {
+  return (
+    <Section title={t('manage.content.danger')}>
+      <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
+        <Button variant="plain" tone="destructive" icon={icon} label={label} onPress={onPress} />
       </View>
-    </View>
+    </Section>
   );
 }
 
@@ -109,17 +67,26 @@ export type Outcome = 'published' | 'pending' | 'draft';
 export const outcomeOf = (r: { status?: string; review: string | null }): Outcome =>
   r.review === 'pending' ? 'pending' : r.status === 'draft' ? 'draft' : 'published';
 
-/** Shown instead of the form after a submit: live, waiting for review, or saved as draft. */
-export function Done({ outcome }: { outcome: Outcome }) {
+/** A save's outcome as a toast, for an edit that goes straight back to the list. */
+export const savedText = (outcome: Outcome, wasLive: boolean) => (wasLive && outcome === 'published' ? t('manage.shell.saved') : `${t(`manage.content.done.${outcome}`)}.`);
+
+/**
+ * The closing page of the create flow (a new event, deal or series): live, waiting for review, or saved as draft.
+ * An edit never lands here: it shows `savedText` as a toast and goes back.
+ */
+export function Done({ title, outcome }: { title: string; outcome: Outcome }) {
   const router = useRouter();
   return (
-    <Page title="">
-      <Message
-        icon={outcome === 'pending' ? 'time' : 'checked'}
-        title={t(`manage.content.done.${outcome}`)}
-        body={t(`manage.content.doneBody.${outcome}`)}
-        action={{ label: t('manage.content.ok'), onPress: () => router.back() }}
-      />
+    <Page title={title}>
+      {/* Going live is the moment the flow was for. The submit already fired the haptic. */}
+      <Pop play={outcome === 'published'}>
+        <Message
+          icon={outcome === 'pending' ? 'time' : 'checked'}
+          title={t(`manage.content.done.${outcome}`)}
+          body={t(`manage.content.doneBody.${outcome}`)}
+          action={{ label: t('manage.content.ok'), onPress: () => router.back() }}
+        />
+      </Pop>
     </Page>
   );
 }
@@ -165,6 +132,7 @@ export type Details = {
   ageMin: number | undefined;
   ageMax: number | undefined;
   ticketUrl: string;
+  solo: boolean;
 };
 type Source = {
   title: string;
@@ -177,6 +145,7 @@ type Source = {
   ageMin?: number | null;
   ageMax?: number | null;
   ticketUrl?: string | null;
+  solo?: boolean | null;
 };
 
 /** Form state from an existing event / series (queries carry null for unset fields), or the empty form. */
@@ -192,6 +161,7 @@ export const detailsOf = (s: Source | undefined, places: Places): Details => ({
   ageMin: s?.ageMin ?? undefined,
   ageMax: s?.ageMax ?? undefined,
   ticketUrl: s?.ticketUrl ?? '',
+  solo: s?.solo ?? false,
 });
 
 /** Mutation args: unset optionals are undefined, which Convex leaves out. */
@@ -225,6 +195,9 @@ export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Detai
         <SwitchRow label={t('manage.content.free')} value={d.isFree} onValueChange={(isFree) => set({ isFree })} />
         {d.isFree ? null : <MoneyField label={t('manage.content.priceMin')} cents={d.priceMin} onChange={(priceMin) => set({ priceMin })} />}
         {d.isFree ? null : <MoneyField label={t('manage.content.priceMax')} cents={d.priceMax} onChange={(priceMax) => set({ priceMax })} />}
+      </Section>
+      <Section>
+        <SwitchRow label={t('manage.content.solo')} hint={t('manage.content.soloHint')} value={d.solo} onValueChange={(solo) => set({ solo })} />
       </Section>
       <Section title={t('manage.content.ageMin')}>
         <PickOne options={ages} value={d.ageMin} onChange={(ageMin) => set({ ageMin })} />

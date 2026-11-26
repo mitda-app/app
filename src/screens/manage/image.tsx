@@ -1,17 +1,17 @@
 // The "Bild" group of the place and event forms (docs/tech/DATA_MODEL.md#images).
 import { useMutation } from 'convex/react';
 import { Image } from 'expo-image';
-import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
-import { Field, ListRow, Section, SwitchRow } from '@/components/form';
+import { Field, Section, SwitchRow } from '@/components/form';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 
@@ -40,32 +40,26 @@ export const imageOf = (s: Source | undefined, copy = false): ImageState => ({
 /** Mutation args: unset optionals are undefined, which Convex leaves out. */
 export const imageArgs = (i: ImageState) => ({ imageUrl: i.imageUrl.trim() || undefined, imageId: i.imageId, imageHidden: i.imageHidden || undefined });
 
+/** Rough check for the hint and the preview; the server decides (convex/lib/images.ts). */
+export const isImageLink = (link: string) => /^https:\/\/\S+$/.test(link);
+
 export function ImageSection({ org, image, set }: { org: string; image: ImageState; set: (patch: Partial<ImageState>) => void }) {
   const generateUploadUrl = useMutation(api.manage.generateImageUploadUrl);
-  const [error, setError] = useState<string>();
+  const { error, setError, run, fail } = useRun();
   const link = image.imageUrl.trim();
-  // Rough check for the hint and the preview; the server decides (convex/lib/images.ts).
-  const linkOk = /^https:\/\/\S+$/.test(link);
+  const linkOk = isImageLink(link);
   const shown = image.preview ?? (linkOk ? link : null);
 
   const upload = async () => {
-    if (image.uploading) return;
     setError(undefined);
-    try {
-      const file = await pickImage();
-      if (!file) return;
-      if (!IMAGE_TYPES.includes(file.type)) return setError(t('manage.shell.image.badType'));
-      if (file.size > MAX_IMAGE_BYTES) return setError(t('manage.shell.image.tooBig'));
-      set({ uploading: true });
-      const imageId = await file.upload(await generateUploadUrl({ organizerId: org }));
-      haptic.success();
-      set({ imageId, preview: file.uri });
-    } catch (e) {
-      haptic.error();
-      setError(errorText(e));
-    } finally {
-      set({ uploading: false });
-    }
+    // Picked outside `run`: closing the picker is not a success.
+    const file = await pickImage().catch((e) => void fail(errorText(e)));
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) return fail(t('manage.shell.image.badType'));
+    if (file.size > MAX_IMAGE_BYTES) return fail(t('manage.shell.image.tooBig'));
+    set({ uploading: true });
+    await run(async () => set({ imageId: await file.upload(await generateUploadUrl({ organizerId: org })), preview: file.uri }));
+    set({ uploading: false });
   };
 
   return (
@@ -80,10 +74,11 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
           />
         </View>
       ) : null}
-      <View style={{ padding: space.lg, gap: space.xs }} aria-busy={image.uploading}>
-        <Button variant="tonal" icon="image" label={t(image.uploading ? 'manage.shell.image.uploading' : 'manage.shell.image.upload')} onPress={upload} />
-        <ThemedText variant="caption" tone={error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion={error ? 'polite' : 'none'}>
-          {error ?? t('manage.shell.image.uploadHint')}
+      <View style={{ padding: space.lg, gap: space.xs }}>
+        <StatusLine text={error} error />
+        <Button variant="tonal" icon="image" label={t(image.uploading ? 'manage.shell.image.uploading' : 'manage.shell.image.upload')} onPress={upload} busy={image.uploading} />
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {t('manage.shell.image.uploadHint')}
         </ThemedText>
       </View>
       <Field
@@ -98,7 +93,9 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
         hint={t('manage.shell.image.linkHint')}
       />
       {image.imageId || link ? (
-        <ListRow icon="trash" title={t('manage.shell.image.remove')} onPress={() => set({ imageUrl: '', imageId: undefined, preview: null })} />
+        <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
+          <Button variant="plain" tone="destructive" icon="trash" label={t('manage.shell.image.remove')} onPress={() => set({ imageUrl: '', imageId: undefined, preview: null })} />
+        </View>
       ) : null}
       <SwitchRow
         label={t('manage.shell.image.hidden')}

@@ -4,7 +4,7 @@ import { Modal, Pressable, StyleSheet, useWindowDimensions, View } from 'react-n
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, radius, shadow, space, touchTarget, useBrand } from '@/constants/theme';
+import { colors, control, radius, shadow, space, touchTarget, useBrand } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 export type MenuPillProps = {
@@ -38,9 +38,10 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
       <Touchable
         accessibilityRole="button"
         accessibilityState={{ expanded: !!anchor }}
+        hitSlop={{ top: control.slop, bottom: control.slop }}
         onPress={() => anchorRef.current?.measureInWindow((x, y, _w, h) => setAnchor({ x, y: y + h + space.xs }))}
         style={{
-          minHeight: touchTarget - space.sm,
+          minHeight: control.sm,
           paddingLeft: space.lg,
           paddingRight: space.md,
           flexDirection: 'row',

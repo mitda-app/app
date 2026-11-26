@@ -12,6 +12,7 @@ import { cleanImageUrl, imageFor } from './lib/images';
 import { checkCoords, checkPriceLevel, labels, text } from './lib/manage';
 import { newShareToken } from './lib/plan';
 import { fromWallClock, wallClock } from './lib/time';
+import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { removeUser } from './users';
 
@@ -256,6 +257,9 @@ export const places = query({
             priceLevel: p.priceLevel,
             tags: p.tags,
             status: p.status,
+            tier: p.tier ?? 'normal',
+            hype: p.hype ?? null,
+            hypeOverride: p.hypeOverride ?? null,
             verifiedAt: p.verifiedAt,
             stale: isStale(p),
             pendingChange: p.pendingChange ?? null,
@@ -505,6 +509,7 @@ export const createPlace = mutation({
       status: args.status ?? 'published',
     });
     await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
+    await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
     await audit(ctx, { user }, 'admin.place.create', { organizerId: organizer._id, target: placeId });
     return placeId;
   },

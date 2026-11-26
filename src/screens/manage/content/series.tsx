@@ -7,19 +7,24 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, reviewBadge, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { Appear } from '@/components/motion';
+import { pageContent } from '@/components/page';
 import { EventPreview } from '@/components/preview';
-import { DetailState, Message } from '@/components/screen-state';
+import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
+import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
-import { formatLong, formatWeekdays } from '@/utils/format';
+import { confirm } from '@/utils/confirm';
+import { formatLong } from '@/utils/format';
 import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
 
-import { Page, PageSkeleton } from '../page';
+import { ListSkeleton, Page, PageState } from '../page';
 import {
   badAges,
-  confirm,
+  Danger,
   detailArgs,
   detailsOf,
   Done,
@@ -28,9 +33,10 @@ import {
   PickOne,
   PlaceChips,
   ReviewNotice,
+  savedText,
   useDirty,
   usePlaces,
-  useRun,
+  WEEKDAYS,
   type Details,
   type Outcome,
   type Places,
@@ -40,7 +46,6 @@ type SeriesData = NonNullable<FunctionReturnType<typeof api.series.get>>;
 type Rule = Pick<SeriesData['series'], 'freq' | 'weekday' | 'nth' | 'startTime'>;
 
 const FREQS = (['weekly', 'biweekly', 'monthly'] as const).map((value) => ({ value, label: t(`manage.content.freq.${value}`) }));
-const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7].map((value) => ({ value, label: formatWeekdays([value]) }));
 const nthKey = (nth: number) => (nth === -1 ? 'last' : nth);
 const NTHS = [1, 2, 3, 4, -1].map((value) => ({ value, label: t(`manage.content.nth.${nthKey(value)}`) }));
 const hours = new Intl.NumberFormat(i18n.locale);
@@ -59,18 +64,19 @@ export function ManageSeriesList({ org }: { org: string }) {
   return (
     <Page title={t('manage.content.series')}>
       {!list ? (
-        <PageSkeleton />
+        <ListSkeleton rows={3} thumb={false} />
       ) : (
         <Section footer={list.length === 0 ? t('manage.content.noSeries') : undefined}>
-          {list.map((s) => (
-            <ListRow
-              key={s._id}
-              icon="repeat"
-              title={s.title}
-              subtitle={ruleText(s)}
-              badge={s.status === 'ended' ? { label: t('manage.content.ended'), tone: 'muted' } : reviewBadge(s.review, s.status)}
-              onPress={go(s._id)}
-            />
+          {list.map((s, i) => (
+            <StaggerIn key={s._id} index={i}>
+              <ListRow
+                icon="repeat"
+                title={s.title}
+                subtitle={ruleText(s)}
+                badge={s.status === 'ended' ? { label: t('manage.content.ended'), tone: 'muted' } : reviewBadge(s.review, s.status)}
+                onPress={go(s._id)}
+              />
+            </StaggerIn>
           ))}
           <ListRow icon="add" title={t('manage.content.newSeries')} onPress={go('new')} />
         </Section>
@@ -86,9 +92,11 @@ export function ManageSeries({ org, id, title, placeId }: { org: string; id?: st
   const data = useQuery(api.series.get, id ? { organizerId: org, seriesId: id } : 'skip');
   if (!places || (id && !data)) {
     return (
-      <DetailState
+      <PageState
+        title={t(id ? 'manage.content.series' : 'manage.content.newSeries')}
         loading={!places || data === undefined}
-        notFound={{ title: t('common.notFound'), back: t('manage.content.series'), onBack: () => router.replace(`/manage/${org}/series` as Href) }}
+        back={t('manage.content.series')}
+        onBack={() => router.replace(`/manage/${org}/series` as Href)}
       />
     );
   }
@@ -96,7 +104,12 @@ export function ManageSeries({ org, id, title, placeId }: { org: string; id?: st
   if (data?.series.status === 'ended') {
     return (
       <Page title={data.series.title}>
-        <Message icon="repeat" title={t('manage.content.endedTitle')} body={ruleText(data.series)} />
+        <Message
+          icon="repeat"
+          title={t('manage.content.endedTitle')}
+          body={ruleText(data.series)}
+          action={{ label: t('manage.content.series'), onPress: () => router.replace(`/manage/${org}/series` as Href) }}
+        />
       </Page>
     );
   }
@@ -137,7 +150,8 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
     router.back();
   };
 
-  if (done) return <Done outcome={done} />;
+  const formTitle = series ? series.title : t('manage.content.newSeries');
+  if (done) return <Done title={formTitle} outcome={done} />;
 
   // The card shows only weekday and time: the first date of the rule's weekday from the start date (or today) on.
   const first = new Date(Math.max(startsOn, startOfDay(now)));
@@ -161,7 +175,12 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
     };
     run(
       () => (series ? update({ ...args, seriesId: series._id }) : create(args)),
-      (r) => (series && r.review !== 'pending' ? back() : setDone(outcomeOf(r))),
+      // A new series ends on its closing page; an edit says what became of it and goes back.
+      (r) => {
+        if (!series) return setDone(outcomeOf(r));
+        back();
+        return savedText(outcomeOf(r), r.review !== 'pending');
+      },
     );
   };
   const durations = [...new Set([...HOURS.map((h) => h * 60), ...(durationMin === undefined ? [] : [durationMin])])].map((value) => ({
@@ -171,7 +190,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
 
   return (
     <FormScreen
-      title={series ? series.title : t('manage.content.newSeries')}
+      title={formTitle}
       submitLabel={t(rejected ? 'manage.content.resubmit' : series ? 'manage.shell.save' : 'manage.content.createSeries')}
       onSubmit={submit}
       busy={busy}
@@ -208,9 +227,13 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
                 onPress={() => router.push(`/manage/${org}/event/${e._id}` as Href)}
                 trailing={
                   series.skipDates.includes(e.occurrence) ? (
-                    <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date))} />
+                    <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date), t('manage.content.unskipped'))} />
                   ) : e.status === 'published' ? (
-                    <Button variant="tonal" label={t('manage.content.skip')} onPress={() => run(() => skip(date))} />
+                    <Button
+                      variant="tonal"
+                      label={t('manage.content.skip')}
+                      onPress={() => confirm({ title: t('manage.content.skipConfirm'), action: t('manage.content.skip'), onConfirm: () => run(() => skip(date), t('manage.content.skipped')) })}
+                    />
                   ) : undefined
                 }
               />
@@ -237,12 +260,12 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
       </Section>
 
       {more ? (
-        <>
+        <Appear style={{ gap: pageContent.gap }}>
           <Section title={t('manage.content.duration')}>
             <PickOne options={durations} value={durationMin} onChange={setDurationMin} />
           </Section>
           <MoreDetails d={d} set={set} />
-        </>
+        </Appear>
       ) : (
         <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />
       )}
@@ -253,20 +276,18 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
         </ThemedText>
       ) : null}
       {series ? (
-        <Section title={t('manage.content.danger')}>
-          <ListRow
-            icon="trash"
-            title={t('manage.content.endSeries')}
-            onPress={() =>
-              confirm(t('manage.content.endConfirm'), t('manage.content.endSeries'), () =>
-                run(
-                  () => end({ organizerId: org, seriesId: series._id }),
-                  back,
-                ),
-              )
-            }
-          />
-        </Section>
+        <Danger
+          label={t('manage.content.endSeries')}
+          onPress={() =>
+            confirm({
+              title: t('manage.content.endConfirm'),
+              action: t('manage.content.endSeries'),
+              onConfirm: async () => {
+                if (await run(() => end({ organizerId: org, seriesId: series._id }), t('manage.content.seriesEnded'))) back();
+              },
+            })
+          }
+        />
       ) : null}
     </FormScreen>
   );

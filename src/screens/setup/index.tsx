@@ -2,19 +2,22 @@ import { useMutation } from 'convex/react';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text, TextInput, View } from 'react-native';
-import Animated, { FadeIn, FadeInRight, FadeOutLeft, useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring } from 'react-native-reanimated';
+import { View } from 'react-native';
+import Animated, { FadeIn, FadeInRight, FadeOutLeft, useReducedMotion } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { categoryIcons } from '@/components/media';
+import { Pop } from '@/components/motion';
 import { Poster } from '@/components/poster';
+import { BrandInput } from '@/components/sign-in';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { duration, ease, radius, space, spring, stickerFloat, stickerTilt, touchTarget, type, usePoster } from '@/constants/theme';
+import { control, duration, ease, radius, space, stickerFloat, stickerTilt, touchTarget, usePoster } from '@/constants/theme';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { t } from '@/i18n';
 import { CATEGORIES, type Category } from '@/screens/feed/filters';
@@ -59,7 +62,7 @@ function NameStep({ initial, onDone }: { initial: string; onDone: (name: string)
   const [name, setName] = useState(initial);
   const shown = firstName(name);
   const confirm = () => {
-    if (!shown) return haptic.error();
+    if (!shown) return;
     haptic.tap();
     onDone(name);
   };
@@ -70,11 +73,10 @@ function NameStep({ initial, onDone }: { initial: string; onDone: (name: string)
         {shown ? t('setup.isIn', { name: shown }) : t('setup.nameAsk')}
       </ThemedText>
       <ThemedText style={{ color: p.muted }}>{t('setup.nameHint')}</ThemedText>
-      <TextInput
+      <BrandInput
         value={name}
         onChangeText={setName}
         placeholder={t('setup.namePlaceholder')}
-        placeholderTextColor={p.muted}
         aria-label={t('setup.nameAsk')}
         autoComplete="given-name"
         textContentType="givenName"
@@ -83,9 +85,8 @@ function NameStep({ initial, onDone }: { initial: string; onDone: (name: string)
         maxLength={30}
         returnKeyType="done"
         onSubmitEditing={confirm}
-        style={[type.title, { minHeight: touchTarget + space.sm, paddingHorizontal: space.lg, borderRadius: radius.full, backgroundColor: p.card, color: p.fg }]}
       />
-      <Button label={t('setup.next')} onPress={confirm} accessibilityState={{ disabled: !shown }} />
+      <Button label={t('setup.next')} onPress={confirm} disabled={!shown} />
     </View>
   );
 }
@@ -134,7 +135,7 @@ function Sticker({ category, index, on, onPress }: { category: Category; index: 
           onPress();
         }}
         style={{
-          minHeight: touchTarget + space.sm,
+          minHeight: control.lg,
           paddingHorizontal: space.lg,
           flexDirection: 'row',
           gap: space.sm,
@@ -142,7 +143,9 @@ function Sticker({ category, index, on, onPress }: { category: Category; index: 
           borderRadius: radius.full,
         }}>
         <Icon name={on ? 'check' : categoryIcons[category]} size="inline" color={fg} />
-        <Text style={[type.headline, { color: fg }]}>{t(`category.${category}`)}</Text>
+        <ThemedText variant="headline" style={{ color: fg }}>
+          {t(`category.${category}`)}
+        </ThemedText>
       </Touchable>
     </Animated.View>
   );
@@ -231,13 +234,19 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
           <BrandMark kind="symbol" size={40} />
           <View style={{ flex: 1, gap: space.xxs }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Text style={[type.captionStrong, { color: p.muted }]}>mitda</Text>
-              <Text style={[type.caption, { color: p.muted }]}>{t('setup.dropPreviewTime')}</Text>
+              <ThemedText variant="captionStrong" style={{ color: p.muted }}>
+                mitda
+              </ThemedText>
+              <ThemedText variant="caption" style={{ color: p.muted }}>
+                {t('setup.dropPreviewTime')}
+              </ThemedText>
             </View>
-            <Text style={[type.headline, { color: p.fg }]}>
+            <ThemedText variant="headline" style={{ color: p.fg }}>
               {name ? t('setup.dropPreviewTitle', { name }) : t('setup.dropPreviewTitleAnon')}
-            </Text>
-            <Text style={[type.subhead, { color: p.fg }]}>{t('setup.dropPreviewBody')}</Text>
+            </ThemedText>
+            <ThemedText variant="subhead" style={{ color: p.fg }}>
+              {t('setup.dropPreviewBody')}
+            </ThemedText>
           </View>
         </Animated.View>
       </View>
@@ -260,22 +269,21 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
 /** The signature moment: "Lena ist mitda." stamps in, the hand waves, three soft pulses on the same beat. */
 function DoneStep({ name, onGo }: { name?: string; onGo: () => void }) {
   const p = usePoster();
-  const reduce = useReducedMotion();
-  const scale = useSharedValue(reduce ? 1 : 0.9);
-  const stamp = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   useEffect(() => {
     haptic.wave();
-    if (!reduce) scale.set(withSequence(withSpring(1.06, spring.expressiveFast), withSpring(1, spring.expressive)));
-  }, [reduce, scale]);
+  }, []);
   return (
     <>
       <View style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
-        <WavingHand size={160} wave={1} />
-        <Animated.View style={[{ transformOrigin: 'left center' }, stamp]}>
+        {/* Only the hand overshoots; the line settles at 100 % (scaled-up text blurs). */}
+        <Pop play art style={{ alignSelf: 'flex-start' }}>
+          <WavingHand size={160} wave={1} />
+        </Pop>
+        <Pop play style={{ transformOrigin: 'left center' }}>
           <ThemedText variant="poster" accessibilityRole="header" style={{ color: p.fg }}>
             {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
           </ThemedText>
-        </Animated.View>
+        </Pop>
         <ThemedText style={{ color: p.muted }}>{t('setup.doneBody')}</ThemedText>
       </View>
       <Button
@@ -344,11 +352,7 @@ export function Setup() {
           <DoneStep name={shownName} onGo={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
         )}
       </Animated.View>
-      {error ? (
-        <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-          {t('setup.error')}
-        </ThemedText>
-      ) : null}
+      <StatusLine text={error ? t('setup.error') : undefined} error />
     </Poster>
   );
 }

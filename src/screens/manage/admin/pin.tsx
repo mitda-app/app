@@ -3,6 +3,7 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { Field } from '@/components/form';
+import { Appear } from '@/components/motion';
 import { PinPicker, type LatLng } from '@/components/pin-picker';
 import { ThemedText } from '@/components/themed-text';
 import { radius, space } from '@/constants/theme';
@@ -54,13 +55,18 @@ export function PinField({ value, onChange }: { value: LatLng | null; onChange: 
         <Button
           variant="plain"
           tone="secondaryLabel"
+          icon="chevronDown"
           label={t(typed ? 'manage.admin.pinTypedHide' : 'manage.admin.pinTyped')}
-          accessibilityState={{ checked: typed }}
+          accessibilityState={{ expanded: typed }}
           onPress={() => setTyped(!typed)}
           style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
         />
       </View>
-      {typed ? <Typed value={value} onChange={onChange} /> : null}
+      {typed ? (
+        <Appear>
+          <Typed value={value} onChange={onChange} />
+        </Appear>
+      ) : null}
     </View>
   );
 }

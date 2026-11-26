@@ -6,10 +6,12 @@ import { internalMutation, mutation, query } from './_generated/server';
 import type { Doc } from './_generated/dataModel';
 import { dealFor } from './lib/age';
 import { activeDeal, dealTeaser, dealValidAt } from './lib/deals';
-import { checkName, checkToken, MAX_VOTERS, newShareToken } from './lib/plan';
+import { imageFor } from './lib/images';
+import { checkName, checkToken, leading, MAX_VOTERS, newShareToken } from './lib/plan';
 import { hit } from './lib/rateLimit';
 
 const DAY = 24 * 60 * 60 * 1000;
+const NAMES_SHOWN = 8; // voter names per option on the Pläne tab: enough for the avatars
 
 /** A plan follows its planner (docs/tech/AGE.md): a planner too young for the deal gets its alcohol-free variant, or none. */
 function planDeal(deal: Doc<'deals'>, plannerAge: number | undefined) {
@@ -86,7 +88,10 @@ export const get = query({
 
 /**
  * "Pläne" tab: the signed-in user's plans plus plans this device created (tokens kept locally, so it works without an
- * account). A token is the plan's secret, same access rule as `get`. Newest first, vote counts per option.
+ * account). A token is the plan's secret, same access rule as `get`. Newest first. Per option what a card needs: the
+ * picture (as `Media` takes it), when and where, its votes and the first voters' names. `winnerId` once the plan is fixed,
+ * with the winner's `deal` as its planner may see it. Whether a plan is over is the client's call (`planState`), so this
+ * query needs no clock. `mine` = the viewer created it and may fix it.
  */
 export const mine = query({
   args: { tokens: v.array(v.string()) },
@@ -116,12 +121,78 @@ export const mine = query({
           .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
           .take(MAX_VOTERS);
         const events = await Promise.all(plan.eventIds.map((id) => ctx.db.get(id)));
-        const options = events
-          .filter((e) => e !== null && (e.status === 'published' || e.status === 'cancelled'))
-          .map((e) => ({ title: e!.title, startsAt: e!.startsAt, votes: votes.filter((vote) => vote.eventId === e!._id).length }));
-        return { token: plan.shareToken, status: plan.status, voters: votes.length, options };
+        const rows = await Promise.all(
+          events.map(async (event) => {
+            if (!event || (event.status !== 'published' && event.status !== 'cancelled')) return null;
+            const found = event.placeId ? await ctx.db.get(event.placeId) : null;
+            const place = found?.status === 'published' ? found : null;
+            const voters = votes.filter((vote) => vote.eventId === event._id).map((vote) => vote.displayName);
+            return {
+              place,
+              option: {
+                _id: event._id,
+                title: event.title,
+                startsAt: event.startsAt,
+                categories: event.categories,
+                cancelled: event.status === 'cancelled',
+                placeName: place?.name ?? null,
+                ...(await imageFor(ctx, event, place)),
+                votes: voters.length,
+                voters: voters.slice(0, NAMES_SHOWN),
+              },
+            };
+          }),
+        );
+        const options = rows.flatMap((r) => (r ? [r.option] : []));
+        // Fixed is fixed: the stored winner stays, even cancelled (the card says so). Older locked plans have none stored.
+        const winner = plan.status === 'locked' ? (options.find((o) => o._id === plan.winnerId) ?? (plan.winnerId ? null : leading(options))) : null;
+        const at = winner && rows.find((r) => r?.option._id === winner._id)?.place;
+        const deal = at ? await activeDeal(ctx, at._id) : null;
+        const city = deal ? await ctx.db.get(plan.cityId) : null;
+        const shown = winner && deal && city && dealValidAt(deal, winner.startsAt, city.timezone) ? planDeal(deal, plan.dealAge) : null;
+        return {
+          token: plan.shareToken,
+          status: plan.status,
+          mine: !!userId && plan.creatorId === userId,
+          voters: votes.length,
+          options,
+          winnerId: winner?._id ?? null,
+          deal: shown ? { minGroupSize: shown.minGroupSize, perk: shown.perk } : null,
+        };
       }),
     );
+  },
+});
+
+/**
+ * "Festmachen": the planner closes the vote, the option in front wins (`leading`). Only the signed-in creator: the token
+ * alone is shared with everyone who votes. Needs a vote, so there is a winner. It can't be reopened.
+ */
+export const lock = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const userId = await getAuthUserId(ctx);
+    const plan = await ctx.db
+      .query('plans')
+      .withIndex('by_token', (q) => q.eq('shareToken', token))
+      .unique();
+    if (!plan || !userId || plan.creatorId !== userId) throw new ConvexError('unknown plan');
+    if (plan.status === 'locked') return;
+    const voted = await ctx.db
+      .query('votes')
+      .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
+      .first();
+    if (!voted) throw new ConvexError('no votes');
+    const votes = await ctx.db
+      .query('votes')
+      .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
+      .take(MAX_VOTERS);
+    const events = await Promise.all(plan.eventIds.map((id) => ctx.db.get(id)));
+    const winner = leading(
+      events.flatMap((e) => (e ? [{ _id: e._id, startsAt: e.startsAt, cancelled: e.status !== 'published', votes: votes.filter((x) => x.eventId === e._id).length }] : [])),
+    );
+    if (!winner) throw new ConvexError('no votes');
+    await ctx.db.patch(plan._id, { status: 'locked', winnerId: winner._id });
   },
 });
 
@@ -184,7 +255,12 @@ export const cleanup = internalMutation({
       .withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - DAY))
       .take(500);
     await Promise.all(limits.filter((l) => l.windowStart < Date.now() - DAY).map((l) => ctx.db.delete(l._id)));
+    // Privacy policy promise: audit entries and redemptions go after 3 years.
+    const old = Date.now() - 3 * 365 * DAY;
+    const logs = await ctx.db.query('auditLog').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200);
+    const redeemed = await ctx.db.query('redemptions').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200);
+    await Promise.all([...logs, ...redeemed].map((r) => ctx.db.delete(r._id)));
     // More left than one batch: continue right away instead of waiting a day.
-    if (plans.length === 50) await ctx.scheduler.runAfter(0, internal.plans.cleanup, {});
+    if (plans.length === 50 || logs.length === 200 || redeemed.length === 200) await ctx.scheduler.runAfter(0, internal.plans.cleanup, {});
   },
 });

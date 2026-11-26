@@ -1,0 +1,80 @@
+import { v } from 'convex/values';
+
+import type { Doc } from './_generated/dataModel';
+import { query } from './_generated/server';
+import { eventRow, placeRow } from './feed';
+import { activeDeal, dealValidAt } from './lib/deals';
+import { matches, MIN_QUERY } from './lib/search';
+
+const SAMPLE_CAP = 1000; // shortcut: scans the city's upcoming events and its places in memory, fine for one city; add a search index past ~1k
+const LIMIT = 30;
+const MAX_TEXT = 80;
+
+/**
+ * The search tab: everything upcoming and every place, whatever the feed's "Wann" and filters say.
+ * `text` is matched against title, place name and address. `labelHits` = the categories whose (translated) label
+ * the client found the text in, so "Musik" finds music events. `category` narrows to one category (the chips).
+ * A series shows its next date only. Rows are the feed's cards, without weather.
+ */
+export const find = query({
+  args: {
+    citySlug: v.string(),
+    // Client passes its clock; queries can't use Date.now() without losing caching.
+    now: v.number(),
+    text: v.string(),
+    category: v.optional(v.string()),
+    labelHits: v.optional(v.array(v.string())),
+  },
+  handler: async (ctx, args) => {
+    const text = args.text.trim().slice(0, MAX_TEXT);
+    const none = { events: [], places: [] };
+    if (text.length < MIN_QUERY && !args.category) return none;
+    const city = await ctx.db
+      .query('cities')
+      .withIndex('by_slug', (q) => q.eq('slug', args.citySlug))
+      .unique();
+    if (!city) return none;
+
+    const hit = (categories: string[], fields: (string | undefined)[]) =>
+      (!args.category || categories.includes(args.category)) &&
+      (matches(text, fields) || (args.labelHits ?? []).some((c) => categories.includes(c)));
+
+    const upcoming = await ctx.db
+      .query('events')
+      .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', args.now))
+      .take(SAMPLE_CAP);
+    const allPlaces = await ctx.db
+      .query('places')
+      .withIndex('by_city', (q) => q.eq('cityId', city._id))
+      .take(SAMPLE_CAP);
+    const published = new Map<string, Doc<'places'>>(allPlaces.filter((p) => p.status === 'published').map((p) => [p._id, p]));
+
+    const series = new Set<string>();
+    const events = upcoming
+      .map((event) => ({ event, place: (event.placeId && published.get(event.placeId)) || null }))
+      .filter(({ event, place }) => {
+        if (!hit(event.categories, [event.title, place?.name, place?.address])) return false;
+        if (!event.seriesId) return true;
+        if (series.has(event.seriesId)) return false;
+        series.add(event.seriesId);
+        return true;
+      })
+      .slice(0, LIMIT);
+    const places = [...published.values()]
+      .filter((place) => hit(place.categories, [place.name, place.address]))
+      .sort((a, b) => a.name.localeCompare(b.name))
+      .slice(0, LIMIT);
+
+    const deals = new Map<string, ReturnType<typeof activeDeal>>();
+    const dealOf = (place: Doc<'places'>) => deals.get(place._id) ?? deals.set(place._id, activeDeal(ctx, place._id)).get(place._id)!;
+    return {
+      events: await Promise.all(
+        events.map(async ({ event, place }) => {
+          const deal = place ? await dealOf(place) : null;
+          return eventRow(ctx, event, place, deal && dealValidAt(deal, event.startsAt, city.timezone) ? deal : null);
+        }),
+      ),
+      places: await Promise.all(places.map(async (place) => placeRow(ctx, place, await dealOf(place)))),
+    };
+  },
+});

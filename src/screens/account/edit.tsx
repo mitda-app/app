@@ -1,56 +1,37 @@
+import { useAuthActions } from '@convex-dev/auth/react';
 import { useMutation } from 'convex/react';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section, SwitchRow } from '@/components/form';
+import { HoldToConfirm } from '@/components/hold-to-confirm';
+import { Appear } from '@/components/motion';
 import { Sheet, useCloseSheet } from '@/components/sheet';
-import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
 import { interestsOf, useMe } from '@/hooks/use-me';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES, type Category } from '@/screens/feed/filters';
-import { haptic } from '@/utils/haptics';
+import { forgetPushToken } from '@/utils/push';
 
 /** Saves a profile change and closes the sheet. */
 function useSave() {
   const close = useCloseSheet();
   const update = useMutation(api.users.updateProfile);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>();
+  const { run, busy, error, setError, fail } = useRun();
   const save = async (args: Parameters<typeof update>[0]) => {
-    setBusy(true);
-    setError(undefined);
-    try {
-      await update(args);
-      haptic.success();
-      close();
-    } catch {
-      haptic.error();
-      setError(t('setup.error'));
-    } finally {
-      setBusy(false);
-    }
+    if (await run(() => update(args))) close();
+    // `useRun` speaks the dashboard's error codes; these sheets have one line of their own.
+    else setError(t('setup.error'));
   };
-  return { save, busy, error, setError };
+  return { save, busy, error, fail };
 }
 
 /** The profile sheets' frame: the same sheet as the age question, with the error and one save button. */
 function EditSheet({ title, busy, error, onSubmit, children }: { title: string; busy: boolean; error?: string; onSubmit: () => void; children: ReactNode }) {
   return (
-    <Sheet title={title}>
+    <Sheet title={title} status={{ text: error, error: true }} actions={<Button label={t('manage.shell.save')} busy={busy} onPress={onSubmit} />}>
       {children}
-      <View style={{ gap: space.sm }}>
-        {error ? (
-          <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-            {error}
-          </ThemedText>
-        ) : null}
-        <View aria-busy={busy}>
-          <Button label={busy ? t('manage.shell.saving') : t('manage.shell.save')} onPress={() => (busy ? undefined : onSubmit())} />
-        </View>
-      </View>
     </Sheet>
   );
 }
@@ -58,15 +39,11 @@ function EditSheet({ title, busy, error, onSubmit, children }: { title: string; 
 /** Change your name (account tab → Name): a sheet like the age question, not the setup poster. */
 export function EditName() {
   const me = useMe();
-  const { save, busy, error, setError } = useSave();
+  const { save, busy, error, fail } = useSave();
   const [typed, setTyped] = useState<string>();
   const name = typed ?? me?.name ?? '';
   return (
-    <EditSheet
-      title={t('account.name')}
-      busy={busy}
-      error={error}
-      onSubmit={() => (name.trim() ? save({ name }) : setError(t('account.nameMissing')))}>
+    <EditSheet title={t('account.name')} busy={busy} error={error} onSubmit={() => (name.trim() ? save({ name }) : fail(t('account.nameMissing')))}>
       <Section>
         <Field
           label={t('setup.nameAsk')}
@@ -101,10 +78,47 @@ export function EditInterests() {
         <SwitchRow label={t('setup.everything')} value={all} onValueChange={setSwitched} />
       </Section>
       {all ? null : (
-        <Section>
-          <ChoiceChips options={CATEGORIES.map((c) => ({ value: c, label: t(`category.${c}`) }))} value={interests} onChange={setPicked} />
-        </Section>
+        <Appear>
+          <Section>
+            <ChoiceChips options={CATEGORIES.map((c) => ({ value: c, label: t(`category.${c}`) }))} value={interests} onChange={setPicked} />
+          </Section>
+        </Appear>
       )}
     </EditSheet>
+  );
+}
+
+/** Delete the account (App Store / GDPR): the same sheet as name and interests, the notice, then a hold like redeeming a deal. */
+export function DeleteAccount() {
+  const close = useCloseSheet();
+  const deleteAccount = useMutation(api.users.deleteAccount);
+  const { signOut } = useAuthActions();
+  const { run, busy, error, setError } = useRun();
+  const confirm = async () => {
+    const done = await run(async () => {
+      // The token goes first: once deleted, the server can't tell whose it was.
+      await forgetPushToken();
+      await deleteAccount();
+      await signOut();
+    });
+    if (done) close();
+    else setError(t('setup.error'));
+  };
+  return (
+    <Sheet
+      title={t('account.deleteTitle')}
+      body={t('account.deleteConfirm')}
+      status={{ text: error, error: true }}
+      actions={
+        <HoldToConfirm
+          destructive
+          holdLabel={t('account.deleteHold')}
+          label={t('account.deleteConfirmAction')}
+          ask={{ title: t('account.deleteTitle'), body: t('account.deleteConfirm'), yes: t('account.deleteConfirmAction'), cancel: t('account.cancel') }}
+          busy={busy}
+          onConfirm={confirm}
+        />
+      }
+    />
   );
 }

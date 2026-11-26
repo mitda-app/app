@@ -4,13 +4,12 @@ import { View } from 'react-native';
 
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
 import { Poster } from '@/components/poster';
 import { EmailSignIn, ProviderButtons } from '@/components/sign-in';
 import { ThemedText } from '@/components/themed-text';
-import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { radius, space, touchTarget, usePoster } from '@/constants/theme';
+import { space, usePoster } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
@@ -28,16 +27,7 @@ export function Welcome({ emailOpen }: { emailOpen: boolean }) {
     <Poster>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <BrandMark kind="wordmark" scheme={useColorScheme() === 'dark' ? 'dark' : 'light'} />
-        <Touchable
-          accessibilityRole="button"
-          accessibilityLabel={t('welcome.close')}
-          onPress={() => {
-            haptic.tap();
-            router.back();
-          }}
-          style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: p.card }}>
-          <Icon name="close" size="inline" color={p.fg} />
-        </Touchable>
+        <IconButton icon="close" label={t('welcome.close')} onPress={() => router.back()} color={p.fg} background={p.card} />
       </View>
 
       {email ? (

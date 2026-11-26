@@ -17,7 +17,7 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 | `src/app/welcome.tsx` | Full-screen sign-in poster |
 | `src/app/nudge.tsx`, `src/hooks/use-nudge.ts`, `src/utils/nudge.ts` | Sign-in nudge sheet and when it may show |
 | `src/app/setup.tsx`, `src/components/setup-gate.tsx` | Setup after the first sign-in, and the gate that opens it |
-| `src/screens/account` | Account tab. Signed out: the sign-in poster card. Signed in: poster card with name and interests, rows for name and interests (plain forms, `src/screens/account/edit.tsx`), the Drop switch, venue dashboard, sign out; delete account below |
+| `src/screens/account` | Account tab. Signed out: the sign-in poster card, then Alter and Einstellungen, "Für dich" (account-only rows open the sign-in sheet) and the venue row. Signed in: poster card with name and interests, one group with name, interests (plain forms, `src/screens/account/edit.tsx`), age and Einstellungen (`/settings`: appearance, language and haptics kept on the device in `src/utils/prefs.ts`; the Drop switch and the phone's notification settings; crew visibility; Impressum, Datenschutz, Kontakt, version), "Für dich", sign out, then the venue row on its own; delete account below, a sheet (`/delete-account`) with the notice and a hold-to-confirm button like redeeming a deal |
 | `src/app/auth/link.tsx` | Landing page of the emailed link |
 | `convex/http.ts` `/auth/app`, `convex/lib/authReturn.ts` | OAuth return for the native app: 302 to the app (`mitda://auth/app`, or Expo Go's `exp://` in dev) |
 | `src/app/auth/app.tsx` | Where Android's return deep link lands; steps straight back |
@@ -60,7 +60,7 @@ A native sheet offering Apple/Google in one tap, after a vote (in-app vote page)
 
 ## Setup
 
-After every sign-in, `SetupGate` (root layout) checks `users.setupDoneAt`: missing → `/setup` (replacing the sign-in screen), else it closes the sign-in screen. Steps, each saved by `users.updateProfile`: **name** (only when Apple/Google gave none, i.e. email sign-in), **interests** (category keys, `users.interests`; "Mich holt alles raus", or picking every sticker by hand, saves `users.allInterests` instead of a list, so categories added later are included; the stickers are the keys of the i18n `category` map, see `src/screens/feed/filters.ts`), **Wochenend-Drop** (preview of the notification, then the OS permission; `users.dropOptIn`). Setup runs once; later changes use the account tab's own forms (name, interests) and its Drop switch. Sending the Drop push is not built yet: no push tokens are stored.
+After every sign-in, `SetupGate` (root layout) checks `users.setupDoneAt`: missing → `/setup` (replacing the sign-in screen), else it closes the sign-in screen. Steps, each saved by `users.updateProfile`: **name** (only when Apple/Google gave none, i.e. email sign-in), **interests** (category keys, `users.interests`; "Mich holt alles raus", or picking every sticker by hand, saves `users.allInterests` instead of a list, so categories added later are included; the stickers are the keys of the i18n `category` map, see `src/screens/feed/filters.ts`), **Wochenend-Drop** (preview of the notification, then the OS permission; `users.dropOptIn`). Setup runs once; later changes use the account tab's own forms (name, interests) and the Drop switch under Einstellungen. Sending the Drop push is not built yet: no push tokens are stored.
 
 ## Account deletion
 

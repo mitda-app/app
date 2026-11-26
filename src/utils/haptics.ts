@@ -1,12 +1,14 @@
 import * as Haptics from 'expo-haptics';
 
+import { hapticsOn } from './prefs';
+
 // Rules (docs/design/MOTION.md §5): one per user action, same frame as the visual, never the only feedback.
 // Android uses system haptic constants: crisp, no VIBRATE permission. impact/notification would be buzzy there.
 const os = process.env.EXPO_OS;
 
 const later = (ms: number, fn: () => unknown) => setTimeout(fn, ms);
 
-export const haptic = {
+const all = {
   /** Button press on brand screens (sign-in, setup). Native controls bring their own. */
   tap: () =>
     os === 'ios'
@@ -39,3 +41,10 @@ export const haptic = {
       ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
       : os === 'android' && Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Reject),
 };
+
+// Einstellungen → Haptik off silences ours; native controls bring their own and follow the system setting.
+let on = hapticsOn();
+export const setHapticsEnabled = (value: boolean) => (on = value);
+export const haptic = Object.fromEntries(
+  Object.entries(all).map(([k, fn]) => [k, (...a: never[]) => (on ? (fn as (...a: never[]) => unknown)(...a) : undefined)]),
+) as typeof all;

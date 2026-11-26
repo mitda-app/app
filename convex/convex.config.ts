@@ -18,6 +18,7 @@ const app = defineApp({
     AUTH_GOOGLE_CLIENT_ID: v.string(),
     AUTH_GOOGLE_CLIENT_SECRET: v.string(),
     IP_HASH_SALT: v.string(), // random secret; rate-limit keys never store raw IPs
+    TRANSIT_URL: v.optional(v.string()), // MOTIS route planner, e.g. http://motis:8080 (docs/tech/TRANSIT.md)
   },
 });
 

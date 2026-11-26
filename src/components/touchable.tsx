@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { colors, duration, ease } from '@/constants/theme';
+import { colors, duration, ease, unfitOpacity } from '@/constants/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const os = process.env.EXPO_OS;
@@ -18,6 +18,7 @@ export type TouchableProps = Omit<PressableProps, 'style'> & {
  * Feedback on press-in, commit on press-out. Use for custom content pressables only; native controls bring their own.
  */
 export function Touchable({ style, row, onPressIn, onPressOut, ...rest }: TouchableProps) {
+  const off = !!rest.disabled;
   const [pressed, setPressed] = useState(false);
   const feedback: ViewStyle =
     os === 'ios' && !row
@@ -41,7 +42,9 @@ export function Touchable({ style, row, onPressIn, onPressOut, ...rest }: Toucha
         style,
         feedback,
         row && pressed && os === 'ios' ? { backgroundColor: colors.fill } : null,
-        { transitionProperty: ['transform', 'opacity'], transitionDuration: duration.press, transitionTimingFunction: ease.cssOut },
+        // The one disabled look of every custom pressable.
+        off ? { opacity: unfitOpacity } : null,
+        { transitionProperty: ['transform', 'opacity', 'backgroundColor'], transitionDuration: duration.press, transitionTimingFunction: ease.cssOut },
       ]}
       {...rest}
     />

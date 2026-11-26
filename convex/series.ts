@@ -9,6 +9,7 @@ import { checkEvent } from './lib/manage';
 import { hit } from './lib/rateLimit';
 import { addDays, isDate, isTime, localDate, occurrences, startMs } from './lib/series';
 import schema from './schema';
+import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 
 const HORIZON_DAYS = 56;
@@ -167,6 +168,7 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
   const last = await ctx.db.query('events').withIndex('by_series_occurrence', (q) => q.eq('seriesId', s._id)).order('desc').first();
   const stockImage = last?.stockImage;
   const fresh: Id<'events'>[] = [];
+  const uncopied: Id<'events'>[] = [];
   let created = 0;
   for (const date of occurrences(s, today, addDays(today, HORIZON_DAYS))) {
     const row = eventFields(s, date, tz);
@@ -182,9 +184,11 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
       stockImage,
     });
     if (!stockImage) fresh.push(id);
+    else if (!stockImage.storageId) uncopied.push(id); // the earlier date's copy is not there yet
     created++;
   }
   await findStockPhoto(ctx, fresh.map((id) => ({ table: 'events' as const, id })));
+  await mirrorImages(ctx, uncopied.map((id) => ({ table: 'events' as const, id })));
   return created;
 }
 

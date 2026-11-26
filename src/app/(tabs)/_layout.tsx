@@ -4,7 +4,7 @@ import { t } from '@/i18n';
 
 export default function TabsLayout() {
   return (
-    <NativeTabs>
+    <NativeTabs minimizeBehavior="onScrollDown">
       <NativeTabs.Trigger name="(feed)">
         <NativeTabs.Trigger.Icon sf="sparkles" md="explore" />
         <NativeTabs.Trigger.Label>{t('feed.title')}</NativeTabs.Trigger.Label>
@@ -21,6 +21,11 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="(account)">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
         <NativeTabs.Trigger.Label>{t('account.title')}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+      {/* iOS 26: the system's own search button, apart from the four tabs. Android and web: a fifth tab. */}
+      <NativeTabs.Trigger name="(search)" role="search">
+        <NativeTabs.Trigger.Icon sf="magnifyingglass" md="search" />
+        <NativeTabs.Trigger.Label>{t('search.title')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
   );

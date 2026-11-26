@@ -1,25 +1,29 @@
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
-import { ScrollView, TextInput, useWindowDimensions, View } from 'react-native';
+import { ScrollView, TextInput, View } from 'react-native';
 
-import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import type { BadgeSpec } from '@/components/form';
+import { SectionHeader } from '@/components/card';
+import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { Media, type Kind } from '@/components/media';
+import { pageBottom, pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { ScreenTitle } from '@/components/screen-title';
-import { Skeleton } from '@/components/skeleton';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, MaxWideWidth, radius, space, touchTarget, type, WideBreakpoint, type icons } from '@/constants/theme';
+import { colors, control, MaxWideWidth, radius, space, type, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
+
+import { Actions, useWide as useWidePage } from '../page';
+
+// The row kit lives with the rest of the dashboard's page kit.
+export { ListSkeleton, Thumb, ThumbIcon } from '../page';
 
 // Wide layout columns: section nav, list, the rest is the detail.
 const NAV_WIDTH = 220;
 const LIST_WIDTH = 420;
-const THUMB = 56;
 
 export const SECTIONS = [
   { key: 'overview', path: '/manage/admin', icon: 'chart' },
@@ -34,8 +38,8 @@ export type SectionKey = (typeof SECTIONS)[number]['key'];
 
 /** List + detail side by side. shortcut: web only (a native header would need its own insets per column); add iPad when admins ask for it. */
 export function useWide() {
-  const { width } = useWindowDimensions();
-  return process.env.EXPO_OS === 'web' && width >= WideBreakpoint;
+  const wide = useWidePage();
+  return process.env.EXPO_OS === 'web' && wide;
 }
 
 /**
@@ -58,17 +62,19 @@ export function useSelection(initial: string | undefined, path: (id: string) => 
   };
 }
 
-const scroll = { padding: space.lg, gap: space.xl } as const;
+// A column of the wide layout: the page's padding, section gap and room at the end, without its width cap.
+const scroll = { padding: pageContent.padding, paddingBottom: pageBottom, gap: pageContent.gap } as const;
 
 /**
  * Frame of every admin screen. Phone: one scrolling column under the native bar. Wide web: section nav on the left,
  * the screen in the middle and, when `detail` is passed (null = nothing picked yet), the detail on the right.
- * `hero` screens show their title in the display font instead of the bar.
+ * `hero`: the overview shows its title in the display font instead of the bar; every other screen keeps the bar title.
+ * `accessory`: the screen's own control ("Neu"), next to the hero title or as the first row.
  */
 export function AdminScreen({
   title,
   section,
-  hero = true,
+  hero,
   accessory,
   detail,
   children,
@@ -84,7 +90,7 @@ export function AdminScreen({
   const router = useRouter();
   const body = (
     <>
-      {hero ? <ScreenTitle accessory={accessory}>{title}</ScreenTitle> : accessory}
+      {hero ? <ScreenTitle accessory={accessory}>{title}</ScreenTitle> : accessory ? <Actions>{accessory}</Actions> : null}
       {children}
     </>
   );
@@ -106,7 +112,7 @@ export function AdminScreen({
                     accessibilityState={{ selected }}
                     onPress={() => router.navigate(s.path as Href)}
                     style={{
-                      minHeight: touchTarget,
+                      minHeight: control.md,
                       flexDirection: 'row',
                       alignItems: 'center',
                       gap: space.md,
@@ -141,7 +147,7 @@ export function AdminScreen({
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          contentContainerStyle={[scroll, { maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }]}>
+          contentContainerStyle={pageContent}>
           {body}
         </ScrollView>
       )}
@@ -149,27 +155,17 @@ export function AdminScreen({
   );
 }
 
-/** Detail heading inside a pane or a pushed screen (the bar already carries the screen name). */
+/** The name of what a pane or a pushed detail screen shows (the bar carries the screen's name, "Venue"). */
 export function DetailTitle({ children }: { children: string }) {
-  return (
-    <ThemedText variant="displaySmall" accessibilityRole="header">
-      {children}
-    </ThemedText>
-  );
+  return <SectionHeader title={children} level="editorial" />;
 }
 
 /** Error line + the one submit button of a form that lives in a pane (FormScreen brings its own page, panes can't nest one). */
 export function Submit({ label, onPress, busy, error }: { label: string; onPress: () => void; busy?: boolean; error?: string }) {
   return (
     <View style={{ gap: space.sm }}>
-      {error ? (
-        <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-          {error}
-        </ThemedText>
-      ) : null}
-      <View aria-busy={busy}>
-        <Button label={busy ? t('manage.shell.saving') : label} onPress={() => (busy ? undefined : onPress())} />
-      </View>
+      <StatusLine text={error} error />
+      <Button label={busy ? t('manage.shell.saving') : label} onPress={onPress} busy={busy} />
     </View>
   );
 }
@@ -188,7 +184,7 @@ export function SearchField({ label, onSearch }: { label: string; onSearch: (tex
   return (
     <View
       style={{
-        minHeight: touchTarget,
+        minHeight: control.md,
         flexDirection: 'row',
         alignItems: 'center',
         gap: space.sm,
@@ -210,26 +206,8 @@ export function SearchField({ label, onSearch }: { label: string; onSearch: (tex
         autoCorrect={false}
         autoFocus={wide}
         clearButtonMode="while-editing"
-        style={[type.body, { flex: 1, minHeight: touchTarget, color: colors.label }]}
+        style={[type.body, { flex: 1, minHeight: control.md, color: colors.label }]}
       />
-    </View>
-  );
-}
-
-/** Square picture of a list row: the entry's photo or its brand art. */
-export function Thumb({ image, kind, seed, categories = [] }: { image: string | null; kind: Kind; seed: string; categories?: readonly string[] }) {
-  return (
-    <View style={{ width: THUMB, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
-      <Media image={image} kind={kind} seed={seed} categories={categories} aspect={1} />
-    </View>
-  );
-}
-
-/** Same footprint as `Thumb` for rows without a picture (deals, series, people). */
-export function ThumbIcon({ icon }: { icon: keyof typeof icons }) {
-  return (
-    <View style={{ width: THUMB, height: THUMB, alignItems: 'center', justifyContent: 'center', borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}>
-      <Icon name={icon} size="button" color={colors.secondaryLabel} />
     </View>
   );
 }
@@ -252,57 +230,17 @@ export function ItemRow({
   selected?: boolean;
   trailing?: ReactNode;
 }) {
-  const shown = badges.filter((b): b is BadgeSpec => !!b);
-  const main = (
-    <>
-      {thumb}
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <ThemedText variant="headline">{title}</ThemedText>
-        {subtitle ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {subtitle}
-          </ThemedText>
-        ) : null}
-        {shown.length > 0 ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xxs }}>
-            {shown.map((b) => (
-              <Badge key={b.label} label={b.label} muted={b.tone === 'muted'} />
-            ))}
-          </View>
-        ) : null}
-      </View>
-    </>
-  );
-  const mainStyle = { flex: 1, minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingLeft: space.lg, paddingVertical: space.md } as const;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingRight: space.lg, backgroundColor: selected ? colors.fill : 'transparent' }}>
-      {onPress ? (
-        <Touchable row accessibilityRole="button" accessibilityState={{ selected: !!selected }} onPress={onPress} style={mainStyle}>
-          {main}
-        </Touchable>
-      ) : (
-        <View style={mainStyle}>{main}</View>
-      )}
-      {trailing}
-    </View>
-  );
-}
-
-/** Loading state shaped like a search field over a list of `ItemRow`s. */
-export function ListSkeleton({ rows = 6, search, thumb = true }: { rows?: number; search?: boolean; thumb?: boolean }) {
-  return (
-    <View style={{ gap: space.lg }}>
-      {search ? <Skeleton height={touchTarget} /> : null}
-      {Array.from({ length: rows }, (_, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-          {thumb ? <Skeleton width={THUMB} height={THUMB} /> : null}
-          <View style={{ flex: 1, gap: space.sm }}>
-            <Skeleton width="60%" height={18} />
-            <Skeleton width="40%" height={14} />
-          </View>
-        </View>
-      ))}
-    </View>
+    <ListRow
+      leading={thumb}
+      title={title}
+      subtitle={subtitle}
+      badges={badges.filter((b): b is BadgeSpec => !!b)}
+      onPress={onPress}
+      // Only a pressable row announces whether it is the open one.
+      selected={onPress ? !!selected : undefined}
+      trailing={trailing}
+    />
   );
 }
 

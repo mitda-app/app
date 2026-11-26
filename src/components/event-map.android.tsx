@@ -18,7 +18,7 @@ if (!MapLibre) console.warn('MapLibre native code missing: rebuild the Android d
  * Android: MapLibre + OpenFreeMap instead of Google Maps, so pins carry their place name (like Apple Maps)
  * and the map has no fixed Google controls. Pins and labels are map layers, drawn and hit-tested natively.
  */
-export function EventMap({ pins: all, play, onPinPress, style }: EventMapProps) {
+export function EventMap({ pins: all, play, onPinPress, topInset = 0, style }: EventMapProps) {
   const pins = useStaggeredPins(all, play);
   const brand = useBrand();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -39,7 +39,7 @@ export function EventMap({ pins: all, play, onPinPress, style }: EventMapProps) 
   if (!MapLibre) return <View style={style} />;
   const { Camera, GeoJSONSource, Layer, Map } = MapLibre;
   return (
-    <Map style={style} mapStyle={MAP_STYLE[scheme]} logo={false} compass={false} attributionPosition={{ top: space.sm, right: space.sm }} tintColor={brand.accent}>
+    <Map style={style} mapStyle={MAP_STYLE[scheme]} logo={false} compass={false} attributionPosition={{ top: topInset + space.sm, right: space.sm }} tintColor={brand.accent}>
       <Camera initialViewState={{ center: [CITY_CENTER.lng, CITY_CENTER.lat], zoom: 12.5 }} />
       <GeoJSONSource
         data={data}

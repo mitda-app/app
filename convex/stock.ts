@@ -3,6 +3,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
+import { mirrorImages } from './mirror';
 import { fromCommons, pickStock, searchUrl, termFor } from './lib/stock';
 
 // Free Wikimedia Commons photos for entries without a picture (docs/tech/DATA_MODEL.md#images). Searched once, when the
@@ -72,12 +73,17 @@ export const todo = internalQuery({
 export const save = internalMutation({
   args: { items: v.array(v.object({ table, id: v.string(), stock: stockValidator })) },
   handler: async (ctx, { items }) => {
+    const saved = [];
     for (const { table: t, id, stock } of items) {
       const docId = ctx.db.normalizeId(t, id);
       const doc = docId && (await ctx.db.get(docId));
       // Re-check: the venue may have added a picture while the search ran.
-      if (docId && doc && bare(doc)) await ctx.db.patch(docId, { stockImage: stock });
+      if (docId && doc && bare(doc)) {
+        await ctx.db.patch(docId, { stockImage: stock });
+        saved.push({ table: t, id: docId });
+      }
     }
+    await mirrorImages(ctx, saved); // clients get our copy, never Wikimedia's link
   },
 });
 

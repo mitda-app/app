@@ -7,13 +7,14 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { radius, space, useBrand } from '@/constants/theme';
+import { space, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
-import { setOffer, validNow } from '@/screens/redeem/offer';
+import { setOffer, startsInMin, validNow } from '@/screens/redeem/offer';
 import { formatWeekdays } from '@/utils/format';
 import { formatEuro } from '@/utils/money';
 
@@ -32,8 +33,12 @@ export function DealBox({ deal }: { deal: Deal }) {
   const router = useRouter();
   const { age } = useAge();
   const { isAuthenticated } = useConvexAuth();
-  // Fixed per mount: the server checks again at redemption.
-  const [now] = useState(Date.now);
+  // Ticks each minute (the countdown); the server checks again at redemption.
+  const [now, setNow] = useState(Date.now);
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
   const shown = dealFor(deal, age);
   const locked = age === undefined && deal.ageMin != null;
   const open = !!shown && !locked;
@@ -48,6 +53,7 @@ export function DealBox({ deal }: { deal: Deal }) {
   const tiers: { minGroupSize: number; perk: string; price?: number | null; regularPrice?: number | null }[] = shown.deal.tiers;
   const days = formatWeekdays(deal.validWeekdays);
   const redeemable = validNow(deal, now);
+  const wait = redeemable ? null : startsInMin(deal, now);
   const redeem = () => {
     // Signed out: the existing sign-in path (the nudge sheet; web has no sheets, so the sign-in page).
     if (!isAuthenticated) return router.push((process.env.EXPO_OS === 'web' ? '/welcome' : '/nudge?from=deal') as Href);
@@ -60,14 +66,7 @@ export function DealBox({ deal }: { deal: Deal }) {
       : t('deal.valid', { days });
 
   return (
-    <View
-      style={{
-        backgroundColor: brand.accentContainer,
-        borderRadius: radius.xl,
-        borderCurve: 'continuous',
-        padding: space.lg,
-        gap: space.md,
-      }}>
+    <Card style={{ backgroundColor: brand.accentContainer }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
         <Icon name="deal" size="inline" color={brand.onAccentContainer} />
         <ThemedText variant="label" tone="onAccentContainer">
@@ -141,8 +140,9 @@ export function DealBox({ deal }: { deal: Deal }) {
           </View>
           {/* Tonal, like "Deal ansehen": the page keeps its one filled button. */}
           {redeemable ? <Button variant="tonal" icon="deal" label={t('redeem.action')} onPress={redeem} /> : null}
+          {wait ? <Button variant="tonal" icon="deal" disabled label={t('redeem.startsIn', { h: Math.floor(wait / 60), m: wait % 60 })} onPress={() => {}} /> : null}
         </>
       )}
-    </View>
+    </Card>
   );
 }

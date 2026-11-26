@@ -8,11 +8,13 @@ import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/s
 import { eventRow, placeRow } from './feed';
 import { requireUser } from './lib/access';
 import { activeDeal, dealValidAt } from './lib/deals';
+import { imageFor } from './lib/images';
 import { newShareToken } from './lib/plan';
 import { checkListTitle, DEFAULT_LIST, firstName, hasItem, LISTS_MAX, toggleItem } from './lib/social';
 
 const kind = v.union(v.literal('event'), v.literal('place'));
 const HOUR = 3_600_000;
+const PREVIEW = 6; // newest saves per list on the Pläne tab's rail
 
 /** Oldest first: the first one is "Gemerkt", the default for the bookmark button. */
 function listsOf(ctx: QueryCtx, ownerId: Id<'users'>) {
@@ -36,13 +38,45 @@ async function checkItem(ctx: QueryCtx, item: { kind: 'event' | 'place'; id: str
   return { kind: item.kind, id: doc._id as string };
 }
 
-/** My lists, for the Pläne tab. */
+/** One saved thing as a small poster: published only. Events that are over are the client's to drop (no clock here). */
+async function previewItem(ctx: QueryCtx, item: { kind: 'event' | 'place'; id: string }) {
+  if (item.kind === 'place') {
+    const id = ctx.db.normalizeId('places', item.id);
+    const place = id && (await ctx.db.get(id));
+    if (!place || place.status !== 'published') return null;
+    return { kind: 'place' as const, _id: place._id as string, title: place.name, startsAt: null, placeName: null, categories: place.categories, ...(await imageFor(ctx, place)) };
+  }
+  const id = ctx.db.normalizeId('events', item.id);
+  const event = id && (await ctx.db.get(id));
+  if (!event || event.status !== 'published') return null;
+  const found = event.placeId ? await ctx.db.get(event.placeId) : null;
+  const place = found?.status === 'published' ? found : null;
+  return {
+    kind: 'event' as const,
+    _id: event._id as string,
+    title: event.title,
+    startsAt: event.startsAt as number | null,
+    placeName: place?.name ?? null,
+    categories: event.categories,
+    ...(await imageFor(ctx, event, place)),
+  };
+}
+
+/** My lists (the /saved page), each with its newest saves as `preview` for the "Gemerkt" rail of the Pläne tab. Empty for guests. */
 export const mine = query({
   args: {},
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
     if (!userId) return [];
-    return (await listsOf(ctx, userId)).map((l) => ({ _id: l._id, title: l.title, token: l.shareToken, count: l.items.length }));
+    return Promise.all(
+      (await listsOf(ctx, userId)).map(async (l) => ({
+        _id: l._id,
+        title: l.title,
+        token: l.shareToken,
+        count: l.items.length,
+        preview: (await Promise.all(l.items.slice(0, PREVIEW).map((item) => previewItem(ctx, item)))).filter((x) => x !== null),
+      })),
+    );
   },
 });
 

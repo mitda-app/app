@@ -2,18 +2,17 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
-
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Chip } from '@/components/chip';
 import { ListRow, Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
 import { Message } from '@/components/screen-state';
-import { space } from '@/constants/theme';
+import { StaggerIn } from '@/components/stagger-in';
 import { t } from '@/i18n';
 import { formatDate, formatTime } from '@/utils/format';
 
+import { Actions } from '../page';
 import { AdminScreen, ListSkeleton } from './panes';
 
 type LogRow = FunctionReturnType<typeof api.admin.auditLog>[number];
@@ -34,20 +33,21 @@ function targetPath({ action, target, organizerId }: LogRow) {
 
 /** Audit rows as list rows (an array, so a `Section` draws its hairlines); a row whose target can be opened is pressable. */
 export function logRows(rows: LogRow[], open: (path: string) => void) {
-  return rows.map((row) => {
+  return rows.map((row, i) => {
     const path = targetPath(row);
     return (
-      <ListRow
-        key={row._id}
-        title={actionName(row.action)}
-        subtitle={[
-          [[row.actorName ?? t('manage.admin.unknown'), row.asAdmin && t('manage.admin.asAdmin')].filter(Boolean).join(' '), `${formatDate(row._creationTime)}, ${formatTime(row._creationTime)}`].join(' · '),
-          row.detail,
-        ]
-          .filter(Boolean)
-          .join('\n')}
-        onPress={path ? () => open(path) : undefined}
-      />
+      <StaggerIn key={row._id} index={i}>
+        <ListRow
+          title={actionName(row.action)}
+          subtitle={[
+            [[row.actorName ?? t('manage.admin.unknown'), row.asAdmin && t('manage.admin.asAdmin')].filter(Boolean).join(' '), `${formatDate(row._creationTime)}, ${formatTime(row._creationTime)}`].join(' · '),
+            row.detail,
+          ]
+            .filter(Boolean)
+            .join('\n')}
+          onPress={path ? () => open(path) : undefined}
+        />
+      </StaggerIn>
     );
   });
 }
@@ -67,7 +67,7 @@ export function AdminLog({ target, organizer }: { target?: string; organizer?: s
 
   return (
     <AdminScreen title={t('manage.admin.nav.log')} section="log">
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+      <Actions>
         <MenuPill
           label={organizers?.find((o) => o._id === organizerId)?.name ?? t('manage.admin.filter.venue')}
           active={!!organizerId}
@@ -83,7 +83,7 @@ export function AdminLog({ target, organizer }: { target?: string; organizer?: s
           onSelect={(value) => setActor(value === actor?.id ? undefined : { id: value as Id<'users'>, name: actors.get(value) ?? '' })}
         />
         {item ? <Chip label={t('manage.admin.filter.item')} selected onPress={() => setItem(undefined)} /> : null}
-      </View>
+      </Actions>
       {!rows ? (
         <ListSkeleton thumb={false} />
       ) : rows.length === 0 ? (

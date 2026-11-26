@@ -2,7 +2,17 @@ import type { Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import type { Stock } from './stock';
 
-type WithImage = { imageUrl?: string; imageId?: Id<'_storage'>; imageHidden?: boolean; stockImage?: Stock };
+type WithImage = {
+  imageUrl?: string;
+  imageId?: Id<'_storage'>;
+  imageCopyId?: Id<'_storage'>;
+  imageHidden?: boolean;
+  stockImage?: Stock & { storageId?: Id<'_storage'> };
+};
+
+// Also in src/utils/pick-image.ts. No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
+export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 /** Pasted links must be https and short; anything else is dropped (returns undefined). */
 export function cleanImageUrl(raw: string | undefined) {
@@ -12,10 +22,36 @@ export function cleanImageUrl(raw: string | undefined) {
   return url;
 }
 
-/** One entry's own picture: the upload wins over the pasted link. */
+/**
+ * May the server fetch this link to copy it (convex/mirror.ts)? https on the default port, a public-looking host name:
+ * no IP literals, no localhost / single-label / .local / .internal names.
+ * shortcut: checks the name only, not what it resolves to (DNS rebinding, a public name pointing at a private IP);
+ * resolve and pin the address in a Node action if the backend ever runs next to sensitive internal services.
+ */
+export function fetchableUrl(raw: string) {
+  let u: URL;
+  try {
+    u = new URL(raw);
+  } catch {
+    return false;
+  }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return false;
+  const host = u.hostname.toLowerCase().replace(/\.$/, ''); // WHATWG URL already turned 0x7f.1 / 2130706433 into 127.0.0.1
+  if (host.startsWith('[') || /^[\d.]+$/.test(host) || !host.includes('.')) return false;
+  return !/(^|\.)(localhost|local|internal|lan|home|arpa)$/.test(host);
+}
+
+/** The copied file's type, if it is one we keep ("image/jpeg; charset=…" counts as image/jpeg). */
+export function imageType(contentType: string | null) {
+  const type = contentType?.split(';')[0].trim().toLowerCase() ?? '';
+  return IMAGE_TYPES.includes(type) ? type : null;
+}
+
+const storageUrl = async (ctx: QueryCtx, id: Id<'_storage'> | undefined) => (id ? await ctx.storage.getUrl(id) : null);
+
+/** One entry's own picture: the upload wins over the copy of the pasted link. Never the link itself (privacy, see DATA_MODEL.md#images). */
 async function own(ctx: QueryCtx, doc: WithImage) {
-  if (doc.imageId) return (await ctx.storage.getUrl(doc.imageId)) ?? doc.imageUrl ?? null;
-  return doc.imageUrl ?? null;
+  return (await storageUrl(ctx, doc.imageId)) ?? (await storageUrl(ctx, doc.imageCopyId));
 }
 
 /**
@@ -26,10 +62,11 @@ async function own(ctx: QueryCtx, doc: WithImage) {
 export async function imageFor(ctx: QueryCtx, doc: WithImage, parent?: WithImage | null) {
   if (doc.imageHidden) return { image: null, noImage: true, credit: null };
   const p = parent && !parent.imageHidden ? parent : null;
-  const image = (await own(ctx, doc)) ?? (p ? await own(ctx, p) : null);
-  if (image) return { image, noImage: false, credit: null };
+  const mine = (await own(ctx, doc)) ?? (p ? await own(ctx, p) : null);
+  if (mine) return { image: mine, noImage: false, credit: null };
   const stock = doc.stockImage ?? p?.stockImage;
   if (!stock) return { image: null, noImage: false, credit: null };
-  const { url, ...credit } = stock;
-  return { image: url, noImage: false, credit };
+  const { url: _url, storageId, ...credit } = stock;
+  const image = await storageUrl(ctx, storageId); // not copied yet (or the copy failed): brand fallback, no credit
+  return image ? { image, noImage: false, credit } : { image: null, noImage: false, credit: null };
 }

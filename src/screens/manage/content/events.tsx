@@ -5,24 +5,26 @@ import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { ListRow, reviewBadge, Section } from '@/components/form';
-import { Icon } from '@/components/icon';
-import { Media } from '@/components/media';
+import { ListRow, reviewBadge, Section, type BadgeSpec } from '@/components/form';
+import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
+import { StaggerIn } from '@/components/stagger-in';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
+import { confirm } from '@/utils/confirm';
 import { formatLong, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { startOfDay, toYmd } from '@/utils/manage-dates';
 
-import { Page } from '../page';
+import { ListSkeleton, Page, Thumb } from '../page';
 import { addDays, cityDate, weekStartOf } from './program';
-import { confirm, PickOne, useRun } from './shared';
+import { PickOne } from './shared';
 
 type Row = FunctionReturnType<typeof api.manage.events>[number];
 type Filter = 'live' | 'review' | 'draft' | 'past';
@@ -35,39 +37,23 @@ const matches = (e: Row, filter: Filter) =>
 const weekdayFmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'short' });
 const dateFmt = new Intl.DateTimeFormat(i18n.locale, { day: 'numeric', month: 'short' });
 const longDayFmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' });
-const THUMB = touchTarget * 1.5;
-const rowStyle = { flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md } as const;
+// How far a sideways swipe on the week has to travel to count.
+const SWIPE = touchTarget * 1.5;
 
-/** One event: picture (or its brand art), title, when and where, state badges. `trailing` sits before the chevron. */
-function EventRow({ e, withDate, onPress, trailing }: { e: Row; withDate?: boolean; onPress: () => void; trailing?: ReactNode }) {
-  const badge = reviewBadge(e.review, e.status);
+/** One event: picture (or its brand art), when and where above the title, state badges. `trailing` sits before the chevron. */
+function EventRow({ e, index, withDate, onPress, trailing }: { e: Row; index: number; withDate?: boolean; onPress: () => void; trailing?: ReactNode }) {
+  const badges = [reviewBadge(e.review, e.status), e.seriesId ? { label: t('manage.content.repeatMark'), tone: 'muted' as const } : undefined].filter((b): b is BadgeSpec => !!b);
   return (
-    <Touchable row accessibilityRole="button" onPress={onPress} style={[rowStyle, { minHeight: touchTarget }]}>
-      <View style={{ width: THUMB, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
-        <Media image={e.image} kind="event" seed={e._id} categories={e.categories} aspect={1} />
-      </View>
-      <View style={{ flex: 1, gap: space.xxs }}>
-        <ThemedText variant="headline">{e.title}</ThemedText>
-        <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-          {[withDate ? formatLong(e.startsAt) : formatTime(e.startsAt), e.placeName].filter(Boolean).join(' · ')}
-        </ThemedText>
-        {badge || e.seriesId ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, marginTop: space.xxs }}>
-            {badge ? <Badge label={badge.label} muted={badge.tone === 'muted'} /> : null}
-            {e.seriesId ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-                <Icon name="repeat" size="inline" color={colors.secondaryLabel} />
-                <ThemedText variant="caption" tone="secondaryLabel">
-                  {t('manage.content.repeatMark')}
-                </ThemedText>
-              </View>
-            ) : null}
-          </View>
-        ) : null}
-      </View>
-      {trailing}
-      <Icon name="chevron" size="inline" color={colors.tertiaryLabel} />
-    </Touchable>
+    <StaggerIn index={index}>
+      <ListRow
+        leading={<Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} />}
+        meta={[withDate ? formatLong(e.startsAt) : formatTime(e.startsAt), e.placeName].filter(Boolean).join(' · ')}
+        title={e.title}
+        badges={badges}
+        onPress={onPress}
+        trailing={trailing}
+      />
+    </StaggerIn>
   );
 }
 
@@ -76,17 +62,7 @@ function ProgramSkeleton({ rowsOnly }: { rowsOnly?: boolean }) {
   return (
     <View style={{ gap: space.xl }}>
       {rowsOnly ? null : <Skeleton height={touchTarget * 4} />}
-      <View style={{ gap: space.md }}>
-        {[0, 1, 2].map((i) => (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-            <Skeleton width={THUMB} height={THUMB} />
-            <View style={{ flex: 1, gap: space.sm }}>
-              <Skeleton width="70%" height={20} />
-              <Skeleton width="45%" height={16} />
-            </View>
-          </View>
-        ))}
-      </View>
+      <ListSkeleton rows={3} />
     </View>
   );
 }
@@ -129,6 +105,10 @@ export function ManageEvents({ org }: { org: string }) {
     setWeek(addDays(week, 7 * weeks));
     setDay(addDays(day, 7 * weeks));
   };
+  const toToday = () => {
+    setWeek(weekStartOf(now));
+    setDay(today);
+  };
   const newOn = (ms: number) => go(`event/new?date=${toYmd(ms)}`);
   const flat = filter === 'past' ? past : upcoming.filter((e) => filter && matches(e, filter));
 
@@ -136,9 +116,15 @@ export function ManageEvents({ org }: { org: string }) {
   const skipAction = (e: Row) => {
     if (!e.seriesId || e.startsAt <= now || e.review) return undefined;
     const date = { organizerId: org, seriesId: e.seriesId, date: e.occurrence ?? cityDate(e.startsAt) };
-    if (e.status === 'cancelled') return <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date))} />;
+    if (e.status === 'cancelled') return <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date), t('manage.content.unskipped'))} />;
     if (e.status !== 'published') return undefined;
-    return <Button variant="tonal" label={t('manage.content.skip')} onPress={() => confirm(t('manage.content.skipConfirm'), t('manage.content.skip'), () => run(() => skip(date)))} />;
+    return (
+      <Button
+        variant="tonal"
+        label={t('manage.content.skip')}
+        onPress={() => confirm({ title: t('manage.content.skipConfirm'), action: t('manage.content.skip'), onConfirm: () => run(() => skip(date), t('manage.content.skipped')) })}
+      />
+    );
   };
 
   return (
@@ -147,26 +133,14 @@ export function ManageEvents({ org }: { org: string }) {
         <PickOne options={FILTERS} value={filter} onChange={setFilter} />
         {filter ? null : (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.sm }}>
-            <Touchable
-              accessibilityRole="button"
-              accessibilityLabel={t('manage.content.prevWeek')}
-              onPress={() => move(-1)}
-              style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
-              {/* The theme has one chevron: mirrored for "back". On a wrapper, because Touchable owns its own transform. */}
-              <View style={{ transform: [{ scaleX: -1 }] }}>
-                <Icon name="chevron" color={colors.label} />
-              </View>
-            </Touchable>
+            {/* The theme has one chevron: mirrored for "back". On a wrapper, because Touchable owns its own transform. */}
+            <View style={{ transform: [{ scaleX: -1 }] }}>
+              <IconButton variant="plain" icon="chevron" iconSize="body" label={t('manage.content.prevWeek')} onPress={() => move(-1)} />
+            </View>
             <ThemedText variant="headline" accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
               {`${dateFmt.format(week)} – ${dateFmt.format(days[6])}`}
             </ThemedText>
-            <Touchable
-              accessibilityRole="button"
-              accessibilityLabel={t('manage.content.nextWeek')}
-              onPress={() => move(1)}
-              style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="chevron" color={colors.label} />
-            </Touchable>
+            <IconButton variant="plain" icon="chevron" iconSize="body" label={t('manage.content.nextWeek')} onPress={() => move(1)} />
           </View>
         )}
         {filter ? null : (
@@ -177,7 +151,7 @@ export function ManageEvents({ org }: { org: string }) {
             }}
             onTouchEnd={(e) => {
               const dx = e.nativeEvent.pageX - touchX.current;
-              if (Math.abs(dx) > THUMB) move(dx < 0 ? 1 : -1);
+              if (Math.abs(dx) > SWIPE) move(dx < 0 ? 1 : -1);
             }}
             style={{ flexDirection: 'row', padding: space.sm, gap: space.xxs }}>
             {days.map((ms) => {
@@ -221,24 +195,13 @@ export function ManageEvents({ org }: { org: string }) {
         )}
         {!filter && week !== weekStartOf(now) ? (
           <View style={{ padding: space.md }}>
-            <Button
-              variant="tonal"
-              icon="calendar"
-              label={t('manage.content.thisWeek')}
-              onPress={() => {
-                setWeek(weekStartOf(now));
-                setDay(today);
-              }}
-            />
+            <Button variant="tonal" icon="calendar" label={t('manage.content.thisWeek')} onPress={toToday} />
           </View>
         ) : null}
       </Section>
 
-      {error ? (
-        <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-          {error}
-        </ThemedText>
-      ) : null}
+      {/* Skipping a date is the list's only action: its error sits right above the rows. */}
+      <StatusLine text={error} error />
 
       {filter ? (
         !flat ? (
@@ -247,10 +210,11 @@ export function ManageEvents({ org }: { org: string }) {
           <Message icon="calendar" title={t(`manage.content.filterEmpty.${filter}`)} action={{ label: t('manage.content.showAll'), onPress: () => setFilter(undefined) }} />
         ) : (
           <Section title={t(`manage.content.filter.${filter}`)}>
-            {flat.map((e) => (
+            {flat.map((e, i) => (
               <EventRow
                 key={e._id}
                 e={e}
+                index={i}
                 withDate
                 onPress={go(`event/${e._id}`)}
                 trailing={filter === 'past' ? <Button variant="tonal" icon="copy" label={t('manage.content.duplicate')} onPress={go(`event/new?from=${e._id}`)} /> : skipAction(e)}
@@ -262,8 +226,8 @@ export function ManageEvents({ org }: { org: string }) {
         <ProgramSkeleton rowsOnly />
       ) : dayEvents.length > 0 ? (
         <Section title={longDayFmt.format(day)}>
-          {dayEvents.map((e) => (
-            <EventRow key={e._id} e={e} onPress={go(`event/${e._id}`)} trailing={skipAction(e)} />
+          {dayEvents.map((e, i) => (
+            <EventRow key={e._id} e={e} index={i} onPress={go(`event/${e._id}`)} trailing={skipAction(e)} />
           ))}
           {day >= today ? <ListRow icon="add" title={t('manage.content.addOnDay')} onPress={newOn(day)} /> : null}
         </Section>
@@ -275,7 +239,7 @@ export function ManageEvents({ org }: { org: string }) {
           <ListRow icon="add" title={t('manage.content.dayFreeAdd')} subtitle={t('manage.content.dayFreeSub')} onPress={newOn(day)} />
         </Section>
       ) : (
-        <Message icon="history" title={longDayFmt.format(day)} body={t('manage.content.dayPast')} />
+        <Message icon="history" title={longDayFmt.format(day)} body={t('manage.content.dayPast')} action={{ label: t('manage.content.thisWeek'), onPress: toToday }} />
       )}
 
       <Section>

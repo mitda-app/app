@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 
 import { query } from './_generated/server';
 import { activeDeal, publicDeal } from './lib/deals';
+import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
 
 const UPCOMING_DAYS = 14;
@@ -38,6 +39,7 @@ export const get = query({
       priceLevel: place.priceLevel,
       tags: place.tags,
       verifiedAt: place.verifiedAt,
+      proof: proofOf(place, place.tier ?? 'normal', now),
       ...(await imageFor(ctx, place)),
       deal: deal ? publicDeal(deal) : null,
       events: upcoming

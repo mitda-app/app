@@ -10,14 +10,18 @@ import * as SecureStore from 'expo-secure-store';
 import { api } from '@convex/_generated/api';
 import { ClaimGuestVotes } from '@/components/claim-guest-votes';
 import { SetupGate } from '@/components/setup-gate';
-import { stackScreenOptions } from '@/constants/theme';
+import { ToastProvider } from '@/components/toast';
+import { sheetScreenOptions, useStackScreenOptions } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { ResumeInvite } from '@/screens/invite';
+import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
 
 // Deep links (shared /e/:id, /p/:id, /v/:token) get the feed underneath, so there is always a way back.
 export const unstable_settings = { anchor: '(tabs)' };
+
+applyAppearance(savedAppearance());
 
 const url = process.env.EXPO_PUBLIC_CONVEX_URL;
 if (!url) throw new Error('EXPO_PUBLIC_CONVEX_URL is not set (see .env.example)');
@@ -35,6 +39,7 @@ const fonts = process.env.EXPO_OS === 'web' ? { Unbounded_800ExtraBold, DMSans_4
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded] = useFonts(fonts);
+  const stackScreenOptions = useStackScreenOptions();
   // Native: hold the first frame (splash stays up) until the display font is ready. Web never blocks on fonts.
   if (!fontsLoaded && process.env.EXPO_OS !== 'web') return null;
 
@@ -49,12 +54,13 @@ export default function RootLayout() {
       {/* Push token + tapped notifications; web has no push. */}
       {process.env.EXPO_OS === 'web' ? null : <Push />}
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+        <ToastProvider>
         <Stack screenOptions={stackScreenOptions}>
           {/* Bottom tab bar; each tab's own stack owns its header. */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="share/[token]"
-            options={{ title: t('share.title'), headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+            options={{ title: t('share.title'), ...sheetScreenOptions }}
           />
           <Stack.Screen name="auth/link" options={{ title: t('account.title') }} />
           <Stack.Screen name="auth/app" options={{ headerShown: false, animation: 'none' }} />
@@ -63,25 +69,46 @@ export default function RootLayout() {
           <Stack.Screen name="setup" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen
             name="nudge"
-            options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+            options={{ title: t('account.title'), ...sheetScreenOptions }}
           />
           <Stack.Screen
             name="age"
-            options={{ title: t('age.title'), headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+            options={{ title: t('age.title'), ...sheetScreenOptions }}
           />
+          {/* Entdecken's filters, opened by the button next to its title. */}
+          <Stack.Screen name="filter" options={{ title: t('filter.open'), ...sheetScreenOptions }} />
           {/* Redeem a deal: group size in a sheet, then the live screen staff look at (docs/tech/MANAGE.md "Redemption"). */}
           <Stack.Screen
             name="redeem/index"
-            options={{ title: t('redeem.action'), headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+            options={{ title: t('redeem.action'), ...sheetScreenOptions }}
           />
           <Stack.Screen name="redeem/[id]" options={{ title: t('redeem.live.heading'), headerShown: false, presentation: 'fullScreenModal' }} />
           {/* Wochenend-Drop; the push's deep link lands here with the feed underneath. */}
           <Stack.Screen name="drop" options={{ title: t('drop.label') }} />
           <Stack.Screen name="surprise" options={{ title: t('surprise.title') }} />
+          {/* Social (docs/tech/SOCIAL.md): compose steps are native sheets; the crew screen and a shared list are normal pages. */}
+          <Stack.Screen
+            name="round/new"
+            options={{ title: t('social.rounds.open'), ...sheetScreenOptions }}
+          />
+          <Stack.Screen
+            name="save"
+            options={{ title: t('social.lists.sheetTitle'), ...sheetScreenOptions }}
+          />
+          <Stack.Screen name="crew" options={{ title: t('social.crew.title') }} />
+          <Stack.Screen name="following" options={{ title: t('social.crew.following') }} />
+          <Stack.Screen name="saved" options={{ title: t('social.lists.mine') }} />
+          <Stack.Screen name="settings" options={{ title: t('account.settings') }} />
+          {/* Public, signed in or not; on the web these are the mitda.de legal pages. */}
+          <Stack.Screen name="legal/imprint" options={{ title: t('settings.imprint') }} />
+          <Stack.Screen name="legal/privacy" options={{ title: t('settings.privacy') }} />
+          <Stack.Screen name="legal/terms" options={{ title: t('settings.terms') }} />
+          <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label') }} />
           <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle') }} />
           {/* The nested stack in manage/_layout owns the header. */}
           <Stack.Screen name="manage" options={{ headerShown: false }} />
         </Stack>
+        </ToastProvider>
       </ThemeProvider>
     </ConvexAuthProvider>
   );

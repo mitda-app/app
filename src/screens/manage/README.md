@@ -16,39 +16,51 @@ Spec: `docs/tech/MANAGE.md`. Read this instead of the shell's code.
 | `/manage/[org]/deal/new` (`?preset=tonight`), `deal/[id]` | deals (`content/`) |
 | `/manage/[org]/team` | members and invites |
 
-`manage/_layout.tsx` gates on sign-in, owns the nested Stack (no `Stack.Screen` registration needed) and exports the `ErrorBoundary`: a query that throws (forbidden, bad id) shows an error page with retry, so screens only handle `undefined` (loading) and `null` (not found).
+`manage/_layout.tsx` gates on sign-in, owns the nested Stack (no `Stack.Screen` registration needed) and exports the `ErrorBoundary`: a query that throws (forbidden, bad id) shows an error page with retry, so screens only handle `undefined` (loading) and `null` (not found): `<PageState title loading back onBack />`.
+
+The shared UI rules are in `docs/design/COMPONENTS.md`; this file only lists what is the dashboard's own.
 
 ## Screen pattern
 
-Route file: `const { org } = useLocalSearchParams<{ org: string }>(); return <Screen org={org} />;`. Pass `organizerId: org` to every `api.manage.*` call (ids are plain strings). Link with `router.push(\`/manage/${org}/…\` as Href)`. Forms: `FormScreen`, mounted in an inner component after the data has loaded so `useState(initial)` works (see `place.tsx`). Submit: `try { await mutate(); haptic.success(); router.back(); } catch (e) { haptic.error(); setError(errorText(e)); }`.
+Route file: `const { org } = useLocalSearchParams<{ org: string }>(); return <Screen org={org} />;`. Pass `organizerId: org` to every `api.manage.*` call (ids are plain strings). Link with `router.push(\`/manage/${org}/…\` as Href)`. Forms: `FormScreen`, mounted in an inner component after the data has loaded so `useState(initial)` works (see `place.tsx`).
+
+Titles: the native bar title only. The three overview pages (`/manage`, `/manage/[org]`, admin overview) show a display `Hero` instead (`<Page title="">`, `AdminScreen hero`). Never both, never none.
+
+## Feedback
+
+- **A form** (it has a submit button): `const { busy, error, run, fail } = useRun()` from `@/hooks/use-run`. `busy` → the Button's `busy`, `error` → `FormScreen error` / `Submit error` / a `StatusLine` directly above the button. `run(() => mutate(), done)`: `done` is the toast text, or a function of the result that navigates and returns the text.
+- **A row action in a list without a form** (approve, skip a date, remove a member): `const act = useRowAction()` from `./admin/actions`: same call, but the error is a toast too.
+- Saved / copied / removed: always a toast. Only the create flow of an event, deal or series ends on its own page (`Done` in `content/shared.tsx`); an edit toasts (`savedText`) and goes back.
+- Ask before every destructive action with `confirm()` from `@/utils/confirm` (`destructive: false` for approve, publish, un-cancel, make admin). Destructive inline actions are a red plain `Button` (`Danger` in a form); a `ListRow` is navigation.
 
 ## Page kit (`./page`)
 
-- `Page({ title, children, wide? })`: Stack title + scrolling column, capped at `MaxContentWidth`. With `wide` it grows to `MaxWideWidth` on wide web.
-- `PageSkeleton()`: loading state shaped like a titled section of rows.
-- `Hero({ title, line?, children? })`: the page's display title (`ScreenTitle`), one status line, then a row of controls. Use it as the first child of `<Page title="">` on root-like screens (home, index, activity); pushed forms keep the plain Stack title.
-- `Block({ title, hint?, children })`: a titled part of a page, heading in the display font. Put a `Section` (grouped rows) or content inside.
-- `StubRow({ time, day?, title, subtitle?, badge?, marked?, onPress? })`: a row with the feed's ticket stub (time, weekday) on the left; sits in a `Section`.
+- `Page({ title, children, wide? })`: Stack title + scrolling column with the app's `pageContent`. With `wide` it grows to `MaxWideWidth` on wide web.
+- `PageSkeleton()` / `ListSkeleton({ rows?, search?, thumb? })`: the one page skeleton and the one list skeleton. `PageState` / `NotFound({ back, onBack })`: the one not-found.
+- `Hero({ title, line?, children? })`: display title of an overview page, one status line, then a row of controls.
+- `Block({ title, hint?, children })`: a titled part of an overview page (`SectionHeader` editorial). Rows, settings and forms use `Section` (group level).
+- `Actions({ children })`: a wrapping row of buttons.
+- Rows are `ListRow`. `StubRow({ time, day?, title, subtitle?, badge?, marked?, onPress? })` puts the feed's ticket stub in front; `Thumb` / `ThumbIcon` are the one thumbnail; `ExpandRow({ open, onToggle, ...row })` + `Tray` is the one expander (`chevronDown`, never the navigation chevron).
+- `StatTile({ value, label, onPress? })` in `StatTiles`: the one number tile (rolls). `InfoCard({ icon, title, body?, hint?, alert?, action? })`: the one info card; `alert` is "rejected, here is why".
 - `Columns({ left, right })` and `useWide()`: the wide pattern. From `WideBreakpoint` on, `left` and `right` sit side by side (3:2); on a phone `left` comes first, then `right`, so order the blocks for the phone and every feature is on both.
 
-## Toast (`./toast`)
-
-`const toast = useToast(); toast.show(text, { undo? })`. One line at the bottom, gone after 4 s (8 s with an undo), announced to screen readers, no motion under Reduce Motion. `ToastProvider` is mounted in `ManageLayout`, so a toast survives `router.back()`. Use it for things that can be taken back (pause a deal) and for quiet confirmations ("Link kopiert", "Gespeichert"); keep `Alert` for what can't be undone. Errors of a form stay inline in the form.
+Motion (COMPONENTS.md "Motion vocabulary"): `StaggerIn` on the first rows of a list page, `Appear` for trays, reveals and rows that come and go, `RollingNumber` via `StatTile`. `Pop` only at: the closing page of a published create, a redemption arriving, the admin queue cleared.
 
 ## Form kit (`@/components/form`)
 
 Every piece pads itself and belongs inside a `Section`; wrap anything else (e.g. `Segmented`) in `<View style={{ padding: space.lg }}>`.
 
-- `FormScreen({ title, children, submitLabel, onSubmit, busy?, error? })`
+- `FormScreen({ title, children, submitLabel, onSubmit, busy?, disabled?, error?, secondary?, aside?, asideTitle? })`
 - `Section({ title?, footer?, children })`: one grouped surface, hairlines between children
 - `Field({ label, value, onChangeText, placeholder?, error?, hint?, multiline?, keyboardType?, autoCapitalize?, maxLength? })`
 - `MoneyField({ label, cents, onChange })`: `cents`/`onChange` are `number | undefined` (euro cents); seeded once on mount
 - `SwitchRow({ label, hint?, value, onValueChange })`
-- `ListRow({ title, subtitle?, badge?, icon?, onPress?, trailing? })`: `badge` is `BadgeSpec = { label, tone: 'default' | 'muted' }`, `icon` a key of `icons` in the theme
+- `ListRow({ title, subtitle?, meta?, badge?, badges?, icon?, leading?, onPress?, trailing?, selected? })`: `badge` is `BadgeSpec = { label, tone: 'default' | 'muted' }`, `icon` a key of `icons` in the theme
 - `ChoiceChips<T extends string | number>({ options: { value: T; label }[], value: T[], onChange, single? })`
 - `DateTimeField({ label, value, onChange, mode: 'date' | 'time' | 'datetime', error? })`: epoch ms in device-local time; `value` may be `undefined`, `onChange` always gets a number (`'date'` = local midnight). No clear action: put an optional date behind a `SwitchRow`.
 - Picture group for a place / event form (`./image`): `<ImageSection org image set />` with state from `imageOf(source)` and mutation args from `imageArgs(image)`; block the submit while `image.uploading`
 - `reviewBadge(review, status)` → `BadgeSpec | undefined` for pending, rejected, draft, paused, cancelled, hidden
+- `useLeaveGuard(dirty)`: asks before a form with unsaved changes is left
 
 ## Strings and errors
 
