@@ -44,3 +44,13 @@ body {
   --destructive: #b3261e;
   color-scheme: light;
 }
+
+/* Expo Router's web tab bar is a pill fixed to the top, where it covered every screen title.
+   Dock it at the bottom like the native tab bar; `tabBarInset` in the theme keeps content clear of it. */
+[role='tablist'][aria-label='Main'] {
+  top: auto;
+  bottom: calc(16px + env(safe-area-inset-bottom));
+}
+[role='tablist'][aria-label='Main'] > button {
+  padding: 0 14px;
+}

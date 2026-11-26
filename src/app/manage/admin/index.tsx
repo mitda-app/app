@@ -1,1 +1,1 @@
-export { AdminQueue as default } from '@/screens/manage/admin';
+export { AdminOverview as default } from '@/screens/manage/admin';

@@ -16,8 +16,46 @@ export function roleCovers(have: Role, need: Role) {
 
 /** Items of a new venue are reviewed until this many were approved. */
 export const TRUST_AFTER = 3;
-export function isTrusted(organizer: Pick<Doc<'organizers'>, 'approvedCount'>) {
-  return organizer.approvedCount >= TRUST_AFTER;
+/** `trusted` is the admin's override, in both directions; unset = the approvedCount rule. */
+export function isTrusted(organizer: Pick<Doc<'organizers'>, 'approvedCount' | 'trusted'>) {
+  return organizer.trusted ?? organizer.approvedCount >= TRUST_AFTER;
+}
+
+/** Pure: a place without an organizer, or of the house organizer ("mitda Redaktion"), can be claimed. */
+export function isClaimable(organizerId: string | undefined, organizer: { isHouse?: boolean } | null) {
+  return !organizerId || organizer?.isHouse === true;
+}
+
+export async function claimable(ctx: QueryCtx, place: Pick<Doc<'places'>, 'organizerId'>) {
+  return isClaimable(place.organizerId, place.organizerId ? await ctx.db.get(place.organizerId) : null);
+}
+
+export const HOUSE_NAME = 'mitda Redaktion';
+
+/** The city's house organizer: owns curated content, so admins edit it with the venue forms. */
+export async function houseOf(ctx: QueryCtx, cityId: Id<'cities'>) {
+  // shortcut: reads up to 500 organizers of the city (no index on isHouse); add one past that
+  const rows = await ctx.db
+    .query('organizers')
+    .withIndex('by_city', (q) => q.eq('cityId', cityId))
+    .take(500);
+  return rows.find((o) => o.isHouse) ?? null;
+}
+
+export async function ensureHouse(ctx: MutationCtx, cityId: Id<'cities'>) {
+  return (
+    (await houseOf(ctx, cityId))?._id ??
+    (await ctx.db.insert('organizers', {
+      cityId,
+      name: HOUSE_NAME,
+      contactName: 'mitda',
+      contact: '',
+      approvedCount: 0,
+      status: 'active',
+      isHouse: true,
+      trusted: true,
+    }))
+  );
 }
 
 export async function requireUser(ctx: QueryCtx) {

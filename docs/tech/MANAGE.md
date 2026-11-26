@@ -30,7 +30,8 @@ First admin: `npx convex run users:setAdmin '{"userId":"<id>","isAdmin":true}'`.
 - Admins can hide anything. Items created by an admin acting as a venue skip review.
 - Until a venue is trusted, **editing a live item sends it back to review** (it leaves the feed until approved). An edited series keeps its already approved dates and applies the change on approval.
 - A deal hidden by an admin is `paused` + `review: 'rejected'`; the venue's pause switch then resubmits it instead of reactivating it.
-- Limits per venue: 30 new items per hour, 20 running series. An invite stops working when its creator is no longer an owner.
+- **Pictures** on a place or an event (upload, https link, or "Kein Bild anzeigen") save with the entry and follow its review rule; a place's picture goes live at once. Fields and precedence: [DATA_MODEL.md](DATA_MODEL.md#images).
+- Limits per venue: 30 new items per hour, 30 image uploads per hour, 20 running series. An invite stops working when its creator is no longer an owner.
 
 ## Flows
 
@@ -80,3 +81,55 @@ New tables: `organizers`, `memberships`, `invites`, `requests`, `eventSeries`, `
 - Venues update their own data (test with the first 5 partners; until then admins act as venue).
 - Checking claims by hand is enough for the first ~50 venues.
 - Managers find the dashboard in the account sheet.
+
+## Rework v2 (decided with the owner on 2026-11-26)
+
+Goal: the dashboard feels like the app (hero titles, real cards, native chrome) and admins can see, add and change everything. Navigation stays the stack. Every feature works on a phone; wide web (>= 1000 px) gets list + detail side by side.
+
+### House organizer
+
+Curated content belongs to one organizer with `isHouse: true` ("mitda Redaktion"), so admins use the venue forms for it. A place of the house organizer **stays claimable**: claim checks treat it as unowned, and an approved claim moves the place with its events, deals and series to the claimant. `adminContent.adoptCurated` moves organizer-less content to the house organizer.
+
+### Review
+
+- A rejection takes a reason (`reviewNote` on events, deals, series, places); the venue sees it on the item with "Anpassen und neu einreichen".
+- Admins can open any item in the venue form (act as venue) and fix it before approving in the queue. "Approve all from this venue" exists (`admin.approveAllFrom`).
+- Un-cancelling an event goes through the same review gate as publishing, because a cancelled event can be edited.
+- `organizers.trusted` overrides the 3-approvals rule in both directions.
+
+### Notifications
+
+`convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (Expo push API, `pushTokens`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.changeApproved`, `place.changeRejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows.
+
+### Redemption (Too Good To Go style)
+
+The guest redeems on their own phone in front of staff: deal -> group size -> "Jetzt einlösen" (confirm: only in front of staff) -> a live screen (moving clock, perk, group size, "Ausweis checken" on alcohol deals) that staff just look at, shown for 10 minutes (`showUntil`). No scanning, no code typing. Rules: signed in, deal valid now, group size reaches a tier, one redemption per user, deal and day, `maxRedemptionsPerDay` enforced. The venue sees redemptions live on "Heute" and as counts (today, 7 days, 30 days, average group size); staff may read them. Admins see raw numbers for everything.
+
+### Wochenend-Drop
+
+`drops`: title, intro, up to 7 picks (event or place, each with a blurb), `publishAt`, status draft / scheduled / published. Admins edit it in the dashboard; a cron publishes due drops and pushes to users with `dropOptIn` (the push text never names alcohol, AGE.md). The app shows the current drop at the top of the feed and on `/drop`.
+
+### Admin screens
+
+Übersicht (open work + feed coverage for the next 7 days + raw numbers), Queue (real preview cards, reject reasons, map pin instead of lat/lng fields), Inhalte (all places, events, deals, series; search and filters; create), Venues (detail, notes, trust, suspend, create + owner invite link), Nutzer (search, admin flag, delete), Drop, Verlauf (filters, per-item history).
+
+### New code
+
+| File | Role |
+|---|---|
+| `convex/adminContent.ts` | Admin lists, overview, organizers, users, house organizer |
+| `convex/notify.ts`, `convex/lib/notify.ts` | Activity rows, push, email |
+| `convex/redemptions.ts` | Redeem, own redemptions, venue list and counts |
+| `convex/drop.ts` | Drop editor, publish cron, public query |
+| `src/screens/manage/admin/` | Übersicht, queue, content, venues, users, drop, log (`panes.tsx` = list + detail on wide web) |
+| `src/components/preview.tsx`, `pin-picker*.tsx` | Pure feed-card previews; map pin picker |
+| `src/screens/redeem/`, `src/screens/drop/`, `src/utils/push.ts` | Guest side: redeem sheet and live screen, the Drop, push token and notification taps |
+
+### Known limits (v2)
+
+- The live redemption screen trusts the phone's clock; staff should glance at "Heute", which shows every redemption as it happens.
+- "Pause bis morgen" is a plain pause (no timed resume yet). No QR code for the venue link (no QR library).
+- Notification emails reach magic-link accounts only; Apple and Google sign-ins get the push and the activity list.
+- "Approve all" sends one notice per item.
+- Push needs the `expo-notifications` plugin (in `app.json`), a new native build and APNs / FCM credentials in EAS.
+- Setup after deploy: `adminContent.ensureHouse`, then `adminContent.adoptCurated` (both are buttons under Admin → Inhalte).

@@ -4,15 +4,18 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { dealFor, fitsAge } from '@convex/lib/age';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { DealBox } from '@/components/deal-box';
 import { Icon } from '@/components/icon';
+import { DealSticker, KindPill, Media, PhotoCredit } from '@/components/media';
 import { DetailState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, radius, space, touchTarget } from '@/constants/theme';
+import { colors, MaxContentWidth, radius, space, touchTarget, unfitOpacity } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
 import { t } from '@/i18n';
 import { de, type Strings } from '@/i18n/de';
 import { formatDate, formatPrice, formatShort } from '@/utils/format';
@@ -24,6 +27,7 @@ export function PlaceDetail({ id }: { id: string }) {
   const [now] = useState(() => Date.now());
   const place = useQuery(api.places.get, { id, now });
   const [copied, setCopied] = useState(false);
+  const { age } = useAge();
   if (!place) {
     return (
       <DetailState
@@ -34,6 +38,9 @@ export function PlaceDetail({ id }: { id: string }) {
   }
 
   // Only tags we have copy for; unknown tags stay internal.
+  // The sticker follows what the deal box shows this viewer (docs/tech/AGE.md).
+  const deal = place.deal ? dealFor(place.deal, age)?.deal : undefined;
+  const tier = deal ? [...deal.tiers].sort((x, y) => x.minGroupSize - y.minGroupSize)[0] : undefined;
   const tags = place.tags.filter((tag): tag is keyof Strings['tag'] => tag in de.tag);
 
   return (
@@ -42,13 +49,24 @@ export function PlaceDetail({ id }: { id: string }) {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
-        <View style={{ gap: space.sm }}>
+        {/* Same order as the card: picture → name → where → small facts, then the deal before the buttons. */}
+        {place.noImage ? null : (
+          <Media image={place.image} credit={place.credit} kind="place" seed={place._id} categories={place.categories} aspect={16 / 9} rounded>
+            <KindPill kind="place" onMedia />
+            {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
+          </Media>
+        )}
+        <View style={{ gap: space.md }}>
+          {place.noImage ? <KindPill kind="place" /> : null}
           <ThemedText variant="display" accessibilityRole="header">
             {place.name}
           </ThemedText>
-          <ThemedText variant="subhead" tone="secondaryLabel" selectable>
-            {place.address}
-          </ThemedText>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Icon name="place" color={colors.secondaryLabel} />
+            <ThemedText variant="headline" selectable style={{ flex: 1 }}>
+              {place.address}
+            </ThemedText>
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
             <Badge label={t(`setting.${place.setting}`)} />
             <Badge label={'€'.repeat(place.priceLevel)} />
@@ -58,8 +76,10 @@ export function PlaceDetail({ id }: { id: string }) {
           </View>
         </View>
 
+        {place.deal ? <DealBox deal={place.deal} /> : null}
+
         <View style={{ flexDirection: 'row', gap: space.sm }}>
-          <Button variant="tonal" icon="directions" label={t('action.route')} style={{ flex: 1 }} onPress={() => openInMaps(place.address)} />
+          <Button icon="directions" label={t('action.route')} style={{ flex: 1 }} onPress={() => openInMaps(place.address)} />
           <Button
             variant="tonal"
             icon={copied ? 'link' : 'share'}
@@ -68,8 +88,16 @@ export function PlaceDetail({ id }: { id: string }) {
             onPress={async () => setCopied((await shareLink(`/p/${place._id}`, place.name)) === 'copied')}
           />
         </View>
-
-        {place.deal ? <DealBox deal={place.deal} /> : null}
+        {/* Kneipentour stays subtle (PRODUCT §7): a plain link on bar pages, no own entry anywhere else. */}
+        {place.categories.includes('bar') ? (
+          <Button
+            variant="plain"
+            icon="drop"
+            label={t('surprise.makeTour')}
+            accessibilityRole="link"
+            onPress={() => router.push(`/surprise?tour=1&start=${place._id}` as Href)}
+          />
+        ) : null}
 
         {tags.length > 0 ? (
           <View style={{ gap: space.sm }}>
@@ -95,6 +123,7 @@ export function PlaceDetail({ id }: { id: string }) {
                   <Touchable
                     row
                     accessibilityRole="link"
+                    accessibilityLabel={fitsAge(e, age) ? undefined : [e.title, formatShort(e.startsAt), t('feed.ageNoFit')].join(', ')}
                     style={{
                       flexDirection: 'row',
                       alignItems: 'center',
@@ -104,11 +133,18 @@ export function PlaceDetail({ id }: { id: string }) {
                       borderTopWidth: i === 0 ? 0 : 1,
                       borderTopColor: colors.separator,
                     }}>
-                    <View style={{ flex: 1, gap: space.xxs }}>
+                    {/* Outside the viewer's age: greyed, with the badge saying why (docs/tech/AGE.md). */}
+                    <View style={{ flex: 1, gap: space.xxs, opacity: fitsAge(e, age) ? 1 : unfitOpacity }}>
                       <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
                         {formatShort(e.startsAt)}
                       </ThemedText>
                       <ThemedText variant="headline">{e.title}</ThemedText>
+                      {fitsAge(e, age) ? null : (
+                        <View style={{ flexDirection: 'row', gap: space.xs }}>
+                          {e.ageMin != null ? <Badge label={t('feed.age', { age: e.ageMin })} /> : null}
+                          {e.ageMax != null ? <Badge label={t('feed.ageMax', { age: e.ageMax })} /> : null}
+                        </View>
+                      )}
                     </View>
                     <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
                       {formatPrice(e) ?? ''}
@@ -124,6 +160,7 @@ export function PlaceDetail({ id }: { id: string }) {
         <ThemedText variant="caption" tone="secondaryLabel">
           {t('event.verified', { date: formatDate(place.verifiedAt) })}
         </ThemedText>
+        {place.credit && !place.noImage ? <PhotoCredit credit={place.credit} /> : null}
         <ClaimLink id={place._id} />
       </ScrollView>
     </ThemedView>

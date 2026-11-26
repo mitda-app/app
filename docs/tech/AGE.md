@@ -1,0 +1,53 @@
+# Age & alcohol
+
+Product context: [../PRODUCT.md](../PRODUCT.md) §5 (audience 14–27) and §10.4 (youth protection). Decided by the owner on 2026-11-26.
+
+**Goal:** show as much as possible to everyone, keep alcohol offers away from people who say they are too young, and never add a step to sign-up.
+
+## Rules
+
+1. **One age value for everything.** The user gives **birth month + year** once. It decides alcohol deals *and* events with an age limit. No full birth date, no OS age signal (owner: it can be wrong and then hides content).
+2. **Every item has "from" and "to".** Events and series: `ageMin`, `ageMax`. Deals: `ageMin` (16 = beer, wine, sparkling wine; 18 = spirits; unset = no alcohol).
+3. **Three states of a viewer:**
+
+| State | What they see |
+|---|---|
+| **Unknown** (never answered) | Everything with full text ("Shots für alle"), age badges on events. An alcohol deal's details (tiers, how to redeem) open only after the question. |
+| **Known** | What fits. A deal they are too young for is swapped for its **alcohol-free variant**; without one, the deal is not shown. Events that don't fit are **greyed out with the badge** ("ab 18", "bis 17"), still tappable. |
+| **"Lieber nicht"** | Not stored: stays unknown. The alcohol deal stays closed; the next tap asks again. |
+
+4. **When we ask.** Never at sign-up or in setup.
+   - **Required:** the first tap on "Deal ansehen" of an alcohol deal.
+   - **Voluntary:** one dismissible card in the feed ("Sag uns, wann du geboren bist, dann zeigen wir dir, wo du auch reinkommst."). Dismissed once = gone.
+   - Changeable and removable any time in the account screen.
+5. **A plan follows its planner.** Share card, link preview and vote page show deals the way the planner may see them: a planner under 18 gets the alcohol-free variants in the plan. A guest on the vote page who is known to be too young gets the alcohol-free variant as well.
+6. **Venues decide the deals.** The deal form has a required choice (no alcohol / beer, wine, sparkling wine / spirits), pre-selected from keywords in the text, and an optional alcohol-free variant.
+7. **The venue checks the ID.** Our answer is self-declared and may be a lie; that is accepted. At redemption staff see "Alkohol: Ausweis checken" (when redemption is built).
+8. **Pushes and the Wochenend-Drop** name alcohol only for users known to be 18+. Users known to be under 16 get no marketing pushes (GDPR Art. 8). Applies when push sending is built.
+9. **Ads by channel** (marketing, not code): alcohol deals only in ads targeted 18+ and on posters in bars, clubs and at the university; campaigns near schools use motifs without alcohol.
+
+## Data
+
+| Where | Field | Notes |
+|---|---|---|
+| `deals` | `ageMin?: 16 \| 18` | Replaces `requiresAge18` (still read for old rows: `true` = 18) |
+| `deals` | `titleAlcoholFree?: string` | Set = the deal has an alcohol-free variant |
+| `deals.tiers[]` | `perkAlcoholFree?: string` | Tiers without it are left out of the variant. The variant shows no prices and no description |
+| `events`, `eventSeries` | `ageMax?: number` | Next to the existing `ageMin` |
+| `users` | `birthYear?`, `birthMonth?` | Synced from the device after sign-in |
+| device (guest store) | birth month + year, card dismissal | For people without an account |
+| `plans` | `dealAge?: number` | The planner's age, stored only when under 18 |
+
+Age is computed **conservatively** from month + year: a birthday counts from the first day of the month *after* the birth month.
+
+## Code
+
+- `convex/lib/age.ts`: pure functions used by server and client (`ageAt`, `fitsAge`, `dealFor`), with tests.
+- Queries return both variants of a deal; the client picks with the viewer's age, so queries stay cacheable. Only plans apply the planner's age on the server.
+- Client: `useAge()` (device + account), the age sheet (`/age`), the gate inside `DealBox`.
+
+## Open
+
+- Legal review before launch: unknown viewers see alcohol deal titles in the feed (owner accepts this risk; JMStV §6(5)).
+- Birthday moment ("Du bist 18. Die Deals jetzt auch.") once pushes exist.
+- Campaign links that start in the alcohol-free view (school/holiday campaigns).

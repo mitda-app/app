@@ -17,7 +17,7 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
 ## Algorithm
 
 1. **Candidates:** places open in the window + events within the window. Apply the filters, budget (`price_level`), age rules and city.
-2. **Score** each candidate: vibe match + deal available for this group size (strong boost) + weather adjustment ([WEATHER.md](WEATHER.md)) + editorial picks + "new to this user" bonus + small random jitter (so "Neu würfeln" gives a different result).
+2. **Score** each candidate: vibe match + deal available for this group size (strong boost) + weather adjustment ([WEATHER.md](WEATHER.md)) + editorial picks + "new to this user" bonus + small random jitter (so "Neu mischen" gives a different result).
 3. **Build sequences** by stop type, using templates:
    - `essen → bar`
    - `bar → event → bar`
@@ -25,7 +25,7 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
    - Kneipentour preset: `bar → bar → bar (→ bar)`
 4. **Constraints between stops:** walking time ≤ 15 min (straight-line distance as an approximation, routed walking later), the stop is open when the group arrives, and time per stop is ~60–120 min, depending on type.
 5. **Getting home:** if the user has a home stop, the plan must end before the last connection ([TRANSIT.md](TRANSIT.md)). Otherwise show a warning on the last stop.
-6. Return the **top 3 sequences**. The user can swap a single stop ("anderer Ort") or reroll everything ("Neu würfeln").
+6. Return the **top 3 sequences**. The user can swap a single stop ("anderer Ort") or reroll everything ("Neu mischen").
 
 Greedy search over a small candidate set (top ~30 per stop type) is fast enough. No solver is needed.
 
@@ -44,6 +44,14 @@ Product decision: Kneipentour is **the same engine with a preset**, surfaced sub
 ## Reuse
 
 The **Erstiwoche kit** uses this engine with a fixed "city starter" template: classic spots + student venues + deals for new groups. **Chemnitz-Pass themed sets** can be offered as preset routes later.
+
+## Implementation (v1, 2026-11-26)
+
+`convex/surprise.ts` (`build` query, client sends `seed`; a new seed = "Neu mischen") over the pure engine `convex/lib/surprise.ts` (tests next to it). Screen: `/surprise` (feed button; bar pages link `?tour=1&start=<id>`).
+Known gaps, as shortcuts in the code:
+- No food category in the data, so no `essen → …` templates and no "essen" vibe. Templates: `bar → event → bar`, `bar → event`, `event → bar`, `event → club`, `bar → club`.
+- No opening hours on places: every bar counts as open all evening.
+- Not yet: start location, getting-home check (needs TRANSIT), "new to this user" and editorial bonus, swapping a single stop, "Das machen wir" (a plan is a vote on 2–5 events; evenings contain places).
 
 ## Failure behaviour
 

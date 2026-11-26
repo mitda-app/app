@@ -1,0 +1,35 @@
+# Unsigned iOS dev-client IPA for sideloading (Feather re-signs it). Run manually: native changes only, JS hot-reloads from Metro.
+name: iOS dev build
+
+on: workflow_dispatch
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx expo prebuild --platform ios --clean
+      - name: Build (unsigned)
+        run: |
+          xcodebuild -workspace ios/mitda.xcworkspace -scheme mitda \
+            -configuration Debug -sdk iphoneos -destination generic/platform=iOS \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -50
+          test "${PIPESTATUS[0]}" -eq 0
+      - name: Package IPA
+        run: |
+          mkdir Payload && cp -R build/Build/Products/Debug-iphoneos/mitda.app Payload/
+          zip -qr mitda-dev.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mitda-dev-ipa
+          path: mitda-dev.ipa
+          retention-days: 14

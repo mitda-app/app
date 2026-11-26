@@ -4,9 +4,10 @@
  */
 import { Host, Switch } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { Stack } from 'expo-router';
+import { Stack, usePreventRemove } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
-import { ScrollView, TextInput, View, type TextInputProps } from 'react-native';
+import { Alert, ScrollView, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
@@ -15,7 +16,7 @@ import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, radius, space, touchTarget, type, type icons } from '@/constants/theme';
+import { colors, MaxContentWidth, MaxWideWidth, radius, space, touchTarget, type, type icons, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { formatEuro, parseEuro } from '@/utils/money';
 
@@ -320,42 +321,133 @@ export function DateTimeField({
   );
 }
 
-/** Form page: sets the Stack title, scrolls with the keyboard, shows the error above the one filled submit button. */
+/**
+ * Asks before a form with unsaved changes is left: back button, swipe and hardware back, and closing the tab on web
+ * (`usePreventRemove` brings the browser's own prompt). Returns `allow`: call it right before leaving on purpose (after a save or a delete).
+ */
+export function useLeaveGuard(dirty: boolean) {
+  const [left, setLeft] = useState(false);
+  const disable = usePreventRemove(dirty && !left, ({ repeat }) => {
+    const leave = () => {
+      setLeft(true);
+      repeat();
+    };
+    if (os === 'web') {
+      if (window.confirm(t('manage.content.leaveConfirm'))) leave();
+      return;
+    }
+    Alert.alert(t('manage.content.leaveConfirm'), undefined, [
+      { text: t('manage.content.stay'), style: 'cancel' },
+      { text: t('manage.content.leave'), style: 'destructive', onPress: leave },
+    ]);
+  });
+  return () => {
+    setLeft(true);
+    disable();
+  };
+}
+
+/**
+ * Form page: sets the Stack title and scrolls with the keyboard. The one filled submit button sits in a bar that
+ * stays at the bottom, with the error above it and an optional quiet `secondary` action next to it.
+ * `aside` is the live preview: pinned on the right from `WideBreakpoint` on, a foldable block at the top on a phone.
+ */
 export function FormScreen({
   title,
   children,
   submitLabel,
   onSubmit,
   busy,
+  disabled,
   error,
+  secondary,
+  aside,
+  asideTitle,
 }: {
   title: string;
   children: ReactNode;
   submitLabel: string;
   onSubmit: () => void;
   busy?: boolean;
+  /** Submit and `secondary` are greyed, e.g. while a picture uploads. */
+  disabled?: boolean;
   error?: string;
+  secondary?: { label: string; onPress: () => void };
+  aside?: ReactNode;
+  asideTitle?: string;
 }) {
-  return (
-    <ThemedView style={{ flex: 1 }}>
-      <Stack.Screen options={{ title }} />
+  const insets = useSafeAreaInsets();
+  const wide = useWindowDimensions().width >= WideBreakpoint && !!aside;
+  const [folded, setFolded] = useState(false);
+  const asideHead = asideTitle ? (
+    <ThemedText variant="headline" accessibilityRole="header" style={{ flex: 1, paddingHorizontal: space.xs }}>
+      {asideTitle}
+    </ThemedText>
+  ) : null;
+
+  const form = (
+    <View style={{ flex: wide ? 3 : 1 }}>
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         automaticallyAdjustKeyboardInsets
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
+        {aside && !wide ? (
+          <View style={{ gap: space.sm }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              {asideHead ?? <View style={{ flex: 1 }} />}
+              <Button
+                variant="plain"
+                icon={folded ? 'eye' : 'eyeOff'}
+                label={t(folded ? 'manage.content.previewShow' : 'manage.content.previewHide')}
+                accessibilityState={{ expanded: !folded }}
+                onPress={() => setFolded(!folded)}
+              />
+            </View>
+            {folded ? null : aside}
+          </View>
+        ) : null}
         {children}
-        <View style={{ gap: space.sm }}>
+      </ScrollView>
+      <View
+        style={{
+          borderTopWidth: 1,
+          borderTopColor: colors.separator,
+          backgroundColor: colors.background,
+          paddingHorizontal: space.lg,
+          paddingTop: space.md,
+          paddingBottom: Math.max(insets.bottom, space.md),
+        }}>
+        <View style={{ gap: space.sm, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
           {error ? (
             <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
               {error}
             </ThemedText>
           ) : null}
-          <View aria-busy={busy}>
-            <Button label={busy ? t('manage.shell.saving') : submitLabel} onPress={() => (busy ? undefined : onSubmit())} />
+          {/* wrap-reverse: when both don't fit in one row, the submit button stays on top. */}
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap-reverse', gap: space.sm }}>
+            {secondary ? <Button variant="tonal" label={secondary.label} onPress={secondary.onPress} disabled={disabled || busy} style={{ flexGrow: 1 }} /> : null}
+            <Button label={busy ? t('manage.shell.saving') : submitLabel} onPress={onSubmit} busy={busy} disabled={disabled} style={{ flexGrow: 1 }} />
           </View>
         </View>
-      </ScrollView>
+      </View>
+    </View>
+  );
+
+  return (
+    <ThemedView style={{ flex: 1 }}>
+      <Stack.Screen options={{ title }} />
+      {wide ? (
+        <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>
+          {form}
+          <ScrollView style={{ flex: 2 }} contentInsetAdjustmentBehavior="automatic" contentContainerStyle={{ padding: space.lg, gap: space.sm }}>
+            {asideHead}
+            {aside}
+          </ScrollView>
+        </View>
+      ) : (
+        form
+      )}
     </ThemedView>
   );
 }

@@ -33,8 +33,9 @@ export const colors = {
 
 /** Brand palette: fixed on every platform (does not follow dynamic color). Roles: docs/design/BRAND.md#colour. */
 const brandPalette = {
-  light: { accent: '#004AFD', onAccent: '#FFFFFF', accentContainer: '#FAC7E1', onAccentContainer: '#2A0A1E', deal: '#A5467C', onDeal: '#FFFFFF' },
-  dark: { accent: '#3A67FF', onAccent: '#FFFFFF', accentContainer: '#3A1430', onAccentContainer: '#FAC7E1', deal: '#A5467C', onDeal: '#FFFFFF' },
+  // dealText: plum as text, 5:1 on light surfaces; a lighter plum in dark (plum itself is 3:1 on dark surfaces).
+  light: { accent: '#004AFD', onAccent: '#FFFFFF', accentContainer: '#FAC7E1', onAccentContainer: '#2A0A1E', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#A5467C' },
+  dark: { accent: '#3A67FF', onAccent: '#FFFFFF', accentContainer: '#3A1430', onAccentContainer: '#FAC7E1', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#E58BBE' },
 } as const;
 
 /** Hook-only. Also re-renders on scheme change, which Android semantic colors need under React Compiler. */
@@ -58,6 +59,24 @@ export const BRAND_BODY_FONT_BOLD = 'DMSans_700Bold';
  * Brand surface (BRAND.md "Reference look"): full-bleed flamingo with a plum corner, ink text, blue as the only action.
  * Used on the web vote page and share cards only. Fixed colours, same in dark mode, like a poster.
  */
+/**
+ * Brand art (BRAND.md "The brand in the app"): the picture a card or page shows when the entry has no photo.
+ * Poster colours, the same in light and dark. Events are pink, places are ink, so the kind reads at a glance.
+ * `pill`/`onPill` = the kind pill that sits on top (also used over photos).
+ */
+export const brandArt = {
+  event: [
+    { bg: '#FAC7E1', shape: '#A5467C', dot: '#004AFD', icon: '#2A0A1E' },
+    { bg: '#A5467C', shape: '#FAC7E1', dot: '#2A0A1E', icon: '#FFFFFF' },
+  ],
+  place: [{ bg: '#2A0A1E', shape: '#004AFD', dot: '#FAC7E1', icon: '#FAC7E1' }],
+  pill: { event: { bg: '#2A0A1E', fg: '#FAC7E1' }, place: { bg: '#FAC7E1', fg: '#2A0A1E' } },
+  /** Deal sticker: plum with a white edge, so it holds on any photo or art. */
+  sticker: { bg: '#A5467C', fg: '#FFFFFF', edge: '#FFFFFF' },
+  /** Photo credit tag on a free stock photo: dark scrim so it reads on any picture. */
+  credit: { bg: 'rgba(0, 0, 0, 0.55)', fg: '#FFFFFF' },
+} as const;
+
 export const brandSurface = {
   ink: '#2A0A1E',
   flamingo: '#FAC7E1',
@@ -72,23 +91,75 @@ export const brandSurface = {
   sphereBlue: 'radial-gradient(circle at 35% 35%, #9fb6ff, #004AFD 65%, #00238a)',
 } as const;
 
+/**
+ * Full-screen brand poster: sign-in and setup only (BRAND.md "Full-screen brand moments"). No chrome, seen once.
+ * Light = the flamingo poster; dark = ink with a plum glow, flamingo text.
+ */
+const posterPalette = {
+  light: { bg: '#FAC7E1', gradient: brandSurface.gradient, fg: '#2A0A1E', muted: 'rgba(42, 10, 30, 0.72)', card: 'rgba(255, 255, 255, 0.55)', on: '#2A0A1E', onFg: '#FAC7E1' },
+  dark: {
+    bg: '#2A0A1E',
+    gradient: 'radial-gradient(120% 90% at 100% 100%, #A5467C 0%, #5A1D42 40%, #2A0A1E 75%)',
+    fg: '#FAC7E1',
+    muted: 'rgba(250, 199, 225, 0.75)',
+    card: 'rgba(255, 255, 255, 0.1)',
+    on: '#FAC7E1',
+    onFg: '#2A0A1E',
+  },
+} as const;
+
+/** Hook-only, like useBrand. `on`/`onFg` = a selected sticker chip. */
+export function usePoster() {
+  return posterPalette[useColorScheme() === 'dark' ? 'dark' : 'light'];
+}
+
+/** Sign-in buttons follow Apple's and Google's own button rules (colours, logo, wording), so they're not brand colours. */
+export const providerButton = {
+  apple: { light: { bg: '#000000', fg: '#FFFFFF', border: '#000000' }, dark: { bg: '#FFFFFF', fg: '#000000', border: '#FFFFFF' } },
+  google: { light: { bg: '#FFFFFF', fg: '#1F1F1F', border: '#747775' }, dark: { bg: '#131314', fg: '#E3E3E3', border: '#8E918F' } },
+} as const;
+
+/** Interest stickers sit slightly crooked; a picked one straightens up. */
+/** Interest stickers on the account card run as a one-line marquee, in points per second. */
+export const marquee = { speed: 28 } as const;
+
+export const stickerTilt = ['-3deg', '2deg', '-1.5deg', '3deg', '-2deg', '1.5deg'] as const;
+/** …and bob gently, each on its own beat (`period` + index × `stagger`). `cascade`: average gap between stickers when all get picked at once.
+ * `off`/`on`: a picked sticker grows ~6 %. Both stay below 1 so the text is only ever scaled down (scaling up blurs it). */
+export const stickerFloat = { rise: 4, sway: 1.5, period: 2600, stagger: 230, cascade: 70, off: 0.93, on: 0.99 } as const;
+
 /** Text roles: iOS = HIG text styles, Android/web = M3 roles. Sizes scale with the user's text size. */
 export const type = {
   display: { fontFamily: DISPLAY_FONT, fontSize: ios ? 34 : 36, lineHeight: ios ? 41 : 44, letterSpacing: -0.5 },
+  /** The poster headline on sign-in and setup ("Bist du mitda?", "Lena ist mitda."). */
+  poster: { fontFamily: DISPLAY_FONT, fontSize: 44, lineHeight: 50, letterSpacing: -1 },
   /** Brand display font at a smaller size: deal headline, card hero lines. */
   displaySmall: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 28, letterSpacing: -0.3 },
+  /** Brand display font for short numbers: the time on feed cards ("ticket stub"). */
+  displayStub: { fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   title: ios ? { fontSize: 22, lineHeight: 28, fontWeight: '700' } : { fontSize: 24, lineHeight: 32, fontWeight: '400' },
   headline: ios ? { fontSize: 17, lineHeight: 22, fontWeight: '600' } : { fontSize: 16, lineHeight: 24, fontWeight: '500' },
   body: ios ? { fontSize: 17, lineHeight: 22 } : { fontSize: 16, lineHeight: 24 },
   subhead: ios ? { fontSize: 15, lineHeight: 20 } : { fontSize: 14, lineHeight: 20 },
   label: ios ? { fontSize: 15, lineHeight: 20, fontWeight: '600' } : { fontSize: 14, lineHeight: 20, fontWeight: '500' },
   caption: { fontSize: 12, lineHeight: 16 },
+  /** Pills and stickers on pictures. */
+  captionStrong: { fontSize: 12, lineHeight: 16, fontWeight: '600' },
 } as const satisfies Record<string, TextStyle>;
 
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 9999 } as const;
-export const shadow = { floating: '0 4px 16px rgba(0, 0, 0, 0.12)' } as const;
+export const shadow = { floating: '0 4px 16px rgba(0, 0, 0, 0.12)', sticker: '0 2px 6px rgba(0, 0, 0, 0.18)' } as const;
+/** Events outside the viewer's age (docs/tech/AGE.md): greyed, still tappable, always with the age badge. */
+export const unfitOpacity = 0.5;
+/** Initials bubbles for people (src/components/avatar-stack.tsx). `overlap` is the share of the diameter a bubble covers of its neighbour. */
+export const avatar = { size: { sm: 24, md: 32, lg: 44 }, overlap: 0.28, ring: 2 } as const;
 export const MaxContentWidth = 720;
+/** Dashboard on wide web: from this window width on, list and detail sit side by side (docs/tech/MANAGE.md). */
+export const WideBreakpoint = 1000;
+export const MaxWideWidth = 1240;
+/** Web only: room for the floating tab pill at the bottom (global.css). Native tab bars inset scroll views themselves. */
+export const tabBarInset = process.env.EXPO_OS === 'web' ? 72 : 0;
 
 /** Native chrome only: no custom bar backgrounds, so iOS draws Liquid Glass + scroll-edge effects. Shared by every Stack. */
 export const stackScreenOptions = {
@@ -105,11 +176,37 @@ export const touchTarget = ios ? 44 : 48;
 
 export const duration = { press: 120, small: 180, enter: 250, image: 200 } as const;
 
+/**
+ * Arriving content (MOTION.md §3): the first `max` rows come in `gap` ms apart, rising by `rise`.
+ * Map pins pop in from the city centre outwards in at most `pinSteps` steps of `gap`, however many there are.
+ */
+export const stagger = { gap: 50, max: 5, rise: 16, pinSteps: 12 } as const;
+
+/**
+ * The Überrasch mich shuffle (MOTION.md "Delight moments"): cards gather into a deck, the deck riffles, new cards are dealt.
+ * ms: gather/deal stagger per card, how long gathering takes (then the page may scroll under the deck), one riffle, shortest shuffle (first load is shorter: nothing to gather).
+ * deck: card-back size and count, how far the halves part, how high the cut lifts, tilt in degrees.
+ */
+export const shuffle = {
+  gatherStagger: 30,
+  gather: 350,
+  dealStagger: 70,
+  riffle: 380,
+  min: 1100,
+  minFirst: 700,
+  deck: { w: 96, h: 132, cards: 5, spread: 38, lift: 22, tilt: 8, fan: 2 },
+} as const;
+
+/** The hand's wave (src/components/waving-hand.tsx); haptic.wave pulses on the same beat. */
+export const wave = { beat: 180, angles: [-14, 12, -8, 0] } as const;
+
 export const ease = {
   out: Easing.bezier(0.23, 1, 0.32, 1),
   inOut: Easing.bezier(0.77, 0, 0.175, 1),
   /** For Reanimated CSS transitions (`transitionTimingFunction`). */
   cssOut: cubicBezier(0.23, 1, 0.32, 1),
+  /** Overshoots by ~10 % and settles: the pop of a picked sticker. */
+  cssPop: cubicBezier(0.34, 1.56, 0.64, 1),
 } as const;
 
 // Android = official M3 tokens (ratio/stiffness) as damping = ratio·2·√stiffness at mass 1; iOS ≈ SwiftUI presets.
@@ -144,13 +241,29 @@ export const icons = {
   vote: icon('checklist', 'how_to_vote'),
   checked: icon('checkmark.circle.fill', 'check_circle'),
   unchecked: icon('circle', 'radio_button_unchecked'),
-  apple: icon('apple.logo', 'account_circle'),
-  google: icon('globe', 'account_circle'),
   mail: icon('envelope', 'mail'),
   account: icon('person.crop.circle', 'account_circle'),
   image: icon('photo', 'image'),
   signOut: icon('rectangle.portrait.and.arrow.right', 'logout'),
   trash: icon('trash', 'delete'),
+  search: icon('magnifyingglass', 'search'),
+  bell: icon('bell', 'notifications'),
+  chart: icon('chart.bar', 'bar_chart'),
+  edit: icon('pencil', 'edit'),
+  eye: icon('eye', 'visibility'),
+  eyeOff: icon('eye.slash', 'visibility_off'),
+  qr: icon('qrcode', 'qr_code_2'),
+  drop: icon('sparkles', 'auto_awesome'),
+  filter: icon('line.3.horizontal.decrease', 'filter_list'),
+  copy: icon('doc.on.doc', 'content_copy'),
+  more: icon('ellipsis', 'more_horiz'),
+  pause: icon('pause.fill', 'pause'),
+  history: icon('clock.arrow.circlepath', 'history'),
+  person: icon('person', 'person'),
+  shield: icon('checkmark.shield', 'verified_user'),
+  idCard: icon('person.text.rectangle', 'badge'),
+  warning: icon('exclamationmark.triangle', 'warning'),
+  help: icon('questionmark.circle', 'help'),
   add: icon('plus', 'add'),
   calendar: icon('calendar', 'event'),
   repeat: icon('repeat', 'repeat'),
@@ -158,6 +271,35 @@ export const icons = {
   admin: icon('shield', 'shield'),
   inbox: icon('tray', 'inbox'),
   bolt: icon('bolt', 'bolt'),
+  addToPlan: icon('plus.circle', 'add_circle'),
+  inPlan: icon('checkmark.circle.fill', 'check_circle'),
+  close: icon('xmark', 'close'),
+  plans: icon('hand.wave', 'waving_hand'),
+  chevronDown: icon('chevron.down', 'keyboard_arrow_down'),
+  check: icon('checkmark', 'check'),
+  shuffle: icon('shuffle', 'shuffle'),
+  // Social (docs/tech/SOCIAL.md).
+  save: icon('bookmark', 'bookmark_add'),
+  saved: icon('bookmark.fill', 'bookmark_added'),
+  follow: icon('bell.badge', 'notification_add'),
+  following: icon('bell.fill', 'notifications_active'),
+  crew: icon('person.2.fill', 'group'),
+  solo: icon('figure.wave', 'emoji_people'),
+  flag: icon('flag', 'flag'),
+  list: icon('list.bullet', 'list'),
+  // Category marks on brand art (src/components/media.tsx).
+  catQuiz: icon('questionmark.bubble.fill', 'quiz'),
+  catMusic: icon('music.note', 'music_note'),
+  catParty: icon('party.popper.fill', 'celebration'),
+  catCulture: icon('theatermasks.fill', 'theater_comedy'),
+  catSport: icon('figure.run', 'sports_soccer'),
+  catGames: icon('gamecontroller.fill', 'sports_esports'),
+  catActivity: icon('sparkles', 'local_activity'),
+  catMarket: icon('basket.fill', 'shopping_basket'),
+  catBar: icon('wineglass.fill', 'local_bar'),
+  catClub: icon('music.mic', 'nightlife'),
+  catBeergarden: icon('mug.fill', 'sports_bar'),
+  catCafe: icon('cup.and.saucer.fill', 'local_cafe'),
 } as const;
 
-export const iconSize = { inline: 16, body: 20, button: 24, hero: 28 } as const;
+export const iconSize = { inline: 16, body: 20, button: 24, hero: 28, art: 44 } as const;

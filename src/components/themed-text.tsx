@@ -2,7 +2,7 @@ import { Text, type TextProps } from 'react-native';
 
 import { colors, type, useBrand } from '@/constants/theme';
 
-type Tone = 'label' | 'secondaryLabel' | 'tertiaryLabel' | 'destructive' | 'accent' | 'onAccent' | 'onAccentContainer';
+type Tone = 'label' | 'secondaryLabel' | 'tertiaryLabel' | 'destructive' | 'accent' | 'onAccent' | 'onAccentContainer' | 'dealText';
 
 export type ThemedTextProps = TextProps & {
   variant?: keyof typeof type;

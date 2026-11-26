@@ -6,7 +6,8 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, reviewBadge, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { EventPreview } from '@/components/preview';
 import { DetailState, Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
@@ -16,7 +17,24 @@ import { formatLong, formatWeekdays } from '@/utils/format';
 import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
 
 import { Page, PageSkeleton } from '../page';
-import { confirm, detailArgs, detailsOf, Done, MoreDetails, outcomeOf, PickOne, PlaceChips, usePlaces, useRun, type Details, type Outcome, type Places } from './shared';
+import {
+  badAges,
+  confirm,
+  detailArgs,
+  detailsOf,
+  Done,
+  MoreDetails,
+  outcomeOf,
+  PickOne,
+  PlaceChips,
+  ReviewNotice,
+  useDirty,
+  usePlaces,
+  useRun,
+  type Details,
+  type Outcome,
+  type Places,
+} from './shared';
 
 type SeriesData = NonNullable<FunctionReturnType<typeof api.series.get>>;
 type Rule = Pick<SeriesData['series'], 'freq' | 'weekday' | 'nth' | 'startTime'>;
@@ -112,11 +130,24 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
   const [endsOn, setEndsOn] = useState(series?.endsOn ? fromYmd(series.endsOn) : undefined);
   const [more, setMore] = useState(!!series);
   const [done, setDone] = useState<Outcome>();
+  const dirty = useDirty(JSON.stringify([d, freq, weekday, nth, startTime, durationMin, startsOn, endsOn]));
+  const allowLeave = useLeaveGuard(dirty && !done);
+  const back = () => {
+    allowLeave();
+    router.back();
+  };
 
   if (done) return <Done outcome={done} />;
 
+  // The card shows only weekday and time: the first date of the rule's weekday from the start date (or today) on.
+  const first = new Date(Math.max(startsOn, startOfDay(now)));
+  first.setDate(first.getDate() + ((weekday - isoWeekday(first.getTime()) + 7) % 7));
+  const previewStart = fromHHMM(startTime === undefined ? '20:00' : toHHMM(startTime), first.getTime());
+  const rejected = series?.review === 'rejected';
+
   const submit = () => {
     if (startTime === undefined) return fail(t('manage.error.badTime'));
+    if (badAges(d)) return fail(t('manage.error.badAge'));
     const args = {
       organizerId: org,
       ...detailArgs(d),
@@ -130,7 +161,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
     };
     run(
       () => (series ? update({ ...args, seriesId: series._id }) : create(args)),
-      (r) => (series && r.review !== 'pending' ? router.back() : setDone(outcomeOf(r))),
+      (r) => (series && r.review !== 'pending' ? back() : setDone(outcomeOf(r))),
     );
   };
   const durations = [...new Set([...HOURS.map((h) => h * 60), ...(durationMin === undefined ? [] : [durationMin])])].map((value) => ({
@@ -141,10 +172,27 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
   return (
     <FormScreen
       title={series ? series.title : t('manage.content.newSeries')}
-      submitLabel={t(series ? 'manage.shell.save' : 'manage.content.createSeries')}
+      submitLabel={t(rejected ? 'manage.content.resubmit' : series ? 'manage.shell.save' : 'manage.content.createSeries')}
       onSubmit={submit}
       busy={busy}
-      error={error}>
+      error={error}
+      asideTitle={t('manage.content.previewFeed')}
+      aside={
+        <EventPreview
+          title={d.title.trim() || t('manage.content.previewTitle')}
+          startsAt={previewStart}
+          placeName={places.find((p) => p._id === d.placeId)?.name}
+          image={null}
+          noImage={false}
+          categories={d.categories}
+          isFree={d.isFree}
+          priceMin={d.priceMin}
+          priceMax={d.priceMax}
+          ageMin={d.ageMin}
+          ageMax={d.ageMax}
+        />
+      }>
+      <ReviewNotice review={series?.review} note={series?.reviewNote} />
       {series && data ? (
         <Section
           title={t('manage.content.dates')}
@@ -176,7 +224,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
       </Section>
       {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(next) => set({ placeId: next })} /> : null}
 
-      <Section title={t('manage.content.repeat')}>
+      <Section title={t('manage.content.repeat')} footer={ruleText({ freq, weekday, nth, startTime: startTime === undefined ? '' : toHHMM(startTime) }).replace(/, $/, '')}>
         <View style={{ padding: space.lg }}>
           <Segmented options={FREQS} value={freq} onChange={setFreq} />
         </View>
@@ -200,7 +248,12 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
       )}
 
       {series ? (
-        <Section>
+        <ThemedText variant="caption" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
+          {t('manage.content.allFollowing')}
+        </ThemedText>
+      ) : null}
+      {series ? (
+        <Section title={t('manage.content.danger')}>
           <ListRow
             icon="trash"
             title={t('manage.content.endSeries')}
@@ -208,17 +261,12 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
               confirm(t('manage.content.endConfirm'), t('manage.content.endSeries'), () =>
                 run(
                   () => end({ organizerId: org, seriesId: series._id }),
-                  () => router.back(),
+                  back,
                 ),
               )
             }
           />
         </Section>
-      ) : null}
-      {series ? (
-        <ThemedText variant="caption" tone="secondaryLabel">
-          {t('manage.content.allFollowing')}
-        </ThemedText>
       ) : null}
     </FormScreen>
   );

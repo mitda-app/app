@@ -1,6 +1,7 @@
 # Brand — mitda
 
 > Part of the [design system](README.md). Who mitda is, how it sounds and how it looks. Token values live in [FOUNDATIONS.md](FOUNDATIONS.md#brand-colors-hook-only-usebrand). Code: `src/constants/theme.ts`.
+> Audience, customer language and campaign lines: [.agents/product-marketing.md](../../.agents/product-marketing.md).
 > Status: decided by the owner on 2026-11-25. Logo: the waving hand as the i-dot, see [logo/README.md](logo/README.md) (accepted 2026-11-26, still open for edits).
 
 ## Name & line
@@ -62,8 +63,28 @@ The look the owner chose (2026-11-25), also for Wochenend-Drop heroes and share 
 
 Inspiration: a fintech landing page with the same three colours (flamingo surface, plum depth, electric-blue CTA, 3D objects). We take the colour roles and the calm, large surfaces. Unbounded makes it bold.
 
+## The brand in the app (2026-11-26)
+
+- **One title for every tab:** no bar, an Unbounded line at the top ("Heute Abend.", "Karte.", "Deine Pläne.").
+- **Cards are pictures first:** photo or brand art on top with the kind pill (Event / Ort) and the plum deal sticker, then the title, then the time in Unbounded.
+- **Brand art:** entries without a photo get two circles and a category mark in the brand colours. Events are pink, places are ink.
+- **Deals are plum** everywhere as text (`dealText`), never blue.
+- **The hand** is the recurring sign: the Pläne tab icon, friendly empty states, the share sheet ("Dein Plan steht."), the vote page wordmark. Never in errors.
+
+## Full-screen brand moments (2026-11-26)
+
+Owner decision: **sign-in (`/welcome`) and setup (`/setup`) are the one exception to rule 4** ("pink stays in the content"). They have no chrome and are seen once, so they're a full-bleed poster: flamingo with the plum corner, ink text (dark mode: ink with a plum glow, flamingo text). Tokens: `usePoster()` in `theme.ts`, component `src/components/poster.tsx`.
+
+- Headline in `type.poster` (Unbounded, big): "Bist du mitda?", "Lena ist mitda.".
+- **Apple and Google buttons keep their owners' colours and wording** (`providerButton`); the marks are one colour (owner decision; Google's own rules ask for the coloured G, see Open). Apple first on iOS (App Store 4.8), none on Android. Email is a grey text link that opens its own view.
+- The hand waves (`src/components/waving-hand.tsx`); interests are crooked stickers with their category mark that bob gently; a picked one pops ~6 % bigger, straightens up and fills with colour (scales stay below 1, so text is never scaled up and blurred). "Mich holt alles raus" picks them all in a random order on an uneven beat.
+- The account tab shows the same poster as a card (`PosterCard`): signed out with the sign-in buttons, signed in with "Lena ist mitda." and the person's interest stickers in one line (a slow marquee when they don't fit). Everything below the card is native grouped rows.
+- The **nudge** after a vote, a deal or a saved plan stays a native sheet with brand content inside, not a poster.
+- After setup the app speaks first-name: "Heute Abend, Lena.", "Lena ist mitda." on the account tab.
+
 ## Open
 
-- Logo: accepted for now, may still be refined ([logo/README.md](logo/README.md)). The app's icon assets still show the old icon.
+- Logo: accepted for now, may still be refined ([logo/README.md](logo/README.md)). App icon, splash, favicon and in-app marks are rendered from `final/` by `scripts/brand-assets.mjs`; rerun it after a logo change.
+- Google's sign-in branding rules ask for the standard coloured G; ours is one colour. Revisit if Google's app review objects.
 - Trademark search for "mitda" (PRODUCT §10).
 - Colour-blindness check of plum burst vs. blue button.

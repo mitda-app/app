@@ -1,0 +1,63 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/drop.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { checkDrop, eventOver, nextSlot, type DropItem } from './drop.ts';
+
+const TZ = 'Europe/Berlin';
+const slot = (now: string) => new Date(nextSlot(Date.parse(now), TZ)).toISOString();
+
+test('nextSlot is the coming Thursday 17:00 local time', () => {
+  assert.equal(slot('2026-11-23T10:00:00Z'), '2026-11-26T16:00:00.000Z'); // Monday, winter (UTC+1)
+  assert.equal(slot('2026-11-26T15:59:00Z'), '2026-11-26T16:00:00.000Z'); // Thursday 16:59
+  assert.equal(slot('2026-11-26T16:00:00Z'), '2026-12-03T16:00:00.000Z'); // Thursday 17:00 sharp: next week
+  assert.equal(slot('2026-11-27T08:00:00Z'), '2026-12-03T16:00:00.000Z'); // Friday
+  assert.equal(slot('2026-12-30T10:00:00Z'), '2026-12-31T16:00:00.000Z'); // Wednesday before New Year
+  assert.equal(slot('2026-12-31T20:00:00Z'), '2027-01-07T16:00:00.000Z'); // across the year
+});
+
+test('nextSlot stays at 17:00 across DST switches', () => {
+  assert.equal(slot('2026-07-13T10:00:00Z'), '2026-07-16T15:00:00.000Z'); // summer (UTC+2)
+  assert.equal(slot('2026-03-26T17:00:00Z'), '2026-04-02T15:00:00.000Z'); // Thu before the spring switch (29 Mar)
+  assert.equal(slot('2026-10-22T16:00:00Z'), '2026-10-29T16:00:00.000Z'); // Thu before the autumn switch (25 Oct)
+});
+
+const item = (id: string, blurb = 'Geht immer.'): DropItem => ({ kind: 'event', id, blurb });
+const ok = { title: '  Dein   Wochenende ', intro: ' Fünf Sachen. ', items: [item('a'), item('b')], publishAt: 1_800_000_000_000 };
+const code = (patch: object) => {
+  try {
+    checkDrop({ ...ok, ...patch });
+  } catch (e) {
+    return (e as { data: string }).data;
+  }
+  return null;
+};
+
+test('checkDrop cleans text and keeps the items', () => {
+  const d = checkDrop(ok);
+  assert.equal(d.title, 'Dein Wochenende');
+  assert.equal(d.intro, 'Fünf Sachen.');
+  assert.equal(d.items.length, 2);
+  assert.equal(checkDrop({ ...ok, intro: '  ' }).intro, undefined);
+  assert.equal(code({ items: [item('a', '')] }), null); // a pick may come without a blurb
+  assert.equal(code({ items: [item('a'), { kind: 'place', id: 'a', blurb: '' }] }), null); // same id, other kind
+});
+
+test('checkDrop rejects out-of-range input', () => {
+  assert.equal(code({ title: ' ' }), 'bad title');
+  assert.equal(code({ title: 'x'.repeat(81) }), 'bad title');
+  assert.equal(code({ intro: 'x'.repeat(401) }), 'bad intro');
+  assert.equal(code({ items: [] }), 'bad items');
+  assert.equal(code({ items: 'abcdefgh'.split('').map((id) => item(id)) }), 'bad items');
+  assert.equal(code({ items: [item('a', 'x'.repeat(201))] }), 'bad blurb');
+  assert.equal(code({ items: [item('a'), item('a')] }), 'duplicate item');
+  assert.equal(code({ publishAt: NaN }), 'bad date');
+});
+
+test('eventOver uses the end, or six hours after the start', () => {
+  assert.equal(eventOver({ startsAt: 1000, endsAt: 2000 }, 1999), false);
+  assert.equal(eventOver({ startsAt: 1000, endsAt: 2000 }, 2000), true);
+  assert.equal(eventOver({ startsAt: 0 }, 6 * 3_600_000 - 1), false);
+  assert.equal(eventOver({ startsAt: 0 }, 6 * 3_600_000), true);
+});

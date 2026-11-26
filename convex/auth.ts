@@ -13,8 +13,8 @@ type SendEmailRef = EmailSenderOptions['sendEmail'];
 const auth = setupConvexAuth({ component: components.auth });
 export const { signOut, refreshSession, isAuthenticated } = auth;
 
-// OAuth may only return to our own web origin. Native apps return via SITE_URL/auth/app, which bounces to mitda://.
-const allowedRedirectOrigins = [new URL(env.SITE_URL).origin];
+// OAuth may only return to our web origin, or (native apps) to our own /auth/app HTTP action, which bounces to mitda://.
+const allowedRedirectOrigins = [new URL(env.SITE_URL).origin, ...(env.CONVEX_SITE_URL ? [new URL(env.CONVEX_SITE_URL).origin] : [])];
 
 export const { sendEmailMagicLink, signInWithEmailMagicLink } = setupEmailMagicLink(auth, {
   component: components.authEmail,

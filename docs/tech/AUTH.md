@@ -13,14 +13,18 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 | `convex/auth.ts` | Sets up the three methods; all use `users.createUser` |
 | `convex/email.ts` | Our email sender (German copy, retries) in place of `@convex-dev/resend`, whose nested components our self-hosted backend rejected at push |
 | `convex/users.ts` | `createUser` (stores only an optional display name), `me`, `claimGuestVotes`, `deleteAccount` |
-| `src/components/sign-in.tsx` | The sign-in form (Apple, Google, email link) |
-| `src/app/account.tsx` | Account sheet: sign in, sign out, delete account |
+| `src/components/sign-in.tsx` | Provider buttons (Apple, Google) and the quiet email-link form |
+| `src/app/welcome.tsx` | Full-screen sign-in poster |
+| `src/app/nudge.tsx`, `src/hooks/use-nudge.ts`, `src/utils/nudge.ts` | Sign-in nudge sheet and when it may show |
+| `src/app/setup.tsx`, `src/components/setup-gate.tsx` | Setup after the first sign-in, and the gate that opens it |
+| `src/screens/account` | Account tab. Signed out: the sign-in poster card. Signed in: poster card with name and interests, rows for name and interests (plain forms, `src/screens/account/edit.tsx`), the Drop switch, venue dashboard, sign out; delete account below |
 | `src/app/auth/link.tsx` | Landing page of the emailed link |
-| `src/app/auth/app.tsx` | OAuth return page for the native app (bounces to `mitda://auth/app`) |
+| `convex/http.ts` `/auth/app`, `convex/lib/authReturn.ts` | OAuth return for the native app: 302 to the app (`mitda://auth/app`, or Expo Go's `exp://` in dev) |
+| `src/app/auth/app.tsx` | Where Android's return deep link lands; steps straight back |
 
 ## Backend requirement
 
-Convex Auth v2 needs a **current self-hosted backend** (system env vars in components, `getRequestMetadata`). The remote test backend in use on 2026-11-25 is too old: sign-in fails there with "CONVEX_SITE_URL is not visible inside the oauth component" / "Unknown async operation getRequestMetadata". A fresh `ghcr.io/convex/convex-backend:latest` works (verified: magic link send + Google start). **Upgrade the backend before testing sign-in.** Everything else (feed, vote, share card, rate limit) runs on the old one.
+Convex Auth v2 needs a **current self-hosted backend** (system env vars in components, `getRequestMetadata`). Before its upgrade on 2026-11-26 the remote test backend was too old: sign-in fails there with "CONVEX_SITE_URL is not visible inside the oauth component" / "Unknown async operation getRequestMetadata". A fresh `ghcr.io/convex/convex-backend:latest` works (verified: magic link send + Google start). Everything else (feed, vote, share card, rate limit) runs on the old one.
 
 The backend's `CONVEX_SITE_ORIGIN` must be the public origin where HTTP actions are served: OAuth callbacks are built from it (`<origin>/oauth/apple/callback`). If a proxy serves them under a path (the test backend uses `<backend>/http`), set `CONVEX_SITE_ORIGIN` to that, and set `EXPO_PUBLIC_CONVEX_HTTP_URL` in `.env.local` for the app (`npx convex dev` rewrites `EXPO_PUBLIC_CONVEX_SITE_URL` from what the backend reports).
 
@@ -42,9 +46,21 @@ All are required at push time. In dev, placeholders (`not-configured`) let the b
 
 - **Email link:** form → `sendEmailMagicLink` → email with `<SITE_URL>/auth/link?code=…` → that page (web, or the app via universal link) finishes sign-in. A link works once, 10 minutes, **only on the device that asked** (it holds a secret). In dev on a phone the link opens `localhost` in the browser and fails; test email sign-in on web.
 - **Apple / Google, web:** the library redirects to the provider and finishes on return.
-- **Apple / Google, native:** the library only returns to http(s), so `redirectTo` is `<EXPO_PUBLIC_WEB_URL>/auth/app`. That page forwards to `mitda://auth/app?convexAuthCode=…`, which `openAuthSessionAsync` catches; the app then redeems the code. On a phone in dev, set `EXPO_PUBLIC_WEB_URL` to `http://<LAN IP>:8081` and `SITE_URL` to the same.
+- **Apple / Google, native:** the library only returns to http(s), so `redirectTo` is the HTTP action `<convex site>/auth/app?to=<app url>` (allowed via the backend's `CONVEX_SITE_URL`). It answers with a 302 to `<app url>?convexAuthCode=…`, which `openAuthSessionAsync` catches; the app then redeems the code. `<app url>` is `Linking.createURL('auth/app')`: `mitda://auth/app` in a build, `exp://…/--/auth/app` in Expo Go. The server accepts `mitda://` always and `exp://` only while `SITE_URL` isn't https (in production any Expo project could catch the code). Without the right scheme the Android browser hangs on the provider's page. Android delivers the return as a deep link, so the router also lands on `/auth/app`, which steps back. No web page loads, and it works without the web app.
 - **Guest votes → account:** after every sign-in, `ClaimGuestVotes` (root layout) attaches the device's guest votes to the user.
 - **Sessions** are stored in the keychain/keystore on native (`expo-secure-store`), localStorage on web.
+
+## Buttons per platform
+
+iOS: Apple, then Google. Android: Google only. Web: Google, then Apple (iPhones open the vote page too). The email link is a grey text link that opens its own view (`/welcome?email=1`): one field and one button at the top of the poster, clear of the keyboard.
+
+## Nudge
+
+A native sheet offering Apple/Google in one tap, after a vote (in-app vote page), a deal shown (`DealBox`, after 1.5 s) and a saved plan (when the share sheet closes). Signed-out only, at most once per app session; closing it snoozes that trigger 7 days; two closes in a row pause all triggers 30 days (`src/utils/nudge.ts`, state on the device). Web keeps the inline prompt on the vote page.
+
+## Setup
+
+After every sign-in, `SetupGate` (root layout) checks `users.setupDoneAt`: missing → `/setup` (replacing the sign-in screen), else it closes the sign-in screen. Steps, each saved by `users.updateProfile`: **name** (only when Apple/Google gave none, i.e. email sign-in), **interests** (category keys, `users.interests`; "Mich holt alles raus", or picking every sticker by hand, saves `users.allInterests` instead of a list, so categories added later are included; the stickers are the keys of the i18n `category` map, see `src/screens/feed/filters.ts`), **Wochenend-Drop** (preview of the notification, then the OS permission; `users.dropOptIn`). Setup runs once; later changes use the account tab's own forms (name, interests) and its Drop switch. Sending the Drop push is not built yet: no push tokens are stored.
 
 ## Account deletion
 

@@ -13,7 +13,7 @@ Principles, shared by Apple and Google:
 
 | How often the user sees it | Decision | Examples |
 |---|---|---|
-| 100+ /day | **No custom animation.** Platform default or nothing | Tab switch, scrolling, keyboard, filter toggles inside native controls |
+| 100+ /day | **No custom animation.** Platform default or nothing (one exception: [arriving content](#3-transitions)) | Tab switch, scrolling, keyboard, filter toggles inside native controls |
 | Tens /day | Near-invisible only (≤ 150 ms) | Press feedback, filter capsule selected, skeleton → content crossfade |
 | Occasional | Standard motion | Sheets, detail push, plan composer steps, copy-link confirmation |
 | Rare / first time | **Delight budget** (expressive springs, haptics, symbol effects) | See [delight moments](#delight-moments) |
@@ -50,6 +50,7 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, resolved per plat
 | `duration.small` | 180 ms | Toggle, chip, exit of small elements |
 | `duration.enter` | 250 ms | Element entering |
 | `duration.image` | 200 ms | Image placeholder crossfade |
+| `stagger` | `gap` 50 ms, `max` 5 rows, `rise` 16, `pinSteps` 12 | Arriving content (§3) and the Drop's picks |
 
 Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations ≤ 300 ms (platform transitions may be longer; don't override them).
 
@@ -60,10 +61,11 @@ Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations 
 | Feed → event/place detail | Native push with **zoom** from the card image (`Link.AppleZoom` → `Link.AppleZoomTarget` on the hero) | Native push (M3 default) | Never a JS transition |
 | Back | Edge swipe, interactive | **Predictive back** (shows destination while dragging) | Must work on every screen |
 | Sheets (compose, filters, deal code) | `formSheet` + detents (system spring) | M3 bottom sheet (system) | Never animate a sheet by hand |
-| Tab switch | none | none | Tabs never slide |
+| Tab switch | none | none | Tabs never slide. The tab's content may arrive (see "Arriving content") |
 | Long-press | `Link.Preview` peek + `Link.Menu` | `Link.Menu` | System animation |
 | Loading → content | Skeleton crossfade `duration.image` | same | Never a spinner blink |
-| Filter change | Content swaps instantly; filter capsule animates selection (`duration.small`) | same | Results list doesn't animate (frequent) |
+| Filter change | Filter capsule animates selection (`duration.small`); results arrive as below | same | |
+| **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`) | same | Purpose: *continuity*. Standard spring, never expressive. Only the list's first rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
 | Reduce Motion on | Stack `animation: 'fade'` | same | See §6 |
 
 ## 4. Press & gesture feedback
@@ -87,6 +89,7 @@ Install `expo-haptics` when first needed (`npx expo install expo-haptics`). Nati
 | Failure: invalid code, network error on submit | `notificationAsync(Error)` | `AndroidHaptics.Reject` |
 
 - Android always uses `Haptics.performAndroidHapticsAsync(AndroidHaptics.*)` (system haptic constants: crisp, no VIBRATE permission). Never `impactAsync`/`notificationAsync` on Android (Vibrator-simulated, buzzy), never `Vibration`. **No haptic beats a buzzy one.** Wrap both platforms in one `haptic.success()` / `haptic.select()` … helper.
+- On the brand screens (sign-in, setup) every press gets `haptic.tap()`. **`haptic.wave()`** (three soft pulses on the hand's wave beat) is reserved for the one signature moment: the end of setup ("Lena ist mitda.").
 - **One haptic per user action, in the same frame as the visual, never the only feedback.** Never on scroll, per frame, or on animations the user didn't cause.
 - From a worklet: `scheduleOnRN(fn)`, in `onEnd`, never in `onUpdate`.
 
@@ -110,7 +113,7 @@ The **only** places that get expressive springs + success haptic + symbol effect
 
 1. **Deal redeemed** (staff confirmed headcount): the deal burst pops (`spring.expressive`), success haptic, checkmark draws on. The one "confetti" moment of the app (Lottie later, illustration only).
 2. **Plan shared / vote result arrives:** result card pops in, success haptic.
-3. **Überrasch mich reveal:** stops of the evening stagger in (≤ 5 items, 50 ms apart, `spring.expressive`, total < 400 ms).
+3. **Überrasch mich shuffle** (owner decision 2026-11-26, the one long animation): on "Neu mischen" and on first load the stop cards gather into a deck (`spring.default`), the deck of card backs riffles and cuts while the next evening loads (at least `shuffle.min`), then the new cards are dealt to their places (`spring.expressive`, `shuffle.dealStagger` apart). Interruptible: pressing again mid-deal gathers them back. Changing the setup swaps the cards in place, no shuffle. Reduce Motion: no deck, the cards crossfade. Tokens: `shuffle` in the theme; code: `src/screens/surprise/deck.tsx`.
 4. **Wochenend-Drop opened** (once per week): 5 picks stagger in the same way.
 5. **Onboarding first run** (Erstiwoche kit).
 
@@ -130,6 +133,6 @@ Reduce Motion means **fewer and gentler, not zero**:
 - Animate only `transform` and `opacity` (exception: absolute, childless elements such as a progress fill).
 - Everything runs on the UI thread (Reanimated 4 worklets). `.get()`/`.set()` on shared values, never read them during render.
 - Never animate blur intensity, glass opacity or Android elevation. Crossfade a static layer instead.
-- No `entering` animations on virtualized list rows.
+- No `entering` animations on virtualized list rows. `StaggerIn` animates only the first `stagger.max` rows, which a `FlatList` keeps mounted.
 - 120 Hz on ProMotion: ensure `ios.infoPlist.CADisableMinimumFrameDurationOnPhone: true` in `app.json`.
 - **Feel is judged in a release build on the slowest supported Android device**, not in Expo Go or the simulator.

@@ -1,0 +1,3417 @@
+[
+ {
+  "osm": "node/13125138001",
+  "name": "1. Chemnitzer Billardclub 1952 e. V.",
+  "lat": 50.8288989,
+  "lng": 12.9472404,
+  "address": "Bernhardstraße 68, 09126 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/102849627",
+  "name": "aaltra",
+  "lat": 50.834877,
+  "lng": 12.9120812,
+  "address": "Hohe Straße 33, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9268757301",
+  "name": "Adventure-Minigolf",
+  "lat": 50.7957457,
+  "lng": 12.8923155,
+  "address": "Wladimir-Sagorski-Straße, 09122 Chemnitz",
+  "categories": [
+   "activity"
+  ],
+  "setting": "outdoor",
+  "tags": []
+ },
+ {
+  "osm": "way/130668682",
+  "name": "AJZ Chemnitz",
+  "lat": 50.8609031,
+  "lng": 12.9229475,
+  "address": "Chemnitztalstraße 54, 09114 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5891312834",
+  "name": "AJZ Streetwork",
+  "lat": 50.8309123,
+  "lng": 12.9207384,
+  "address": "Bahnhofstraße 54, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1151604058",
+  "name": "AJZ Streetwork",
+  "lat": 50.8221633,
+  "lng": 12.9598088,
+  "address": "Carl-von-Ossietzky-Straße, 09127 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4248381866",
+  "name": "Alina Art Galerie",
+  "lat": 50.8499435,
+  "lng": 12.9234532,
+  "address": "Schönherrstraße 8, 09113 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/93459722",
+  "name": "Am Mühlberg",
+  "lat": 50.7969473,
+  "lng": 12.9468808,
+  "address": "Gornauer Straße 32, 09125 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/585116387",
+  "name": "Amphitheater & Denkmal mit Skulptur",
+  "lat": 50.8462595,
+  "lng": 12.8778723,
+  "address": "Flemmingstraße 8c, 09116 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/3522156129",
+  "name": "Atomino",
+  "lat": 50.8234848,
+  "lng": 12.922082,
+  "address": "Annaberger Straße 73, 09111 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12880833980",
+  "name": "Ausstellung \"Historische Mikwe\"",
+  "lat": 50.8324116,
+  "lng": 12.9253052,
+  "address": "Bahnhofstraße, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "way/1317667598",
+  "name": "Bad Bernsdorf",
+  "lat": 50.8104548,
+  "lng": 12.9528375,
+  "address": "Bernsdorfer Straße 213, 09126 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12468409102",
+  "name": "Balboa",
+  "lat": 50.8448305,
+  "lng": 12.9264326,
+  "address": "Zöllnerstraße, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/6501149586",
+  "name": "Bazaar Lounge",
+  "lat": 50.8239359,
+  "lng": 12.9256271,
+  "address": "Südbahnstraße, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/11978067445",
+  "name": "Bearnard",
+  "lat": 50.8221723,
+  "lng": 12.894117,
+  "address": "Voigtstraße, 09116 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/11971270298",
+  "name": "Begegnungsstätte Eva",
+  "lat": 50.8088461,
+  "lng": 12.8896275,
+  "address": "Straße Usti nad Labem, 09119 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9243461937",
+  "name": "Begegnungszentrum Aufatmen",
+  "lat": 50.793668,
+  "lng": 12.892792,
+  "address": "Wilhelm-Firl-Straße 11, 09122 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/8796382403",
+  "name": "Billardsalon Donath",
+  "lat": 50.8350489,
+  "lng": 12.8916703,
+  "address": "Erzbergerstraße 2, 09116 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2817515658",
+  "name": "Black Diamond Pub",
+  "lat": 50.8374628,
+  "lng": 12.9006946,
+  "address": "Barbarossastraße 86, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1120051529",
+  "name": "Blau-Weiß-Chemnitz 02",
+  "lat": 50.8436299,
+  "lng": 12.9184614,
+  "address": "Promenadenstraße 48, 09111 Chemnitz",
+  "categories": [
+   "activity"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13588443241",
+  "name": "Bloom Boom",
+  "lat": 50.8311315,
+  "lng": 12.9227553,
+  "address": "Moritzstraße 20, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2559511138",
+  "name": "Bodyloft Grüna",
+  "lat": 50.8100557,
+  "lng": 12.7835514,
+  "address": "Chemnitzer Straße 105, Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12504519101",
+  "name": "Bohnen Meister",
+  "lat": 50.8334181,
+  "lng": 12.8965462,
+  "address": "Walter-Oertel-Straße, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/9494760037",
+  "name": "Bohnenmeister",
+  "lat": 50.8232855,
+  "lng": 12.922703,
+  "address": "Annaberger Straße 73, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/3105329252",
+  "name": "Boofe-Stube",
+  "lat": 50.8197971,
+  "lng": 12.9351841,
+  "address": "Bernsdorfer Straße 68, 09126 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2319210492",
+  "name": "Boulderlounge Chemnitz",
+  "lat": 50.8171629,
+  "lng": 12.9213063,
+  "address": "Altchemnitzer Straße 27, 09120 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/14157464852",
+  "name": "Boulderlounge Chemnitz Bistro",
+  "lat": 50.8172587,
+  "lng": 12.9214363,
+  "address": "Altchemnitzer Straße 27, 09120 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2775256052",
+  "name": "Bowlingbahn",
+  "lat": 50.8529692,
+  "lng": 12.88258,
+  "address": "Leipziger Straße 193, 09114 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5172418269",
+  "name": "BOWLINGTREFF Chemnitz",
+  "lat": 50.8210422,
+  "lng": 12.8971749,
+  "address": "Neefestraße 58, 09119 Chemnitz",
+  "categories": [
+   "activity"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/7176264059",
+  "name": "Brauclub",
+  "lat": 50.8332536,
+  "lng": 12.9210616,
+  "address": "Straße der Nationen, 09111 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/14377885201",
+  "name": "Break Spot",
+  "lat": 50.8326117,
+  "lng": 12.9179002,
+  "address": "Innere Klosterstraße 1, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/298251298",
+  "name": "Brettlhütte",
+  "lat": 50.787553,
+  "lng": 12.9169459,
+  "address": "Försterwinkel 2, 09125 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/914528998",
+  "name": "BSC Rapid Chemnitz",
+  "lat": 50.8131051,
+  "lng": 12.8910903,
+  "address": "Irkutsker Straße 125, 09119 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2307531374",
+  "name": "Bull’s Eye Sportsbar",
+  "lat": 50.8423614,
+  "lng": 12.9373228,
+  "address": "Hainstraße 106, 09130 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/9243461940",
+  "name": "Bürgertreff „bei Heckerts“",
+  "lat": 50.7939015,
+  "lng": 12.8944758,
+  "address": "Wilhelm-Firl-Straße, 09122 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13941731954",
+  "name": "Bürgerzentrum",
+  "lat": 50.8420813,
+  "lng": 12.9058117,
+  "address": "Leipziger Straße 39, 09113 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2747382370",
+  "name": "Café & Tee Contor",
+  "lat": 50.8338832,
+  "lng": 12.9182613,
+  "address": "Börnichsgasse 2a, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/860483523",
+  "name": "CAFE 21",
+  "lat": 50.8315112,
+  "lng": 12.9389537,
+  "address": "Zietenstraße 7, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2833059116",
+  "name": "Cafe am Rosenhof",
+  "lat": 50.831508,
+  "lng": 12.917895,
+  "address": "Rosenhof, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2423711912",
+  "name": "Café am Schlosspark",
+  "lat": 50.8443591,
+  "lng": 12.9122337,
+  "address": "Salzstraße 40, 09113 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13820979220",
+  "name": "Café Baris",
+  "lat": 50.8414085,
+  "lng": 12.9361602,
+  "address": "Hainstraße, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/420538201",
+  "name": "Café Gartenbahn",
+  "lat": 50.8497103,
+  "lng": 12.9149207,
+  "address": "Küchwaldring, 09113 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2563162778",
+  "name": "Café im Weltecho",
+  "lat": 50.8283912,
+  "lng": 12.9203204,
+  "address": "Annaberger Straße 24, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/8655958044",
+  "name": "Café International",
+  "lat": 50.8383517,
+  "lng": 12.9361321,
+  "address": "Gießerstraße, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1579667833",
+  "name": "Café Pension Helene",
+  "lat": 50.8302983,
+  "lng": 12.9408049,
+  "address": "Adelsbergstraße 10, 09126 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/6364101385",
+  "name": "Café Reiterhof",
+  "lat": 50.7663888,
+  "lng": 12.8925999,
+  "address": "Wasserschloßweg 5a, 09123 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/118359783",
+  "name": "Café Smart",
+  "lat": 50.8295616,
+  "lng": 12.9157024,
+  "address": "Falkeplatz 10, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1903089788",
+  "name": "Cafe Trend",
+  "lat": 50.8644437,
+  "lng": 12.8666916,
+  "address": "Ringstraße 17, 09247 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2423706516",
+  "name": "Cafe Türmer",
+  "lat": 50.8321055,
+  "lng": 12.9185754,
+  "address": "Markt, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2910563062",
+  "name": "cafete⁵⁵",
+  "lat": 50.8149031,
+  "lng": 12.9306639,
+  "address": "Reichenhainer Straße 55, 09126 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5516283020",
+  "name": "Cafeteria Esspunkt",
+  "lat": 50.8480165,
+  "lng": 12.8941398,
+  "address": "Bürgerstraße, 09113 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13835280401",
+  "name": "Caniço",
+  "lat": 50.8350679,
+  "lng": 12.9398781,
+  "address": "Zietenstraße 42, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/76021610",
+  "name": "Carlowitz Congresscenter Chemnitz",
+  "lat": 50.8355784,
+  "lng": 12.9204424,
+  "address": "Theaterstraße 3, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12013315352",
+  "name": "CASA'D",
+  "lat": 50.8301166,
+  "lng": 12.906757,
+  "address": "Enzmannstraße 17, 09112 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/613735592",
+  "name": "Chemnitz Open Space",
+  "lat": 50.8360202,
+  "lng": 12.9235864,
+  "address": "Brückenstraße 10, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/27074403",
+  "name": "Chemnitzer Tennis-Club Küchwald e. V.",
+  "lat": 50.8492315,
+  "lng": 12.9065676,
+  "address": "Sechserweg 15, 09113 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2439725525",
+  "name": "Christel's Bier-Pub",
+  "lat": 50.8278766,
+  "lng": 12.9360193,
+  "address": "Bernhardstraße 20, 09126 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1163565538",
+  "name": "Ciao Mau",
+  "lat": 50.828531,
+  "lng": 12.8992149,
+  "address": "Agricolastraße 65, 09112 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2245274808",
+  "name": "CineStar",
+  "lat": 50.8336945,
+  "lng": 12.9209944,
+  "address": "Neumarkt, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2418551505",
+  "name": "City Pub Chemnitz",
+  "lat": 50.8357489,
+  "lng": 12.9218278,
+  "address": "Brückenstraße 17, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/256635267",
+  "name": "Club FX",
+  "lat": 50.8372384,
+  "lng": 12.9280895,
+  "address": "Carolastraße, 09111 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2767937037",
+  "name": "Club Heinrich",
+  "lat": 50.8389125,
+  "lng": 12.953907,
+  "address": "Heinrich-Schütz-Straße 90, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5012827514",
+  "name": "Club im Weltecho",
+  "lat": 50.8285194,
+  "lng": 12.920073,
+  "address": "Annaberger Straße 24, 09111 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2114129023",
+  "name": "Club Krone",
+  "lat": 50.8320458,
+  "lng": 12.9496011,
+  "address": "Augustusburger Straße 167, 09126 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/3846429298",
+  "name": "Club Luna",
+  "lat": 50.8509091,
+  "lng": 12.8909924,
+  "address": "Leipziger Straße 112, 09114 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/350249056",
+  "name": "Clubkino Siegmar",
+  "lat": 50.8152795,
+  "lng": 12.8389923,
+  "address": "Zwickauer Straße 425, 09117 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2499618703",
+  "name": "Coffee Fellows",
+  "lat": 50.8457936,
+  "lng": 12.9381051,
+  "address": "Thomas-Mann-Platz 1, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1014038446",
+  "name": "Coffee Fellows",
+  "lat": 50.8339589,
+  "lng": 12.9208129,
+  "address": "Am Wall, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/339871269",
+  "name": "Cortina Eiscafé",
+  "lat": 50.8342192,
+  "lng": 12.9233947,
+  "address": "Straße der Nationen 12, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/61849560",
+  "name": "CPSV-Sporthalle",
+  "lat": 50.8447583,
+  "lng": 12.9447705,
+  "address": "Forststraße 9, 09130 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/61849934",
+  "name": "CPSV-Stadion",
+  "lat": 50.845866,
+  "lng": 12.945579,
+  "address": "Forststraße, 09130 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1028598069",
+  "name": "CVJM Computerclub",
+  "lat": 50.8288225,
+  "lng": 12.890133,
+  "address": "Am Laubengang 15, 09116 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/538850002",
+  "name": "Dachsbaude",
+  "lat": 50.8207585,
+  "lng": 12.7866533,
+  "address": "Pleißaer Straße 68, 09224 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/7768921595",
+  "name": "Damas Baklava",
+  "lat": 50.8343204,
+  "lng": 12.917888,
+  "address": "Innere Klosterstraße, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/25570891",
+  "name": "dasTietz",
+  "lat": 50.830927,
+  "lng": 12.9232826,
+  "address": "Moritzstraße 20, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2478046281",
+  "name": "Deutsches Rotes Kreuz",
+  "lat": 50.8471066,
+  "lng": 12.9389096,
+  "address": "Dresdner Straße, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/93180774",
+  "name": "Deutsches Spielemuseum",
+  "lat": 50.8205732,
+  "lng": 12.8925545,
+  "address": "Neefestraße 78a, 09119 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13028560502",
+  "name": "Die wilde Dreizehn",
+  "lat": 50.8273312,
+  "lng": 12.913392,
+  "address": "Am Walkgraben 13, 09119 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1014038439",
+  "name": "Dolce Vita Cafébar",
+  "lat": 50.8338265,
+  "lng": 12.9209531,
+  "address": "Am Wall, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4720934407",
+  "name": "Domizil e.V.",
+  "lat": 50.8421784,
+  "lng": 12.905788,
+  "address": "Leipziger Straße, 09113 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/6634409544",
+  "name": "Dreamers by Bohnenmeister",
+  "lat": 50.8447808,
+  "lng": 12.9258905,
+  "address": "Brühl 73, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/207841787",
+  "name": "Dreifelderhalle",
+  "lat": 50.8026811,
+  "lng": 12.9354246,
+  "address": "Südring 501, 09125 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/109097067",
+  "name": "Ebersdorfer Schulmuseum",
+  "lat": 50.8711458,
+  "lng": 12.9649664,
+  "address": "Silcherstraße 1, 09131 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/628077929",
+  "name": "Einbahnstraße",
+  "lat": 50.842238,
+  "lng": 12.9247078,
+  "address": "Brühl 36, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/1837434323",
+  "name": "Eiscafe Glösa",
+  "lat": 50.8839117,
+  "lng": 12.9430876,
+  "address": "Slevogtstraße 43, 09114 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/10209903740",
+  "name": "Eiscafé Venezia",
+  "lat": 50.8045592,
+  "lng": 12.8606058,
+  "address": "Im Neefepark 5, 09116 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/275564583",
+  "name": "Eisgarten an der Kaßbergauffahrt",
+  "lat": 50.8335624,
+  "lng": 12.9153096,
+  "address": "Theaterstraße, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "relation/10628591",
+  "name": "Eisschnelllaufbahn 400m",
+  "lat": 50.8498503,
+  "lng": 12.8988397,
+  "address": "Wittgensdorfer Straße 2a, 09114 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "relation/17502873",
+  "name": "Eissportzentrum \"Jutta Müller\" Chemnitz",
+  "lat": 50.8503202,
+  "lng": 12.8972703,
+  "address": "Wittgensdorfer Straße 2a, 09114 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12183640883",
+  "name": "Emils 1910",
+  "lat": 50.8328151,
+  "lng": 12.9208874,
+  "address": "Am Rathaus 1, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/13175837066",
+  "name": "Emma’s Café",
+  "lat": 50.8325617,
+  "lng": 12.9230679,
+  "address": "Johannisplatz 10, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2721132804",
+  "name": "Emmas Onkel",
+  "lat": 50.8313635,
+  "lng": 12.8977395,
+  "address": "Weststraße 67, 09112 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9268796034",
+  "name": "Escaperoom",
+  "lat": 50.7956719,
+  "lng": 12.8923465,
+  "address": "Wladimir-Sagorski-Straße, 09122 Chemnitz",
+  "categories": [
+   "activity",
+   "games"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/59506172",
+  "name": "Evangelische Studentengemeinde",
+  "lat": 50.8161152,
+  "lng": 12.936344,
+  "address": "Wartburgstraße 42, 09126 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13144834432",
+  "name": "Evil Fly",
+  "lat": 50.8436018,
+  "lng": 12.9031081,
+  "address": "Arthur-Bretschneider-Straße, 09113 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5691703346",
+  "name": "exit Sachsen",
+  "lat": 50.8414752,
+  "lng": 12.9238212,
+  "address": "Brühl 41-43, 09111 Chemnitz",
+  "categories": [
+   "activity",
+   "games"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/6267686160",
+  "name": "exit Sachsen",
+  "lat": 50.8338837,
+  "lng": 12.922937,
+  "address": "Straße der Nationen 12, Chemnitz",
+  "categories": [
+   "activity",
+   "games"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/567378909",
+  "name": "Fasskeller Café",
+  "lat": 50.8360801,
+  "lng": 12.9156307,
+  "address": "Seeberplatz, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/99520721",
+  "name": "Feel Good Club",
+  "lat": 50.8002892,
+  "lng": 12.9019685,
+  "address": "Dittersdorfer Straße 83, 09120 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/845023144",
+  "name": "Filmclub »mittendrin«",
+  "lat": 50.8181593,
+  "lng": 12.930151,
+  "address": "Reichenhainer Straße 35/37, 09126 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/3990180097",
+  "name": "Fireball Bowling",
+  "lat": 50.8329489,
+  "lng": 12.9653792,
+  "address": "Fürstenstraße 261, 09130 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1139092539",
+  "name": "Fitness world",
+  "lat": 50.8662074,
+  "lng": 12.8550635,
+  "address": "Querstraße, 09247 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12441541182",
+  "name": "Fledermaus die Kellerbar",
+  "lat": 50.8363906,
+  "lng": 12.9281095,
+  "address": "Bahnhofstraße, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/3812779442",
+  "name": "Flughafenkneipe",
+  "lat": 50.8091606,
+  "lng": 12.8928679,
+  "address": "Stollberger Straße, 09120 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1260018349",
+  "name": "FPM-Club",
+  "lat": 50.8169783,
+  "lng": 12.9360316,
+  "address": "Vettersstraße 72, 09126 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "node/13124666491",
+  "name": "Frauenzentrum Lila Villa",
+  "lat": 50.8348098,
+  "lng": 12.9106476,
+  "address": "Kaßbergstraße 22, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/94332625",
+  "name": "Freizeitzentrum Adelsberg",
+  "lat": 50.8086713,
+  "lng": 12.9725028,
+  "address": "Otto-Thörner-Straße 20, 09127 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/8009435952",
+  "name": "FRESSTheater",
+  "lat": 50.8103943,
+  "lng": 12.950067,
+  "address": "Eislebener Straße 8, 09126 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1026414857",
+  "name": "Friedrich-Hähnel Sportplatz",
+  "lat": 50.8037849,
+  "lng": 12.8964633,
+  "address": "Scheffelstraße, 09120 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12956794754",
+  "name": "Fritz Theater",
+  "lat": 50.8235431,
+  "lng": 12.8417241,
+  "address": "Kirchhoffstraße 34, 09117 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/832444978",
+  "name": "Frollein Sommer",
+  "lat": 50.8195182,
+  "lng": 12.93643,
+  "address": "Bernsdorfer Straße 57, 09126 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2818191049",
+  "name": "Galerie hinten",
+  "lat": 50.8305472,
+  "lng": 12.9396664,
+  "address": "Augustusburger Straße 102, 09126 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "node/2563162780",
+  "name": "Galerie im Weltecho",
+  "lat": 50.8283369,
+  "lng": 12.9200706,
+  "address": "Annaberger Straße 24, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12877071825",
+  "name": "Garagen am Kulturhaus Arthur",
+  "lat": 50.8348178,
+  "lng": 12.9119195,
+  "address": "Hohe Straße, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/860681323",
+  "name": "Garagen Campus",
+  "lat": 50.8223214,
+  "lng": 12.8884155,
+  "address": "Zwickauer Straße 164, 09116 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12877066185",
+  "name": "Garagenhof Hainstraße",
+  "lat": 50.8443018,
+  "lng": 12.9405499,
+  "address": "Hainstraße, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12877076868",
+  "name": "Garagenhof Theaterstraße",
+  "lat": 50.833036,
+  "lng": 12.9150305,
+  "address": "Theaterstraße, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/92310179",
+  "name": "Gartenheim \"Frohe Zukunft\"",
+  "lat": 50.8281529,
+  "lng": 12.8777085,
+  "address": "Am Heim 17, 09116 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/355835065",
+  "name": "Gartenheim \"Spaten\"",
+  "lat": 50.8247704,
+  "lng": 12.8591624,
+  "address": "Harthweg 100, 09116 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/11034664672",
+  "name": "Gartenstadtcafé",
+  "lat": 50.8266236,
+  "lng": 12.9556026,
+  "address": "Geibelstraße 47, 09127 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/479676368",
+  "name": "Gaststätte Schreberhain",
+  "lat": 50.8081682,
+  "lng": 12.9309997,
+  "address": "Werner-Seelenbinder-Straße 45, 09120 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4353215729",
+  "name": "Gelato Valentino",
+  "lat": 50.8327402,
+  "lng": 12.9197366,
+  "address": "Markt 1, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/33682420",
+  "name": "IFA-Kneipchen \"Verlängerung\"",
+  "lat": 50.8332331,
+  "lng": 12.972823,
+  "address": "Eubaer Straße 71, 09127 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4416760965",
+  "name": "Imagine",
+  "lat": 50.8223267,
+  "lng": 12.9264962,
+  "address": "Reichenhainer Straße 9, 09126 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/87725789",
+  "name": "Industriemuseum Chemnitz",
+  "lat": 50.8240758,
+  "lng": 12.8998602,
+  "address": "Zwickauer Straße 119, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/444746347",
+  "name": "Jahnbaude",
+  "lat": 50.835636,
+  "lng": 12.9498604,
+  "address": "Humboldtstraße, 09130 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1161767566",
+  "name": "Jugendclub \"The Club\" Röhrsdorf",
+  "lat": 50.8629398,
+  "lng": 12.8376159,
+  "address": "Schulgasse 36, 09247 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/791150357",
+  "name": "Jugendclub Pavillon",
+  "lat": 50.7916204,
+  "lng": 12.8850002,
+  "address": "Markersdorfer Straße 139, 09123 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/3207439361",
+  "name": "JugendMedienZentrum Bumerang",
+  "lat": 50.8341345,
+  "lng": 12.933387,
+  "address": "Sonnenstraße 27, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12303045505",
+  "name": "Julius im Schocken",
+  "lat": 50.8338928,
+  "lng": 12.9253041,
+  "address": "Stefan-Heym-Platz 1, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/567378911",
+  "name": "Kabarettkeller",
+  "lat": 50.835047,
+  "lng": 12.9157629,
+  "address": "An der Markthalle, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9206606074",
+  "name": "Kaffeehaus Voigt",
+  "lat": 50.7877708,
+  "lng": 12.9506338,
+  "address": "Erfenschlager Straße 70, 09125 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/1667817482",
+  "name": "KaffeeSatz",
+  "lat": 50.8346058,
+  "lng": 12.9397345,
+  "address": "Zietenstraße 40, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2927610477",
+  "name": "Kaffeestüb'l",
+  "lat": 50.8141771,
+  "lng": 12.9868835,
+  "address": "Adelsbergstraße, 09127 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/198795881",
+  "name": "Kappler Stübchen",
+  "lat": 50.8245247,
+  "lng": 12.8947701,
+  "address": "Kappelbachgasse, 09116 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9975023470",
+  "name": "Karl mag's süß",
+  "lat": 50.8418178,
+  "lng": 12.924057,
+  "address": "Untere Aktienstraße 12, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/12729235382",
+  "name": "Karl Schmidt-Rottluff Haus",
+  "lat": 50.8350471,
+  "lng": 12.8482796,
+  "address": "Limbacher Straße, 09116 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/44032502",
+  "name": "Kath. Gemeindezentrum Propstei",
+  "lat": 50.8290576,
+  "lng": 12.9123881,
+  "address": "Hohe Straße 1, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1434904932",
+  "name": "Kath. Studentengemeinde St. Borromäus",
+  "lat": 50.8289606,
+  "lng": 12.9124524,
+  "address": "Hohe Straße 1, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4573855643",
+  "name": "Katz & Maus",
+  "lat": 50.8416767,
+  "lng": 12.9239935,
+  "address": "Untere Aktienstraße 7, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/14284659683",
+  "name": "Kenzo",
+  "lat": 50.8502254,
+  "lng": 12.9451007,
+  "address": "Klarastraße 18, 09131 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/99347587",
+  "name": "KiG Kulturhaus in Grüna",
+  "lat": 50.8128104,
+  "lng": 12.7984445,
+  "address": "Chemnitzer Straße 46, 09224 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/3207448261",
+  "name": "Kinder und Jugendklub Mikado",
+  "lat": 50.834106,
+  "lng": 12.9335743,
+  "address": "Sonnenstraße 29, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/94567352",
+  "name": "Kinder- und Jugendclub „B-Plan“",
+  "lat": 50.8081835,
+  "lng": 12.9494743,
+  "address": "Bernsdorfer Straße 218, 09126 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/119676455",
+  "name": "Kinder- und Jugendhaus Compact",
+  "lat": 50.7869326,
+  "lng": 12.899957,
+  "address": "Alfred-Neubert-Straße, 09123 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/144274418",
+  "name": "Kinder- und Jugendhaus Substanz",
+  "lat": 50.841039,
+  "lng": 12.9481029,
+  "address": "Heinrich-Schütz-Straße 47, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/997114127",
+  "name": "Kinder- und Jugendhauses „UK“",
+  "lat": 50.8078482,
+  "lng": 12.8825871,
+  "address": "Straße Usti nad Labem, 09119 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1035948621",
+  "name": "Kinder- und Jugendklub EL ZWO",
+  "lat": 50.8216593,
+  "lng": 12.9611326,
+  "address": "Liddy-Ebersberger-Straße, 09127 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12290359491",
+  "name": "Kinder- und Jugendzentrum PunktWest",
+  "lat": 50.8210235,
+  "lng": 12.837384,
+  "address": "Oberfrohnaer Straße 35, 09117 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2435835465",
+  "name": "Kino im Weltecho",
+  "lat": 50.8284656,
+  "lng": 12.920321,
+  "address": "Annaberger Straße 24, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2596591169",
+  "name": "KKT Dojo",
+  "lat": 50.785587,
+  "lng": 12.9015146,
+  "address": "Alfred-Neubert-Straße 21b, 09123 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/102602774",
+  "name": "Kletterzentrum Chemnitz",
+  "lat": 50.839861,
+  "lng": 12.9073476,
+  "address": "Matthesstraße 20, 09113 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1040162755",
+  "name": "Konditorei & Kaffeehaus Rabenstein",
+  "lat": 50.8315676,
+  "lng": 12.8188395,
+  "address": "Oberfrohnaer Straße 118, 09117 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/965623279",
+  "name": "Küchwaldbühne",
+  "lat": 50.849675,
+  "lng": 12.9086342,
+  "address": "Küchwaldring 34, 09113 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12416184239",
+  "name": "Kulturbahnhof",
+  "lat": 50.8234296,
+  "lng": 12.9261066,
+  "address": "Reichenhainer Straße, 09120 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12844881978",
+  "name": "Kulturhaus Arthur",
+  "lat": 50.83492,
+  "lng": 12.9120952,
+  "address": "Hohe Straße 33, Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2774894116",
+  "name": "Künstlerbar",
+  "lat": 50.8368958,
+  "lng": 12.9170671,
+  "address": "Hartmannstraße 7d, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/47861366",
+  "name": "Kunstsammlungen Chemnitz",
+  "lat": 50.837713,
+  "lng": 12.9245042,
+  "address": "Theaterplatz 1, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9198051770",
+  "name": "Landeskirchliche Gemeinschaft Chemnitz-Hilbersdorf",
+  "lat": 50.8527355,
+  "lng": 12.9404644,
+  "address": "Hilbersdorfer Straße, 09131 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/72786767",
+  "name": "Lapidarium",
+  "lat": 50.8452664,
+  "lng": 12.9137581,
+  "address": "Salzstraße, 09113 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "node/567378910",
+  "name": "Larry's Irish Pub",
+  "lat": 50.8351712,
+  "lng": 12.9157863,
+  "address": "An der Markthalle 1, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/6681014733",
+  "name": "Lasergame",
+  "lat": 50.7959842,
+  "lng": 12.8919426,
+  "address": "Wladimir-Sagorski-Straße 20, 09122 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13157716208",
+  "name": "Lern-und Gedenkort Kaßberg-Gefängnis",
+  "lat": 50.832257,
+  "lng": 12.9127517,
+  "address": "Kaßbergstraße 16c, Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1500655667",
+  "name": "Lienau's Pub",
+  "lat": 50.8205629,
+  "lng": 12.8800573,
+  "address": "Zwickauer Straße 222, 09116 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1118717518",
+  "name": "Limbacher 50 der Imbiss",
+  "lat": 50.8637539,
+  "lng": 12.8256003,
+  "address": "Limbacher Straße, 09247 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2418162445",
+  "name": "Lokomov",
+  "lat": 50.830632,
+  "lng": 12.9394803,
+  "address": "Augustusburger Straße 102, 09126 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/7622718748",
+  "name": "LOLA Kiosk",
+  "lat": 50.8407751,
+  "lng": 12.9244857,
+  "address": "Georgstraße 22, Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12180998349",
+  "name": "LOOP Rooftop Bar",
+  "lat": 50.8225872,
+  "lng": 12.8947098,
+  "address": "Zwickauer Straße 145, 09116 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/997114126",
+  "name": "Lothar Franke Sportplatz",
+  "lat": 50.8071904,
+  "lng": 12.8806322,
+  "address": "Straße Usti nad Labem, 09119 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4132653746",
+  "name": "Malima",
+  "lat": 50.8207113,
+  "lng": 12.9271322,
+  "address": "Reichenhainer Straße 28, 09126 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9876352128",
+  "name": "Marianne Brandt Haus",
+  "lat": 50.8283474,
+  "lng": 12.9053267,
+  "address": "Heinrich-Beck-Straße 22, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "node/1119135825",
+  "name": "Marion u. Nino's Kleingartenklause",
+  "lat": 50.8634919,
+  "lng": 12.8518163,
+  "address": "Beethovenweg 2, 09247 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/770510281",
+  "name": "Maroon Bar",
+  "lat": 50.8279865,
+  "lng": 12.8994867,
+  "address": "Ulmenstraße 16, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/118372909",
+  "name": "Metropol",
+  "lat": 50.828214,
+  "lng": 12.9145493,
+  "address": "Zwickauer Straße 11, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2488515915",
+  "name": "Mocha Bubble tea",
+  "lat": 50.845759,
+  "lng": 12.9382082,
+  "address": "Thomas-Mann-Platz, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/296031522",
+  "name": "Modellflugplatz Adelsberg",
+  "lat": 50.8183531,
+  "lng": 12.9925858,
+  "address": "Balzacweg, 09127 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9813273313",
+  "name": "Moe`s",
+  "lat": 50.8343719,
+  "lng": 12.9181669,
+  "address": "Innere Klosterstraße 8, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2945289957",
+  "name": "Monk",
+  "lat": 50.8340642,
+  "lng": 12.8969129,
+  "address": "Franz-Mehring-Straße, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/11145710370",
+  "name": "Moulan",
+  "lat": 50.8314784,
+  "lng": 12.9177685,
+  "address": "Rosenhof 11a, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2248994244",
+  "name": "Mozart",
+  "lat": 50.8373364,
+  "lng": 12.9263946,
+  "address": "Straße der Nationen 56, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9840473896",
+  "name": "Munzer Braumanufaktur",
+  "lat": 50.8269341,
+  "lng": 12.9126081,
+  "address": "Reichsstraße 1, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/297470198",
+  "name": "Museum für Naturkunde Chemnitz",
+  "lat": 50.8313692,
+  "lng": 12.9232767,
+  "address": "Moritzstraße 20, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/92694045",
+  "name": "Museum für Sächsische Fahrzeuge Chemnitz",
+  "lat": 50.8262503,
+  "lng": 12.9083002,
+  "address": "Zwickauer Straße 77, 09112 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/118373570",
+  "name": "Museum Gunzenhauser",
+  "lat": 50.8285927,
+  "lng": 12.9153192,
+  "address": "Stollberger Straße 2, 09119 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/277798598",
+  "name": "Musikkombinat Chemnitz",
+  "lat": 50.8435427,
+  "lng": 12.9237713,
+  "address": "Mühlenstraße 94, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/414142989",
+  "name": "Neue Sächsische Galerie Chemnitz",
+  "lat": 50.8311426,
+  "lng": 12.9228827,
+  "address": "Bahnhofstraße, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4064856363",
+  "name": "Nomad Bakery & Deli",
+  "lat": 50.8334404,
+  "lng": 12.9190612,
+  "address": "Webergasse 1, Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12180998348",
+  "name": "Nomd Bakery and Deli 145",
+  "lat": 50.8225496,
+  "lng": 12.8944475,
+  "address": "Zwickauer Straße 145, 09116 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/11094205427",
+  "name": "nouri.",
+  "lat": 50.8353604,
+  "lng": 12.9006971,
+  "address": "Barbarossastraße 69, 09112 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/11373724084",
+  "name": "odc Oberdeck Chemnitz",
+  "lat": 50.8274629,
+  "lng": 12.9133545,
+  "address": "Am Walkgraben 13, 09119 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1718032238",
+  "name": "Odradek",
+  "lat": 50.839251,
+  "lng": 12.906022,
+  "address": "Leipziger Straße 3, 09113 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/1447944168",
+  "name": "OFF-Bühne Komplex",
+  "lat": 50.8338328,
+  "lng": 12.9399523,
+  "address": "Körnerstraße, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/47863002",
+  "name": "Opernhaus Chemnitz",
+  "lat": 50.8383475,
+  "lng": 12.9241456,
+  "address": "Theaterplatz 2, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12957703530",
+  "name": "PEACEFOOD",
+  "lat": 50.8391529,
+  "lng": 12.9369084,
+  "address": "Uhlandstraße 30, Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/845023134",
+  "name": "PEB-Club",
+  "lat": 50.8178253,
+  "lng": 12.9302672,
+  "address": "Reichenhainer Straße 35/37, 09126 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "node/5913271485",
+  "name": "Pentagon 3",
+  "lat": 50.835543,
+  "lng": 12.922271,
+  "address": "Brückenstraße, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/46694661",
+  "name": "Postsportheim",
+  "lat": 50.8048769,
+  "lng": 12.9543083,
+  "address": "Marktsteig 110, 09125 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/98118626",
+  "name": "Powerhall",
+  "lat": 50.8640493,
+  "lng": 12.8576867,
+  "address": "Wildparkstraße 8, 09247 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/90995425",
+  "name": "Puppenstube",
+  "lat": 50.8320539,
+  "lng": 12.8942781,
+  "address": "Horst-Menzel-Straße 28a, 09112 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2712674537",
+  "name": "Quetzal Schokoladenbar",
+  "lat": 50.834645,
+  "lng": 12.9239208,
+  "address": "Straße der Nationen 12, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5367452068",
+  "name": "Raabe",
+  "lat": 50.8265636,
+  "lng": 12.832794,
+  "address": "Oberfrohnaer Straße 72, 09117 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4063666134",
+  "name": "Radballhalle",
+  "lat": 50.8303384,
+  "lng": 12.8234088,
+  "address": "Georgenkirchweg 28, 09117 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12531788499",
+  "name": "Reset",
+  "lat": 50.8381712,
+  "lng": 12.9329816,
+  "address": "Dresdner Straße 48a, 09130 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1380186125",
+  "name": "Rosmarinstraße",
+  "lat": 50.8193541,
+  "lng": 12.8461458,
+  "address": "Rosmarinstraße, 09117 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4352203449",
+  "name": "Sächsisch-Vogtländischer Bierhof",
+  "lat": 50.8375917,
+  "lng": 12.8767535,
+  "address": "Rudolf-Krahl-Straße 38, 09116 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/23757830",
+  "name": "Sächsisches Eisenbahnmuseum",
+  "lat": 50.8621274,
+  "lng": 12.9677156,
+  "address": "An der Dresdner Bahnlinie, 09131 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/8037711254",
+  "name": "Sächsisches Eisenbahnmuseum Chemnitz",
+  "lat": 50.8609732,
+  "lng": 12.9532742,
+  "address": "Frankenberger Straße 172, 09131 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12151325951",
+  "name": "Sächsisches Eisenbahnmuseum e. V.",
+  "lat": 50.8614381,
+  "lng": 12.9665393,
+  "address": "An der Dresdner Bahnlinie, 09131 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1162193435",
+  "name": "Satir",
+  "lat": 50.8368724,
+  "lng": 12.9164061,
+  "address": "An der Markthalle 11, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9863477203",
+  "name": "Schäfer's",
+  "lat": 50.8309527,
+  "lng": 12.8519761,
+  "address": "Kalkstraße 48, 09116 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/412860192",
+  "name": "Schloßbergmuseum Chemnitz",
+  "lat": 50.8451796,
+  "lng": 12.9149921,
+  "address": "Schloßberg 12, 09113 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2950999683",
+  "name": "Schloßcafé",
+  "lat": 50.7690088,
+  "lng": 12.890141,
+  "address": "Wasserschloßweg 6, 09123 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/2096291747",
+  "name": "Schloßteichpavillon",
+  "lat": 50.8413082,
+  "lng": 12.9130099,
+  "address": "Schloßteichstraße, 09113 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1078969754",
+  "name": "Schönauer Höhe",
+  "lat": 50.8237744,
+  "lng": 12.8732256,
+  "address": "Harthweg 33, 09116 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/213139018",
+  "name": "Schützenhaus Irmscher",
+  "lat": 50.8790439,
+  "lng": 12.8739049,
+  "address": "Fabrikstraße 4, 09228 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/197249494",
+  "name": "Schwimmhalle",
+  "lat": 50.8052684,
+  "lng": 12.9305587,
+  "address": "Werner-Seelenbinder-Straße, 09120 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/93215386",
+  "name": "Schwimmhalle Gablenz",
+  "lat": 50.8320508,
+  "lng": 12.9554674,
+  "address": "Augustusburger Straße 197, 09127 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/355834728",
+  "name": "Siedlerheim",
+  "lat": 50.8663713,
+  "lng": 12.9450017,
+  "address": "Edwin-Hoernle-Straße, 09131 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/135413254",
+  "name": "smac Staatliches Museum für Archäologie Chemnitz",
+  "lat": 50.8340807,
+  "lng": 12.9250479,
+  "address": "Stefan-Heym-Platz 1, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9440770752",
+  "name": "SMD Chemnitz",
+  "lat": 50.816939,
+  "lng": 12.9361505,
+  "address": "Vettersstraße 72, 09126 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/2441134171",
+  "name": "Sonnenbergstübl",
+  "lat": 50.8375641,
+  "lng": 12.9398612,
+  "address": "Gießerstraße, 09130 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/14316453505",
+  "name": "Spinnbau",
+  "lat": 50.8167785,
+  "lng": 12.9172657,
+  "address": "Altchemnitzer Straße 27, 09120 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/294662836",
+  "name": "Spinnerei",
+  "lat": 50.816485,
+  "lng": 12.9213948,
+  "address": "Altchemnitzer Straße 5a, 09120 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/997058992",
+  "name": "Sport- und Spielverein Textima Chemnitz",
+  "lat": 50.7894585,
+  "lng": 12.9563641,
+  "address": "Sportlerweg 15, 09125 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/10315683",
+  "name": "Sportforum",
+  "lat": 50.8048129,
+  "lng": 12.9336343,
+  "address": "Reichenhainer Straße, 09125 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/28034194",
+  "name": "Sportfreunde Chemnitz Süd e.V.",
+  "lat": 50.7835241,
+  "lng": 12.9075859,
+  "address": "Eisenweg 115, 09123 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1163806774",
+  "name": "Sportgaststätte Rabenstein",
+  "lat": 50.8275506,
+  "lng": 12.837444,
+  "address": "Weydemeyerstraße 244, 09117 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/120399038",
+  "name": "Sporthalle des Chemnitzer Polizeisportverein e. V.",
+  "lat": 50.7868499,
+  "lng": 12.8805925,
+  "address": "Ernst-Wabra-Straße, 09123 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/999450781",
+  "name": "Sporthallenkomplex Dittersdorfer Straße",
+  "lat": 50.7934225,
+  "lng": 12.8997084,
+  "address": "Dittersdorfer Straße 146a, 09122 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1039082319",
+  "name": "Sportjugendtreff Chemnitz Dittersdorfer Straße",
+  "lat": 50.8081887,
+  "lng": 12.9001585,
+  "address": "Dittersdorfer Straße, 09120 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/320896696",
+  "name": "Sportlerheim SV Eiche",
+  "lat": 50.8122375,
+  "lng": 12.8183825,
+  "address": "Ostwaldweg, 09117 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "relation/19133815",
+  "name": "Sportplatz \"Am Ostwaldweg\"",
+  "lat": 50.8119369,
+  "lng": 12.8166733,
+  "address": "Ostwaldweg, 09117 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/30860364",
+  "name": "Sportplatz Höhensonne",
+  "lat": 50.8720639,
+  "lng": 12.959914,
+  "address": "Max-Saupe-Straße 70a, Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1311772007",
+  "name": "Sportplatz im Förderzentrum",
+  "lat": 50.8447209,
+  "lng": 12.8771782,
+  "address": "Mittelweg Ost, 09116 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/130132675",
+  "name": "Sportplatz Markersdorfer Straße 141",
+  "lat": 50.790971,
+  "lng": 12.8835074,
+  "address": "Markersdorfer Straße 141, 09122 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/444646041",
+  "name": "Sportstätte Clausstraße",
+  "lat": 50.8222533,
+  "lng": 12.9444375,
+  "address": "Carl-von-Ossietzky-Straße, 09127 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/129915014",
+  "name": "Stadtbad",
+  "lat": 50.8392241,
+  "lng": 12.9205584,
+  "address": "Mühlenstraße 27, 09111 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/589090088",
+  "name": "Stadthalle Chemnitz",
+  "lat": 50.8353324,
+  "lng": 12.9208802,
+  "address": "Theaterstraße 3, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4461353299",
+  "name": "Stadtteilmanagement Reitbahnviertel",
+  "lat": 50.8284238,
+  "lng": 12.923647,
+  "address": "Reitbahnstraße 32, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12717856042",
+  "name": "Stadtteiltreff Clausstraße",
+  "lat": 50.8279606,
+  "lng": 12.9408183,
+  "address": "Clausstraße, 09126 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1236543108",
+  "name": "Stadtwirtschaft",
+  "lat": 50.8317995,
+  "lng": 12.9404595,
+  "address": "Schüffnerstraße 1, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/414142987",
+  "name": "Sterzeleanum im Naturkundemuseum",
+  "lat": 50.8311785,
+  "lng": 12.9229836,
+  "address": "Bahnhofstraße, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "node/316817058",
+  "name": "Straßenbahnmuseum",
+  "lat": 50.8223808,
+  "lng": 12.889092,
+  "address": "Zwickauer Straße 164, 09116 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5679084521",
+  "name": "Subbotnik",
+  "lat": 50.8201135,
+  "lng": 12.9314521,
+  "address": "Vettersstraße 34a, 09126 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "node/409093368",
+  "name": "Subway to Peter",
+  "lat": 50.8401333,
+  "lng": 12.9331445,
+  "address": "Peterstraße 1, 09130 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13633637303",
+  "name": "Tankstelle Projektraum",
+  "lat": 50.8208955,
+  "lng": 12.8814388,
+  "address": "Zwickauer Straße 214, 09116 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12912325268",
+  "name": "Tausendsassa",
+  "lat": 50.8119571,
+  "lng": 12.9126238,
+  "address": "Annaberger Straße 145, 09120 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/712497527",
+  "name": "Technikmuseum Seilablaufanlage",
+  "lat": 50.8618604,
+  "lng": 12.9567109,
+  "address": "An der Dresdner Bahnlinie, 09131 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/331120137",
+  "name": "Tennisverein Siegmar e.V.",
+  "lat": 50.8239375,
+  "lng": 12.8457462,
+  "address": "Zeunerstraße, 09117 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/241680974",
+  "name": "Theaterplatz",
+  "lat": 50.8378206,
+  "lng": 12.9256331,
+  "address": "Theaterplatz, 09111 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "relation/11518582",
+  "name": "Tierpark Chemnitz",
+  "lat": 50.8185739,
+  "lng": 12.8358872,
+  "address": "Mendelejewstraße, 09117 Chemnitz",
+  "categories": [
+   "activity"
+  ],
+  "setting": "outdoor",
+  "tags": []
+ },
+ {
+  "osm": "way/31108400",
+  "name": "Trainingshalle",
+  "lat": 50.8506421,
+  "lng": 12.8988025,
+  "address": "Küchwaldring, 09114 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5940193521",
+  "name": "Transit",
+  "lat": 50.8233898,
+  "lng": 12.9259193,
+  "address": "Reichenhainer Straße 1, 09111 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/33682437",
+  "name": "TSV IFA Chemnitz e.V.",
+  "lat": 50.8342383,
+  "lng": 12.9732704,
+  "address": "Eubaer Straße, 09127 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1801397168",
+  "name": "Turnhalle des SFZ",
+  "lat": 50.844274,
+  "lng": 12.8729769,
+  "address": "Flemmingstraße 8, 09116 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/343261297",
+  "name": "TuS Ebersdorf",
+  "lat": 50.8666672,
+  "lng": 12.9582014,
+  "address": "Frankenberger Straße 219b, 09131 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/12430292670",
+  "name": "U Brambory",
+  "lat": 50.8421204,
+  "lng": 12.925794,
+  "address": "Karl-Liebknecht-Straße 37, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/93056582",
+  "name": "Uhrenmuseum Chemnitz",
+  "lat": 50.8218882,
+  "lng": 12.8881684,
+  "address": "Zwickauer Straße 164a, 09116 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9783971620",
+  "name": "ui-cha",
+  "lat": 50.8338323,
+  "lng": 12.9197278,
+  "address": "Neumarkt 1, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/13327634517",
+  "name": "vectorlab",
+  "lat": 50.838979,
+  "lng": 12.9332919,
+  "address": "Gießerstraße, 09130 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/293206161",
+  "name": "Vereinsheim",
+  "lat": 50.7877455,
+  "lng": 12.9134655,
+  "address": "Schwarzenberger Straße 20, 09123 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/94924586",
+  "name": "Vereinsheim „Am Frischborn“",
+  "lat": 50.8538112,
+  "lng": 12.8756293,
+  "address": "Max-Planck-Straße 25, 09114 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/437115499",
+  "name": "Vereinsheim \"Am Wiesenquell\"",
+  "lat": 50.8574784,
+  "lng": 12.9651511,
+  "address": "Dresdner Straße 189, 09131 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/46493497",
+  "name": "Vereinsheim Sommerlust",
+  "lat": 50.807517,
+  "lng": 12.9539141,
+  "address": "Marktsteig 93, 09126 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/30808745",
+  "name": "VfB Fortuna Chemnitz",
+  "lat": 50.8674951,
+  "lng": 12.9179081,
+  "address": "Chemnitztalstraße 124, 09114 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1264061513",
+  "name": "VfB Fortuna Chemnitz",
+  "lat": 50.8263202,
+  "lng": 12.8859825,
+  "address": "Dahlienweg, 09116 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9608235090",
+  "name": "Villa Energy",
+  "lat": 50.8363043,
+  "lng": 12.9466424,
+  "address": "Hofer Straße 25, 09130 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/66062584",
+  "name": "Villa Esche",
+  "lat": 50.8150154,
+  "lng": 12.9009075,
+  "address": "Parkstraße 58, 09120 Chemnitz",
+  "categories": [
+   "culture"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/5408487989",
+  "name": "Vita Bowling",
+  "lat": 50.7959199,
+  "lng": 12.8919644,
+  "address": "Wladimir-Sagorski-Straße 20, 09122 Chemnitz",
+  "categories": [
+   "activity"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/1373672704",
+  "name": "Vogelweide",
+  "lat": 50.8335548,
+  "lng": 12.9642113,
+  "address": "Fürstenstraße, 09130 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/330203534",
+  "name": "Voigt",
+  "lat": 50.811231,
+  "lng": 12.8962296,
+  "address": "Stollberger Straße 135, 09119 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "mixed",
+  "tags": []
+ },
+ {
+  "osm": "way/999450776",
+  "name": "VTB Chemnitz",
+  "lat": 50.8231752,
+  "lng": 12.8699245,
+  "address": "Guerickestraße, 09116 Chemnitz",
+  "categories": [
+   "sport"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/104668399",
+  "name": "Waldesrauschen",
+  "lat": 50.7678995,
+  "lng": 12.9747726,
+  "address": "Schrebergartenweg 1, 09123 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/166823489",
+  "name": "Wildgatter Oberrabenstein",
+  "lat": 50.8340726,
+  "lng": 12.8028152,
+  "address": "Entdeckerpfad Damhirsche, 09117 Chemnitz",
+  "categories": [
+   "activity"
+  ],
+  "setting": "outdoor",
+  "tags": []
+ },
+ {
+  "osm": "way/323328392",
+  "name": "Wildgehege",
+  "lat": 50.8243645,
+  "lng": 13.0320032,
+  "address": "S 236, 09128 Chemnitz",
+  "categories": [
+   "activity"
+  ],
+  "setting": "outdoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1260018312",
+  "name": "windKanal",
+  "lat": 50.8184157,
+  "lng": 12.9333038,
+  "address": "Vettersstraße 54, 09126 Chemnitz",
+  "categories": [
+   "club"
+  ],
+  "setting": "indoor",
+  "tags": [
+   "free"
+  ]
+ },
+ {
+  "osm": "node/8700888816",
+  "name": "Woods Bar Chemnitz",
+  "lat": 50.8348763,
+  "lng": 12.9198948,
+  "address": "Theaterstraße 7, 09111 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/9724955733",
+  "name": "Wowfullz",
+  "lat": 50.8348498,
+  "lng": 12.9203068,
+  "address": "Theaterstraße 7, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/1328942089",
+  "name": "Zaman Café",
+  "lat": 50.8339901,
+  "lng": 12.9321335,
+  "address": "Sonnenstraße 20, 09130 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/8247753278",
+  "name": "Zoom Cafe & Fotostudio",
+  "lat": 50.8432279,
+  "lng": 12.9289135,
+  "address": "Elisenstraße, 09111 Chemnitz",
+  "categories": [
+   "cafe"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/113721089",
+  "name": "Zum Dachs",
+  "lat": 50.7719208,
+  "lng": 12.9028683,
+  "address": "Würschnitztalstraße 29, 09123 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "node/4738185734",
+  "name": "Zur Südkurve",
+  "lat": 50.8187582,
+  "lng": 12.9377657,
+  "address": "Bernsdorfer Straße 71, 09126 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ },
+ {
+  "osm": "way/109602168",
+  "name": "Zwiebel",
+  "lat": 50.8133147,
+  "lng": 12.8384448,
+  "address": "Amalienstraße 9a, 09117 Chemnitz",
+  "categories": [
+   "bar"
+  ],
+  "setting": "indoor",
+  "tags": []
+ }
+]

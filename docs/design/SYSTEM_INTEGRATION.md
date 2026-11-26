@@ -22,7 +22,7 @@ Expo Go is enough for the baseline. **Widgets and Live Activities require a deve
 | **Deep / universal links** | `/e/:id`, `/p/:id`, vote links | Expo Router + iOS Associated Domains + Android App Links | Links open the app if installed, else the web page. Already route-based. |
 | **Predictive back** | Everywhere (Android) | `android.predictiveBackGestureEnabled: true` | Currently `false` in `app.json`. Flip it when building navigation. |
 | **Edge-to-edge** | Everywhere (Android) | Default in SDK 58 / target SDK 36 | No opt-out exists; pad with insets |
-| **App icon** | — | iOS: Icon Composer `.icon` (already `assets/expo.icon`), with default/dark/clear/tinted appearances. Android: adaptive icon **with monochrome layer** (already configured) | Replace the Expo placeholder art when the name/brand is final |
+| **App icon** | — | iOS: Icon Composer `.icon` (already `assets/expo.icon`), with default/dark/clear/tinted appearances. Android: adaptive icon **with monochrome layer** (already configured) | Done 2026-11-26: rendered from `docs/design/logo/final` by `scripts/brand-assets.mjs` (flamingo fill, blue hand; splash flamingo / ink in dark) |
 | **Splash** | Launch | `expo-splash-screen` | Single brand-color background + icon only (Android 12 splash rules: no branding image). Hide as soon as the first frame has data. |
 | **Dark mode / text size / contrast** | Everywhere | `userInterfaceStyle: automatic` (set), semantic colors, Dynamic Type | See FOUNDATIONS |
 | **Localization** | Everywhere | `expo-localization` + i18n (set up) | System language picks DE/EN. Per-app language on Android 13+ / iOS settings. |

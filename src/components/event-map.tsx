@@ -2,14 +2,16 @@ import { AppleMaps } from 'expo-maps';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import { useBrand } from '@/constants/theme';
-import { CITY_CENTER, type Pin } from '@/utils/map-pins';
+import { CITY_CENTER, useStaggeredPins, type Pin } from '@/utils/map-pins';
 
-export type EventMapProps = { pins: Pin[]; onPinPress?: (placeId: string) => void; style?: StyleProp<ViewStyle> };
+/** `play` false clears the pins (tab in the background), so they pop in again on the next visit. */
+export type EventMapProps = { pins: Pin[]; play?: boolean; onPinPress?: (placeId: string) => void; style?: StyleProp<ViewStyle> };
 
 const camera = { coordinates: { latitude: CITY_CENTER.lat, longitude: CITY_CENTER.lng }, zoom: 13 };
 
 /** iOS: Apple Maps (expo-maps). Android: event-map.android.tsx, web: event-map.web.tsx (both MapLibre + OpenFreeMap). */
-export function EventMap({ pins, onPinPress, style }: EventMapProps) {
+export function EventMap({ pins: all, play, onPinPress, style }: EventMapProps) {
+  const pins = useStaggeredPins(all, play);
   const brand = useBrand();
   const onMarkerClick = (m: { id?: string }) => m.id && onPinPress?.(m.id);
 

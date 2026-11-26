@@ -66,7 +66,7 @@ It rewrites `final/` and the review sheet `concepts/round7/r7-board.svg` (render
 - `LINES`: motion line thickness `t`, spacing `gap`, arc `spans` (degrees), `tilt`.
 - `in_word(weight=2.4)`: size of the hand in the wordmark relative to the font's dot.
 
-Not done yet: the app's own icon assets (`assets/images`, `assets/expo.icon`) still show the old icon.
+App assets (`assets/images`, `assets/expo.icon`, `assets/images/brand`) are rendered from `final/` by `node scripts/brand-assets.mjs`; rerun it after rebuilding the logo.
 
 Round 6 (three fingertip variants A/B/C): [concepts/round6/r6-board.png](concepts/round6/r6-board.png).
 

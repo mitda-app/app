@@ -1,5 +1,7 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { parseBirth, serializeBirth, type Birth } from './age';
+
 // Guest identity for voting without an account (docs/tech/SHARING.md#guest-voting).
 // Web: localStorage (memory during server rendering). Native: the keychain / keystore via expo-secure-store.
 const memory: Record<string, string> = {};
@@ -30,3 +32,29 @@ export function takePendingInvite() {
   if (path) store.set('mitda.invite', '');
   return Number(until) > Date.now() ? path : undefined;
 }
+
+// Sign-in nudge snoozes (src/utils/nudge.ts).
+export function nudgeState() {
+  try {
+    return JSON.parse(store.get('mitda.nudge') ?? '{}');
+  } catch {
+    return {};
+  }
+}
+export const saveNudgeState = (state: object) => store.set('mitda.nudge', JSON.stringify(state));
+
+// Plans this device created, newest first, so the Pläne tab works without an account (convex/plans.ts `mine`).
+export function rememberedPlans(): string[] {
+  try {
+    return JSON.parse(store.get('mitda.plans') ?? '[]');
+  } catch {
+    return [];
+  }
+}
+export const rememberPlan = (token: string) => store.set('mitda.plans', JSON.stringify([token, ...rememberedPlans()].slice(0, 20)));
+
+// Birth month + year and the feed's age card (docs/tech/AGE.md). Not reactive: components read it through src/hooks/use-age.ts.
+export const savedBirth = () => parseBirth(store.get('mitda.birth'));
+export const saveBirth = (birth: Birth | null) => store.set('mitda.birth', birth ? serializeBirth(birth) : '');
+export const ageCardDismissed = () => store.get('mitda.ageCard') === '1';
+export const dismissAgeCard = () => store.set('mitda.ageCard', '1');

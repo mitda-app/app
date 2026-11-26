@@ -12,7 +12,7 @@ Product context: [../PRODUCT.md §9](../PRODUCT.md#9-platforms--architecture). S
 | Geo queries | Bounding-box filter on lat/lng while there is one city; `@convex-dev/geospatial` component when "near me" needs it | "Near me", walking distance between stops |
 | Share images | Server-rendered images (Convex HTTP action or Expo API route, OG-image style) | Identical cards on every platform ([SHARING.md](SHARING.md)) |
 | Push | Expo Notifications | Wochenend-Drop, plan results |
-| Transit routing | External/self-hosted routing engine | See [TRANSIT.md](TRANSIT.md) |
+| Transit routing | Self-hosted MOTIS on the EU server, daily GTFS import + GTFS-RT | See [TRANSIT.md](TRANSIT.md) |
 | Weather | Bright Sky API (DWD open data) | See [WEATHER.md](WEATHER.md) |
 | Analytics | Privacy-friendly, EU-hosted, no third-party trackers without consent | GDPR |
 
@@ -46,7 +46,7 @@ Current dev backend (since 2026-11-25): a remote self-hosted test instance. Its 
 1. Start Docker Desktop, then `docker compose up -d` (official self-hosted compose file, backend on :3210, dashboard on :6791).
 2. `docker compose exec backend ./generate_admin_key.sh` → copy `.env.example` to `.env.local` and paste the key.
 3. `npx convex dev` (pushes functions, regenerates `convex/_generated`).
-4. `npx convex run seed:run` loads fictional sample data (rerun to refresh dates).
+4. `npx convex run seed:run` loads real Chemnitz venues scraped from OpenStreetMap (`node scripts/scrape-places.mjs` refreshes the data file).
 5. `npx expo start`. After changing `.env.local`, or if the web app shows outdated code, restart with `npx expo start --clear` (env is read at start; split route bundles can go stale).
 
 Tests: `node --test convex/lib/*.test.ts`.

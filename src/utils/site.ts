@@ -3,6 +3,9 @@
 const SITE = (process.env.EXPO_PUBLIC_CONVEX_HTTP_URL || process.env.EXPO_PUBLIC_CONVEX_SITE_URL)?.replace(/\/$/, '');
 if (!SITE) throw new Error('EXPO_PUBLIC_CONVEX_SITE_URL is not set (see .env.example)');
 
+/** Native OAuth return (convex/http.ts /auth/app), which forwards to mitda://auth/app. */
+export const appAuthReturnUrl = `${SITE}/auth/app`;
+
 /** Share card PNG for a plan: link preview image and the option B image. */
 export const cardUrl = (token: string) => `${SITE}/card?t=${encodeURIComponent(token)}`;
 

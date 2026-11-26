@@ -1,0 +1,21 @@
+import { useEffect, type ReactNode } from 'react';
+import Animated, { useAnimatedStyle, useSharedValue, withDelay, withSpring } from 'react-native-reanimated';
+
+import { spring, stagger } from '@/constants/theme';
+
+/**
+ * A row of a list that arrives (MOTION.md §3 "Arriving content"): the first `stagger.max` rows fade and rise in, each
+ * `stagger.gap` after the one before. Later rows are just there, so nothing animates while scrolling.
+ * `play` false hides the row again (its tab is in the background), so it comes in fresh on the next visit.
+ * Reduce Motion: Reanimated skips the delay and the spring, the row is simply there.
+ */
+export function StaggerIn({ index, play = true, children }: { index: number; play?: boolean; children: ReactNode }) {
+  const staggered = index < stagger.max;
+  const p = useSharedValue(staggered ? 0 : 1);
+  useEffect(() => {
+    if (staggered) p.set(play ? withDelay(index * stagger.gap, withSpring(1, spring.default)) : 0);
+  }, [p, play, index, staggered]);
+  // The spring may overshoot a hair: fine for the rise, never for opacity.
+  const style = useAnimatedStyle(() => ({ opacity: Math.min(1, p.get()), transform: [{ translateY: (1 - p.get()) * stagger.rise }] }));
+  return <Animated.View style={style}>{children}</Animated.View>;
+}

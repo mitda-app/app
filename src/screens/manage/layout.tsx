@@ -8,6 +8,7 @@ import { t } from '@/i18n';
 import { errorText } from '@/utils/manage-error';
 
 import { Page, PageSkeleton } from './page';
+import { ToastProvider } from './toast';
 
 /** /manage: sign-in gate, then the dashboard's own stack. The server checks every role; this only saves a round of errors. */
 export function ManageLayout() {
@@ -17,7 +18,9 @@ export function ManageLayout() {
       {/* Parent (root stack) options: its header shows only while there is no nested stack to own one. */}
       <Stack.Screen options={{ headerShown: !isAuthenticated }} />
       {isAuthenticated ? (
-        <Stack screenOptions={stackScreenOptions} />
+        <ToastProvider>
+          <Stack screenOptions={stackScreenOptions} />
+        </ToastProvider>
       ) : (
         <Page title={t('manage.shell.title')}>{isLoading ? <PageSkeleton /> : <SignIn intro={t('manage.shell.signInIntro')} />}</Page>
       )}

@@ -1,0 +1,327 @@
+import type { OptimisticLocalStore } from 'convex/browser';
+import { useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { useRouter, type Href } from 'expo-router';
+import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { api } from '@convex/_generated/api';
+import { Button } from '@/components/button';
+import { ListRow, Section } from '@/components/form';
+import type { LatLng } from '@/components/pin-picker';
+import { DealPreview, EventPreview, PlacePreview } from '@/components/preview';
+import { Message } from '@/components/screen-state';
+import { ThemedText } from '@/components/themed-text';
+import { space } from '@/constants/theme';
+import { t } from '@/i18n';
+import { EventCardSkeleton } from '@/screens/feed/event-card';
+import { formatDate, formatLong, formatWeekdays } from '@/utils/format';
+
+import { confirm, ReasonSheet, useRun } from './actions';
+import { AdminScreen, useWide } from './panes';
+import { PinField } from './pin';
+
+type Queue = FunctionReturnType<typeof api.admin.queue>;
+type Line = string | false | null | undefined;
+
+const dots = (...parts: Line[]) => parts.filter(Boolean).join(' · ');
+const category = (c: string) => t(`category.${c}`, { defaultValue: c });
+/** "ab 16 · bis 20" for the review lines. */
+const ages = (x: { ageMin?: number | null; ageMax?: number | null }) =>
+  dots(x.ageMin != null && t('feed.age', { age: x.ageMin }), x.ageMax != null && t('manage.content.ageTo', { age: x.ageMax }));
+
+export const REJECT_REASONS = (['wrongInfo', 'unclear', 'badPicture', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
+
+/** The queue without the rows `gone` matches: what the list shows while the server still works on a decision. */
+const without = (q: Queue, gone: (row: { _id: string; organizerId?: string | null }, group: keyof Queue) => boolean): Queue => ({
+  requests: q.requests.filter((x) => !gone(x, 'requests')),
+  events: q.events.filter((x) => !gone(x, 'events')),
+  deals: q.deals.filter((x) => !gone(x, 'deals')),
+  series: q.series.filter((x) => !gone(x, 'series')),
+  placeChanges: q.placeChanges.filter((x) => !gone(x, 'placeChanges')),
+});
+
+const dropRow = (id: string) => (store: OptimisticLocalStore) => {
+  const q = store.getQuery(api.admin.queue, {});
+  if (q) store.setQuery(api.admin.queue, {}, without(q, (x) => x._id === id));
+};
+
+/** Facts under a preview and the three decisions. Owns its reason sheet and its feedback. */
+function Decide({
+  facts,
+  approve,
+  reject,
+  edit,
+  children,
+}: {
+  facts: Line[];
+  approve: () => Promise<unknown>;
+  reject: (reason: string | undefined) => Promise<unknown>;
+  edit?: string;
+  children?: ReactNode;
+}) {
+  const router = useRouter();
+  const run = useRun();
+  const [asking, setAsking] = useState(false);
+  const shown = facts.filter(Boolean);
+  return (
+    <View style={{ gap: space.md }}>
+      {children}
+      {shown.length > 0 ? (
+        <ThemedText variant="subhead" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
+          {shown.join('\n')}
+        </ThemedText>
+      ) : null}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        <Button variant="tonal" icon="check" label={t('manage.admin.approve')} style={{ flexGrow: 1 }} onPress={() => run(approve, t('manage.admin.approved'))} />
+        <Button variant="tonal" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
+        {edit ? <Button variant="tonal" icon="edit" label={t('manage.admin.edit')} style={{ flexGrow: 1 }} onPress={() => router.push(edit as Href)} /> : null}
+      </View>
+      {asking ? (
+        <ReasonSheet
+          open
+          title={t('manage.admin.rejectTitle')}
+          presets={REJECT_REASONS}
+          action={t('manage.admin.reject')}
+          onClose={() => setAsking(false)}
+          onSubmit={(reason) => {
+            setAsking(false);
+            run(() => reject(reason), t('manage.admin.rejected'));
+          }}
+        />
+      ) : null}
+    </View>
+  );
+}
+
+function RequestCard({ r }: { r: Queue['requests'][number] }) {
+  const approve = useMutation(api.admin.approveRequest).withOptimisticUpdate(dropRow(r._id));
+  const reject = useMutation(api.admin.rejectRequest).withOptimisticUpdate(dropRow(r._id));
+  const run = useRun();
+  const [pin, setPin] = useState<LatLng | null>(null);
+  const [mapOpen, setMapOpen] = useState(false);
+  const [asking, setAsking] = useState(false);
+  // A claim starts at the listing's pin; a join has none yet (the map opens at the city centre).
+  const start = r.kind === 'claim' && r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null;
+  const send = () => run(() => approve({ requestId: r._id, ...(pin ?? {}) }), t(`manage.admin.requestApproved.${r.kind}`));
+
+  return (
+    <Section>
+      <ListRow
+        title={r.venueName}
+        subtitle={[
+          r.address,
+          dots(r.contactName, r.contact),
+          r.userName && t('manage.admin.account', { name: r.userName }),
+          r.placeName && t('manage.admin.listedAs', { name: r.placeName }),
+          r.message && `„${r.message}“`,
+          formatDate(r._creationTime),
+        ]
+          .filter(Boolean)
+          .join('\n')}
+        badge={{ label: t(`manage.requests.kind.${r.kind}`), tone: 'muted' }}
+      />
+      {mapOpen ? (
+        <PinField value={pin ?? start} onChange={setPin} />
+      ) : (
+        <ListRow
+          icon="place"
+          title={t(r.kind === 'join' ? 'manage.admin.setPin' : 'manage.admin.fixPin')}
+          subtitle={r.kind === 'join' ? t('manage.admin.setPinHint') : undefined}
+          onPress={() => setMapOpen(true)}
+        />
+      )}
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, padding: space.lg }}>
+        <Button
+          variant="tonal"
+          icon="check"
+          label={t('manage.admin.approve')}
+          style={{ flexGrow: 1 }}
+          onPress={() => (r.kind === 'join' && !pin ? confirm(t('manage.admin.noPinConfirm'), t('manage.admin.approve'), send, t('manage.admin.noPinBody')) : send())}
+        />
+        <Button variant="tonal" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
+      </View>
+      {asking ? (
+        <ReasonSheet
+          open
+          title={t('manage.admin.rejectTitle')}
+          presets={(['notReachable', 'notOwner', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`))}
+          action={t('manage.admin.reject')}
+          onClose={() => setAsking(false)}
+          onSubmit={(reason) => {
+            setAsking(false);
+            run(() => reject({ requestId: r._id, reason }), t('manage.admin.rejected'));
+          }}
+        />
+      ) : null}
+    </Section>
+  );
+}
+
+function Group({ title, children }: { title: string; children: ReactNode[] }) {
+  const wide = useWide();
+  if (children.length === 0) return null;
+  return (
+    <View style={{ gap: space.md }}>
+      <ThemedText variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>
+        {`${title} (${children.length})`}
+      </ThemedText>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xl }}>
+        {children.map((child, i) => (
+          <View key={i} style={{ flexGrow: 1, flexBasis: wide ? '45%' : '100%', maxWidth: wide ? '50%' : '100%' }}>
+            {child}
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/** /manage/admin/queue: everything that waits for a decision, shown the way guests will see it. */
+export function AdminQueue() {
+  const queue = useQuery(api.admin.queue);
+  const run = useRun();
+  const reviewItem = useMutation(api.admin.reviewItem).withOptimisticUpdate((store, { id }) => dropRow(id)(store));
+  const approveAll = useMutation(api.admin.approveAllFrom).withOptimisticUpdate((store, { organizerId }) => {
+    const q = store.getQuery(api.admin.queue, {});
+    // Place changes and requests stay: the server doesn't bulk-approve identity checks.
+    if (q) store.setQuery(api.admin.queue, {}, without(q, (x, group) => x.organizerId === organizerId && (group === 'events' || group === 'deals' || group === 'series')));
+  });
+  const title = t('manage.admin.nav.queue');
+  if (!queue) {
+    return (
+      <AdminScreen title={title} section="queue">
+        <EventCardSkeleton />
+        <EventCardSkeleton />
+      </AdminScreen>
+    );
+  }
+
+  const decide = (kind: 'event' | 'deal' | 'series' | 'placeChange', id: string) => ({
+    approve: () => reviewItem({ kind, id, approve: true }),
+    reject: (reason: string | undefined) => reviewItem({ kind, id, approve: false, reason }),
+  });
+  // Venues with several items waiting get one "approve all".
+  const venues = new Map<string, { name: string; count: number }>();
+  for (const item of [...queue.events, ...queue.deals, ...queue.series]) {
+    if (!item.organizerId) continue;
+    const venue = venues.get(item.organizerId) ?? { name: item.organizerName ?? '', count: 0 };
+    venue.count++;
+    venues.set(item.organizerId, venue);
+  }
+  const bulk = [...venues].filter(([, venue]) => venue.count > 1);
+
+  return (
+    <AdminScreen title={title} section="queue">
+      {Object.values(queue).every((group) => group.length === 0) ? (
+        <Message icon="checked" title={t('manage.admin.emptyTitle')} body={t('manage.admin.empty')} />
+      ) : null}
+
+      {bulk.length > 0 ? (
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+          {bulk.map(([organizerId, venue]) => (
+            <Button
+              key={organizerId}
+              variant="tonal"
+              icon="checked"
+              label={t('manage.admin.approveAll', venue)}
+              onPress={() =>
+                confirm(t('manage.admin.approveAllConfirm', venue), t('manage.admin.approve'), () =>
+                  run(
+                    () => approveAll({ organizerId: organizerId as Queue['series'][number]['organizerId'] }),
+                    (done) => t('manage.admin.approvedCount', { count: done.events + done.deals + done.series }),
+                  ),
+                )
+              }
+            />
+          ))}
+        </View>
+      ) : null}
+
+      <Group title={t('manage.admin.requests')}>
+        {queue.requests.map((r) => (
+          <RequestCard key={r._id} r={r} />
+        ))}
+      </Group>
+
+      <Group title={t('manage.admin.events')}>
+        {queue.events.map((e) => (
+          <Decide
+            key={e._id}
+            {...decide('event', e._id)}
+            edit={e.organizerId ? `/manage/${e.organizerId}/event/${e._id}` : undefined}
+            facts={[
+              formatLong(e.startsAt),
+              e.organizerName && t('manage.admin.by', { name: e.organizerName }),
+              dots(...e.categories.map(category), t(`setting.${e.setting}`)),
+              e.ticketUrl,
+              e.seriesId && t('manage.admin.fromSeries'),
+            ]}>
+            <EventPreview {...e} />
+          </Decide>
+        ))}
+      </Group>
+
+      <Group title={t('manage.admin.deals')}>
+        {queue.deals.map((d) => (
+          <Decide
+            key={d._id}
+            {...decide('deal', d._id)}
+            edit={d.organizerId ? `/manage/${d.organizerId}/deal/${d._id}` : undefined}
+            facts={[
+              dots(d.placeName, d.organizerName && t('manage.admin.by', { name: d.organizerName })),
+              dots(
+                formatWeekdays(d.validWeekdays),
+                d.validFromTime && d.validToTime && `${d.validFromTime}–${d.validToTime}`,
+                d.validFromDate != null && t('manage.admin.from', { date: formatDate(d.validFromDate) }),
+                d.validToDate != null && t('manage.admin.until', { date: formatDate(d.validToDate) }),
+              ),
+              dots(ages(d), d.maxRedemptionsPerDay != null && t('manage.admin.perDay', { count: d.maxRedemptionsPerDay })),
+              // The variant's text is reviewed too.
+              d.titleAlcoholFree && `${t('manage.content.alcoholFree')}: ${d.titleAlcoholFree}`,
+              ...d.tiers.map((tier) => d.titleAlcoholFree && tier.perkAlcoholFree && `${t('deal.tier', { count: tier.minGroupSize })}: ${tier.perkAlcoholFree}`),
+            ]}>
+            <DealPreview title={d.title} description={d.description} tiers={d.tiers} />
+          </Decide>
+        ))}
+      </Group>
+
+      <Group title={t('manage.admin.series')}>
+        {queue.series.map((s) => (
+          <Decide
+            key={s._id}
+            {...decide('series', s._id)}
+            edit={`/manage/${s.organizerId}/series/${s._id}`}
+            facts={[
+              dots(
+                t(`manage.admin.freq.${s.freq}`),
+                s.nth != null && (s.nth === -1 ? t('manage.admin.nthLast') : t('manage.admin.nth', { nth: s.nth })),
+                formatWeekdays([s.weekday]),
+                s.startTime,
+                s.durationMin != null && t('manage.admin.minutes', { count: s.durationMin }),
+              ),
+              // startsOn / endsOn are city-local 'YYYY-MM-DD' strings; shown as stored.
+              dots(t('manage.admin.from', { date: s.startsOn }), s.endsOn && t('manage.admin.until', { date: s.endsOn })),
+              s.organizerName && t('manage.admin.by', { name: s.organizerName }),
+              dots(...s.categories.map(category), t(`setting.${s.setting}`)),
+            ]}>
+            {/* shortcut: the first date is read in device time (venue timezone = device timezone, as in DateTimeField); the series has no picture of its own. */}
+            <EventPreview {...s} startsAt={new Date(`${s.startsOn}T${s.startTime}`).getTime()} image={null} noImage={false} />
+          </Decide>
+        ))}
+      </Group>
+
+      <Group title={t('manage.admin.placeChanges')}>
+        {queue.placeChanges.map((p) => (
+          <Decide
+            key={p._id}
+            {...decide('placeChange', p._id)}
+            edit={`/manage/admin/place/${p._id}`}
+            facts={[t('manage.admin.old', p), t('manage.admin.changeTo', p.pendingChange), p.organizerName && t('manage.admin.by', { name: p.organizerName })]}>
+            <PlacePreview name={p.pendingChange.name} image={p.image} noImage={p.noImage} categories={[]} priceLevel={0} />
+          </Decide>
+        ))}
+      </Group>
+    </AdminScreen>
+  );
+}

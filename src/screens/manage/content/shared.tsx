@@ -6,9 +6,11 @@ import { Alert, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { ChoiceChips, Field, MoneyField, Section, SwitchRow } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
-import { space } from '@/constants/theme';
+import { ThemedText } from '@/components/themed-text';
+import { colors, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
@@ -60,6 +62,46 @@ export function useRun() {
     setError(message);
   };
   return { busy, error, setError, run, fail };
+}
+
+/** Whether the form differs from what it started with; `snapshot` is its state as one string. Feeds `useLeaveGuard`. */
+export function useDirty(snapshot: string) {
+  const [initial] = useState(snapshot);
+  return snapshot !== initial;
+}
+
+/**
+ * Top of a form whose item is in review or was rejected: the admin's reason and what happens next.
+ * Saving a rejected item resubmits it (convex/manage.ts), so the form's submit button is the action.
+ */
+export function ReviewNotice({ review, note }: { review: 'pending' | 'rejected' | null | undefined; note?: string | null }) {
+  if (!review) return null;
+  const rejected = review === 'rejected';
+  return (
+    <View
+      accessibilityRole={rejected ? 'alert' : undefined}
+      style={{
+        flexDirection: 'row',
+        gap: space.md,
+        padding: space.lg,
+        borderRadius: radius.xl,
+        borderCurve: 'continuous',
+        backgroundColor: colors.surface,
+        borderWidth: rejected ? 1 : 0,
+        borderColor: colors.destructive,
+      }}>
+      <Icon name={rejected ? 'warning' : 'time'} color={rejected ? colors.destructive : colors.secondaryLabel} />
+      <View style={{ flex: 1, gap: space.xs }}>
+        <ThemedText variant="headline" accessibilityRole="header">
+          {t(rejected ? 'manage.content.rejectedTitle' : 'manage.content.pendingTitle')}
+        </ThemedText>
+        {rejected && note ? <ThemedText>{note}</ThemedText> : null}
+        <ThemedText variant="subhead" tone="secondaryLabel">
+          {t(rejected ? 'manage.content.rejectedHint' : 'manage.content.pendingHint')}
+        </ThemedText>
+      </View>
+    </View>
+  );
 }
 
 export type Outcome = 'published' | 'pending' | 'draft';
@@ -121,6 +163,7 @@ export type Details = {
   priceMin: number | undefined;
   priceMax: number | undefined;
   ageMin: number | undefined;
+  ageMax: number | undefined;
   ticketUrl: string;
 };
 type Source = {
@@ -132,6 +175,7 @@ type Source = {
   priceMin?: number | null;
   priceMax?: number | null;
   ageMin?: number | null;
+  ageMax?: number | null;
   ticketUrl?: string | null;
 };
 
@@ -146,21 +190,27 @@ export const detailsOf = (s: Source | undefined, places: Places): Details => ({
   priceMin: s?.priceMin ?? undefined,
   priceMax: s?.priceMax ?? undefined,
   ageMin: s?.ageMin ?? undefined,
+  ageMax: s?.ageMax ?? undefined,
   ticketUrl: s?.ticketUrl ?? '',
 });
 
 /** Mutation args: unset optionals are undefined, which Convex leaves out. */
+/** The age range is upside down: the forms fail with 'manage.error.badAge' before calling the server. */
+export const badAges = (d: Details) => d.ageMin !== undefined && d.ageMax !== undefined && d.ageMax < d.ageMin;
+
 export const detailArgs = (d: Details) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined });
 
 const CATEGORIES = ['quiz', 'music', 'party', 'culture', 'sport', 'games', 'activity', 'market'];
 const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
 const AGES = [16, 18, 21];
+const MAX_AGES = [15, 17, 20];
 
 /** The optional event fields behind "Mehr Angaben". */
 export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Details>) => void }) {
   // Known values plus what the item already has, so saving never drops one we have no chip for.
   const categories = [...new Set([...CATEGORIES, ...d.categories])].map((value) => ({ value, label: t(`category.${value}`, { defaultValue: value }) }));
   const ages = [...new Set([...AGES, ...(d.ageMin === undefined ? [] : [d.ageMin])])].map((age) => ({ value: age, label: t('feed.age', { age }) }));
+  const maxAges = [...new Set([...MAX_AGES, ...(d.ageMax === undefined ? [] : [d.ageMax])])].map((age) => ({ value: age, label: t('manage.content.ageTo', { age }) }));
   return (
     <>
       <Section title={t('manage.content.categories')}>
@@ -178,6 +228,9 @@ export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Detai
       </Section>
       <Section title={t('manage.content.ageMin')}>
         <PickOne options={ages} value={d.ageMin} onChange={(ageMin) => set({ ageMin })} />
+      </Section>
+      <Section title={t('manage.content.ageMax')}>
+        <PickOne options={maxAges} value={d.ageMax} onChange={(ageMax) => set({ ageMax })} />
       </Section>
       <Section>
         <Field

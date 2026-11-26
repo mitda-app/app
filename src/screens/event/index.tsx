@@ -5,24 +5,31 @@ import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { dealFor } from '@convex/lib/age';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { DealBox } from '@/components/deal-box';
 import { Icon } from '@/components/icon';
+import { DealSticker, KindPill, Media, PhotoCredit } from '@/components/media';
 import { DetailState } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, MaxContentWidth, radius, space } from '@/constants/theme';
+import { colors, MaxContentWidth, space, touchTarget } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
 import { formatDate, formatLong, formatPrice } from '@/utils/format';
+import { usePlanTray } from '@/utils/plan-tray';
 import { openInMaps, shareLink } from '@/utils/share';
+import { addToPlan } from '@/screens/feed/event-card';
 
 export function EventDetail({ id }: { id: string }) {
   const router = useRouter();
   const event = useQuery(api.events.get, { id });
   const [copied, setCopied] = useState(false);
+  const inPlan = usePlanTray().includes(id);
+  const { age } = useAge();
   if (!event) {
     return (
       <DetailState
@@ -35,6 +42,9 @@ export function EventDetail({ id }: { id: string }) {
   const price = formatPrice(event);
   const source = event.source === 'sample' ? t('event.sourceSample') : event.source;
   const live = !event.cancelled;
+  // The sticker follows what the deal box shows this viewer (docs/tech/AGE.md).
+  const deal = event.deal ? dealFor(event.deal, age)?.deal : undefined;
+  const tier = deal ? [...deal.tiers].sort((x, y) => x.minGroupSize - y.minGroupSize)[0] : undefined;
 
   return (
     <ThemedView style={{ flex: 1 }}>
@@ -43,7 +53,15 @@ export function EventDetail({ id }: { id: string }) {
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
-        <View style={{ gap: space.sm }}>
+        {/* Same order as the card: picture → title → when and where → small facts. */}
+        {event.noImage ? null : (
+          <Media image={event.image} credit={event.credit} kind="event" seed={event._id} categories={event.categories} aspect={16 / 9} rounded>
+            <KindPill kind="event" onMedia />
+            {tier && live ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
+          </Media>
+        )}
+        <View style={{ gap: space.md }}>
+          {event.noImage ? <KindPill kind="event" /> : null}
           {event.cancelled ? (
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
               <Icon name="cancelled" size="inline" color={colors.destructive} />
@@ -52,18 +70,38 @@ export function EventDetail({ id }: { id: string }) {
               </ThemedText>
             </View>
           ) : null}
-          <ThemedText variant="subhead" tone="secondaryLabel" selectable>
-            {formatLong(event.startsAt)}
-          </ThemedText>
           <ThemedText
             variant="display"
             accessibilityRole="header"
             style={event.cancelled ? { textDecorationLine: 'line-through' } : undefined}>
             {event.title}
           </ThemedText>
+          <View style={{ gap: space.xs }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget - space.md }}>
+              <Icon name="calendar" color={colors.secondaryLabel} />
+              <ThemedText variant="headline" selectable style={{ flex: 1 }}>
+                {formatLong(event.startsAt)}
+              </ThemedText>
+            </View>
+            {event.place ? (
+              <Link href={{ pathname: '/p/[id]', params: { id: event.place._id } }} asChild>
+                <Touchable accessibilityRole="link" style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget }}>
+                  <Icon name="place" color={colors.secondaryLabel} />
+                  <View style={{ flex: 1 }}>
+                    <ThemedText variant="headline">{event.place.name}</ThemedText>
+                    <ThemedText variant="subhead" tone="secondaryLabel">
+                      {event.place.address}
+                    </ThemedText>
+                  </View>
+                  <Icon name="chevron" size="inline" color={colors.tertiaryLabel} />
+                </Touchable>
+              </Link>
+            ) : null}
+          </View>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
             {price != null ? <Badge label={price} /> : null}
             {event.ageMin != null ? <Badge label={t('feed.age', { age: event.ageMin })} /> : null}
+            {event.ageMax != null ? <Badge label={t('feed.ageMax', { age: event.ageMax })} /> : null}
             <Badge label={t(`setting.${event.setting}`)} />
             {event.categories.map((c) => (
               <Badge key={c} label={t(`category.${c as keyof Strings['category']}`, { defaultValue: c })} muted />
@@ -71,9 +109,22 @@ export function EventDetail({ id }: { id: string }) {
           </View>
         </View>
 
+        {/* The deal is the reason to go as a group: it comes before the buttons. */}
+        {event.deal && live ? <DealBox deal={event.deal} /> : null}
+
         <View style={{ gap: space.sm }}>
           {event.ticketUrl && live ? (
             <Button label={t('event.tickets')} icon="tickets" accessibilityRole="link" onPress={() => openBrowserAsync(event.ticketUrl!)} />
+          ) : null}
+          {live ? (
+            <Button
+              // The plan is the main action unless there are tickets (max one filled button per screen).
+              variant={event.ticketUrl ? 'tonal' : 'filled'}
+              icon={inPlan ? 'inPlan' : 'addToPlan'}
+              label={inPlan ? t('plan.inPlan') : t('plan.add')}
+              accessibilityState={{ checked: inPlan }}
+              onPress={() => addToPlan(event._id)}
+            />
           ) : null}
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             <Button
@@ -95,33 +146,6 @@ export function EventDetail({ id }: { id: string }) {
           </View>
         </View>
 
-        {event.deal && live ? <DealBox deal={event.deal} /> : null}
-
-        {event.place ? (
-          <Link href={{ pathname: '/p/[id]', params: { id: event.place._id } }} asChild>
-            <Touchable
-              accessibilityRole="link"
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space.md,
-                padding: space.lg,
-                borderRadius: radius.xl,
-                borderCurve: 'continuous',
-                backgroundColor: colors.surface,
-              }}>
-              <Icon name="place" color={colors.secondaryLabel} />
-              <View style={{ flex: 1, gap: space.xxs }}>
-                <ThemedText variant="headline">{event.place.name}</ThemedText>
-                <ThemedText variant="subhead" tone="secondaryLabel" selectable>
-                  {event.place.address}
-                </ThemedText>
-              </View>
-              <Icon name="chevron" size="inline" color={colors.tertiaryLabel} />
-            </Touchable>
-          </Link>
-        ) : null}
-
         <View style={{ gap: space.xxs }}>
           {event.sourceUrl ? (
             <Touchable accessibilityRole="link" onPress={() => openBrowserAsync(event.sourceUrl!)} hitSlop={space.md} style={{ alignSelf: 'flex-start' }}>
@@ -137,6 +161,7 @@ export function EventDetail({ id }: { id: string }) {
           <ThemedText variant="caption" tone="secondaryLabel">
             {t('event.verified', { date: formatDate(event.verifiedAt) })}
           </ThemedText>
+          {event.credit && !event.noImage ? <PhotoCredit credit={event.credit} /> : null}
         </View>
       </ScrollView>
     </ThemedView>

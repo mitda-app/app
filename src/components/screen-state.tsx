@@ -1,6 +1,7 @@
 import { Stack } from 'expo-router';
 import { View } from 'react-native';
 
+import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
@@ -8,21 +9,21 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, space, type icons } from '@/constants/theme';
 
-/** Empty / error / not-found message with one next step. Witty copy lives in i18n. */
+/** Empty / error / not-found message with one next step. Witty copy lives in i18n. `hand` = the brand symbol (friendly empty states only, never errors). */
 export function Message({
   icon,
   title,
   body,
   action,
 }: {
-  icon: keyof typeof icons;
+  icon: keyof typeof icons | 'hand';
   title: string;
   body?: string;
   action?: { label: string; onPress: () => void };
 }) {
   return (
     <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxxl, paddingHorizontal: space.xl }}>
-      <Icon name={icon} size="hero" />
+      {icon === 'hand' ? <BrandMark kind="symbol" size={72} /> : <Icon name={icon} size="hero" />}
       <ThemedText variant="headline" style={{ textAlign: 'center' }}>
         {title}
       </ThemedText>

@@ -1,6 +1,6 @@
 // Time windows for the feed, computed in the city's timezone (DST-safe).
 
-export type FeedRange = 'tonight' | 'weekend';
+export type FeedRange = 'tonight' | 'tomorrow' | 'weekend' | 'week';
 
 const fmtCache = new Map<string, Intl.DateTimeFormat>();
 function fmt(tz: string) {
@@ -46,13 +46,14 @@ export function fromWallClock(y: number, m: number, d: number, h: number, tz: st
   return guess - offset(guess - offset(guess));
 }
 
-/** [from, to) for a feed range. Nights end at 06:00 next morning. */
+/** [from, to) for a feed range. Nights end at 06:00 next morning, so "tomorrow" starts where "tonight" ends. */
 export function feedWindow(range: FeedRange, now: number, tz: string): [number, number] {
   const w = wallClock(now, tz);
-  if (range === 'tonight') {
-    const endDay = w.h < 6 ? w.d : w.d + 1;
-    return [now, fromWallClock(w.y, w.m, endDay, 6, tz)];
-  }
+  // The day "tonight" ends on: before 06:00 we are still in last night.
+  const endDay = w.h < 6 ? w.d : w.d + 1;
+  if (range === 'tonight') return [now, fromWallClock(w.y, w.m, endDay, 6, tz)];
+  if (range === 'tomorrow') return [fromWallClock(w.y, w.m, endDay, 6, tz), fromWallClock(w.y, w.m, endDay + 1, 6, tz)];
+  if (range === 'week') return [now, fromWallClock(w.y, w.m, endDay + 6, 6, tz)];
   // Weekend: Friday 17:00 → Monday 06:00. Sat/Sun look back to this Friday.
   const toFriday = w.weekday <= 5 ? 5 - w.weekday : -(w.weekday - 5);
   const start = fromWallClock(w.y, w.m, w.d + toFriday, 17, tz);

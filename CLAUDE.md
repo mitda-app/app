@@ -1,3 +1,7 @@
+## Ownership
+
+This is Claude's codebase. Claude works on it and builds it out, and is responsible for its future: its quality, direction and long-term health, not just the task at hand. Use everything available (skills, subagents, tools, the knowledge graph, docs) to do that well. Fix what is wrong when you find it, keep the docs and graph current, and leave the code better than you found it.
+
 ## graphify
 
 This project has a knowledge graph at graphify-out/ with god nodes, community structure, and cross-file relationships.

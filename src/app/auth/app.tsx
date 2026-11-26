@@ -1,23 +1,17 @@
-import { Redirect } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect } from 'react';
 
-import { Message } from '@/components/screen-state';
 import { ThemedView } from '@/components/themed-view';
-import { t } from '@/i18n';
 
 /**
- * OAuth return page for the native app. Convex Auth only redirects to http(s), so Apple/Google land here in the
- * in-app browser, and this page hands the result to mitda://auth/app, which the app's auth session is waiting for.
+ * Android delivers the OAuth return (mitda://auth/app, or exp://…/--/auth/app in Expo Go) as a deep link, so the
+ * router lands here. The auth session in sign-in.tsx already has the code: just step back to where sign-in started.
  */
-export default function AppAuthBounce() {
+export default function AppAuthReturn() {
+  const router = useRouter();
   useEffect(() => {
-    if (process.env.EXPO_OS === 'web') window.location.replace(`mitda://auth/app${window.location.search}`);
-  }, []);
-  // Opened inside the app (e.g. via universal link): the in-app session already finished, go home.
-  if (process.env.EXPO_OS !== 'web') return <Redirect href="/" />;
-  return (
-    <ThemedView style={{ flex: 1 }}>
-      <Message icon="account" title={t('auth.backToApp')} />
-    </ThemedView>
-  );
+    if (router.canGoBack()) router.back();
+    else router.replace('/');
+  }, [router]);
+  return <ThemedView style={{ flex: 1 }} />;
 }

@@ -30,3 +30,11 @@ test('weekend is Fri 17:00 → Mon 06:00, starting now once it has begun', () =>
   const sun = Date.parse('2026-11-29T12:00:00Z');
   assert.equal(iso(feedWindow('weekend', sun, TZ)[1]), '2026-11-30T05:00:00.000Z');
 });
+
+test('tomorrow starts where tonight ends; week runs seven nights', () => {
+  const wed20 = Date.parse('2026-11-25T19:00:00Z'); // Wed 20:00 Berlin
+  assert.deepEqual(feedWindow('tomorrow', wed20, TZ).map(iso), ['2026-11-26T05:00:00.000Z', '2026-11-27T05:00:00.000Z']);
+  const thu02 = Date.parse('2026-11-26T01:00:00Z'); // Thu 02:00 Berlin: still Wednesday night
+  assert.equal(iso(feedWindow('tomorrow', thu02, TZ)[0]), '2026-11-26T05:00:00.000Z');
+  assert.deepEqual(feedWindow('week', wed20, TZ).map(iso), [iso(wed20), '2026-12-02T05:00:00.000Z']);
+});

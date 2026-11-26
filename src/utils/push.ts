@@ -1,0 +1,73 @@
+import { useConvexAuth, useMutation } from 'convex/react';
+import Constants from 'expo-constants';
+import * as Notifications from 'expo-notifications';
+import { AndroidImportance } from 'expo-notifications';
+import { useRouter, type Href } from 'expo-router';
+import { useEffect } from 'react';
+
+import { api } from '@convex/_generated/api';
+
+// Push (docs/design/SYSTEM_INTEGRATION.md, convex/notify.ts). Native only: on web every function here does nothing.
+const os = process.env.EXPO_OS;
+
+type Platform = 'ios' | 'android';
+// Set by <Push /> while someone is signed in, so the plain functions below work from any screen.
+let register: ((args: { token: string; platform: Platform }) => Promise<null>) | undefined;
+let remove: ((args: { token: string }) => Promise<null>) | undefined;
+let token: string | undefined;
+
+/**
+ * Sends this phone's Expo push token to the server if notifications are allowed and someone is signed in.
+ * Never asks for the permission and never throws: call it on app start and right after a permission prompt said yes.
+ */
+export async function syncPushToken() {
+  if ((os !== 'ios' && os !== 'android') || !register) return;
+  try {
+    if (!(await Notifications.getPermissionsAsync()).granted) return;
+    // The server sends without a channel id, so Android needs the default channel to exist.
+    if (os === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'mitda', importance: AndroidImportance.DEFAULT });
+    const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+    token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+    await register?.({ token, platform: os });
+  } catch (e) {
+    console.warn('push registration failed', e);
+  }
+}
+
+/** Call BEFORE signing out or deleting the account: afterwards the server no longer lets this session remove the token. */
+export async function forgetPushToken() {
+  if (!token || !remove) return;
+  await remove({ token }).catch(() => {});
+  token = undefined;
+}
+
+/** Only paths inside the app: "/drop", never "//other.site" or "https://…". */
+export const pushPath = (url: unknown) => (typeof url === 'string' && /^\/(?![/\\])/.test(url) ? url : undefined);
+
+/**
+ * Mounted once in the root layout (native only): keeps the token registered while signed in and opens `data.url`
+ * of a tapped notification, also when the tap started the app. Renders nothing.
+ */
+export function Push() {
+  const { isAuthenticated } = useConvexAuth();
+  const registerToken = useMutation(api.notify.registerPushToken);
+  const removeToken = useMutation(api.notify.removePushToken);
+  const router = useRouter();
+  const response = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    register = isAuthenticated ? registerToken : undefined;
+    remove = removeToken;
+    if (isAuthenticated) syncPushToken();
+  }, [isAuthenticated, registerToken, removeToken]);
+
+  useEffect(() => {
+    if (response?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    const path = pushPath(response.notification.request.content.data?.url);
+    // Cleared, so the same tap doesn't open the screen again on the next start.
+    Notifications.clearLastNotificationResponse();
+    if (path) router.push(path as Href);
+  }, [response, router]);
+
+  return null;
+}

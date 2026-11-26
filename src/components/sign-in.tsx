@@ -2,24 +2,32 @@ import { useSignInWithApple } from '@convex-dev/auth/methods/apple/react';
 import { useSendEmailMagicLink } from '@convex-dev/auth/methods/email-magic-link/react';
 import { useSignInWithGoogle } from '@convex-dev/auth/methods/google/react';
 import { useOauth, type OauthStartResult } from '@convex-dev/auth/methods/oauth/react';
+import { Image } from 'expo-image';
+import * as Linking from 'expo-linking';
+import { useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { Text, TextInput, View } from 'react-native';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space, touchTarget, type } from '@/constants/theme';
+import { Touchable } from '@/components/touchable';
+import { duration, ease, iconSize, providerButton, radius, space, stickerTilt, touchTarget, type } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
-import { publicUrl } from '@/utils/share';
+import { appAuthReturnUrl } from '@/utils/site';
 
 type Start = (options?: { redirectTo?: string }) => Promise<OauthStartResult>;
 type Finish = (options: { code: string }) => Promise<{ status: 'complete' } | { status: 'error' }>;
 
 /**
- * Native OAuth: the library only returns to http(s) origins, so the provider sends the browser to
- * <web>/auth/app, which hands the code to mitda://auth/app; the in-app browser session catches that.
+ * Native OAuth: the library only returns to http(s) origins, so the provider sends the browser to our HTTP action
+ * /auth/app, which redirects to the app (`to`); the in-app browser session catches that. `to` is mitda://auth/app in a
+ * build and exp://…/--/auth/app in Expo Go, which doesn't own the mitda scheme (the browser would hang on Android).
  * Web: the library navigates itself and finishes on return (ambient callback in ConvexAuthProvider).
  */
 async function oauth(start: Start, finish: Finish): Promise<boolean> {
@@ -27,25 +35,89 @@ async function oauth(start: Start, finish: Finish): Promise<boolean> {
     const r = await start();
     return r.status === 'redirect';
   }
-  const r = await start({ redirectTo: publicUrl('/auth/app') });
+  const to = Linking.createURL('auth/app');
+  const r = await start({ redirectTo: `${appAuthReturnUrl}?to=${encodeURIComponent(to)}` });
   if (r.status !== 'redirect') return false;
-  const result = await openAuthSessionAsync(r.redirect.toString(), 'mitda://auth/app');
+  const result = await openAuthSessionAsync(r.redirect.toString(), to);
   if (result.type !== 'success') return true; // user closed the sheet: not an error
   const code = new URL(result.url).searchParams.get('convexAuthCode');
   return code ? (await finish({ code })).status === 'complete' : false;
 }
 
-/** Email magic link + Sign in with Apple + Google. One form for sign-up and sign-in. */
-export function SignIn({ intro }: { intro?: string }) {
-  const { sendMagicLink, pending } = useSendEmailMagicLink(api.auth);
+const marks = { apple: require('@/assets/images/brand/apple.png'), google: require('@/assets/images/brand/google-g.png') };
+
+/** Apple's and Google's button colours (theme `providerButton`) and wording; the marks are one colour, tinted to the text. */
+function ProviderButton({ provider, onPress }: { provider: 'apple' | 'google'; onPress: () => void }) {
+  const c = providerButton[provider][useColorScheme() === 'dark' ? 'dark' : 'light'];
+  return (
+    <Touchable
+      accessibilityRole="button"
+      onPress={() => {
+        haptic.tap();
+        onPress();
+      }}
+      style={{
+        minHeight: touchTarget + space.sm,
+        paddingHorizontal: space.xl,
+        flexDirection: 'row',
+        gap: space.sm,
+        alignItems: 'center',
+        justifyContent: 'center',
+        borderRadius: radius.full,
+        borderWidth: 1,
+        borderColor: c.border,
+        backgroundColor: c.bg,
+      }}>
+      <Image source={marks[provider]} tintColor={c.fg} style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
+      <Text style={[type.headline, { color: c.fg }]}>{t(`auth.${provider}`)}</Text>
+    </Touchable>
+  );
+}
+
+/**
+ * One tap to Apple or Google. iOS: Apple first (App Store rule 4.8: at least as prominent as Google).
+ * Android: Google only (the rule doesn't apply there). Web: both, since iPhones open the vote page too.
+ */
+export function ProviderButtons() {
   const apple = useSignInWithApple(api.auth);
   const google = useSignInWithGoogle(api.auth);
   const { flowError } = useOauth();
+  const [failed, setFailed] = useState(false);
+  const run = async (signIn: unknown) => {
+    setFailed(false);
+    const ok = await oauth(signIn as Start, signIn as unknown as Finish).catch(() => false);
+    if (!ok) {
+      haptic.error();
+      setFailed(true);
+    }
+  };
+  const os = process.env.EXPO_OS;
+  const appleButton = os === 'android' ? null : <ProviderButton key="apple" provider="apple" onPress={() => run(apple.signIn)} />;
+  const googleButton = <ProviderButton key="google" provider="google" onPress={() => run(google.signIn)} />;
+  return (
+    <View style={{ gap: space.md }}>
+      {os === 'ios' ? [appleButton, googleButton] : [googleButton, appleButton]}
+      {failed || flowError ? (
+        <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
+          {t('auth.errorGeneric')}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
+/**
+ * The magic-link view of the sign-in poster (/welcome?email=1). Form: one field and one button at the top, so the
+ * keyboard can never cover them. Sent: a centred "check your inbox" with the actions at the bottom, like the poster.
+ */
+export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: string; card: string; onBack: () => void }) {
+  const { sendMagicLink, pending } = useSendEmailMagicLink(api.auth);
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string>();
   const [error, setError] = useState<string>();
 
   const send = async () => {
+    haptic.tap();
     setError(undefined);
     const r = await sendMagicLink({ email: email.trim() });
     if (r.success) {
@@ -57,59 +129,115 @@ export function SignIn({ intro }: { intro?: string }) {
       setError(code === 'RATE_LIMITED' ? t('auth.errorTooMany') : code === 'OTHER_ERROR' ? t('auth.errorGeneric') : t('auth.errorEmail'));
     }
   };
-  const run = async (start: Start, finish: Finish) => {
-    setError(undefined);
-    const ok = await oauth(start, finish).catch(() => false);
-    if (!ok) {
-      haptic.error();
-      setError(t('auth.errorGeneric'));
-    }
-  };
+  const back = (
+    <Button
+      variant="plain"
+      tone="secondaryLabel"
+      label={t('auth.back')}
+      style={{ alignSelf: 'center' }}
+      onPress={() => {
+        haptic.tap();
+        onBack();
+      }}
+    />
+  );
 
   if (sentTo) {
+    // The address stands out inside the sentence.
+    const [before, after] = t('auth.sent', { email: '\u0000' }).split('\u0000');
     return (
-      <View style={{ gap: space.sm }} accessibilityLiveRegion="polite">
-        <ThemedText variant="headline">{t('auth.sentTitle')}</ThemedText>
-        <ThemedText tone="secondaryLabel">{t('auth.sent', { email: sentTo })}</ThemedText>
-        <Button variant="plain" label={t('auth.otherEmail')} onPress={() => setSentTo(undefined)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
-      </View>
+      <>
+        <Animated.View entering={FadeInDown.duration(duration.enter).easing(ease.out)} accessibilityLiveRegion="polite" style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
+          <View
+            style={{
+              width: iconSize.art * 2.5,
+              height: iconSize.art * 2.5,
+              alignItems: 'center',
+              justifyContent: 'center',
+              borderRadius: radius.full,
+              backgroundColor: card,
+              transform: [{ rotate: stickerTilt[0] }],
+            }}>
+            <Icon name="mail" size="art" color={fg} />
+          </View>
+          <ThemedText variant="poster" accessibilityRole="header" style={{ color: fg }}>
+            {t('auth.sentTitle')}
+          </ThemedText>
+          <ThemedText style={{ color: muted }}>
+            {before}
+            <Text style={{ color: fg, fontWeight: '600' }}>{sentTo}</Text>
+            {after}
+          </ThemedText>
+          <ThemedText variant="subhead" style={{ color: muted }}>
+            {t('auth.sentSpam')}
+          </ThemedText>
+        </Animated.View>
+        <View style={{ gap: space.md }}>
+          <Button
+            variant="tonal"
+            icon="mail"
+            label={t('auth.otherEmail')}
+            onPress={() => {
+              haptic.tap();
+              setSentTo(undefined);
+            }}
+          />
+          {back}
+        </View>
+      </>
     );
   }
+  return (
+    <>
+      <View style={{ gap: space.md }}>
+        <ThemedText variant="poster" accessibilityRole="header" style={{ color: fg }}>
+          {t('auth.emailTitle')}
+        </ThemedText>
+        <ThemedText style={{ color: muted }}>{t('auth.emailBody')}</ThemedText>
+        <TextInput
+          value={email}
+          onChangeText={setEmail}
+          placeholder={t('auth.emailPlaceholder')}
+          placeholderTextColor={muted}
+          aria-label={t('auth.email')}
+          autoComplete="email"
+          keyboardType="email-address"
+          autoCapitalize="none"
+          autoCorrect={false}
+          autoFocus
+          returnKeyType="send"
+          onSubmitEditing={send}
+          style={[type.title, { minHeight: touchTarget + space.sm, paddingHorizontal: space.lg, borderRadius: radius.full, backgroundColor: card, color: fg }]}
+        />
+        <Button icon="mail" label={pending ? t('auth.sending') : t('auth.sendLink')} onPress={send} />
+        {error ? (
+          <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
+            {error}
+          </ThemedText>
+        ) : null}
+      </View>
+      {back}
+    </>
+  );
+}
 
+/** Apple + Google up front; the email link is a grey text link that opens its own screen. */
+export function SignIn({ intro }: { intro?: string }) {
+  const router = useRouter();
   return (
     <View style={{ gap: space.md }}>
       {intro ? <ThemedText tone="secondaryLabel">{intro}</ThemedText> : null}
-      <Button variant="tonal" icon="apple" label={t('auth.apple')} onPress={() => run(apple.signIn as Start, apple.signIn as unknown as Finish)} />
-      <Button variant="tonal" icon="google" label={t('auth.google')} onPress={() => run(google.signIn as Start, google.signIn as unknown as Finish)} />
-      <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center' }}>
-        {t('auth.or')}
-      </ThemedText>
-      <TextInput
-        value={email}
-        onChangeText={setEmail}
-        placeholder={t('auth.emailPlaceholder')}
-        placeholderTextColor={colors.tertiaryLabel}
-        aria-label={t('auth.email')}
-        autoComplete="email"
-        keyboardType="email-address"
-        autoCapitalize="none"
-        autoCorrect={false}
-        returnKeyType="send"
-        onSubmitEditing={send}
-        style={[
-          type.body,
-          { minHeight: touchTarget, paddingHorizontal: space.lg, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill, color: colors.label },
-        ]}
+      <ProviderButtons />
+      <Button
+        variant="plain"
+        tone="secondaryLabel"
+        label={t('auth.emailToggle')}
+        style={{ alignSelf: 'center' }}
+        onPress={() => {
+          haptic.tap();
+          router.push('/welcome?email=1' as Href);
+        }}
       />
-      <Button icon="mail" label={pending ? t('auth.sending') : t('auth.sendLink')} onPress={send} />
-      {error || flowError ? (
-        <ThemedText variant="subhead" tone="destructive" accessibilityLiveRegion="polite">
-          {error ?? t('auth.errorGeneric')}
-        </ThemedText>
-      ) : null}
-      <ThemedText variant="caption" tone="secondaryLabel">
-        {t('auth.privacy')}
-      </ThemedText>
     </View>
   );
 }

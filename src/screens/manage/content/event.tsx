@@ -6,21 +6,39 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow } from '@/components/form';
+import { DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
+import { EventPreview } from '@/components/preview';
 import { DetailState } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
 import { space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatLong } from '@/utils/format';
-import { nextWeekSameTime } from '@/utils/manage-dates';
+import { fromHHMM, fromYmd, nextWeekSameTime } from '@/utils/manage-dates';
 
-import { confirm, detailArgs, detailsOf, Done, MoreDetails, outcomeOf, PlaceChips, usePlaces, useRun, type Details, type Outcome, type Places } from './shared';
+import { imageArgs, imageOf, ImageSection, type ImageState } from '../image';
+import {
+  badAges,
+  confirm,
+  detailArgs,
+  detailsOf,
+  Done,
+  MoreDetails,
+  outcomeOf,
+  PlaceChips,
+  ReviewNotice,
+  useDirty,
+  usePlaces,
+  useRun,
+  type Details,
+  type Outcome,
+  type Places,
+} from './shared';
 
 type EventData = NonNullable<FunctionReturnType<typeof api.manage.event>>;
 const HOUR = 3_600_000;
 
-/** Create (`id` unset), duplicate (`from` = the event to copy) and edit (`id`) in one form. */
-export function ManageEvent({ org, id, from }: { org: string; id?: string; from?: string }) {
+/** Create (`id` unset; `date` = 'YYYY-MM-DD' picked in the week view), duplicate (`from` = the event to copy) and edit (`id`) in one form. */
+export function ManageEvent({ org, id, from, date }: { org: string; id?: string; from?: string; date?: string }) {
   const router = useRouter();
   const places = usePlaces(org);
   const sourceId = id ?? from;
@@ -36,7 +54,7 @@ export function ManageEvent({ org, id, from }: { org: string; id?: string; from?
     );
   }
   // Mounted once the data has loaded (and again per template), so the fields can start from its values.
-  return <EventForm key={sourceId} org={org} places={places} source={source ?? undefined} edit={!!id} onDeleting={setDeleting} />;
+  return <EventForm key={sourceId} org={org} places={places} source={source ?? undefined} edit={!!id} date={date} onDeleting={setDeleting} />;
 }
 
 /** "Aus früherem Event": past events are the templates. */
@@ -73,12 +91,14 @@ function EventForm({
   places,
   source,
   edit,
+  date,
   onDeleting,
 }: {
   org: string;
   places: Places;
   source: EventData | undefined;
   edit: boolean;
+  date?: string;
   onDeleting: (deleting: boolean) => void;
 }) {
   const router = useRouter();
@@ -92,12 +112,23 @@ function EventForm({
 
   const [d, setD] = useState(() => detailsOf(source, places));
   const set = (patch: Partial<Details>) => setD((prev) => ({ ...prev, ...patch }));
+  const [image, setImage] = useState(() => imageOf(source, !edit));
+  const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
   // A duplicate moves to the same weekday and time next week; an edit keeps its date.
   const [shift] = useState(() => (source && !edit ? nextWeekSameTime(source.startsAt, now) - source.startsAt : 0));
-  const [startsAt, setStartsAt] = useState(source ? source.startsAt + shift : undefined);
+  // A day tapped in the week view starts at 20:00: the usual evening, one tap to change.
+  const [startsAt, setStartsAt] = useState(
+    source ? source.startsAt + shift : date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? fromHHMM('20:00', fromYmd(date)) : undefined,
+  );
   const [endsAt, setEndsAt] = useState(source?.endsAt == null ? undefined : source.endsAt + shift);
   const [more, setMore] = useState(!!source);
   const [done, setDone] = useState<Outcome>();
+  const dirty = useDirty(JSON.stringify([d, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden]));
+  const allowLeave = useLeaveGuard(dirty && !done);
+  const back = () => {
+    allowLeave();
+    router.back();
+  };
 
   if (done) return <Done outcome={done} />;
 
@@ -106,11 +137,13 @@ function EventForm({
   const submit = (draft: boolean) => {
     if (busy) return;
     if (startsAt === undefined) return fail(t('manage.error.badStart'));
-    const args = { organizerId: org, ...detailArgs(d), startsAt, endsAt, draft: draft || undefined };
+    if (badAges(d)) return fail(t('manage.error.badAge'));
+    if (image.uploading) return fail(t('manage.shell.image.wait'));
+    const args = { organizerId: org, ...detailArgs(d), ...imageArgs(image), startsAt, endsAt, draft: draft || undefined };
     run(
       () => (existing ? updateEvent({ ...args, eventId: existing._id }) : createEvent(args)),
       // Saving a live event changes nothing about its state: no message needed.
-      (r) => (existing && existing.status !== 'draft' ? router.back() : setDone(outcomeOf(r))),
+      (r) => (existing && existing.status !== 'draft' ? back() : setDone(outcomeOf(r))),
     );
   };
   const setStatus = (status: 'cancelled' | 'published') => {
@@ -119,16 +152,39 @@ function EventForm({
   const remove = async () => {
     if (!existing) return;
     onDeleting(true);
-    if (!(await run(() => deleteEvent({ organizerId: org, eventId: existing._id }), () => router.back()))) onDeleting(false);
+    if (!(await run(() => deleteEvent({ organizerId: org, eventId: existing._id }), back))) onDeleting(false);
   };
+
+  const link = image.imageUrl.trim();
+  const rejected = existing?.review === 'rejected';
 
   return (
     <FormScreen
       title={t(existing ? 'manage.content.editEvent' : 'manage.content.newEvent')}
-      submitLabel={t(canDraft ? 'manage.content.publish' : 'manage.shell.save')}
+      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'manage.shell.save')}
       onSubmit={() => submit(false)}
+      secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
       busy={busy}
-      error={error}>
+      disabled={image.uploading}
+      error={error}
+      asideTitle={t('manage.content.previewFeed')}
+      aside={
+        <EventPreview
+          title={d.title.trim() || t('manage.content.previewTitle')}
+          startsAt={startsAt ?? Math.ceil(now / HOUR) * HOUR}
+          placeName={places.find((p) => p._id === d.placeId)?.name}
+          // Same rule as ImageSection: the upload (also the local file right after picking) wins over the link.
+          image={image.preview ?? (/^https:\/\/\S+$/.test(link) ? link : null)}
+          noImage={image.imageHidden}
+          categories={d.categories}
+          isFree={d.isFree}
+          priceMin={d.priceMin}
+          priceMax={d.priceMax}
+          ageMin={d.ageMin}
+          ageMax={d.ageMax}
+        />
+      }>
+      <ReviewNotice review={existing?.review} note={existing?.reviewNote} />
       {!source ? <Templates org={org} now={now} /> : null}
       {existing?.seriesId ? (
         <Section>
@@ -141,7 +197,7 @@ function EventForm({
         </Section>
       ) : null}
 
-      <Section>
+      <Section title={t('manage.content.basics')}>
         <Field label={t('manage.content.title')} value={d.title} onChangeText={(title) => set({ title })} placeholder={t('manage.content.eventPlaceholder')} maxLength={120} />
         <DateTimeField
           label={t('manage.content.start')}
@@ -153,8 +209,15 @@ function EventForm({
             setStartsAt(next);
           }}
         />
+        <SwitchRow
+          label={t('manage.content.hasEnd')}
+          value={endsAt !== undefined}
+          onValueChange={(on) => setEndsAt(on ? (startsAt ?? Math.ceil(now / HOUR) * HOUR) + 3 * HOUR : undefined)}
+        />
+        {endsAt === undefined ? null : <DateTimeField label={t('manage.content.end')} mode="datetime" value={endsAt} onChange={setEndsAt} />}
       </Section>
       {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(placeId) => set({ placeId })} /> : null}
+      <ImageSection org={org} image={image} set={patchImage} />
       {existing ? null : (
         <Section>
           <ListRow
@@ -162,50 +225,41 @@ function EventForm({
             title={t('manage.content.repeats')}
             subtitle={t('manage.content.repeatsHint')}
             // Replace: the series form takes over what was typed here.
-            onPress={() => router.replace(`/manage/${org}/series/new?title=${encodeURIComponent(d.title)}&placeId=${d.placeId ?? ''}` as Href)}
+            onPress={() => {
+              allowLeave();
+              router.replace(`/manage/${org}/series/new?title=${encodeURIComponent(d.title)}&placeId=${d.placeId ?? ''}` as Href);
+            }}
           />
         </Section>
       )}
 
-      {more ? (
-        <>
-          <Section>
-            <SwitchRow
-              label={t('manage.content.hasEnd')}
-              value={endsAt !== undefined}
-              onValueChange={(on) => setEndsAt(on ? (startsAt ?? Math.ceil(now / HOUR) * HOUR) + 3 * HOUR : undefined)}
-            />
-            {endsAt === undefined ? null : <DateTimeField label={t('manage.content.end')} mode="datetime" value={endsAt} onChange={setEndsAt} />}
-          </Section>
-          <MoreDetails d={d} set={set} />
-        </>
-      ) : (
-        <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />
-      )}
+      {more ? <MoreDetails d={d} set={set} /> : <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />}
 
       {existing ? (
         <Section>
-          <ListRow title={t('manage.content.duplicate')} onPress={() => router.push(`/manage/${org}/event/new?from=${existing._id}` as Href)} />
-          {existing.status === 'published' ? (
-            <ListRow
-              icon="cancelled"
-              title={t('manage.content.cancelEvent')}
-              onPress={() => confirm(t('manage.content.cancelConfirm'), t('manage.content.cancelEvent'), () => setStatus('cancelled'))}
-            />
-          ) : null}
+          <ListRow icon="copy" title={t('manage.content.duplicate')} onPress={() => router.push(`/manage/${org}/event/new?from=${existing._id}` as Href)} />
           {existing.status === 'cancelled' ? (
             <ListRow
               title={t('manage.content.uncancel')}
               onPress={() => confirm(t('manage.content.uncancelConfirm'), t('manage.content.uncancel'), () => setStatus('published'))}
             />
           ) : null}
-          {/* Series dates can't be deleted (the daily job would recreate them): skip the date in the series instead. */}
-          {existing.status === 'draft' && !existing.seriesId ? (
-            <ListRow icon="trash" title={t('manage.content.delete')} onPress={() => confirm(t('manage.content.deleteConfirm'), t('manage.content.delete'), remove)} />
-          ) : null}
         </Section>
       ) : null}
-      {canDraft ? <Button variant="tonal" label={t('manage.content.saveDraft')} onPress={() => submit(true)} /> : null}
+      {/* Destructive actions sit apart, below everything else. Series dates can't be deleted (the daily job would recreate them): skip the date in the series instead. */}
+      {existing?.status === 'published' || (existing?.status === 'draft' && !existing.seriesId) ? (
+        <Section title={t('manage.content.danger')}>
+          {existing.status === 'published' ? (
+            <ListRow
+              icon="cancelled"
+              title={t('manage.content.cancelEvent')}
+              onPress={() => confirm(t('manage.content.cancelConfirm'), t('manage.content.cancelEvent'), () => setStatus('cancelled'))}
+            />
+          ) : (
+            <ListRow icon="trash" title={t('manage.content.delete')} onPress={() => confirm(t('manage.content.deleteConfirm'), t('manage.content.delete'), remove)} />
+          )}
+        </Section>
+      ) : null}
     </FormScreen>
   );
 }

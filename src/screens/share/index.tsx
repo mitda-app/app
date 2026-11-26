@@ -4,14 +4,18 @@ import * as Clipboard from 'expo-clipboard';
 import { File, Paths } from 'expo-file-system';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { dealFor } from '@convex/lib/age';
+import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, space } from '@/constants/theme';
+import { duration, MaxContentWidth, space } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
+import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { formatPrice, formatShort } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
@@ -21,9 +25,10 @@ import { cardUrl } from '@/utils/site';
 type Plan = NonNullable<FunctionReturnType<typeof api.plans.get>>;
 
 /** Option B text (SHARING.md): short option lines that fit WhatsApp poll options, link at the end. */
-export function planText(plan: Plan, link: string) {
+export function planText(plan: Plan, link: string, age: number | undefined) {
   const lines = plan.options.map((o, i) => {
-    const detail = [formatShort(o.startsAt), formatPrice(o), o.deal ? t('feed.deal', { count: o.deal.minGroupSize, perk: o.deal.perk }) : null]
+    const deal = o.deal && dealFor(o.deal, age)?.deal;
+    const detail = [formatShort(o.startsAt), formatPrice(o), deal ? t('feed.deal', { count: deal.minGroupSize, perk: deal.perk }) : null]
       .filter(Boolean)
       .join(', ');
     return `${i + 1}) ${o.title}${o.placeName ? ` @ ${o.placeName}` : ''} – ${detail}`;
@@ -57,11 +62,19 @@ export function ShareSheet({ token }: { token: string }) {
   const plan = useQuery(api.plans.get, { token });
   const [note, setNote] = useState<{ text: string; error?: boolean }>();
   const path = `/v/${token}`;
+  const { age } = useAge();
+  const latestNudge = useNudge();
+  const nudge = useRef(latestNudge);
+  useEffect(() => {
+    nudge.current = latestNudge;
+  });
+  // The plan is saved: once this sheet is closed, offer an account (not on top of the share sheet).
+  useEffect(() => () => void setTimeout(() => nudge.current('plan'), duration.small), []);
 
   const shareB = async () => {
     if (!plan) return;
     try {
-      const result = await shareImageAndText(token, planText(plan, publicUrl(path)));
+      const result = await shareImageAndText(token, planText(plan, publicUrl(path), age));
       if (result === 'fallback') {
         haptic.success();
         setNote({ text: process.env.EXPO_OS === 'web' ? t('share.copiedWeb') : t('share.copied') });
@@ -73,25 +86,25 @@ export function ShareSheet({ token }: { token: string }) {
   };
 
   return (
-    <ThemedView style={{ padding: space.lg, gap: space.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
-      <View style={{ gap: space.xs }}>
-        <Button icon="share" label={t('share.a')} onPress={() => shareLink(path, t('vote.shareTitle'))} />
-        <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center' }}>
-          {t('share.aHint')}
+    <ThemedView style={{ padding: space.lg, paddingTop: space.xxl, gap: space.xl, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
+      {/* The rare brand moment: the plan exists. The sheet has no bar title, the headline is the title. */}
+      <View style={{ alignItems: 'center', gap: space.sm }}>
+        <BrandMark kind="symbol" size={56} />
+        <ThemedText variant="displaySmall" accessibilityRole="header" style={{ textAlign: 'center' }}>
+          {t('share.headline')}
         </ThemedText>
       </View>
-      <View style={{ gap: space.xs }}>
+      <View style={{ gap: space.sm }}>
+        <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
+        {/* The link is the one filled action (PRODUCT §3 P2); image & text sits right below as the quiet alternative. */}
+        <Button icon="share" label={t('share.a')} onPress={() => shareLink(path, t('vote.shareTitle'))} />
         <Button variant="plain" icon="image" label={t('share.b')} onPress={shareB} />
-        <ThemedText variant="caption" tone="tertiaryLabel" style={{ textAlign: 'center' }}>
-          {t('share.bHint')}
-        </ThemedText>
       </View>
       {note ? (
         <ThemedText variant="subhead" tone={note.error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
           {note.text}
         </ThemedText>
       ) : null}
-      <Button variant="tonal" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
     </ThemedView>
   );
 }

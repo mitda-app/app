@@ -4,6 +4,7 @@ import { ConvexError } from 'convex/values';
 
 import { internal } from './_generated/api';
 import { httpAction } from './_generated/server';
+import { appReturnUrl } from './lib/authReturn';
 import { env } from './lib/env';
 import { clientIp, ipHash } from './lib/rateLimit';
 
@@ -58,6 +59,16 @@ http.route({
     return new Response(png, {
       headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=300', 'Access-Control-Allow-Origin': '*' },
     });
+  }),
+});
+
+/** Native OAuth return: Convex Auth only redirects to http(s), so this hands the code straight to the app's auth session. */
+http.route({
+  path: '/auth/app',
+  method: 'GET',
+  handler: httpAction(async (_ctx, req) => {
+    const Location = appReturnUrl(new URL(req.url).searchParams, !env.SITE_URL.startsWith('https://'));
+    return new Response(null, { status: 302, headers: { Location } });
   }),
 });
 

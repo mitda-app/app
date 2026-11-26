@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { ChoiceChips, Field, FormScreen, Section } from '@/components/form';
+import { ChoiceChips, Field, FormScreen, ListRow, Section } from '@/components/form';
 import { DetailState } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
 import { space } from '@/constants/theme';
@@ -13,6 +13,10 @@ import { t } from '@/i18n';
 import { de } from '@/i18n/de';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
+import { copyLink, shareLink } from '@/utils/share';
+
+import { imageArgs, imageOf, ImageSection, type ImageState } from './image';
+import { useToast } from './toast';
 
 type Place = NonNullable<FunctionReturnType<typeof api.manage.place>>;
 
@@ -42,6 +46,7 @@ export function ManagePlace({ org, id }: { org: string; id: string }) {
 // Mounted once the place has loaded, so the fields can start from its values.
 function PlaceForm({ org, place }: { org: string; place: Place }) {
   const router = useRouter();
+  const toast = useToast();
   const updatePlace = useMutation(api.manage.updatePlace);
   const [name, setName] = useState(place.name);
   const [address, setAddress] = useState(place.address);
@@ -49,15 +54,20 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
   const [tags, setTags] = useState(place.tags);
   const [setting, setSetting] = useState(place.setting);
   const [priceLevel, setPriceLevel] = useState(place.priceLevel);
+  const [image, setImage] = useState(() => imageOf(place));
+  const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
   const submit = async () => {
+    if (image.uploading) return setError(t('manage.shell.image.wait'));
     setBusy(true);
     setError(undefined);
     try {
-      await updatePlace({ organizerId: org, placeId: place._id, name, address, categories, tags, setting, priceLevel });
+      const saved = await updatePlace({ organizerId: org, placeId: place._id, name, address, categories, tags, setting, priceLevel, ...imageArgs(image) });
       haptic.success();
+      // The toast lives in ManageLayout, so it stays while this screen closes.
+      toast.show(t(saved.pendingChange ? 'manage.shell.savedPending' : 'manage.shell.saved'));
       router.back();
     } catch (e) {
       haptic.error();
@@ -67,8 +77,33 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
   };
 
   const pending = place.pendingChange;
+  const publicPath = `/p/${place._id}`;
+  const share = async () => {
+    if ((await shareLink(publicPath, place.name)) === 'copied') toast.show(t('manage.shell.linkCopied'));
+  };
+  const copy = async () => {
+    await copyLink(publicPath);
+    toast.show(t('manage.shell.linkCopied'));
+  };
   return (
     <FormScreen title={t('manage.shell.placeTitle')} submitLabel={t('manage.shell.save')} onSubmit={submit} busy={busy} error={error}>
+      {/* The reason stays until the next name/address change is sent in. */}
+      {place.reviewNote && !pending ? (
+        <Section footer={place.status === 'hidden' ? undefined : t('manage.shell.placeRejectedHint')}>
+          <ListRow icon="warning" title={t(place.status === 'hidden' ? 'manage.shell.placeHidden' : 'manage.shell.placeRejected')} subtitle={place.reviewNote} />
+        </Section>
+      ) : null}
+      {place.status === 'published' ? (
+        <Section>
+          <ListRow icon="eye" title={t('manage.shell.viewPublic')} onPress={() => router.push(publicPath as Href)} />
+          <ListRow icon="share" title={t('manage.shell.sharePublic')} onPress={share} />
+          <ListRow icon="copy" title={t('manage.shell.copyPublic')} onPress={copy} />
+        </Section>
+      ) : (
+        <Section>
+          <ListRow icon="eyeOff" title={t('manage.shell.notPublic')} subtitle={t('manage.shell.notPublicHint')} />
+        </Section>
+      )}
       <Section footer={pending ? `${t('manage.shell.identityHint')} ${t('manage.shell.pendingChange', pending)}` : t('manage.shell.identityHint')}>
         <Field label={t('manage.shell.name')} value={name} onChangeText={setName} maxLength={80} />
         <Field label={t('manage.shell.address')} value={address} onChangeText={setAddress} maxLength={200} />
@@ -89,6 +124,7 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
           <Segmented options={PRICE_LEVELS} value={String(priceLevel)} onChange={(v) => setPriceLevel(Number(v))} />
         </View>
       </Section>
+      <ImageSection org={org} image={image} set={patchImage} />
     </FormScreen>
   );
 }

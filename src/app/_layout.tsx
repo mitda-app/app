@@ -9,10 +9,12 @@ import * as SecureStore from 'expo-secure-store';
 
 import { api } from '@convex/_generated/api';
 import { ClaimGuestVotes } from '@/components/claim-guest-votes';
+import { SetupGate } from '@/components/setup-gate';
 import { stackScreenOptions } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { ResumeInvite } from '@/screens/invite';
+import { Push } from '@/utils/push';
 
 // Deep links (shared /e/:id, /p/:id, /v/:token) get the feed underneath, so there is always a way back.
 export const unstable_settings = { anchor: '(tabs)' };
@@ -43,17 +45,39 @@ export default function RootLayout() {
       api={{ refreshSession: api.auth.refreshSession, signOut: api.auth.signOut, isAuthenticated: api.auth.isAuthenticated }}>
       <ClaimGuestVotes />
       <ResumeInvite />
+      <SetupGate />
+      {/* Push token + tapped notifications; web has no push. */}
+      {process.env.EXPO_OS === 'web' ? null : <Push />}
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <Stack screenOptions={stackScreenOptions}>
           {/* Bottom tab bar; each tab's own stack owns its header. */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
           <Stack.Screen
             name="share/[token]"
-            options={{ title: t('share.title'), presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+            options={{ title: t('share.title'), headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
           />
-          <Stack.Screen name="account" options={{ title: t('account.title'), presentation: 'formSheet', sheetGrabberVisible: true }} />
           <Stack.Screen name="auth/link" options={{ title: t('account.title') }} />
-          <Stack.Screen name="auth/app" options={{ headerShown: false }} />
+          <Stack.Screen name="auth/app" options={{ headerShown: false, animation: 'none' }} />
+          {/* Sign-in and setup: the full-screen brand poster (BRAND.md), and the nudge as a native sheet. */}
+          <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="setup" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen
+            name="nudge"
+            options={{ headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+          />
+          <Stack.Screen
+            name="age"
+            options={{ title: t('age.title'), headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+          />
+          {/* Redeem a deal: group size in a sheet, then the live screen staff look at (docs/tech/MANAGE.md "Redemption"). */}
+          <Stack.Screen
+            name="redeem/index"
+            options={{ title: t('redeem.action'), headerShown: false, presentation: 'formSheet', sheetAllowedDetents: 'fitToContents', sheetGrabberVisible: true }}
+          />
+          <Stack.Screen name="redeem/[id]" options={{ title: t('redeem.live.heading'), headerShown: false, presentation: 'fullScreenModal' }} />
+          {/* Wochenend-Drop; the push's deep link lands here with the feed underneath. */}
+          <Stack.Screen name="drop" options={{ title: t('drop.label') }} />
+          <Stack.Screen name="surprise" options={{ title: t('surprise.title') }} />
           <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle') }} />
           {/* The nested stack in manage/_layout owns the header. */}
           <Stack.Screen name="manage" options={{ headerShown: false }} />

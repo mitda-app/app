@@ -4,7 +4,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { requireUser } from './lib/access';
+import { claimable, requireUser } from './lib/access';
 
 const MAX_PENDING = 3;
 
@@ -61,7 +61,7 @@ export const submitClaim = mutation({
     const placeId = ctx.db.normalizeId('places', args.placeId);
     const place = placeId ? await ctx.db.get(placeId) : null;
     if (!place || place.status !== 'published') throw new ConvexError('no place');
-    if (place.organizerId) throw new ConvexError('already claimed');
+    if (!(await claimable(ctx, place))) throw new ConvexError('already claimed');
     const pending = await pendingOf(ctx, user._id);
     if (pending.some((r) => r.placeId === place._id)) throw new ConvexError('already requested');
     if (pending.length >= MAX_PENDING) throw new ConvexError('too many requests');
@@ -110,7 +110,8 @@ export const claimState = query({
     const place = placeId ? await ctx.db.get(placeId) : null;
     if (!place || place.status !== 'published') return null;
     const userId = await getAuthUserId(ctx);
-    if (place.organizerId) {
+    // A place of the house organizer counts as unowned (docs/tech/MANAGE.md "House organizer").
+    if (!(await claimable(ctx, place))) {
       const member =
         userId &&
         (await ctx.db

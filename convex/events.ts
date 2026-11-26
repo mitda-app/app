@@ -2,6 +2,8 @@ import { v } from 'convex/values';
 
 import { query } from './_generated/server';
 import { activeDeal, dealValidAt, publicDeal } from './lib/deals';
+import { imageFor } from './lib/images';
+import { isSolo } from './lib/social';
 
 /** Event detail. Returns null for unknown ids and for draft/hidden events. */
 export const get = query({
@@ -28,11 +30,14 @@ export const get = query({
       priceMin: event.priceMin ?? null,
       priceMax: event.priceMax ?? null,
       ageMin: event.ageMin ?? null,
+      ageMax: event.ageMax ?? null,
+      solo: isSolo(event, visiblePlace),
       ticketUrl: event.ticketUrl ?? null,
       source: event.source,
       sourceUrl: event.sourceUrl ?? null,
       verifiedAt: event.verifiedAt,
       cancelled: event.status === 'cancelled',
+      ...(await imageFor(ctx, event, visiblePlace)),
       place: visiblePlace ? { _id: visiblePlace._id, name: visiblePlace.name, address: visiblePlace.address } : null,
       deal: deal && city && dealValidAt(deal, event.startsAt, city.timezone) ? publicDeal(deal) : null,
     };

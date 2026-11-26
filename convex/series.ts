@@ -9,6 +9,7 @@ import { checkEvent } from './lib/manage';
 import { hit } from './lib/rateLimit';
 import { addDays, isDate, isTime, localDate, occurrences, startMs } from './lib/series';
 import schema from './schema';
+import { findStockPhoto } from './stock';
 
 const HORIZON_DAYS = 56;
 const MAX_FUTURE = 200; // far above 8 weeks of weekly dates plus cancelled leftovers
@@ -29,7 +30,9 @@ const fields = {
   priceMin: v.optional(v.number()),
   priceMax: v.optional(v.number()),
   ageMin: v.optional(v.number()),
+  ageMax: v.optional(v.number()),
   ticketUrl: v.optional(v.string()),
+  solo: v.optional(v.boolean()),
   startTime: v.string(),
   durationMin: v.optional(v.number()),
   freq: column.freq,
@@ -47,7 +50,9 @@ type Input = {
   priceMin?: number;
   priceMax?: number;
   ageMin?: number;
+  ageMax?: number;
   ticketUrl?: string;
+  solo?: boolean;
   startTime: string;
   durationMin?: number;
   freq: Series['freq'];
@@ -143,7 +148,9 @@ function eventFields(s: Series, date: string, tz: string) {
     priceMax: s.priceMax,
     isFree: s.isFree,
     ageMin: s.ageMin,
+    ageMax: s.ageMax,
     ticketUrl: s.ticketUrl,
+    solo: s.solo,
     verifiedAt: Date.now(),
   };
 }
@@ -156,11 +163,15 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
   const s = await ctx.db.get(seriesId);
   if (!s || s.status !== 'active' || s.review) return 0;
   const { tz, now, today } = await clock(ctx, s.cityId);
+  // New dates take the photo an earlier date found (same seed anyway), so a series is searched only once.
+  const last = await ctx.db.query('events').withIndex('by_series_occurrence', (q) => q.eq('seriesId', s._id)).order('desc').first();
+  const stockImage = last?.stockImage;
+  const fresh: Id<'events'>[] = [];
   let created = 0;
   for (const date of occurrences(s, today, addDays(today, HORIZON_DAYS))) {
     const row = eventFields(s, date, tz);
     if (row.startsAt <= now || (await eventOn(ctx, s._id, date))) continue;
-    await ctx.db.insert('events', {
+    const id = await ctx.db.insert('events', {
       ...row,
       cityId: s.cityId,
       organizerId: s.organizerId,
@@ -168,9 +179,12 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
       status: 'published',
       seriesId: s._id,
       occurrence: date,
+      stockImage,
     });
+    if (!stockImage) fresh.push(id);
     created++;
   }
+  await findStockPhoto(ctx, fresh.map((id) => ({ table: 'events' as const, id })));
   return created;
 }
 
@@ -307,7 +321,7 @@ export const update = mutation({
     const review = access.asAdmin
       ? old.review === 'rejected' ? undefined : old.review
       : old.review || needsReview(access) ? ('pending' as const) : undefined;
-    const data = { ...(await clean(ctx, old.organizerId, input)), review };
+    const data = { ...(await clean(ctx, old.organizerId, input)), review, reviewNote: undefined };
     await ctx.db.patch(old._id, data);
     const s: Series = { ...old, ...data };
     if (!review) await syncEvents(ctx, s);
@@ -349,7 +363,9 @@ export const unskip = mutation({
     // The rule may have changed since the skip: only revive a date it still has.
     const event = await eventOn(ctx, s._id, date);
     if (event?.status === 'cancelled' && occurrences({ ...s, skipDates }, date, date).length > 0) {
-      await ctx.db.patch(event._id, { status: 'published' });
+      // A date edited on its own while it was cancelled gets the same review as any edit by an untrusted venue.
+      const unseen = !access.asAdmin && needsReview(access) && event.detached;
+      await ctx.db.patch(event._id, unseen ? { status: 'draft', review: 'pending' } : { status: 'published' });
     }
     // The date was skipped before its event existed.
     await materialize(ctx, s._id);

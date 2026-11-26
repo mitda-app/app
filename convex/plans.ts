@@ -3,16 +3,28 @@ import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query } from './_generated/server';
-import { activeDeal, dealValidAt } from './lib/deals';
+import type { Doc } from './_generated/dataModel';
+import { dealFor } from './lib/age';
+import { activeDeal, dealTeaser, dealValidAt } from './lib/deals';
 import { checkName, checkToken, MAX_VOTERS, newShareToken } from './lib/plan';
 import { hit } from './lib/rateLimit';
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** Compose: 2–5 published events → a plan with an unguessable share token. No account needed (yet). */
+/** A plan follows its planner (docs/tech/AGE.md): a planner too young for the deal gets its alcohol-free variant, or none. */
+function planDeal(deal: Doc<'deals'>, plannerAge: number | undefined) {
+  const t = dealTeaser(deal);
+  if (!t.firstTier) return null;
+  const { minGroupSize, perk } = t.firstTier;
+  const pick = dealFor({ minGroupSize, perk, ageMin: t.ageMin, alcoholFree: t.alcoholFree?.firstTier ?? null }, plannerAge);
+  return pick && (pick.kind === 'full' ? pick.deal : { ...pick.deal, ageMin: null, alcoholFree: null });
+}
+
+/** Compose: 2–5 published events → a plan with an unguessable share token. No account needed (yet). `age` = the planner's, if known. */
 export const create = mutation({
-  args: { eventIds: v.array(v.id('events')) },
-  handler: async (ctx, { eventIds }) => {
+  args: { eventIds: v.array(v.id('events')), age: v.optional(v.number()) },
+  handler: async (ctx, { eventIds, age }) => {
+    if (age !== undefined && !(Number.isInteger(age) && age >= 0 && age <= 120)) throw new ConvexError('bad age');
     const ids = [...new Set(eventIds)];
     if (ids.length < 2 || ids.length > 5) throw new ConvexError('2–5 options');
     const events = await Promise.all(ids.map((id) => ctx.db.get(id)));
@@ -22,7 +34,7 @@ export const create = mutation({
 
     const shareToken = newShareToken();
     const creatorId = (await getAuthUserId(ctx)) ?? undefined;
-    await ctx.db.insert('plans', { cityId, shareToken, eventIds: ids, status: 'open', creatorId });
+    await ctx.db.insert('plans', { cityId, shareToken, eventIds: ids, status: 'open', creatorId, dealAge: age !== undefined && age < 18 ? age : undefined });
     return shareToken;
   },
 });
@@ -50,7 +62,6 @@ export const get = query({
         const place = event.placeId ? await ctx.db.get(event.placeId) : null;
         const visiblePlace = place?.status === 'published' ? place : null;
         const deal = visiblePlace ? await activeDeal(ctx, visiblePlace._id) : null;
-        const tier = deal && city && dealValidAt(deal, event.startsAt, city.timezone) ? [...deal.tiers].sort((a, b) => a.minGroupSize - b.minGroupSize)[0] : null;
         return {
           _id: event._id,
           title: event.title,
@@ -59,7 +70,7 @@ export const get = query({
           priceMin: event.priceMin ?? null,
           cancelled: event.status === 'cancelled',
           placeName: visiblePlace?.name ?? null,
-          deal: tier ?? null,
+          deal: deal && city && dealValidAt(deal, event.startsAt, city.timezone) ? planDeal(deal, plan.dealAge) : null,
           voters: votes.filter((vote) => vote.eventId === id).map((vote) => vote.displayName),
         };
       }),
@@ -70,6 +81,47 @@ export const get = query({
       options: options.filter((o) => o !== null),
       myVote: guestToken ? (votes.find((vote) => vote.guestToken === guestToken)?.eventId ?? null) : null,
     };
+  },
+});
+
+/**
+ * "Pläne" tab: the signed-in user's plans plus plans this device created (tokens kept locally, so it works without an
+ * account). A token is the plan's secret, same access rule as `get`. Newest first, vote counts per option.
+ */
+export const mine = query({
+  args: { tokens: v.array(v.string()) },
+  handler: async (ctx, { tokens }) => {
+    const userId = await getAuthUserId(ctx);
+    const own = userId
+      ? await ctx.db
+          .query('plans')
+          .withIndex('by_creator', (q) => q.eq('creatorId', userId))
+          .order('desc')
+          .take(20)
+      : [];
+    const local = await Promise.all(
+      tokens
+        .filter((tok) => /^[\w-]{16,64}$/.test(tok))
+        .slice(0, 20)
+        .map((tok) => ctx.db.query('plans').withIndex('by_token', (q) => q.eq('shareToken', tok)).unique()),
+    );
+    const plans = [...new Map([...own, ...local].filter((p) => p !== null).map((p) => [p._id, p])).values()]
+      .sort((a, b) => b._creationTime - a._creationTime)
+      .slice(0, 20);
+
+    return Promise.all(
+      plans.map(async (plan) => {
+        const votes = await ctx.db
+          .query('votes')
+          .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
+          .take(MAX_VOTERS);
+        const events = await Promise.all(plan.eventIds.map((id) => ctx.db.get(id)));
+        const options = events
+          .filter((e) => e !== null && (e.status === 'published' || e.status === 'cancelled'))
+          .map((e) => ({ title: e!.title, startsAt: e!.startsAt, votes: votes.filter((vote) => vote.eventId === e!._id).length }));
+        return { token: plan.shareToken, status: plan.status, voters: votes.length, options };
+      }),
+    );
   },
 });
 

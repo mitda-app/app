@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 
 import { query } from './_generated/server';
 import { activeDeal, publicDeal } from './lib/deals';
+import { imageFor } from './lib/images';
 
 const UPCOMING_DAYS = 14;
 
@@ -37,10 +38,11 @@ export const get = query({
       priceLevel: place.priceLevel,
       tags: place.tags,
       verifiedAt: place.verifiedAt,
+      ...(await imageFor(ctx, place)),
       deal: deal ? publicDeal(deal) : null,
       events: upcoming
         .filter((e) => e.placeId === place._id)
-        .map((e) => ({ _id: e._id, title: e.title, startsAt: e.startsAt, isFree: e.isFree, priceMin: e.priceMin ?? null })),
+        .map((e) => ({ _id: e._id, title: e.title, startsAt: e.startsAt, isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null })),
     };
   },
 });

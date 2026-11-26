@@ -49,11 +49,13 @@ Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand
 | `onAccentContainer` | `#2A0A1E` Ink | `#FAC7E1` | Text on `accentContainer` |
 | `deal` | `#A5467C` Plum | `#A5467C` | Deal burst (the signature deal marker) |
 | `onDeal` | `#FFFFFF` | `#FFFFFF` | Text on `deal` |
+| `dealText` | `#A5467C` Plum | `#E58BBE` light plum | Deal lines as text (feed card), 5:1 / 7:1 on `surface` |
 
 - All text pairs meet WCAG AA (≥ 4.5:1). The dark `accent` is picked so both white text on it (4.6:1) and accent text on black (4.6:1) pass. On dark cards (`surface`), use accent as a fill, not as text (3.7:1).
 - `deal` vs. black background is 3.8:1: fine for the burst shape, never for text.
 - **Never put `accent` and `deal` on each other** (1.1:1, they flicker).
-- **Budget: max 2 brand-filled elements per screen** (e.g. one CTA + one deal burst). Accent text/tint for small highlights is fine.
+- **Budget: max 2 brand-filled *controls* per screen** (e.g. one CTA + one active filter pill). Pictures don't count: brand art, the kind pill and the deal sticker on a card or hero are content (owner, 2026-11-26: "more of our colours").
+- **Brand art** (`brandArt` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in poster colours, the same in light and dark. Events are pink (flamingo or plum), places are ink with a blue circle, so the kind reads from the colour. The kind pill on top: Event = ink, Ort = flamingo. The deal sticker: plum, white edge, tilted 4°.
 - iOS: set the accent as the app tint, except toolbar/header icons, which stay monochrome (Liquid Glass rule).
 - Android: native controls use dynamic `primary`. The accent appears only on our own content components and the FAB.
 
@@ -68,7 +70,8 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 | Role (`variant`) | iOS (HIG style) | Android (M3 role) | Use |
 |---|---|---|---|
 | `display` | 34/41, **Unbounded ExtraBold**, −0.5 tracking | 36/44, same font | Hero titles: Wochenend-Drop, Überrasch-mich result, event/place hero title |
-| `displaySmall` | 24/28, same font | same | Deal headline |
+| `displaySmall` | 24/28, same font | same | Deal headline, share-sheet headline |
+| `displayStub` | 17/22, same font | same | The time on feed cards ("ticket stub"), short numbers only |
 | `title` | 22/28 Bold (title2) | 24/32 Regular (headlineSmall) | Section titles inside content |
 | `headline` | 17/22 Semibold (headline) | 16/24 Medium (titleMedium) | Card titles, row titles |
 | `body` | 17/22 Regular (body) | 16/24 Regular (bodyLarge) | Running text |
@@ -145,7 +148,7 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 ## Imagery
 
 - `expo-image` always. A `placeholder` (blurhash/thumbhash from the backend) plus a `transition={200}` crossfade. No blank boxes.
-- Aspect ratios: feed card **4:3**, detail hero **4:5 full-bleed** under the transparent header, venue avatar 1:1.
+- Aspect ratios (built 2026-11-26): feed card **2:1**, detail hero **16:9** with rounded corners below the bar, venue avatar 1:1. An entry can switch its picture off (`noImage`): then there is no picture area at all, and the kind pill moves into the text.
 - Text over images: bottom gradient scrim (`experimental_backgroundImage: 'linear-gradient(transparent, rgba(0,0,0,0.6))'`), white text. Never bake text into images.
 - Missing image → brand fallback (accent-container color + category symbol), never a gray box.
 

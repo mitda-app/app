@@ -5,6 +5,17 @@ import { v } from 'convex/values';
 const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
 // Venue dashboard (docs/tech/MANAGE.md). 'pending' = waits for admin review, 'rejected' = admin said no.
 const review = v.optional(v.union(v.literal('pending'), v.literal('rejected')));
+// Optional picture of a place or event (docs/tech/DATA_MODEL.md#images). imageId (upload) wins over imageUrl (pasted link).
+// imageHidden = show no picture at all, not even the place's or the brand fallback.
+export const imageFields = {
+  imageUrl: v.optional(v.string()),
+  imageId: v.optional(v.id('_storage')),
+  imageHidden: v.optional(v.boolean()),
+  // Free Wikimedia Commons photo found once at creation by convex/stock.ts when there is no own picture; shown with its credit.
+  stockImage: v.optional(
+    v.object({ url: v.string(), title: v.string(), creator: v.string(), license: v.string(), licenseUrl: v.string(), pageUrl: v.string() }),
+  ),
+};
 export const role = v.union(v.literal('owner'), v.literal('manager'), v.literal('staff'));
 
 export default defineSchema({
@@ -28,9 +39,11 @@ export default defineSchema({
     tags: v.array(v.string()), // e.g. alcohol_free_friendly, student, free
     verifiedAt: v.number(),
     status: v.union(v.literal('published'), v.literal('hidden')),
+    ...imageFields,
     organizerId: v.optional(v.id('organizers')), // unset = curated by admins, claimable
     // Name/address edits by venues always wait for an admin (impersonation guard).
     pendingChange: v.optional(v.object({ name: v.string(), address: v.string() })),
+    reviewNote: v.optional(v.string()), // why the last name/address change was rejected
   })
     .index('by_city', ['cityId'])
     .index('by_organizer', ['organizerId']),
@@ -47,6 +60,7 @@ export default defineSchema({
     priceMax: v.optional(v.number()),
     isFree: v.boolean(),
     ageMin: v.optional(v.number()),
+    ageMax: v.optional(v.number()),
     ticketUrl: v.optional(v.string()),
     source: v.string(), // 'sample' | 'manual' | 'organizer' | feed name
     sourceUrl: v.optional(v.string()),
@@ -58,10 +72,14 @@ export default defineSchema({
       v.literal('hidden'),
     ),
     organizerId: v.optional(v.id('organizers')),
+    ...imageFields,
     review,
+    reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
     seriesId: v.optional(v.id('eventSeries')),
     occurrence: v.optional(v.string()), // 'YYYY-MM-DD' city-local date within the series; makes materialising idempotent
     detached: v.optional(v.boolean()), // edited on its own: series edits no longer touch it
+    solo: v.optional(v.boolean()), // "Auch solo": good to go to alone (docs/tech/SOCIAL.md); places use the tag 'solo'
+    announcedAt: v.optional(v.number()), // followers of the place were told once (convex/follows.ts)
   })
     .index('by_city_status_start', ['cityId', 'status', 'startsAt'])
     .index('by_organizer_start', ['organizerId', 'startsAt'])
@@ -78,7 +96,9 @@ export default defineSchema({
     validFromDate: v.optional(v.number()),
     validToDate: v.optional(v.number()),
     maxRedemptionsPerDay: v.optional(v.number()),
-    requiresAge18: v.boolean(),
+    ageMin: v.optional(v.number()), // 16 = beer, wine, sparkling wine; 18 = spirits; unset = no alcohol (docs/tech/AGE.md)
+    requiresAge18: v.optional(v.boolean()), // shortcut: old rows only, read via dealAgeMin; drop the field once no row has it
+    titleAlcoholFree: v.optional(v.string()), // set = the deal has an alcohol-free variant
     status: v.union(v.literal('draft'), v.literal('active'), v.literal('paused')),
     // Venues define tiers freely (PRODUCT §3 P1); inline array instead of a deal_tier table.
     // price / regularPrice: euro cents, optional ("Pitcher 15 € statt 22 €").
@@ -86,11 +106,14 @@ export default defineSchema({
       v.object({
         minGroupSize: v.number(),
         perk: v.string(),
+        perkAlcoholFree: v.optional(v.string()), // tiers without it are left out of the variant
         price: v.optional(v.number()),
         regularPrice: v.optional(v.number()),
       }),
     ),
     review,
+    reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
+    announcedAt: v.optional(v.number()), // followers of the place were told once (convex/follows.ts)
   })
     .index('by_place_status', ['placeId', 'status'])
     .index('by_review', ['review']),
@@ -103,7 +126,11 @@ export default defineSchema({
     eventIds: v.array(v.id('events')),
     status: v.union(v.literal('open'), v.literal('locked')),
     creatorId: v.optional(v.id('users')),
-  }).index('by_token', ['shareToken']),
+    dealAge: v.optional(v.number()), // the planner's age, only when under 18: the plan shows deals the way they may see them
+    crewNotifiedAt: v.optional(v.number()), // the planner's crew got its one push (convex/crew.ts)
+  })
+    .index('by_token', ['shareToken'])
+    .index('by_creator', ['creatorId']),
 
   // One vote per guest per plan; the guest can change it. guestToken never leaves the server.
   votes: defineTable({
@@ -114,11 +141,62 @@ export default defineSchema({
     userId: v.optional(v.id('users')), // set when the guest signs up (users.claimGuestVotes)
   })
     .index('by_plan_guest', ['planId', 'guestToken'])
-    .index('by_guest', ['guestToken']),
+    .index('by_guest', ['guestToken'])
+    .index('by_user', ['userId']),
 
-  // App users. Identities (email, Apple, Google) live in the auth components; we keep only a display name.
-  // isAdmin is set only by `npx convex run users:setAdmin` (docs/tech/MANAGE.md).
-  users: defineTable({ name: v.optional(v.string()), isAdmin: v.optional(v.boolean()) }),
+  // App users. Identities (email, Apple, Google) live in the auth components; we keep a display name and the setup
+  // answers (docs/tech/AUTH.md "Setup"). isAdmin is set only by `npx convex run users:setAdmin` (docs/tech/MANAGE.md).
+  users: defineTable({
+    name: v.optional(v.string()),
+    isAdmin: v.optional(v.boolean()),
+    interests: v.optional(v.array(v.string())), // category keys
+    allInterests: v.optional(v.boolean()), // "Mich holt alles raus": every category, also ones added later (interests is then empty)
+    dropOptIn: v.optional(v.boolean()), // wants the Wochenend-Drop push
+    setupDoneAt: v.optional(v.number()),
+    birthYear: v.optional(v.number()), // month + year only (docs/tech/AGE.md)
+    birthMonth: v.optional(v.number()), // 1–12
+    crewVisible: v.optional(v.boolean()), // false = my crew doesn't see what I save or vote for; unset = visible
+    crewRemoved: v.optional(v.array(v.id('users'))), // people I took out of my crew: hidden from each other for good
+  }),
+
+  // --- Social (docs/tech/SOCIAL.md) ---
+
+  // "Offene Runde": a group at an event that takes people in. `adult` is the host's age pool; only the same pool sees it.
+  // Deleted a day after the event (convex/rounds.ts cleanup).
+  rounds: defineTable({
+    eventId: v.id('events'),
+    hostId: v.id('users'),
+    adult: v.boolean(),
+    groupSize: v.number(), // people the host brings, host included
+    spots: v.number(), // free seats offered
+    startsAt: v.number(), // the event's start, copied for the cleanup index
+  })
+    .index('by_event', ['eventId'])
+    .index('by_host', ['hostId'])
+    .index('by_start', ['startsAt']),
+
+  // A request to join a round. Declined or left = row deleted.
+  roundMembers: defineTable({
+    roundId: v.id('rounds'),
+    userId: v.id('users'),
+    status: v.union(v.literal('pending'), v.literal('accepted')),
+  })
+    .index('by_round', ['roundId'])
+    .index('by_user', ['userId']),
+
+  follows: defineTable({ userId: v.id('users'), placeId: v.id('places') })
+    .index('by_user', ['userId', 'placeId'])
+    .index('by_place', ['placeId']),
+
+  // Saved events and places. Everyone's first list is "Gemerkt"; any list can be shared by its link (/l/<shareToken>).
+  lists: defineTable({
+    ownerId: v.id('users'),
+    title: v.string(),
+    shareToken: v.string(),
+    items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string() })),
+  })
+    .index('by_owner', ['ownerId'])
+    .index('by_token', ['shareToken']),
 
   // --- Venue dashboard (docs/tech/MANAGE.md) ---
 
@@ -130,6 +208,9 @@ export default defineSchema({
     contact: v.string(), // phone or email, shown to admins only
     approvedCount: v.number(),
     status: v.union(v.literal('active'), v.literal('suspended')),
+    isHouse: v.optional(v.boolean()), // "mitda Redaktion": owns curated content; its places stay claimable
+    trusted: v.optional(v.boolean()), // admin override of the approvedCount rule (true or false)
+    note: v.optional(v.string()), // admins only
   }).index('by_city', ['cityId']),
 
   memberships: defineTable({ userId: v.id('users'), organizerId: v.id('organizers'), role })
@@ -179,7 +260,9 @@ export default defineSchema({
     priceMax: v.optional(v.number()),
     isFree: v.boolean(),
     ageMin: v.optional(v.number()),
+    ageMax: v.optional(v.number()),
     ticketUrl: v.optional(v.string()),
+    solo: v.optional(v.boolean()),
     startTime: v.string(), // "19:30", city local time
     durationMin: v.optional(v.number()),
     freq: v.union(v.literal('weekly'), v.literal('biweekly'), v.literal('monthly')),
@@ -190,6 +273,7 @@ export default defineSchema({
     skipDates: v.array(v.string()),
     status: v.union(v.literal('active'), v.literal('ended')),
     review,
+    reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
   })
     .index('by_organizer', ['organizerId'])
     .index('by_status', ['status']),
@@ -202,7 +286,64 @@ export default defineSchema({
     action: v.string(), // e.g. 'event.create'
     target: v.optional(v.string()), // document id
     detail: v.optional(v.string()),
-  }).index('by_organizer', ['organizerId']),
+  })
+    .index('by_organizer', ['organizerId'])
+    .index('by_target', ['target']),
+
+  // Expo push tokens, one row per device (convex/notify.ts).
+  pushTokens: defineTable({ userId: v.id('users'), token: v.string(), platform: v.string() })
+    .index('by_user', ['userId'])
+    .index('by_token', ['token']),
+
+  // In-app activity ("Dein Event ist live"). Copy is built on the client from kind + detail.
+  notifications: defineTable({
+    userId: v.id('users'),
+    organizerId: v.optional(v.id('organizers')),
+    kind: v.string(), // see convex/lib/notify.ts
+    target: v.optional(v.string()), // document id
+    targetKind: v.optional(v.string()), // 'event' | 'deal' | 'series' | 'place' | 'request': which form opens it
+    title: v.optional(v.string()), // name of the item it is about
+    detail: v.optional(v.string()), // e.g. the rejection reason
+    readAt: v.optional(v.number()),
+  }).index('by_user', ['userId']),
+
+  // A redeemed group deal (docs/tech/MANAGE.md "Redemption"). The guest redeems on their own phone in front of staff.
+  redemptions: defineTable({
+    dealId: v.id('deals'),
+    placeId: v.id('places'),
+    organizerId: v.optional(v.id('organizers')),
+    userId: v.id('users'),
+    groupSize: v.number(),
+    perk: v.string(), // snapshot of the tier's perk as shown to the guest
+    alcoholFree: v.boolean(),
+    day: v.string(), // city-local 'YYYY-MM-DD', for maxRedemptionsPerDay and one-per-user-per-day
+    showUntil: v.number(), // the live "show this to staff" screen runs until then
+  })
+    .index('by_deal_day', ['dealId', 'day'])
+    .index('by_organizer', ['organizerId'])
+    .index('by_user', ['userId']),
+
+  // Wochenend-Drop: a weekly curated list (PRODUCT.md P4). Published by a cron at publishAt.
+  drops: defineTable({
+    cityId: v.id('cities'),
+    title: v.string(),
+    intro: v.optional(v.string()),
+    items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), blurb: v.string() })),
+    publishAt: v.number(),
+    status: v.union(v.literal('draft'), v.literal('scheduled'), v.literal('published')),
+  }).index('by_city_status', ['cityId', 'status', 'publishAt']),
+
+  // Hourly forecast per city from Bright Sky / DWD (convex/weather.ts, docs/tech/WEATHER.md). Replaced whole every hour.
+  weatherForecast: defineTable({
+    cityId: v.id('cities'),
+    hour: v.number(), // start of the hour, epoch ms
+    temp: v.number(), // °C
+    precipProbability: v.union(v.number(), v.null()), // %
+    gust: v.union(v.number(), v.null()), // km/h
+    condition: v.union(v.string(), v.null()),
+    alert: v.boolean(), // a DWD warning (moderate or worse) is active in this hour
+    fetchedAt: v.number(),
+  }).index('by_city_hour', ['cityId', 'hour']),
 
   // Fixed-window counters. key = purpose + salted IP hash (+ plan), never a raw IP.
   rateLimits: defineTable({ key: v.string(), windowStart: v.number(), count: v.number() }).index('by_key', ['key']),

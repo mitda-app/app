@@ -6,7 +6,10 @@ import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { audit, isTrusted, needsReview, requireRole, TRUST_AFTER } from './lib/access';
 import { publicDeal } from './lib/deals';
-import { checkDeal, checkEvent, labels, publishState, text } from './lib/manage';
+import { cleanImageUrl, imageFor } from './lib/images';
+import { findStockPhoto } from './stock';
+import { announce } from './follows';
+import { checkDeal, checkEvent, checkPriceLevel, labels, publishState, text } from './lib/manage';
 import { hit } from './lib/rateLimit';
 import { fromWallClock, wallClock } from './lib/time';
 
@@ -73,9 +76,12 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
     priceMin: e.priceMin ?? null,
     priceMax: e.priceMax ?? null,
     ageMin: e.ageMin ?? null,
+    ageMax: e.ageMax ?? null,
     ticketUrl: e.ticketUrl ?? null,
+    solo: e.solo ?? false,
     status: e.status,
     review: e.review ?? null,
+    reviewNote: e.reviewNote ?? null,
     seriesId: e.seriesId ?? null,
     detached: e.detached ?? false,
   };
@@ -84,6 +90,11 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
 function dealOut(d: Doc<'deals'>, placeName: string) {
   return {
     ...publicDeal(d),
+    // The form edits both texts of a tier, so the variant's perk sits next to the regular one here.
+    tiers: [...d.tiers]
+      .sort((a, b) => a.minGroupSize - b.minGroupSize)
+      .map((t) => ({ minGroupSize: t.minGroupSize, perk: t.perk, perkAlcoholFree: t.perkAlcoholFree ?? null, price: t.price ?? null, regularPrice: t.regularPrice ?? null })),
+    titleAlcoholFree: d.titleAlcoholFree ?? null,
     _id: d._id,
     placeId: d.placeId,
     placeName,
@@ -92,8 +103,49 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
     maxRedemptionsPerDay: d.maxRedemptionsPerDay ?? null,
     status: d.status,
     review: d.review ?? null,
+    reviewNote: d.reviewNote ?? null,
   };
 }
+
+// --- Images (docs/tech/DATA_MODEL.md#images) ---
+
+const imageArgs = { imageUrl: v.optional(v.string()), imageId: v.optional(v.id('_storage')), imageHidden: v.optional(v.boolean()) };
+// Also in src/utils/pick-image.ts. No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden'>;
+
+/** Checked image fields; like every other field the form sends all three, so an unset one is cleared. Deletes the upload it replaces. */
+async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged) {
+  const imageUrl = cleanImageUrl(args.imageUrl);
+  if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
+  if (args.imageId !== old?.imageId) {
+    // The upload URL accepts anything: check what actually arrived.
+    const file = args.imageId && (await ctx.db.system.get(args.imageId));
+    if (args.imageId && !(file && IMAGE_TYPES.includes(file.contentType ?? '') && file.size <= MAX_IMAGE_BYTES)) throw new ConvexError('bad image');
+    if (old?.imageId) await ctx.storage.delete(old.imageId);
+  }
+  return { imageUrl, imageId: args.imageId, imageHidden: args.imageHidden || undefined };
+}
+
+/** The entry's own image fields for its form, plus a URL to show the upload. */
+const imageOut = async (ctx: QueryCtx, doc: Imaged) => ({
+  imageUrl: doc.imageUrl ?? null,
+  imageId: doc.imageId ?? null,
+  imageHidden: doc.imageHidden ?? false,
+  imagePreview: doc.imageId ? await ctx.storage.getUrl(doc.imageId) : null,
+});
+
+/** Where the form POSTs a picked file; the returned storage id is then saved as `imageId` with the entry. */
+export const generateImageUploadUrl = mutation({
+  args: { organizerId: v.string() },
+  handler: async (ctx, { organizerId }) => {
+    const access = await gate(ctx, organizerId);
+    if (!access.asAdmin) await hit(ctx, 'upload:' + access.organizer._id, 30, 3600_000);
+    // shortcut: a file that is uploaded but never saved with an entry stays in storage; add a cleanup job when storage size matters.
+    return ctx.storage.generateUploadUrl();
+  },
+});
 
 const placeNamesOf = async (ctx: QueryCtx, access: Access) =>
   new Map((await placesOf(ctx, access.organizer._id)).map((p) => [p._id, p.name]));
@@ -159,7 +211,7 @@ export const home = query({
         role: access.role,
         asAdmin: access.asAdmin,
       },
-      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null })),
+      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null })),
       events: events.map((e) => eventOut(e, placeNames)),
       deals: deals.flat(),
     };
@@ -184,6 +236,8 @@ export const place = query({
       status: p.status,
       verifiedAt: p.verifiedAt,
       pendingChange: p.pendingChange ?? null,
+      reviewNote: p.reviewNote ?? null,
+      ...(await imageOut(ctx, p)),
     };
   },
 });
@@ -198,21 +252,26 @@ export const updatePlace = mutation({
     setting,
     priceLevel: v.number(),
     tags: v.array(v.string()),
+    ...imageArgs,
   },
   handler: async (ctx, args) => {
     const access = await gate(ctx, args.organizerId);
     const p = need(await findPlace(ctx, access, args.placeId));
-    if (![1, 2, 3].includes(args.priceLevel)) throw new ConvexError('bad price level');
+    checkPriceLevel(args.priceLevel);
     const name = text(args.name, 2, 80, 'bad name');
     const address = text(args.address, 5, 200, 'bad address');
     const changed = name !== p.name || address !== p.address;
     // Name/address of a venue always wait for an admin (impersonation guard); unchanged values leave a waiting change alone.
-    const identity = !changed ? {} : access.asAdmin ? { name, address, pendingChange: undefined } : { pendingChange: { name, address } };
+    // A new change also drops the reason of the last rejected one.
+    const identity = !changed
+      ? {}
+      : { reviewNote: undefined, ...(access.asAdmin ? { name, address, pendingChange: undefined } : { pendingChange: { name, address } }) };
     await ctx.db.patch(p._id, {
       categories: labels(args.categories, 10, 'bad categories'),
       setting: args.setting,
       priceLevel: args.priceLevel,
       tags: labels(args.tags, 20, 'bad tags'),
+      ...(await imageDoc(ctx, args, p)),
       verifiedAt: Date.now(),
       ...identity,
     });
@@ -234,7 +293,10 @@ const eventFields = {
   priceMin: v.optional(v.number()),
   priceMax: v.optional(v.number()),
   ageMin: v.optional(v.number()),
+  ageMax: v.optional(v.number()),
   ticketUrl: v.optional(v.string()),
+  solo: v.optional(v.boolean()),
+  ...imageArgs,
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
 
@@ -257,7 +319,10 @@ export const events = query({
     });
     const list = await (scope === 'upcoming' ? byStart.take(100) : byStart.order('desc').take(50));
     const placeNames = await placeNamesOf(ctx, access);
-    return list.map((e) => eventOut(e, placeNames));
+    // The week view shows a thumbnail and skips a series date by its `occurrence`.
+    return Promise.all(
+      list.map(async (e) => ({ ...eventOut(e, placeNames), image: (await imageFor(ctx, e)).image, occurrence: e.occurrence ?? null })),
+    );
   },
 });
 
@@ -266,7 +331,7 @@ export const event = query({
   handler: async (ctx, { organizerId, eventId }) => {
     const access = await gate(ctx, organizerId);
     const e = await findEvent(ctx, access, eventId);
-    return e && eventOut(e, await placeNamesOf(ctx, access));
+    return e && { ...eventOut(e, await placeNamesOf(ctx, access)), ...(await imageOut(ctx, e)) };
   },
 });
 
@@ -278,12 +343,15 @@ export const createEvent = mutation({
     const state = args.draft ? { status: 'draft' as const, review: undefined } : publishState(who(access), undefined, 'published');
     const eventId = await ctx.db.insert('events', {
       ...(await eventDoc(ctx, access, args)),
+      ...(await imageDoc(ctx, args)),
       ...state,
       cityId: access.organizer.cityId,
       organizerId: access.organizer._id,
       source: 'organizer',
       verifiedAt: Date.now(),
     });
+    await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
+    await announce(ctx, 'events', eventId);
     await audit(ctx, access, 'event.create', { organizerId: access.organizer._id, target: eventId });
     return { eventId, status: state.status, review: state.review ?? null };
   },
@@ -301,10 +369,13 @@ export const updateEvent = mutation({
     const state = publish ? publishState(who(access), e.review, 'published') : { status: e.status, review: e.review };
     await ctx.db.patch(e._id, {
       ...(await eventDoc(ctx, access, args)),
+      ...(await imageDoc(ctx, args, e)),
       ...state,
+      ...(publish && { reviewNote: undefined }), // resubmitted: the rejection reason is done
       ...(e.seriesId && { detached: true }), // "only this date": series edits no longer touch it
       verifiedAt: Date.now(),
     });
+    await announce(ctx, 'events', e._id);
     await audit(ctx, access, 'event.update', { organizerId: access.organizer._id, target: e._id });
     return { status: state.status, review: state.review ?? null };
   },
@@ -319,10 +390,11 @@ export const setEventStatus = mutation({
     let state: { status: Doc<'events'>['status']; review: Doc<'events'>['review'] };
     if (e.status === status) state = { status: e.status, review: e.review };
     else if (status === 'cancelled' && e.status === 'published') state = { status, review: undefined };
-    else if (status === 'published' && e.status === 'cancelled') state = { status, review: undefined };
-    else if (status === 'published' && e.status === 'draft') state = publishState(who(access), e.review, 'published');
+    // Un-cancelling goes through the same gate as publishing: a cancelled event can be edited without review.
+    else if (status === 'published' && (e.status === 'cancelled' || e.status === 'draft')) state = publishState(who(access), e.review, 'published');
     else throw new ConvexError('bad status'); // hidden by an admin, or cancelling a draft
-    await ctx.db.patch(e._id, state);
+    await ctx.db.patch(e._id, { ...state, ...(e.status !== status && { reviewNote: undefined }) });
+    await announce(ctx, 'events', e._id);
     await audit(ctx, access, 'event.status', { organizerId: access.organizer._id, target: e._id, detail: state.status });
     return { status: state.status, review: state.review ?? null };
   },
@@ -337,6 +409,7 @@ export const deleteEvent = mutation({
     // Series drafts are excluded: the daily job would create them again. Skip the date instead.
     if (e.status !== 'draft' || e.seriesId) throw new ConvexError('bad status');
     await ctx.db.delete(e._id);
+    if (e.imageId) await ctx.storage.delete(e.imageId);
     await audit(ctx, access, 'event.delete', { organizerId: access.organizer._id, target: e._id, detail: e.title });
   },
 });
@@ -353,17 +426,22 @@ const dealFields = {
   validFromDate: v.optional(v.number()),
   validToDate: v.optional(v.number()),
   maxRedemptionsPerDay: v.optional(v.number()),
-  requiresAge18: v.boolean(),
+  ageMin: v.optional(v.number()), // 16 or 18; unset = no alcohol
+  titleAlcoholFree: v.optional(v.string()),
   tiers: v.array(
     v.object({
       minGroupSize: v.number(),
       perk: v.string(),
+      perkAlcoholFree: v.optional(v.string()),
       price: v.optional(v.number()),
       regularPrice: v.optional(v.number()),
     }),
   ),
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
+
+// The admin's reason stays only while the deal is rejected (a hidden deal is paused + rejected); resubmitting drops it.
+const clearNote = (state: { review: Doc<'deals'>['review'] }) => (state.review === 'rejected' ? {} : { reviewNote: undefined });
 
 async function dealDoc(ctx: QueryCtx, access: Access, args: Parameters<typeof checkDeal>[0] & { placeId: string }) {
   return { ...checkDeal(args), placeId: need(await findPlace(ctx, access, args.placeId), 'bad place')._id };
@@ -385,6 +463,7 @@ export const createDeal = mutation({
     await limitCreates(ctx, access);
     const state = args.draft ? { status: 'draft' as const, review: undefined } : publishState(who(access), undefined, 'active');
     const dealId = await ctx.db.insert('deals', { ...(await dealDoc(ctx, access, args)), ...state });
+    await announce(ctx, 'deals', dealId);
     await audit(ctx, access, 'deal.create', { organizerId: access.organizer._id, target: dealId });
     return { dealId, status: state.status, review: state.review ?? null };
   },
@@ -397,7 +476,8 @@ export const updateDeal = mutation({
     const d = need(await findDeal(ctx, access, args.dealId));
     const publish = d.status === 'draft' ? !(args.draft && !d.review) : needsReview(access); // same rule as updateEvent
     const state = publish ? publishState(who(access), d.review, 'active') : { status: d.status, review: d.review };
-    await ctx.db.patch(d._id, { ...(await dealDoc(ctx, access, args)), ...state });
+    await ctx.db.patch(d._id, { ...(await dealDoc(ctx, access, args)), ...state, ...clearNote(state) });
+    await announce(ctx, 'deals', d._id);
     await audit(ctx, access, 'deal.update', { organizerId: access.organizer._id, target: d._id });
     return { status: state.status, review: state.review ?? null };
   },
@@ -416,7 +496,8 @@ export const setDealStatus = mutation({
       state = publishState(who(access), d.review, 'active');
     } else if (status === 'active' && d.review) state = publishState(who(access), d.review, 'active'); // hidden by an admin: back to review
     else state = { status, review: d.review }; // the pause switch
-    await ctx.db.patch(d._id, state);
+    await ctx.db.patch(d._id, { ...state, ...clearNote(state) });
+    await announce(ctx, 'deals', d._id);
     await audit(ctx, access, 'deal.status', { organizerId: access.organizer._id, target: d._id, detail: state.status });
     return { status: state.status, review: state.review ?? null };
   },

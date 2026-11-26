@@ -5,8 +5,10 @@ import { useRef, useState, type ComponentRef } from 'react';
 import { ScrollView, TextInput, View, type TextStyle, type ViewStyle } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { dealFor } from '@convex/lib/age';
 import type { Id } from '@convex/_generated/dataModel';
 import { Badge } from '@/components/badge';
+import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { DetailState } from '@/components/screen-state';
@@ -26,6 +28,8 @@ import {
   type,
   useBrand,
 } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
+import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { formatPrice, formatShort } from '@/utils/format';
 import { guestToken, saveName, savedName } from '@/utils/guest';
@@ -80,6 +84,8 @@ export function VotePage({ token }: { token: string }) {
   const [message, setMessage] = useState<{ text: string; error?: boolean }>();
   const [voted, setVoted] = useState(false);
   const nameRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const nudge = useNudge();
+  const { age } = useAge();
 
   if (!plan) {
     return (
@@ -108,6 +114,7 @@ export function VotePage({ token }: { token: string }) {
     saveName(name.trim());
     setVoted(true);
     setMessage({ text: t('vote.voted') });
+    nudge('vote');
   };
 
   const selectedBg = web ? brandSurface.cardSelected : brand.accentContainer;
@@ -149,9 +156,10 @@ export function VotePage({ token }: { token: string }) {
         }}>
         <View style={{ gap: space.sm }}>
           {web ? (
-            <ThemedText variant="headline" style={{ fontFamily: type.display.fontFamily, marginBottom: space.lg }} accessibilityRole="link" onPress={() => router.push('/')}>
-              mitda
-            </ThemedText>
+            <Touchable accessibilityRole="link" accessibilityLabel="mitda" onPress={() => router.push('/')} style={{ alignSelf: 'flex-start', marginBottom: space.lg }}>
+              {/* The poster is always flamingo, so always the light (ink) wordmark. */}
+              <BrandMark kind="wordmark" size={112} scheme="light" />
+            </Touchable>
           ) : null}
           <ThemedText variant="display" accessibilityRole="header">
             {t('vote.headline')}
@@ -198,6 +206,8 @@ export function VotePage({ token }: { token: string }) {
           {plan.options.map((o) => {
             const mine = plan.myVote === o._id;
             const price = formatPrice(o);
+            // The plan's deal follows its planner; a guest known to be too young gets the alcohol-free variant.
+            const deal = o.deal && dealFor(o.deal, age)?.deal;
             return (
               <Touchable
                 key={o._id}
@@ -227,7 +237,7 @@ export function VotePage({ token }: { token: string }) {
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
                     {o.cancelled ? <Badge label={t('event.cancelled')} /> : null}
                     {price != null ? <Badge label={price} /> : null}
-                    {o.deal ? <Badge label={t('feed.deal', { count: o.deal.minGroupSize, perk: o.deal.perk })} /> : null}
+                    {deal ? <Badge label={t('feed.deal', { count: deal.minGroupSize, perk: deal.perk })} /> : null}
                   </View>
                   <ThemedText variant="caption" tone={mine ? selectedFg : 'secondaryLabel'} style={body}>
                     {o.voters.length ? `${o.voters.length} · ${o.voters.join(', ')}` : t('vote.noVotes')}
@@ -245,7 +255,8 @@ export function VotePage({ token }: { token: string }) {
           </ThemedText>
         ) : null}
 
-        {(voted || plan.myVote) && !isAuthenticated ? <SignUpPrompt /> : null}
+        {/* Web keeps the inline prompt; the app shows the nudge sheet instead (useNudge). */}
+        {web && (voted || plan.myVote) && !isAuthenticated ? <SignUpPrompt /> : null}
 
         <Button
           variant={web ? 'filled' : 'tonal'}

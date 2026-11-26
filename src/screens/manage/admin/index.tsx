@@ -1,188 +1,198 @@
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { Field, ListRow, Section } from '@/components/form';
+import { ListRow, Section } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
+import { Skeleton } from '@/components/skeleton';
+import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
+import { colors, radius, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
-import { formatDate, formatLong, formatPrice, formatWeekdays } from '@/utils/format';
-import { formatEuro } from '@/utils/money';
+import { formatDay } from '@/utils/format';
 
-import { Page, PageSkeleton } from '../page';
-import { Actions } from './actions';
+import { AdminScreen, SECTIONS, useWide } from './panes';
 
-type Queue = FunctionReturnType<typeof api.admin.queue>;
-type Line = string | false | null | undefined;
+type Overview = FunctionReturnType<typeof api.adminContent.overview>;
 
-const lines = (...parts: Line[]) => parts.filter(Boolean).join('\n');
-const dots = (...parts: Line[]) => parts.filter(Boolean).join(' · ');
-const category = (c: string) => t(`category.${c}`, { defaultValue: c });
-/** "" → undefined (not sent); anything that isn't a number becomes NaN, which the server rejects as 'bad coordinates'. */
-const coord = (text: string) => (text.trim() ? Number(text.trim().replace(',', '.')) : undefined);
+// A day with fewer published events than this reads as an empty feed.
+const THIN = 3;
+const BAR_HEIGHT = 96;
+const BAR_WIDTH = 36;
 
-function Group({ title, children }: { title: string; children: ReactNode[] }) {
-  return children.length > 0 ? <Section title={title}>{children}</Section> : null;
-}
+const OPEN: { key: keyof Overview['open']; path: string }[] = [
+  { key: 'requests', path: '/manage/admin/queue' },
+  { key: 'events', path: '/manage/admin/queue' },
+  { key: 'deals', path: '/manage/admin/queue' },
+  { key: 'series', path: '/manage/admin/queue' },
+  { key: 'placeChanges', path: '/manage/admin/queue' },
+  { key: 'stalePlaces', path: '/manage/admin/content?filter=stale' },
+];
 
-function RequestItem({ r }: { r: Queue['requests'][number] }) {
-  const approve = useMutation(api.admin.approveRequest);
-  const reject = useMutation(api.admin.rejectRequest);
-  const [reason, setReason] = useState('');
-  const [lat, setLat] = useState('');
-  const [lng, setLng] = useState('');
+/** One bar per day; the count sits on the bar, thin days carry a warning mark (never colour alone). */
+function Coverage({ days }: { days: Overview['coverage'][number]['days'] }) {
+  const max = Math.max(THIN, ...days.map((d) => d.count));
   return (
-    <View>
-      <ListRow
-        title={r.venueName}
-        subtitle={lines(
-          r.address,
-          dots(r.contactName, r.contact),
-          r.userName && t('manage.admin.account', { name: r.userName }),
-          r.placeName && t('manage.admin.listedAs', { name: r.placeName }),
-          r.message,
-          formatDate(r._creationTime),
-        )}
-        badge={{ label: t(`manage.requests.kind.${r.kind}`), tone: 'muted' }}
-      />
-      {r.kind === 'join' ? <Field label={t('manage.admin.lat')} value={lat} onChangeText={setLat} keyboardType="numbers-and-punctuation" maxLength={12} /> : null}
-      {r.kind === 'join' ? (
-        <Field
-          label={t('manage.admin.lng')}
-          value={lng}
-          onChangeText={setLng}
-          keyboardType="numbers-and-punctuation"
-          maxLength={12}
-          hint={t('manage.admin.coordsHint')}
-        />
-      ) : null}
-      <Field label={t('manage.admin.reason')} value={reason} onChangeText={setReason} maxLength={300} />
-      <Actions
-        actions={[
-          { label: t('manage.admin.approve'), run: () => approve({ requestId: r._id, lat: coord(lat), lng: coord(lng) }) },
-          { label: t('manage.admin.reject'), confirm: t('manage.admin.rejectConfirm'), run: () => reject({ requestId: r._id, reason }) },
-        ]}
-      />
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: space.sm, padding: space.lg }}>
+      {days.map((d) => {
+        const thin = d.count < THIN;
+        return (
+          <View
+            key={d.date}
+            accessible
+            accessibilityLabel={[formatDay(d.from), t('manage.admin.eventCount', { count: d.count }), thin && t('manage.admin.thin')].filter(Boolean).join(', ')}
+            style={{ flex: 1, alignItems: 'center', gap: space.xs }}>
+            {thin ? <Icon name="warning" size="inline" color={colors.destructive} /> : null}
+            <ThemedText variant="caption" style={{ fontVariant: ['tabular-nums'] }}>
+              {d.count}
+            </ThemedText>
+            <View
+              style={{
+                width: '100%',
+                maxWidth: BAR_WIDTH,
+                height: Math.max(space.xs, (d.count / max) * BAR_HEIGHT),
+                borderTopLeftRadius: radius.xs,
+                borderTopRightRadius: radius.xs,
+                backgroundColor: thin ? colors.destructive : colors.secondaryLabel,
+              }}
+            />
+            <ThemedText variant="caption" tone="secondaryLabel">
+              {formatDay(d.from)}
+            </ThemedText>
+          </View>
+        );
+      })}
     </View>
   );
 }
 
-/** /manage/admin: everything that waits for a decision, plus the ways into the other admin screens. */
-export function AdminQueue() {
+function Stat({ label, value }: { label: string; value: number | string }) {
+  return (
+    <View style={{ flexGrow: 1, flexBasis: '30%', minWidth: 96, gap: space.xxs }}>
+      <ThemedText variant="title" style={{ fontVariant: ['tabular-nums'] }}>
+        {value}
+      </ThemedText>
+      <ThemedText variant="caption" tone="secondaryLabel">
+        {label}
+      </ThemedText>
+    </View>
+  );
+}
+
+const statGrid = { flexDirection: 'row', flexWrap: 'wrap', gap: space.lg, padding: space.lg } as const;
+
+/** /manage/admin: what needs an admin, how full the feed is this week, raw numbers, and the ways into every section. */
+export function AdminOverview() {
   const router = useRouter();
-  const queue = useQuery(api.admin.queue);
-  const reviewItem = useMutation(api.admin.reviewItem);
-  const title = t('manage.admin.title');
-  if (!queue) {
-    return (
-      <Page title={title}>
-        <PageSkeleton />
-      </Page>
-    );
-  }
-
-  const review = (kind: 'event' | 'deal' | 'series' | 'placeChange', id: string, heading: string, subtitle: string) => (
-    <View key={id}>
-      <ListRow title={heading} subtitle={subtitle} />
-      <Actions
-        actions={[
-          { label: t('manage.admin.approve'), run: () => reviewItem({ kind, id, approve: true }) },
-          { label: t('manage.admin.reject'), confirm: t('manage.admin.rejectConfirm'), run: () => reviewItem({ kind, id, approve: false }) },
-        ]}
-      />
-    </View>
-  );
-  const go = (path: string) => () => router.push(`/manage/admin/${path}` as Href);
+  const wide = useWide();
+  // Fixed per mount so the subscriptions aren't recreated every render.
+  const [now] = useState(() => Date.now());
+  const overview = useQuery(api.adminContent.overview, { now });
+  const stats = useQuery(api.redemptions.adminStats, { now });
+  const go = (path: string) => () => router.push(path as Href);
+  const open = overview ? OPEN.filter((o) => overview.open[o.key] > 0) : [];
 
   return (
-    <Page title={title}>
-      {Object.values(queue).every((group) => group.length === 0) ? (
-        <Message icon="checked" title={t('manage.admin.emptyTitle')} body={t('manage.admin.empty')} />
-      ) : null}
+    <AdminScreen title={t('manage.admin.title')} section="overview">
+      {!overview ? (
+        <View style={{ gap: space.xl }}>
+          <View style={{ flexDirection: 'row', gap: space.md }}>
+            <Skeleton width="48%" height={touchTarget * 2} />
+            <Skeleton width="48%" height={touchTarget * 2} />
+          </View>
+          <Skeleton height={BAR_HEIGHT + touchTarget * 2} />
+          <Skeleton height={touchTarget * 3} />
+        </View>
+      ) : (
+        <>
+          {open.length === 0 ? (
+            <Message icon="checked" title={t('manage.admin.emptyTitle')} body={t('manage.admin.empty')} />
+          ) : (
+            <View style={{ gap: space.sm }}>
+              <ThemedText variant="headline" accessibilityRole="header" style={{ paddingHorizontal: space.xs }}>
+                {t('manage.admin.needsYou')}
+              </ThemedText>
+              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+                {open.map((o) => (
+                  <Touchable
+                    key={o.key}
+                    accessibilityRole="link"
+                    onPress={go(o.path)}
+                    style={{
+                      flexGrow: 1,
+                      flexBasis: '45%',
+                      minHeight: touchTarget,
+                      padding: space.lg,
+                      gap: space.xs,
+                      borderRadius: radius.xl,
+                      borderCurve: 'continuous',
+                      backgroundColor: colors.surface,
+                    }}>
+                    <ThemedText variant="displaySmall" style={{ fontVariant: ['tabular-nums'] }}>
+                      {String(overview.open[o.key])}
+                    </ThemedText>
+                    <ThemedText variant="subhead" tone="secondaryLabel">
+                      {t(`manage.admin.open.${o.key}`)}
+                    </ThemedText>
+                  </Touchable>
+                ))}
+              </View>
+            </View>
+          )}
 
-      <Group title={t('manage.admin.requests')}>
-        {queue.requests.map((r) => (
-          <RequestItem key={r._id} r={r} />
-        ))}
-      </Group>
-      <Group title={t('manage.admin.events')}>
-        {queue.events.map((e) =>
-          review(
-            'event',
-            e._id,
-            e.title,
-            lines(
-              dots(formatLong(e.startsAt), e.placeName),
-              e.organizerName,
-              dots(formatPrice(e), ...e.categories.map(category), e.ageMin != null && t('feed.age', { age: e.ageMin })),
-              e.ticketUrl,
-              e.seriesId && t('manage.admin.fromSeries'),
-            ),
-          ),
-        )}
-      </Group>
-      <Group title={t('manage.admin.deals')}>
-        {queue.deals.map((d) =>
-          review(
-            'deal',
-            d._id,
-            d.title,
-            lines(
-              dots(d.placeName, d.organizerName),
-              d.description,
-              dots(
-                formatWeekdays(d.validWeekdays),
-                d.validFromTime && d.validToTime && `${d.validFromTime}–${d.validToTime}`,
-                d.validFromDate != null && t('manage.admin.from', { date: formatDate(d.validFromDate) }),
-                d.validToDate != null && t('manage.admin.until', { date: formatDate(d.validToDate) }),
-              ),
-              ...d.tiers.map((tier) =>
-                dots(
-                  `${t('deal.tier', { count: tier.minGroupSize })}: ${tier.perk}`,
-                  tier.price != null && `${formatEuro(tier.price)} €`,
-                  tier.regularPrice != null && `(${formatEuro(tier.regularPrice)} €)`,
-                ),
-              ),
-              d.requiresAge18 && t('deal.age18'),
-            ),
-          ),
-        )}
-      </Group>
-      <Group title={t('manage.admin.series')}>
-        {queue.series.map((s) =>
-          review(
-            'series',
-            s._id,
-            s.title,
-            lines(
-              dots(s.placeName, s.organizerName),
-              dots(
-                t(`manage.admin.freq.${s.freq}`),
-                s.nth != null && (s.nth === -1 ? t('manage.admin.nthLast') : t('manage.admin.nth', { nth: s.nth })),
-                formatWeekdays([s.weekday]),
-                s.startTime,
-                s.durationMin != null && t('manage.admin.minutes', { count: s.durationMin }),
-              ),
-              // startsOn / endsOn are city-local 'YYYY-MM-DD' strings; shown as stored.
-              dots(t('manage.admin.from', { date: s.startsOn }), s.endsOn && t('manage.admin.until', { date: s.endsOn })),
-              dots(formatPrice(s), ...s.categories.map(category)),
-            ),
-          ),
-        )}
-      </Group>
-      <Group title={t('manage.admin.placeChanges')}>
-        {queue.placeChanges.map((p) =>
-          review('placeChange', p._id, p.name, lines(t('manage.admin.old', p), t('manage.admin.new', p.pendingChange), p.organizerName)),
-        )}
-      </Group>
+          {overview.coverage.map((city) => (
+            <Section
+              key={city.cityId}
+              title={overview.coverage.length > 1 ? `${t('manage.admin.coverage')}: ${city.cityName}` : t('manage.admin.coverage')}
+              footer={t('manage.admin.coverageHint', { count: THIN })}>
+              <Coverage days={city.days} />
+            </Section>
+          ))}
 
-      <Section title={t('manage.admin.more')}>
-        <ListRow icon="store" title={t('manage.admin.organizers')} onPress={go('organizers')} />
-        <ListRow icon="time" title={t('manage.admin.stale')} onPress={go('stale')} />
-        <ListRow icon="inbox" title={t('manage.admin.log')} onPress={go('log')} />
-      </Section>
-    </Page>
+          <Section title={t('manage.admin.numbers')}>
+            <View style={statGrid}>
+              {(['users', 'organizers', 'places', 'publishedEvents', 'activeDeals', 'plans7d'] as const).map((key) => (
+                <Stat key={key} label={t(`manage.admin.number.${key}`)} value={overview.numbers[key]} />
+              ))}
+            </View>
+          </Section>
+
+          <Section title={t('manage.admin.redemptions')} footer={stats?.truncated ? t('manage.admin.truncated') : undefined}>
+            {stats ? (
+              <View style={statGrid}>
+                <Stat label={t('manage.admin.red.week')} value={stats.total.week} />
+                <Stat label={t('manage.admin.red.month')} value={stats.total.month} />
+                <Stat label={t('manage.admin.red.guestsMonth')} value={stats.total.guestsMonth} />
+              </View>
+            ) : (
+              <View style={{ padding: space.lg }}>
+                <Skeleton height={touchTarget} />
+              </View>
+            )}
+            {(stats?.organizers ?? []).slice(0, 5).map((o) => (
+              <ListRow
+                key={o.organizerId ?? 'none'}
+                title={o.name ?? t('manage.admin.noVenue')}
+                subtitle={t('manage.admin.red.line', { week: o.week, month: o.month })}
+                onPress={o.organizerId ? go(`/manage/admin/organizer/${o.organizerId}`) : undefined}
+              />
+            ))}
+          </Section>
+        </>
+      )}
+
+      {/* Wide screens have the section nav on the left. */}
+      {wide ? null : (
+        <Section title={t('manage.admin.sections')}>
+          {SECTIONS.filter((s) => s.key !== 'overview').map((s) => (
+            <ListRow key={s.key} icon={s.icon} title={t(`manage.admin.nav.${s.key}`)} onPress={go(s.path)} />
+          ))}
+        </Section>
+      )}
+    </AdminScreen>
   );
 }
