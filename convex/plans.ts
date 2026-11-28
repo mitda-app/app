@@ -271,7 +271,12 @@ export const lock = mutation({
     const when = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: city?.timezone ?? 'Europe/Berlin' }).format(winner.startsAt);
     const told = new Set([plan.creatorId, ...votes.map((vote) => vote.userId)].filter((id): id is Id<'users'> => id !== undefined && id !== userId));
     // A place that won is the title itself: just the time then.
-    await pushTo(ctx, [...told], `Steht fest: ${winner.title}`, [when, winner.placeName].filter(Boolean).join(' · '), `/v/${token}`, true);
+    // The mail goes to web voters, who have no push: it says it's the only one, so it never reads as the start of a newsletter.
+    await pushTo(ctx, [...told], `Steht fest: ${winner.title}`, [when, winner.placeName].filter(Boolean).join(' · '), `/v/${token}`, {
+      cta: 'Zum Plan ›',
+      lines: ['Wer noch kommt und wo genau es ist, steht im Plan. Jetzt nur noch hingehen.'],
+      footer: 'Du hast bei diesem Plan abgestimmt, darum sagen wir dir, wie er ausgeht. Mehr Mails dazu kommen nicht.',
+    });
   },
 });
 

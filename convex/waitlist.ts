@@ -7,6 +7,7 @@ import { internalMutation, mutation } from './_generated/server';
 import { emailValue, isBanned } from './lib/bans';
 import { isDisposable } from './lib/disposable';
 import { env } from './lib/env';
+import { render } from './lib/mail';
 import { normalEmail } from './lib/loginCode';
 import { caller, hit } from './lib/rateLimit';
 import { isEmail, newToken, PENDING_TTL_MS } from './lib/waitlist';
@@ -41,8 +42,21 @@ export const join = mutation({
       apiKey: env.RESEND_API_KEY,
       from: env.AUTH_EMAIL_FROM,
       to: [email],
-      subject: 'Bitte bestätige: mitda sagt dir Bescheid',
-      text: `Hi!\n\nDu willst wissen, wann mitda im App Store und bei Google Play ist? Dann bestätige deine Adresse mit diesem Link:\n\n${link}\n\nWir schreiben dir dann genau eine Mail, wenn die App da ist, und löschen deine Adresse danach. Kein Newsletter.\n\nDoch nicht? Hier löschst du sie jederzeit: ${link}&stop=1\n\nDu hast dich nicht eingetragen? Dann ignorier die Mail einfach: ohne Bestätigung ist die Adresse in 48 Stunden gelöscht.\n\nmitda`,
+      subject: 'Ein Klick noch, dann sagen wir dir Bescheid',
+      // Double opt-in: the one promise (one mail, then gone) is the whole pitch, so it is said before the button.
+      ...render({
+        preheader: 'Bestätig kurz, dann schreiben wir dir genau eine Mail: wenn die App da ist.',
+        title: 'Ein Klick noch.',
+        lines: [
+          'Bestätig kurz deine Adresse. Sobald mitda im App Store und bei Google Play ist, schreiben wir dir genau eine Mail. Danach löschen wir deine Adresse. Kein Newsletter, versprochen.',
+        ],
+        cta: { label: 'Ja, sag mir Bescheid ›', url: link },
+        after: [
+          `Du kennst einen Laden, der rein sollte? Schick ihm ${env.SITE_URL}/fuer-laeden. Je mehr Places dabei sind, desto mehr ist los, wenn's losgeht.`,
+          `Doch nicht? Hier löschst du deine Adresse sofort: ${link}&stop=1`,
+        ],
+        footer: 'Du hast dich nicht eingetragen? Dann ignorier die Mail. Ohne Klick ist die Adresse in 48 Stunden gelöscht.',
+      }),
       attempt: 0,
       maxAttempts: 3,
       backoffMs: 2000,

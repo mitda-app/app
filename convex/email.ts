@@ -5,6 +5,7 @@ import { internalAction, internalMutation, mutation } from './_generated/server'
 import { emailValue, isBanned } from './lib/bans';
 import { isDisposable } from './lib/disposable';
 import { checkCode, CODE_TTL_MS, newCode, normalEmail } from './lib/loginCode';
+import { render } from './lib/mail';
 import { hit } from './lib/rateLimit';
 
 // Called by the magic-link method with the @convex-dev/resend `sendEmail` arguments (same shape, so it is a drop-in).
@@ -42,8 +43,20 @@ export const send = internalMutation({
       apiKey: options.apiKey,
       from,
       to,
-      subject: `${code} ist dein Login-Code für mitda`,
-      text: `Hi!\n\nMit diesem Link bist du bei mitda angemeldet (gilt 10 Minuten, nur einmal und nur auf dem Gerät, auf dem du ihn angefordert hast):\n\n${link}\n\nOder gib diesen Code dort ein, wo du dich anmelden wolltest: ${code}\n\nDu hast nichts angefordert? Dann ignorier die Mail einfach.\n\nmitda`,
+      subject: `${code} ist dein Code für mitda`,
+      // The code leads (subject and preview show it, so most never open the mail). The device rule is said once, with the way around it.
+      ...render({
+        preheader: 'Gilt 10 Minuten. Tippen oder Code eingeben, beides geht.',
+        title: 'Fast mitda.',
+        lines: ['Ein Tipp, und du bist drin.'],
+        cta: { label: 'Anmelden ›', url: link },
+        codeLabel: 'Oder gib diesen Code dort ein, wo du dich gerade anmeldest:',
+        code,
+        after: [
+          'Gilt 10 Minuten und nur einmal. Der Button klappt nur auf dem Gerät, auf dem du die Mail angefordert hast. Liest du sie woanders, nimm einfach den Code.',
+        ],
+        footer: 'Du wolltest dich nicht anmelden? Dann ignorier die Mail. Ohne den Code kommt niemand in dein Konto.',
+      }),
       attempt: 0,
       maxAttempts: options.retryAttempts,
       backoffMs: options.initialBackoffMs,
@@ -89,6 +102,7 @@ export const deliver = internalAction({
     to: v.array(v.string()),
     subject: v.string(),
     text: v.string(),
+    html: v.optional(v.string()),
     attempt: v.number(),
     maxAttempts: v.number(),
     backoffMs: v.number(),

@@ -93,12 +93,15 @@ export function copyOf(n: { kind: string; title?: string; detail?: string }, lan
     : { title: 'Neues in deinem Dashboard', body: clean(n.detail) ?? 'Schau kurz rein.' };
 }
 
-const pushToUsers = makeFunctionReference<'action', { userIds: Id<'users'>[]; title: string; body: string; url: string; mail?: boolean }>('notify:pushToUsers');
+/** The email beside a push: its button and what it adds to the push text (convex/lib/mail.ts). */
+export type MailExtra = { cta: string; lines: string[]; footer: string };
+
+const pushToUsers = makeFunctionReference<'action', { userIds: Id<'users'>[]; title: string; body: string; url: string; mail?: MailExtra }>('notify:pushToUsers');
 
 /**
  * Push only, after the mutation commits: for people-to-people moments (rounds, crew, follows; docs/tech/SOCIAL.md).
  * No activity row; an email only with `mail` (a plan's result). The venue dashboard's activity list stays about the venue.
  */
-export async function pushTo(ctx: MutationCtx, userIds: Id<'users'>[], title: string, body: string, url: string, mail?: boolean) {
+export async function pushTo(ctx: MutationCtx, userIds: Id<'users'>[], title: string, body: string, url: string, mail?: MailExtra) {
   if (userIds.length > 0) await ctx.scheduler.runAfter(0, pushToUsers, { userIds, title, body, url, mail });
 }

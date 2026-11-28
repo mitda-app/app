@@ -438,9 +438,9 @@
     "semantic_hash": ""
   },
   "docs/design/BRAND.md": {
-    "mtime": 1795873860.886161,
-    "seen": 1795873928.8752992,
-    "ast_hash": "5c4f8c2662e9ab90557a7dcaac58d0d4",
+    "mtime": 1795880323.9631572,
+    "seen": 1795880335.4593112,
+    "ast_hash": "c57cef5698f323993e207e390eb25c10",
     "semantic_hash": ""
   },
   "docs/design/brand/web-vote-mock.html": {
@@ -462,9 +462,9 @@
     "semantic_hash": ""
   },
   "convex/plans.ts": {
-    "mtime": 1795875480.7272317,
-    "seen": 1795875669.8478787,
-    "ast_hash": "8d6984ad1f3c4c742a2a26b051bf67da",
+    "mtime": 1795880259.3705022,
+    "seen": 1795880335.4583044,
+    "ast_hash": "279bccc91bf1e1d46dfd15a17af4ac3d",
     "semantic_hash": ""
   },
   "docs/design/logo/concepts/build5.py": {
@@ -1014,9 +1014,9 @@
     "semantic_hash": ""
   },
   "convex/email.ts": {
-    "mtime": 1795874937.2599392,
-    "seen": 1795875669.847379,
-    "ast_hash": "2905e39a71765b6b11cd42371a21362f",
+    "mtime": 1795880225.2143087,
+    "seen": 1795880335.4583044,
+    "ast_hash": "70c6ad9a24f2991cfcada695690dc9ea",
     "semantic_hash": ""
   },
   "convex/lib/cardFonts.generated.ts": {
@@ -2082,15 +2082,15 @@
     "semantic_hash": ""
   },
   "convex/lib/notify.ts": {
-    "mtime": 1795878953.8601878,
-    "seen": 1795878986.333954,
-    "ast_hash": "81dcef757ec7c16a6f7ccdfac5775edf",
+    "mtime": 1795880259.3694847,
+    "seen": 1795880335.4583044,
+    "ast_hash": "494657e1e4d0c9b180a53f6173b25334",
     "semantic_hash": ""
   },
   "convex/notify.ts": {
-    "mtime": 1795875461.6450331,
-    "seen": 1795875669.8478787,
-    "ast_hash": "ff734626d9f4f65316ed1a1eb9ee1eec",
+    "mtime": 1795880259.3684807,
+    "seen": 1795880335.4583044,
+    "ast_hash": "d1c0949ff6dd2ee6d7672c08e372cac3",
     "semantic_hash": ""
   },
   "convex/redemptions.ts": {
@@ -3054,9 +3054,9 @@
     "semantic_hash": ""
   },
   "convex/reports.ts": {
-    "mtime": 1795875474.5952537,
-    "seen": 1795875669.8478787,
-    "ast_hash": "ef7580e9a20c8f9d89f47194cf915784",
+    "mtime": 1795880259.3710098,
+    "seen": 1795880335.4583044,
+    "ast_hash": "076fe44d577119e45541e44cc6526169",
     "semantic_hash": ""
   },
   "src/components/add-to-calendar.tsx": {
@@ -4272,9 +4272,9 @@
     "semantic_hash": ""
   },
   "convex/waitlist.ts": {
-    "mtime": 1795879532.1212113,
-    "seen": 1795879641.9477217,
-    "ast_hash": "6df6471911d5ae100aba8d141b270180",
+    "mtime": 1795880259.3715086,
+    "seen": 1795880335.4583044,
+    "ast_hash": "755fbfbddc242b6ce080a8f2db9b41ce",
     "semantic_hash": ""
   },
   "src/app/warteliste.tsx": {
@@ -4287,6 +4287,18 @@
     "mtime": 1795879443.893622,
     "seen": 1795879641.9487278,
     "ast_hash": "c4870ef9619bce23b503633d2d728379",
+    "semantic_hash": ""
+  },
+  "convex/lib/mail.test.ts": {
+    "mtime": 1795880295.4874058,
+    "seen": 1795880335.4583044,
+    "ast_hash": "38d7e1c6f4cb046f7cbe438625419c99",
+    "semantic_hash": ""
+  },
+  "convex/lib/mail.ts": {
+    "mtime": 1795880232.3816628,
+    "seen": 1795880335.4583044,
+    "ast_hash": "86884b8105692aeb8d2793c8a3bf817f",
     "semantic_hash": ""
   },
   "package-lock.json": {

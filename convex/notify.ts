@@ -7,6 +7,7 @@ import type { ActionCtx, QueryCtx } from './_generated/server';
 import { internalAction, internalMutation, internalQuery, mutation, query } from './_generated/server';
 import { authUserId, requireUser } from './lib/access';
 import { env } from './lib/env';
+import { render } from './lib/mail';
 import { copyOf } from './lib/notify';
 
 const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
@@ -209,7 +210,14 @@ export const deliver = internalAction({
         from: env.AUTH_EMAIL_FROM,
         to: [n.email],
         subject: n.title,
-        text: `Hi!\n\n${n.title}. ${n.body}\n\n${env.SITE_URL}${n.url}\n\nmitda`,
+        ...render({
+          preheader: n.body,
+          title: n.title,
+          lines: [n.body],
+          cta: { label: 'Zum Dashboard ›', url: `${env.SITE_URL}${n.url}` },
+          after: ['Fragen dazu? Antworte einfach auf diese Mail, hier liest ein Mensch mit.'],
+          footer: 'Du bekommst diese Mail, weil du ein Place bei mitda verwaltest.',
+        }),
         attempt: 0,
         maxAttempts: 3,
         backoffMs: 2000,
@@ -225,8 +233,8 @@ export const deliver = internalAction({
  * push to users known to be under 16, no alcohol in the text unless all are 18+ (docs/tech/AGE.md rule 8).
  */
 export const pushToUsers = internalAction({
-  // `mail`: also one email to each user with an address (a plan's result: the web vote page promises it, and web has no push).
-  args: { userIds: v.array(v.id('users')), title: v.string(), body: v.string(), url: v.string(), mail: v.optional(v.boolean()) },
+  // `mail`: also one email (its button and extra copy) to each user with an address (a plan's result: the web vote page promises it, and web has no push).
+  args: { userIds: v.array(v.id('users')), title: v.string(), body: v.string(), url: v.string(), mail: v.optional(v.object({ cta: v.string(), lines: v.array(v.string()), footer: v.string() })) },
   handler: async (ctx, { userIds, title, body, url, mail }): Promise<void> => {
     for (let i = 0; i < userIds.length; i += CHUNK) {
       try {
@@ -240,13 +248,7 @@ export const pushToUsers = internalAction({
             from: env.AUTH_EMAIL_FROM,
             to: [to],
             subject: title,
-            text: `Hi!
-
-${title}. ${body}
-
-${env.SITE_URL}${url}
-
-mitda`,
+            ...render({ preheader: body, title, lines: [body, ...mail.lines], cta: { label: mail.cta, url: `${env.SITE_URL}${url}` }, footer: mail.footer }),
             attempt: 0,
             maxAttempts: 3,
             backoffMs: 2000,

@@ -7,6 +7,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { audit, requireAdmin, requireRole } from './lib/access';
 import { env } from './lib/env';
+import { render } from './lib/mail';
 import { hit, ipHash, tryHit } from './lib/rateLimit';
 import { checkReport, NO_HOURS, venueSees } from './lib/report';
 
@@ -49,7 +50,16 @@ export const send = internalMutation({
         from: env.AUTH_EMAIL_FROM,
         to: [email],
         subject: 'Deine Meldung ist angekommen',
-        text: `Hi!\n\nDeine Meldung zu „${target.title}“ ist bei uns angekommen. Wir prüfen sie zeitnah und sagen dir, was wir entschieden haben.\n\nDu hast nichts gemeldet? Dann ignorier die Mail einfach.\n\nmitda`,
+        ...render({
+          preheader: `Zu „${target.title}“. Wir schauen es uns an und melden uns.`,
+          title: 'Danke. Ist angekommen.',
+          lines: [
+            `Deine Meldung zu „${target.title}“ liegt jetzt bei uns. Ein Mensch schaut sie sich an, nichts wird automatisch entschieden.`,
+            'Was wir entschieden haben, schreiben wir dir an diese Adresse.',
+          ],
+          after: ['Dir ist noch was eingefallen? Antworte einfach auf diese Mail.'],
+          footer: 'Du hast nichts gemeldet? Dann ignorier die Mail einfach. Jemand hat deine Adresse ins Meldeformular getippt.',
+        }),
         attempt: 0,
         maxAttempts: 3,
         backoffMs: 30_000,
