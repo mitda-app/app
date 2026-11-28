@@ -210,8 +210,8 @@
     "semantic_hash": ""
   },
   "docs/tech/ARCHITECTURE.md": {
-    "mtime": 1795873860.8962061,
-    "seen": 1795873928.8752992,
+    "mtime": 1795877418.3236363,
+    "seen": 1795877474.5663369,
     "ast_hash": "7e9a40172dd7c8ded7f1e108883bd20c",
     "semantic_hash": ""
   },
@@ -4245,6 +4245,18 @@
     "mtime": 1795875640.575702,
     "seen": 1795875669.8483787,
     "ast_hash": "b4e33ded95c2ee2ae695f032e7c7ee53",
+    "semantic_hash": ""
+  },
+  ".github/workflows/ios-sim-check.yml": {
+    "mtime": 1795876827.8190308,
+    "seen": 1795877474.5643377,
+    "ast_hash": "b607e7320265e42fbd6db337d25b0fbf",
+    "semantic_hash": ""
+  },
+  "scripts/web-server.mjs": {
+    "mtime": 1795877020.523298,
+    "seen": 1795877474.5653377,
+    "ast_hash": "2dbc165126b4f8d5c3bce08b1f059422",
     "semantic_hash": ""
   },
   "package-lock.json": {

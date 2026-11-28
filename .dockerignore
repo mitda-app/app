@@ -1,0 +1,12 @@
+# Build context of the web image (Dockerfile). Never send secrets: .env.local holds the Convex admin key.
+.env*
+!.env.example
+node_modules
+dist
+.expo
+.git
+android
+ios
+transit
+graphify-out
+docs

@@ -51,6 +51,14 @@ Current dev backend (since 2026-11-25): a remote self-hosted test instance. Its 
 
 Tests: `node --test convex/lib/*.test.ts src/utils/*.test.ts`.
 
+## Web hosting
+
+The web app (start page, feed, vote and share pages) runs on Coolify from the root `Dockerfile` (base directory `/`, port 3000). The image runs `npx expo export -p web` and then `scripts/web-server.mjs`, which sends files from `dist/client` itself and passes every other request to expo-server. That includes `src/app/+middleware.ts`, which redirects a new visitor's `/` to the start page. A static host can't run that middleware.
+
+- Set every `EXPO_PUBLIC_*` from `.env.example` as a **build variable** in Coolify. The browser bundle gets them at build time and server rendering reads them at runtime (a page returns 500 without them). The Dockerfile copies them from build to runtime.
+- `.dockerignore` keeps `.env.local` (which holds the Convex admin key) out of the image.
+- Locally: `npx expo export -p web && node --env-file=.env.local scripts/web-server.mjs`, then open http://localhost:3000.
+
 ## Location
 
 Distance labels, "In der Nähe" and the map's locate button (`src/hooks/use-near.ts`, `src/components/near.tsx`, `src/utils/near.ts`).

@@ -44,3 +44,6 @@ example
 
 # Copied from maplibre-gl by postinstall (web map worker)
 public/maplibre-gl-worker.mjs
+
+# Gradle output of local native modules
+modules/*/android/build/
