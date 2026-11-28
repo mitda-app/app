@@ -143,6 +143,7 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - Reference this environment in `eas.json` → `build.production`.
 - [ ] **`app.json`:** `android.googleServicesFile: "./google-services.json"` (from Firebase, §2). Bump `version` per release; build numbers auto-increment (`appVersionSource: remote`).
 - [ ] **Universal links:** run `APPLE_TEAM_ID=… ANDROID_CERT_SHA256=… node scripts/well-known.mjs` before each web export. Take the SHA-256 from Play Console → App integrity → **App signing key**, not the upload key.
+- [ ] **Releases:** follow [tech/RELEASE.md](tech/RELEASE.md): backend first, EAS Update for JS (`--environment production`), `npm run api:save` after each release.
 - [ ] **Builds:**
   - `eas build --profile production --platform all`, then `eas submit`;
   - or build on GitHub Actions like the dev IPA, but signed.

@@ -1,0 +1,54 @@
+// Run: node --test scripts/api-diff.test.mjs
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { diffApi } from './api-diff.mjs';
+
+const str = { type: 'string' };
+const num = { type: 'number' };
+const lit = (value) => ({ type: 'literal', value });
+const args = (fields) => ({ type: 'object', value: fields });
+const fn = (fields, type = 'query') => ({ 'feed:list': { type, args: args(fields) } });
+const req = (fieldType) => ({ fieldType, optional: false });
+const opt = (fieldType) => ({ fieldType, optional: true });
+const check = (before, after) => diffApi(before, after);
+
+test('no change, new functions and new optional args are not breaking', () => {
+  const base = fn({ town: req(str) });
+  assert.deepEqual(check(base, base), { breaking: [], info: [] });
+  const r = check(base, { ...fn({ town: req(str), limit: opt(num) }), 'feed:more': { type: 'query', args: args({}) } });
+  assert.deepEqual(r.breaking, []);
+  assert.equal(r.info.length, 2);
+});
+
+test('removed, renamed or internal functions and type changes break', () => {
+  assert.equal(check(fn({}), {}).breaking.length, 1);
+  assert.match(check(fn({}), fn({}, 'mutation')).breaking[0], /type changed query -> mutation/);
+});
+
+test('required args that were missing or optional break', () => {
+  assert.match(check(fn({}), fn({ town: req(str) })).breaking[0], /new required arg "town"/);
+  assert.match(check(fn({ town: opt(str) }), fn({ town: req(str) })).breaking[0], /now required/);
+});
+
+test('an arg becoming optional is fine', () => {
+  assert.deepEqual(check(fn({ town: req(str) }), fn({ town: opt(str) })).breaking, []);
+});
+
+test('validator changes break, except unions only gaining members', () => {
+  assert.match(check(fn({ town: req(str) }), fn({ town: req(num) })).breaking[0], /validator changed/);
+  const u = (...m) => ({ type: 'union', value: m });
+  assert.deepEqual(check(fn({ m: req(u(lit('a'))) }), fn({ m: req(u(lit('a'), lit('b'))) })).breaking, []);
+  assert.deepEqual(check(fn({ m: req(lit('a')) }), fn({ m: req(u(lit('a'), lit('b'))) })).breaking, []);
+  assert.equal(check(fn({ m: req(u(lit('a'), lit('b'))) }), fn({ m: req(u(lit('a'))) })).breaking.length, 1);
+});
+
+test('removed args break: old clients still send them', () => {
+  assert.match(check(fn({ town: opt(str) }), fn({})).breaking[0], /arg "town" removed/);
+});
+
+test('args going from any to an object break, from an object to any do not', () => {
+  const any = { 'feed:list': { type: 'query', args: { type: 'any' } } };
+  assert.equal(check(any, fn({})).breaking.length, 1);
+  assert.deepEqual(check(fn({ town: req(str) }), any).breaking, []);
+});

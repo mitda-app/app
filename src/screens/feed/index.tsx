@@ -490,51 +490,52 @@ export function Feed() {
       below={<DayBar />}>
       {(inset) => (
         <>
-          <Animated.FlatList
-            ref={list}
-            data={empty ? shownRows.slice(0, -1) : shownRows}
-            style={pageStyle}
-            // The old page is only a picture while the next one loads.
-            pointerEvents={page === fresh ? 'auto' : 'none'}
-            keyExtractor={keyOf}
-            // A card that leaves (welcome, age) leaves a gap, a title that wraps moves the page: the rows slide to their new place.
-            itemLayoutAnimation={slide}
-            renderItem={({ item, index }) => (
-              <View style={{ paddingTop: index === 0 ? 0 : ABOVE[item.type] }}>
-                {/* Only the first blocks arrive (MOTION.md §3); the timeline's rows are simply there. */}
-                {index < stagger.max && HEAD.has(item.type) ? (
-                  <StaggerIn index={index} play={tabFocused}>
-                    {render(item)}
-                  </StaggerIn>
-                ) : (
-                  render(item)
-                )}
-              </View>
-            )}
-            // DWD terms: credit the source wherever its data changes what people see.
-            // Nothing on: the message is the footer (no `StaggerIn` moving it, so `VisibleCenter` measures right), centred in what is left below the title and the Drop.
-            ListFooterComponent={
-              empty ? (
-                <VisibleCenter>{render({ type: 'empty' })}</VisibleCenter>
-              ) : weather && shownRows[0]?.type === 'context' ? (
-                <ThemedText variant="caption" tone="tertiaryLabel" style={{ paddingTop: space.xl }}>
-                  {t('feed.weatherSource')}
-                </ThemedText>
-              ) : undefined
-            }
-            onScroll={onScroll}
-            scrollEventThrottle={16}
-            // The spinner starts below the pinned title, not under it.
-            refreshControl={<RefreshControl refreshing={loading && pulledFor === `${filterKey}:${now}`} onRefresh={refresh} progressViewOffset={inset.scrollTop} />}
-            contentInsetAdjustmentBehavior="automatic"
-            contentContainerStyle={{
-              ...pageContent,
-              gap: 0,
-              paddingTop: inset.scrollTop,
-              // Room for the plan bar so the last row can scroll above it.
-              paddingBottom: pageContent.paddingBottom + (planOpen ? space.xxxl : 0),
-            }}
-          />
+          {/* The fade sits on a wrapper: on web an animated style on the FlatList itself never reaches the DOM (the feed stayed invisible). */}
+          {/* The old page is only a picture while the next one loads. */}
+          <Animated.View style={[{ flex: 1 }, pageStyle]} pointerEvents={page === fresh ? 'auto' : 'none'}>
+            <Animated.FlatList
+              ref={list}
+              data={empty ? shownRows.slice(0, -1) : shownRows}
+              keyExtractor={keyOf}
+              // A card that leaves (welcome, age) leaves a gap, a title that wraps moves the page: the rows slide to their new place.
+              itemLayoutAnimation={slide}
+              renderItem={({ item, index }) => (
+                <View style={{ paddingTop: index === 0 ? 0 : ABOVE[item.type] }}>
+                  {/* Only the first blocks arrive (MOTION.md §3); the timeline's rows are simply there. */}
+                  {index < stagger.max && HEAD.has(item.type) ? (
+                    <StaggerIn index={index} play={tabFocused}>
+                      {render(item)}
+                    </StaggerIn>
+                  ) : (
+                    render(item)
+                  )}
+                </View>
+              )}
+              // DWD terms: credit the source wherever its data changes what people see.
+              // Nothing on: the message is the footer (no `StaggerIn` moving it, so `VisibleCenter` measures right), centred in what is left below the title and the Drop.
+              ListFooterComponent={
+                empty ? (
+                  <VisibleCenter>{render({ type: 'empty' })}</VisibleCenter>
+                ) : weather && shownRows[0]?.type === 'context' ? (
+                  <ThemedText variant="caption" tone="tertiaryLabel" style={{ paddingTop: space.xl }}>
+                    {t('feed.weatherSource')}
+                  </ThemedText>
+                ) : undefined
+              }
+              onScroll={onScroll}
+              scrollEventThrottle={16}
+              // The spinner starts below the pinned title, not under it.
+              refreshControl={<RefreshControl refreshing={loading && pulledFor === `${filterKey}:${now}`} onRefresh={refresh} progressViewOffset={inset.scrollTop} />}
+              contentInsetAdjustmentBehavior="automatic"
+              contentContainerStyle={{
+                ...pageContent,
+                gap: 0,
+                paddingTop: inset.scrollTop,
+                // Room for the plan bar so the last row can scroll above it.
+                paddingBottom: pageContent.paddingBottom + (planOpen ? space.xxxl : 0),
+              }}
+            />
+          </Animated.View>
           {/* Only while there is nothing else to show: the first load, or an answer that is slow (`useFadeThrough`). */}
           <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, skeletonStyle]}>
             <View style={{ ...pageContent, paddingTop: inset.top }}>

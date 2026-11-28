@@ -481,6 +481,12 @@ export const de = {
     body: 'mitda ist auf diesem Gerät gesperrt. Schreib uns an %{contact}, dann schauen wir es uns an.',
     contact: 'Schreib uns',
   },
+  // Too old for the backend: the update gate (src/components/update-gate.tsx).
+  update: {
+    title: 'Zeit für ein Update',
+    body: 'Diese Version von mitda läuft nicht mehr. Hol dir die neue, dann geht’s weiter.',
+    action: 'Jetzt aktualisieren',
+  },
   home: {
     title: 'Wo wohnst du?',
     body: 'Dann zeigen wir dir bei jedem Event, wann du spätestens los musst.',

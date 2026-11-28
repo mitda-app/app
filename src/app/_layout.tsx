@@ -14,6 +14,7 @@ import { DeviceSync } from '@/components/device-sync';
 import { InstallReferrer } from '@/components/install-referrer';
 import { SetupGate } from '@/components/setup-gate';
 import { ToastProvider } from '@/components/toast';
+import { UpdateGate } from '@/components/update-gate';
 import { sheetScreenOptions, useStackScreenOptions } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
@@ -66,6 +67,8 @@ export default function RootLayout() {
       client={convex}
       storage={storage}
       api={{ refreshSession: api.auth.refreshSession, signOut: api.auth.signOut, isAuthenticated: api.auth.isAuthenticated }}>
+      {/* Above every screen and their error boundary: a build too old for the backend sees only the update screen. */}
+      <UpdateGate>
       <ClaimGuestVotes />
       <DeviceSync />
       <ResumeInvite />
@@ -151,6 +154,7 @@ export default function RootLayout() {
         </Stack>
         </ToastProvider>
       </ThemeProvider>
+      </UpdateGate>
     </ConvexAuthProvider>
     </GestureHandlerRootView>
   );

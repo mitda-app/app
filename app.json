@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.0.0",
+    "version": "1.1.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -128,6 +128,12 @@
       "eas": {
         "projectId": "7764433f-9dda-4698-bde0-30f3edf65b2c"
       }
+    },
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/7764433f-9dda-4698-bde0-30f3edf65b2c"
     }
   }
 }

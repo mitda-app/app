@@ -1,0 +1,74 @@
+// A build too old for the backend (convex/lib/compat.ts) shows one screen: "please update", instead of breaking.
+import { useQuery } from 'convex/react';
+import * as Linking from 'expo-linking';
+import * as Updates from 'expo-updates';
+import { Component, useState, type ReactNode } from 'react';
+import Animated from 'react-native-reanimated';
+
+import { api } from '@convex/_generated/api';
+import { API_LEVEL } from '@convex/lib/compat';
+import { Button } from '@/components/button';
+import { fadeIn } from '@/components/motion';
+import { Message } from '@/components/screen-state';
+import { ThemedView } from '@/components/themed-view';
+import { space } from '@/constants/theme';
+import { t } from '@/i18n';
+import { storeUrlFor, visitorPlatform } from '@/utils/app-links';
+
+/** Renders the app untouched while the answer is out or the build is new enough, so it never delays startup. */
+export function UpdateGate({ children }: { children: ReactNode }) {
+  const compat = useQuery(api.compat.check, {});
+  const outdated = !!compat && API_LEVEL < compat.min;
+  return outdated ? <UpdateScreen /> : <Catch compat={compat}>{children}</Catch>;
+}
+
+/**
+ * The usual way an old build breaks is a screen that throws (a changed function). That would take the root
+ * ErrorBoundary and this gate with it, so a throw below waits here for the answer: once it is in, an old build gets the
+ * update screen (the gate above swaps this out) and a current one passes the error on to the root ErrorBoundary.
+ * While waiting it shows nothing; the answer comes over the same connection that delivered the error.
+ */
+class Catch extends Component<{ compat: { min: number } | undefined; children: ReactNode }, { error?: unknown }> {
+  state: { error?: unknown } = {};
+  static getDerivedStateFromError(error: unknown) {
+    return { error };
+  }
+  render() {
+    if (this.state.error === undefined) return this.props.children;
+    if (this.props.compat) throw this.state.error;
+    return null;
+  }
+}
+
+function openStore() {
+  const platform = visitorPlatform();
+  const url = platform && storeUrlFor(platform);
+  if (url) Linking.openURL(url);
+}
+
+function UpdateScreen() {
+  const [busy, setBusy] = useState(false);
+  const update = async () => {
+    // A reload fetches the new bundle on the web.
+    if (process.env.EXPO_OS === 'web') return window.location.reload();
+    // Dev client: no updates, only the store.
+    if (!Updates.isEnabled) return openStore();
+    setBusy(true);
+    try {
+      const { isNew } = await Updates.fetchUpdateAsync();
+      if (isNew) return await Updates.reloadAsync();
+    } catch {}
+    // No newer bundle for this binary (the fix needs a new build), or the fetch failed.
+    setBusy(false);
+    openStore();
+  };
+  return (
+    <Animated.View entering={fadeIn} style={{ flex: 1 }}>
+      <ThemedView style={{ flex: 1, justifyContent: 'center', alignItems: 'center' }}>
+        <Message icon="clock" title={t('update.title')} body={t('update.body')} />
+        {/* Message's padding is for a lone message: pull its own button up to it (Message's action has no busy state). */}
+        <Button label={t('update.action')} onPress={update} busy={busy} style={{ marginTop: -space.xxl }} />
+      </ThemedView>
+    </Animated.View>
+  );
+}

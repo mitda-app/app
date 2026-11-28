@@ -17,6 +17,14 @@ Rules:
 
 Read `docs/PRODUCT.md` before any feature work (what and why). Technical design lives in `docs/tech/` (start at `docs/tech/README.md`).
 
+## Backend changes
+
+Older app builds stay in use: backend changes must keep working for them, and the backend is deployed before the app (`npm run deploy:backend`, which runs `npm run api:check`). Read `docs/tech/RELEASE.md` before removing, renaming or changing the args of a public Convex function.
+
+## Versioning
+
+Every change to what ships (app code, `convex/`, assets, native config) bumps the version, semver, in the same change: `version` in both `app.json` and `package.json`, always equal. MAJOR: older builds stop working (`API_LEVEL` bumped, the update screen shows). MINOR: something new people can see or use. PATCH: fixes, polish, internal changes. Docs, scripts and the graph alone: no bump. Details: `docs/tech/RELEASE.md` §4.
+
 ## Design
 
 Before any UI work (screens, components, styling, motion, haptics, OS integrations), read `docs/design/README.md` (or load the `design-rules` skill). Native chrome per platform (Liquid Glass on iOS, Material 3 Expressive on Android), brand only in content, all values from the theme.

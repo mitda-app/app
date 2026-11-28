@@ -469,6 +469,11 @@ export const en: Strings = {
     body: 'mitda is blocked on this device. Write to us at %{contact} and we’ll take a look.',
     contact: 'Write to us',
   },
+  update: {
+    title: 'Time for an update',
+    body: 'This version of mitda doesn’t work any more. Get the new one and you’re back.',
+    action: 'Update now',
+  },
   home: {
     title: 'Where do you live?',
     body: 'Then every event shows when you have to leave at the latest.',
