@@ -11,7 +11,7 @@ Spec: `docs/tech/MANAGE.md`. Read this instead of the shell's code.
 | `/manage/[org]/redemptions` | `redemptions.tsx`: numbers, today's full list, each deal's last 30 days. Staff may open it |
 | `/manage/[org]/place/[id]` | `place.tsx`: edit form, rejected change with its reason, public page / share / copy link |
 | `/manage/join` | join form + the user's requests |
-| `/manage/admin/**` | admin area |
+| `/manage/admin/**` | admin area (incl. `/manage/admin/links`: Presse & Posts, [LINKS.md](../../../docs/tech/LINKS.md)) |
 | `/manage/[org]/event/new`, `event/[id]`, `events`, `series` | events and series (`content/`) |
 | `/manage/[org]/deal/new` (`?preset=tonight`), `deal/[id]` | deals (`content/`) |
 | `/manage/[org]/team` | members and invites |
@@ -44,7 +44,9 @@ Titles: the native bar title only. The three overview pages (`/manage`, `/manage
 - `StatTile({ value, label, onPress? })` in `StatTiles`: the one number tile (rolls). `InfoCard({ icon, title, body?, hint?, alert?, action? })`: the one info card; `alert` is "rejected, here is why".
 - `Columns({ left, right })` and `useWide()`: the wide pattern. From `WideBreakpoint` on, `left` and `right` sit side by side (3:2); on a phone `left` comes first, then `right`, so order the blocks for the phone and every feature is on both.
 
-Motion (COMPONENTS.md "Motion vocabulary"): `StaggerIn` on the first rows of a list page, `Appear` for trays, reveals and rows that come and go, `RollingNumber` via `StatTile`. `Pop` only at: the closing page of a published create, a redemption arriving, the admin queue cleared.
+Motion (COMPONENTS.md "Motion vocabulary"): `StaggerIn` on the first rows of a list page, `Appear` for trays, reveals and rows that come and go, `RollingNumber` via `StatTile`, `Swap` for text and blocks that change in place (`Hero` line, `Block` hint, the program's week and day). `PageSkeleton`/`ListSkeleton` fade out over the content (`skeletonOut`); a search or filter keeps its rows with `useKept` instead of going back to the skeleton. `Pop` only at: the closing page of a published create, a redemption arriving, the admin queue cleared.
+
+No layout shift (MOTION.md "Like a set of gears"): a `Block` glides by itself when something above it comes, goes or grows; a `Section` or `Message` placed directly on a page does not, so below a block that changes while the page shows it sits in `Appear` or an `Animated.View layout={slide}` (activity list, the program's list, the join form). A block with its own late query waits with the page's skeleton instead of pushing content down (`useRedemptions` waits for the signs, the admin queue for the reports). Another tab of a list is a fade-through (`useFadeThrough`, admin content); rows ↔ "nothing found" is a `Swap` around the list (admin lists).
 
 ## Form kit (`@/components/form`)
 

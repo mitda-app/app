@@ -1,8 +1,10 @@
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { BottomSheet } from '@expo/ui';
+import { useWindowDimensions, View } from 'react-native';
 
 import { IconButton } from '@/components/icon-button';
+import { Swap } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { colors, glassSheet, MaxContentWidth, space } from '@/constants/theme';
@@ -67,13 +69,18 @@ export function Sheet({
       ) : null}
       {centred && hero ? <View style={{ alignItems: 'center' }}>{hero}</View> : null}
       <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && process.env.EXPO_OS === 'web' ? space.xxxl : 0 }}>
-        <ThemedText variant={centred ? 'displaySmall' : 'display'} accessibilityRole="header" style={{ textAlign: centred ? 'center' : 'left' }}>
-          {title}
-        </ThemedText>
-        {body ? (
-          <ThemedText tone="secondaryLabel" style={{ textAlign: centred ? 'center' : 'left' }}>
-            {body}
+        {/* A sheet that moves on a step (asked → done) cross-fades its words in place. */}
+        <Swap id={title}>
+          <ThemedText variant={centred ? 'displaySmall' : 'display'} accessibilityRole="header" style={{ textAlign: centred ? 'center' : 'left' }}>
+            {title}
           </ThemedText>
+        </Swap>
+        {body ? (
+          <Swap id={body}>
+            <ThemedText tone="secondaryLabel" style={{ textAlign: centred ? 'center' : 'left' }}>
+              {body}
+            </ThemedText>
+          </Swap>
         ) : null}
       </View>
       {children}
@@ -89,5 +96,19 @@ export function Sheet({
         </ThemedText>
       ) : null}
     </View>
+  );
+}
+
+/**
+ * A sheet inside a screen (a row's actions, a report): the native `BottomSheet` around a `Sheet` body.
+ * No Cancel button: swiping down (web: the backdrop) closes it.
+ */
+export function SheetHost({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  const { width } = useWindowDimensions();
+  return (
+    <BottomSheet isPresented onDismiss={onClose} contentPadding={0}>
+      {/* Native: the sheet sizes to its content, so without a width chips and titles run off the screen instead of wrapping. */}
+      <View style={{ width: process.env.EXPO_OS === 'web' ? '100%' : width }}>{children}</View>
+    </BottomSheet>
   );
 }

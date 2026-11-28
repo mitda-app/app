@@ -27,6 +27,7 @@ First admin: `npx convex run users:setAdmin '{"userId":"<id>","isAdmin":true}'`.
 
 - A venue's **first 3 items** (event, deal or series) are saved as `draft` with `review: 'pending'` and go to the admin queue. Approval publishes the item and raises `organizers.approvedCount`. From 3 on (`isTrusted`), items go live at once.
 - **Name and address of a place always go through review** (`places.pendingChange`), also for trusted venues.
+- **Opening hours go live at once**, no review, for every venue: one text field per weekday ("18-3, 11:30-14") plus dated exceptions in the place form (`src/screens/manage/hours.tsx`, [DATA_MODEL.md](DATA_MODEL.md#opening-hours)). Admins edit them in the same form ("act as venue") and can import missing ones from OpenStreetMap under Inhalte → Orte.
 - Admins can hide anything. Items created by an admin acting as a venue skip review.
 - Until a venue is trusted, **editing a live item sends it back to review** (it leaves the feed until approved). An edited series keeps its already approved dates and applies the change on approval.
 - A deal hidden by an admin is `paused` + `review: 'rejected'`; the venue's pause switch then resubmits it instead of reactivating it.
@@ -97,13 +98,43 @@ Curated content belongs to one organizer with `isHouse: true` ("mitda Redaktion"
 - Un-cancelling an event goes through the same review gate as publishing, because a cancelled event can be edited.
 - `organizers.trusted` overrides the 3-approvals rule in both directions.
 
+### Awareness signals
+
+Venues tick signals from a fixed list in the place form and the event form (fields and keys: [DATA_MODEL.md](DATA_MODEL.md#awareness-signals)). Our users are 14 to 27 and a false "safe" claim does real harm, so a claim is checked by an admin before guests see it, also for trusted venues. The rule is one pure function, `claim` in `convex/lib/awareness.ts`:
+
+- **New tick:** waits in `awarenessPending`; the live set stays as it was. It shows in the admin queue ("Awareness-Angaben") and in the overview's open work.
+- **Removed tick:** gone at once, no check.
+- **Place:** only what is already live on that place needs no check.
+- **Event:** no check for signals that are live on its place, were live on the event, or were approved on an earlier event of the same venue (`organizers.awarenessApproved`).
+- **Admin** (also acting as venue): everything ticked is live at once.
+- **Decision** (`awareness.review`): approval adds the waiting signals to the live ones; a rejection drops them and keeps the reason in `awarenessNote`, which the form shows until the venue's next save. Both write the audit log (`admin.awareness.approve` / `.reject`) and tell the venue (`awareness.approved` / `awareness.rejected`).
+
+It is separate from item review: an untrusted venue's event can wait in both groups of the queue. Series have no signals of their own (their dates show the place's); an admin sets signals in the venue form, the admin's own place form has no awareness field. Guests report a wrong signal through "Stimmt was nicht?".
+
 ### Notifications
 
-`convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (Expo push API, `pushTokens`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.changeApproved`, `place.changeRejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows.
+`convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (Expo push API, `pushTokens`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.changeApproved`, `place.changeRejected`, `awareness.approved`, `awareness.rejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows.
 
-### Redemption (Too Good To Go style)
+### Redemption (claim, then activate in front of staff)
 
-The guest redeems on their own phone in front of staff: deal -> group size -> "Jetzt einlösen" (confirm: only in front of staff) -> a live screen (moving clock, perk, group size, "Ausweis checken" on alcohol deals) that staff just look at, shown for 10 minutes (`showUntil`). No scanning, no code typing. Rules: signed in, deal valid now, group size reaches a tier, one redemption per user, deal and day, `maxRedemptionsPerDay` enforced. The venue sees redemptions live on "Heute" and as counts (today, 7 days, 30 days, average group size); staff may read them. Admins see raw numbers for everything.
+Decided with the owner on 2026-11-27. No staff code, no scanning: the guest activates on their own phone, in front of staff, with a hold. Code: `convex/redemptions.ts`, rules `convex/lib/redeem.ts`, anti-fake marks `convex/lib/sign.ts`.
+
+1. **Claim** (anywhere): deal → group size → "Deal sichern". It holds a spot in the limits for 15 min (`CLAIM_MS`). Claiming again while one is open returns it. The guest can give it back ("Freigeben"). Run-out claims hold nothing and are deleted daily.
+2. **Activate** (at the venue): on the claim screen, hold "Vor dem Personal aktivieren". The phone sends its position once; the server checks it is within 150 m of the place (after the phone's accuracy, which counts up to 100 m; a big site counts out to its radius plus the 150 m, [DATA_MODEL.md](DATA_MODEL.md#big-sites)) and **never stores it**. Activation is rate-limited apart from claims.
+3. **Live screen** (10 min, `SHOW_MS`): the **sign of the night** on top (a colour + an animal word, an HMAC of the place and the night, 06:00 cut), then the perk, group size, the tier's condition and the deal's rules, "Ausweis checken" on alcohol deals, the clock and a **live code** (two digits that change every 30 s, checked against the server clock). Afterwards a calm receipt.
+4. **Staff** check at a glance: the sign matches the one in Mein Laden → Heute, and if in doubt, the live code and the guest's first two letters on the staff list. A recording from yesterday, a copied page or an old screenshot has the wrong sign or a dead code. Known limit: a guest who activated tonight could pass tonight's sign on; the live code and the list catch that.
+
+**Terms.** Each tier can carry a condition ("bei Kauf von 4 Cocktails"). The deal has fixed rules (`perTable` 1× pro Tisch, `notCombinable`, `reservation`, `dineIn`) and free fine print (≤ 300 chars). All of it shows on the deal ticket, the claim sheet and the live screen.
+
+**Limits.** Per guest: `perGuest` = N per day / week / month / ever (unset = once a night). Total: `cap` = N per day / week / month (old deals: `maxRedemptionsPerDay`, read as a daily cap). Periods are city-local nights; a week starts Monday. Running claims count against both. The deal box shows spots left and, at the limit, when the guest can claim again. The per-guest limit also holds **per device**: the claim carries the phone's install id (`src/utils/device.ts`), stored only as the salted `deviceKey` (`convex/lib/device.ts`), so a second account on the same phone gets "limit reached" too (index `by_deal_device_day`). A banned device can't claim ("device banned"). With `ATTEST_ENFORCE=1` a native phone must have passed App Attest / Play Integrity ("device not verified"); the web is exempt. The deal box doesn't know the device, so it can still show a deal as open that the claim then refuses.
+
+**Location checks** (`locationVerdict` in `convex/lib/redeem.ts`, before the distance check). The client sends expo-location's `mocked` flag and the fix's timestamp along with the position; none of it is stored.
+- *Faked for sure*: the OS says `mocked` (Android mock provider, iOS simulated location). Not activated; the guest is told to turn off fake GPS. Logged `location.mocked`.
+- *Near-certain fake*: the fix sits within ~10 cm of the venue's stored point (a dropped pin), a phone sends no accuracy (≤ 0 or NaN), or the fix is more than 2 min older or newer than the server clock (replayed). Not activated, with a neutral notice. Logged `location.suspect` with the rule.
+- *Weak*: a whole-number accuracy on Android (mock apps set one; iOS rounds itself), or any web activation (browsers can't report spoofing). Activated, but staff see "Standort unsicher" on the live list. Logged `location.weak` / `location.web`, kept on the row as `locationFlag`.
+Blocked activations return `{ blocked }` instead of throwing, so the security event is kept (a throw rolls it back). Everything else (too far, run out) still throws.
+
+**Counting.** Only activated redemptions count: the venue's "Heute" and numbers, admin stats, hype, taste and (later) the per-group fee. Rows from before claims count as activated. The venue sees activations live on "Heute" and as counts (today, 7 days, 30 days, average group size); staff may read them. Admins see raw numbers for everything.
 
 ### Wochenend-Drop
 
@@ -111,7 +142,19 @@ The guest redeems on their own phone in front of staff: deal -> group size -> "J
 
 ### Admin screens
 
-Übersicht (open work + feed coverage for the next 7 days + raw numbers), Queue (real preview cards, reject reasons, map pin instead of lat/lng fields), Inhalte (all places, events, deals, series; search and filters; create), Venues (detail, notes, trust, suspend, create + owner invite link), Nutzer (search, admin flag, delete), Drop, Verlauf (filters, per-item history).
+Übersicht (open work + feed coverage for the next 7 days + raw numbers), Queue (real preview cards, reject reasons, map pin instead of lat/lng fields), Inhalte (all places, events, deals, series; search and filters; create), Venues (detail, notes, trust, suspend, create + owner invite link), Nutzer (search, admin flag, ban, delete), Drop, Verlauf (filters, per-item history).
+
+**Bans (Nutzer):** "Sperren" asks for a reason (presets or free text, internal only) and calls `adminContent.banUser`: `users.bannedAt`, a `bans` row for the account (with the reason and the admin), rows for all its device keys and verified emails (salted hashes, reason `user:<id>`), all sessions revoked; audit `admin.user.ban` with the reason. Its Apple/Google accounts are banned at their next sign-in ([AUTH.md](AUTH.md#bans)). Admins can't be banned: take the flag away first. "Entsperren" (`adminContent.unbanUser`, audit `admin.user.unban`) clears `bannedAt` and deletes the account's row plus every row with reason `user:<id>`; a device or email that an earlier, other ban covered stays banned. A banned row shows "Gesperrt" and since when. Code: `convex/lib/bans.ts`.
+
+**Reports ("Stimmt was nicht?", [LEGAL.md](LEGAL.md#reports)):** open reports sit at the top of the Queue: reason, note, a link to the public page and "Erledigt" (audit action `admin.report.resolve`). A report never hides anything. A venue (manager and up) sees the open reports about its own places and events above its activity list, without DSA notices and without who reported; a row opens the item's form. Code: `convex/reports.ts`, `src/screens/manage/reports.tsx`. Limit: reports don't count into the queue badge yet.
+
+**Presse & Posts ([LINKS.md](LINKS.md)):** a "Presse & Posts" section at the end of the event form (existing events only) and the place form (venue's and admin's) takes a pasted link; the server reads title, source and picture. A row opens its settings: own title, "Bild zeigen", "In Entdecken zeigen" (admins only), remove. Admins add links about the city and switch any link of the city into the Discover rail under Admin → "Presse & Posts" (`/manage/admin/links`, not in the wide section nav yet). Code: `src/screens/manage/links.tsx`, `src/screens/manage/admin/links.tsx`.
+
+**Big sites ([DATA_MODEL.md](DATA_MODEL.md#big-sites)):** the admin place form has "Größe des Geländes" under the pin (metres; empty = a normal venue; the pin map draws the area as it is typed) and, once there is a pin, "Eingänge": a second map where a tap adds an entrance as a numbered dot, with a row each to name or remove it (`PinField`, `EntrancesSection` in `admin/pin.tsx`). Limits are checked on save (`bad radius`, `bad entrance`).
+
+#### Programm (event form)
+
+A section "Programm" (`content/lineup.tsx`) holds the event's acts ([DATA_MODEL.md](DATA_MODEL.md#programme)): empty it is one "Act hinzufügen" row; each act is one row (time · stage, name) and only the one being edited shows its fields (name, start, optional end, optional stage; stages already used are one-tap chips). A new act starts with the event, then an hour after the last one (or at its end), on the same stage. Moving the event's start moves the end and every act with it, and "Duplizieren" / "Aus früherem Event" shift the programme with the event. The form checks what `checkProgram` checks before saving (`slotFits` in `utils/manage-dates.ts`), opens the first act that is wrong, and sends the whole list as `program` (`[]` = none). Series have no programme. An event with an end more than 24 hours after its start says under "Das Wichtigste" that it shows in Entdecken on every day it runs ([RANKING.md](RANKING.md#several-days)).
 
 ### New code
 

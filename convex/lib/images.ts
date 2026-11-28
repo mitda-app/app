@@ -25,8 +25,12 @@ export function cleanImageUrl(raw: string | undefined) {
 /**
  * May the server fetch this link to copy it (convex/mirror.ts)? https on the default port, a public-looking host name:
  * no IP literals, no localhost / single-label / .local / .internal names.
- * shortcut: checks the name only, not what it resolves to (DNS rebinding, a public name pointing at a private IP);
- * resolve and pin the address in a Node action if the backend ever runs next to sensitive internal services.
+ * Every redirect hop is checked again by the callers (links.ts, mirror.ts: `redirect: 'manual'`).
+ * shortcut: checks the name only, not what it resolves to (a public name pointing at a private IP, DNS rebinding). What
+ * holds that back is TLS: a fetch only succeeds when the internal host presents a valid certificate for the attacker's
+ * name. The V8 runtime has no DNS and its fetch can't pin an address, so the real fix moves both fetches into a Node
+ * action (node:https with a `lookup` that rejects private, loopback and link-local addresses) or behind an egress proxy
+ * that blocks RFC 1918; do that if the backend ever shares a network with internal https services.
  */
 export function fetchableUrl(raw: string) {
   let u: URL;

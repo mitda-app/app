@@ -1,10 +1,12 @@
+import { useContext } from 'react';
 import { View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space } from '@/constants/theme';
+import { OnSoft, ThemedText } from '@/components/themed-text';
+import { colors, onSoft, radius, space } from '@/constants/theme';
 
 /** Small factual tag (price, age, category). Not interactive. */
 export function Badge({ label, muted }: { label: string; muted?: boolean }) {
+  const soft = useContext(OnSoft);
   return (
     <View
       style={{
@@ -12,9 +14,9 @@ export function Badge({ label, muted }: { label: string; muted?: boolean }) {
         borderCurve: 'continuous',
         paddingHorizontal: space.sm,
         paddingVertical: space.xxs,
-        backgroundColor: muted ? 'transparent' : colors.fill,
+        backgroundColor: muted ? 'transparent' : soft ? onSoft.fill : colors.fill,
         borderWidth: muted ? 1 : 0,
-        borderColor: colors.separator,
+        borderColor: soft ? onSoft.fill : colors.separator,
       }}>
       <ThemedText variant="caption" tone={muted ? 'secondaryLabel' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
         {label}

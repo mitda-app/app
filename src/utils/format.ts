@@ -1,3 +1,4 @@
+import { nightOf } from '@convex/lib/redeem';
 import { i18n, t } from '@/i18n';
 
 // All times are shown in the city's timezone, not the device's.
@@ -16,6 +17,9 @@ const longFmt = new Intl.DateTimeFormat(i18n.locale, {
 });
 const dateFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, day: 'numeric', month: 'numeric', year: 'numeric' });
 const euroFmt = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'EUR' });
+const euroWholeFmt = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
+/** Cents as euros, without ",00" on whole amounts ("6 €", "6,50 €"). */
+const euro = (cents: number) => (cents % 100 === 0 ? euroWholeFmt : euroFmt).format(cents / 100);
 // 2024-01-01 was a Monday → index 0..6 = Mon..Sun
 const weekdayNames = Array.from({ length: 7 }, (_, i) =>
   new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + i)),
@@ -31,6 +35,18 @@ export const formatShort =(ms: number) => shortFmt.format(ms);
 /** "20:00" and "Fr.": the two halves of a feed card's ticket stub. */
 export const formatTime = (ms: number) => timeFmt.format(ms);
 export const formatDay = (ms: number) => dayFmt.format(ms);
+const dateNumFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, day: 'numeric' });
+/** "28": the big half of a date tile ("FR" / "28"). */
+export const formatDayOfMonth = (ms: number) => dateNumFmt.format(ms);
+/** The night a time belongs to ("2026-11-27"): it runs to 06:00, as everywhere in the app. */
+export const nightKey = (ms: number) => nightOf(ms, TZ);
+/**
+ * "bis 23:00", or "bis So" when that is more than a day after the list starts: what a card says instead of a time for
+ * an event that is simply on (convex/lib/span.ts: its `startsAt` is then the list's start, not a time to print).
+ * Null for a row with a real start time.
+ */
+export const formatRun = (row: { startsAt: number; runsUntil?: number | null }) =>
+  row.runsUntil == null ? null : t('feed.until', { when: row.runsUntil - row.startsAt <= 86_400_000 ? formatTime(row.runsUntil) : formatDay(row.runsUntil).replace(/\.$/, '') });
 export const formatLong = (ms: number) => longFmt.format(ms);
 export const formatDate = (ms: number) => dateFmt.format(ms);
 
@@ -39,9 +55,9 @@ export function formatPrice(p: { isFree: boolean; priceMin: number | null; price
   if (p.isFree) return t('feed.free');
   if (p.priceMin == null) return null;
   if (p.priceMax != null && p.priceMax !== p.priceMin) {
-    return `${euroFmt.format(p.priceMin / 100)} – ${euroFmt.format(p.priceMax / 100)}`;
+    return `${euro(p.priceMin)} – ${euro(p.priceMax)}`;
   }
-  return euroFmt.format(p.priceMin / 100);
+  return euro(p.priceMin);
 }
 
 /** Weekdays 1..7 (Mon..Sun) → "täglich" | "Di, Mi". */

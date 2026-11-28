@@ -2,23 +2,24 @@
 
 Product context: [../PRODUCT.md §3 P3](../PRODUCT.md#p3--wie-komm-ich-heim-getting-there-and-back).
 Goal: for any event/place, show **the last public-transport connection home**, fully automated with no manual timetable work, and kept correct when operators change their timetables.
-Status: decided 2026-11-26, not built yet. Owner priority: best user experience first, then running cost (free where possible).
+Status: decided 2026-11-26. Built: MOTIS on Coolify (`transit/`), Convex actions (`convex/transit.ts`), the home-stop sheet (`/home`) and the "Wie komm ich heim?" section on event and place pages (`src/screens/home`). Built 2026-11-27: plans and Überrasch mich, "Fahrplan noch nicht veröffentlicht", the taxi row, the night reminder with re-checks and pushes (`convex/homeReminders.ts`), the Live Activity (iOS) and Live Update (Android). Needs a new dev build and APNs env vars before it runs on phones (see "Night reminder (server)"). Owner priority: best user experience first, then running cost (free where possible).
 
 ## What the user sees
 
-- **Event and place pages:** "Letzte Verbindung nach **Zwickau**: 23:41 ab Zentralhaltestelle (12 min zu Fuß)". If it's already gone: "Keine Verbindung mehr. Erste Verbindung: 05:12".
-- **Plans:** the last connection home for the chosen option, after the vote.
-- **On the night (opt-in reminder):** a push about 30 min before the last departure, "Letzte Bahn in 30 min", and on iOS optionally a Live Activity counting down. If the connection changes or is cancelled, a push with the new answer ("Deine letzte Bahn fällt aus. Nächste: 00:41 ab …", with a taxi hint if nothing runs). **No push when nothing changed.**
-- **Honest freshness text:** more than a day ahead, "Laut Fahrplan · wir prüfen am Abend nochmal". With live data, "Aktuell" or "+4 min". Always a deep link to the VMS/DB app for live times.
+- **Event and place pages** (reworked 2026-11-26 after owner review: "too cluttered"): a section "Wie komm ich heim?" with one answer row: the departure as a big time stub (feed card style), "Letzte Verbindung", one line "ab Bf Mitte · 14 Min. zu Fuß". No lines, no arrival, no destination name in the row. If it's gone: "Heute nichts mehr – erste am Morgen" with the morning time. The answer row itself opens the route in the system's maps app (Apple Maps on iOS, Google Maps elsewhere) with public transport selected: live times, delays and alternatives come from there; iOS adds one "In Google Maps öffnen" row (2026-11-27: one row per choice, not one per app). Then the home row ("Zuhause ändern"). Stop names drop the leading city ("Chemnitz, Morgenleite" → "Morgenleite"). Footer: "Laut Fahrplan" / "Mit Echtzeit"; on event and place pages the data credit moves to the page's footer (`footerCredit={false}`), on the plan page it stays. **Place pages** show the answer row alone (`compact`): it is "now", not the night out.
+- **Plans:** once fixed, the full section for the winning event on the plan page (`/v/<token>`), and one quiet line "Letzte Bahn heim 23:35" on the "Als Nächstes" card when a home is set.
+- **On the night (opt-in, one switch "Heimweg begleiten" under the answer, native only, also for guests):** asks for notifications, then a push 30 min before leaving, and within 8 h of the departure a Live Activity (iOS) / Live Update notification (Android) counting down to the leave time (`src/hooks/use-heimweg.ts`; started when the switch goes on or the page is opened later). If the connection changes or is cancelled, a push with the new answer ("Deine letzte Bahn fällt aus. Nächste: 00:41 ab …", with a taxi hint if nothing runs). **No push when nothing changed.**
+- **Nothing runs (gone or no data):** a "Taxi in der Nähe" row searching taxis around the venue in Apple/Google Maps. No phone numbers of our own.
+- **Honest freshness text:** "Laut Fahrplan" or "Mit Echtzeit" in the section footer. Live times and alternatives: the Apple/Google Maps rows.
 - **Beyond the published timetable:** "Fahrplan ab 13.12. noch nicht veröffentlicht", never "Keine Verbindung" (that would look like a real answer).
-- **No home stop set:** a one-tap prompt, "Wo wohnst du? (Haltestelle oder Ort)".
+- **No home set:** one row, "Wo wohnst du?", opening the home sheet (`/home`): **"Mein Standort verwenden"** first (location permission, then the nearest address names it), then a search over **addresses, stops and towns** (MOTIS geocoding on the Saxony OSM data; icons per kind, town as subtitle).
 - In Überrasch mich: the evening plan ends before the last connection, or shows a warning ([SURPRISE_ME.md](SURPRISE_ME.md)).
 
 ## Data
 
 | Source | Content | Licence | Use |
 |---|---|---|---|
-| **DELFI Germany-wide GTFS, cut to Saxony** ([gtfs.de free feed](https://gtfs.de/de/feeds/de_full/)) | All networks incl. every VMS bus/tram **and regional trains** (DB, MRB, Erzgebirgsbahn) | Creative Commons 4.0 (per gtfs.de), attribution required | Main and only timetable. The free feed is refreshed **weekly** (last on a Saturday); we check daily and import when it changed |
+| **DELFI Germany-wide GTFS, cut to Saxony** ([gtfs.de free feed](https://gtfs.de/de/feeds/de_full/)) | All networks incl. every VMS bus/tram **and regional trains** (DB, MRB, Erzgebirgsbahn) | CC BY 4.0 (gtfs.de links CC BY 4.0; source "NeTEx Datensatz, DELFI e.V."), credit required | Main and only timetable. The free feed is refreshed **weekly** (last on a Saturday); we check daily and import when it changed |
 | **Germany-wide GTFS-RT** ([gtfs.de realtime](https://gtfs.de/de/realtime/)) | Delays, cancellations | CC BY-SA 4.0 (credit; anything we pass on under the same licence) | Live data on the night, read by MOTIS |
 | VMS GTFS ([vms.de downloads](https://www.vms.de/vms/service/downloads/)) | VMS buses, trams, Chemnitz-Bahn | CC BY 4.0, "VMS GmbH" | **Not needed:** DELFI contains all of it (measured below). Fallback only |
 | VMS live data (ITCS) | Live positions for almost all VMS buses | Not public | Mostly reaches us already through the gtfs.de feed (measured below). Asking VMS directly is optional, for the remaining gaps |
@@ -68,8 +69,8 @@ Rules:
 1. **Never store an answer as final.** Compute when a page is opened (no server cache, see Caching), so every answer comes from the newest import.
 2. **Daily check, import when the feed changed** (the free feed changes weekly). Each import gets a version id.
 3. **Live feed always on** in MOTIS, so the night itself uses delays and cancellations.
-4. **Re-check saved plans and reminders on the night:** once in the afternoon and once about 30 min before the last departure. Notify only if the answer changed.
-5. **Dates beyond the feed's calendar** show "Fahrplan noch nicht veröffentlicht".
+4. **Re-check saved plans and reminders on the night:** reminders at 15:00 on the event day and 60, 30 and 10 min before you have to leave (see [Night reminder](#night-reminder-server)). Notify only if the answer changed.
+5. **Dates beyond the feed's calendar** show "Fahrplan noch nicht veröffentlicht": `transit.home` answers `{ kind: 'unpublished', until }` (`until` = end of the last published day) when the night starts after the feed's last day. The range comes from MOTIS' own `timetable_metrics.json`, which `run.sh` copies into the MOTIS web folder after every import, so it is served at `TRANSIT_URL/timetable_metrics.json` on the same port (no extra service). Convex keeps it 10 min per warm isolate; if it can't be read, answers fall back to the planner alone.
 6. **The event's own end time is an input.** If the venue moves or cancels the event, the answer is recomputed. A push to plan members about a cancelled event belongs to a separate "event changed" feature.
 
 ## Algorithm: "last connection home"
@@ -89,13 +90,42 @@ Input: venue location, home stop (or coarse home town), service date, earliest d
 
 ## Privacy: where the home stop lives
 
-- The home location is a **stop or town**, never a street address. Optional and deletable.
+- The home is an **address, a stop, a town or the current position** (owner, 2026-11-26: stops only was too hard to use). Optional and deletable. No MOTIS ids are stored (they change per import).
 - **Stored on the device by default.** Each route request sends it to the proxy once; it's not stored or logged on the server.
-- **Only when the person turns on the night reminder** is the home stop stored server-side (`user_profile.home_stop`, name + coordinates), because the server has to run the re-checks and send the push. Turning the reminder off deletes it there.
+- **Only when the person turns on the night reminder** is the home stored server-side (`homeReminders.home`), because the server has to run the re-checks and send the push: then **rounded to ~100 m** (3 decimals) and never with a name or address, since an address is more precise than the reminder needs. Turning the reminder off deletes it, and every reminder is deleted 3 h after its night ends anyway. Positions are never logged.
 
 ## Failure behaviour
 
-If MOTIS is down or slow (>3 s timeout), hide the transit line and show only the deep link to VMS/DB. Never block the page. A failed night-of re-check sends nothing (better silent than wrong).
+If MOTIS is down or slow (>3 s timeout), hide the transit line and show only the deep link to VMS/DB. Never block the page.
+
+**Rate limits** (every call holds one of the backend's action slots, and none needs an account): per account, else per IP hash with more room for a shared Wi-Fi (`allowed` in `convex/transit.ts`, see [SHARING.md](SHARING.md#rate-limit-caveat) for how the IP is read). `transit.home` 100 / 300 per 10 min, `search` + `here` together 60 / 200 per 10 min; a limited call answers like an unreachable MOTIS ("unknown", no results). `homeReminders.start` 20 / 60 a day, then `rate limited`. A failed night-of re-check sends nothing (better silent than wrong).
+
+Night reminder: a failed re-check keeps the last good answer (and its `checkedAt`) and pushes nothing. A failed push is logged and not retried. `DeviceNotRegistered` from Expo deletes the reminder; APNs 410/`BadDeviceToken` forgets the Live Activity token. APNs env missing: iOS Live Activity updates are skipped (logged once), everything else works.
+
+## Night reminder (server)
+
+`convex/homeReminders.ts` (schedule, change rules, copy and live state are pure in `convex/lib/reminder.ts`, tested in `reminder.test.ts`). Works for **guests**: a reminder belongs to the device's Expo push token, which every call must present.
+
+| Function | Does |
+|---|---|
+| `start({ from, home, after, title, target, pushToken, platform })` (action) | Validates (area, finite time at most 14 days ahead, title ≤ 120, target `/e/<id>` or `/p/<id>`, Expo token), rounds `home`, computes the answer like `transit.home`, stores the reminder. Same device + same page replaces; max 3 per device (oldest goes). Returns `{ id, answer }` |
+| `stop({ id, pushToken })` | Deletes it and its scheduled jobs |
+| `attachLiveActivity({ id, pushToken, activityToken })` | iOS: the Live Activity's APNs update token (hex) |
+| `get({ id, pushToken })` (query, reactive) | `{ answer, checkedAt, live }` (`live` = the answer used live data) or null |
+
+**Schedule** (Europe/Berlin), anchored on *leave time* = departure − walk to the stop, so "In 30 Min. los" is literally true: re-check at **15:00 on the event day** (only if more than an hour before leaving; events ending after midnight belong to the evening before), **leave − 60, − 30, − 10 min**, then **end** at departure + 2 min (Live Activity end, no MOTIS call). Without a last connection the event's end stands in for leave time and only 15:00 and − 60 run. One job at a time: after each check the next step is recomputed from the new answer, so a moved departure reschedules itself; steps already overdue collapse into the latest one (a late opt-in or an earlier departure never fires a burst). At most 5 MOTIS calls per reminder (start + 4).
+
+**Pushes** (Expo push service, `data: { url: target }` like `convex/notify.ts`, sound, high priority). One push per check at most:
+- Planned, once, at − 30 (or − 10 if − 30 was skipped): "In 30 Min. los" / "Letzte Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß" ("Jetzt los" when it's time; "Neue letzte Verbindung: …" if it also changed).
+- Only on a real change (departure ≥ 2 min different, other stop, nothing left, or a way home again): "Früher los als gedacht" / "Du hast mehr Zeit" / "Anderer Abfahrtsort" with "Neue letzte Verbindung: 23:50 ab …"; "Heute fährt nichts mehr – Taxi?" / "Erste Verbindung am Morgen: 05:12 ab …"; "Doch noch ein Weg heim".
+- Nothing changed, or the check failed: nothing.
+
+**Live surfaces** on every changed check and always at − 10: Android gets an Expo **data-only** message `{ type: 'heimweg', state: HeimwegState }` (high priority); iOS gets an **APNs Live Activity push** if an activity token is attached (`event: 'update'`, and `'end'` with `dismissal-date` = departure + 15 min). `HeimwegState = { departs, leaveAt, stop, lines (' › '), walkMin, status: 'ok' | 'changed' | 'gone', live }`; `changed` stays once the answer changed that night.
+
+**APNs from Convex:** Expo's push service has no `liveactivity` push type (Expo docs: Live Activity updates go to APNs with the activity token), and APNs only speaks HTTP/2, so `convex/apns.ts` runs in the Node runtime (`'use node'`, `node:http2`) with token auth: ES256 JWT from the .p8 key via `node:crypto`, kept 50 min. Headers `apns-push-type: liveactivity`, `apns-topic: <APNS_BUNDLE_ID>.push-type.liveactivity`, `apns-priority: 10`; the body is built in one place, `liveActivityPayload()` in `lib/reminder.ts`. Env (all optional): `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8` (PEM text, literal `
+` allowed), `APNS_BUNDLE_ID`, `APNS_PRODUCTION` (`1` = production APNs; dev builds use the sandbox). The key: Apple Developer → Certificates, Identifiers & Profiles → Keys → new key with "Apple Push Notifications service (APNs)"; download the .p8 once, note its Key ID; Team ID is under Membership.
+
+**Cleanup:** each reminder deletes itself 3 h after its night ends (`max(event end, 03:00)`), via the scheduler; no cron needed.
 
 ## First release
 
@@ -104,9 +134,10 @@ If MOTIS is down or slow (>3 s timeout), hide the transit line and show only the
 3. Last connection on plans.
 4. Night reminder: push, plus a Live Activity on iOS.
 
+**Credit** (checked on gtfs.de 2026-11-27; they prescribe no wording): section footer "Daten: DELFI e.V. über GTFS.DE (CC BY 4.0, Echtzeit CC BY-SA 4.0), © OpenStreetMap-Mitwirkende". We show answers, never pass the data on, so share-alike doesn't bite. Commercial use isn't mentioned; both licences allow it.
+
 ## Open
 
-- Exact wording of the gtfs.de Creative Commons licence (BY vs BY-SA) for the timetable feed, and the attribution text to show.
 - Whether to pay for a more frequently updated gtfs.de/DELFI feed if weekly turns out too slow for short-notice changes (watch it first).
 - Where the weekly import runs (VPS with ~4 GB, or CI copying the `data` folder).
 - Default event duration when an event has no end time.
@@ -114,4 +145,34 @@ If MOTIS is down or slow (>3 s timeout), hide the transit line and show only the
 ## Later
 
 - Midpoint finder for groups from different home stops.
-- Taxi/ride-sharing hint when no connection exists (beyond the simple hint above).
+- Taxi/ride-sharing beyond the maps search (booking, prices).
+- Push-to-start the Live Activity from the server (iOS 17.2+ token exists, `onHeimwegPushToStartToken`), so it appears without opening the app.
+
+## Live surface (native)
+
+Built 2026-11-27. One running "Heimweg" at a time, started by the user from the app. API: `src/live/heimweg.ts` (`heimwegSupported`, `startHeimweg`, `updateHeimweg`, `endHeimweg`, `activeHeimweg`, `onHeimwegPushToken`; additive: `onHeimwegPushToStartToken`, `heimwegPromoted`). State type `HeimwegState` (times in **ms**). The device keeps `{ id, attrs, state }` under `mitda.heimweg` (the home label never leaves it). Strings: `src/i18n/live.ts`. Pure rules and tests: `src/live/heimweg-core.ts`. **Import `@/live/heimweg` from the root layout**, so the Android push task is defined when the app (or its headless JS) starts. Everything here needs a new dev build.
+
+**iOS: Live Activity** (`expo-widgets`, layout `src/live/heimweg-activity.tsx`). Lock Screen and Dynamic Island show a SwiftUI timer to `leaveAt` (no per-second updates). `staleDate = leaveAt`, so at that moment the layout switches by itself to "Jetzt los · Fährt in" counting to `departs`; `gone` has no countdown. ActivityKit has no timeout, so ending after the departure needs the server's `end` push (or the app's next launch).
+
+APNs update / end, sent to the per-activity token from `startHeimweg().pushToken` / `onHeimwegPushToken` (hex string; it can rotate):
+
+- `POST https://api.push.apple.com/3/device/<token>` (sandbox `api.sandbox.push.apple.com` for dev builds), token-based auth (`.p8`).
+- Headers: `apns-push-type: liveactivity`, `apns-topic: de.mitda.app.push-type.liveactivity`, `apns-priority: 10` for a changed connection (5 for silent refreshes; Apple throttles 10s without `frequentUpdates`), `apns-expiration` optional.
+- Body (top-level dates are **seconds**; `props` is a **JSON string** of exactly `HeimwegState` with times in **ms**, optional `title`):
+
+```json
+{ "aps": {
+  "timestamp": 1795556100, "event": "update",
+  "content-state": { "name": "Heimweg", "props": "{\"departs\":1795559700000,\"leaveAt\":1795558860000,\"stop\":\"Bf Mitte\",\"lines\":\"RB30 › RB2\",\"walkMin\":14,\"status\":\"changed\",\"live\":true}" },
+  "stale-date": 1795558860,
+  "alert": { "title": "Neue Verbindung", "body": "23:35 ab Bf Mitte" }
+} }
+```
+
+- Always send `stale-date` = `leaveAt` in seconds (omit for `gone`): it drives the "Jetzt los" switch. `alert` is optional (lights the screen).
+- End: `"event": "end"`, the final `content-state`, `"dismissal-date": <departs/1000 + 120>`. Send it at the departure.
+- Push-to-start (iOS 17.2+): token from `onHeimwegPushToStartToken`, send to that token with `"event": "start"`, `"attributes-type": "LiveActivityAttributes"`, `"attributes": { "url": "mitda://" }`, the same `content-state` (include `title`), and an `alert` (required for start). Add `"input-push-token": 1` on iOS 18+ to get an update token (it arrives in the app only once it runs). The strings come from the layout last registered on that device.
+
+**Android: ongoing notification** (`modules/heimweg-live`, Kotlin). Title "23:35 ab Bf Mitte", text "RB30 › RB2 · 14 Min. zu Fuß · Echtzeit · Atomino", header "Los in" + a counting-down chronometer; at `leaveAt` an alarm swaps to "Jetzt los" + countdown to `departs`. Android 16+: promoted to a Live Update (status bar chip shows the countdown) unless the user turned that off. Removed by the system 2 min after the departure. `gone` is dismissible, without countdown.
+
+Remote update: an Expo push **data-only** message (no `title`/`body`) to the device's Expo push token, `data: { "type": "heimweg", "state": <HeimwegState, ms> }`, or `{ "type": "heimweg", "end": true }`; `priority: "high"`. The `expo-notifications` background task (`heimweg-push`) updates the notification in foreground, background and after the app was killed. Limits: FCM may delay or drop data messages in Doze or for apps the user force-stopped (force-stop blocks all delivery until the next launch), and OEM battery savers can kill headless JS; a notification the user dismissed is never re-posted; without the exact-alarm permission the `leaveAt` swap can come a few minutes late.

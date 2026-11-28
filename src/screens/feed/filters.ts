@@ -22,27 +22,33 @@ const dayOf = (range: Range, now: number) => {
   const n = nightOffset(range);
   return n === null ? null : nightDay(n, now, TZ);
 };
-/** day2 … day6 have no name of their own: they are called by their weekday. */
-const weekdayOf = (range: Range, now: number) => (range.startsWith('day') ? dayOf(range, now) : null);
+/** Before 06:00 "tonight" is the rest of last night, so the names shift by one: Heute Nacht · Heute · Morgen (= day2). */
+const lateNight = (now: number) => wallClock(now, TZ).h < 6;
+type Name = 'lateNight' | 'tonight' | 'tomorrow' | 'weekend';
+const LATE_NAMES: Partial<Record<Range, Name>> = { tonight: 'lateNight', tomorrow: 'tonight', day2: 'tomorrow', weekend: 'weekend' };
+/** The range's own name, or null when it is called by its weekday. */
+const nameOf = (range: Range, now: number): Name | null =>
+  lateNight(now) ? (LATE_NAMES[range] ?? null) : range.startsWith('day') ? null : (range as Name);
 
 /** The strip's entries: Heute · Morgen · Wochenende · Mi · Do … */
 export const dayOptions = (now: number) =>
   RANGES.map((range) => {
-    const day = weekdayOf(range, now);
-    return day === null
-      ? { value: range, label: t(`feed.range.${range}`) }
-      : { value: range, label: shortDay.format(day), accessibilityLabel: longDay.format(day) };
+    const name = nameOf(range, now);
+    if (name) return { value: range, label: t(`feed.range.${name}`) };
+    const day = dayOf(range, now)!;
+    return { value: range, label: shortDay.format(day), accessibilityLabel: longDay.format(day) };
   });
 
 /** "Heute Abend, Felix." / "Samstag." */
 export function heroTitle(range: Range, now: number, name: string | undefined) {
-  const day = weekdayOf(range, now);
-  return t(`feed.${name ? 'heroNamed' : 'hero'}.${day === null ? range : 'day'}`, { name, day: day === null ? undefined : longDay.format(day) });
+  const own = nameOf(range, now);
+  return t(`feed.${name ? 'heroNamed' : 'hero'}.${own ?? 'day'}`, { name, day: own ? undefined : longDay.format(dayOf(range, now)!) });
 }
 
 /** "Do., 26. Nov." for a single night, "Fr. – So., 29. Nov." for the weekend (from today on once it has begun). */
 export function dateLabel(range: Range, now: number) {
-  const day = dayOf(range, now);
+  // The rest of last night is all on today's date.
+  const day = range === 'tonight' && lateNight(now) ? now : dayOf(range, now);
   if (day !== null) return dateLine.format(day);
   const [from, to] = feedWindow('weekend', now, TZ);
   // A night belongs to the day it starts on; the window ends Monday 06:00.
@@ -83,9 +89,9 @@ export function pickRange(range: Range) {
 export const useWhen = () => useSyncExternalStore(subscribe, getWhen, getWhen);
 
 export type KindFilter = 'all' | 'events' | 'places';
-export type Flag = 'free' | 'deals' | 'indoor' | 'alcoholFree' | 'solo' | 'following';
+export type Flag = 'free' | 'deals' | 'indoor' | 'alcoholFree' | 'awareness' | 'openNow' | 'solo' | 'following';
 // Extras has two groups: facts about the place, and "Für dich" (docs/tech/SOCIAL.md).
-export const FACT_FLAGS: Flag[] = ['free', 'deals', 'indoor', 'alcoholFree'];
+export const FACT_FLAGS: Flag[] = ['openNow', 'free', 'deals', 'indoor', 'alcoholFree', 'awareness'];
 export const SOCIAL_FLAGS: Flag[] = ['solo', 'following'];
 export const FLAGS: Flag[] = [...FACT_FLAGS, ...SOCIAL_FLAGS];
 export const KINDS: KindFilter[] = ['all', 'events', 'places'];

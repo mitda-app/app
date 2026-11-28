@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["TipAnchorModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.tipanchor.TipAnchorModule"]
+  }
+}

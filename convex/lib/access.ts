@@ -58,10 +58,17 @@ export async function ensureHouse(ctx: MutationCtx, cityId: Id<'cities'>) {
   );
 }
 
+/** The signed-in user's id, or null when signed out or banned: a banned account is treated as a guest. */
+export async function authUserId(ctx: QueryCtx) {
+  const userId = await getAuthUserId(ctx);
+  return userId && !(await ctx.db.get(userId))?.bannedAt ? userId : null;
+}
+
 export async function requireUser(ctx: QueryCtx) {
   const userId = await getAuthUserId(ctx);
   const user = userId ? await ctx.db.get(userId) : null;
   if (!user) throw new ConvexError('not signed in');
+  if (user.bannedAt) throw new ConvexError('banned');
   return user;
 }
 

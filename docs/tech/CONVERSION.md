@@ -1,0 +1,113 @@
+# Conversion: from the vote link to the app
+
+Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-whatsapp-native-as-fallback). The vote page (`/v/<token>`, [SHARING.md](SHARING.md)) is where friends meet mitda for the first time, mostly on mobile web, without an account or the app. This page says what it offers them after the vote and how we count it.
+
+## The bridge is the account
+
+A link cannot carry "this plan" through the App Store into a fresh install (Apple strips it; the paid services that fake it fingerprint the device). So the account carries it. Play can: see "Android: the plan rides through Play" below. Whoever signs in on the vote page has their votes and the plan attached to the account ([AUTH.md](AUTH.md) "Guest votes → account"), and the same sign-in in the app shows that plan in the Pläne tab. Order of the offer: vote → account → app.
+
+With the app already installed, universal links / App Links open `/v/<token>` in it directly ([SHARING.md](SHARING.md) "Deep links"), and Safari's smart banner (below) offers the same.
+
+## Store links: two env vars
+
+| Var | Value |
+|---|---|
+| `EXPO_PUBLIC_IOS_STORE_URL` | App Store link, e.g. `https://apps.apple.com/de/app/mitda/id1234567890` |
+| `EXPO_PUBLIC_ANDROID_STORE_URL` | Play link, e.g. `https://play.google.com/store/apps/details?id=de.mitda.app` |
+
+Both are empty until the app is listed. `src/utils/app-links.ts` is the only reader; setting them (and rebuilding the web app) switches everything below, with no code change.
+
+## `/get`: the smart link
+
+One URL for flyers, bios and buttons (`src/app/get.tsx`).
+
+- iPhone with the iOS URL set → App Store. Android with the Play URL set → Play. Counted as `store`.
+- Desktop, or the visitor's store not set: a small page with the stores that are set, or "Bald im App Store und bei Google Play" and the way to the web app (`/`). A desktop with a listing gets a QR code of this same link first (`QrCode`, `src/components/qr-code.tsx`): the phone's camera does the rest.
+- `/get?t=<share token>` is the link the vote page uses: the plan the visitor came from rides along (below).
+- The redirect runs in the browser (user agent). A server redirect on the same path is not possible with a page there: expo-server matches pages before API routes.
+
+## Android: the plan rides through Play
+
+`storeUrlFor('android', token)` (`src/utils/app-links.ts`) appends `referrer=v%3D<token>` to the Play link. Play hands that string to the app after the install (Play Install Referrer, read with `expo-application`). `InstallReferrer` (`src/components/install-referrer.tsx`, root layout) reads it once on the first launch, remembers the plan on the device and opens `/v/<token>`: the plan is there without an account. Only a string that looks like a share token is ever put in or opened (`planToken`). It needs nothing but `EXPO_PUBLIC_ANDROID_STORE_URL`, and a build that contains `expo-application`. iOS has no counterpart; there the account and Safari's banner do it.
+
+## After the answer: the offer
+
+`src/screens/vote/next-step.tsx`, web only (the app has the nudge sheet, [AUTH.md](AUTH.md) "Nudge"). One step per state:
+
+| State | Shown |
+|---|---|
+| Not answered, plan open | nothing |
+| Answered on this visit, signed out | `NextStepBar`: the offer pinned to the bottom, where the name bar just was. Closing it (x) leaves the card |
+| Answered (any visit), signed out | the offer as a card under the plan |
+| Signed in | "Hol dir mitda aufs Handy. Dein Plan wartet dort schon." A phone: button → `/get?t=<token>`. A desktop: the QR code of that link. No store for this phone yet: "Bald im App Store und bei Google Play", no button |
+| Plan fixed | the same, plus "In den Kalender" for the winner (an .ics file on the web). Without an answer and an account: only that button |
+
+The offer (`Offer`), in the order of what it says:
+
+- **What you get.** A deal on something you picked (fixed: on the winner): "Euer Deal: Runde aufs Haus" / "Einlösen geht nur mit Account." That is the one thing a friend can't get from the WhatsApp group (`redemptions` need a user). Else the result: "Wir sagen dir, wenn’s feststeht." "Ich kann diesmal nicht": "Schade. Sollen wir dir sagen, was es wird?" Fixed: "Nimm den Plan mit."
+- **Where it stands, live.** "Gerade vorn: Kneipenquiz, 3 dabei." from the same query as the options, so it moves while the offer is open. Only with votes.
+- **Email first.** One field and "Schick’s mir", in place: no redirect, no other page. Email is the channel the web can keep its promise on (no push there; `plans.lock` mails the result to voters with an address, via `pushTo(…, mail)`). Then the page says "Check dein Postfach." Apple / Google sit under it (in the bar behind "Lieber mit Google oder Apple", so the bar stays small).
+- **Trust.** "Kostenlos, kein Abo. Account jederzeit löschbar." and the sign-in legal note.
+
+**No setup on the way.** On the web, `SetupGate` does not open `/setup` on `/v/…`, `/auth/link` or `/get`: who signed in for a result is not asked for interests and a push permission the web can't give. Setup comes with the feed or the app's first sign-in.
+
+Known limits: the emailed link only works in the browser that asked (the library keeps a secret there), so a mail app's own browser fails; `linkfail` counts how often. The email's code is the way around it ([AUTH.md](AUTH.md) "Email code"). On a phone the bar relies on the browser bringing the focused field above the keyboard, as the name bar does.
+
+`AboutMitda` (`src/screens/vote/about.tsx`) sits below: what mitda is in three lines and a link to the feed. Web only.
+
+## App banner: the rest of the web app
+
+`AppBanner` (`src/components/app-banner.tsx`) offers the app everywhere else on the web: feed, map, event and place pages, lists. A card floating above the tab bar or action bar (it sits in the toast's container and shares its clearance), rising on `spring.default` 4 s after the visitor arrives, so the page is seen first.
+
+- **Phone:** app icon, "mitda als App", the two things only the app does ("Push, sobald euer Plan steht. Deals direkt einlösen."), "Kostenlos im App Store" / "bei Google Play", a filled "Laden". The whole card is the link, to `/get` (which counts `store` and redirects).
+- **Desktop:** the same centred card, one row: the QR code of `/get`, "Hol dir mitda aufs Handy", close.
+- **Before the listing:** while this visitor's store link is not set (`hasStore`), the same card says "Bald kostenlos im App Store" (desktop: "mitda kommt aufs Handy"), with no button, no QR code and no count. Setting the env vars swaps in the real card; the placeholder rests under its own key (`mitda.appBanner.soon`), so closing it doesn't hide the real one.
+- **Never shown** on pages with their own offer or no room for one: `/v`, `/get`, sign-in, setup, the site, the dashboard, redeeming, legal (`QUIET`).
+- **Rest:** closing it, or tapping it, keeps it away for 14 days on this browser (`mitda.appBanner` in localStorage).
+
+## Link preview and smart banner
+
+`generateMetadata` in `src/app/v/[token].tsx` runs on the server. It asks Convex for the planner's first name (1.5 s at most) for the title "Lena fragt: Wer ist mitda?", and falls back to "Wer ist mitda? Stimm ab". With `EXPO_PUBLIC_IOS_STORE_URL` set it also emits `<meta name="apple-itunes-app" content="app-id=…, app-argument=<page url>">`: Safari's banner, which installs the app or opens this plan in it.
+
+## Funnel
+
+`track(step)` (`src/utils/funnel.ts`) posts one anonymous count to `POST <convex-site>/funnel` (`convex/funnel.ts`): per day and step, no token, no user, rate-limited per salted IP hash. Fire and forget. The steps are `FUNNEL_STEPS` in `convex/lib/plan.ts`; the voting flow counts its own (`src/screens/vote/index.tsx`, `options.tsx`), the rest are counted here.
+
+| Step | Counted when |
+|---|---|
+| `open` | the vote page shows a plan to somebody who is not its planner |
+| `tap` | first tap on an option |
+| `name` | a name is entered |
+| `voted` | a vote is saved |
+| `out` | "Ich kann diesmal nicht" |
+| `details` | an option's details are opened |
+| `share` | the link is shared on from the page |
+| `offer` | the sign-in offer shows (once per browser and plan) |
+| `signin` | a sign-in is started from the offer: the email is sent, or Apple / Google is tapped |
+| `linkfail` | an emailed link is opened in another browser than the one that asked |
+| `account` | someone who was offered the sign-in on the vote page comes back signed in |
+| `store` | `/get` sends someone to a store, or a store button there is tapped |
+| `start` | the start page (`/hallo`) is shown ([SITE.md](SITE.md)) |
+| `startGo` | its button "Was geht heute?" is tapped (hero or closing) |
+| `venueJoin` | "Laden eintragen" is tapped on `/fuer-laeden` |
+| `appBanner` | the web app's app card shows ("App banner" above) |
+| `appBannerTap` | it is tapped, on to `/get` |
+
+Read it with `npx convex run funnel:report` (last 30 days, one row per day and step). Read down the list: `open → voted` is the page doing its job; `voted → offer` should be near 1 (lower: the offer is not seen); `offer → signin` is the promise, `signin → account` the sign-in itself (email: the link has to be opened; `linkfail` is one reason it isn't); `account → store` the bridge.
+
+The emailed sign-in link finishes on `/auth/link`, which goes back to the vote page that asked (`ASKED` in `next-step.tsx`), so it counts as `account` too. Known limits: Counts are taps, not people.
+
+## Pick counts
+
+The same counter (same table, same route) also counts the "Für dich" picks of the feed, so the ranking weights can be tuned on what gets opened. A pick has a reason kind (`Reason` in `convex/lib/rank.ts`): `follow`, `interest`, `hype`, `tier`, `explore`, or `none` for a pick without a reason. Per kind there are two steps (`PICK_STEPS` in `convex/lib/picks.ts`, part of `FUNNEL_STEPS`):
+
+| Step | Counted when |
+|---|---|
+| `pick_shown_<kind>` | the rail shows at least one pick of this kind: once per kind and app session (a page load on web), however many picks of the kind there are and however often the rail shows (`trackPicksShown`) |
+| `pick_open_<kind>` | a pick of this kind is opened: every open, 12 per session at most (`trackPickOpen`) |
+
+Anonymous like the rest: a row is day, step and count. No user, no event or venue id, and the IP only as the salted hash of the rate limit. A kind the server does not know is not counted.
+
+Read it with `npx convex run funnel:picks`: one row per kind for the last 30 days, `{ kind, shown, opened, rate }`. `shown` is sessions that saw the kind, `opened` is opens, so `rate` (opened / shown, two decimals) is opens per session that saw the kind; it can be above 1, and it is `null` when the kind was never shown. Compare kinds with each other, not against a fixed target: a kind that fills more of the rail gets more opens per session for that alone. `funnel:report` lists the same steps per day.
+
+Limits: pick counts have their own rate-limit window (60 per 10 minutes and IP hash), apart from the vote page's, so neither takes counts from the other. Many phones behind one IP share that window, and counts over it are dropped.

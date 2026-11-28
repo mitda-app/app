@@ -2,6 +2,7 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -9,12 +10,13 @@ import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { DateTimeField, Field, Section, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { Appear } from '@/components/motion';
+import { Appear, slide } from '@/components/motion';
 import { EventPreview, PlacePreview } from '@/components/preview';
 import { Message } from '@/components/screen-state';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -71,8 +73,8 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const [publishAt, setPublishAt] = useState(drop?.publishAt ?? slot);
   const [picks, setPicks] = useState<DropPick[]>(drop?.items ?? []);
   const [search, setSearch] = useState('');
-  // Events of the week the drop is for, and every published place.
-  const candidates = useQuery(api.drop.candidates, { citySlug: drop?.citySlug ?? CITY, from: publishAt, to: publishAt + WEEK, search });
+  // Events of the week the drop is for, and every published place. Another search or week keeps the rows until the new ones are in.
+  const candidates = useKept(useQuery(api.drop.candidates, { citySlug: drop?.citySlug ?? CITY, from: publishAt, to: publishAt + WEEK, search }));
   const status: Status = drop?.status ?? 'draft';
   const published = status === 'published';
   const full = picks.length >= MAX_PICKS;
@@ -168,61 +170,64 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
 
       <Submit label={t(published ? 'manage.shell.save' : 'manage.admin.saveDraft')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
       {published ? null : (
-        <Actions>
-          {status === 'scheduled' ? (
+        // Glides down when the save's error line appears above it.
+        <Animated.View layout={slide}>
+          <Actions>
+            {status === 'scheduled' ? (
+              <Button
+                variant="tonal"
+                label={t('manage.admin.unschedule')}
+                disabled={busy}
+                style={{ flexGrow: 1 }}
+                onPress={() => act((dropId) => setStatus({ dropId, status: 'draft' }), () => t('manage.admin.unscheduled'))}
+              />
+            ) : (
+              <Button
+                variant="tonal"
+                icon="time"
+                label={t('manage.admin.schedule')}
+                disabled={busy}
+                style={{ flexGrow: 1 }}
+                onPress={() => act((dropId) => setStatus({ dropId, status: 'scheduled' }), () => t('manage.admin.scheduled', { date: formatLong(publishAt) }))}
+              />
+            )}
             <Button
               variant="tonal"
-              label={t('manage.admin.unschedule')}
-              disabled={busy}
-              style={{ flexGrow: 1 }}
-              onPress={() => act((dropId) => setStatus({ dropId, status: 'draft' }), () => t('manage.admin.unscheduled'))}
-            />
-          ) : (
-            <Button
-              variant="tonal"
-              icon="time"
-              label={t('manage.admin.schedule')}
-              disabled={busy}
-              style={{ flexGrow: 1 }}
-              onPress={() => act((dropId) => setStatus({ dropId, status: 'scheduled' }), () => t('manage.admin.scheduled', { date: formatLong(publishAt) }))}
-            />
-          )}
-          <Button
-            variant="tonal"
-            icon="bell"
-            label={t('manage.admin.publishNow')}
-            disabled={busy}
-            style={{ flexGrow: 1 }}
-            onPress={() =>
-              confirm({
-                title: t('manage.admin.publishNowConfirm'),
-                body: t('manage.admin.publishNowBody'),
-                action: t('manage.admin.publishNow'),
-                destructive: false,
-                onConfirm: () => act((dropId) => publishNow({ dropId }), (result) => t('manage.admin.publishedTo', { count: (result as { sentTo: number }).sentTo })),
-              })
-            }
-          />
-          {drop ? (
-            <Button
-              variant="plain"
-              tone="destructive"
-              icon="trash"
-              label={t('manage.admin.deleteDrop')}
+              icon="bell"
+              label={t('manage.admin.publishNow')}
               disabled={busy}
               style={{ flexGrow: 1 }}
               onPress={() =>
                 confirm({
-                  title: t('manage.admin.deleteDropConfirm', { name: drop.title }),
-                  action: t('manage.admin.deleteDrop'),
-                  onConfirm: async () => {
-                    if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) done(true);
-                  },
+                  title: t('manage.admin.publishNowConfirm'),
+                  body: t('manage.admin.publishNowBody'),
+                  action: t('manage.admin.publishNow'),
+                  destructive: false,
+                  onConfirm: () => act((dropId) => publishNow({ dropId }), (result) => t('manage.admin.publishedTo', { count: (result as { sentTo: number }).sentTo })),
                 })
               }
             />
-          ) : null}
-        </Actions>
+            {drop ? (
+              <Button
+                variant="plain"
+                tone="destructive"
+                icon="trash"
+                label={t('manage.admin.deleteDrop')}
+                disabled={busy}
+                style={{ flexGrow: 1 }}
+                onPress={() =>
+                  confirm({
+                    title: t('manage.admin.deleteDropConfirm', { name: drop.title }),
+                    action: t('manage.admin.deleteDrop'),
+                    onConfirm: async () => {
+                      if (await run(() => remove({ dropId: drop._id }), t('manage.admin.dropDeleted'))) done(true);
+                    },
+                  })
+                }
+              />
+            ) : null}
+          </Actions>
+        </Animated.View>
       )}
     </>
   );

@@ -4,10 +4,12 @@
  */
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
+import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space, touchTarget, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -59,41 +61,57 @@ export function EventPreview({
   const when = [formatDay(startsAt), placeName].filter(Boolean).join(' · ');
   return (
     <Picture label={[t('kind.event'), title, formatTime(startsAt), when, price].filter(Boolean).join(', ')}>
-      <View style={cardSurface}>
-        <CardFrame
-          kind="event"
-          id={SEED}
-          title={title}
-          image={image}
-          noImage={noImage}
-          categories={categories}
-          deal={deal ? { firstTier: deal } : null}
-          meta={
-            <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm }}>
-              <ThemedText variant="displayStub" maxFontSizeMultiplier={1.4} style={{ fontVariant: ['tabular-nums'] }}>
-                {formatTime(startsAt)}
-              </ThemedText>
-              <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1 }}>
-                {when}
-              </ThemedText>
-            </View>
-          }
-          facts={
-            price != null || ageMin != null || ageMax != null ? (
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xxs }}>
-                {price != null ? <Badge label={price} /> : null}
-                {ageMin != null ? <Badge label={t('feed.age', { age: ageMin })} /> : null}
-                {ageMax != null ? <Badge label={t('feed.ageMax', { age: ageMax })} /> : null}
+      {/* What the form loaded with is just there; only later edits fade. */}
+      <LayoutAnimationConfig skipEntering>
+        <View style={cardSurface}>
+          <CardFrame
+            kind="event"
+            id={SEED}
+            title={title}
+            image={image}
+            noImage={noImage}
+            categories={categories}
+            deal={deal ? { firstTier: deal } : null}
+            meta={
+              <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm }}>
+                <ThemedText variant="displayStub" maxFontSizeMultiplier={1.4} style={{ fontVariant: ['tabular-nums'] }}>
+                  {formatTime(startsAt)}
+                </ThemedText>
+                <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1 }}>
+                  {when}
+                </ThemedText>
               </View>
-            ) : null
-          }
-          trailing={
-            <View style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
-              <Icon name="addToPlan" size="hero" color={colors.secondaryLabel} />
-            </View>
-          }
-        />
-      </View>
+            }
+            facts={
+              price != null || ageMin != null || ageMax != null ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xxs }}>
+                  {/* Set in the form beside it: a fact fades in or out, the others slide over. */}
+                  {price != null ? (
+                    <Appear>
+                      <Badge label={price} />
+                    </Appear>
+                  ) : null}
+                  {ageMin != null ? (
+                    <Appear>
+                      <Badge label={t('feed.age', { age: ageMin })} />
+                    </Appear>
+                  ) : null}
+                  {ageMax != null ? (
+                    <Appear>
+                      <Badge label={t('feed.ageMax', { age: ageMax })} />
+                    </Appear>
+                  ) : null}
+                </View>
+              ) : null
+            }
+            trailing={
+              <View style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
+                <Icon name="addToPlan" size="hero" color={colors.secondaryLabel} />
+              </View>
+            }
+          />
+        </View>
+      </LayoutAnimationConfig>
     </Picture>
   );
 }
@@ -131,8 +149,9 @@ export function PlacePreview({
             </ThemedText>
           }
           trailing={
-            <View style={{ width: touchTarget, alignItems: 'center' }}>
-              <Icon name="chevron" size="inline" color={colors.tertiaryLabel} />
+            // The + of the real card: a place goes into a plan like an event.
+            <View style={{ width: touchTarget, height: touchTarget, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="addToPlan" size="hero" color={colors.secondaryLabel} />
             </View>
           }
         />
@@ -156,54 +175,60 @@ export function DealPreview({
   return (
     <Picture
       label={[t('deal.heading'), title, ...tiers.map((tier) => `${t('deal.tierShort', { count: tier.minGroupSize })}: ${tier.perk}`)].filter(Boolean).join(', ')}>
-      <View style={{ backgroundColor: brand.accentContainer, borderRadius: radius.xl, borderCurve: 'continuous', padding: space.lg, gap: space.md }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-          <Icon name="deal" size="inline" color={brand.onAccentContainer} />
-          <ThemedText variant="label" tone="onAccentContainer">
-            {t('deal.heading')}
+      <LayoutAnimationConfig skipEntering>
+        <View style={{ backgroundColor: brand.accentContainer, borderRadius: radius.xl, borderCurve: 'continuous', padding: space.lg, gap: space.md }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+            <Icon name="deal" size="inline" color={brand.onAccentContainer} />
+            <ThemedText variant="label" tone="onAccentContainer">
+              {t('deal.heading')}
+            </ThemedText>
+          </View>
+          <ThemedText variant="displaySmall" tone="onAccentContainer">
+            {title}
           </ThemedText>
-        </View>
-        <ThemedText variant="displaySmall" tone="onAccentContainer">
-          {title}
-        </ThemedText>
-        {description ? <ThemedText tone="onAccentContainer">{description}</ThemedText> : null}
-        <View style={{ gap: space.sm }}>
-          {tiers.map((tier, i) => (
-            <View
-              key={i}
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                gap: space.md,
-                paddingTop: space.sm,
-                borderTopWidth: 1,
-                borderTopColor: brand.onAccentContainer + '33', // 20 % hairline, as in deal-box.tsx
-              }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, minWidth: 64 }}>
-                <Icon name="group" size="inline" color={brand.onAccentContainer} />
-                <ThemedText variant="headline" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'] }}>
-                  {t('deal.tierShort', { count: tier.minGroupSize })}
-                </ThemedText>
-              </View>
-              <ThemedText tone="onAccentContainer" style={{ flex: 1 }}>
-                {tier.perk}
-              </ThemedText>
-              {tier.price == null ? null : (
-                <View style={{ alignItems: 'flex-end' }}>
+          {description ? (
+            <Appear>
+              <ThemedText tone="onAccentContainer">{description}</ThemedText>
+            </Appear>
+          ) : null}
+          <View style={{ gap: space.sm }}>
+            {tiers.map((tier, i) => (
+              <Appear
+                key={i}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.md,
+                  paddingTop: space.sm,
+                  borderTopWidth: 1,
+                  borderTopColor: brand.onAccentContainer + '33', // 20 % hairline, as in deal-box.tsx
+                }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, minWidth: 64 }}>
+                  <Icon name="group" size="inline" color={brand.onAccentContainer} />
                   <ThemedText variant="headline" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'] }}>
-                    {euro(tier.price)}
+                    {t('deal.tierShort', { count: tier.minGroupSize })}
                   </ThemedText>
-                  {tier.regularPrice == null ? null : (
-                    <ThemedText variant="caption" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'], textDecorationLine: 'line-through' }}>
-                      {euro(tier.regularPrice)}
-                    </ThemedText>
-                  )}
                 </View>
-              )}
-            </View>
-          ))}
+                <ThemedText tone="onAccentContainer" style={{ flex: 1 }}>
+                  {tier.perk}
+                </ThemedText>
+                {tier.price == null ? null : (
+                  <View style={{ alignItems: 'flex-end' }}>
+                    <ThemedText variant="headline" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'] }}>
+                      {euro(tier.price)}
+                    </ThemedText>
+                    {tier.regularPrice == null ? null : (
+                      <ThemedText variant="caption" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'], textDecorationLine: 'line-through' }}>
+                        {euro(tier.regularPrice)}
+                      </ThemedText>
+                    )}
+                  </View>
+                )}
+              </Appear>
+            ))}
+          </View>
         </View>
-      </View>
+      </LayoutAnimationConfig>
     </Picture>
   );
 }

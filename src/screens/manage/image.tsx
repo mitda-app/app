@@ -2,11 +2,13 @@
 import { useMutation } from 'convex/react';
 import { Image } from 'expo-image';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { Field, Section, SwitchRow } from '@/components/form';
+import { slide } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space } from '@/constants/theme';
@@ -76,10 +78,13 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
       ) : null}
       <View style={{ padding: space.lg, gap: space.xs }}>
         <StatusLine text={error} error />
-        <Button variant="tonal" icon="image" label={t(image.uploading ? 'manage.shell.image.uploading' : 'manage.shell.image.upload')} onPress={upload} busy={image.uploading} />
-        <ThemedText variant="caption" tone="secondaryLabel">
-          {t('manage.shell.image.uploadHint')}
-        </ThemedText>
+        {/* An error line makes room above: the button and its hint glide down instead of jumping. */}
+        <Animated.View layout={slide} style={{ gap: space.xs }}>
+          <Button variant="tonal" icon="image" label={t(image.uploading ? 'manage.shell.image.uploading' : 'manage.shell.image.upload')} onPress={upload} busy={image.uploading} />
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {t('manage.shell.image.uploadHint')}
+          </ThemedText>
+        </Animated.View>
       </View>
       <Field
         label={t('manage.shell.image.link')}

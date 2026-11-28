@@ -29,7 +29,7 @@ export function useRoundAction() {
     } catch (e) {
       const code = e instanceof ConvexError && typeof e.data === 'string' ? e.data : '';
       if (code === 'no name') router.push('/profile-name' as Href);
-      else if (code === 'no age') router.push('/age' as Href);
+      else if (code === 'no age') router.push('/age?from=round' as Href);
       else {
         haptic.error();
         setError(t(`social.rounds.error.${key(code) || 'generic'}`, { defaultValue: t('social.rounds.error.generic') }));

@@ -9,6 +9,7 @@ import { Button } from '@/components/button';
 import { ChoiceChips, DateTimeField, Field, FormScreen, ListRow, MoneyField, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { DealPreview } from '@/components/preview';
+import { Stepper } from '@/components/stepper';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
@@ -25,7 +26,8 @@ import { Danger, Done, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, 
 
 type DealData = NonNullable<FunctionReturnType<typeof api.manage.deal>>;
 type Alcohol = 0 | 16 | 18;
-type Tier = { key: number; size: number; perk: string; perkFree: string; price: number | undefined; regularPrice: number | undefined };
+type Tier = { key: number; size: number; perk: string; perkFree: string; condition: string; price: number | undefined; regularPrice: number | undefined };
+type Rule = DealData['rules'][number];
 
 const MAX_TIERS = 6; // convex/lib/manage.ts checkDeal
 const SIZES = [2, 3, 4, 5, 6, 8, 10, 12];
@@ -43,6 +45,10 @@ const PRESETS: readonly { key: string; sizes: number[]; alcohol?: Alcohol; weekd
 ];
 const PRESET_CHIPS = PRESETS.map((p) => ({ value: p.key, label: t(`manage.content.preset.${p.key}.label`) }));
 const bySize = (a: Tier, b: Tier) => a.size - b.size;
+const RULES: Rule[] = ['perTable', 'notCombinable', 'reservation', 'dineIn'];
+const GUEST_PERIODS = (['day', 'week', 'month', 'ever'] as const).map((value) => ({ value, label: t(`manage.content.guestPeriod.${value}`) }));
+const CAP_PERIODS = (['day', 'week', 'month'] as const).map((value) => ({ value, label: t(`manage.content.capPeriod.${value}`) }));
+const MAX_PER_GUEST = 50; // convex/lib/manage.ts checkDeal
 
 /** Create (`id` unset; `from` = the deal to copy, `tonight` = the "Dienstags-Retter" preset) and edit (`id`) in one form. */
 export function ManageDeal({ org, id, from, tonight }: { org: string; id?: string; from?: string; tonight?: boolean }) {
@@ -101,20 +107,26 @@ function DealForm({
   const [toDate, setToDate] = useState(source?.validToDate ?? (tonight ? endOfDay(now) : undefined));
   const [tiers, setTiers] = useState<Tier[]>(() =>
     source
-      ? source.tiers.map((x, key) => ({ key, size: x.minGroupSize, perk: x.perk, perkFree: x.perkAlcoholFree ?? '', price: x.price ?? undefined, regularPrice: x.regularPrice ?? undefined }))
-      : [{ key: 0, size: 4, perk: '', perkFree: '', price: undefined, regularPrice: undefined }],
+      ? source.tiers.map((x, key) => ({ key, size: x.minGroupSize, perk: x.perk, perkFree: x.perkAlcoholFree ?? '', condition: x.condition ?? '', price: x.price ?? undefined, regularPrice: x.regularPrice ?? undefined }))
+      : [{ key: 0, size: 4, perk: '', perkFree: '', condition: '', price: undefined, regularPrice: undefined }],
   );
   // undefined = not chosen by hand: the keyword guess shows until the venue taps an option.
   const [picked, setPicked] = useState<Alcohol | undefined>(source ? (source.ageMin === 16 || source.ageMin === 18 ? source.ageMin : 0) : undefined);
   const [titleFree, setTitleFree] = useState(source?.titleAlcoholFree ?? '');
-  const [maxPerDay, setMaxPerDay] = useState(source?.maxRedemptionsPerDay == null ? '' : String(source.maxRedemptionsPerDay));
+  const [rules, setRules] = useState<Rule[]>(source?.rules ?? []);
+  const [finePrint, setFinePrint] = useState(source?.finePrint ?? '');
+  // Unset on the server = once a night, the same as the default here.
+  const [perGuest, setPerGuest] = useState(source?.perGuest ?? { count: 1, period: 'day' as const });
+  const [cap, setCap] = useState(source?.cap == null ? '' : String(source.cap.count));
+  // The shared limit type allows 'ever'; a cap never has it (convex/manage.ts dealFields).
+  const [capPeriod, setCapPeriod] = useState<'day' | 'week' | 'month'>(source?.cap?.period === 'ever' ? 'day' : (source?.cap?.period ?? 'day'));
   const [active, setActive] = useState(existing?.status === 'active');
   const [more, setMore] = useState(!!source);
   const [preset, setPreset] = useState<string>();
   // Empty perks only turn red after the first try to save; a group size used twice shows at once.
   const [tried, setTried] = useState(false);
   const [done, setDone] = useState<Outcome>();
-  const dirty = useDirty(JSON.stringify([placeId, title, description, weekdays, fromTime, toTime, fromDate, toDate, tiers, picked, titleFree, maxPerDay]));
+  const dirty = useDirty(JSON.stringify([placeId, title, description, weekdays, fromTime, toTime, fromDate, toDate, tiers, picked, titleFree, rules, finePrint, perGuest, cap, capPeriod]));
   const allowLeave = useLeaveGuard(dirty && !done);
   const back = () => {
     allowLeave();
@@ -140,7 +152,7 @@ function DealForm({
     setPicked(p.alcohol);
     setTitleFree(p.free ? text('titleFree') : '');
     // New keys: the rows (and their MoneyFields) mount fresh.
-    setTiers(p.sizes.map((size, i) => ({ key: nextKey + i, size, perk: text(`perk${i + 1}`), perkFree: p.free ? text('perkFree') : '', price: undefined, regularPrice: undefined })));
+    setTiers(p.sizes.map((size, i) => ({ key: nextKey + i, size, perk: text(`perk${i + 1}`), perkFree: p.free ? text('perkFree') : '', condition: '', price: undefined, regularPrice: undefined })));
   };
   // A private draft stays private with "Als Entwurf speichern"; everything else is saved as what it is.
   const canDraft = !existing || (existing.status === 'draft' && !existing.review);
@@ -166,14 +178,18 @@ function DealForm({
       validFromDate: fromDate,
       // The last day counts in full.
       validToDate: toDate === undefined ? undefined : endOfDay(toDate),
+      perGuest,
       // Not a number → NaN → the server answers "bad limit", so the limit lives in one place.
-      maxRedemptionsPerDay: maxPerDay.trim() ? Number(maxPerDay) : undefined,
+      cap: cap.trim() ? { count: Number(cap), period: capPeriod } : undefined,
+      rules,
+      finePrint: finePrint.trim() || undefined,
       ageMin: alcohol || undefined,
       titleAlcoholFree: variant || undefined,
       tiers: sorted.map((x) => ({
         minGroupSize: x.size,
         perk: x.perk,
         ...(variant && x.perkFree.trim() && { perkAlcoholFree: x.perkFree }),
+        ...(x.condition.trim() && { condition: x.condition }),
         ...(x.price !== undefined && { price: x.price }),
         ...(x.regularPrice !== undefined && { regularPrice: x.regularPrice }),
       })),
@@ -230,12 +246,12 @@ function DealForm({
         <View style={{ gap: space.md }}>
           <DealPreview title={title.trim() || t('manage.content.previewTitle')} description={description.trim()} tiers={shown} />
           {alcohol && titleFree.trim() ? (
-            <>
+            <Appear style={{ gap: space.md }}>
               <ThemedText variant="subhead" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
                 {t('manage.content.previewFree', { age: alcohol })}
               </ThemedText>
               <DealPreview title={titleFree.trim()} tiers={freeTiers} />
-            </>
+            </Appear>
           ) : null}
         </View>
       }>
@@ -279,6 +295,13 @@ function DealForm({
                   maxLength={120}
                   error={tried && problem === 'perk' ? t('manage.content.perkMissing') : undefined}
                 />
+                <Field
+                  label={t('manage.content.condition')}
+                  value={x.condition}
+                  onChangeText={(condition) => setTier(x.key, { condition })}
+                  placeholder={t('manage.content.conditionPlaceholder')}
+                  maxLength={80}
+                />
                 {alcohol ? (
                   <Field
                     label={t('manage.content.perkFree')}
@@ -299,15 +322,22 @@ function DealForm({
             </Appear>
           );
         })}
-        {inOrder ? null : <Button variant="tonal" icon="filter" label={t('manage.content.sortTiers')} onPress={() => setTiers(sorted)} />}
+        {/* Both buttons come and go with the tiers above, and glide when one is added or removed. */}
+        {inOrder ? null : (
+          <Appear>
+            <Button variant="tonal" icon="filter" label={t('manage.content.sortTiers')} onPress={() => setTiers(sorted)} />
+          </Appear>
+        )}
         {tiers.length < MAX_TIERS ? (
-          <Button
-            variant="tonal"
-            icon="add"
-            label={t('manage.content.addTier')}
-            // The next bigger group: two more than the biggest so far.
-            onPress={() => setTiers((list) => [...list, { key: nextKey, size: Math.min(50, Math.max(...list.map((y) => y.size)) + 2), perk: '', perkFree: '', price: undefined, regularPrice: undefined }])}
-          />
+          <Appear>
+            <Button
+              variant="tonal"
+              icon="add"
+              label={t('manage.content.addTier')}
+              // The next bigger group: two more than the biggest so far.
+              onPress={() => setTiers((list) => [...list, { key: nextKey, size: Math.min(50, Math.max(...list.map((y) => y.size)) + 2), perk: '', perkFree: '', condition: '', price: undefined, regularPrice: undefined }])}
+            />
+          </Appear>
         ) : null}
       </View>
 
@@ -315,15 +345,17 @@ function DealForm({
         <ChoiceChips single options={ALCOHOL} value={alcohol === undefined ? [] : [alcohol]} onChange={([next]) => setPicked(next)} />
       </Section>
       {alcohol ? (
-        <Section title={t('manage.content.alcoholFree')} footer={t('manage.content.alcoholFreeHint')}>
-          <Field
-            label={t('manage.content.titleFree')}
-            value={titleFree}
-            onChangeText={setTitleFree}
-            placeholder={t('manage.content.titleFreePlaceholder')}
-            maxLength={80}
-          />
-        </Section>
+        <Appear>
+          <Section title={t('manage.content.alcoholFree')} footer={t('manage.content.alcoholFreeHint')}>
+            <Field
+              label={t('manage.content.titleFree')}
+              value={titleFree}
+              onChangeText={setTitleFree}
+              placeholder={t('manage.content.titleFreePlaceholder')}
+              maxLength={80}
+            />
+          </Section>
+        </Appear>
       ) : null}
 
       <Section title={t('manage.content.weekdays')} footer={t('manage.content.weekdaysHint')}>
@@ -354,9 +386,38 @@ function DealForm({
 
       {more ? (
         <Appear>
-          <Section>
-            <Field label={t('manage.content.maxPerDay')} value={maxPerDay} onChangeText={setMaxPerDay} keyboardType="number-pad" maxLength={4} />
-          </Section>
+          <View style={{ gap: space.md }}>
+            <Section title={t('manage.content.howOften')} footer={t('manage.content.perGuestHint')}>
+              <ListRow
+                title={t('manage.content.perGuest')}
+                trailing={
+                  <Stepper
+                    value={perGuest.count}
+                    max={MAX_PER_GUEST}
+                    onChange={(count) => setPerGuest((g) => ({ ...g, count }))}
+                    text={t('manage.content.times', { count: perGuest.count })}
+                    label={t('manage.content.perGuest')}
+                    fewer={t('manage.content.fewerTimes')}
+                    more={t('manage.content.moreTimes')}
+                  />
+                }
+              />
+              <ChoiceChips single options={GUEST_PERIODS} value={[perGuest.period]} onChange={([period]) => setPerGuest((g) => ({ ...g, period }))} />
+              <Field label={t('manage.content.cap')} value={cap} onChangeText={setCap} keyboardType="number-pad" maxLength={5} />
+              {cap.trim() ? <ChoiceChips single options={CAP_PERIODS} value={[capPeriod]} onChange={([period]) => setCapPeriod(period)} /> : null}
+            </Section>
+            <Section title={t('manage.content.rules')}>
+              {RULES.map((rule) => (
+                <SwitchRow
+                  key={rule}
+                  label={t(`manage.content.dealRule.${rule}`)}
+                  value={rules.includes(rule)}
+                  onValueChange={(on) => setRules((list) => (on ? [...list, rule] : list.filter((x) => x !== rule)))}
+                />
+              ))}
+              <Field label={t('manage.content.finePrint')} value={finePrint} onChangeText={setFinePrint} multiline maxLength={300} />
+            </Section>
+          </View>
         </Appear>
       ) : (
         <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />

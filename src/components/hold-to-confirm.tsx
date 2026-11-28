@@ -57,9 +57,10 @@ export function HoldToConfirm({
   useEffect(() => () => clearTimeout(timer.current), []);
 
   const tone = destructive ? ({ variant: 'tonal', tone: 'destructive' } as const) : {};
-  if (busy) return <Button {...tone} label={label} busy onPress={() => {}} />;
-  if (reduce || screenReader || process.env.EXPO_OS === 'web')
-    return <Button {...tone} label={label} onPress={() => ask(askText, destructive, onConfirm)} />;
+  const plain = reduce || screenReader || process.env.EXPO_OS === 'web';
+  // In place of the bar it is as high as the bar, so nothing under it moves.
+  if (busy) return <Button {...tone} label={label} busy style={plain ? undefined : { minHeight: control.lg }} onPress={() => {}} />;
+  if (plain) return <Button {...tone} label={label} onPress={() => ask(askText, destructive, onConfirm)} />;
 
   return (
     <Pressable

@@ -2,7 +2,8 @@ import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import type { ReactNode } from 'react';
 import { ScrollView, View, type ScrollViewProps, type StyleProp, type TextStyle } from 'react-native';
 
-import { Message } from '@/components/screen-state';
+import { Swap } from '@/components/motion';
+import { ScreenMessage } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { MaxContentWidth, space, tabBarInset } from '@/constants/theme';
@@ -35,10 +36,17 @@ export function PageTitle({
   return (
     <View style={{ gap: space.sm }}>
       {eyebrow}
-      <ThemedText variant="display" accessibilityRole="header" style={titleStyle}>
-        {title}
-      </ThemedText>
-      {subtitle ? <ThemedText tone="secondaryLabel">{subtitle}</ThemedText> : null}
+      {/* Renamed or re-counted while open: the words cross-fade in place. */}
+      <Swap id={title}>
+        <ThemedText variant="display" accessibilityRole="header" style={titleStyle}>
+          {title}
+        </ThemedText>
+      </Swap>
+      {subtitle ? (
+        <Swap id={subtitle}>
+          <ThemedText tone="secondaryLabel">{subtitle}</ThemedText>
+        </Swap>
+      ) : null}
       {children}
     </View>
   );
@@ -70,8 +78,6 @@ export function Page({
 /** What a route's `ErrorBoundary` renders when its query throws (offline, bad id): one message, one retry. */
 export function RouteError({ retry, body }: Pick<ErrorBoundaryProps, 'retry'> & { body: string }) {
   return (
-    <ThemedView style={{ flex: 1, justifyContent: 'center' }}>
-      <Message icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('feed.retry'), onPress: retry }} />
-    </ThemedView>
+    <ScreenMessage icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('feed.retry'), onPress: retry }} />
   );
 }

@@ -19,6 +19,8 @@ export type Candidate = {
   price: number; // 1–3, compared with the budget
   /** A deal for this group is valid at that time. */
   dealAt: (ms: number) => boolean;
+  /** Places with known opening hours: open from … to without a break. Unset = hours unknown. */
+  open?: (from: number, to: number) => boolean;
 };
 
 export type Options = {
@@ -33,7 +35,8 @@ export type Options = {
   weather: (from: number, to: number, setting: Setting) => number;
 };
 
-export type Stop = { id: string; kind: 'event' | 'place'; at: number };
+/** `end`: when the group leaves, cut at the end of the evening (the getting-home check reads it). */
+export type Stop = { id: string; kind: 'event' | 'place'; at: number; end?: number };
 /** `relaxed`: the constraints given up to find it, in that order. `single` = nothing combined, these are just the best single picks. */
 export type Evening = { stops: Stop[]; relaxed: Relax[]; single?: true };
 
@@ -91,7 +94,21 @@ export function walkMinutes(a: Candidate, b: Candidate) {
 
 type Placed = { c: Candidate; at: number; end: number };
 
+/**
+ * Opening hours: a place is only picked when it is open for its whole stop (up to the end of the evening).
+ * Places with unknown hours are left out as long as the ones with known hours are enough for a combined evening;
+ * otherwise they count as open, as before hours existed. The start of a tour is the guest's own pick and always stays.
+ */
 export function buildEvenings(candidates: Candidate[], o: Options): Evening[] {
+  const known = candidates.filter((c) => c.kind === 'event' || c.open || c.id === o.startId);
+  if (known.length < candidates.length) {
+    const strict = build(known, o);
+    if (strict.length > 0 && !strict[0].single) return strict;
+  }
+  return build(candidates, o);
+}
+
+function build(candidates: Candidate[], o: Options): Evening[] {
   const rand = random(o.seed);
   const jitter = new Map(candidates.map((c) => [c.id, rand() * 0.8]));
   const startMin = Math.ceil(o.now / SLOT) * SLOT;
@@ -103,6 +120,7 @@ export function buildEvenings(candidates: Candidate[], o: Options): Evening[] {
     o.weather(at, end, c.setting);
   const placeAt = (c: Candidate, at: number): Placed => ({ c, at, end: at + STAY[c.type as 'bar' | 'club'] });
   const eventAt = (c: Candidate): Placed => ({ c, at: c.start!, end: Math.min(c.end ?? c.start! + 120 * MIN, c.start! + MAX_EVENT_STAY) });
+  const isOpen = (p: Placed) => !p.c.open || p.c.open(p.at, Math.min(p.end, o.windowEnd));
 
   for (const relaxed of stages) {
     const pool = candidates.filter(
@@ -123,7 +141,7 @@ export function buildEvenings(candidates: Candidate[], o: Options): Evening[] {
           .flatMap((c) => {
             const arrival = prev.end + walkMinutes(prev.c, c) * MIN;
             if (c.kind === 'event') return c.start! >= arrival && c.start! - arrival <= MAX_WAIT ? [eventAt(c)] : [];
-            return arrival + 60 * MIN <= o.windowEnd ? [placeAt(c, arrival)] : [];
+            return arrival + 60 * MIN <= o.windowEnd ? [placeAt(c, arrival)].filter(isOpen) : [];
           }),
       );
     const before = (next: Placed, type: StopType, used: Set<string>) =>
@@ -133,7 +151,7 @@ export function buildEvenings(candidates: Candidate[], o: Options): Evening[] {
           .flatMap((c) => {
             const end = next.at - walkMinutes(c, next.c) * MIN;
             const at = Math.max(startMin, end - STAY[c.type as 'bar' | 'club']);
-            return end - at >= 45 * MIN ? [{ c, at, end }] : [];
+            return end - at >= 45 * MIN ? [{ c, at, end }].filter(isOpen) : [];
           }),
       );
 
@@ -143,7 +161,7 @@ export function buildEvenings(candidates: Candidate[], o: Options): Evening[] {
       const forced = o.startId && k === 0 ? candidates.find((c) => c.id === o.startId) : undefined;
       const anchors = (forced ? [forced] : pool.filter((c) => c.type === template[k]))
         .map((c) => (c.kind === 'event' ? eventAt(c) : placeAt(c, startMin)))
-        .filter((p) => p.at + 60 * MIN <= o.windowEnd)
+        .filter((p) => p.at + 60 * MIN <= o.windowEnd && (p.c === forced || isOpen(p)))
         .sort((a, b) => score(b.c, b.at, b.end) - score(a.c, a.at, a.end))
         .slice(0, ANCHORS);
       for (const anchor of anchors) {
@@ -175,16 +193,17 @@ export function buildEvenings(candidates: Candidate[], o: Options): Evening[] {
       picked.push(f.stops);
       if (picked.length === RESULTS) break;
     }
-    if (picked.length > 0) return picked.map((stops) => ({ stops: stops.map((p) => ({ id: p.c.id, kind: p.c.kind, at: p.at })), relaxed }));
+    if (picked.length > 0) return picked.map((stops) => ({ stops: stops.map((p) => ({ id: p.c.id, kind: p.c.kind, at: p.at, end: Math.min(p.end, o.windowEnd) })), relaxed }));
   }
 
   // Nothing combines: the best single picks ("Heute ist wenig los").
   return candidates
     .filter((c) => c.kind === 'place' || (c.start! >= o.now && c.start! < o.windowEnd))
     .map((c) => (c.kind === 'event' ? eventAt(c) : placeAt(c, startMin)))
+    .filter(isOpen)
     .sort((a, b) => score(b.c, b.at, b.end) - score(a.c, a.at, a.end))
     .slice(0, RESULTS)
-    .map((p) => ({ stops: [{ id: p.c.id, kind: p.c.kind, at: p.at }], relaxed: ['distance', 'budget', 'vibe'] as Relax[], single: true as const }));
+    .map((p) => ({ stops: [{ id: p.c.id, kind: p.c.kind, at: p.at, end: Math.min(p.end, o.windowEnd) }], relaxed: ['distance', 'budget', 'vibe'] as Relax[], single: true as const }));
 }
 
 /** Stop type of a place by category; null = not an evening stop. */

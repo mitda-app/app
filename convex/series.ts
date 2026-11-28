@@ -11,6 +11,7 @@ import { addDays, isDate, isTime, localDate, occurrences, startMs } from './lib/
 import schema from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
+import { eventChanged } from './changes';
 
 const HORIZON_DAYS = 56;
 const MAX_FUTURE = 200; // far above 8 weeks of weekly dates plus cancelled leftovers
@@ -201,10 +202,18 @@ async function retire(ctx: MutationCtx, events: Doc<'events'>[]) {
   // Locked plans count too (their page still lists the event). Bound hit = unsure = cancel instead of delete.
   const plans = await ctx.db.query('plans').order('desc').take(PLAN_SCAN);
   const planned = new Set<string>(plans.flatMap((p) => p.eventIds));
+  // Saved to a list or with an Offene Runde: cancelled too, so those people hear about it (convex/changes.ts).
+  const lists = await ctx.db.query('lists').order('desc').take(PLAN_SCAN);
+  for (const l of lists) for (const i of l.items) planned.add(i.id);
+  const sure = plans.length < PLAN_SCAN && lists.length < PLAN_SCAN;
   for (const e of events) {
     if (e.status === 'hidden') continue; // hidden by an admin: the row must stay so the date is never recreated
-    if (plans.length < PLAN_SCAN && !planned.has(e._id)) await ctx.db.delete(e._id);
-    else if (e.status === 'published') await ctx.db.patch(e._id, { status: 'cancelled' }); // hidden stays hidden
+    const round = await ctx.db.query('rounds').withIndex('by_event', (q) => q.eq('eventId', e._id)).first();
+    if (sure && !planned.has(e._id) && !round) await ctx.db.delete(e._id);
+    else if (e.status === 'published') {
+      await ctx.db.patch(e._id, { status: 'cancelled' }); // hidden stays hidden
+      await eventChanged(ctx, e);
+    }
   }
 }
 
@@ -219,8 +228,10 @@ async function syncEvents(ctx: MutationCtx, s: Series) {
   const gone: Doc<'events'>[] = [];
   for (const e of await upcoming(ctx, s._id, today)) {
     if (e.detached || e.status === 'cancelled' || e.startsAt <= now) continue;
-    if (keep.has(e.occurrence!)) await ctx.db.patch(e._id, eventFields(s, e.occurrence!, tz));
-    else gone.push(e);
+    if (keep.has(e.occurrence!)) {
+      await ctx.db.patch(e._id, eventFields(s, e.occurrence!, tz));
+      await eventChanged(ctx, e);
+    } else gone.push(e);
   }
   await retire(ctx, gone);
 }
@@ -349,7 +360,10 @@ export const skip = mutation({
     }
     if (!s.skipDates.includes(date)) await ctx.db.patch(s._id, { skipDates: [...s.skipDates, date] });
     const event = await eventOn(ctx, s._id, date);
-    if (event?.status === 'published') await ctx.db.patch(event._id, { status: 'cancelled' });
+    if (event?.status === 'published') {
+      await ctx.db.patch(event._id, { status: 'cancelled' });
+      await eventChanged(ctx, event);
+    }
     await audit(ctx, access, 'series.skip', { organizerId: s.organizerId, target: s._id, detail: date });
   },
 });
@@ -370,6 +384,7 @@ export const unskip = mutation({
       // A date edited on its own while it was cancelled gets the same review as any edit by an untrusted venue.
       const unseen = !access.asAdmin && needsReview(access) && event.detached;
       await ctx.db.patch(event._id, unseen ? { status: 'draft', review: 'pending' } : { status: 'published' });
+      await eventChanged(ctx, event);
     }
     // The date was skipped before its event existed.
     await materialize(ctx, s._id);

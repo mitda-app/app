@@ -4,23 +4,61 @@ import { ConvexError, v } from 'convex/values';
 import { components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
+import { authUserId } from './lib/access';
 import { removeUserFollows } from './follows';
+import { addBan, emailValue, identityValue, isBanned, spreadFrom } from './lib/bans';
 import { labels } from './lib/manage';
 import { checkToken } from './lib/plan';
+import { samePool } from './lib/social';
 import { isLastOwner } from './lib/team';
 import { removeUserLists } from './lists';
+import { removeUserReports } from './reports';
 import { removeUserRounds } from './rounds';
+import { removeUserVisits } from './visits';
 
-/** Shared createUser for all sign-in methods. Store only a display name (data minimisation); email stays in the auth component. */
+const vMethod = v.object({ name: v.string(), profile: v.any() });
+
+/** The ban values of an Apple/Google sign-in: its account and its verified email. The magic link's profile is empty. */
+async function signInValues({ name, profile }: { name: string; profile: any }) {
+  return [
+    ...(typeof profile?.id === 'string' ? [{ kind: 'identity' as const, value: await identityValue(name, profile.id) }] : []),
+    ...(profile?.emailVerified && typeof profile.email === 'string' ? [{ kind: 'email' as const, value: await emailValue(profile.email) }] : []),
+  ];
+}
+
+/**
+ * Shared createUser for all sign-in methods. Store only a display name (data minimisation); email stays in the auth component.
+ * A banned Apple/Google account or email can't sign up again (docs/tech/AUTH.md "Bans"); banned magic-link addresses
+ * never get the email (convex/email.ts).
+ */
 export const createUser = internalMutation({
-  args: { method: v.object({ name: v.string(), profile: v.any() }) },
+  args: { method: vMethod },
   returns: v.id('users'),
   handler: async (ctx, { method }) => {
+    for (const { value } of await signInValues(method)) if (await isBanned(ctx, value)) throw new ConvexError('banned');
     const name = typeof method.profile?.name === 'string' ? method.profile.name.slice(0, 30) : undefined;
     return ctx.db.insert('users', { name });
   },
 });
 
+/**
+ * Every Apple/Google sign-in. A banned account's sign-in bans its provider account too: those can't be listed when the
+ * ban is made, and without it, deleting the account and signing up again would lift the ban.
+ */
+export const onSignIn = internalMutation({
+  args: { method: vMethod, userId: v.id('users') },
+  returns: v.null(),
+  handler: async (ctx, { method, userId }) => {
+    if (!(await ctx.db.get(userId))?.bannedAt) return null;
+    // A ban caught from a shared device stays on the account only (lib/bans.ts banUser `spread`).
+    const own = await ctx.db.query('bans').withIndex('by_value', (q) => q.eq('value', userId)).first();
+    if (own?.reason.startsWith('device:')) return null;
+    for (const { kind, value } of await signInValues(method)) await addBan(ctx, kind, value, spreadFrom(userId));
+    return null;
+  },
+});
+
+/** The signed-in user's row. Banned accounts get it too (with `bannedAt`), so the app can say so (src/app/banned.tsx). */
 export const me = query({
   args: {},
   handler: async (ctx) => {
@@ -41,7 +79,7 @@ export const updateProfile = mutation({
     done: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) throw new ConvexError('signed out');
     const name = args.name?.trim().replace(/\s+/g, ' ');
     if (name !== undefined && (name.length === 0 || name.length > 30)) throw new ConvexError('bad name');
@@ -50,6 +88,8 @@ export const updateProfile = mutation({
     if (birth && !(Number.isInteger(birth.year) && birth.year >= year - 100 && birth.year <= year - 10 && Number.isInteger(birth.month) && birth.month >= 1 && birth.month <= 12)) {
       throw new ConvexError('bad birth');
     }
+    const locked = birth !== undefined ? (await ctx.db.get(userId))?.birthLocked : undefined;
+    if (birth && !samePool(locked, birth, Date.now())) throw new ConvexError('age locked');
     await ctx.db.patch(userId, {
       ...(name !== undefined ? { name } : {}),
       // Interests are always saved as a pair: either the picked list, or the "everything" flag with an empty list.
@@ -57,8 +97,14 @@ export const updateProfile = mutation({
       ...(args.dropOptIn !== undefined ? { dropOptIn: args.dropOptIn } : {}),
       ...(args.crewVisible !== undefined ? { crewVisible: args.crewVisible } : {}),
       ...(birth !== undefined ? { birthYear: birth?.year, birthMonth: birth?.month } : {}),
+      ...(birth && !locked ? { birthLocked: birth } : {}),
       ...(args.done ? { setupDoneAt: Date.now() } : {}),
     });
+    // Picked (again) as an interest: no longer turned down ("Weniger davon", convex/less.ts).
+    const less = args.interests && !args.allInterests ? (await ctx.db.get(userId))?.less : undefined;
+    if (less?.categories.some((c) => args.interests!.includes(c))) {
+      await ctx.db.patch(userId, { less: { ...less, categories: less.categories.filter((c) => !args.interests!.includes(c)) } });
+    }
   },
 });
 
@@ -72,7 +118,7 @@ export const setAdmin = internalMutation({
 export const claimGuestVotes = mutation({
   args: { guestToken: v.string() },
   handler: async (ctx, args) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return 0;
     const guestToken = checkToken(args.guestToken);
     const votes = await ctx.db
@@ -81,6 +127,12 @@ export const claimGuestVotes = mutation({
       .take(200);
     const mine = votes.filter((vote) => !vote.userId);
     await Promise.all(mine.map((vote) => ctx.db.patch(vote._id, { userId })));
+    // Plans this device made signed out become the account's: other devices show them, and the planner gets pushes.
+    const plans = await ctx.db
+      .query('plans')
+      .withIndex('by_creator_guest', (q) => q.eq('creatorGuest', guestToken))
+      .take(50);
+    await Promise.all(plans.filter((p) => !p.creatorId).map((p) => ctx.db.patch(p._id, { creatorId: userId })));
     return mine.length;
   },
 });
@@ -129,10 +181,18 @@ export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .collect();
   await Promise.all(votes.map((vote) => ctx.db.delete(vote._id)));
+  // Their plans stay for the others until the 90-day cleanup, but without their account or name (privacy text § 15).
+  const plans = await ctx.db
+    .query('plans')
+    .withIndex('by_creator', (q) => q.eq('creatorId', userId))
+    .collect();
+  await Promise.all(plans.map((p) => ctx.db.patch(p._id, { creatorId: undefined, creatorName: undefined })));
   // Social (docs/tech/SOCIAL.md): rounds, follows and lists. Other people's crewRemoved keeps the dead id; it names nobody.
   await removeUserRounds(ctx, userId);
   await removeUserFollows(ctx, userId);
   await removeUserLists(ctx, userId);
+  await removeUserReports(ctx, userId);
+  await removeUserVisits(ctx, userId);
   await ctx.db.delete(userId);
   const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
   await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map((s) => s.sessionId) });

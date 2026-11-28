@@ -1,8 +1,7 @@
-import { useAuthActions } from '@convex-dev/auth/react';
 import { useConvexAuth, useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -10,28 +9,27 @@ import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { categoryIcons } from '@/components/media';
+import { Appear, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { PosterCard } from '@/components/poster';
-import { TitledScreen } from '@/components/screen-title';
+import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { marquee, radius, space, stickerTilt, usePoster } from '@/constants/theme';
+import { categoryColor, categoryColors, marquee, radius, space, stickerTilt, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { t } from '@/i18n';
 import type { Category } from '@/screens/feed/filters';
 import { formatBirth } from '@/utils/format';
-import { forgetPushToken } from '@/utils/push';
 
 /**
  * The person's interest stickers in one line. If they don't fit, they drift by as an endless marquee, edge to edge of
  * the card. Reduce Motion: they wrap onto more lines instead.
  */
 function InterestMarquee({ interests }: { interests: Category[] }) {
-  const poster = usePoster();
   const reduce = useReducedMotion();
   const [boxWidth, setBoxWidth] = useState(0);
   const [setWidth, setSetWidth] = useState(0);
@@ -42,7 +40,13 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
       accessibilityElementsHidden={copy}
       importantForAccessibility={copy ? 'no-hide-descendants' : 'auto'}
       onLayout={copy ? undefined : (e) => setSetWidth(e.nativeEvent.layout.width)}
-      style={{ flexDirection: 'row', flexWrap: reduce ? 'wrap' : 'nowrap', flexShrink: reduce ? 1 : 0, gap: space.sm, paddingRight: space.sm }}>
+      style={{
+        flexDirection: 'row',
+        flexWrap: reduce ? 'wrap' : 'nowrap',
+        flexShrink: reduce ? 1 : 0,
+        gap: space.sm,
+        paddingRight: space.sm,
+      }}>
       {interests.map((c, i) => (
         <View
           key={c}
@@ -53,11 +57,14 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
             paddingVertical: space.xs,
             paddingHorizontal: space.md,
             borderRadius: radius.full,
-            backgroundColor: poster.card,
+            backgroundColor: categoryColor([c]).soft,
+            // The ink edge keeps it a shape on the flamingo card (every `soft` is ~1:1 against it).
+            borderWidth: 2,
+            borderColor: categoryColors.on,
             transform: [{ rotate: stickerTilt[i % stickerTilt.length] }],
           }}>
-          <Icon name={categoryIcons[c]} size="inline" color={poster.fg} />
-          <ThemedText variant="label" style={{ color: poster.fg }}>
+          <Icon name={categoryIcons[c]} size="inline" color={categoryColors.on} />
+          <ThemedText variant="label" style={{ color: categoryColors.on }}>
             {t(`category.${c}`)}
           </ThemedText>
         </View>
@@ -68,12 +75,23 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
     <View
       onLayout={(e) => setBoxWidth(e.nativeEvent.layout.width)}
       // Bleeds to the card's edges (the card clips); vertical room for the tilted corners.
-      style={{ marginHorizontal: -space.xl, paddingVertical: space.xs, overflow: 'hidden' }}>
+      style={{
+        marginHorizontal: -space.xl,
+        paddingVertical: space.xs,
+        overflow: 'hidden',
+      }}>
       <Animated.View
         style={[
-          { flexDirection: 'row', paddingLeft: space.xl, paddingRight: moving ? 0 : space.xl },
+          {
+            flexDirection: 'row',
+            paddingLeft: space.xl,
+            paddingRight: moving ? 0 : space.xl,
+          },
           moving && {
-            animationName: { from: { transform: [{ translateX: 0 }] }, to: { transform: [{ translateX: -setWidth }] } },
+            animationName: {
+              from: { transform: [{ translateX: 0 }] },
+              to: { transform: [{ translateX: -setWidth }] },
+            },
             animationDuration: (setWidth / marquee.speed) * 1000,
             animationIterationCount: 'infinite',
             animationTimingFunction: 'linear',
@@ -90,130 +108,133 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
  * Account tab: who you are, settings and "Mein Laden". Signed out: the sign-in poster card. Signed in: your poster card
  * (name, interests), then native grouped rows: profile and settings, sign-out, the venue door; deletion (App Store /
  * GDPR) stays quiet at the bottom and explains itself in its confirmation sheet. What you are in on (saved things,
- * crew, followed places, deal codes) lives on the Pläne tab.
+ * crew, followed places, deal codes) lives on the Pläne tab; one row points there and lights them up.
  */
 export function Account() {
+  const { scrollY, onScroll } = useTitleScroll();
   const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useMe();
   const name = firstName(me?.name);
   const poster = usePoster();
   const mine = useQuery(api.manage.myOrganizers, isAuthenticated ? {} : 'skip');
   const router = useRouter();
-  const { signOut } = useAuthActions();
   const interests = me ? interestsOf(me) : [];
   const { birth } = useAge();
   // Changing and removing both happen in the age sheet. The row is here for guests too: the answer lives on the device.
-  const ageRow = (
-    <ListRow
-      icon="calendar"
-      title={t('account.age')}
-      subtitle={birth ? formatBirth(birth) : t('account.ageUnset')}
-      onPress={() => router.push('/age' as Href)}
-    />
-  );
+  const ageRow = <ListRow icon="calendar" title={t('account.age')} subtitle={birth ? formatBirth(birth) : t('account.ageUnset')} onPress={() => router.push('/age' as Href)} />;
   // Device settings and the legal pages work signed out too.
   const settingsRow = <ListRow icon="settings" title={t('account.settings')} onPress={() => router.push('/settings' as Href)} />;
 
   return (
-    <TitledScreen title={t('account.hero')}>
+    <TitledScreen title={t('account.hero')} scrollY={scrollY}>
       {(inset) => (
-        <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" contentContainerStyle={{ ...pageContent, paddingTop: inset.scrollTop }}>
-          {isLoading || (isAuthenticated && !me) ? (
-            <View style={{ gap: space.lg }}>
-              <Skeleton height={220} />
-              <Skeleton height={160} />
-            </View>
-          ) : isAuthenticated && me ? (
-            <>
-              {/* Who you are to mitda: the poster card with your name and your stickers. */}
-              <StaggerIn index={0}>
-                <PosterCard>
-                  <WavingHand size={72} wave={1} />
-                  <ThemedText variant="display" accessibilityRole="header" style={{ color: poster.fg }}>
-                    {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
-                  </ThemedText>
-                  {interests.length > 0 ? (
-                    <InterestMarquee interests={interests} />
-                  ) : (
-                    <ThemedText style={{ color: poster.muted }}>{t('account.interestsEmpty')}</ThemedText>
-                  )}
-                </PosterCard>
-              </StaggerIn>
+        <Animated.ScrollView
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={{
+            ...pageContent,
+            paddingTop: inset.scrollTop,
+          }}>
+          {/* Skeleton, your card or the sign-in card: each fades into the next (signing in or out too). */}
+          <Swap id={isLoading || (isAuthenticated && !me) ? 'loading' : isAuthenticated && me ? 'in' : 'out'} style={{ gap: pageContent.gap }}>
+            {isLoading || (isAuthenticated && !me) ? (
+              <View style={{ gap: space.lg }}>
+                <Skeleton height={220} />
+                <Skeleton height={160} />
+              </View>
+            ) : isAuthenticated && me ? (
+              <>
+                {/* Who you are to mitda: the poster card with your name and your stickers. */}
+                <StaggerIn index={0}>
+                  <PosterCard>
+                    <WavingHand size={72} wave={1} />
+                    {/* Renamed or re-picked in their sheets while the card shows above them: both cross-fade in place. */}
+                    <Swap id={name ?? ''}>
+                      <ThemedText variant="display" accessibilityRole="header" style={{ color: poster.fg }}>
+                        {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
+                      </ThemedText>
+                    </Swap>
+                    <Swap id={interests.join()}>
+                      {interests.length > 0 ? <InterestMarquee interests={interests} /> : <ThemedText style={{ color: poster.muted }}>{t('account.interestsEmpty')}</ThemedText>}
+                    </Swap>
+                  </PosterCard>
+                </StaggerIn>
 
-              <StaggerIn index={1}>
-                <Section>
-                  <ListRow icon="account" title={t('account.name')} subtitle={me.name} onPress={() => router.push('/profile-name' as Href)} />
-                  <ListRow
-                    icon="catActivity"
-                    title={t('account.interests')}
-                    subtitle={
-                      me.allInterests
-                        ? t('setup.everything')
-                        : interests.length > 0
-                          ? t('account.interestsCount', { count: interests.length })
-                          : t('account.interestsNone')
-                    }
-                    onPress={() => router.push('/profile-interests' as Href)}
-                  />
-                  {ageRow}
-                  {settingsRow}
-                </Section>
-              </StaggerIn>
+                <StaggerIn index={1}>
+                  <Section>
+                    <ListRow icon="account" title={t('account.name')} subtitle={me.name} onPress={() => router.push('/profile-name' as Href)} />
+                    <ListRow
+                      icon="catActivity"
+                      title={t('account.interests')}
+                      subtitle={
+                        me.allInterests
+                          ? t('setup.everything')
+                          : interests.length > 0
+                            ? t('account.interestsCount', {
+                                count: interests.length,
+                              })
+                            : t('account.interestsNone')
+                      }
+                      onPress={() => router.push('/profile-interests' as Href)}
+                    />
+                    {ageRow}
+                    {settingsRow}
+                  </Section>
+                </StaggerIn>
 
-              <Section>
-                <ListRow
-                  icon="signOut"
-                  title={t('account.signOut')}
-                  // The token goes first: once signed out, the server can't tell whose it was.
-                  onPress={async () => {
-                    await forgetPushToken();
-                    await signOut();
-                  }}
-                />
-              </Section>
-              {mine ? (
+                {/* Crew, Gemerkt, Folge ich and the deal codes moved to Pläne (Pläne v2): one door for those who still look here. */}
                 <Section>
-                  {mine.isAdmin || mine.organizers.length > 0 ? (
-                    <ListRow icon="store" title={t('manage.shell.title')} onPress={() => router.push('/manage' as Href)} />
-                  ) : (
-                    <ListRow icon="store" title={t('manage.shell.accountJoin')} onPress={() => router.push('/manage/join' as Href)} />
-                  )}
+                  <ListRow icon="crew" accessibilityRole="link" title={t('account.movedTitle')} subtitle={t('account.movedHint')} onPress={() => router.navigate('/plans?focus=people' as Href)} />
                 </Section>
-              ) : null}
-              <Button
-                variant="plain"
-                tone="destructive"
-                icon="trash"
-                label={t('account.delete')}
-                onPress={() => router.push('/delete-account' as Href)}
-              />
-            </>
-          ) : (
-            // Signed out: the brand poster as a card, sign-in one tap away (BRAND.md "Full-screen brand moments").
-            <>
-              <StaggerIn index={0}>
-                <PosterCard>
-                  <WavingHand size={88} wave={1} />
-                  <ThemedText variant="display" accessibilityRole="header" style={{ color: poster.fg }}>
-                    {t('welcome.title')}
-                  </ThemedText>
-                  <ThemedText style={{ color: poster.muted }}>{t('account.intro')}</ThemedText>
-                  <SignIn />
-                </PosterCard>
-              </StaggerIn>
-              <StaggerIn index={1}>
+
                 <Section>
-                  {ageRow}
-                  {settingsRow}
+                  <ListRow icon="signOut" title={t('account.signOut')} onPress={() => router.push('/sign-out' as Href)} />
                 </Section>
-              </StaggerIn>
-              {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). */}
-              <Section>
-                <ListRow icon="store" title={t('manage.shell.accountJoin')} onPress={() => router.push('/manage/join' as Href)} />
-              </Section>
-            </>
-          )}
-        </ScrollView>
+                {/* Comes a moment after the rest: it fades in and the button below slides down. */}
+                {mine ? (
+                  <Appear>
+                    <Section>
+                      {mine.isAdmin || mine.organizers.length > 0 ? (
+                        <ListRow icon="store" title={t('manage.shell.title')} onPress={() => router.push('/manage' as Href)} />
+                      ) : (
+                        <ListRow icon="store" title={t('manage.shell.accountJoin')} onPress={() => router.push('/manage/join' as Href)} />
+                      )}
+                    </Section>
+                  </Appear>
+                ) : null}
+                <Appear>
+                  <Button variant="plain" tone="destructive" icon="trash" label={t('account.delete')} onPress={() => router.push('/delete-account' as Href)} />
+                </Appear>
+              </>
+            ) : (
+              // Signed out: the brand poster as a card, sign-in one tap away (BRAND.md "Full-screen brand moments").
+              <>
+                <StaggerIn index={0}>
+                  <PosterCard>
+                    <WavingHand size={88} wave={1} />
+                    <ThemedText variant="display" accessibilityRole="header" style={{ color: poster.fg }}>
+                      {t('welcome.title')}
+                    </ThemedText>
+                    <ThemedText style={{ color: poster.muted }}>{t('account.intro')}</ThemedText>
+                    <SignIn />
+                  </PosterCard>
+                </StaggerIn>
+                <StaggerIn index={1}>
+                  <Section>
+                    {ageRow}
+                    {settingsRow}
+                  </Section>
+                </StaggerIn>
+                {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). */}
+                <Section>
+                  <ListRow icon="store" title={t('manage.shell.accountJoin')} onPress={() => router.push('/manage/join' as Href)} />
+                </Section>
+              </>
+            )}
+          </Swap>
+        </Animated.ScrollView>
       )}
     </TitledScreen>
   );

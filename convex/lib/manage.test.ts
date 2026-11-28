@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkCoords, checkDeal, checkEvent, checkPriceLevel, checkReason, publishState } from './manage.ts';
+import { checkCoords, checkDeal, checkEvent, checkPriceLevel, checkReason, checkSite, publishState } from './manage.ts';
 
 const event = { title: ' Quiz  Night ', startsAt: 1000, categories: ['quiz', 'quiz ', ''], isFree: false };
 const deal = { title: 'Pitcher', validWeekdays: [5, 1, 5], ageMin: 18, tiers: [{ minGroupSize: 4, perk: 'Pitcher' }] };
@@ -54,7 +54,10 @@ test('deals: weekdays deduped, tiers sorted and checked', () => {
     { validFromTime: '24:00' },
     { validToTime: '9:00' },
     { validFromDate: 2, validToDate: 1 },
-    { maxRedemptionsPerDay: 0 },
+    { cap: { count: 0, period: 'day' as const } },
+    { perGuest: { count: 51, period: 'week' as const } },
+    { finePrint: 'x'.repeat(301) },
+    { tiers: [{ minGroupSize: 4, perk: 'Shots', condition: 'x' }] },
     { description: 'x'.repeat(501) },
     { tiers: [] },
     { tiers: Array.from({ length: 7 }, (_, i) => ({ ...tier, minGroupSize: i + 2 })) },
@@ -93,4 +96,39 @@ test('places and reasons: coordinates on the globe, price level 1-3, reason trim
   assert.equal(checkReason('  Preis fehlt '), 'Preis fehlt');
   assert.equal(checkReason('  '), undefined);
   assert.throws(() => checkReason('x'.repeat(301)));
+});
+
+test('programme: sorted, trimmed, inside the event', () => {
+  const H = 3_600_000;
+  const fest = { ...event, startsAt: 100 * H, endsAt: 150 * H };
+  const ok = checkEvent({ ...fest, program: [{ title: ' Headliner ', startsAt: 121 * H, endsAt: 123 * H, stage: ' Hauptbühne ' }, { title: 'Opener', startsAt: 101 * H }] });
+  assert.deepEqual(ok.program, [{ title: 'Opener', startsAt: 101 * H }, { title: 'Headliner', startsAt: 121 * H, endsAt: 123 * H, stage: 'Hauptbühne' }]);
+  assert.equal(checkEvent({ ...fest, program: [] }).program, undefined);
+  // Without an end the acts fit into the day after the start.
+  assert.equal(checkEvent({ ...event, startsAt: 100 * H, program: [{ title: 'Late', startsAt: 110 * H }] }).program?.length, 1);
+  for (const bad of [
+    [{ title: '', startsAt: 101 * H }],
+    [{ title: 'Early', startsAt: 99 * H }],
+    [{ title: 'After', startsAt: 150 * H }],
+    [{ title: 'Backwards', startsAt: 101 * H, endsAt: 101 * H }],
+    [{ title: 'Stage', startsAt: 101 * H, stage: 'x'.repeat(41) }],
+    Array.from({ length: 151 }, () => ({ title: 'Act', startsAt: 101 * H })),
+  ]) {
+    assert.throws(() => checkEvent({ ...fest, program: bad }), JSON.stringify(bad).slice(0, 80));
+  }
+});
+
+test('site: radius bounded, entrances near the site, empty clears', () => {
+  const pin = { lat: 50.83, lng: 12.92 };
+  const north = (m: number) => ({ lat: pin.lat + m / 111_195, lng: pin.lng });
+  assert.deepEqual(checkSite(pin, undefined, undefined), { radiusM: undefined, entrances: undefined });
+  assert.deepEqual(checkSite(pin, 0, []), { radiusM: undefined, entrances: undefined });
+  assert.deepEqual(checkSite(pin, 300.4, [{ name: ' Nord ', ...north(700) }, north(-300)]), { radiusM: 300, entrances: [{ name: 'Nord', ...north(700) }, north(-300)] });
+  assert.throws(() => checkSite(pin, -1, undefined));
+  assert.throws(() => checkSite(pin, 3001, undefined));
+  assert.throws(() => checkSite(pin, Number.NaN, undefined));
+  assert.throws(() => checkSite(pin, 300, [north(900)])); // more than 500 m outside
+  assert.throws(() => checkSite(pin, 300, [{ name: 'x'.repeat(41), ...north(10) }]));
+  assert.throws(() => checkSite(pin, 300, [{ lat: 91, lng: 0 }]));
+  assert.throws(() => checkSite(pin, 300, Array.from({ length: 13 }, () => north(10))));
 });

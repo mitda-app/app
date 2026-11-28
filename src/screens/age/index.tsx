@@ -4,6 +4,7 @@ import { View } from 'react-native';
 
 import { ageAt } from '@convex/lib/age';
 import { Button } from '@/components/button';
+import { Swap } from '@/components/motion';
 import { PosterCard } from '@/components/poster';
 import { RollingNumber } from '@/components/rolling-number';
 import { Sheet, useCloseSheet } from '@/components/sheet';
@@ -20,12 +21,28 @@ import { haptic } from '@/utils/haptics';
 /** What the age opens up, in one line. Same brackets as the deal rules (docs/tech/AGE.md). */
 const verdict = (age: number) => (age < 16 ? 'under16' : age < 18 ? 'under18' : age < 50 ? 'adult' : 'ue50');
 
+/** Who opened the sheet (/age?from=…): its copy leads with that feature and mentions the rest on the side. */
+export const AGE_FROM = ['general', 'deal', 'round'] as const;
+export type AgeFrom = (typeof AGE_FROM)[number];
+
+type Item = { label: string; value: number };
+
 /**
- * The age question (/age, docs/tech/AGE.md): birth month + year in a native sheet. Opened by "Deal ansehen", the feed
- * card and the account row. Closing it any other way than "Passt" stores nothing.
+ * Where the "not picked yet" row goes. A dropdown lists it first. An iOS wheel rests on it, and a wheel resting on its
+ * first row is half empty, so there it sits inside the list: the months around it, the years of our crowd (about 20)
+ * on both sides. Order stays as it is, and nobody has to spin far.
+ */
+const withHint = (items: Item[], hint: string, wheelAt: number): Item[] => {
+  const at = process.env.EXPO_OS === 'ios' ? wheelAt : 0;
+  return [...items.slice(0, at), { label: hint, value: 0 }, ...items.slice(at)];
+};
+
+/**
+ * The age question (/age?from=…, docs/tech/AGE.md): birth month + year in a native sheet. Opened by deals
+ * (from=deal), rounds (from=round), the feed card and the account row (general). Closing it any other way than "Passt" stores nothing.
  * Native input (iOS wheels, M3 dropdowns, <select> on web); the brand is the reveal card that shows what the age opens up.
  */
-export function AgeSheet() {
+export function AgeSheet({ from }: { from: AgeFrom }) {
   const poster = usePoster();
   const toast = useToast();
   const { birth, setBirth } = useAge();
@@ -33,7 +50,9 @@ export function AgeSheet() {
   const [month, setMonth] = useState(birth?.month ?? 0);
   const [year, setYear] = useState(birth?.year ?? 0);
   const [now] = useState(Date.now);
-  const [years] = useState(() => birthYears(now));
+  const [months] = useState(() => withHint(monthNames.map((label, i) => ({ label, value: i + 1 })), t('age.month'), 6));
+  // `birthYears` starts 10 years back: the 10th entry is the year of a 20-year-old.
+  const [years] = useState(() => withHint(birthYears(now).map((y) => ({ label: String(y), value: y })), t('age.year'), 10));
   const valid = month > 0 && year > 0;
   const age = valid ? ageAt({ year, month }, now) : undefined;
   const line = age === undefined ? 'pick' : verdict(age);
@@ -45,7 +64,7 @@ export function AgeSheet() {
   return (
     <Sheet
       title={t('age.title')}
-      body={t('age.body')}
+      body={t(`age.${from}.body`)}
       actions={
         <>
           <Button
@@ -53,7 +72,7 @@ export function AgeSheet() {
             disabled={!valid}
             onPress={() => {
               haptic.success();
-              setBirth({ year, month });
+              void setBirth({ year, month }).then((ok) => ok || toast.show(t('age.locked')));
               close();
             }}
           />
@@ -77,17 +96,15 @@ export function AgeSheet() {
       <View style={{ flexDirection: 'row', gap: space.md }}>
         <Host matchContents={{ vertical: true }} style={{ flex: 1 }}>
           <Picker appearance="wheel" selectedValue={month} onValueChange={setMonth} accessibilityLabel={t('age.month')}>
-            <Picker.Item label={t('age.month')} value={0} />
-            {monthNames.map((name, i) => (
-              <Picker.Item key={name} label={name} value={i + 1} />
+            {months.map((m) => (
+              <Picker.Item key={m.value} label={m.label} value={m.value} />
             ))}
           </Picker>
         </Host>
         <Host matchContents={{ vertical: true }} style={{ flex: 1 }}>
           <Picker appearance="wheel" selectedValue={year} onValueChange={setYear} accessibilityLabel={t('age.year')}>
-            <Picker.Item label={t('age.year')} value={0} />
             {years.map((y) => (
-              <Picker.Item key={y} label={String(y)} value={y} />
+              <Picker.Item key={y.value} label={y.label} value={y.value} />
             ))}
           </Picker>
         </Host>
@@ -102,9 +119,12 @@ export function AgeSheet() {
             <RollingNumber value={age} variant="poster" style={{ color: poster.fg }}>
               {age === undefined ? '?' : t('age.years', { age })}
             </RollingNumber>
-            <ThemedText variant="headline" style={{ color: poster.fg }}>
-              {t(`age.verdict.${line}`)}
-            </ThemedText>
+            {/* A new bracket cross-fades its line in. */}
+            <Swap id={line}>
+              <ThemedText variant="headline" style={{ color: poster.fg }}>
+                {t(`age.${from}.verdict.${line}`)}
+              </ThemedText>
+            </Swap>
           </View>
         </View>
       </PosterCard>

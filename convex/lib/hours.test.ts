@@ -1,0 +1,82 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/hours.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { formatExceptions, formatRanges, hoursState, openAt, openFor, parseExceptions, parseRanges, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
+import { wallClock } from './time.ts';
+
+const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
+// Mon–Thu 18–1, Fri + Sat 18–3 (and lunch on Fri), Sun closed.
+const bar: Hours = { week: [[r(18, 1)], [r(18, 1)], [r(18, 1)], [r(18, 1)], [r(11, 14), r(18, 3)], [r(18, 3)], []] };
+// 2026-11-27 is a Friday.
+const at = (d: number, h: number, min = 0): Clock => ({ y: 2026, m: 11, d, h, min, weekday: ((d - 27 + 4 + 70) % 7) + 1 });
+
+test('open at an instant, also in the night that started the day before', () => {
+  assert.equal(openAt(bar, at(27, 12)), true);
+  assert.equal(openAt(bar, at(27, 15)), false);
+  assert.equal(openAt(bar, at(28, 2, 59)), true); // Saturday 02:59 = Friday's night
+  assert.equal(openAt(bar, at(28, 3)), false);
+  assert.equal(openAt(bar, at(29, 12)), false); // Sunday
+  assert.equal(openAt(bar, at(30, 0, 30)), false); // Monday 00:30: Sunday had no night
+});
+
+test('works from a real instant in the city timezone', () => {
+  // 2026-11-28 01:30 UTC = 02:30 in Berlin, still Friday's night.
+  assert.equal(openAt(bar, wallClock(Date.UTC(2026, 10, 28, 1, 30), 'Europe/Berlin')), true);
+});
+
+test('state: closing time, next opening today or on a later day', () => {
+  assert.deepEqual(hoursState(bar, at(27, 20)), { open: true, until: 180 });
+  assert.deepEqual(hoursState(bar, at(27, 15)), { open: false, next: { day: 0, at: 18 * 60 } });
+  assert.deepEqual(hoursState(bar, at(28, 4)), { open: false, next: { day: 0, at: 18 * 60 } });
+  assert.deepEqual(hoursState(bar, at(29, 12)), { open: false, next: { day: 1, at: 18 * 60 } });
+  assert.deepEqual(hoursState({ week: [[], [], [], [], [], [], []] }, at(27, 12)), { open: false, next: null });
+});
+
+test('all day, every day never closes; neighbouring ranges merge', () => {
+  const always: Hours = { week: Array.from({ length: 7 }, () => [r(0, 0)]) };
+  assert.deepEqual(hoursState(always, at(27, 12)), { open: true, until: null });
+  const split: Hours = { week: Array.from({ length: 7 }, () => [r(10, 14), r(14, 22)]) };
+  assert.deepEqual(hoursState(split, at(27, 12)), { open: true, until: 22 * 60 });
+});
+
+test('open for a whole stop', () => {
+  assert.equal(openFor(bar, at(27, 23), 240), true); // 23:00 → 03:00
+  assert.equal(openFor(bar, at(27, 23), 241), false);
+  assert.equal(openFor(bar, at(27, 13), 120), false); // lunch ends at 14
+  assert.equal(openFor(bar, at(27, 15), 30), false);
+});
+
+test('a dated exception replaces the weekday', () => {
+  const xmas: Hours = { ...bar, exceptions: [{ date: '2026-11-27', ranges: [] }, { date: '2026-11-29', ranges: [r(15, 20)] }] };
+  assert.equal(openAt(xmas, at(27, 20)), false);
+  assert.equal(openAt(xmas, at(28, 1)), false); // no Friday night either
+  assert.equal(openAt(xmas, at(29, 16)), true);
+  assert.deepEqual(hoursState(xmas, at(27, 20)), { open: false, next: { day: 1, at: 18 * 60 } });
+});
+
+test('week in groups', () => {
+  assert.deepEqual(weekGroups(bar).map((g) => [g.from, g.to]), [[0, 3], [4, 4], [5, 5], [6, 6]]);
+});
+
+test('text form round-trips; unreadable text is null', () => {
+  assert.deepEqual(parseRanges('18-3, 11:30–14'), [{ from: 1080, to: 180 }, { from: 690, to: 840 }]);
+  assert.deepEqual(parseRanges('0-24'), [{ from: 0, to: 0 }]);
+  assert.deepEqual(parseRanges(' '), []);
+  assert.equal(parseRanges('abends'), null);
+  assert.equal(parseRanges('18'), null);
+  assert.equal(parseRanges('18-25'), null);
+  assert.deepEqual(parseRanges(formatRanges(bar.week[4])), bar.week[4]);
+  const ex = parseExceptions('24.12.2026: zu\n\n31.12.2026 18-5');
+  assert.deepEqual(ex, [{ date: '2026-12-24', ranges: [] }, { date: '2026-12-31', ranges: [{ from: 1080, to: 300 }] }]);
+  assert.deepEqual(parseExceptions(formatExceptions(ex!)), ex);
+  assert.equal(parseExceptions('Heiligabend zu'), null);
+});
+
+test('validHours', () => {
+  assert.equal(validHours(bar), true);
+  assert.equal(validHours({ week: bar.week.slice(1) }), false);
+  assert.equal(validHours({ week: [[{ from: 0, to: 1440 }], [], [], [], [], [], []] }), false);
+  assert.equal(validHours({ ...bar, exceptions: [{ date: '24.12.', ranges: [] }] }), false);
+});

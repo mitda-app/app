@@ -1,16 +1,19 @@
 import { useState } from 'react';
 import { View } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
-import { Field } from '@/components/form';
+import { Field, Section } from '@/components/form';
+import { IconButton } from '@/components/icon-button';
 import { Appear } from '@/components/motion';
 import { PinPicker, type LatLng } from '@/components/pin-picker';
 import { ThemedText } from '@/components/themed-text';
-import { radius, space } from '@/constants/theme';
+import { colors, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
 const MAP_HEIGHT = 260;
+const mapStyle = { height: MAP_HEIGHT, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' } as const;
 
 /** "50,83" or "50.83" → number; anything else → undefined. */
 const parse = (text: string) => {
@@ -35,19 +38,23 @@ function Typed({ value, onChange }: { value: LatLng | null; onChange: (value: La
   );
 }
 
-/** Form row to set a place's pin: the map, the coordinates as text, and typed coordinates behind a disclosure in case the map doesn't load. */
-export function PinField({ value, onChange }: { value: LatLng | null; onChange: (value: LatLng) => void }) {
+/**
+ * Form row to set a place's pin: the map, the coordinates as text, and typed coordinates behind a disclosure in case the map doesn't load.
+ * `radiusM`: the size of a big site, drawn around the pin as it is typed.
+ */
+export function PinField({ value, onChange, radiusM }: { value: LatLng | null; onChange: (value: LatLng) => void; radiusM?: number }) {
   const [typed, setTyped] = useState(false);
   return (
     <View>
       <View style={{ padding: space.lg, gap: space.sm }}>
         <PinPicker
           value={value}
+          radiusM={radiusM}
           onChange={(at) => {
             haptic.select();
             onChange(at);
           }}
-          style={{ height: MAP_HEIGHT, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' }}
+          style={mapStyle}
         />
         <ThemedText variant="caption" tone="secondaryLabel" accessibilityLiveRegion="polite" style={{ fontVariant: ['tabular-nums'] }}>
           {value ? t('manage.admin.pinAt', { lat: value.lat.toFixed(5), lng: value.lng.toFixed(5) }) : t('manage.admin.pinHint')}
@@ -68,5 +75,62 @@ export function PinField({ value, onChange }: { value: LatLng | null; onChange: 
         </Appear>
       ) : null}
     </View>
+  );
+}
+
+/** A way into a big site. `key`: its row's identity in the form, so a row that goes fades out while the others slide. */
+export type Entrance = LatLng & { key: number; name: string };
+
+/**
+ * A big site's ways in, once the place has a pin: a second map (the pin and its area for orientation) where a tap adds an
+ * entrance as a numbered dot, and a row per entrance to name it or take it away. The block comes with the pin.
+ */
+export function EntrancesSection({ pin, radiusM, value, onChange }: { pin: LatLng | null; radiusM?: number; value: Entrance[]; onChange: (value: Entrance[]) => void }) {
+  return (
+    <LayoutAnimationConfig skipEntering>
+      {pin ? (
+        <Appear>
+          <Section title={t('manage.admin.entrances')} footer={t('manage.admin.entrancesHint')}>
+            <View style={{ padding: space.lg, gap: space.sm }}>
+              <PinPicker
+                value={pin}
+                radiusM={radiusM}
+                marks={value}
+                onChange={(at) => {
+                  haptic.select();
+                  onChange([...value, { ...at, key: (value.at(-1)?.key ?? 0) + 1, name: '' }]);
+                }}
+                style={mapStyle}
+              />
+              <ThemedText variant="caption" tone="secondaryLabel">
+                {t('manage.admin.entrancesTap')}
+              </ThemedText>
+            </View>
+            {value.map((entrance, i) => (
+              // The button stands next to the input: the field's own bottom padding goes under it.
+              <View key={entrance.key} style={{ flexDirection: 'row', alignItems: 'flex-end', paddingRight: space.sm }}>
+                <View style={{ flex: 1 }}>
+                  <Field
+                    label={t('manage.admin.entrance', { n: i + 1 })}
+                    value={entrance.name}
+                    onChangeText={(name) => onChange(value.map((e) => (e === entrance ? { ...e, name } : e)))}
+                    placeholder={t('manage.admin.entranceName')}
+                    maxLength={40}
+                  />
+                </View>
+                <IconButton
+                  variant="plain"
+                  icon="trash"
+                  color={colors.destructive}
+                  label={t('manage.admin.entranceRemove', { n: i + 1 })}
+                  onPress={() => onChange(value.filter((e) => e !== entrance))}
+                  style={{ marginBottom: space.md }}
+                />
+              </View>
+            ))}
+          </Section>
+        </Appear>
+      ) : null}
+    </LayoutAnimationConfig>
   );
 }

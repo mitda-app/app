@@ -1,8 +1,9 @@
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Touchable } from '@/components/touchable';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { colors, duration, ease, radius, space, touchTarget } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 export type SegmentedProps<T extends string> = {
@@ -35,8 +36,16 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
               alignItems: 'center',
               justifyContent: 'center',
               borderRadius: radius.full,
-              backgroundColor: selected ? colors.surfaceRaised : 'transparent',
             }}>
+            {/* The picked segment's surface fades in, the left one's out (MOTION.md "Select"). */}
+            <Animated.View
+              pointerEvents="none"
+              style={[
+                StyleSheet.absoluteFill,
+                { borderRadius: radius.full, backgroundColor: colors.surfaceRaised, opacity: selected ? 1 : 0 },
+                { transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut },
+              ]}
+            />
             <ThemedText variant="label">{o.label}</ThemedText>
           </Touchable>
         );

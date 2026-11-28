@@ -1,6 +1,9 @@
 import { ConvexError } from 'convex/values';
 
+import type { Auth } from 'convex/server';
+
 import type { MutationCtx } from '../_generated/server';
+import { env } from './env.ts';
 
 /** Pure fixed-window step: the new counter, or null when the limit is hit. */
 export function step(prev: { windowStart: number; count: number } | null, now: number, limit: number, windowMs: number) {
@@ -8,16 +11,22 @@ export function step(prev: { windowStart: number; count: number } | null, now: n
   return prev.count >= limit ? null : { windowStart: prev.windowStart, count: prev.count + 1 };
 }
 
-/** Throws ConvexError('rate limited') once `key` was hit `limit` times within `windowMs`. */
-export async function hit(ctx: MutationCtx, key: string, limit: number, windowMs: number) {
+/** Counts a hit on `key`; false (and nothing counted) once it was hit `limit` times within `windowMs`. */
+export async function tryHit(ctx: MutationCtx, key: string, limit: number, windowMs: number) {
   const row = await ctx.db
     .query('rateLimits')
     .withIndex('by_key', (q) => q.eq('key', key))
     .unique();
   const next = step(row, Date.now(), limit, windowMs);
-  if (!next) throw new ConvexError('rate limited');
+  if (!next) return false;
   if (row) await ctx.db.patch(row._id, next);
   else await ctx.db.insert('rateLimits', { key, ...next });
+  return true;
+}
+
+/** Throws ConvexError('rate limited') once `key` was hit `limit` times within `windowMs`. */
+export async function hit(ctx: MutationCtx, key: string, limit: number, windowMs: number) {
+  if (!(await tryHit(ctx, key, limit, windowMs))) throw new ConvexError('rate limited');
 }
 
 /** Salted SHA-256 of the client IP, so counters never hold a raw IP (GDPR). */
@@ -27,9 +36,22 @@ export async function ipHash(ip: string, salt: string) {
 }
 
 /**
- * Client IP from proxy headers. shortcut: trusts the first X-Forwarded-For hop, which a client can spoof
- * unless the reverse proxy in front of Convex overwrites it; configure the proxy to set it (docs/tech/AUTH.md).
+ * Client IP as our reverse proxy saw it: the rightmost X-Forwarded-For entry is the hop the proxy appended
+ * (anything left of it came from the client and is spoofable), else X-Real-IP. Only sound because the backend
+ * ports are bound to 127.0.0.1 (docker-compose.yml), so every request comes through the proxy (docs/tech/SHARING.md).
  */
 export function clientIp(headers: Headers) {
-  return headers.get('x-forwarded-for')?.split(',')[0]?.trim() || headers.get('x-real-ip') || 'unknown';
+  return headers.get('x-forwarded-for')?.split(',').pop()?.trim() || headers.get('x-real-ip')?.trim() || 'unknown';
+}
+
+/**
+ * Who a limit in a public function counts against: the account when signed in, else the salted hash of the IP the
+ * backend saw (ctx.meta: the first X-Forwarded-For hop, else the socket peer, so the proxy must overwrite that header,
+ * docs/tech/SHARING.md). `user` lets callers give a shared IP (a café's Wi-Fi) the bigger limit.
+ */
+export async function caller(ctx: { auth: Auth; meta: { getRequestMetadata(): Promise<{ ip: string | null }> } }) {
+  const identity = await ctx.auth.getUserIdentity();
+  if (identity) return { key: identity.subject.split('|')[0], user: true }; // Convex Auth: `<userId>|<sessionId>`
+  const { ip } = await ctx.meta.getRequestMetadata();
+  return { key: `ip:${await ipHash(ip ?? 'unknown', env.IP_HASH_SALT)}`, user: false };
 }

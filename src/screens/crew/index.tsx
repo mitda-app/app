@@ -1,16 +1,17 @@
 // Crew, friend signals and "Folgen" (docs/tech/SOCIAL.md). The pieces other screens mount, plus the crew screen at /crew.
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import * as Notifications from 'expo-notifications';
+import { ConvexError } from 'convex/values';
 import { Stack, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View, type StyleProp, type ViewStyle } from 'react-native';
+import { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import type { Id } from '@convex/_generated/dataModel';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Page, PageTitle } from '@/components/page';
+import { Appear, skeletonOut } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
@@ -22,9 +23,13 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
-import { syncPushToken } from '@/utils/push';
 
-type Signals = { events: Record<string, string[]>; places: Record<string, string[]> };
+/**
+ * The crew members one line names. `how`: they have been there and said so the morning after (docs/tech/VISITS.md);
+ * unset = they have it "auf dem Schirm". A tag on the array, so everything that hands "the names" on stays as it is.
+ */
+type Names = string[] & { how?: 'super' | 'been' };
+type Signals = { events: Record<string, Names>; places: Record<string, Names> };
 // One object for "nothing yet", so memoised feed cards don't re-render while it loads.
 const NO_SIGNALS: Signals = { events: {}, places: {} };
 
@@ -39,13 +44,23 @@ export function people(names: string[], total = names.length) {
 /** Which crew members have an event or place "auf dem Schirm", by item id. One subscription for the whole feed. */
 export function useSignals(): Signals {
   const { isAuthenticated } = useConvexAuth();
-  return useQuery(api.crew.signals, isAuthenticated ? {} : 'skip') ?? NO_SIGNALS;
+  const raw = useQuery(api.crew.signals, isAuthenticated ? {} : 'skip');
+  return useMemo(() => {
+    if (!raw) return NO_SIGNALS;
+    // One line per item, the strongest: "fand's super", then "war schon da", then "auf dem Schirm".
+    const merged = (kind: 'events' | 'places') => {
+      const out: Record<string, Names> = { ...raw[kind] };
+      for (const [how, map] of [['been', raw.been[kind]], ['super', raw.loved[kind]]] as const) for (const id in map) out[id] = Object.assign([...map[id]], { how });
+      return out;
+    };
+    return { events: merged('events'), places: merged('places') };
+  }, [raw]);
 }
 
 /** The friend-signal line: "Lena und Max haben’s auf dem Schirm". `compact` for feed cards (one line). */
-export function CrewSignal({ names, compact }: { names: string[] | undefined; compact?: boolean }) {
+export function CrewSignal({ names, compact }: { names: Names | undefined; compact?: boolean }) {
   if (!names?.length) return null;
-  const sentence = t('social.crew.signal', { who: people(names), count: names.length });
+  const sentence = t(names.how === 'super' ? 'visits.crew.super' : names.how === 'been' ? 'visits.crew.been' : 'social.crew.signal', { who: people(names), count: names.length });
   return (
     <View accessible accessibilityRole="text" accessibilityLabel={sentence} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
       <AvatarStack names={names} size="sm" max={3} />
@@ -56,33 +71,8 @@ export function CrewSignal({ names, compact }: { names: string[] | undefined; co
   );
 }
 
-/** The places you follow, or where to follow one (the /following page). Nothing signed out: the account row asks to sign in first. */
-export function Following() {
-  const router = useRouter();
-  const { isAuthenticated, isLoading } = useConvexAuth();
-  const follows = useQuery(api.follows.mine, isAuthenticated ? {} : 'skip');
-  if (isLoading || (isAuthenticated && !follows)) return <Skeleton height={touchTarget * 3} />;
-  if (!follows) return null;
-  if (follows.length === 0) {
-    return (
-      <Message
-        icon="following"
-        title={t('social.crew.followingEmptyTitle')}
-        body={t('social.crew.followingEmpty')}
-        action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
-      />
-    );
-  }
-  return (
-    <Section>
-      {follows.map((p, i) => (
-        <StaggerIn key={p._id} index={i}>
-          <ListRow icon="place" title={p.name} onPress={() => router.push({ pathname: '/p/[id]', params: { id: p._id } })} />
-        </StaggerIn>
-      ))}
-    </Section>
-  );
-}
+// "Folgen" has its own file; screens keep importing it from here.
+export { EventFollowButton, FollowButton, Following, FollowSheet } from './follow';
 
 /** Whether your crew sees what you save and vote for. Here and in Einstellungen. */
 export function CrewVisibleSwitch({ visible }: { visible: boolean }) {
@@ -121,13 +111,13 @@ export function CrewScreen() {
       <PageTitle title={t('social.crew.hero')} subtitle={t('social.crew.intro')} />
 
       {isLoading || (isAuthenticated && !list) ? (
-        <View style={{ gap: space.md }}>
+        <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
           <Skeleton height={touchTarget * 3} />
           <Skeleton height={touchTarget * 2} />
-        </View>
+        </Animated.View>
       ) : !list ? (
         <Message
-          icon="crew"
+          icon="lips-sofa"
           title={t('social.crew.guestTitle')}
           body={t('social.crew.guest')}
           action={{ label: t('social.crew.signIn'), onPress: () => gate('plan') }}
@@ -136,7 +126,7 @@ export function CrewScreen() {
         <>
           {list.members.length === 0 ? (
             <Message
-              icon="hand"
+              icon="lips-sofa"
               title={t('social.crew.emptyTitle')}
               body={t('social.crew.empty')}
               action={{ label: t('social.crew.toFeed'), onPress: () => router.navigate('/') }}
@@ -144,29 +134,32 @@ export function CrewScreen() {
           ) : (
             <Section title={t('social.crew.members')}>
               {list.members.map((m, i) => (
-                <StaggerIn key={m._id} index={i}>
-                  <ListRow
-                    leading={<AvatarStack names={[m.name]} />}
-                    title={m.name}
-                    trailing={
-                      <Button
-                        variant="plain"
-                        tone="destructive"
-                        label={t('social.crew.remove')}
-                        accessibilityLabel={t('social.crew.removeLabel', { name: m.name })}
-                        onPress={() =>
-                          confirm({
-                            title: t('social.crew.removeTitle'),
-                            body: t('social.crew.removeConfirm', { name: m.name }),
-                            action: t('social.crew.remove'),
-                            cancel: t('social.crew.cancel'),
-                            onConfirm: () => run(() => remove({ userId: m._id }), t('social.crew.removed', { name: m.name })),
-                          })
-                        }
-                      />
-                    }
-                  />
-                </StaggerIn>
+                // Taken out: the row fades, the ones below slide up.
+                <Appear key={m._id}>
+                  <StaggerIn index={i}>
+                    <ListRow
+                      leading={<AvatarStack names={[m.name]} />}
+                      title={m.name}
+                      trailing={
+                        <Button
+                          variant="plain"
+                          tone="destructive"
+                          label={t('social.crew.remove')}
+                          accessibilityLabel={t('social.crew.removeLabel', { name: m.name })}
+                          onPress={() =>
+                            confirm({
+                              title: t('social.crew.removeTitle'),
+                              body: t('social.crew.removeConfirm', { name: m.name }),
+                              action: t('social.crew.remove'),
+                              cancel: t('social.crew.cancel'),
+                              onConfirm: () => run(() => remove({ userId: m._id }), t('social.crew.removed', { name: m.name })),
+                            })
+                          }
+                        />
+                      }
+                    />
+                  </StaggerIn>
+                </Appear>
               ))}
             </Section>
           )}
@@ -180,39 +173,12 @@ export function CrewScreen() {
   );
 }
 
-/** Place page: follow a place for one push per new event and deal there. Guests get the sign-in sheet. */
-export function FollowButton({ placeId, style }: { placeId: string; style?: StyleProp<ViewStyle> }) {
-  const gate = useGate();
-  const following = useQuery(api.follows.state, { placeId }) ?? false;
-  // Flips with the tap, so the haptic and the new label land in the same frame.
-  const toggle = useMutation(api.follows.toggle).withOptimisticUpdate((store, args) => {
-    const current = store.getQuery(api.follows.state, { placeId: args.placeId });
-    if (current !== undefined) store.setQuery(api.follows.state, { placeId: args.placeId }, !current);
-  });
-  const onPress = async () => {
-    if (!gate('follow')) return;
-    haptic.select();
-    const now = await toggle({ placeId: placeId as Id<'places'> }).catch(() => undefined);
-    // A refusal changes nothing: still following, and the "Folge ich" filter works without pushes.
-    if (now && process.env.EXPO_OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted) syncPushToken();
-  };
-  return (
-    <Button
-      variant="tonal"
-      icon={following ? 'following' : 'follow'}
-      label={t(following ? 'social.crew.followed' : 'social.crew.follow')}
-      accessibilityState={{ checked: following }}
-      onPress={onPress}
-      style={style}
-    />
-  );
-}
-
 /** Share sheet: one push per plan to the planner's crew. Nothing for guests and for people without a crew. */
 export function CrewNotifyButton({ token }: { token: string }) {
   const { isAuthenticated } = useConvexAuth();
   const list = useQuery(api.crew.list, isAuthenticated ? {} : 'skip');
   const notify = useMutation(api.crew.notifyPlan);
+  const toast = useToast();
   const [state, setState] = useState<'idle' | 'busy' | 'done'>('idle');
   if (!list?.members.length) return null;
   const onPress = async () => {
@@ -222,18 +188,22 @@ export function CrewNotifyButton({ token }: { token: string }) {
       await notify({ token }).catch(() => notify({ token }));
       haptic.success();
       setState('done');
-    } catch {
+    } catch (e) {
       setState('idle');
+      if (e instanceof ConvexError && e.data === 'rate limited') toast.show(t('social.crew.tooMany'));
     }
   };
   return (
-    <Button
-      variant="tonal"
-      icon={state === 'done' ? 'check' : 'crew'}
-      label={t(state === 'done' ? 'social.crew.notified' : 'social.crew.notify')}
-      busy={state === 'busy'}
-      disabled={state === 'done'}
-      onPress={onPress}
-    />
+    // The crew loads after the sheet is open: the button fades in instead of popping.
+    <Appear>
+      <Button
+        variant="tonal"
+        icon={state === 'done' ? 'check' : 'crew'}
+        label={t(state === 'done' ? 'social.crew.notified' : 'social.crew.notify')}
+        busy={state === 'busy'}
+        disabled={state === 'done'}
+        onPress={onPress}
+      />
+    </Appear>
   );
 }

@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { Appear, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space } from '@/constants/theme';
 
@@ -24,10 +26,14 @@ export function Card({ children, style, ...rest }: { children: ReactNode; style?
 export function SectionHeader({ title, level = 'group', accessory }: { title: string; level?: 'editorial' | 'group'; accessory?: ReactNode }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: level === 'group' ? space.xs : 0 }}>
-      <ThemedText variant={level === 'editorial' ? 'displaySmall' : 'headline'} accessibilityRole="header" style={{ flex: 1 }}>
-        {title}
-      </ThemedText>
-      {accessory}
+      {/* A count or a name that changes while it is showing cross-fades. */}
+      <Swap id={title} style={{ flex: 1 }}>
+        <ThemedText variant={level === 'editorial' ? 'displaySmall' : 'headline'} accessibilityRole="header">
+          {title}
+        </ThemedText>
+      </Swap>
+      {/* An accessory that comes or goes later ("In der Nähe" once answered) fades; one there from the start is just there. */}
+      <LayoutAnimationConfig skipEntering>{accessory ? <Appear>{accessory}</Appear> : null}</LayoutAnimationConfig>
     </View>
   );
 }

@@ -16,6 +16,26 @@ let register: ((args: { token: string; platform: Platform }) => Promise<null>) |
 let remove: ((args: { token: string }) => Promise<null>) | undefined;
 let token: string | undefined;
 
+async function expoToken() {
+  // The server sends without a channel id, so Android needs the default channel to exist.
+  if (os === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'mitda', importance: AndroidImportance.DEFAULT });
+  const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
+  token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
+  return token;
+}
+
+/**
+ * This phone's Expo push token, asking for the permission first; also for guests (the night reminder, TRANSIT.md).
+ * Undefined on the web or when notifications are not allowed. Throws when the token can't be fetched.
+ */
+export async function devicePushToken(): Promise<string | undefined> {
+  if (os !== 'ios' && os !== 'android') return;
+  if (!(await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted) return;
+  const next = await expoToken();
+  register?.({ token: next, platform: os }).catch(() => {});
+  return next;
+}
+
 /**
  * Sends this phone's Expo push token to the server if notifications are allowed and someone is signed in.
  * Never asks for the permission and never throws: call it on app start and right after a permission prompt said yes.
@@ -24,11 +44,7 @@ export async function syncPushToken() {
   if ((os !== 'ios' && os !== 'android') || !register) return;
   try {
     if (!(await Notifications.getPermissionsAsync()).granted) return;
-    // The server sends without a channel id, so Android needs the default channel to exist.
-    if (os === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'mitda', importance: AndroidImportance.DEFAULT });
-    const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
-    token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
-    await register?.({ token, platform: os });
+    await register?.({ token: await expoToken(), platform: os });
   } catch (e) {
     console.warn('push registration failed', e);
   }

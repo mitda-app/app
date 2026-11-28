@@ -1,5 +1,6 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { appStore } from './app-store';
 import { parseBirth, serializeBirth, type Birth } from './age';
 
 // Guest identity for voting without an account (docs/tech/SHARING.md#guest-voting).
@@ -43,7 +44,7 @@ export function nudgeState() {
 }
 export const saveNudgeState = (state: object) => store.set('mitda.nudge', JSON.stringify(state));
 
-// Plans this device created, newest first, so the Pläne tab works without an account (convex/plans.ts `mine`).
+// Plans this device made or opened, newest first, so the Pläne tab works without an account (convex/plans.ts `mine`).
 export function rememberedPlans(): string[] {
   try {
     return JSON.parse(store.get('mitda.plans') ?? '[]');
@@ -51,10 +52,28 @@ export function rememberedPlans(): string[] {
     return [];
   }
 }
-export const rememberPlan = (token: string) => store.set('mitda.plans', JSON.stringify([token, ...rememberedPlans()].slice(0, 20)));
+export const forgetPlan = (token: string) => store.set('mitda.plans', JSON.stringify(rememberedPlans().filter((x) => x !== token)));
+/** Keeps its place when already known: opening an old plan again doesn't push the newer ones out. */
+export const rememberPlan = (token: string) =>
+  rememberedPlans().includes(token) || store.set('mitda.plans', JSON.stringify([token, ...rememberedPlans()].slice(0, 20)));
 
 // Birth month + year and the feed's age card (docs/tech/AGE.md). Not reactive: components read it through src/hooks/use-age.ts.
 export const savedBirth = () => parseBirth(store.get('mitda.birth'));
 export const saveBirth = (birth: Birth | null) => store.set('mitda.birth', birth ? serializeBirth(birth) : '');
-export const ageCardDismissed = () => store.get('mitda.ageCard') === '1';
-export const dismissAgeCard = () => store.set('mitda.ageCard', '1');
+/** Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md): name + position, never an address, never a MOTIS id. */
+export type HomeStop = { name: string; lat: number; lng: number };
+export function savedHome(): HomeStop | undefined {
+  try {
+    const h = JSON.parse(store.get('mitda.home') ?? 'null');
+    return h && typeof h.name === 'string' && Number.isFinite(h.lat) && Number.isFinite(h.lng) ? h : undefined;
+  } catch {
+    return undefined;
+  }
+}
+export const saveHome = (home: HomeStop | null) => store.set('mitda.home', home ? JSON.stringify(home) : '');
+export const ageCardDismissed = () => appStore.get('mitda.ageCard') === '1';
+export const dismissAgeCard = () => appStore.set('mitda.ageCard', '1');
+
+/** Places this device already sent a missing-hours notice for, so a second look-up sends nothing. The newest 40 (SecureStore wants values under 2 KB). */
+export const notifiedNoHours = (): string[] => JSON.parse(store.get('mitda.noHours') || '[]');
+export const saveNotifiedNoHours = (id: string) => store.set('mitda.noHours', JSON.stringify([id, ...notifiedNoHours()].slice(0, 40)));

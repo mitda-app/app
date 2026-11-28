@@ -3,21 +3,22 @@ import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import Animated, { FadeIn, FadeInRight, FadeOutLeft, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInRight, FadeOutLeft, LinearTransition, useReducedMotion } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { categoryIcons } from '@/components/media';
-import { Pop } from '@/components/motion';
+import { fadeOut, Pop, slide, sprung, Swap } from '@/components/motion';
 import { Poster } from '@/components/poster';
 import { BrandInput } from '@/components/sign-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { control, duration, ease, radius, space, stickerFloat, stickerTilt, touchTarget, usePoster } from '@/constants/theme';
+import { categoryColor, categoryColors, control, duration, ease, radius, space, spring, stickerFloat, stickerTilt, touchTarget, usePoster } from '@/constants/theme';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { t } from '@/i18n';
 import { CATEGORIES, type Category } from '@/screens/feed/filters';
@@ -26,8 +27,11 @@ import { syncPushToken } from '@/utils/push';
 
 type Step = 'name' | 'interests' | 'drop' | 'done';
 // Steps move like pages: the old one leaves to the left, the new one comes in from the right. Reduce Motion: they swap.
-const enter = FadeInRight.duration(duration.enter).delay(duration.small).easing(ease.out);
-const exit = FadeOutLeft.duration(duration.small).easing(ease.out);
+// The new one waits until the old one is out of the way; it leaves faster than the next one comes (MOTION.md §2).
+const enter = sprung(FadeInRight).delay(duration.small);
+const exit = sprung(FadeOutLeft, spring.fast);
+// The current dot stretches and its neighbours make room, on a spring. Reduce Motion: only the colour changes.
+const stretch = sprung(LinearTransition, spring.fast);
 
 /** One dot per step, the current one stretched. */
 function Progress({ steps, step }: { steps: Step[]; step: Step }) {
@@ -41,12 +45,13 @@ function Progress({ steps, step }: { steps: Step[]; step: Step }) {
       {steps.map((s, j) => (
         <Animated.View
           key={s}
+          layout={stretch}
           style={{
             height: space.sm,
             width: j === i ? space.xl : space.sm,
             borderRadius: radius.full,
             backgroundColor: j <= i ? p.fg : p.card,
-            transitionProperty: ['width', 'backgroundColor'],
+            transitionProperty: 'backgroundColor',
             transitionDuration: duration.enter,
             transitionTimingFunction: ease.cssOut,
           }}
@@ -68,10 +73,12 @@ function NameStep({ initial, onDone }: { initial: string; onDone: (name: string)
   };
   return (
     <View style={{ gap: space.md }}>
-      {/* Fills in live while typing. */}
-      <ThemedText variant="poster" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ color: p.fg }}>
-        {shown ? t('setup.isIn', { name: shown }) : t('setup.nameAsk')}
-      </ThemedText>
+      {/* Fills in live while typing; the question and the answer cross-fade, the letters don't. */}
+      <Swap id={shown ? 'name' : 'ask'}>
+        <ThemedText variant="poster" accessibilityRole="header" accessibilityLiveRegion="polite" style={{ color: p.fg }}>
+          {shown ? t('setup.isIn', { name: shown }) : t('setup.nameAsk')}
+        </ThemedText>
+      </Swap>
       <ThemedText style={{ color: p.muted }}>{t('setup.nameHint')}</ThemedText>
       <BrandInput
         value={name}
@@ -93,13 +100,17 @@ function NameStep({ initial, onDone }: { initial: string; onDone: (name: string)
 
 /**
  * One interest sticker: crooked and gently bobbing on its own beat until picked; then it pops ~6 % bigger, stands
- * straight and fills with colour, with a checkmark. Reduce Motion: no bobbing or pop, the colour carries the state.
+ * straight and fills with its category colour, with a checkmark. Reduce Motion: no bobbing or pop, the colour carries the state.
+ * The ink edge keeps a picked one a shape on the flamingo poster (every `soft` is ~1:1 against it).
  */
 function Sticker({ category, index, on, onPress }: { category: Category; index: number; on: boolean; onPress: () => void }) {
   const p = usePoster();
   const reduce = useReducedMotion();
   const tilt = stickerTilt[index % stickerTilt.length];
-  const fg = on ? p.onFg : p.fg;
+  const { soft, strong } = categoryColor([category]);
+  // Unpicked: only the mark carries the colour. `strong` drowns on the ink poster, so dark takes `soft`.
+  const mark = useColorScheme() === 'dark' ? soft : strong;
+  const fg = on ? categoryColors.on : p.fg;
   // Same transform shape in every state, so the change animates instead of jumping.
   const pose = (y: number, rotate: string, scale: number) => ({ transform: [{ translateY: y }, { rotate }, { scale }] });
   return (
@@ -107,10 +118,13 @@ function Sticker({ category, index, on, onPress }: { category: Category; index: 
       style={[
         {
           borderRadius: radius.full,
-          backgroundColor: on ? p.on : p.card,
-          transitionProperty: ['transform', 'backgroundColor'],
+          backgroundColor: on ? soft : p.card,
+          // Always there, so picking doesn't change the size and reflow the wrap.
+          borderWidth: 2,
+          borderColor: on ? categoryColors.on : 'transparent',
+          transitionProperty: ['transform', 'backgroundColor', 'borderColor'],
           transitionDuration: reduce ? 0 : duration.enter,
-          transitionTimingFunction: [ease.cssPop, ease.cssOut],
+          transitionTimingFunction: [ease.cssPop, ease.cssOut, ease.cssOut],
         },
         on
           ? pose(0, '0deg', stickerFloat.on)
@@ -142,7 +156,7 @@ function Sticker({ category, index, on, onPress }: { category: Category; index: 
           alignItems: 'center',
           borderRadius: radius.full,
         }}>
-        <Icon name={on ? 'check' : categoryIcons[category]} size="inline" color={fg} />
+        <Icon name={on ? 'check' : categoryIcons[category]} size="inline" color={on ? fg : mark} />
         <ThemedText variant="headline" style={{ color: fg }}>
           {t(`category.${category}`)}
         </ThemedText>
@@ -182,18 +196,21 @@ function InterestsStep({ initial, onDone }: { initial: string[]; onDone: (intere
         </ThemedText>
         <ThemedText style={{ color: p.muted }}>{t('setup.interestsHint')}</ThemedText>
       </View>
-      <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: space.lg, alignContent: 'center', justifyContent: 'center' }}>
-        {CATEGORIES.map((c, i) => (
-          <Sticker
-            key={c}
-            category={c}
-            index={i}
-            on={picked.includes(c)}
-            onPress={() => (running ? undefined : setPicked((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c])))}
-          />
-        ))}
+      {/* The error line (`Setup`) takes its room at the bottom: the stickers, centred as one block, and the buttons glide up. */}
+      <View style={{ flex: 1, justifyContent: 'center' }}>
+        <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.md, rowGap: space.lg, justifyContent: 'center' }}>
+          {CATEGORIES.map((c, i) => (
+            <Sticker
+              key={c}
+              category={c}
+              index={i}
+              on={picked.includes(c)}
+              onPress={() => (running ? undefined : setPicked((list) => (list.includes(c) ? list.filter((x) => x !== c) : [...list, c])))}
+            />
+          ))}
+        </Animated.View>
       </View>
-      <View style={{ gap: space.md }}>
+      <Animated.View layout={slide} style={{ gap: space.md }}>
         <Button
           label={t('setup.next')}
           onPress={() => {
@@ -203,7 +220,7 @@ function InterestsStep({ initial, onDone }: { initial: string[]; onDone: (intere
           }}
         />
         <Button variant="plain" tone="secondaryLabel" label={t('setup.everything')} onPress={everything} />
-      </View>
+      </Animated.View>
     </>
   );
 }
@@ -229,7 +246,10 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
       <View style={{ flex: 1, justifyContent: 'center' }}>
         {/* A preview of the real notification: content, not chrome. */}
         <Animated.View
-          entering={FadeIn.delay(duration.enter).duration(duration.enter)}
+          // After the step itself has come in.
+          entering={sprung(FadeIn, spring.effects).delay(duration.enter)}
+          // The error line (`Setup`) takes its room at the bottom: the preview and the buttons glide up.
+          layout={slide}
           style={{ flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: p.card }}>
           <BrandMark kind="symbol" size={40} />
           <View style={{ flex: 1, gap: space.xxs }}>
@@ -250,7 +270,7 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
           </View>
         </Animated.View>
       </View>
-      <View style={{ gap: space.md }}>
+      <Animated.View layout={slide} style={{ gap: space.md }}>
         <Button icon="bolt" label={t('setup.dropYes')} onPress={yes} />
         <Button
           variant="plain"
@@ -261,7 +281,7 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
             onDone(false);
           }}
         />
-      </View>
+      </Animated.View>
     </>
   );
 }
@@ -330,7 +350,12 @@ export function Setup() {
 
   return (
     <Poster>
-      {current !== 'done' ? <Progress steps={steps} step={current} /> : null}
+      {/* The dots fade out with the last question instead of vanishing. */}
+      {current !== 'done' ? (
+        <Animated.View exiting={fadeOut}>
+          <Progress steps={steps} step={current} />
+        </Animated.View>
+      ) : null}
       <Animated.View key={current} entering={enter} exiting={exit} style={{ flex: 1, gap: space.xl }}>
         {current === 'name' ? (
           <NameStep

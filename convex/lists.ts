@@ -1,12 +1,11 @@
 // Lists: saved events and places (docs/tech/SOCIAL.md). The first save creates "Gemerkt"; every list has an
 // unguessable link (/l/<shareToken>) that anyone can open without an account, like a vote link.
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { eventRow, placeRow } from './feed';
-import { requireUser } from './lib/access';
+import { authUserId, requireUser } from './lib/access';
 import { activeDeal, dealValidAt } from './lib/deals';
 import { imageFor } from './lib/images';
 import { newShareToken } from './lib/plan';
@@ -17,7 +16,7 @@ const HOUR = 3_600_000;
 const PREVIEW = 6; // newest saves per list on the Pläne tab's rail
 
 /** Oldest first: the first one is "Gemerkt", the default for the bookmark button. */
-function listsOf(ctx: QueryCtx, ownerId: Id<'users'>) {
+export function listsOf(ctx: QueryCtx, ownerId: Id<'users'>) {
   return ctx.db
     .query('lists')
     .withIndex('by_owner', (q) => q.eq('ownerId', ownerId))
@@ -66,7 +65,7 @@ async function previewItem(ctx: QueryCtx, item: { kind: 'event' | 'place'; id: s
 export const mine = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return [];
     return Promise.all(
       (await listsOf(ctx, userId)).map(async (l) => ({
@@ -84,7 +83,7 @@ export const mine = query({
 export const forItem = query({
   args: { kind, id: v.string() },
   handler: async (ctx, item) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return [];
     return (await listsOf(ctx, userId)).map((l) => ({ _id: l._id, title: l.title, has: hasItem(l.items, item) }));
   },
@@ -173,7 +172,7 @@ export const get = query({
       _id: list._id,
       title: list.title,
       owner: firstName(owner?.name),
-      mine: list.ownerId === (await getAuthUserId(ctx)),
+      mine: list.ownerId === (await authUserId(ctx)),
       // Events first, soonest on top; then the places in saved order.
       events: rows.flatMap((r) => (r?.kind === 'event' ? [r.event] : [])).sort((a, b) => a.startsAt - b.startsAt),
       places: rows.flatMap((r) => (r?.kind === 'place' ? [r.place] : [])),

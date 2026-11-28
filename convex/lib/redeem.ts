@@ -1,11 +1,20 @@
 // Redemption rules (docs/tech/MANAGE.md "Redemption", docs/tech/AGE.md). Pure: no server imports.
+import { metersBetween, type LatLng } from '../../src/utils/near.ts';
 import { dealAgeMin } from './age.ts';
+import { localDate } from './series.ts';
 
 const DAY = 24 * 60 * 60 * 1000;
 export const SHOW_MS = 10 * 60 * 1000;
+/** A claim holds a spot in the limits this long; activate it in front of staff before then. */
+export const CLAIM_MS = 15 * 60 * 1000;
 export const MAX_GROUP = 50;
+/** Activation only this close to the venue, after taking off the phone's own accuracy (at most ACCURACY_MAX). */
+export const NEAR_M = 150;
+const ACCURACY_MAX = 100;
+// The night runs to 06:00 (like the feed): a deal from 20:00 to 02:00 is one night, not two days.
+const NIGHT_CUT = 6 * 60 * 60 * 1000;
 
-type Tier = { minGroupSize: number; perk: string; perkAlcoholFree?: string };
+type Tier = { minGroupSize: number; perk: string; perkAlcoholFree?: string; condition?: string };
 type DealRules = { tiers: Tier[]; ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string };
 
 /** The highest tier the group reaches, or null when it is smaller than the lowest tier. */
@@ -19,23 +28,72 @@ export type RedeemError = 'bad group size' | 'age needed' | 'too young' | 'group
  * What a group of this size and a guest of this age gets: the perk, or the error code.
  * Alcohol deal + unknown age = ask first; too young = the alcohol-free perk if the deal has one for a reached tier.
  */
-export function redeemPerk(deal: DealRules, groupSize: number, age: number | undefined): { perk: string; alcoholFree: boolean } | RedeemError {
+export function redeemPerk(
+  deal: DealRules,
+  groupSize: number,
+  age: number | undefined,
+): { perk: string; alcoholFree: boolean; condition?: string } | RedeemError {
   if (!Number.isInteger(groupSize) || groupSize < 1 || groupSize > MAX_GROUP) return 'bad group size';
   const ageMin = dealAgeMin(deal);
   if (ageMin !== undefined && age === undefined) return 'age needed';
   if (ageMin === undefined || age! >= ageMin) {
     const tier = pickTier(deal.tiers, groupSize);
-    return tier ? { perk: tier.perk, alcoholFree: false } : 'group too small';
+    return tier ? { perk: tier.perk, alcoholFree: false, ...(tier.condition && { condition: tier.condition }) } : 'group too small';
   }
   const free = deal.titleAlcoholFree ? deal.tiers.filter((t) => t.perkAlcoholFree) : [];
   if (!free.length) return 'too young';
   const tier = pickTier(free, groupSize);
-  return tier ? { perk: tier.perkAlcoholFree!, alcoholFree: true } : 'group too small';
+  return tier ? { perk: tier.perkAlcoholFree!, alcoholFree: true, ...(tier.condition && { condition: tier.condition }) } : 'group too small';
 }
 
-/** `maxRedemptionsPerDay` unset = no limit. */
-export function soldOut(redeemedToday: number, maxPerDay: number | undefined) {
-  return maxPerDay !== undefined && redeemedToday >= maxPerDay;
+export type Period = 'day' | 'week' | 'month' | 'ever';
+export type Limit = { count: number; period: Period };
+
+/** The city-local night of `ms`: its date, with the day running to 06:00. 'YYYY-MM-DD'. */
+export const nightOf = (ms: number, tz: string) => localDate(ms - NIGHT_CUT, tz);
+
+const addDays = (date: string, n: number) => new Date(Date.parse(date + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
+
+/** First night of the period `night` is in (week = Monday), '' for 'ever'. Rows with `day >=` it are in the period. */
+export function periodStart(period: Period, night: string) {
+  if (period === 'ever') return '';
+  if (period === 'day') return night;
+  if (period === 'month') return night.slice(0, 8) + '01';
+  const weekday = (new Date(night + 'T00:00:00Z').getUTCDay() + 6) % 7; // 0 = Mon
+  return addDays(night, -weekday);
+}
+
+/** The first night of the next period: when a guest at their limit can claim again. null for 'ever'. */
+export function nextPeriod(period: Period, night: string) {
+  if (period === 'ever') return null;
+  if (period === 'day') return addDays(night, 1);
+  if (period === 'week') return addDays(periodStart('week', night), 7);
+  const [y, m] = night.split('-').map(Number);
+  return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 10);
+}
+
+/** The per-guest limit: once per night unless the venue set one. */
+export const guestLimit = (deal: { perGuest?: Limit }): Limit => deal.perGuest ?? { count: 1, period: 'day' };
+
+/** The total limit; old deals kept a daily number in `maxRedemptionsPerDay`. */
+export const dealCap = (deal: { cap?: Limit; maxRedemptionsPerDay?: number }): Limit | undefined =>
+  deal.cap ?? (deal.maxRedemptionsPerDay !== undefined ? { count: deal.maxRedemptionsPerDay, period: 'day' } : undefined);
+
+type Row = { claimedUntil?: number; activatedAt?: number };
+
+/** Activated, or from before claims existed (no `claimedUntil`). Only these count in stats and fees. */
+export const activated = (r: Row) => r.activatedAt !== undefined || r.claimedUntil === undefined;
+
+/** Holds a spot in the limits: activated, or a claim that hasn't run out. */
+export const holdsSpot = (r: Row, now: number) => activated(r) || r.claimedUntil! > now;
+
+/** Spots taken out of `limit`. */
+export const used = (rows: Row[], now: number) => rows.filter((r) => holdsSpot(r, now)).length;
+
+/** Whether a phone at `at` (± `accuracy` m) may be at the venue at `place`. A big site counts out to its radius. */
+export function nearVenue(place: LatLng & { radiusM?: number }, at: LatLng, accuracy: number) {
+  if (![at.lat, at.lng, accuracy].every(Number.isFinite) || accuracy < 0) return false;
+  return metersBetween(place, at) - Math.min(accuracy, ACCURACY_MAX) <= NEAR_M + (place.radiusM ?? 0);
 }
 
 /** Staff should check the ID: an alcohol deal, and the guest got the regular perk. */
@@ -56,4 +114,33 @@ export function tally(rows: { _creationTime: number; groupSize: number }[], now:
     }
   }
   return out;
+}
+
+/** The phone's fix at activation, as expo-location gives it. `platform` = EXPO_OS. Never stored. */
+export type Fix = LatLng & { accuracy: number; timestamp?: number; mocked?: boolean; platform?: string };
+
+/** Older or newer than this against the server clock: a replayed fix. */
+export const FIX_MAX_AGE_MS = 2 * 60 * 1000;
+
+/**
+ * How far to trust a fix (docs/tech/MANAGE.md "Location checks"). `mocked` = the OS says so: block, tell the guest.
+ * `suspect` = near-certain fake (a pin on the venue's exact coordinates, no accuracy on a phone, a replayed fix): block,
+ * neutral notice. `weak` = plausible but odd: allow, flag for staff. The rule that fired goes to the security log.
+ */
+export function locationVerdict(
+  place: LatLng,
+  fix: Fix,
+  now: number,
+): { kind: 'ok' } | { kind: 'mocked' } | { kind: 'suspect' | 'weak'; rule: string } {
+  if (fix.mocked === true) return { kind: 'mocked' };
+  const web = fix.platform === 'web';
+  // Spoofers drop the pin on the venue: a real fix within ~10 cm of the stored point is all but impossible.
+  if (Math.abs(fix.lat - place.lat) < 1e-6 && Math.abs(fix.lng - place.lng) < 1e-6) return { kind: 'suspect', rule: 'venue pin' };
+  // A phone's OS always reports an accuracy; some browsers don't (the client sends 0 then).
+  if (!web && !(fix.accuracy > 0)) return { kind: 'suspect', rule: 'no accuracy' };
+  if (fix.timestamp !== undefined && !(Math.abs(now - fix.timestamp) <= FIX_MAX_AGE_MS)) return { kind: 'suspect', rule: 'stale fix' };
+  if (web) return { kind: 'weak', rule: 'web' }; // browsers can't report spoofing at all
+  // Android's fused provider gives fractional metres; mock apps often set a whole number. iOS rounds itself, so not there.
+  if (fix.platform === 'android' && Number.isInteger(fix.accuracy)) return { kind: 'weak', rule: 'round accuracy' };
+  return { kind: 'ok' };
 }

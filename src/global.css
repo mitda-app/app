@@ -1,29 +1,29 @@
-/* Web fallbacks for the semantic colors in src/constants/theme.ts (iOS system colors as reference). */
+/* Web values of the semantic colors in src/constants/theme.ts: the same subtle brand tint as iOS (`tint` there). */
 :root {
-  --background: #ffffff;
-  --grouped-background: #f2f2f7;
-  --surface: #f2f2f7;
+  --background: #fffcfd;
+  --grouped-background: #f8f3f5;
+  --surface: #f7f1f4;
   --surface-raised: #ffffff;
-  --fill: #e5e5ea;
-  --label: #000000;
-  --secondary-label: rgba(60, 60, 67, 0.6);
-  --tertiary-label: rgba(60, 60, 67, 0.3);
-  --separator: #c6c6c8;
+  --fill: #eee6ea;
+  --label: #2a0a1e;
+  --secondary-label: rgba(42, 10, 30, 0.64);
+  --tertiary-label: rgba(42, 10, 30, 0.32);
+  --separator: #e0d6db;
   --destructive: #ff3b30;
   color-scheme: light dark;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0b0b0f;
-    --grouped-background: #000000;
-    --surface: #1c1c1e;
-    --surface-raised: #2c2c2e;
-    --fill: #3a3a3c;
-    --label: #ffffff;
-    --secondary-label: rgba(235, 235, 245, 0.6);
-    --tertiary-label: rgba(235, 235, 245, 0.3);
-    --separator: #38383a;
+    --background: #0d090b;
+    --grouped-background: #070506;
+    --surface: #1c1619;
+    --surface-raised: #2a2227;
+    --fill: #382f34;
+    --label: #fff5fa;
+    --secondary-label: rgba(255, 245, 250, 0.64);
+    --tertiary-label: rgba(255, 245, 250, 0.32);
+    --separator: #3a3035;
     --destructive: #ff453a;
   }
 }

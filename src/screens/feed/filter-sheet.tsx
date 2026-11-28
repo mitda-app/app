@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
@@ -7,6 +7,7 @@ import { Chip } from '@/components/chip';
 import { Segmented } from '@/components/segmented';
 import { Sheet, useCloseSheet } from '@/components/sheet';
 import { space } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
@@ -34,8 +35,7 @@ export function FilterSheet() {
   const gate = useGate();
   const close = useCloseSheet();
   // The last known count stays while the next one loads, so the button doesn't blink.
-  const [shown, setShown] = useState(count);
-  if (count !== undefined && count !== shown) setShown(count);
+  const shown = useKept(count);
   const filtered = filterLabels(filters).length > 0;
 
   const flagChips = (flags: Flag[]) => (
@@ -74,7 +74,7 @@ export function FilterSheet() {
         <Segmented options={KINDS.map((k) => ({ value: k, label: t(`filter.${k}`) }))} value={filters.kind} onChange={setKind} />
         <View style={chips} accessibilityLabel={t('filter.category')}>
           {CATEGORIES.map((c) => (
-            <Chip key={c} label={t(`category.${c}`)} selected={filters.category === c} onPress={() => toggleCategory(c)} />
+            <Chip key={c} category={c} label={t(`category.${c}`)} selected={filters.category === c} onPress={() => toggleCategory(c)} />
           ))}
         </View>
       </Group>

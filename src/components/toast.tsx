@@ -1,35 +1,77 @@
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Host } from '@expo/ui';
+import type { SnackbarHostRef } from '@expo/ui/jetpack-compose';
+import { GlassView } from 'expo-glass-effect';
+import { useFocusEffect } from 'expo-router';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, View } from 'react-native';
-import Animated, { FadeInDown, FadeOut } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { AppBanner } from '@/components/app-banner';
 import { Button } from '@/components/button';
+import { fadeOut, rise } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { colors, duration, ease, MaxContentWidth, radius, shadow, space, touchTarget } from '@/constants/theme';
+import { WavingHand } from '@/components/waving-hand';
+import { colors, duration, iconSize, liquidGlass, MaxContentWidth, radius, shadow, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 
-type ToastApi = { show(text: string, opts?: { undo?: () => void }): void };
-type Shown = { id: number; text: string; undo?: () => void };
+type ToastApi = { show(text: string, opts?: { undo?: () => void; /** The brand hand waves in front (friendly moments only, never errors). */ hand?: boolean }): void };
+type Shown = { id: number; text: string; undo?: () => void; hand?: boolean };
 
 const ToastContext = createContext<ToastApi>({ show: () => {} });
+const ClearanceContext = createContext<(height: number) => void>(() => {});
+const android = process.env.EXPO_OS === 'android';
+// Required only on Android: the Compose entry patches Image.resolveAssetSource on load, which react-native-web lacks,
+// so a plain import took down every server-rendered page.
+const SnackbarHost =
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- loaded only on Android
+  process.env.EXPO_OS === 'android' ? (require('@expo/ui/jetpack-compose') as typeof import('@expo/ui/jetpack-compose')).SnackbarHost : undefined;
 
 /**
  * Short confirmation at the bottom of the screen (COMPONENTS.md "Feedback"): "Gespeichert.", "Link kopiert.", with an
- * optional undo. Errors go in a `StatusLine` above the action; only a row action with no form reports its error here. Always paired with a haptic by the caller.
+ * optional undo. Feedback only, never a tip. Errors go in a `StatusLine` above the action; only a row action with no
+ * form reports its error here. Always paired with a haptic by the caller.
  */
 export const useToast = (): ToastApi => useContext(ToastContext);
 
-/** Mounted once in the root layout. One toast at a time: a new one replaces the old. */
+/**
+ * A screen with chrome along the bottom (tab bar, action bar) says how tall it is, so a toast sits above it and never
+ * on a control. While the screen is focused; 0 again when it leaves.
+ */
+export function useToastClearance(height: number) {
+  const set = useContext(ClearanceContext);
+  useFocusEffect(
+    useCallback(() => {
+      set(height);
+      return () => set(0);
+    }, [height, set]),
+  );
+}
+
+/**
+ * Mounted once in the root layout. One toast at a time: a new one replaces the old.
+ * iOS: a Liquid Glass capsule (iOS 26; a raised surface before), like the system's own floating controls.
+ * Android: the Material 3 snackbar itself. Web: the raised capsule.
+ */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const [clearance, setClearance] = useState(0);
   const [toast, setToast] = useState<Shown>();
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const snackbar = useRef<SnackbarHostRef>(null);
   const api = useMemo<ToastApi>(
     () => ({
       show(text, opts) {
+        if (android) {
+          // The snackbar announces itself and queues; its action is the undo.
+          snackbar.current
+            ?.showSnackbar({ message: text, actionLabel: opts?.undo ? t('manage.shell.undo') : undefined, duration: opts?.undo ? 'long' : 'short' })
+            .then((r) => r === 'actionPerformed' && opts?.undo?.());
+          return;
+        }
         clearTimeout(timer.current);
-        setToast({ id: Date.now(), text, undo: opts?.undo });
-        // Android and web read the live region below; iOS has none.
+        setToast({ id: Date.now(), text, undo: opts?.undo, hand: opts?.hand });
+        // Web reads the live region below; iOS has none.
         if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
         timer.current = setTimeout(() => setToast(undefined), opts?.undo ? duration.toastUndo : duration.toast);
       },
@@ -38,52 +80,63 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   );
   useEffect(() => () => clearTimeout(timer.current), []);
 
+  const bottom = insets.bottom + clearance + space.sm;
+  const capsule = {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: space.sm,
+    minHeight: touchTarget,
+    paddingLeft: space.lg,
+    paddingRight: toast?.undo ? space.xs : space.lg,
+    paddingVertical: space.xs,
+    borderRadius: radius.full,
+  } as const;
+  const body = toast ? (
+    <>
+      {toast.hand ? <WavingHand size={iconSize.body} wave={toast.id} /> : null}
+      <ThemedText variant="subhead" style={{ flexShrink: 1 }}>
+        {toast.text}
+      </ThemedText>
+      {toast.undo ? (
+        <Button
+          variant="plain"
+          label={t('manage.shell.undo')}
+          style={{ paddingHorizontal: space.md }}
+          onPress={() => {
+            clearTimeout(timer.current);
+            setToast(undefined);
+            toast.undo?.();
+          }}
+        />
+      ) : null}
+    </>
+  ) : null;
+
   return (
-    <ToastContext.Provider value={api}>
-      {children}
-      <View
-        pointerEvents="box-none"
-        style={{ position: 'absolute', left: 0, right: 0, bottom: insets.bottom + space.lg, paddingHorizontal: space.lg, alignItems: 'center' }}>
-        {toast ? (
-          <Animated.View
-            key={toast.id}
-            // Reanimated skips both while Reduce Motion is on: the toast then just appears and disappears.
-            entering={FadeInDown.duration(duration.enter).easing(ease.out)}
-            exiting={FadeOut.duration(duration.small)}
-            role="status"
-            accessibilityLiveRegion="polite"
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: space.sm,
-              minHeight: touchTarget,
-              maxWidth: MaxContentWidth,
-              paddingLeft: space.lg,
-              paddingRight: toast.undo ? space.xs : space.lg,
-              paddingVertical: space.xs,
-              borderRadius: radius.lg,
-              borderCurve: 'continuous',
-              backgroundColor: colors.surfaceRaised,
-              boxShadow: shadow.floating,
-            }}>
-            <ThemedText variant="subhead" style={{ flexShrink: 1 }}>
-              {toast.text}
-            </ThemedText>
-            {toast.undo ? (
-              <Button
-                variant="plain"
-                label={t('manage.shell.undo')}
-                style={{ paddingHorizontal: space.md }}
-                onPress={() => {
-                  clearTimeout(timer.current);
-                  setToast(undefined);
-                  toast.undo?.();
-                }}
-              />
-            ) : null}
-          </Animated.View>
-        ) : null}
-      </View>
-    </ToastContext.Provider>
+    <ClearanceContext.Provider value={setClearance}>
+      <ToastContext.Provider value={api}>
+        {children}
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom, paddingHorizontal: space.lg, alignItems: 'center' }}>
+          {/* Web: the app card rides the same clearance, so it too sits above the tab bar or action bar. */}
+          {process.env.EXPO_OS === 'web' ? <AppBanner /> : null}
+          {SnackbarHost ? (
+            <Host matchContents={{ vertical: true }} style={{ width: '100%', maxWidth: MaxContentWidth }}>
+              <SnackbarHost ref={snackbar} />
+            </Host>
+          ) : toast ? (
+            <Animated.View key={toast.id} entering={rise} exiting={fadeOut} role="status" accessibilityLiveRegion="polite" style={{ maxWidth: MaxContentWidth }}>
+              {/* No opacity or overflow on the glass itself (PLATFORMS.md "Liquid Glass rules"). */}
+              {liquidGlass ? (
+                <GlassView isInteractive style={capsule}>
+                  {body}
+                </GlassView>
+              ) : (
+                <View style={[capsule, { backgroundColor: colors.surfaceRaised, boxShadow: shadow.floating }]}>{body}</View>
+              )}
+            </Animated.View>
+          ) : null}
+        </View>
+      </ToastContext.Provider>
+    </ClearanceContext.Provider>
   );
 }

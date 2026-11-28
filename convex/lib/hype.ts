@@ -12,7 +12,8 @@ export type HypeOverride = (typeof OVERRIDES)[number];
 export type Proof = Hype | 'geheimtipp' | 'neu';
 
 /** Per distinct person, per item. Strongest = hardest to fake. */
-export const WEIGHT = { redeem: 5, round: 4, plan: 3, win: 2, save: 2, follow: 2, vote: 1 } as const;
+// `super`: "War super" the morning after (docs/tech/VISITS.md): they went and liked it, as sure as a redemption.
+export const WEIGHT = { redeem: 5, super: 5, round: 4, plan: 3, win: 2, save: 2, follow: 2, vote: 1 } as const;
 export type Signal = keyof typeof WEIGHT;
 export const OPEN_WEIGHT = 0.2; // one open of a detail page; anonymous, so it can only double what people did
 export const FLOOR = 5; // distinct people before anything gets a label: one friend group is not hype
@@ -22,6 +23,7 @@ export const WINDOW = (1 + PRIOR_WEEKS) * WEEK; // older dated signals are not r
 export const NEW_FOR = 14 * DAY;
 
 type Sums = { score: number; recent: number; prior: number };
+// `opens`: everything anonymous (page opens, guest plans and votes); it can at most double `did`.
 type Entry = { did: Sums; opens: Sums; people: Set<string>; seen: Set<string> };
 const zero = (): Sums => ({ score: 0, recent: 0, prior: 0 });
 
@@ -54,6 +56,10 @@ export function tally(now: number, halfLife?: number) {
     },
     opens(id: string, count: number, at: number) {
       bump(entry(id).opens, OPEN_WEIGHT * count, at);
+    },
+    /** A signal without an account (guest plan or vote): nobody to count once, so it goes with the opens, capped the same way. */
+    anon(id: string, signal: Signal, at?: number) {
+      bump(entry(id).opens, WEIGHT[signal], at);
     },
   };
 }

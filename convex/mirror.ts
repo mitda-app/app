@@ -8,19 +8,19 @@ import { fetchableUrl, imageType, MAX_IMAGE_BYTES } from './lib/images';
 // Pasted image links and stock photos are copied into our own storage once, so no client ever loads a picture from a
 // third-party host (it would see the user's IP; docs/tech/DATA_MODEL.md#images). Until the copy exists clients get no
 // picture (brand fallback); a failed copy stays that way.
-const table = v.union(v.literal('places'), v.literal('events'));
-type Table = 'places' | 'events';
+const table = v.union(v.literal('places'), v.literal('events'), v.literal('links'));
+type Table = 'places' | 'events' | 'links';
 type Item = { table: Table; id: string };
 type Todo = Item & { link: string | null; stock: string | null };
 const PAGE = 100;
 
-const todoOf = (d: Doc<'places'> | Doc<'events'>) => ({
+const todoOf = (d: Doc<'places'> | Doc<'events'> | Doc<'links'>) => ({
   link: d.imageUrl && !d.imageCopyId ? d.imageUrl : null,
-  stock: d.stockImage && !d.stockImage.storageId ? d.stockImage.url : null,
+  stock: 'stockImage' in d && d.stockImage && !d.stockImage.storageId ? d.stockImage.url : null,
 });
 
 /** Call after writing an entry's imageUrl or stockImage: copies what is not copied yet, in the background. */
-export async function mirrorImages(ctx: MutationCtx, items: { table: Table; id: Id<'places'> | Id<'events'> }[]) {
+export async function mirrorImages(ctx: MutationCtx, items: { table: Table; id: Id<'places'> | Id<'events'> | Id<'links'> }[]) {
   if (items.length) await ctx.scheduler.runAfter(0, internal.mirror.run, { items });
 }
 
@@ -46,16 +46,16 @@ export const save = internalMutation({
     const doc = docId && (await ctx.db.get(docId));
     if (!docId || !doc) return false;
     if (kind === 'link' && doc.imageUrl === url && !doc.imageCopyId) await ctx.db.patch(docId, { imageCopyId: storageId });
-    else if (kind === 'stock' && doc.stockImage?.url === url && !doc.stockImage.storageId)
+    else if (kind === 'stock' && 'stockImage' in doc && doc.stockImage?.url === url && !doc.stockImage.storageId)
       await ctx.db.patch(docId, { stockImage: { ...doc.stockImage, storageId } });
     else return false;
     return true;
   },
 });
 
-/** Reads at most `max` bytes; null when the body is longer. */
-async function readCapped(res: Response, max: number) {
-  if (Number(res.headers.get('content-length') ?? 0) > max || !res.body) return null;
+/** Reads at most `max` bytes; null when the body is longer, unless `cut` (then the first `max` bytes). */
+export async function readCapped(res: Response, max: number, cut = false) {
+  if ((!cut && Number(res.headers.get('content-length') ?? 0) > max) || !res.body) return null;
   const reader = res.body.getReader();
   const parts: Uint8Array[] = [];
   let size = 0;
@@ -65,7 +65,7 @@ async function readCapped(res: Response, max: number) {
     size += value.byteLength;
     if (size > max) {
       await reader.cancel();
-      return null;
+      return cut ? parts : null;
     }
     parts.push(value);
   }

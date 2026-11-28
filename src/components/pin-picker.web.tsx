@@ -1,23 +1,26 @@
 import 'maplibre-gl/dist/maplibre-gl.css';
 
-import type { Map as MapLibreMap } from 'maplibre-gl';
+import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { useBrand } from '@/constants/theme';
+import { mapArea, mapPalette, mapPin, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { CITY_CENTER, MAP_STYLE } from '@/utils/map-pins';
+import { circleRing, CITY_CENTER, MAP_STYLE } from '@/utils/map-pins';
 
 import type { PinPickerProps } from './pin-picker';
 
-/** Web: MapLibre GL + OpenFreeMap, loaded in an effect like event-map.web.tsx. Click sets the pin, the pin can be dragged. */
-export function PinPicker({ value, onChange, style }: PinPickerProps) {
+/** Web: MapLibre GL + OpenFreeMap, loaded in an effect like event-map.web.tsx. Click sets the pin, the pin can be dragged. The area and the marks are map layers. */
+export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerProps) {
   const ref = useRef<HTMLElement>(null);
   const [gl, setGl] = useState<{ lib: typeof import('maplibre-gl'); map: MapLibreMap }>();
+  const [styled, setStyled] = useState<MapLibreMap>();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const brand = useBrand();
   // Where the map opens; later pin moves must not recreate it.
   const [start] = useState(() => ({ at: value ?? CITY_CENTER, zoom: value ? 15 : 12.5 }));
+  // With marks a click adds one (the entrances' map), so the pin can't be dragged there: it is moved on its own map.
+  const fixed = !!marks;
 
   useEffect(() => {
     let created: MapLibreMap | undefined;
@@ -29,13 +32,36 @@ export function PinPicker({ value, onChange, style }: PinPickerProps) {
       created.addControl(new lib.AttributionControl({ compact: true }), 'top-right');
       created.getCanvas().style.cursor = 'crosshair';
       setGl({ lib, map: created });
+      // Layers need the style: the site's area, and over it the numbered marks. Both lie under the pin (a DOM marker).
+      const made = created;
+      made.once('style.load', () => {
+        const none: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
+        made.addSource('area', { type: 'geojson', data: none });
+        made.addSource('marks', { type: 'geojson', data: none });
+        made.addLayer({ id: 'area', type: 'fill', source: 'area', paint: { 'fill-color': brand.accent, 'fill-opacity': mapArea.fill } });
+        made.addLayer({ id: 'area-line', type: 'line', source: 'area', paint: { 'line-color': brand.accent, 'line-width': mapArea.line } });
+        made.addLayer({
+          id: 'marks',
+          type: 'circle',
+          source: 'marks',
+          paint: { 'circle-radius': mapArea.mark, 'circle-color': brand.selected, 'circle-stroke-width': mapPin.stroke, 'circle-stroke-color': mapPalette[scheme].pinStroke },
+        });
+        made.addLayer({
+          id: 'marks-n',
+          type: 'symbol',
+          source: 'marks',
+          layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': mapArea.markText, 'text-allow-overlap': true }, // the font: see event-map.android.tsx
+          paint: { 'text-color': brand.onSelected },
+        });
+        setStyled(made);
+      });
     });
     return () => {
       cancelled = true;
       created?.remove();
       setGl(undefined);
     };
-  }, [scheme, start]);
+  }, [scheme, start, brand]);
 
   useEffect(() => {
     if (!gl) return;
@@ -48,7 +74,7 @@ export function PinPicker({ value, onChange, style }: PinPickerProps) {
 
   useEffect(() => {
     if (!gl || !value) return;
-    const marker = new gl.lib.Marker({ color: brand.accent, draggable: true }).setLngLat([value.lng, value.lat]).addTo(gl.map);
+    const marker = new gl.lib.Marker({ color: brand.accent, draggable: !fixed }).setLngLat([value.lng, value.lat]).addTo(gl.map);
     marker.on('dragend', () => {
       const at = marker.getLngLat();
       onChange({ lat: at.lat, lng: at.lng });
@@ -56,7 +82,19 @@ export function PinPicker({ value, onChange, style }: PinPickerProps) {
     return () => {
       marker.remove();
     };
-  }, [gl, value, onChange, brand.accent]);
+  }, [gl, value, onChange, brand.accent, fixed]);
+
+  // Live as the pin, the radius or the marks change; the camera stays. A removed map (another scheme) has no source left.
+  useEffect(() => {
+    styled?.getSource<GeoJSONSource>('area')?.setData({
+      type: 'FeatureCollection',
+      features: value && radiusM ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [circleRing(value, radiusM)] }, properties: {} }] : [],
+    });
+    styled?.getSource<GeoJSONSource>('marks')?.setData({
+      type: 'FeatureCollection',
+      features: (marks ?? []).map((m, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [m.lng, m.lat] }, properties: { n: String(i + 1) } })),
+    });
+  }, [styled, value, radiusM, marks]);
 
   // MapLibre's CSS sets position: relative on its container, so the container is an inner view (see event-map.web.tsx).
   return (

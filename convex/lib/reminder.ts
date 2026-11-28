@@ -1,0 +1,189 @@
+// Night reminder for "Wie komm ich heim?" (docs/tech/TRANSIT.md "Night reminder (server)"): when to re-check, when to
+// push, what the push says, and the live-surface state. Pure; tested in reminder.test.ts. Used by convex/homeReminders.ts.
+import { v } from 'convex/values';
+
+import { fromWallClock, wallClock } from './time.ts';
+import type { Connection, HomeAnswer } from './transit.ts';
+
+const MIN = 60_000;
+
+const connection = v.object({
+  departs: v.number(),
+  arrives: v.number(),
+  stop: v.string(),
+  walkMin: v.number(),
+  changes: v.number(),
+  lines: v.array(v.string()),
+  live: v.boolean(),
+});
+/** Validator for a stored HomeAnswer (lib/transit.ts). */
+export const homeAnswerV = v.union(
+  v.object({ kind: v.literal('last'), last: connection }),
+  v.object({ kind: v.literal('gone'), first: connection }),
+  v.object({ kind: v.literal('walk'), walkMin: v.number() }),
+  v.object({ kind: v.literal('unpublished'), until: v.number() }),
+  v.object({ kind: v.literal('unknown') }),
+);
+
+// --- Schedule ---
+
+/**
+ * Re-checks (each one MOTIS call): `afternoon` 15:00 on the event day, then 60/30/10 min before you have to leave
+ * (departure minus the walk to the stop). `end` closes the Live Activity after the departure and calls no MOTIS.
+ * With the check at start that is at most 5 MOTIS calls per reminder.
+ */
+export type Step = 'afternoon' | 'm60' | 'm30' | 'm10' | 'end';
+export const STEPS: Step[] = ['afternoon', 'm60', 'm30', 'm10', 'end'];
+
+export const lastOf = (a: HomeAnswer): Connection | null => (a.kind === 'last' ? a.last : null);
+export const leaveAt = (c: Connection) => c.departs - c.walkMin * MIN;
+
+/** All steps for an answer, in time order. Without a last connection the event's end stands in for "leave". */
+export function stepTimes(answer: HomeAnswer, after: number, tz: string): { step: Step; at: number }[] {
+  const c = lastOf(answer);
+  const anchor = c ? leaveAt(c) : after;
+  const w = wallClock(after, tz);
+  // An event ending after midnight belongs to the evening before.
+  const afternoon = fromWallClock(w.y, w.m, w.h < 12 ? w.d - 1 : w.d, 15, tz);
+  const out: { step: Step; at: number }[] = [];
+  if (afternoon < anchor - 60 * MIN) out.push({ step: 'afternoon', at: afternoon });
+  out.push({ step: 'm60', at: anchor - 60 * MIN });
+  if (c) out.push({ step: 'm30', at: anchor - 30 * MIN }, { step: 'm10', at: anchor - 10 * MIN });
+  out.push({ step: 'end', at: (c?.departs ?? after) + 2 * MIN });
+  return out;
+}
+
+/**
+ * The next step to run. Steps that are already overdue collapse into the latest of them (the others go to `skip`),
+ * so a departure that moved earlier, or a late opt-in, never fires a burst of checks.
+ */
+export function nextStep(answer: HomeAnswer, after: number, tz: string, now: number, done: Step[]) {
+  const todo = stepTimes(answer, after, tz).filter((s) => !done.includes(s.step));
+  if (todo.length === 0) return null;
+  const overdue = todo.filter((s) => s.at <= now);
+  if (overdue.length === 0) return { ...todo[0], skip: [] as Step[] };
+  const last = overdue[overdue.length - 1];
+  return { step: last.step, at: now, skip: overdue.slice(0, -1).map((s) => s.step) };
+}
+
+/** Steps a fresh reminder skips: the check at start already covers everything due by now. */
+export const dueAtStart = (answer: HomeAnswer, after: number, tz: string, now: number) =>
+  stepTimes(answer, after, tz).filter((s) => s.at <= now && s.step !== 'end').map((s) => s.step);
+
+/** Deleted then: the night is over (TRANSIT.md: no data kept longer). */
+export const cleanupAt = (after: number, nightEnd: number) => Math.max(after, nightEnd) + 3 * 60 * MIN;
+
+// --- Change detection ---
+
+export type Change = 'none' | 'earlier' | 'later' | 'stop' | 'gone' | 'back';
+
+/** What changed between two answers that someone would want to know about. A failed check (`unknown`) changes nothing. */
+export function changeOf(prev: HomeAnswer, next: HomeAnswer): Change {
+  const p = lastOf(prev);
+  const n = lastOf(next);
+  if (p && n) {
+    const d = n.departs - p.departs;
+    if (d <= -2 * MIN) return 'earlier';
+    if (d >= 2 * MIN) return 'later';
+    return n.stop !== p.stop ? 'stop' : 'none';
+  }
+  if (p && next.kind === 'gone') return 'gone';
+  if (n && prev.kind === 'gone') return 'back';
+  return 'none';
+}
+
+// --- Copy (German, du) ---
+
+export type Copy = { title: string; body: string };
+
+export function hhmm(ms: number, tz: string) {
+  const w = wallClock(ms, tz);
+  return `${String(w.h).padStart(2, '0')}:${String(w.min).padStart(2, '0')}`;
+}
+const where = (c: Connection, tz: string) =>
+  `${hhmm(c.departs, tz)} ab ${c.stop}${c.walkMin > 0 ? ` · ${c.walkMin} Min. zu Fuß` : ''}`;
+const goneCopy = (first: Connection, tz: string): Copy => ({
+  title: 'Heute fährt nichts mehr – Taxi?',
+  body: `Erste Verbindung am Morgen: ${hhmm(first.departs, tz)} ab ${first.stop}`,
+});
+
+/** The planned "time to go" push. Null when there is nothing to leave for (walk, unknown, unpublished). */
+export function reminderCopy(answer: HomeAnswer, change: Change, now: number, tz: string): Copy | null {
+  if (answer.kind === 'gone') return goneCopy(answer.first, tz);
+  const c = lastOf(answer);
+  if (!c) return null;
+  const n = Math.round((leaveAt(c) - now) / MIN);
+  return {
+    title: n <= 1 ? 'Jetzt los' : `In ${n} Min. los`,
+    body: `${change === 'none' ? 'Letzte Verbindung' : 'Neue letzte Verbindung:'} ${where(c, tz)}`,
+  };
+}
+
+/** The push for a changed answer. */
+export function changeCopy(change: Change, answer: HomeAnswer, tz: string): Copy | null {
+  if (change === 'gone' && answer.kind === 'gone') return goneCopy(answer.first, tz);
+  const c = lastOf(answer);
+  if (!c || change === 'none' || change === 'gone') return null;
+  const title = { earlier: 'Früher los als gedacht', later: 'Du hast mehr Zeit', stop: 'Anderer Abfahrtsort', back: 'Doch noch ein Weg heim' }[change];
+  return { title, body: `${change === 'back' ? 'Letzte Verbindung' : 'Neue letzte Verbindung:'} ${where(c, tz)}` };
+}
+
+// --- Live surface (Android ongoing notification, iOS Live Activity) ---
+
+/** Shared with the native side: keep in sync with the Live Activity / Android notification code. */
+export type HeimwegState = {
+  departs: number;
+  leaveAt: number; // departs - walkMin * 60000
+  stop: string;
+  lines: string; // joined with ' › '
+  walkMin: number;
+  status: 'ok' | 'changed' | 'gone';
+  live: boolean;
+};
+
+/** Null when there is no connection to show (walk, unknown, unpublished). `changed` = changed at any check tonight. */
+export function toHeimwegState(answer: HomeAnswer, changed: boolean): HeimwegState | null {
+  const c = answer.kind === 'last' ? answer.last : answer.kind === 'gone' ? answer.first : null;
+  if (!c) return null;
+  return {
+    departs: c.departs,
+    leaveAt: leaveAt(c),
+    stop: c.stop,
+    lines: c.lines.join(' › '),
+    walkMin: c.walkMin,
+    status: answer.kind === 'gone' ? 'gone' : changed ? 'changed' : 'ok',
+    live: c.live,
+  };
+}
+
+// --- One check ---
+
+/**
+ * What a re-check does: the answer to keep (a failed check keeps the old one), whether to push and what, and whether
+ * to update the live surfaces. One push at most: the planned reminder (at m30, or m10 if m30 was skipped) carries a
+ * change in its body; otherwise only a real change pushes.
+ */
+export function decide(o: { step: Step; prev: HomeAnswer; next: HomeAnswer; reminded: boolean; now: number; tz: string }) {
+  const answer = o.next.kind === 'unknown' ? o.prev : o.next;
+  const change = changeOf(o.prev, o.next);
+  const remind = (o.step === 'm30' || o.step === 'm10') && !o.reminded;
+  const push = remind ? reminderCopy(answer, change, o.now, o.tz) : changeCopy(change, answer, o.tz);
+  return { answer, change, push, reminded: o.reminded || (remind && push !== null), live: change !== 'none' || o.step === 'm10' };
+}
+
+/**
+ * APNs body for a Live Activity push. expo-widgets decodes `content-state` as `{ name, props: <JSON string> }`
+ * (src/live/heimweg.ios.ts); times in props stay ms, APNs dates are seconds. The stale date at `leaveAt` flips the
+ * activity to "Jetzt los" on its own.
+ */
+export function liveActivityPayload(state: HeimwegState, event: 'update' | 'end', now: number, dismissal?: number) {
+  return {
+    aps: {
+      timestamp: Math.floor(now / 1000),
+      event,
+      'content-state': { name: 'Heimweg', props: JSON.stringify(state) },
+      ...(event === 'update' && state.status !== 'gone' && state.leaveAt > now ? { 'stale-date': Math.floor(state.leaveAt / 1000) } : {}),
+      ...(dismissal !== undefined ? { 'dismissal-date': Math.floor(dismissal / 1000) } : {}),
+    },
+  };
+}

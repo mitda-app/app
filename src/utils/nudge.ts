@@ -2,8 +2,8 @@
  * When the sign-in nudge may show (docs/tech/AUTH.md "Nudge"). Pure, so it's testable; storage lives in guest.ts.
  * At most once per app session; "Später" snoozes that trigger for 7 days; two dismissals in a row pause all for 30.
  */
-export type NudgeTrigger = 'vote' | 'deal' | 'plan' | 'round' | 'save' | 'follow';
-export const NUDGE_TRIGGERS: NudgeTrigger[] = ['vote', 'deal', 'plan', 'round', 'save', 'follow'];
+export type NudgeTrigger = 'vote' | 'deal' | 'plan' | 'round' | 'save' | 'follow' | 'less' | 'visit';
+export const NUDGE_TRIGGERS: NudgeTrigger[] = ['vote', 'deal', 'plan', 'round', 'save', 'follow', 'less', 'visit'];
 export type NudgeState = { snooze?: Partial<Record<NudgeTrigger, number>>; streak?: number; pausedUntil?: number };
 
 const DAY = 86_400_000;

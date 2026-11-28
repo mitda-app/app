@@ -11,7 +11,7 @@ import type { Vibe } from '@convex/lib/surprise';
 import { Button } from '@/components/button';
 import { Card, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
-import { Appear } from '@/components/motion';
+import { Appear, Swap } from '@/components/motion';
 import { pageContent, PageTitle } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
@@ -20,12 +20,15 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { control, duration, shadow, shuffle, space, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useWayHome } from '@/hooks/use-home';
 import { t } from '@/i18n';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
 import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
 import { Dealt, Deck, DECK_BLOCK, type Phase } from './deck';
+import { HomeLine } from './home-line';
+import { homeCheck } from './way-home';
 
 const VIBES: Vibe[] = ['chill', 'party', 'kultur', 'aktiv'];
 const BUDGETS = [
@@ -56,6 +59,8 @@ export function Surprise() {
   const [seed, setSeed] = useState(newSeed);
   const [now, setNow] = useState(() => Date.now());
   const [pick, setPick] = useState<(typeof LETTERS)[number]>('A');
+  // Getting home: the evening is cut to end by then (HomeLine's "Rechtzeitig heim"). Kept through "Neu mischen".
+  const [endBy, setEndBy] = useState<number>();
 
   const evenings = useQuery(api.surprise.build, {
     citySlug: 'chemnitz',
@@ -68,6 +73,7 @@ export function Surprise() {
     tour,
     startPlaceId: tour ? params.start : undefined,
     age,
+    endBy,
   });
 
   // A shuffle runs at least this long, so the deck is seen even when the answer is instant. Round 0 is the first load.
@@ -131,7 +137,13 @@ export function Surprise() {
   const evening = shown?.[single ? 0 : LETTERS.indexOf(pick)] ?? shown?.[0];
   // "Wenig los": the best single picks lie side by side as one hand.
   const stops = single ? (shown ?? []).flatMap((e) => e.stops) : (evening?.stops ?? []);
+  // The last connection home from the last stop, leaving after the group gets there (SURPRISE_ME.md item 5).
+  const last = single ? undefined : stops[stops.length - 1];
+  const lastAt = last?.kind === 'place' ? last.place : (last?.event.place ?? undefined);
+  const { home, answer } = useWayHome(lastAt, last?.at ?? now);
+  const check = last ? homeCheck(answer, last.end ?? last.at, now) : undefined;
   const dealt = phase === 'table';
+  const relaxed = evening && evening.relaxed.length > 0 ? t('surprise.relaxed', { list: evening.relaxed.map((r) => t(`surprise.relax.${r}`)).join(', ') }) : null;
   // Text around the cards crossfades with the deal; it never moves.
   const fade = { opacity: dealt ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: duration.small };
 
@@ -199,10 +211,15 @@ export function Surprise() {
           {shown === undefined ? null : shown.length === 0 ? (
             <Animated.View style={fade}>
               <Message
-                icon="empty"
+                icon="sleepy-bed"
                 title={t('surprise.emptyTitle')}
                 body={t('surprise.emptyBody')}
-                action={{ label: t('surprise.toFeed'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }}
+                action={
+                  // Cut for the way home and nothing fits anymore: the way out is to drop the cut.
+                  endBy !== undefined
+                    ? { label: t('evening.stay'), onPress: () => setEndBy(undefined) }
+                    : { label: t('surprise.toFeed'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }
+                }
               />
             </Animated.View>
           ) : (
@@ -217,16 +234,20 @@ export function Surprise() {
                   <>
                     <SectionHeader level="editorial" title={t('surprise.plans')} />
                     {shown.length > 1 ? (
-                      <Segmented
-                        options={LETTERS.slice(0, shown.length).map((l) => ({ value: l, label: t('surprise.plan', { letter: l }) }))}
-                        value={pick}
-                        onChange={setPick}
-                      />
+                      <Appear>
+                        <Segmented
+                          options={LETTERS.slice(0, shown.length).map((l) => ({ value: l, label: t('surprise.plan', { letter: l }) }))}
+                          value={pick}
+                          onChange={setPick}
+                        />
+                      </Appear>
                     ) : null}
-                    {evening && evening.relaxed.length > 0 ? (
-                      <ThemedText tone="secondaryLabel">
-                        {t('surprise.relaxed', { list: evening.relaxed.map((r) => t(`surprise.relax.${r}`)).join(', ') })}
-                      </ThemedText>
+                    {relaxed ? (
+                      <Appear>
+                        <Swap id={relaxed}>
+                          <ThemedText tone="secondaryLabel">{relaxed}</ThemedText>
+                        </Swap>
+                      </Appear>
                     ) : null}
                   </>
                 )}
@@ -234,14 +255,23 @@ export function Surprise() {
               {/* Keyed by seat, not by content: a card that is in the deck gets its new face there, unseen. */}
               {stops.map((stop, i) => (
                 <Dealt key={i} phase={phase} index={i} count={stops.length} deckTop={deckTop}>
+                  {/* On the table, another plan or setup cross-fades each seat's face in place. In the deck the id holds
+                      still, so the new face is already there, unseen, when the card is dealt. */}
+                  <Swap id={dealt ? `${stop.kind === 'event' ? stop.event._id : stop.place._id}-${stop.at}` : 'deck'} style={{ gap: space.xs }}>
                   {single ? null : (
                     <ThemedText variant="label" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
                       {t(stop.kind === 'event' ? 'surprise.stopAt' : 'surprise.stopFrom', { n: i + 1, time: formatTime(stop.at) })}
+                      {/* The last stop says when the evening ends, next to the last connection home below it. */}
+                      {stop === last && stop.end != null && (check?.kind === 'fits' || check?.kind === 'late') ? ` · ${t('evening.until', { time: formatTime(stop.end) })}` : null}
                     </ThemedText>
                   )}
                   {stop.kind === 'event' ? <EventCard item={stop.event} age={age} /> : <PlaceCard item={stop.place} age={age} />}
+                  </Swap>
                 </Dealt>
               ))}
+              <Animated.View style={fade} pointerEvents={dealt ? 'auto' : 'none'}>
+                {single && endBy === undefined ? null : <HomeLine hasHome={!!home} check={check} endBy={endBy} onEndBy={setEndBy} />}
+              </Animated.View>
             </>
           )}
         </View>

@@ -1,12 +1,11 @@
 // "Offene Runde": a group at an event that takes people in (docs/tech/SOCIAL.md). Account, name and age are required.
 // The two age pools (under 18 / 18+) never see each other's rounds; the rule is enforced here, the UI only mirrors it.
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, requireUser } from './lib/access';
+import { audit, authUserId, requireUser } from './lib/access';
 import { fitsAge } from './lib/age';
 import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
@@ -57,9 +56,9 @@ export const forEvent = query({
           .withIndex('by_event', (q) => q.eq('eventId', id))
           .take(PER_EVENT)
       : [];
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     const me = userId ? await ctx.db.get(userId) : null;
-    const age = me ? ageOf(me, now) : undefined;
+    const age = me ? ageOf(me, Date.now()) : undefined; // the server's clock: a caller's `now` must not pick the age pool
     const viewer = !me ? ('guest' as const) : age === undefined ? ('noAge' as const) : ('ready' as const);
 
     const rows = await Promise.all(
@@ -197,11 +196,11 @@ export const report = mutation({
 export const mine = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return [];
     // The same pool rule as `forEvent`: no age, no rounds; and never a round of the other pool.
     const me = await ctx.db.get(userId);
-    const age = me ? ageOf(me, now) : undefined;
+    const age = me ? ageOf(me, Date.now()) : undefined;
     if (age === undefined) return [];
     const hosted = await ctx.db
       .query('rounds')

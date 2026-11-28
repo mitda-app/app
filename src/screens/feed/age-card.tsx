@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
 import { PosterCard } from '@/components/poster';
+import { StoryCard } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { space, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -17,6 +18,19 @@ export function AgeCard({ onDismiss, compact }: { onDismiss: () => void; compact
   const router = useRouter();
   const poster = usePoster();
   const open = () => router.push('/age' as Href);
+  if (!compact) {
+    return (
+      <StoryCard crew={['bush']} align="start" title={t('age.cardTitle')} body={t('age.card')} onClose={onDismiss} closeLabel={t('age.cardDismiss')}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' }}>
+          <Button label={t('age.cardCta')} onPress={open} />
+          <ThemedText variant="caption" style={{ color: poster.muted, flexShrink: 1 }}>
+            {t('age.cardHint')}
+          </ThemedText>
+        </View>
+      </StoryCard>
+    );
+  }
+  // As the last card of a rail: no room for the crew.
   return (
     <PosterCard>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>

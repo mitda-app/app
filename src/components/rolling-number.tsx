@@ -1,17 +1,18 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import Animated, { FadeIn, FadeInDown, FadeInUp, FadeOut, FadeOutDown, FadeOutUp, ReduceMotion, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText, type ThemedTextProps } from '@/components/themed-text';
-import { duration, ease } from '@/constants/theme';
+import { fadeIn, fadeOut, sprung } from '@/components/motion';
+import { spring } from '@/constants/theme';
 
 // Quick, because every tick of a wheel or stepper fires it.
-const roll = (a: typeof FadeInUp | typeof FadeOutUp) => a.duration(duration.small).easing(ease.out);
+const roll = (a: typeof FadeInUp | typeof FadeOutUp) => sprung(a, spring.fast);
 const ROLL = {
   up: { entering: roll(FadeInUp), exiting: roll(FadeOutUp) },
   down: { entering: roll(FadeInDown), exiting: roll(FadeOutDown) },
   // Reduce Motion: a plain crossfade, the change still shows.
-  fade: { entering: FadeIn.duration(duration.small).reduceMotion(ReduceMotion.Never), exiting: FadeOut.duration(duration.small).reduceMotion(ReduceMotion.Never) },
+  fade: { entering: fadeIn, exiting: fadeOut },
 };
 
 /**
@@ -25,12 +26,15 @@ export function RollingNumber({ value, children, ...text }: { value: number | un
   const anim = ROLL[reduce ? 'fade' : shown.dir];
   return (
     // Clipped, so the digits vanish at the line's edge; the old number leaves out of the layout.
+    // Nothing on the first frame: a count that is simply there doesn't roll.
     <View style={{ overflow: 'hidden' }}>
-      <Animated.View key={value ?? 'none'} entering={anim.entering} exiting={anim.exiting}>
-        <ThemedText {...text} style={[{ fontVariant: ['tabular-nums'] }, text.style]}>
-          {children}
-        </ThemedText>
-      </Animated.View>
+      <LayoutAnimationConfig skipEntering skipExiting>
+        <Animated.View key={value ?? 'none'} entering={anim.entering} exiting={anim.exiting}>
+          <ThemedText {...text} style={[{ fontVariant: ['tabular-nums'] }, text.style]}>
+            {children}
+          </ThemedText>
+        </Animated.View>
+      </LayoutAnimationConfig>
     </View>
   );
 }

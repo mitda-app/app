@@ -1,0 +1,96 @@
+# Security, fraud and abuse
+
+Product context: [../PRODUCT.md](../PRODUCT.md) §9 risk 3 (redemption fraud). Decided with the owner on 2026-11-28. Details live in the feature docs; this page is the map.
+
+## Principles
+
+- **The server decides.** Every rule is in `convex/`; the app only shows what the server says. Access: `convex/lib/access.ts`.
+- **No raw identifiers stored.** IPs, install ids, emails in ban rows and provider accounts are kept only as salted hashes (`ipHash`, `IP_HASH_SALT`).
+- **Generous limits.** Signed in: per account. Signed out: per IP hash, about 3× higher, so a group on one café Wi-Fi isn't blocked (`caller()` in `convex/lib/rateLimit.ts`).
+- **A blocked fraud attempt returns, it doesn't throw**, when its security event must be kept: a throw rolls back every write of the mutation, `logSecurity` included.
+
+## Devices
+
+`src/utils/device.ts` `deviceId()`: ANDROID_ID on Android (kept across reinstalls), a keychain id on iOS (outlives uninstalling), localStorage on web (anyone can clear it). The server stores only `deviceKey()` (`convex/lib/device.ts`).
+
+`src/components/device-sync.tsx` (root layout) calls `devices.register` after every sign-in and app start, then `attestDevice`. Table `devices`: one row per device and account, so several accounts on one phone are visible.
+
+## Attestation (App Attest / Play Integrity)
+
+Proves a request comes from our real app on a real device. `convex/attest.ts` (`challenge`: one-time nonce, 5 min, 5/h), `convex/attestNode.ts` (`verify`), checks in `convex/lib/attest.ts` (Apple's App Attest root is pinned there), client `src/utils/attest.ts`.
+
+- **iOS:** the full Apple attestation check (cert chain, nonce, key id, app id, counter 0, production). Re-attested at most every 30 days. Shortcut: no per-request assertions and no receipt / fraud metric yet.
+- **Android:** Google decodes the token, we check request hash = nonce, package, `PLAY_RECOGNIZED`, `MEETS_DEVICE_INTEGRITY`. A sideloaded build never passes: test through Play internal testing.
+- A failure sets `attested: false` and logs `attest.failed`; a Google outage logs nothing.
+- `ATTEST_ENFORCE=1`: deal claims from the app need an attested device (`device not verified`). Turn it on once the attesting build is everyone's build. Known gap: the platform is the client's word, so a scripted client can claim to be the web, which is exempt.
+
+Setup:
+1. Apple: App Attest capability on `de.mitda.app` (entitlement in `app.json`, `production`), rebuild, set `ATTEST_IOS_APP_ID` = `TEAMID.de.mitda.app`.
+2. Google: Play Console → App integrity → link a Cloud project; enable the Play Integrity API; create a service account there and put its JSON key in `PLAY_INTEGRITY_SERVICE_ACCOUNT`; set `PLAY_CLOUD_PROJECT_NUMBER` (the number, not the id). `ANDROID_PACKAGE` defaults to `de.mitda.app`.
+
+All four are optional: unset, that platform stays unattested and nothing breaks.
+
+## Bans
+
+Admin → Nutzer → Sperren / Entsperren (`adminContent.banUser` / `unbanUser`, reason 2–300 characters, audited; admins can't be banned). Logic: `convex/lib/bans.ts`; details in [AUTH.md](AUTH.md#bans).
+
+- A ban sets `users.bannedAt`, signs the account out everywhere and bans its devices and verified emails. Apple/Google accounts are banned at their next sign-in (`users.onSignIn`: they can't be listed earlier).
+- `requireUser` refuses a banned account; `authUserId` treats it as a guest. The banned person can still sign in to see the "Dein Konto ist gesperrt" sheet (`src/app/banned.tsx`) and to delete the account. Deleting keeps the bans.
+- Sign-up with a banned email or provider account fails (`users.createUser`). No email is sent to a banned address.
+- **A banned device:** claims refuse it (`device banned`). An account that signs in on it is banned too and `ban.evaded` is logged, but that ban stays on the account: a friend who signs in on the banned person's phone doesn't lose their own phone and address. The admin alert follows; an admin confirms and bans in full, or unbans.
+
+## Sign-in emails
+
+Convex Auth limits starting a sign-in link to 5/h per address and 20/h per IP. On top, in `email:send`: 10 mails a day per address, about 580 throwaway domains refused (`convex/lib/disposable.ts`, "Bitte nutze eine echte E-Mail-Adresse"). [AUTH.md](AUTH.md#email-limits).
+
+## Deals
+
+[MANAGE.md "Redemption"](MANAGE.md#redemption-claim-then-activate-in-front-of-staff). The hold to activate in front of staff, the sign of the night and the live code stay the main check.
+
+- **Per device:** the per-guest limit (`perGuest`, default once a night) counts the device as well as the account, so extra accounts on one phone don't get a deal twice.
+- **Fake location** at activation (`locationVerdict` in `convex/lib/redeem.ts`; coordinates are compared, never stored):
+
+| Signal | What happens | Event |
+|---|---|---|
+| The OS says the position is simulated (`mocked`, Android mock provider / iOS software simulation) | blocked; the guest is told to turn off fake GPS | `location.mocked` |
+| Near-certain fake: exactly the venue's stored pin, no accuracy on a phone, a fix over 2 min off server time | blocked; neutral notice | `location.suspect` |
+| Weak: any web activation, whole-number accuracy on Android | allowed; staff see "Standort unsicher" | `location.web` / `location.weak` |
+
+Known gaps: browsers can't detect spoofing; a mock app hidden by root only meets the heuristics.
+
+## Age pools
+
+The first birth date given is kept (`users.birthLocked`): a later one must land in the same pool (under 18 / 18+), so an adult can't step into the minors' rounds (`age locked`). Typos across the line: support. [AGE.md](AGE.md).
+
+## Rate limits
+
+Fixed-window counters, `hit` / `tryHit` in `convex/lib/rateLimit.ts`. Besides the old ones (votes, reports, claims, rounds, invites, links, uploads): plans 20/h per account or 60/h per IP; crew pushes 5/day per sender; way home 100 / 300 per 10 min, stop search 60 / 200 per 10 min; reminders 20 / 60 a day, at most 14 days ahead; hype opens 300 / 1000 an hour (published items only); report confirmation mails 3/day per address. Guest plans and votes no longer count as people for "Beliebt" ([HYPE.md](HYPE.md)).
+
+## Fraud alerts (admins only)
+
+`convex/alerts.ts`, rules in `convex/lib/alerts.ts`, hourly at :10 UTC. One bundled push per run to users with `isAdmin`, never to venue staff. Each alert key pushes at most once per 6 h. Push text holds no personal data (a place name at most); ids go to the Convex logs.
+
+- a place's activations in the last hour > max(8, 3× its usual for that weekday-hour over 4 weeks)
+- one account activating at ≥ 3 places within 30 min
+- one device with ≥ 3 accounts in 30 days
+- any `location.mocked`; ≥ 2 `location.suspect` by one user in 24 h; ≥ 3 suspect/weak fixes at one place in 12 h
+- `attest.failed` ≥ 3 per device or account, or ≥ 10 in total, per hour; every `ban.evaded`
+- the deal rate limits (`redeem:` 10/h, `activate:` 20/h) at their cap (kept in step with `convex/redemptions.ts` by hand)
+
+Tapping opens the admin place page, the user list or the admin home. `securityEvents` are deleted after 90 days.
+
+## Server
+
+- **Reverse proxy:** must **overwrite** `X-Forwarded-For` with the peer address, not append to it (nginx: `proxy_set_header X-Forwarded-For $remote_addr; proxy_set_header X-Real-IP $remote_addr;`; Caddy does it by default). The backend's `getRequestMetadata().ip` (Convex Auth's limits, `caller()`) reads the first entry, our `clientIp` the last one; overwritten, both are the real IP. No second proxy (e.g. Cloudflare) in front unless configured as trusted.
+- **Ports:** backend (3210, 3211) and dashboard (6791) listen on `127.0.0.1` only (`docker-compose.yml`); the public reaches them through the proxy, the dashboard never (it holds the admin key: SSH tunnel).
+- `REDACT_LOGS_TO_CLIENT=true` in production. HTTPS only. Backups of the `data` volume.
+- **Web headers** at the proxy (Expo's server middleware can't add them to every response): `Strict-Transport-Security`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `Permissions-Policy: camera=(), microphone=()`, `frame-ancestors 'none'`.
+- **Dependencies:** Dependabot weekly (`.github/dependabot.yml`). `npm audit` on 2026-11-28: 6 moderate, all in Expo's build tooling (minimatch via `@expo/fingerprint`), none in shipped code.
+
+## Open
+
+- Link previews / image copies check the host name, not the resolved IP (`convex/lib/images.ts` shortcut; only https:443).
+- An uploaded image id is only bound to its venue by age (24 h, `convex/manage.ts`); an `uploads` table would bind it fully.
+- `changes.audience` scans the newest 1000 plans; a `plan_events` table would index it.
+- CAPTCHA on the vote and report pages: only if abuse shows up.
+- An admin screen for security events and single users (alerts open the user list today).

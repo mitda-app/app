@@ -1,0 +1,451 @@
+// The public site's building blocks (docs/tech/SITE.md): bands, the nav, the footer, step tiles, answers, the closing
+// poster. A brand surface outside the app (BRAND.md rule 5), so it goes big, but with the same tokens and components.
+// Every row here wraps by itself (flex-basis), never by window width: the server renders the same page as the browser.
+import { Link, usePathname, type Href } from 'expo-router';
+import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, type ColorValue, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+
+import { BrandMark } from '@/components/brand-mark';
+import { Button } from '@/components/button';
+import { Icon } from '@/components/icon';
+import { LegalNote } from '@/components/legal';
+import { OnSoft, ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
+import { Touchable } from '@/components/touchable';
+import { WavingHand } from '@/components/waving-hand';
+import {
+  brandBody,
+  brandBodyBold,
+  brandSurface,
+  categoryColors,
+  colors,
+  control,
+  iconSize,
+  onPoster,
+  onSoft,
+  radius,
+  site,
+  sitePoster,
+  siteShell,
+  siteType,
+  space,
+  WideBreakpoint,
+  type CategoryFamily,
+} from '@/constants/theme';
+import { t } from '@/i18n';
+import { START_PATH } from '@/utils/start';
+
+import { m, SiteMotion } from './motion';
+
+const web = process.env.EXPO_OS === 'web';
+
+// The address the legal pages and Konto name too (docs/tech/AUTH.md).
+export const CONTACT = 'hallo@mitda.de';
+
+export const onInk = {
+  fg: brandSurface.onInk,
+  muted: brandSurface.onInkMuted,
+} as const;
+
+type Tone = 'canvas' | 'soft' | 'poster' | 'ink';
+// `poster` follows the clock in Chemnitz, not light and dark (theme `sitePoster`): flamingo by day, ink at night. Its
+// text takes the phase's colours by itself (`OnSoft` value 'poster'); anything else on it uses `onPoster`.
+const fills: Record<Tone, ViewStyle> = {
+  canvas: {},
+  soft: { backgroundColor: colors.groupedBackground },
+  poster: { backgroundColor: onPoster.bg, backgroundImage: onPoster.glow } as ViewStyle,
+  ink: { backgroundColor: brandSurface.ink },
+};
+const rooms = { tight: siteShell.band.tight, normal: site.band, loose: siteShell.band.loose } as const;
+
+// The band a block sits in, so the shell's own blocks (links, answers, the nav) take its colours without being told.
+const BandTone = createContext<Tone>('canvas');
+/** Text, quiet text and hairlines on the band you are in. */
+function useOn(): { fg: ColorValue; muted: ColorValue; line: ColorValue } {
+  const tone = useContext(BandTone);
+  // On a tile of a fixed soft colour inside a band, text is ink in light and dark.
+  if (useContext(OnSoft) === true) return { fg: onSoft.label, muted: onSoft.secondaryLabel, line: onSoft.fill };
+  if (tone === 'poster') return { fg: onPoster.label, muted: onPoster.secondaryLabel, line: onPoster.fill };
+  if (tone === 'ink') return { fg: onInk.fg, muted: onInk.muted, line: sitePoster.night.fill };
+  return { fg: colors.label, muted: colors.secondaryLabel, line: colors.separator };
+}
+
+// A second hook beside `m()`: how a block of text wraps (motion.tsx). Headlines balance their lines, paragraphs avoid a lone last word.
+const mt = (name: string, d: number, wrap: 'balance' | 'pretty') => (web ? ({ dataSet: { m: name, d, t: wrap } } as object) : null);
+
+/**
+ * A full-width stripe of the page with one centred column. On a poster its text follows the phase; on ink the shell's
+ * blocks turn flamingo by themselves, plain `ThemedText` needs `onInk`. `size`: less or more room above and below than
+ * the default, so a page is not one beat repeated.
+ */
+export function Band({ tone = 'canvas', size = 'normal', children, style }: { tone?: Tone; size?: keyof typeof rooms; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  return (
+    // `tone` on the node: the focus ring takes the band's text colour (motion.tsx).
+    <View style={fills[tone]} {...(web ? { dataSet: { tone } } : null)}>
+      <BandTone.Provider value={tone}>
+        <OnSoft.Provider value={tone === 'poster' ? 'poster' : false}>
+          <View
+            style={[
+              {
+                width: '100%',
+                maxWidth: WideBreakpoint,
+                alignSelf: 'center',
+                paddingHorizontal: space.lg,
+                paddingVertical: rooms[size],
+                gap: space.xl,
+              },
+              style,
+            ]}>
+            {children}
+          </View>
+        </OnSoft.Provider>
+      </BandTone.Provider>
+    </View>
+  );
+}
+
+/** A page: the bands, then the footer. The native bar (back button) is the root layout's; the web has `SiteNav`. */
+export function SitePage({ children }: { children: ReactNode }) {
+  return (
+    <ThemedView style={{ flex: 1 }} {...m('site')}>
+      <SiteMotion />
+      <ScrollView contentInsetAdjustmentBehavior="automatic">
+        {children}
+        <Footer />
+      </ScrollView>
+    </ThemedView>
+  );
+}
+
+const row = {
+  flexDirection: 'row',
+  flexWrap: 'wrap',
+  alignItems: 'center',
+  columnGap: space.xl,
+  rowGap: space.xs,
+} as const;
+
+/** The wordmark as the way home (the start page). Both colour versions on a poster: a picture cannot take the phase's colour. */
+function Home() {
+  const tone = useContext(BandTone);
+  return (
+    <Link href={START_PATH as Href} asChild>
+      <Touchable accessibilityRole="link" accessibilityLabel="mitda" hitSlop={control.slop} style={{ minHeight: control.md, justifyContent: 'center' }}>
+        {tone === 'poster' ? (
+          <>
+            <View {...m('day')}>
+              <BrandMark kind="wordmark" scheme="light" />
+            </View>
+            {web ? (
+              <View {...m('night')}>
+                <BrandMark kind="wordmark" scheme="dark" />
+              </View>
+            ) : null}
+          </>
+        ) : (
+          <BrandMark kind="wordmark" scheme={tone === 'ink' ? 'dark' : undefined} />
+        )}
+      </Touchable>
+    </Link>
+  );
+}
+
+/** The end of every page: the way home, the other pages, what mitda is not, the legal pages. Calm: the closing poster was the last word. */
+function Footer() {
+  return (
+    <Band style={{ gap: space.lg, paddingVertical: space.xxxl }}>
+      <View role="contentinfo" style={{ gap: space.lg }}>
+        <View style={[row, { justifyContent: 'space-between' }]}>
+          <Home />
+          <View role="navigation" style={row}>
+            <SiteLink href="/fuer-laeden" label={t('site.nav.venues')} />
+            <SiteLink href="/ueber" label={t('site.nav.about')} />
+            <SiteLink href="/get" label={t('site.nav.app')} />
+          </View>
+        </View>
+        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
+        <View style={[row, { justifyContent: 'space-between', rowGap: space.sm }]}>
+          <ThemedText variant="subhead" tone="secondaryLabel" style={brandBody}>
+            {t('site.hero.fine')}
+          </ThemedText>
+          <LegalNote style={{ textAlign: 'left' }} />
+        </View>
+      </View>
+    </Band>
+  );
+}
+
+/**
+ * A text link that is a real anchor on the web (crawlers follow it). It takes its band's colour (`color` overrides it).
+ * `chevron` when it leads on: the chevron steps aside under the pointer. Without one it is a page of the site: underlined
+ * under the pointer and while you are on that page.
+ */
+export function SiteLink({ href, label, color, chevron }: { href: string; label: string; color?: ColorValue; chevron?: boolean }) {
+  const on = useOn();
+  const current = usePathname() === href && !chevron;
+  const fg = color ?? on.fg;
+  return (
+    <Link href={href as Href} asChild>
+      <Touchable
+        {...m('link')}
+        {...(current && web ? ({ 'aria-current': 'page' } as object) : null)}
+        accessibilityRole="link"
+        hitSlop={control.slop}
+        style={{
+          minHeight: control.md,
+          flexDirection: 'row',
+          alignItems: 'center',
+          gap: space.xs,
+        }}>
+        <View>
+          <ThemedText variant="label" style={[brandBodyBold, { color: fg }]}>
+            {label}
+          </ThemedText>
+          {chevron ? null : (
+            <View
+              {...m('bar', current ? 1 : 0)}
+              style={{
+                position: 'absolute',
+                left: 0,
+                right: 0,
+                bottom: -space.xs,
+                height: siteShell.link.bar,
+                borderRadius: radius.full,
+                backgroundColor: fg,
+                opacity: current ? 1 : 0,
+              }}
+            />
+          )}
+        </View>
+        {chevron ? (
+          <View {...m('chev')}>
+            <Icon name="chevron" size="inline" color={fg} />
+          </View>
+        ) : null}
+      </Touchable>
+    </Link>
+  );
+}
+
+/** The top of every site page: the wordmark (home) and the two other pages, in the colours of the band it sits in. */
+export function SiteNav(_: { /** No longer needed: the band says it. */ onBrand?: boolean }) {
+  return (
+    <View
+      role="navigation"
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: space.md,
+      }}>
+      <Home />
+      <View style={{ flexDirection: 'row', gap: space.xl }}>
+        <SiteLink href="/fuer-laeden" label={t('site.nav.venues')} />
+        <SiteLink href="/ueber" label={t('site.nav.about')} />
+      </View>
+    </View>
+  );
+}
+
+/**
+ * A band's headline in the display font, in short balanced lines. `level` 1 once per page. `enter`: it is part of a
+ * page's hero and arrives on load, this far down the hero's order, instead of with the scroll (also on `P` and `Cta`).
+ */
+export function Pitch({ children, level = 2, color, style, enter }: { children: ReactNode; level?: 1 | 2; color?: ColorValue; style?: StyleProp<TextStyle>; enter?: number }) {
+  const on = useOn();
+  return (
+    <ThemedText
+      {...(enter === undefined ? mt('reveal', 0, 'balance') : mt('in', enter, 'balance'))}
+      variant="display"
+      accessibilityRole="header"
+      aria-level={level}
+      style={[siteType.pitch, { color: color ?? on.fg, maxWidth: siteShell.pitch }, style]}>
+      {children}
+    </ThemedText>
+  );
+}
+
+/** Running text: DM Sans on the web, never wider than a readable line. `lead`: the one paragraph under a headline. */
+export function P({ children, lead, color, center, enter }: { children: ReactNode; lead?: boolean; color?: ColorValue; center?: boolean; enter?: number }) {
+  const on = useOn();
+  return (
+    <ThemedText
+      {...(enter === undefined ? mt('reveal', 1, 'pretty') : mt('in', enter, 'pretty'))}
+      style={[brandBody, lead ? siteType.lead : null, { maxWidth: site.measure, color: color ?? (lead ? on.fg : on.muted) }, center ? { textAlign: 'center', alignSelf: 'center' } : null]}>
+      {children}
+    </ThemedText>
+  );
+}
+
+/** "So geht’s": numbered tiles in the category colours (colour through content, not decoration). Ink text in light and dark. */
+export function Steps({ steps }: { steps: readonly { title: string; body: string; family: CategoryFamily }[] }) {
+  return (
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>
+      {steps.map((s, i) => (
+        // Rises in with its neighbours a beat apart; the tile inside lifts under the pointer.
+        <View key={s.title} {...m('reveal', i + 1)} style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column }}>
+          <View
+            {...m('lift')}
+            style={{
+              flex: 1,
+              padding: space.xl,
+              gap: space.sm,
+              borderRadius: radius.xxl,
+              borderCurve: 'continuous',
+              backgroundColor: categoryColors[s.family].soft,
+            }}>
+            <OnSoft.Provider value>
+              <ThemedText variant="poster">{i + 1}</ThemedText>
+              <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={3}>
+                {s.title}
+              </ThemedText>
+              <ThemedText tone="secondaryLabel" style={brandBody}>
+                {s.body}
+              </ThemedText>
+            </OnSoft.Provider>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/**
+ * Objection → answer → one line of why, two to a row when there is room. The answer is the star: the quote and the why
+ * only fade in, the answer comes down onto its line. `q` is optional (a plain list of statements).
+ */
+export function Answers({ rows }: { rows: readonly { q?: string; a: string; d: string }[] }) {
+  const on = useOn();
+  return (
+    <View
+      style={{
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        columnGap: space.xxl,
+        rowGap: space.xxl,
+      }}>
+      {rows.map((r) => (
+        <View
+          key={r.a + r.d}
+          style={{
+            flexGrow: 1,
+            flexShrink: 1,
+            flexBasis: site.wide,
+            gap: space.sm,
+            paddingTop: space.xl,
+            borderTopWidth: StyleSheet.hairlineWidth,
+            borderTopColor: on.line,
+          }}>
+          {r.q ? (
+            <ThemedText {...m('fade')} style={[brandBody, { color: on.muted }]}>
+              {r.q}
+            </ThemedText>
+          ) : null}
+          <ThemedText {...mt('land', 0, 'balance')} variant="display" style={[siteShell.type.answer, { color: on.fg }]}>
+            {r.a}
+          </ThemedText>
+          <ThemedText {...mt('fade', 0, 'pretty')} style={[brandBody, { color: on.muted, maxWidth: site.measure }]}>
+            {r.d}
+          </ThemedText>
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** The page's main action with what sits next to it: full width on a phone, its own width beside the rest on a desktop. */
+export function Cta({ label, onPress, children, center, enter }: { label: string; onPress: () => void; children?: ReactNode; center?: boolean; enter?: number }) {
+  return (
+    <View {...(enter === undefined ? m('reveal', 2) : m('in', enter))} style={[row, { rowGap: space.sm }, center ? { alignSelf: 'stretch', justifyContent: 'center' } : null]}>
+      <Button accessibilityRole="link" label={label} onPress={onPress} style={{ flexGrow: 1, maxWidth: site.wide, minHeight: control.lg }} />
+      {children}
+    </View>
+  );
+}
+
+/**
+ * The brand's hand, saying hello back: it waves as it scrolls into view, under the pointer and when it is tapped, and
+ * on a desktop it leans a little toward the pointer. Decoration (the headline beside it says it), so it may follow the
+ * pointer; the lean is a CSS transition the script only retargets. Reduce Motion: it stands still.
+ */
+function Hand() {
+  const [waves, setWaves] = useState(web ? 0 : 1);
+  const lean = useRef<ComponentRef<typeof View>>(null);
+  const wave = () => setWaves((n) => n + 1);
+  useEffect(() => {
+    const el = lean.current as unknown as HTMLElement | null;
+    if (!web || !el) return;
+    let seen = false;
+    let frame = 0;
+    const io = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !seen) setWaves((n) => n + 1);
+        seen = entry.isIntersecting;
+      },
+      { threshold: 0.6 },
+    );
+    io.observe(el);
+    if (!matchMedia('(hover: hover) and (pointer: fine)').matches || matchMedia('(prefers-reduced-motion: reduce)').matches) return () => io.disconnect();
+    const { lean: deg, shift, reach } = siteShell.hand;
+    const pull = (d: number) => Math.max(-1, Math.min(1, d / reach));
+    const move = (e: PointerEvent) => {
+      if (!seen || frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        // Its parent stands still: measuring the leaning node itself would feed the lean back into its target.
+        const box = (el.parentElement ?? el).getBoundingClientRect();
+        const x = pull(e.clientX - (box.left + box.width / 2));
+        const y = pull(e.clientY - (box.top + box.height / 2));
+        el.style.transform = `translate(${x * shift}px, ${y * shift}px) rotate(${x * deg}deg)`;
+      });
+    };
+    // The pointer left the window: the hand stands up again.
+    const rest = () => {
+      el.style.transform = '';
+    };
+    window.addEventListener('pointermove', move, { passive: true });
+    document.documentElement.addEventListener('pointerleave', rest);
+    return () => {
+      io.disconnect();
+      cancelAnimationFrame(frame);
+      window.removeEventListener('pointermove', move);
+      document.documentElement.removeEventListener('pointerleave', rest);
+    };
+  }, []);
+  const size = iconSize.illustration;
+  return (
+    <Pressable focusable={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={wave} onHoverIn={wave} style={{ alignSelf: 'center' }}>
+      <View ref={lean} {...m('hand')}>
+        <View {...m('day')}>
+          <WavingHand size={size} wave={waves} scheme="light" />
+        </View>
+        {web ? (
+          <View {...m('night')}>
+            <WavingHand size={size} wave={waves} scheme="dark" />
+          </View>
+        ) : null}
+      </View>
+    </Pressable>
+  );
+}
+
+/**
+ * The last band of a page: the poster by the clock with the page's action once more, centred, the one band that is.
+ * `hand`: the consumer pages' "Bist du mitda?", as big as the window allows, with the hand that waves back.
+ */
+export function Closing({ title, body, cta, onPress, hand }: { title: string; body?: string; cta: string; onPress: () => void; hand?: boolean }) {
+  return (
+    <Band tone="poster" size="loose" style={{ alignItems: 'center' }}>
+      {hand ? <Hand /> : null}
+      <ThemedText {...mt('reveal', 0, 'balance')} variant="display" accessibilityRole="header" aria-level={2} style={[hand ? siteShell.type.closing : siteShell.type.statement, { textAlign: 'center' }]}>
+        {title}
+      </ThemedText>
+      {body ? (
+        <P lead center>
+          {body}
+        </P>
+      ) : null}
+      <Cta center label={cta} onPress={onPress} />
+    </Band>
+  );
+}

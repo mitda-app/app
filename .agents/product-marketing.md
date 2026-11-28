@@ -1,7 +1,7 @@
 # Product Marketing Context — mitda
 
-**Document version:** v3
-**Last updated:** 2026-11-26
+**Document version:** v4
+**Last updated:** 2026-11-27
 
 > The context every marketing skill reads. What and why: [docs/PRODUCT.md](../docs/PRODUCT.md). Look, colours, type and base voice: [docs/design/BRAND.md](../docs/design/BRAND.md). This file doesn't repeat them. It adds audience, language and campaign lines.
 
@@ -81,7 +81,7 @@ Base voice: BRAND.md (bold but friendly, cheeky not cringe, dry). Additions:
 - "Hier ist nix los? Doch."
 - "Und heim kommst du auch."
 
-**Campaign motif "Doch." (proposed, not decided):** mitda's answer to every "nix los" is "Doch." The format is an objection + "Doch.", for posters, stickers and the Drop.
+**Campaign motif "Doch." (owner, 2026-11-27: yes, for now; it carries the start page, [docs/tech/SITE.md](../docs/tech/SITE.md)):** mitda's answer to every "nix los" is "Doch." The format is an objection + "Doch.", for posters, stickers and the Drop.
 - "Hier ist nix los? Doch."
 - "Kommt man da nachts heim? Doch."
 - "Unter zehn Euro? Doch."
@@ -115,10 +115,11 @@ None yet (before launch). Collect: redeemed groups, first venues, quotes from th
 
 ## Open
 - Legal review of the age and alcohol rules before launch ([docs/tech/AGE.md](../docs/tech/AGE.md)): people of unknown age see alcohol deal titles.
-- Is "Doch." the campaign motif?
+- "Doch." is the motif for now (2026-11-27); confirm it once the start page and the first posters have been seen by real people.
 - Easter eggs: which ones, how many.
 
 ## Changelog
+- v4 (2026-11-27) — "Doch." is the motif for now and carries the start page. Start-page lines in use (not yet tested with users): "Chemnitz ist nicht tot. Man kriegt es nur nicht mit.", "Ja, aber …" as the objections header. Conversion action of the start page: open the feed ("Was geht heute?").
 - v3 (2026-11-26) — Age and alcohol redone after owner review: no OS age signal; birth month + year asked once at the first alcohol deal; unknown age sees full deal text; alcohol-free variants; plans follow the planner; ad rules by channel. Rules live in docs/tech/AGE.md.
 - v2 (2026-11-26) — Audience fixed at 14–27; age and alcohol decisions recorded (OS age signal, alcohol-free variants, no alcohol pushes to unconfirmed users).
 - v1 (2026-11-26) — Initial context from PRODUCT/BRAND and the owner brainstorm (audience 14–27, "tote Hose", approved lines, alcohol stays).

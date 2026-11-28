@@ -41,3 +41,28 @@ export function fromYmd(date: string): number {
   const [y, m, d] = date.split('-').map(Number);
   return new Date(y, m - 1, d).getTime();
 }
+
+// --- An event's programme (its acts) ---
+
+export const HOUR = 3_600_000;
+export const DAY = 24 * HOUR;
+type Slot = { startsAt: number; endsAt?: number };
+
+/** Every act moved by `by` ms, so the programme keeps its place in an event whose start moves. */
+export const shiftSlots = <T extends Slot>(slots: readonly T[], by: number): T[] =>
+  slots.map((s) => ({ ...s, startsAt: s.startsAt + by, endsAt: s.endsAt === undefined ? undefined : s.endsAt + by }));
+
+/** Where a new act starts: with the event, else an hour after the last act (at its end when that is later). */
+export function nextSlotStart(slots: readonly Slot[], eventStart: number): number {
+  const prev = slots.at(-1);
+  return prev ? Math.max(prev.startsAt + HOUR, prev.endsAt ?? 0) : eventStart;
+}
+
+/**
+ * Whether the server takes an act's times (convex/lib/manage.ts checkProgram): it starts while the event runs
+ * (an event without an end: within a day of its start) and ends after its own start, at most a day later.
+ */
+export function slotFits(s: Slot, event: Slot): boolean {
+  const starts = s.startsAt >= event.startsAt && s.startsAt < (event.endsAt ?? event.startsAt + DAY);
+  return starts && (s.endsAt === undefined || (s.endsAt > s.startsAt && s.endsAt <= s.startsAt + DAY));
+}

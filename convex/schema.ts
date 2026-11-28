@@ -1,6 +1,9 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
+import { homeAnswerV } from './lib/reminder';
+import { hintV, ratingV } from './lib/visits';
+
 // See docs/tech/DATA_MODEL.md. Times are epoch ms (UTC); render in the city's timezone.
 const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
 // Editorial quality (docs/tech/RANKING.md). Unset = 'normal' on places, "like its place" on events. Admins only.
@@ -34,8 +37,28 @@ export const hypeOverride = v.union(v.literal('never'), v.literal('beliebt'), v.
 const hypeFields = {
   hype: v.optional(v.union(v.literal('beliebt'), v.literal('angesagt'))),
   hypeOverride: v.optional(hypeOverride),
+  tonightUntil: v.optional(v.number()), // "Heute was los" until then (the night's or the event's end); in the past = nothing. Written by the hourly job
+};
+// Awareness signals: keys of the fixed list in convex/lib/awareness.ts (docs/tech/MANAGE.md). `awareness` is what guests see;
+// a venue's new claims wait in `awarenessPending` for an admin. Both are unset when empty.
+const awarenessFields = {
+  awareness: v.optional(v.array(v.string())),
+  awarenessPending: v.optional(v.array(v.string())),
+  awarenessNote: v.optional(v.string()), // why the last claim was rejected; gone with the next save
 };
 export const role = v.union(v.literal('owner'), v.literal('manager'), v.literal('staff'));
+// Opening hours of a place (convex/lib/hours.ts): city-local minutes of the day, `to <= from` = ends the next day.
+const hourRanges = v.array(v.object({ from: v.number(), to: v.number() }));
+export const hours = v.object({
+  week: v.array(hourRanges), // Mon … Sun
+  exceptions: v.optional(v.array(v.object({ date: v.string(), ranges: hourRanges }))), // 'YYYY-MM-DD', [] = closed
+  source: v.optional(v.literal('osm')), // imported from OpenStreetMap and not edited since (credit on the place page)
+});
+
+// A way into a big site: a point with an optional name ("Eingang Nord").
+export const entrance = v.object({ name: v.optional(v.string()), lat: v.number(), lng: v.number() });
+// One act of an event's programme. `stage` is a name only, no position.
+export const slot = v.object({ title: v.string(), startsAt: v.number(), endsAt: v.optional(v.number()), stage: v.optional(v.string()) });
 
 export default defineSchema({
   cities: defineTable({
@@ -51,6 +74,10 @@ export default defineSchema({
     name: v.string(),
     lat: v.number(),
     lng: v.number(),
+    // A big site (festival ground, park): how far it reaches from the pin, and its ways in (src/utils/near.ts).
+    // Both unset = a point, like every bar. Set by admins, like the pin.
+    radiusM: v.optional(v.number()),
+    entrances: v.optional(v.array(entrance)),
     address: v.string(),
     categories: v.array(v.string()),
     setting,
@@ -65,6 +92,8 @@ export default defineSchema({
     // Name/address edits by venues always wait for an admin (impersonation guard).
     pendingChange: v.optional(v.object({ name: v.string(), address: v.string() })),
     reviewNote: v.optional(v.string()), // why the last name/address change was rejected
+    hours: v.optional(hours), // unset = unknown
+    ...awarenessFields,
   })
     .index('by_city', ['cityId'])
     .index('by_organizer', ['organizerId']),
@@ -104,12 +133,19 @@ export default defineSchema({
     occurrence: v.optional(v.string()), // 'YYYY-MM-DD' city-local date within the series; makes materialising idempotent
     detached: v.optional(v.boolean()), // edited on its own: series edits no longer touch it
     solo: v.optional(v.boolean()), // "Auch solo": good to go to alone (docs/tech/SOCIAL.md); places use the tag 'solo'
+    program: v.optional(v.array(slot)), // the line-up, by start; unset when empty (convex/lib/program.ts)
+    ...awarenessFields, // shown together with its place's
     announcedAt: v.optional(v.number()), // followers of the place were told once (convex/follows.ts)
+    // Changes to events (convex/changes.ts, docs/tech/SOCIAL.md).
+    cancelReason: v.optional(v.string()), // the venue's optional reason, shown with "abgesagt"
+    changeKnown: v.optional(v.object({ startsAt: v.number(), placeId: v.optional(v.id('places')), cancelled: v.boolean() })), // what people last knew; set while a notice is due
+    changed: v.optional(v.object({ at: v.number(), time: v.boolean(), place: v.boolean() })), // the last announced move, for the vote page
   })
     .index('by_city_status_start', ['cityId', 'status', 'startsAt'])
     .index('by_organizer_start', ['organizerId', 'startsAt'])
     .index('by_series_occurrence', ['seriesId', 'occurrence'])
-    .index('by_review', ['review']),
+    .index('by_review', ['review'])
+    .index('by_awareness_pending', ['awarenessPending']), // unset sorts before every array: gte([]) = "has a claim waiting"
 
   deals: defineTable({
     placeId: v.id('places'),
@@ -120,7 +156,13 @@ export default defineSchema({
     validToTime: v.optional(v.string()),
     validFromDate: v.optional(v.number()),
     validToDate: v.optional(v.number()),
-    maxRedemptionsPerDay: v.optional(v.number()),
+    maxRedemptionsPerDay: v.optional(v.number()), // shortcut: old rows only, read via dealCap; saving moves it to `cap`
+    // Limits (docs/tech/MANAGE.md "Redemption"): `perGuest` unset = once per night; `cap` unset = no total limit.
+    perGuest: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month'), v.literal('ever')) })),
+    cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
+    // Fixed terms staff can point at, plus the venue's own fine print.
+    rules: v.optional(v.array(v.union(v.literal('perTable'), v.literal('notCombinable'), v.literal('reservation'), v.literal('dineIn')))),
+    finePrint: v.optional(v.string()),
     ageMin: v.optional(v.number()), // 16 = beer, wine, sparkling wine; 18 = spirits; unset = no alcohol (docs/tech/AGE.md)
     requiresAge18: v.optional(v.boolean()), // shortcut: old rows only, read via dealAgeMin; drop the field once no row has it
     titleAlcoholFree: v.optional(v.string()), // set = the deal has an alcohol-free variant
@@ -132,6 +174,7 @@ export default defineSchema({
         minGroupSize: v.number(),
         perk: v.string(),
         perkAlcoholFree: v.optional(v.string()), // tiers without it are left out of the variant
+        condition: v.optional(v.string()), // "bei Kauf von 4 Cocktails": what the group has to buy for the perk
         price: v.optional(v.number()),
         regularPrice: v.optional(v.number()),
       }),
@@ -151,17 +194,26 @@ export default defineSchema({
     eventIds: v.array(v.id('events')),
     status: v.union(v.literal('open'), v.literal('locked')),
     creatorId: v.optional(v.id('users')),
+    creatorGuest: v.optional(v.string()), // the device that made it: its planner without an account. Never leaves the server
+    creatorName: v.optional(v.string()), // the planner's first name, shown on the vote page
     dealAge: v.optional(v.number()), // the planner's age, only when under 18: the plan shows deals the way they may see them
     crewNotifiedAt: v.optional(v.number()), // the planner's crew got its one push (convex/crew.ts)
     winnerId: v.optional(v.id('events')), // set when the planner fixes the plan (plans.lock): it never changes afterwards
+    // Places as options (docs/tech/SHARING.md "Places in a plan"): a place has no time of its own, so the plan carries the evening.
+    placeIds: v.optional(v.array(v.id('places'))), // eventIds + placeIds together are the 2–5 options
+    at: v.optional(v.number()), // when the group would go; set whenever placeIds is not empty
+    winnerPlaceId: v.optional(v.id('places')), // instead of winnerId when a place wins
   })
     .index('by_token', ['shareToken'])
-    .index('by_creator', ['creatorId']),
+    .index('by_creator', ['creatorId'])
+    .index('by_creator_guest', ['creatorGuest']),
 
-  // One vote per guest per plan; the guest can change it. guestToken never leaves the server.
+  // One row per guest and option they'd come to (several per plan); the guest can change them. guestToken never leaves the server.
+  // A row without eventId and placeId = "Ich kann diesmal nicht": answered, comes to none (at most one per guest and plan, never beside picks).
   votes: defineTable({
     planId: v.id('plans'),
-    eventId: v.id('events'),
+    eventId: v.optional(v.id('events')),
+    placeId: v.optional(v.id('places')), // a place option; a row has an event, a place or neither, never both
     guestToken: v.string(),
     displayName: v.string(),
     userId: v.optional(v.id('users')), // set when the guest signs up (users.claimGuestVotes)
@@ -181,9 +233,15 @@ export default defineSchema({
     setupDoneAt: v.optional(v.number()),
     birthYear: v.optional(v.number()), // month + year only (docs/tech/AGE.md)
     birthMonth: v.optional(v.number()), // 1–12
+    // The first birth date given, kept when the answer is removed: a later one must land in the same age pool, so an
+    // adult can't step into the under-18 rounds (docs/tech/AGE.md). Support fixes real typos.
+    birthLocked: v.optional(v.object({ year: v.number(), month: v.number() })),
     crewVisible: v.optional(v.boolean()), // false = my crew doesn't see what I save or vote for; unset = visible
     crewRemoved: v.optional(v.array(v.id('users'))), // people I took out of my crew: hidden from each other for good
-  }),
+    // "Weniger davon" (docs/tech/RANKING.md, convex/less.ts): turned-down categories, muted places and series. Picks only; nothing is hidden.
+    less: v.optional(v.object({ categories: v.array(v.string()), places: v.array(v.id('places')), series: v.array(v.id('eventSeries')) })),
+    bannedAt: v.optional(v.number()), // set by an admin ban (docs/tech/SECURITY.md); requireUser refuses the account
+  }).index('by_admin', ['isAdmin']),
 
   // --- Social (docs/tech/SOCIAL.md) ---
 
@@ -210,9 +268,12 @@ export default defineSchema({
     .index('by_round', ['roundId'])
     .index('by_user', ['userId']),
 
-  follows: defineTable({ userId: v.id('users'), placeId: v.id('places') })
+  // "Folgen": a place or an organizer, exactly one of the two per row (convex/follows.ts).
+  follows: defineTable({ userId: v.id('users'), placeId: v.optional(v.id('places')), organizerId: v.optional(v.id('organizers')) })
     .index('by_user', ['userId', 'placeId'])
-    .index('by_place', ['placeId']),
+    .index('by_place', ['placeId'])
+    .index('by_user_organizer', ['userId', 'organizerId'])
+    .index('by_organizer', ['organizerId']),
 
   // Saved events and places. Everyone's first list is "Gemerkt"; any list can be shared by its link (/l/<shareToken>).
   lists: defineTable({
@@ -237,6 +298,7 @@ export default defineSchema({
     isHouse: v.optional(v.boolean()), // "mitda Redaktion": owns curated content; its places stay claimable
     trusted: v.optional(v.boolean()), // admin override of the approvedCount rule (true or false)
     note: v.optional(v.string()), // admins only
+    awarenessApproved: v.optional(v.array(v.string())), // signals an admin approved on one of its events: later events need no new check
   }).index('by_city', ['cityId']),
 
   memberships: defineTable({ userId: v.id('users'), organizerId: v.id('organizers'), role })
@@ -333,7 +395,8 @@ export default defineSchema({
     readAt: v.optional(v.number()),
   }).index('by_user', ['userId']),
 
-  // A redeemed group deal (docs/tech/MANAGE.md "Redemption"). The guest redeems on their own phone in front of staff.
+  // A claimed, then activated group deal (docs/tech/MANAGE.md "Redemption"). The guest claims it anywhere (holds a spot
+  // for CLAIM_MS), then activates it on their own phone in front of staff, at the venue. Only activated rows count.
   redemptions: defineTable({
     dealId: v.id('deals'),
     placeId: v.id('places'),
@@ -342,12 +405,20 @@ export default defineSchema({
     groupSize: v.number(),
     perk: v.string(), // snapshot of the tier's perk as shown to the guest
     alcoholFree: v.boolean(),
-    day: v.string(), // city-local 'YYYY-MM-DD', for maxRedemptionsPerDay and one-per-user-per-day
-    showUntil: v.number(), // the live "show this to staff" screen runs until then
+    day: v.string(), // the city-local night ('YYYY-MM-DD', 06:00 cut) it was claimed in, for the limits
+    condition: v.optional(v.string()), // snapshot of the tier's condition
+    claimedUntil: v.optional(v.number()), // unset on rows from before claims (they count as activated)
+    activatedAt: v.optional(v.number()),
+    showUntil: v.optional(v.number()), // the live "show this to staff" screen runs until then; set on activation
+    deviceKey: v.optional(v.string()), // convex/lib/device.ts hash of the claiming phone: the per-guest limit also holds per device
+    locationFlag: v.optional(v.string()), // a weak location signal at activation (convex/lib/redeem.ts locationVerdict); staff see it
   })
     .index('by_deal_day', ['dealId', 'day'])
+    .index('by_deal_device_day', ['dealId', 'deviceKey', 'day'])
+    .index('by_user_deal_day', ['userId', 'dealId', 'day'])
     .index('by_organizer', ['organizerId'])
-    .index('by_user', ['userId']),
+    .index('by_user', ['userId'])
+    .index('by_activated', ['activatedAt']), // fraud alerts (convex/alerts.ts): activations in a time window
 
   // Wochenend-Drop: a weekly curated list (PRODUCT.md P4). Published by a cron at publishAt.
   drops: defineTable({
@@ -376,6 +447,140 @@ export default defineSchema({
     .index('by_item_day', ['item', 'day'])
     .index('by_day', ['day']),
 
+  // "Presse & Posts" (docs/tech/LINKS.md): an article or an Instagram/TikTok post about an event, a place or the city.
+  // The preview (title, source, picture) is read once from the page's Open Graph tags by convex/links.ts, no API key.
+  // Created = _creationTime. At most one of placeId / eventId; neither = about the city (admins only).
+  links: defineTable({
+    cityId: v.id('cities'),
+    url: v.string(),
+    platform: v.union(v.literal('instagram'), v.literal('tiktok'), v.literal('web')),
+    pending: v.optional(v.boolean()), // the preview is still being read; hidden from guests until then
+    title: v.optional(v.string()), // read from the page (headline or caption); unset = the client says "Post"/"Video"/"Artikel"
+    customTitle: v.optional(v.string()), // the editor's own words, win over `title`
+    source: v.string(), // '@handle', the site's name, else its host
+    imageUrl: v.optional(v.string()), // the page's preview picture; never sent to clients, copied by convex/mirror.ts
+    imageCopyId: v.optional(v.id('_storage')),
+    imageHidden: v.optional(v.boolean()),
+    placeId: v.optional(v.id('places')),
+    eventId: v.optional(v.id('events')),
+    inFeed: v.optional(v.boolean()), // admins: shown in the "Aus Chemnitz" rail of Entdecken
+  })
+    .index('by_place', ['placeId'])
+    .index('by_event', ['eventId'])
+    .index('by_city_feed', ['cityId', 'inFeed']),
+
+  // "Stimmt was nicht?" (docs/tech/LEGAL.md#reports). Created = _creationTime. Closed reports go after 6 months.
+  reports: defineTable({
+    kind: v.union(v.literal('event'), v.literal('place')),
+    targetId: v.string(),
+    reason: v.string(), // convex/lib/report.ts REASONS; 'illegal' = DSA notice
+    note: v.optional(v.string()),
+    email: v.optional(v.string()), // DSA notices only; cleared when the report is closed
+    userId: v.optional(v.id('users')), // reporter, if signed in; cleared on account deletion
+    status: v.union(v.literal('open'), v.literal('done')),
+    resolvedBy: v.optional(v.id('users')),
+    resolvedAt: v.optional(v.number()),
+  })
+    .index('by_status', ['status', 'resolvedAt'])
+    .index('by_user', ['userId']),
+
+  // Devices an account was used on (docs/tech/SECURITY.md). key = salted hash of the install id (convex/lib/device.ts),
+  // never the raw id. One row per device and account, so many accounts on one device show up.
+  devices: defineTable({
+    key: v.string(),
+    userId: v.id('users'),
+    platform: v.string(),
+    lastSeen: v.number(),
+    attested: v.optional(v.boolean()), // App Attest / Play Integrity passed for this device (convex/attest.ts)
+    attestedAt: v.optional(v.number()), // when it last passed; re-attested after 30 days
+  })
+    .index('by_key', ['key'])
+    .index('by_user', ['userId'])
+    .index('by_key_user', ['key', 'userId']),
+
+  // One-time attestation nonces (convex/attest.ts): one open per user, gone once used or replaced.
+  attestChallenges: defineTable({
+    nonce: v.string(),
+    userId: v.id('users'),
+    key: v.string(), // device key (convex/lib/device.ts)
+    platform: v.string(), // 'ios' | 'android'
+    expiresAt: v.number(),
+  })
+    .index('by_nonce', ['nonce'])
+    .index('by_user', ['userId']),
+
+  // Bans (docs/tech/SECURITY.md). value: a user id, a device key, or a salted hash of an email / OAuth identity.
+  bans: defineTable({
+    kind: v.union(v.literal('user'), v.literal('device'), v.literal('email'), v.literal('identity')),
+    value: v.string(),
+    reason: v.string(),
+    by: v.optional(v.id('users')), // admin; unset = spread automatically from another ban
+    at: v.number(),
+  })
+    .index('by_value', ['value'])
+    .index('by_kind', ['kind', 'at']),
+
+  // Security signals for the admin alerts (convex/alerts.ts). Write them from a mutation that does NOT throw afterwards,
+  // or the insert is rolled back with it. Kept 90 days.
+  securityEvents: defineTable({
+    kind: v.string(), // e.g. 'location.mocked', 'location.suspect', 'attest.failed', 'ban.evaded'
+    userId: v.optional(v.id('users')),
+    deviceKey: v.optional(v.string()),
+    placeId: v.optional(v.id('places')),
+    detail: v.optional(v.string()),
+    at: v.number(),
+  })
+    .index('by_kind_at', ['kind', 'at'])
+    .index('by_at', ['at']),
+
   // Fixed-window counters. key = purpose + salted IP hash (+ plan), never a raw IP.
-  rateLimits: defineTable({ key: v.string(), windowStart: v.number(), count: v.number() }).index('by_key', ['key']),
+  rateLimits: defineTable({ key: v.string(), windowStart: v.number(), count: v.number() })
+    .index('by_key', ['key'])
+    .index('by_window', ['windowStart']),
+
+  // The typed alternative to the emailed sign-in link (convex/email.ts, docs/tech/AUTH.md). One row per address, the newest
+  // code; `token` is that link's code, handed back for the right digits. Deleted on use, after MAX_TRIES or after 10 minutes.
+  loginCodes: defineTable({ email: v.string(), code: v.string(), token: v.string(), tries: v.number(), expiresAt: v.number() }).index(
+    'by_email',
+    ['email'],
+  ),
+
+  // Anonymous day counters (convex/funnel.ts): the vote page's funnel and the feed's pick counts (docs/tech/CONVERSION.md).
+  // How often a step happened per day (YYYY-MM-DD, UTC). No token, no user, no item, no IP.
+  funnel: defineTable({ day: v.string(), step: v.string(), count: v.number() }).index('by_day_step', ['day', 'step']),
+
+  // Night reminder "Wie komm ich heim?" (docs/tech/TRANSIT.md "Night reminder (server)"). Works for guests: owned by the
+  // device's push token. `home` rounded to ~100 m, no name or address. Deleted when stopped or 3 h after the night.
+  homeReminders: defineTable({
+    pushToken: v.string(),
+    platform: v.union(v.literal('ios'), v.literal('android')),
+    from: v.object({ lat: v.number(), lng: v.number() }),
+    home: v.object({ lat: v.number(), lng: v.number() }),
+    after: v.number(), // event end (or opt-in time)
+    title: v.string(),
+    target: v.string(), // app path, e.g. /e/<id>
+    answer: homeAnswerV,
+    checkedAt: v.number(),
+    done: v.array(v.string()), // lib/reminder.ts Step
+    reminded: v.boolean(), // the planned "time to go" push went out
+    changed: v.boolean(), // the answer changed at some check tonight
+    activityToken: v.optional(v.string()), // iOS Live Activity push token
+    jobId: v.optional(v.id('_scheduled_functions')), // next check
+    cleanupJobId: v.optional(v.id('_scheduled_functions')),
+  }).index('by_token', ['pushToken']),
+
+  // "Wie war's?" (docs/tech/VISITS.md): where someone probably was on a night, and what they said about it the morning
+  // after. One row per person, thing and night; it names the place and the series itself, so it stands without the
+  // plan, round or reminder it came from. Deleted with the account and after 3 years (convex/visits.ts).
+  visits: defineTable({
+    userId: v.id('users'),
+    eventId: v.optional(v.id('events')), // unset = the place itself (a deal redeemed there, a plan that went to it)
+    placeId: v.optional(v.id('places')), // the place, or the event's place
+    seriesId: v.optional(v.id('eventSeries')), // the event's series: later dates show the crew line
+    day: v.string(), // the city-local night ('YYYY-MM-DD', 06:00 cut), as on redemptions
+    hint: hintV, // the strongest sign that they were there (convex/lib/visits.ts HINTS)
+    rating: v.optional(ratingV), // unset = not answered yet
+  })
+    .index('by_user_day', ['userId', 'day'])
+    .index('by_day', ['day']),
 });

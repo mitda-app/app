@@ -1,18 +1,23 @@
 // Venue side of the dashboard (docs/tech/MANAGE.md): my organizers, home, place / event / deal editing.
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, isTrusted, needsReview, requireRole, TRUST_AFTER } from './lib/access';
+import { audit, authUserId, isTrusted, needsReview, requireRole, TRUST_AFTER } from './lib/access';
+import { claim, formState } from './lib/awareness';
 import { publicDeal } from './lib/deals';
+import { dealCap } from './lib/redeem';
 import { cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { announce } from './follows';
-import { checkDeal, checkEvent, checkPriceLevel, labels, publishState, text } from './lib/manage';
+import { eventChanged } from './changes';
+import { deleteLinksOf } from './links';
+import { checkDeal, checkEvent, checkPriceLevel, checkReason, labels, publishState, text } from './lib/manage';
+import { validHours } from './lib/hours';
 import { hit } from './lib/rateLimit';
 import { fromWallClock, wallClock } from './lib/time';
+import { hours as hoursValidator, slot } from './schema';
 
 const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
 const MAX_PLACES = 50;
@@ -85,9 +90,11 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
     hypeOverride: e.hypeOverride ?? null,
     ticketUrl: e.ticketUrl ?? null,
     solo: e.solo ?? false,
+    program: e.program ?? [],
     status: e.status,
     review: e.review ?? null,
     reviewNote: e.reviewNote ?? null,
+    ...formState(e),
     seriesId: e.seriesId ?? null,
     detached: e.detached ?? false,
   };
@@ -99,14 +106,21 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
     // The form edits both texts of a tier, so the variant's perk sits next to the regular one here.
     tiers: [...d.tiers]
       .sort((a, b) => a.minGroupSize - b.minGroupSize)
-      .map((t) => ({ minGroupSize: t.minGroupSize, perk: t.perk, perkAlcoholFree: t.perkAlcoholFree ?? null, price: t.price ?? null, regularPrice: t.regularPrice ?? null })),
+      .map((t) => ({
+        minGroupSize: t.minGroupSize,
+        perk: t.perk,
+        perkAlcoholFree: t.perkAlcoholFree ?? null,
+        condition: t.condition ?? null,
+        price: t.price ?? null,
+        regularPrice: t.regularPrice ?? null,
+      })),
     titleAlcoholFree: d.titleAlcoholFree ?? null,
     _id: d._id,
     placeId: d.placeId,
     placeName,
     validFromDate: d.validFromDate ?? null,
     validToDate: d.validToDate ?? null,
-    maxRedemptionsPerDay: d.maxRedemptionsPerDay ?? null,
+    cap: dealCap(d) ?? null,
     status: d.status,
     review: d.review ?? null,
     reviewNote: d.reviewNote ?? null,
@@ -118,6 +132,8 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
 const imageArgs = { imageUrl: v.optional(v.string()), imageId: v.optional(v.id('_storage')), imageHidden: v.optional(v.boolean()) };
 type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden'>;
 
+const UPLOAD_FRESH_MS = 24 * 60 * 60 * 1000;
+
 /** Checked image fields; like every other field the form sends all three, so an unset one is cleared. Deletes the upload it replaces. */
 async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId'>) {
   const imageUrl = cleanImageUrl(args.imageUrl);
@@ -126,6 +142,10 @@ async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<
     // The upload URL accepts anything: check what actually arrived.
     const file = args.imageId && (await ctx.db.system.get(args.imageId));
     if (args.imageId && !(file && IMAGE_TYPES.includes(file.contentType ?? '') && file.size <= MAX_IMAGE_BYTES)) throw new ConvexError('bad image');
+    // A new picture is a fresh upload: an older file may be another entry's (a former member knows its id), and
+    // replacing or deleting this entry would delete it there.
+    // shortcut: freshness, not ownership; record the organizer per upload (an `uploads` table) to close the last day too.
+    if (file && file._creationTime < Date.now() - UPLOAD_FRESH_MS) throw new ConvexError('bad image');
     if (old?.imageId) await ctx.storage.delete(old.imageId);
   }
   // Our copy of the link (convex/mirror.ts) stays only while the link does; a new link is copied after the save.
@@ -160,7 +180,7 @@ const placeNamesOf = async (ctx: QueryCtx, access: Access) =>
 export const myOrganizers = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     const user = userId ? await ctx.db.get(userId) : null;
     if (!user) return { isAdmin: false, organizers: [] };
     const memberships = await ctx.db
@@ -243,6 +263,8 @@ export const place = query({
       verifiedAt: p.verifiedAt,
       pendingChange: p.pendingChange ?? null,
       reviewNote: p.reviewNote ?? null,
+      hours: p.hours ?? null,
+      ...formState(p),
       ...(await imageOut(ctx, p)),
     };
   },
@@ -258,12 +280,15 @@ export const updatePlace = mutation({
     setting,
     priceLevel: v.number(),
     tags: v.array(v.string()),
+    awareness: v.optional(v.array(v.string())), // every ticked signal; unset = leave them alone
+    hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown
     ...imageArgs,
   },
   handler: async (ctx, args) => {
     const access = await gate(ctx, args.organizerId);
     const p = need(await findPlace(ctx, access, args.placeId));
     checkPriceLevel(args.priceLevel);
+    if (args.hours && !validHours(args.hours)) throw new ConvexError('bad hours');
     const name = text(args.name, 2, 80, 'bad name');
     const address = text(args.address, 5, 200, 'bad address');
     const changed = name !== p.name || address !== p.address;
@@ -277,7 +302,11 @@ export const updatePlace = mutation({
       setting: args.setting,
       priceLevel: args.priceLevel,
       tags: labels(args.tags, 20, 'bad tags'),
+      // A venue's new awareness signals wait for an admin; only what is live on this place needs no check (lib/awareness.ts).
+      ...(args.awareness && claim(args.awareness, [p.awareness], access.asAdmin)),
       ...(await imageDoc(ctx, args, p)),
+      // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.
+      ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
       verifiedAt: Date.now(),
       ...identity,
     });
@@ -303,9 +332,18 @@ const eventFields = {
   ageMax: v.optional(v.number()),
   ticketUrl: v.optional(v.string()),
   solo: v.optional(v.boolean()),
+  program: v.optional(v.array(slot)), // the whole line-up; unset or empty = none
+  awareness: v.optional(v.array(v.string())), // every ticked signal; unset = leave them alone
   ...imageArgs,
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
+
+/** An event's awareness signals: what its place shows, or an admin approved for this venue before, needs no new check. */
+async function eventAwareness(ctx: QueryCtx, access: Access, args: { awareness?: string[]; placeId?: string }, old?: Doc<'events'>) {
+  if (!args.awareness) return {};
+  const place = args.placeId === undefined ? null : await findPlace(ctx, access, args.placeId);
+  return claim(args.awareness, [old?.awareness, place?.awareness, access.organizer.awarenessApproved], access.asAdmin);
+}
 
 async function eventDoc(ctx: QueryCtx, access: Access, args: Parameters<typeof checkEvent>[0] & { placeId?: string; setting: Doc<'events'>['setting'] }) {
   return {
@@ -351,6 +389,7 @@ export const createEvent = mutation({
     const eventId = await ctx.db.insert('events', {
       ...(await eventDoc(ctx, access, args)),
       ...(await imageDoc(ctx, args)),
+      ...(await eventAwareness(ctx, access, args)),
       ...state,
       cityId: access.organizer.cityId,
       organizerId: access.organizer._id,
@@ -378,6 +417,7 @@ export const updateEvent = mutation({
     await ctx.db.patch(e._id, {
       ...(await eventDoc(ctx, access, args)),
       ...(await imageDoc(ctx, args, e)),
+      ...(await eventAwareness(ctx, access, args, e)),
       ...state,
       ...(publish && { reviewNote: undefined }), // resubmitted: the rejection reason is done
       ...(e.seriesId && { detached: true }), // "only this date": series edits no longer touch it
@@ -385,15 +425,16 @@ export const updateEvent = mutation({
     });
     await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
     await announce(ctx, 'events', e._id);
+    await eventChanged(ctx, e);
     await audit(ctx, access, 'event.update', { organizerId: access.organizer._id, target: e._id });
     return { status: state.status, review: state.review ?? null };
   },
 });
 
-/** Cancel a published event, un-cancel it, or publish a draft (untrusted venues: send it to review). */
+/** Cancel a published event (`reason`: optional, shown to guests), un-cancel it, or publish a draft (untrusted venues: send it to review). */
 export const setEventStatus = mutation({
-  args: { organizerId: v.string(), eventId: v.string(), status: v.union(v.literal('cancelled'), v.literal('published')) },
-  handler: async (ctx, { organizerId, eventId, status }) => {
+  args: { organizerId: v.string(), eventId: v.string(), status: v.union(v.literal('cancelled'), v.literal('published')), reason: v.optional(v.string()) },
+  handler: async (ctx, { organizerId, eventId, status, reason }) => {
     const access = await gate(ctx, organizerId);
     const e = need(await findEvent(ctx, access, eventId));
     let state: { status: Doc<'events'>['status']; review: Doc<'events'>['review'] };
@@ -402,8 +443,9 @@ export const setEventStatus = mutation({
     // Un-cancelling goes through the same gate as publishing: a cancelled event can be edited without review.
     else if (status === 'published' && (e.status === 'cancelled' || e.status === 'draft')) state = publishState(who(access), e.review, 'published');
     else throw new ConvexError('bad status'); // hidden by an admin, or cancelling a draft
-    await ctx.db.patch(e._id, { ...state, ...(e.status !== status && { reviewNote: undefined }) });
+    await ctx.db.patch(e._id, { ...state, ...(e.status !== status && { reviewNote: undefined, cancelReason: status === 'cancelled' ? checkReason(reason) : undefined }) });
     await announce(ctx, 'events', e._id);
+    await eventChanged(ctx, e);
     await audit(ctx, access, 'event.status', { organizerId: access.organizer._id, target: e._id, detail: state.status });
     return { status: state.status, review: state.review ?? null };
   },
@@ -420,6 +462,7 @@ export const deleteEvent = mutation({
     await ctx.db.delete(e._id);
     if (e.imageId) await ctx.storage.delete(e.imageId);
     if (e.imageCopyId) await ctx.storage.delete(e.imageCopyId);
+    await deleteLinksOf(ctx, e._id);
     await audit(ctx, access, 'event.delete', { organizerId: access.organizer._id, target: e._id, detail: e.title });
   },
 });
@@ -435,7 +478,10 @@ const dealFields = {
   validToTime: v.optional(v.string()),
   validFromDate: v.optional(v.number()),
   validToDate: v.optional(v.number()),
-  maxRedemptionsPerDay: v.optional(v.number()),
+  perGuest: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month'), v.literal('ever')) })),
+  cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
+  rules: v.optional(v.array(v.union(v.literal('perTable'), v.literal('notCombinable'), v.literal('reservation'), v.literal('dineIn')))),
+  finePrint: v.optional(v.string()),
   ageMin: v.optional(v.number()), // 16 or 18; unset = no alcohol
   titleAlcoholFree: v.optional(v.string()),
   tiers: v.array(
@@ -443,6 +489,7 @@ const dealFields = {
       minGroupSize: v.number(),
       perk: v.string(),
       perkAlcoholFree: v.optional(v.string()),
+      condition: v.optional(v.string()),
       price: v.optional(v.number()),
       regularPrice: v.optional(v.number()),
     }),

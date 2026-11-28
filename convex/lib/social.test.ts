@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ageOf, checkListTitle, checkRound, firstName, hasItem, isAdult, LIST_MAX_ITEMS, missingFor, toggleItem } from './social.ts';
+import { ageOf, checkListTitle, checkRound, firstName, hasItem, isAdult, LIST_MAX_ITEMS, missingFor, samePool, toggleItem } from './social.ts';
 
 test('firstName keeps only the first word', () => {
   assert.equal(firstName('  Lena  Schmidt '), 'Lena');
@@ -48,4 +48,14 @@ test('list title is trimmed and bounded', () => {
   assert.equal(checkListTitle('  Bars  für Besuch '), 'Bars für Besuch');
   assert.throws(() => checkListTitle(' '));
   assert.throws(() => checkListTitle('x'.repeat(41)));
+});
+
+test('samePool: a set birth date can be fixed, but never across the 18 line', () => {
+  const now = Date.UTC(2026, 10, 28);
+  assert.equal(samePool(undefined, { year: 2012, month: 1 }, now), true);
+  assert.equal(samePool({ year: 1999, month: 3 }, { year: 1998, month: 7 }, now), true);
+  assert.equal(samePool({ year: 1999, month: 3 }, { year: 2011, month: 1 }, now), false);
+  assert.equal(samePool({ year: 2011, month: 1 }, { year: 1999, month: 1 }, now), false);
+  // Growing up moves both: once the locked date turns 18, an adult date is fine.
+  assert.equal(samePool({ year: 2008, month: 5 }, { year: 2008, month: 3 }, now), true);
 });

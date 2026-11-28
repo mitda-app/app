@@ -9,4 +9,16 @@ export const env = {
   AUTH_EMAIL_FROM: read('AUTH_EMAIL_FROM') || 'mitda <hallo@mitda.de>',
   IP_HASH_SALT: read('IP_HASH_SALT'),
   TRANSIT_URL: read('TRANSIT_URL'), // self-hosted MOTIS (docs/tech/TRANSIT.md); empty = transit lines hidden
+  // iOS Live Activity pushes for the night reminder (docs/tech/TRANSIT.md); any missing = no iOS live updates.
+  APNS_KEY_ID: read('APNS_KEY_ID'),
+  APNS_TEAM_ID: read('APNS_TEAM_ID'),
+  APNS_KEY_P8: read('APNS_KEY_P8'), // PEM text of the .p8 key
+  APNS_BUNDLE_ID: read('APNS_BUNDLE_ID'),
+  APNS_PRODUCTION: read('APNS_PRODUCTION'), // '1' = api.push.apple.com, else the sandbox (dev builds)
+  // Device attestation (convex/attest.ts); empty = that platform's devices stay unattested.
+  ATTEST_IOS_APP_ID: read('ATTEST_IOS_APP_ID'), // TEAMID.bundleId
+  PLAY_INTEGRITY_SERVICE_ACCOUNT: read('PLAY_INTEGRITY_SERVICE_ACCOUNT'), // service-account key JSON
+  PLAY_CLOUD_PROJECT_NUMBER: read('PLAY_CLOUD_PROJECT_NUMBER'),
+  ANDROID_PACKAGE: read('ANDROID_PACKAGE') || 'de.mitda.app',
+  ATTEST_ENFORCE: read('ATTEST_ENFORCE'), // '1' = deal claims from the app need an attested device
 };

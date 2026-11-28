@@ -4,27 +4,29 @@ import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { MAX_GROUP, pickTier } from '@convex/lib/redeem';
+import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
-import { HoldToConfirm } from '@/components/hold-to-confirm';
-import { Appear } from '@/components/motion';
+import { Appear, Swap } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
 import { Stepper } from '@/components/stepper';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
+import { deviceId } from '@/utils/device';
 import { haptic } from '@/utils/haptics';
 
 import { currentOffer, redeemCode, redeemError } from './offer';
 
 /**
- * Redeem, step by step in one native sheet (/redeem, docs/tech/MANAGE.md "Redemption"): how many you are, what that
- * gets you, then the deliberate hold in front of the staff. Success replaces the sheet with the live screen.
+ * Claim a deal (/redeem, docs/tech/MANAGE.md "Redemption"): how many you are, what that gets you, then "Deal sichern".
+ * Claiming holds a spot for 15 minutes from anywhere, so a plain button is enough; the deliberate hold comes at the bar.
+ * Success replaces the sheet with the claim screen.
  */
 export function RedeemSheet() {
   const [offer] = useState(currentOffer);
   const router = useRouter();
-  const redeem = useMutation(api.redemptions.redeem);
+  const claim = useMutation(api.redemptions.claim);
   const [size, setSize] = useState(offer?.tiers[0]?.minGroupSize ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -39,13 +41,13 @@ export function RedeemSheet() {
     setBusy(true);
     setError(undefined);
     try {
-      const id = await redeem({ dealId: offer.dealId, groupSize: size });
+      const id = await claim({ dealId: offer.dealId, groupSize: size, deviceId: deviceId(), platform: process.env.EXPO_OS });
       haptic.success();
       router.replace(`/redeem/${id}` as Href);
     } catch (e) {
       const code = redeemCode(e);
       // Both have their own sheet that fixes it; the guest comes back through the deal.
-      if (code === 'age needed') return router.replace('/age' as Href);
+      if (code === 'age needed') return router.replace('/age?from=deal' as Href);
       if (code === 'not signed in') return router.replace((process.env.EXPO_OS === 'web' ? '/welcome' : '/nudge?from=deal') as Href);
       haptic.error();
       setError(redeemError(code));
@@ -58,19 +60,8 @@ export function RedeemSheet() {
       title={t('redeem.title')}
       body={offer.title}
       status={{ text: error, error: true }}
-      actions={
-        tier ? (
-          <Appear>
-            <HoldToConfirm
-              holdLabel={t('redeem.hold')}
-              label={t('redeem.confirm')}
-              ask={{ title: t('redeem.confirmTitle'), body: t('redeem.warnBody'), yes: t('redeem.confirmYes'), cancel: t('redeem.cancel') }}
-              busy={busy}
-              onConfirm={go}
-            />
-          </Appear>
-        ) : undefined
-      }>
+      actions={<Button label={t('redeem.action')} icon="deal" disabled={!tier} busy={busy} onPress={go} />}
+      footnote={[offer.terms.join(' · '), offer.finePrint].filter(Boolean).join('\n') || undefined}>
       <Stepper
         variant="hero"
         value={size}
@@ -84,31 +75,35 @@ export function RedeemSheet() {
       />
 
       <Appear>
-        <Card accessible style={{ gap: space.xs }}>
-          {tier ? (
-            <>
-              <ThemedText variant="caption" tone="secondaryLabel">
-                {t('redeem.youGet')}
+        <Card accessible>
+          {/* A step into another tier cross-fades what you get. */}
+          <Swap id={tier ? `${tier.minGroupSize}` : 'none'} style={{ gap: space.xs }}>
+            {tier ? (
+              <>
+                <ThemedText variant="caption" tone="secondaryLabel">
+                  {t('redeem.youGet')}
+                </ThemedText>
+                <ThemedText variant="title" tone="dealText">
+                  {tier.perk}
+                </ThemedText>
+                {tier.condition ? <ThemedText variant="subhead">{tier.condition}</ThemedText> : null}
+              </>
+            ) : (
+              <ThemedText variant="headline">{t('redeem.tooSmall', { count: offer.tiers[0]?.minGroupSize ?? 0 })}</ThemedText>
+            )}
+            {tier && next ? (
+              <ThemedText variant="subhead" tone="secondaryLabel">
+                {t('redeem.nextTier', { count: next.minGroupSize, perk: next.perk })}
               </ThemedText>
-              <ThemedText variant="title" tone="dealText">
-                {tier.perk}
-              </ThemedText>
-            </>
-          ) : (
-            <ThemedText variant="headline">{t('redeem.tooSmall', { count: offer.tiers[0]?.minGroupSize ?? 0 })}</ThemedText>
-          )}
-          {tier && next ? (
-            <ThemedText variant="subhead" tone="secondaryLabel">
-              {t('redeem.nextTier', { count: next.minGroupSize, perk: next.perk })}
-            </ThemedText>
-          ) : null}
+            ) : null}
+          </Swap>
         </Card>
       </Appear>
 
       {tier ? (
         <Appear>
           <Section>
-            <ListRow icon="warning" title={t('redeem.warnTitle')} subtitle={t('redeem.warnBody')} />
+            <ListRow icon="time" title={t('redeem.holdTitle')} subtitle={t('redeem.holdBody')} />
           </Section>
         </Appear>
       ) : null}

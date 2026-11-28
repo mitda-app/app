@@ -27,17 +27,36 @@ Three brand colours with **fixed roles**, plus an ink colour. Hex values come fr
 |---|---|---|---|
 | **Flamingo Pink** | `#FAC7E1` | **Brand surface.** Large, soft areas: web voting page, Wochenend-Drop hero, share cards, deal box, stickers. | Text colour; small accents (it's too light) |
 | **Plum Pink** | `#A5467C` | **Depth + deals.** Gradients (flamingo → plum), image fallbacks, **the deal burst**. | Body text on flamingo (3.8:1) |
-| **Electric Blue** | `#004AFD` | **Action.** The primary button, links, the app tint. The only saturated colour, so the eye always lands on it. | Decoration; large areas |
+| **Electric Blue** | `#004AFD` | **Action, and only action.** The primary button and links. | Decoration; large areas; selected states (those are ink, see rule 7) |
 | **Ink** | `#2A0A1E` | Text on flamingo, dark brand surfaces (dark share card, dark web page). | App screen background (it stays native) |
 
 Rules:
 
-1. **Blue = do something, plum = deal, flamingo = brand surface.** Don't swap roles. Users learn that the blue thing is the action and the plum burst is the deal.
+1. **Blue = do something, plum = deal, flamingo = brand surface, ink = picked.** Don't swap roles. Users learn that the blue thing is the action and the plum burst is the deal.
 2. **Never put blue and plum directly on each other** (text, outline, background). They're equally bright (1.1:1) and flicker. Separate shapes next to each other are fine.
 3. **Text on flamingo is always ink** (12.3:1). Blue buttons on flamingo work (button vs. surface 4.2:1, white text on blue 6.2:1).
-4. **In the app the pink stays in the content.** Screen backgrounds, bars and sheets are native (white/black, Liquid Glass, Material You). Pink appears in content: heroes, the deal box, stickers and image fallbacks. **Max 1–2 brand-filled elements per screen** still applies.
+4. **The canvas is tinted, the chrome stays native** (owner, 2026-11-27). On iOS and web the screen backgrounds, cards and skeletons carry a **very subtle** brand tint: warm off-whites with ink text in light, plum-blacks with a warm white in dark. You notice it next to a white app, not on its own. Android keeps Material You. Bars and sheets stay native (Liquid Glass, Material 3). Saturated pink still appears only in content: heroes, the deal box, stickers, brand art. **Max 2 brand-filled controls per screen** still applies. **No decorative background shapes** (spheres, blobs) behind titles or content: the owner finds them cheap.
 5. **On brand surfaces it can go big** (web, share cards, social, posters): full-bleed flamingo with a flamingo → plum gradient toward a corner, blue as the only action.
-6. Blue as a plain tint is close to iOS system blue. Brand recognition must therefore come from **Unbounded + pink**, never from blue alone.
+6. Blue is close to iOS system blue. Brand recognition must therefore come from **Unbounded + pink + the tinted canvas**, never from blue alone.
+7. **Picked is ink, not blue** (owner, 2026-11-27). A selected chip, the filter disc, a check, a saved bookmark, the tab bar's selected icon: ink on light, flamingo on dark (`selected` / `onSelected`). Blue is left for the one thing you can do next.
+
+### Category colours (owner, 2026-11-27)
+
+Six colour families for the twelve categories, so the feed and the map are colourful through content and not everything is pink. Tokens: `categoryColors`, `categoryFamily`, `categoryColor()` in `theme.ts`.
+
+| Family | Soft / strong | Categories |
+|---|---|---|
+| Pink | `#FAC7E1` / `#A5467C` | Party, Club (and anything without a known category) |
+| Blue | `#C9D8FF` / `#004AFD` | Musik |
+| Violet | `#DDD0FF` / `#6B3FE0` | Kultur |
+| Yellow | `#FFE9A3` / `#D99A00` | Quiz, Spiele, Aktivität |
+| Green | `#C6F0D6` / `#1F8F5F` | Sport, Markt, Biergarten |
+| Orange | `#FFD3B8` / `#E8591C` | Bar, Café |
+
+- **Soft** is an area with ink text on it (brand art ground, a picked category chip, an interest sticker). **Strong** is a shape or a map pin, never text and never under text.
+- Where: brand art, category chips (search, filter), interest stickers (setup, Konto), map pins.
+- Colour is never the only signal: the category mark or its label is always there.
+- A deal on the map is no longer a colour (plum is the pink family): iOS shows the deal glyph in the pin, Android and web a larger pin.
 
 ## Type
 
@@ -61,6 +80,8 @@ The look the owner chose (2026-11-25), also for Wochenend-Drop heroes and share 
 - **One** blue pill button: **"Abstimmen ›"**.
 - Depth from shapes instead of 3D renders: a large flamingo → plum sphere cut off at the edge and a small blue sphere. Later, real venue photos can take this place.
 
+The public site ([SITE.md](../tech/SITE.md)) uses this look for its hero and closing band, with two changes from later owner decisions: no spheres (rule 4), and the soft glow (`gradientSoft`) because text stands everywhere on it. Its headline is the "Doch." motif: the objection small, the answer as big as the window allows. Since 2026-11-28 the poster follows the clock in Chemnitz: flamingo by day, flamingo with a deeper pink glow at dusk (from 17:00) and the dark poster at night (from 21:00), so the page looks like the evening it promises ([SITE.md](../tech/SITE.md#poster-by-the-clock)).
+
 Inspiration: a fintech landing page with the same three colours (flamingo surface, plum depth, electric-blue CTA, 3D objects). We take the colour roles and the calm, large surfaces. Unbounded makes it bold.
 
 ## The brand in the app (2026-11-26)
@@ -68,9 +89,11 @@ Inspiration: a fintech landing page with the same three colours (flamingo surfac
 - **One title for every tab:** no bar, an Unbounded line at the top ("Heute Abend.", "Karte.", "Deine Pläne.").
 - **Entdecken is a front page, Pläne is your evening** (owner, 2026-11-26): one lead, rails with a reason, then the whole evening by time; Pläne leads with what is next.
 - **Cards are pictures first:** photo or brand art on top with the kind pill (Event / Ort) and the plum deal sticker, then the title, then the time in Unbounded.
-- **Brand art:** entries without a photo get two circles and a category mark in the brand colours. Events are pink, places are ink.
+- **Brand art:** entries without a photo get two circles and a category mark in their [category colours](#category-colours-owner-2026-11-27). Events are light (the soft colour as ground), places are ink with the same colour as the circle.
 - **Deals are plum** everywhere as text (`dealText`), never blue.
-- **The hand** is the recurring sign: the Pläne tab icon, friendly empty states, the share sheet ("Dein Plan steht."), the vote page wordmark. Never in errors.
+- **The hand** is the recurring sign: the Pläne tab icon, friendly empty states, the share sheet ("Dein Plan steht."), the vote page wordmark, and it waves in the toast when you follow a place (`toast.show(text, { hand: true })`), while the Follow bell rings once (`Button wiggle`). Never in errors.
+- **Detail pages without a photo:** the category mark in the brand-art band pops once on arrival (`Media popMark`, the `Pop` art token; still under Reduce Motion).
+- **Illustrations** (owner, 2026-11-27): glossy CC0 objects from [Kitbitz](https://kitbitz.art) in `assets/images/illustrations/`, shown by `Message` at `iconSize.illustration`. **Always big and alone**, the centre of a state; never in place of a small icon (icons are small and support the text). A message that is the whole screen uses `ScreenMessage`, centred, so the art never sits under the status bar or the floating buttons. Every illustration gets the same visual area whatever its shape (files are cropped to their visible pixels), with a little extra room above the title. The feed's empty state is centred in the space below the day bar. **No flamingos**, and not everything pink: mix in other colours (the blue clock, the green bottle, the purple bus stop). Each one plays off its copy: sleepy bed = "nothing more tonight" (feed tonight, Surprise me), bus stop = "nothing listed for that day yet" (feed), grinning blob = "nothing on yet" (Pläne), kitten night light = "nothing matches" (feed filters, search), lips sofa = crew (empty, guest), heart stool = empty list, blue clock = the Drop is not out yet (Thursday 5 pm), message in a bottle = "report sent", desert cacti = a place taking a break (no events in the next two weeks). Friendly states only, never errors, at most one per screen. Pick objects with a plain transparent background; skip anything that looks like a trademark (the Barbie "B" pool float, the traffic cone that reads as VLC).
 
 ## Full-screen brand moments (2026-11-26)
 
@@ -78,8 +101,10 @@ Owner decision: **sign-in (`/welcome`) and setup (`/setup`) are the one exceptio
 
 - Headline in `type.poster` (Unbounded, big): "Bist du mitda?", "Lena ist mitda.".
 - **Apple and Google buttons keep their owners' colours and wording** (`providerButton`); the marks are one colour (owner decision; Google's own rules ask for the coloured G, see Open). Apple first on iOS (App Store 4.8), none on Android. Email is a grey text link that opens its own view.
-- The hand waves (`src/components/waving-hand.tsx`); interests are crooked stickers with their category mark that bob gently; a picked one pops ~6 % bigger, straightens up and fills with colour (scales stay below 1, so text is never scaled up and blurred). "Mich holt alles raus" picks them all in a random order on an uneven beat.
+- The hand waves (`src/components/waving-hand.tsx`); interests are crooked stickers with their category mark that bob gently; a picked one pops ~6 % bigger, straightens up and fills with its category colour (soft fill, ink text, an ink edge so it holds on flamingo) (scales stay below 1, so text is never scaled up and blurred). "Mich holt alles raus" picks them all in a random order on an uneven beat.
 - The account tab shows the same poster as a card (`PosterCard`): signed out with the sign-in buttons, signed in with "Lena ist mitda." and the person's interest stickers in one line (a slow marquee when they don't fit). Everything below the card is native grouped rows.
+- **Event and place pages wear their category** (owner, 2026-11-27): the title block (eyebrow, title, deciding line) sits on the category's soft colour with ink text, the picture fades into it, and it ends with rounded corners before "Demnächst hier" / the deal. Not a poster: no gradient corner, no display-size type beyond the title.
+- **"Als Nächstes" on Pläne** (`NextCard`) is the one poster inside a tab (owner, 2026-11-27: "keep it low"): the picture stays, the surface under the text is the poster, the deal line is ink there (plum on flamingo is 3.8:1). No other card becomes a poster without asking.
 - The **nudge** after a vote, a deal or a saved plan stays a native sheet with brand content inside, not a poster.
 - After setup the app speaks first-name: "Heute Abend, Lena.", "Lena ist mitda." on the account tab.
 

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { inArea, nightEnd, pickHome, planUrl, type Itinerary } from './transit.ts';
+import { inArea, nightEnd, pickHome, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (s: string) => Date.parse(s); // ISO with offset
@@ -29,10 +29,20 @@ function ride(dep: string, arr: string, lines: string[], o: { walk?: number; liv
   };
 }
 
-test('nightEnd is the next 03:00 local, also when already past midnight', () => {
+test('nightEnd: 03:00 after the night `after` belongs to (noon to noon)', () => {
   assert.equal(nightEnd(AFTER, TZ), at('2026-11-28T03:00:00+01:00'));
   assert.equal(nightEnd(at('2026-11-28T01:30:00+01:00'), TZ), at('2026-11-28T03:00:00+01:00'));
-  assert.equal(nightEnd(at('2026-11-28T03:00:00+01:00'), TZ), at('2026-11-29T03:00:00+01:00'));
+  assert.equal(nightEnd(at('2026-11-28T04:00:00+01:00'), TZ), at('2026-11-28T03:00:00+01:00')); // night already over
+  assert.equal(nightEnd(at('2026-11-28T12:00:00+01:00'), TZ), at('2026-11-29T03:00:00+01:00'));
+});
+
+test('an event ending after 03:00 gets the first morning connection, not the next evening', () => {
+  const end = at('2026-11-28T04:00:00+01:00');
+  const r = pickHome([ride('28T04:30:00', '28T05:27:00', ['RB30']), ride('28T23:21:00', '29T00:18:00', ['RB30'])], end, TZ);
+  assert.equal(r.kind, 'gone');
+  if (r.kind === 'gone') assert.equal(r.first.departs, at('2026-11-28T04:30:00+01:00'));
+  const u = new URL(planUrl('http://m', { lat: 50.83, lng: 12.92 }, { lat: 50.72, lng: 12.49 }, end, TZ));
+  assert.equal(u.searchParams.get('searchWindow'), String(4 * 3600));
 });
 
 test('last connection is the latest one before the night ends (measured Zwickau case)', () => {
@@ -79,4 +89,36 @@ test('planUrl searches until the morning and inArea rejects nonsense', () => {
   assert.ok(inArea({ lat: 50.83, lng: 12.92 }));
   assert.ok(!inArea({ lat: 48.14, lng: 11.58 }));
   assert.ok(!inArea({ lat: NaN, lng: 12 }));
+});
+
+test('toSpots: kinds, town names, no repeats, nothing outside the area', () => {
+  const area = (name: string) => [{ name: 'Sachsen' }, { name, default: true }];
+  const spots = toSpots([
+    { type: 'ADDRESS', name: 'Reichenhainer Straße 70', lat: 50.81, lon: 12.93, areas: area('Chemnitz') },
+    { type: 'STOP', name: 'Zwickau, Zentrum', lat: 50.71, lon: 12.49, areas: area('Zwickau') },
+    { type: 'ADDRESS', name: 'Bahnhofstraße', lat: 50.81, lon: 12.53, areas: area('Glauchau') },
+    { type: 'ADDRESS', name: 'Bahnhofstraße', lat: 50.82, lon: 12.54, areas: area('Glauchau') },
+    { type: 'PLACE', name: 'München', lat: 48.14, lon: 11.58, areas: area('München') },
+  ]);
+  assert.deepEqual(spots.map((s) => [s.kind, s.name, s.area]), [
+    ['address', 'Reichenhainer Straße 70', 'Chemnitz'],
+    ['stop', 'Zwickau, Zentrum', ''],
+    ['address', 'Bahnhofstraße', 'Glauchau'],
+  ]);
+});
+
+test('publishedUntil: end of the latest lastDay; unreadable metrics give null', () => {
+  const until = publishedUntil([{ idx: 0, firstDay: '2026-11-24', lastDay: '2026-12-22' }, { lastDay: '2026-12-12' }], TZ);
+  assert.equal(until, at('2026-12-23T00:00:00+01:00'));
+  assert.equal(publishedUntil({ error: 'x' }, TZ), null);
+  assert.equal(publishedUntil([{ lastDay: 'soon' }], TZ), null);
+  assert.equal(publishedUntil([], TZ), null);
+});
+
+test('unpublished: nights starting after the last published day, not its late trips', () => {
+  const until = at('2026-12-23T00:00:00+01:00'); // last day 22.12.
+  assert.ok(!unpublished(at('2026-12-22T23:00:00+01:00'), until, TZ));
+  assert.ok(!unpublished(at('2026-12-23T01:30:00+01:00'), until, TZ)); // still the night of the 22nd
+  assert.ok(unpublished(at('2026-12-23T22:00:00+01:00'), until, TZ));
+  assert.ok(unpublished(at('2027-03-01T20:00:00+01:00'), until, TZ));
 });

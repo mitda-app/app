@@ -6,13 +6,17 @@ import { components } from './_generated/api';
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { allPlaces, EVENT_STATUSES, STALE_AFTER } from './admin';
+import { awarenessQueue } from './awareness';
 import { audit, ensureHouse as ensureHouseOf, houseOf, isTrusted, requireAdmin } from './lib/access';
+import { banUser as ban, unbanUser as unban } from './lib/bans';
 import { dealAgeMin } from './lib/age';
 import { cleanImageUrl, imageFor } from './lib/images';
-import { checkCoords, checkPriceLevel, labels, text } from './lib/manage';
+import { activated, dealCap } from './lib/redeem';
+import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { newShareToken } from './lib/plan';
 import { fromWallClock, wallClock } from './lib/time';
 import { mirrorImages } from './mirror';
+import { entrance } from './schema';
 import { findStockPhoto } from './stock';
 import { removeUser } from './users';
 
@@ -186,6 +190,7 @@ export const overview = query({
         deals: deals.length,
         series: activeSeries.filter((s) => s.review === 'pending').length,
         placeChanges: places.filter((p) => p.pendingChange).length,
+        awareness: (await awarenessQueue(ctx, places)).length,
         stalePlaces: places.filter((p) => p.status === 'published' && p.verifiedAt < now - STALE_AFTER).length,
       },
       coverage,
@@ -196,7 +201,7 @@ export const overview = query({
         publishedEvents, // all published events, past ones included
         activeDeals: allDeals.filter((d) => d.status === 'active').length,
         plans7d: plans.length,
-        redemptions7d: redemptions.length,
+        redemptions7d: redemptions.filter(activated).length,
       },
     };
   },
@@ -252,6 +257,8 @@ export const places = query({
             address: p.address,
             lat: p.lat,
             lng: p.lng,
+            radiusM: p.radiusM ?? null,
+            entrances: p.entrances ?? [],
             categories: p.categories,
             setting: p.setting,
             priceLevel: p.priceLevel,
@@ -396,7 +403,7 @@ export const deals = query({
           validToTime: d.validToTime ?? null,
           validFromDate: d.validFromDate ?? null,
           validToDate: d.validToDate ?? null,
-          maxRedemptionsPerDay: d.maxRedemptionsPerDay ?? null,
+          cap: dealCap(d) ?? null,
           ageMin: dealAgeMin(d) ?? null,
           titleAlcoholFree: d.titleAlcoholFree ?? null,
           tiers: d.tiers,
@@ -479,6 +486,8 @@ export const createPlace = mutation({
     address: v.string(),
     lat: v.number(),
     lng: v.number(),
+    radiusM: v.optional(v.number()),
+    entrances: v.optional(v.array(entrance)),
     categories: v.array(v.string()),
     setting: v.optional(setting), // default 'indoor'
     priceLevel: v.optional(v.number()), // default 2
@@ -500,6 +509,7 @@ export const createPlace = mutation({
       address: text(args.address, 5, 200, 'bad address'),
       lat: args.lat,
       lng: args.lng,
+      ...checkSite(args, args.radiusM, args.entrances),
       categories: labels(args.categories, 10, 'bad categories'),
       setting: args.setting ?? 'indoor',
       priceLevel: checkPriceLevel(args.priceLevel ?? 2),
@@ -658,6 +668,7 @@ export const users = query({
             _creationTime: u._creationTime,
             name: u.name ?? null,
             isAdmin: u.isAdmin ?? false,
+            bannedAt: u.bannedAt ?? null,
             // Verified email of the magic-link sign-in; null for accounts that only ever used Apple or Google.
             email: await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: u._id }),
             memberships: await Promise.all(
@@ -685,6 +696,34 @@ export const setAdmin = mutation({
     if (!(await ctx.db.get(userId))) throw new ConvexError('no user');
     await ctx.db.patch(userId, { isAdmin });
     await audit(ctx, { user }, 'admin.user.admin', { target: userId, detail: String(isAdmin) });
+  },
+});
+
+/**
+ * Bans an account (docs/tech/SECURITY.md): it, its devices and its emails, and signs it out. Its Apple/Google accounts
+ * follow at its next sign-in (users.onSignIn). Admins are not banned: take the flag away first.
+ */
+export const banUser = mutation({
+  args: { userId: v.id('users'), reason: v.string() },
+  handler: async (ctx, { userId, reason }) => {
+    const user = await requireAdmin(ctx);
+    const target = await ctx.db.get(userId);
+    if (!target) throw new ConvexError('no user');
+    if (target.isAdmin) throw new ConvexError('is admin');
+    const why = text(reason, 2, 300, 'bad reason');
+    await ban(ctx, userId, why, user._id);
+    await audit(ctx, { user }, 'admin.user.ban', { target: userId, detail: why });
+  },
+});
+
+/** Lifts a ban, and every device, email and sign-in ban it spread to. */
+export const unbanUser = mutation({
+  args: { userId: v.id('users') },
+  handler: async (ctx, { userId }) => {
+    const user = await requireAdmin(ctx);
+    if (!(await ctx.db.get(userId))) throw new ConvexError('no user');
+    await unban(ctx, userId);
+    await audit(ctx, { user }, 'admin.user.unban', { target: userId });
   },
 });
 

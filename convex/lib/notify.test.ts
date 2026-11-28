@@ -13,7 +13,21 @@ const KINDS: NotifyKind[] = [
   'place.changeRejected',
   'request.approved',
   'request.rejected',
+  'awareness.approved',
+  'awareness.rejected',
+  'event.cancelled',
+  'event.moved',
+  'event.newPlace',
 ];
+
+test('event changes: cancelled carries the reason, moved and new place say where things stand now', () => {
+  assert.deepEqual(copyOf({ kind: 'event.cancelled', title: 'Quiznacht, Weltecho', detail: 'Der Quizmaster ist krank.' }), {
+    title: 'Fällt aus: Quiznacht, Weltecho',
+    body: 'Der Quizmaster ist krank.',
+  });
+  assert.deepEqual(copyOf({ kind: 'event.moved', title: 'Quiznacht', detail: 'Fr 21:00' }), { title: 'Neue Zeit: Quiznacht', body: 'Jetzt Fr 21:00' });
+  assert.deepEqual(copyOf({ kind: 'event.newPlace', title: 'Quiznacht', detail: 'Atomino' }), { title: 'Neuer Ort: Quiznacht', body: 'Jetzt: Atomino' });
+});
 
 test('approved item names the item', () => {
   assert.equal(copyOf({ kind: 'item.approved', title: 'Quiznacht' }, 'de').title, 'Quiznacht ist live');
@@ -37,7 +51,7 @@ test('every kind has a title and a body, with and without title/detail', () => {
 });
 
 test('kinds with a reason show it', () => {
-  for (const kind of ['item.rejected', 'item.hidden', 'place.changeRejected', 'request.rejected']) {
+  for (const kind of ['item.rejected', 'item.hidden', 'place.changeRejected', 'request.rejected', 'awareness.rejected']) {
     assert.equal(copyOf({ kind, title: 'Bar Nord', detail: 'Grund' }).body, 'Grund');
   }
 });

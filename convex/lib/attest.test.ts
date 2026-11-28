@@ -1,0 +1,51 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/attest.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { cbor, checkPlayVerdict, sha256, verifyAppleAttestation } from './attest.ts';
+
+// A real development-environment attestation from appattest-checker-node's tests (Apache-2.0). Its challenge was the
+// raw bytes of a UUID; its leaf certificate expired 2025-01-13, so the check runs at a date inside its validity.
+const apple = {
+  attestation:
+    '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',
+  keyId: '+7NWLawiwi1lyK6vxqHzUp1bXzMji/Ft89ztMqPW4H4=',
+  clientDataHash: sha256(Buffer.from('279e86037bb94c7a8965aa1f8d7c16ee', 'hex')),
+  appId: '979F6L8R8M.org.reactjs.native.example.RNClientAttest',
+  now: Date.parse('2024-06-01'),
+  development: true,
+};
+
+test('a genuine App Attest attestation passes', () => {
+  assert.equal(verifyAppleAttestation(apple), null);
+});
+
+test('App Attest rejects a wrong challenge, app, key, environment, expiry or garbage', () => {
+  assert.equal(verifyAppleAttestation({ ...apple, clientDataHash: sha256('other') }), 'nonce');
+  assert.equal(verifyAppleAttestation({ ...apple, appId: 'ABCDE12345.de.mitda.app' }), 'app id');
+  assert.equal(verifyAppleAttestation({ ...apple, keyId: Buffer.alloc(32).toString('base64') }), 'key id');
+  assert.equal(verifyAppleAttestation({ ...apple, development: false }), 'environment');
+  assert.equal(verifyAppleAttestation({ ...apple, now: Date.parse('2026-01-01') }), 'expired');
+  assert.equal(verifyAppleAttestation({ ...apple, attestation: 'bm9wZQ==' }), 'malformed');
+});
+
+test('cbor decodes maps, arrays, strings and bytes; rejects truncation', () => {
+  // {"a": [1, h'ff'], "b": "x"}
+  assert.deepEqual(cbor(Buffer.from('a26161820141ff61626178', 'hex')), { a: [1, Buffer.from([0xff])], b: 'x' });
+  assert.throws(() => cbor(Buffer.from('6261', 'hex')));
+});
+
+test('Play Integrity verdict needs our nonce, package, Play-recognized app and device integrity', () => {
+  const ok = {
+    requestDetails: { requestPackageName: 'de.mitda.app', requestHash: 'n1' },
+    appIntegrity: { appRecognitionVerdict: 'PLAY_RECOGNIZED', packageName: 'de.mitda.app' },
+    deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_BASIC_INTEGRITY', 'MEETS_DEVICE_INTEGRITY'] },
+  };
+  assert.equal(checkPlayVerdict(ok, 'n1', 'de.mitda.app'), null);
+  assert.equal(checkPlayVerdict(ok, 'n2', 'de.mitda.app'), 'nonce');
+  assert.equal(checkPlayVerdict(ok, 'n1', 'de.other'), 'package');
+  assert.equal(checkPlayVerdict({ ...ok, appIntegrity: { ...ok.appIntegrity, appRecognitionVerdict: 'UNRECOGNIZED_VERSION' } }, 'n1', 'de.mitda.app'), 'app UNRECOGNIZED_VERSION');
+  assert.equal(checkPlayVerdict({ ...ok, deviceIntegrity: { deviceRecognitionVerdict: ['MEETS_BASIC_INTEGRITY'] } }, 'n1', 'de.mitda.app'), 'device');
+  assert.equal(checkPlayVerdict({ ...ok, deviceIntegrity: {} }, 'n1', 'de.mitda.app'), 'device');
+});

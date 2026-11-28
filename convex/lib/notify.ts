@@ -11,7 +11,13 @@ export type NotifyKind =
   | 'place.changeApproved'
   | 'place.changeRejected'
   | 'request.approved'
-  | 'request.rejected';
+  | 'request.rejected'
+  | 'awareness.approved' // awareness signals of a place or event (convex/awareness.ts)
+  | 'awareness.rejected' // detail = reason
+  // Push only, to people involved in an event (convex/changes.ts): never an activity row.
+  | 'event.cancelled' // title = event and place, detail = the venue's reason
+  | 'event.moved' // detail = the new time (and place)
+  | 'event.newPlace'; // detail = the new place
 
 export type Notice = { kind: NotifyKind; target?: string; targetKind?: 'event' | 'deal' | 'series' | 'place' | 'request'; title?: string; detail?: string };
 
@@ -56,6 +62,14 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       title: t ? `Deine Änderung an ${t} braucht noch was` : 'Deine Änderung braucht noch was',
       body: d ?? 'Schau im Dashboard nach, was noch fehlt.',
     }),
+    'awareness.approved': (t) => ({
+      title: t ? `Awareness-Angaben für ${t} sind live` : 'Deine Awareness-Angaben sind live',
+      body: 'Ab jetzt sehen sie alle in mitda.',
+    }),
+    'awareness.rejected': (t, d) => ({
+      title: t ? `Awareness-Angaben für ${t} nicht übernommen` : 'Awareness-Angaben nicht übernommen',
+      body: d ?? 'Schau im Dashboard nach, woran es lag.',
+    }),
     'request.approved': (t) => ({
       title: `${t ?? 'Dein Laden'} ist dabei`,
       body: 'Du kannst jetzt Events und Deals anlegen.',
@@ -64,6 +78,9 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       title: t ? `Deine Anfrage für ${t} hat nicht geklappt` : 'Deine Anfrage hat nicht geklappt',
       body: d ?? 'Meld dich bei uns, wenn du Fragen hast.',
     }),
+    'event.cancelled': (t, d) => ({ title: `Fällt aus: ${t ?? 'ein Event von dir'}`, body: d ?? 'Das findet leider nicht statt.' }),
+    'event.moved': (t, d) => ({ title: `Neue Zeit: ${t ?? 'ein Event von dir'}`, body: d ? `Jetzt ${d}` : 'Schau nach, wann es jetzt losgeht.' }),
+    'event.newPlace': (t, d) => ({ title: `Neuer Ort: ${t ?? 'ein Event von dir'}`, body: d ? `Jetzt: ${d}` : 'Schau nach, wo es jetzt stattfindet.' }),
   },
 };
 
@@ -76,12 +93,12 @@ export function copyOf(n: { kind: string; title?: string; detail?: string }, lan
     : { title: 'Neues in deinem Dashboard', body: clean(n.detail) ?? 'Schau kurz rein.' };
 }
 
-const pushToUsers = makeFunctionReference<'action', { userIds: Id<'users'>[]; title: string; body: string; url: string }>('notify:pushToUsers');
+const pushToUsers = makeFunctionReference<'action', { userIds: Id<'users'>[]; title: string; body: string; url: string; mail?: boolean }>('notify:pushToUsers');
 
 /**
  * Push only, after the mutation commits: for people-to-people moments (rounds, crew, follows; docs/tech/SOCIAL.md).
- * No activity row and no email: the venue dashboard's activity list stays about the venue.
+ * No activity row; an email only with `mail` (a plan's result). The venue dashboard's activity list stays about the venue.
  */
-export async function pushTo(ctx: MutationCtx, userIds: Id<'users'>[], title: string, body: string, url: string) {
-  if (userIds.length > 0) await ctx.scheduler.runAfter(0, pushToUsers, { userIds, title, body, url });
+export async function pushTo(ctx: MutationCtx, userIds: Id<'users'>[], title: string, body: string, url: string, mail?: boolean) {
+  if (userIds.length > 0) await ctx.scheduler.runAfter(0, pushToUsers, { userIds, title, body, url, mail });
 }

@@ -6,9 +6,12 @@ import { Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded/800ExtraBol
 import { ConvexReactClient } from 'convex/react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { api } from '@convex/_generated/api';
 import { ClaimGuestVotes } from '@/components/claim-guest-votes';
+import { DeviceSync } from '@/components/device-sync';
+import { InstallReferrer } from '@/components/install-referrer';
 import { SetupGate } from '@/components/setup-gate';
 import { ToastProvider } from '@/components/toast';
 import { sheetScreenOptions, useStackScreenOptions } from '@/constants/theme';
@@ -17,6 +20,9 @@ import { t } from '@/i18n';
 import { ResumeInvite } from '@/screens/invite';
 import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
+import { QuickActionRoutes } from '@/utils/quick-actions';
+// Sets up the Android Heimweg push task before any push arrives (docs/tech/TRANSIT.md "Live surface (native)").
+import '@/live/heimweg';
 
 // Deep links (shared /e/:id, /p/:id, /v/:token) get the feed underneath, so there is always a way back.
 export const unstable_settings = { anchor: '(tabs)' };
@@ -44,15 +50,19 @@ export default function RootLayout() {
   if (!fontsLoaded && process.env.EXPO_OS !== 'web') return null;
 
   return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
     <ConvexAuthProvider
       client={convex}
       storage={storage}
       api={{ refreshSession: api.auth.refreshSession, signOut: api.auth.signOut, isAuthenticated: api.auth.isAuthenticated }}>
       <ClaimGuestVotes />
+      <DeviceSync />
       <ResumeInvite />
       <SetupGate />
+      <InstallReferrer />
       {/* Push token + tapped notifications; web has no push. */}
       {process.env.EXPO_OS === 'web' ? null : <Push />}
+      <QuickActionRoutes />
       <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
         <ToastProvider>
         <Stack screenOptions={stackScreenOptions}>
@@ -71,12 +81,22 @@ export default function RootLayout() {
             name="nudge"
             options={{ title: t('account.title'), ...sheetScreenOptions }}
           />
+          {/* "Dein Konto ist gesperrt": no swipe-away, SetupGate opens and closes it. */}
+          <Stack.Screen name="banned" options={{ ...sheetScreenOptions, gestureEnabled: false, sheetGrabberVisible: false }} />
           <Stack.Screen
             name="age"
             options={{ title: t('age.title'), ...sheetScreenOptions }}
           />
+          {/* Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md). */}
+          {/* confirm(): our "are you sure?" sheet, never a native alert. */}
+          <Stack.Screen name="confirm" options={sheetScreenOptions} />
+          <Stack.Screen name="home" options={{ title: t('home.title'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title. */}
           <Stack.Screen name="filter" options={{ title: t('filter.open'), ...sheetScreenOptions }} />
+          {/* "Warum sehe ich das?" behind a pick's reason line (docs/tech/RANKING.md "Weniger davon"). */}
+          <Stack.Screen name="why" options={{ title: t('less.title'), ...sheetScreenOptions }} />
+          <Stack.Screen name="report" options={{ title: t('report.link') }} />
+          <Stack.Screen name="hours-thanks" options={{ title: t('hours.thanksTitle'), ...sheetScreenOptions }} />
           {/* Redeem a deal: group size in a sheet, then the live screen staff look at (docs/tech/MANAGE.md "Redemption"). */}
           <Stack.Screen
             name="redeem/index"
@@ -95,6 +115,7 @@ export default function RootLayout() {
             name="save"
             options={{ title: t('social.lists.sheetTitle'), ...sheetScreenOptions }}
           />
+          <Stack.Screen name="follow" options={{ title: t('social.crew.followSheetTitle'), ...sheetScreenOptions }} />
           <Stack.Screen name="crew" options={{ title: t('social.crew.title') }} />
           <Stack.Screen name="following" options={{ title: t('social.crew.following') }} />
           <Stack.Screen name="saved" options={{ title: t('social.lists.mine') }} />
@@ -103,6 +124,10 @@ export default function RootLayout() {
           <Stack.Screen name="legal/imprint" options={{ title: t('settings.imprint') }} />
           <Stack.Screen name="legal/privacy" options={{ title: t('settings.privacy') }} />
           <Stack.Screen name="legal/terms" options={{ title: t('settings.terms') }} />
+          {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}
+          <Stack.Screen name="hallo" options={{ title: 'mitda', headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="ueber" options={{ title: t('site.nav.about'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="fuer-laeden" options={{ title: t('site.nav.venues'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label') }} />
           <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle') }} />
           {/* The nested stack in manage/_layout owns the header. */}
@@ -111,5 +136,6 @@ export default function RootLayout() {
         </ToastProvider>
       </ThemeProvider>
     </ConvexAuthProvider>
+    </GestureHandlerRootView>
   );
 }

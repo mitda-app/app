@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["HeimwegLiveModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.heimweglive.HeimwegLiveModule"]
+  }
+}

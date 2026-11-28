@@ -8,6 +8,7 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
+import { Appear } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
@@ -18,7 +19,7 @@ import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
 import { Block, Columns, Hero, InfoCard, Page, PageSkeleton, StubRow } from './page';
-import { Counts, HowItWorks, RedemptionList, useRedemptions } from './redemptions';
+import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './redemptions';
 
 type Home = FunctionReturnType<typeof api.manage.home>;
 type Deal = Home['deals'][number];
@@ -89,24 +90,28 @@ function HeroControls({ org, activity = true }: { org: string; activity?: boolea
 /** Today's redemptions, live. The only block staff get. */
 function RedemptionsBlock({ org, numbers }: { org: string; numbers?: boolean }) {
   const router = useRouter();
-  const { data, clock } = useRedemptions(org);
+  const { data, clock, live } = useRedemptions(org);
   if (!data) return <PageSkeleton />;
   const more = data.today.length - HOME_REDEMPTIONS;
   return (
     <>
       <Block title={t('manage.shell.redemptions.today')}>
-        {data.today.length > 0 ? <RedemptionList rows={data.today} clock={clock} limit={HOME_REDEMPTIONS} /> : null}
+        {live ? <Signs signs={live.signs} /> : null}
+        {data.today.length > 0 ? <RedemptionList rows={data.today} clock={clock} live={live?.live} limit={HOME_REDEMPTIONS} /> : null}
         {/* Staff always see how it works; managers only until the first guest has redeemed today. */}
         {data.today.length === 0 || !numbers ? <HowItWorks /> : null}
         {data.counts.month > 0 ? (
-          <Section>
-            <ListRow
-              icon="chart"
-              title={t('manage.shell.redemptions.all')}
-              subtitle={more > 0 ? t('manage.shell.redemptions.more', { count: more }) : undefined}
-              onPress={() => router.push(`/manage/${org}/redemptions` as Href)}
-            />
-          </Section>
+          // Comes with the first redemption, and sits under a list that grows live.
+          <Appear>
+            <Section>
+              <ListRow
+                icon="chart"
+                title={t('manage.shell.redemptions.all')}
+                subtitle={more > 0 ? t('manage.shell.redemptions.more', { count: more }) : undefined}
+                onPress={() => router.push(`/manage/${org}/redemptions` as Href)}
+              />
+            </Section>
+          </Appear>
         ) : null}
       </Block>
       {numbers ? (
@@ -226,12 +231,15 @@ export function ManageHome({ org }: { org: string }) {
 
   const attention =
     rejected.length > 0 || waiting > 0 ? (
-      <Block title={t('manage.shell.attention')}>
-        {rejected.map((r) => (
-          <InfoCard key={r.key} alert icon="warning" title={r.title} body={r.note ?? t('manage.shell.noReason')} action={{ label: t('manage.shell.fix'), onPress: go(r.path) }} />
-        ))}
-        {waiting > 0 ? <InfoCard icon="time" title={t('manage.shell.waiting', { count: waiting })} hint={t('manage.shell.waitingHint')} /> : null}
-      </Block>
+      // Comes and goes live, as an admin decides.
+      <Appear>
+        <Block title={t('manage.shell.attention')}>
+          {rejected.map((r) => (
+            <InfoCard key={r.key} alert icon="warning" title={r.title} body={r.note ?? t('manage.shell.noReason')} action={{ label: t('manage.shell.fix'), onPress: go(r.path) }} />
+          ))}
+          {waiting > 0 ? <InfoCard icon="time" title={t('manage.shell.waiting', { count: waiting })} hint={t('manage.shell.waitingHint')} /> : null}
+        </Block>
+      </Appear>
     ) : null;
 
   const eventRows = (list: Home['events'], day: boolean) => (

@@ -26,7 +26,7 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §5 (audience 14–27) and §10.
 8. **Pushes and the Wochenend-Drop** name alcohol only for users known to be 18+. Users known to be under 16 get no marketing pushes (GDPR Art. 8). Applies when push sending is built.
 9. **Ads by channel** (marketing, not code): alcohol deals only in ads targeted 18+ and on posters in bars, clubs and at the university; campaigns near schools use motifs without alcohol.
 
-10. **Open rounds have two age pools** (under 18 / 18+) that never see each other; a round needs a known age. See [SOCIAL.md](SOCIAL.md#offene-runde).
+10. **Open rounds have two age pools** (under 18 / 18+) that never see each other; a round needs a known age. See [SOCIAL.md](SOCIAL.md#offene-runde). The first birth date an account gives is kept (`users.birthLocked`, also after removing the answer): a later one must land in the same pool, else `age locked` and the age sheet says to write to us ([SECURITY.md](SECURITY.md#age-pools)).
 
 ## Data
 
@@ -37,7 +37,8 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §5 (audience 14–27) and §10.
 | `deals.tiers[]` | `perkAlcoholFree?: string` | Tiers without it are left out of the variant. The variant shows no prices and no description |
 | `events`, `eventSeries` | `ageMax?: number` | Next to the existing `ageMin` |
 | `users` | `birthYear?`, `birthMonth?` | Synced from the device after sign-in |
-| device (guest store) | birth month + year, card dismissal | For people without an account |
+| device (guest store, keychain) | birth month + year | For people without an account |
+| device (app store, gone on reinstall) | card dismissal | `src/utils/app-store.ts` |
 | `plans` | `dealAge?: number` | The planner's age, stored only when under 18 |
 
 Age is computed **conservatively** from month + year: a birthday counts from the first day of the month *after* the birth month.
@@ -46,7 +47,7 @@ Age is computed **conservatively** from month + year: a birthday counts from the
 
 - `convex/lib/age.ts`: pure functions used by server and client (`ageAt`, `fitsAge`, `dealFor`), with tests.
 - Queries return both variants of a deal; the client picks with the viewer's age, so queries stay cacheable. Only plans apply the planner's age on the server.
-- Client: `useAge()` (device + account), the age sheet (`/age`), the gate inside `DealBox`.
+- Client: `useAge()` (device + account), the age sheet (`/age?from=deal|round`: the copy leads with the opener's feature, the rest on the side; feed card and account open it plain), the gate inside `DealBox`.
 
 ## Open
 

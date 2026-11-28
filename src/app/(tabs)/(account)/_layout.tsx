@@ -14,6 +14,7 @@ export default function AccountTabLayout() {
       {/* Same sheet as the age question, so the three profile rows behave alike. */}
       <Stack.Screen name="profile-name" options={{ title: t('account.name'), ...sheet }} />
       <Stack.Screen name="profile-interests" options={{ title: t('account.interests'), ...sheet }} />
+      <Stack.Screen name="sign-out" options={{ title: t('account.signOut'), ...sheet }} />
       <Stack.Screen name="delete-account" options={{ title: t('account.delete'), ...sheet }} />
     </Stack>
   );

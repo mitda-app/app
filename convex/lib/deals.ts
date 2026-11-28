@@ -1,6 +1,7 @@
 import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { dealAgeMin } from './age.ts';
+import { dealCap, guestLimit } from './redeem.ts';
 import { wallClock } from './time.ts';
 
 export function activeDeal(ctx: QueryCtx, placeId: Id<'places'>) {
@@ -25,7 +26,9 @@ export function dealValidAt(deal: Doc<'deals'>, ms: number, tz: string) {
 /** Client shape: tiers sorted ascending, no internal fields. `alcoholFree` is the variant for viewers under `ageMin`. */
 export function publicDeal(deal: Doc<'deals'>) {
   const sorted = [...deal.tiers].sort((a, b) => a.minGroupSize - b.minGroupSize);
-  const freeTiers = sorted.flatMap((t) => (t.perkAlcoholFree ? [{ minGroupSize: t.minGroupSize, perk: t.perkAlcoholFree }] : []));
+  const freeTiers = sorted.flatMap((t) =>
+    t.perkAlcoholFree ? [{ minGroupSize: t.minGroupSize, perk: t.perkAlcoholFree, condition: t.condition ?? null }] : [],
+  );
   return {
     _id: deal._id, // the guest redeems with it (convex/redemptions.ts)
     title: deal.title,
@@ -34,8 +37,18 @@ export function publicDeal(deal: Doc<'deals'>) {
     validFromTime: deal.validFromTime ?? null,
     validToTime: deal.validToTime ?? null,
     ageMin: dealAgeMin(deal) ?? null,
+    rules: deal.rules ?? [],
+    finePrint: deal.finePrint ?? null,
+    perGuest: guestLimit(deal),
+    cap: dealCap(deal) ?? null, // the box says "3 heute frei" in the cap's period
     alcoholFree: deal.titleAlcoholFree && freeTiers.length ? { title: deal.titleAlcoholFree, tiers: freeTiers } : null,
-    tiers: sorted.map((t) => ({ minGroupSize: t.minGroupSize, perk: t.perk, price: t.price ?? null, regularPrice: t.regularPrice ?? null })),
+    tiers: sorted.map((t) => ({
+      minGroupSize: t.minGroupSize,
+      perk: t.perk,
+      condition: t.condition ?? null,
+      price: t.price ?? null,
+      regularPrice: t.regularPrice ?? null,
+    })),
   };
 }
 
@@ -46,6 +59,10 @@ export function dealTeaser(deal: Doc<'deals'>) {
     title: d.title,
     firstTier: d.tiers[0] ?? null,
     ageMin: d.ageMin,
+    // The window, so a card can say "Läuft jetzt" / "Heute ab 21 Uhr" by its own clock (docs/tech/HYPE.md "Live signals").
+    validWeekdays: d.validWeekdays,
+    validFromTime: d.validFromTime,
+    validToTime: d.validToTime,
     alcoholFree: d.alcoholFree && { title: d.alcoholFree.title, firstTier: d.alcoholFree.tiers[0] },
   };
 }

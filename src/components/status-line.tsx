@@ -1,25 +1,27 @@
-import { View } from 'react-native';
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated';
+import Animated from 'react-native-reanimated';
 
+import { fadeIn, fadeOut, slide } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { duration, type } from '@/constants/theme';
+import { type } from '@/constants/theme';
 
 /**
  * The one line that says how an action went: an error, or a quiet note ("Kopiert."). It always sits directly above the
  * action it belongs to (COMPONENTS.md "Feedback"). Fades in and out; read out by screen readers when it appears.
- * `reserve` keeps the line's height while it is empty, so a fit-to-content sheet doesn't jump.
+ * `reserve` keeps the line's height while it is empty, so a fit-to-content sheet doesn't jump. Without it the line makes
+ * room when it comes: what follows it must glide there (`layout={slide}`), see MOTION.md "Like a set of gears".
  */
 export function StatusLine({ text, error, align = 'left', reserve }: { text?: string; error?: boolean; align?: 'left' | 'center'; reserve?: boolean }) {
   if (!text && !reserve) return null;
   return (
-    <View style={{ minHeight: reserve ? type.subhead.lineHeight : undefined }}>
+    // Something above it comes or goes: the line glides along with what follows it. Not in a sheet (`reserve`): the OS moves that.
+    <Animated.View layout={reserve ? undefined : slide} style={{ minHeight: reserve ? type.subhead.lineHeight : undefined }}>
       {text ? (
-        <Animated.View key={text} entering={FadeIn.duration(duration.small)} exiting={FadeOut.duration(duration.small)}>
+        <Animated.View key={text} entering={fadeIn} exiting={fadeOut}>
           <ThemedText variant="subhead" tone={error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion="polite" style={{ textAlign: align }}>
             {text}
           </ThemedText>
         </Animated.View>
       ) : null}
-    </View>
+    </Animated.View>
   );
 }

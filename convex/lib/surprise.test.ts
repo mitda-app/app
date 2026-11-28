@@ -66,6 +66,39 @@ test('nothing combines → best single picks', () => {
   assert.deepEqual(buildEvenings([], opts), []);
 });
 
+// Opening hours: `open` set = hours known.
+const always = { open: () => true };
+const never = { open: () => false };
+
+test('a place that is closed for the stop is never picked', () => {
+  const cands = [place('b1', 'bar', 0, never), place('b2', 'bar', 1, always), place('c1', 'club', 2, always)];
+  const evenings = buildEvenings(cands, opts);
+  assert.ok(evenings.length > 0 && !evenings[0].single);
+  assert.ok(evenings.every((e) => e.stops.every((s) => s.id !== 'b1')));
+  // Closing early counts too: open only for the first hour is not open for a 90-minute stop.
+  const early = [place('b1', 'bar', 0, { open: (_from, to) => to <= NOW + 60 * MIN }), place('c1', 'club', 1, always)];
+  assert.equal(buildEvenings(early, opts)[0].single, true);
+});
+
+test('unknown hours are skipped when the known places are enough', () => {
+  const cands = [place('b1', 'bar', 0), place('b2', 'bar', 1, always), place('c1', 'club', 2, always)];
+  for (let seed = 1; seed <= 20; seed++) {
+    assert.ok(buildEvenings(cands, { ...opts, seed }).every((e) => e.stops.every((s) => s.id !== 'b1')));
+  }
+});
+
+test('too few known hours for an evening → unknown places count as open, closed ones stay out', () => {
+  const [top] = buildEvenings([place('b1', 'bar', 0), place('c1', 'club', 1), place('b2', 'bar', 2, never)], opts);
+  assert.deepEqual(top.stops.map((s) => s.id), ['b1', 'c1']);
+});
+
+test('a tour keeps its start even with unknown hours', () => {
+  const cands = [place('b1', 'bar', 0), ...[1, 2, 3].map((i) => place(`k${i}`, 'bar', i, always))];
+  const [top] = buildEvenings(cands, { ...opts, tour: true, startId: 'b1' });
+  assert.equal(top.stops[0].id, 'b1');
+  assert.equal(top.stops.length, 4);
+});
+
 test('price levels', () => {
   assert.equal(eventPriceLevel(true, null), 1);
   assert.equal(eventPriceLevel(false, 800), 1);

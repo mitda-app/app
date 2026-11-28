@@ -1,31 +1,35 @@
 import { useSignInWithApple } from '@convex-dev/auth/methods/apple/react';
-import { useSendEmailMagicLink } from '@convex-dev/auth/methods/email-magic-link/react';
+import { useSendEmailMagicLink, useSignInWithEmailMagicLink } from '@convex-dev/auth/methods/email-magic-link/react';
 import { useSignInWithGoogle } from '@convex-dev/auth/methods/google/react';
 import { useOauth, type OauthStartResult } from '@convex-dev/auth/methods/oauth/react';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
-import { useState } from 'react';
-import { Text, TextInput, View, type TextInputProps, type TextStyle } from 'react-native';
+import { useMutation } from 'convex/react';
+import { ConvexError } from 'convex/values';
+import { useCallback, useEffect, useState } from 'react';
+import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { LegalNote } from '@/components/legal';
+import { slide, sprung, Swap } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
+import { StoryCard, type StoryRow } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, duration, ease, iconSize, providerButton, radius, space, stickerTilt, type, usePoster } from '@/constants/theme';
+import { control, iconSize, providerButton, radius, space, stickerTilt, type, usePoster } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
+import { isBanned } from '@/utils/manage-error';
 import { appAuthReturnUrl } from '@/utils/site';
 
 type Start = (options?: { redirectTo?: string }) => Promise<OauthStartResult>;
-type Finish = (options: { code: string }) => Promise<{ status: 'complete' } | { status: 'error' }>;
+type Finish = (options: { code: string }) => Promise<{ status: 'complete' } | { status: 'error'; userError: { error: string; cause?: unknown } }>;
 
 /**
  * Native OAuth: the library only returns to http(s) origins, so the provider sends the browser to our HTTP action
@@ -41,10 +45,16 @@ async function oauth(start: Start, finish: Finish): Promise<boolean> {
   const to = Linking.createURL('auth/app');
   const r = await start({ redirectTo: `${appAuthReturnUrl}?to=${encodeURIComponent(to)}` });
   if (r.status !== 'redirect') return false;
+  // Google would silently reuse the browser's signed-in account; always show its account chooser.
+  if (r.redirect.host === 'accounts.google.com') r.redirect.searchParams.set('prompt', 'select_account');
   const result = await openAuthSessionAsync(r.redirect.toString(), to);
   if (result.type !== 'success') return true; // user closed the sheet: not an error
   const code = new URL(result.url).searchParams.get('convexAuthCode');
-  return code ? (await finish({ code })).status === 'complete' : false;
+  if (!code) return false;
+  const done = await finish({ code });
+  // A banned Apple/Google account (users.createUser): thrown, so the buttons say why.
+  if (done.status === 'error' && isBanned(done.userError.cause)) throw done.userError.cause;
+  return done.status === 'complete';
 }
 
 const marks = { apple: require('@/assets/images/brand/apple.png'), google: require('@/assets/images/brand/google-g.png') };
@@ -83,27 +93,33 @@ function ProviderButton({ provider, onPress }: { provider: 'apple' | 'google'; o
  * One tap to Apple or Google. iOS: Apple first (App Store rule 4.8: at least as prominent as Google).
  * Android: Google only (the rule doesn't apply there). Web: both, since iPhones open the vote page too.
  */
-export function ProviderButtons() {
+export function ProviderButtons({ onStart, reserve }: { onStart?: () => void; /** In a sheet, which the OS sizes: the error line keeps its room. */ reserve?: boolean } = {}) {
   const apple = useSignInWithApple(api.auth);
   const google = useSignInWithGoogle(api.auth);
   const { flowError } = useOauth();
-  const [failed, setFailed] = useState(false);
+  const [error, setError] = useState<string>();
   const run = async (signIn: unknown) => {
-    setFailed(false);
-    const ok = await oauth(signIn as Start, signIn as unknown as Finish).catch(() => false);
-    if (!ok) {
+    onStart?.();
+    setError(undefined);
+    const ok = await oauth(signIn as Start, signIn as unknown as Finish).catch((e: unknown) => e);
+    if (ok !== true) {
       haptic.error();
-      setFailed(true);
+      setError(isBanned(ok) ? t('auth.errorBanned') : t('auth.errorGeneric'));
     }
   };
+  // Web finishes on the page it returns to, so its failure arrives as the flow error.
+  const flowText = flowError && (flowError.error === 'OTHER_ERROR' && isBanned(flowError.cause) ? t('auth.errorBanned') : t('auth.errorGeneric'));
   const os = process.env.EXPO_OS;
   const appleButton = os === 'android' ? null : <ProviderButton key="apple" provider="apple" onPress={() => run(apple.signIn)} />;
   const googleButton = <ProviderButton key="google" provider="google" onPress={() => run(google.signIn)} />;
   return (
     <View style={{ gap: space.md }}>
-      <StatusLine text={failed || flowError ? t('auth.errorGeneric') : undefined} error />
-      {os === 'ios' ? [appleButton, googleButton] : [googleButton, appleButton]}
-      <LegalNote note="signIn" />
+      <StatusLine text={error ?? flowText ?? undefined} error reserve={reserve} />
+      {/* On a page the buttons glide down when the line appears. */}
+      <Animated.View layout={slide} style={{ gap: space.md }}>
+        {os === 'ios' ? [appleButton, googleButton] : [googleButton, appleButton]}
+        <LegalNote note="signIn" />
+      </Animated.View>
     </View>
   );
 }
@@ -120,9 +136,78 @@ export function BrandInput(props: Omit<TextInputProps, 'style' | 'placeholderTex
   );
 }
 
+/** Redeems a link code right here, exactly as the link's landing page would. Mounted once per code. */
+function LinkSignIn({ emailCode, onDone }: { emailCode: string; onDone: (ok: boolean) => void }) {
+  const { status } = useSignInWithEmailMagicLink(api.auth, { emailCode });
+  useEffect(() => {
+    if (status !== 'loading') onDone(status === 'complete');
+  }, [status, onDone]);
+  return null;
+}
+
+/**
+ * The typed alternative to the emailed link (docs/tech/AUTH.md "Email code"): the code from the same email turns into
+ * that link's code, then signs in in place. SetupGate takes over once signed in, as after Apple or Google.
+ */
+function CodeEntry({ email }: { email: string }) {
+  const redeem = useMutation(api.email.redeemCode);
+  const [code, setCode] = useState('');
+  const [token, setToken] = useState<string>();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string>();
+
+  const fail = (message: string) => {
+    haptic.error();
+    setBusy(false);
+    setError(message);
+  };
+  const submit = async () => {
+    if (busy) return;
+    haptic.tap();
+    setError(undefined);
+    setBusy(true);
+    const r = await redeem({ email, code }).catch(() => null);
+    if (r && 'token' in r) return setToken(r.token); // stays busy until LinkSignIn is done
+    if (!r) return fail(t('auth.errorGeneric'));
+    fail(r.error === 'wrong' ? t('auth.codeWrong') : r.error === 'tooMany' ? t('auth.codeTooMany') : t('auth.codeExpired'));
+  };
+  // Stable, so LinkSignIn reports once.
+  const done = useCallback((ok: boolean) => {
+    setToken(undefined);
+    if (ok) return haptic.success();
+    haptic.error();
+    setBusy(false);
+    setError(t('auth.codeExpired'));
+  }, []);
+
+  return (
+    <View style={{ gap: space.md }}>
+      <BrandInput
+        value={code}
+        onChangeText={setCode}
+        placeholder="123456"
+        aria-label={t('auth.code')}
+        keyboardType="number-pad"
+        autoComplete="one-time-code"
+        textContentType="oneTimeCode"
+        returnKeyType="done"
+        onSubmitEditing={submit}
+      />
+      <StatusLine text={error} error />
+      <Animated.View layout={slide}>
+        <Button icon="account" label={t('auth.codeSubmit')} busy={busy} onPress={submit} />
+      </Animated.View>
+      {token ? <LinkSignIn key={token} emailCode={token} onDone={done} /> : null}
+    </View>
+  );
+}
+
+const OURS: Record<string, string> = { 'rate limited': 'errorTooMany', 'disposable email': 'errorDisposable', banned: 'errorBanned' };
+
 /**
  * The magic-link view of the sign-in poster (/welcome?email=1). Form: one field and one button at the top, so the
- * keyboard can never cover them. Sent: a centred "check your inbox" with the actions at the bottom, like the poster.
+ * keyboard can never cover them. Sent: "check your inbox" and the code field at the top (same reason), the other actions at
+ * the bottom, like the poster.
  */
 export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: string; card: string; onBack: () => void }) {
   const { sendMagicLink, pending } = useSendEmailMagicLink(api.auth);
@@ -140,7 +225,10 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
     } else {
       haptic.error();
       const code = r.userError.error;
-      setError(code === 'RATE_LIMITED' ? t('auth.errorTooMany') : code === 'OTHER_ERROR' ? t('auth.errorGeneric') : t('auth.errorEmail'));
+      // Our sender's refusals (convex/email.ts) arrive as the cause of OTHER_ERROR.
+      const ours = 'cause' in r.userError && r.userError.cause instanceof ConvexError ? r.userError.cause.data : undefined;
+      const key = OURS[ours as string] ?? (code === 'RATE_LIMITED' ? 'errorTooMany' : code === 'OTHER_ERROR' ? 'errorGeneric' : 'errorEmail');
+      setError(t(`auth.${key}`));
     }
   };
   const back = (
@@ -161,7 +249,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
     const [before, after] = t('auth.sent', { email: '\u0000' }).split('\u0000');
     return (
       <>
-        <Animated.View entering={FadeInDown.duration(duration.enter).easing(ease.out)} accessibilityLiveRegion="polite" style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
+        <Animated.View entering={sprung(FadeInDown)} accessibilityLiveRegion="polite" style={{ flex: 1, gap: space.lg }}>
           <View
             style={{
               width: iconSize.art * 2.5,
@@ -185,6 +273,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
           <ThemedText variant="subhead" style={{ color: muted }}>
             {t('auth.sentSpam')}
           </ThemedText>
+          <CodeEntry email={sentTo} />
         </Animated.View>
         <View style={{ gap: space.md }}>
           <Button
@@ -222,10 +311,13 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
           onSubmitEditing={send}
         />
         <StatusLine text={error} error />
-        <Button icon="mail" label={t('auth.sendLink')} busy={pending} onPress={send} />
-        <LegalNote note="signIn" style={{ color: muted }} />
+        {/* An error line makes room above: what follows glides down instead of jumping. */}
+        <Animated.View layout={slide} style={{ gap: space.md }}>
+          <Button icon="mail" label={t('auth.sendLink')} busy={pending} onPress={send} />
+          <LegalNote note="signIn" style={{ color: muted }} />
+        </Animated.View>
       </View>
-      {back}
+      <Animated.View layout={slide}>{back}</Animated.View>
     </>
   );
 }
@@ -256,34 +348,13 @@ export function SignIn({ intro }: { intro?: string }) {
  * never a wall. Without `onPress` the button opens the sign-in right here (web has no sheets).
  * `fonts`: the web vote page is a brand surface with its own body font (BRAND.md).
  */
-export function SignUpPrompt({
-  title,
-  lines,
-  cta,
-  onPress,
-  fonts,
-}: {
-  title: string;
-  lines: string[];
-  cta: string;
-  onPress?: () => void;
-  fonts?: { body?: TextStyle; bold?: TextStyle };
-}) {
+export function SignUpPrompt({ title, rows, cta, onPress }: { title: string; rows: readonly StoryRow[]; cta: string; onPress?: () => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <Card>
-      <ThemedText variant="headline" accessibilityRole="header" style={fonts?.bold}>
-        {title}
-      </ThemedText>
-      {lines.map((line) => (
-        <View key={line} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
-          <Icon name="checked" size="inline" color={colors.secondaryLabel} />
-          <ThemedText variant="subhead" style={[fonts?.body, { flex: 1 }]}>
-            {line}
-          </ThemedText>
-        </View>
-      ))}
-      {open ? <SignIn /> : <Button variant="tonal" icon="account" label={cta} onPress={onPress ?? (() => setOpen(true))} />}
-    </Card>
+    // The story card: a friend cheering, what an account gets you, one button.
+    <StoryCard crew={['smiling', 'cheering']} title={title} rows={rows}>
+      {/* The button gives way to the sign-in in place, cross-faded. */}
+      <Swap id={open ? 'open' : 'cta'}>{open ? <SignIn /> : <Button icon="account" label={cta} onPress={onPress ?? (() => setOpen(true))} />}</Swap>
+    </StoryCard>
   );
 }

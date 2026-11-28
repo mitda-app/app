@@ -2,6 +2,8 @@ export const de = {
   // Bookmark button
   save: 'Merken',
   saved: 'Gemerkt',
+  unsave: 'Entfernen',
+  unsaved: 'Von der Liste genommen.',
   pickHint: 'Gedrückt halten, um eine Liste auszusuchen',
   pick: 'Liste aussuchen',
 
@@ -57,6 +59,8 @@ export const de = {
 export const en: typeof de = {
   save: 'Save',
   saved: 'Saved',
+  unsave: 'Remove',
+  unsaved: 'Removed from the list.',
   pickHint: 'Touch and hold to pick a list',
   pick: 'Pick a list',
 

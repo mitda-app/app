@@ -2,11 +2,14 @@ import { useMutation, useQuery } from 'convex/react';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
 import { LegalNote } from '@/components/legal';
+import { slide, Swap } from '@/components/motion';
+import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
@@ -61,46 +64,54 @@ export function ManageJoin() {
 
   return (
     <Page title={t('manage.requests.joinTitle')}>
-      {sent ? (
-        <Sent />
-      ) : (
-        <>
-          <Section footer={t('manage.requests.claimHint')}>
-            <Field label={t('manage.requests.venueName')} value={venueName} onChangeText={setVenueName} maxLength={80} />
-            <Field label={t('manage.requests.address')} value={address} onChangeText={setAddress} maxLength={200} />
-          </Section>
-          {contact.section}
-          <View style={{ gap: space.sm }}>
-            <StatusLine text={error} error />
-            <Button label={busy ? t('manage.requests.sending') : t('manage.requests.submit')} onPress={submit} busy={busy} />
-            <LegalNote note="partnerRequest" />
-          </View>
-        </>
-      )}
-
-      <Section title={t('manage.requests.mine')}>
-        {!mine ? (
-          <View style={{ padding: space.lg }}>
-            <ListSkeleton rows={2} thumb={false} />
-          </View>
-        ) : mine.length === 0 ? (
-          <Message icon="inbox" title={t('manage.requests.none')} />
+      {/* Sent: the form fades where it is, the answer rises into its place, the requests below glide up. */}
+      <Swap id={sent ? 'sent' : 'form'} style={{ gap: pageContent.gap }}>
+        {sent ? (
+          <Sent />
         ) : (
-          mine.map((r) => (
-            <ListRow
-              key={r._id}
-              title={r.venueName}
-              subtitle={[
-                `${t(`manage.requests.kind.${r.kind}`)} · ${r.address}`,
-                r.rejectReason ? t('manage.requests.reason', { reason: r.rejectReason }) : null,
-              ]
-                .filter(Boolean)
-                .join('\n')}
-              badge={{ label: t(`manage.requests.status.${r.status}`), tone: r.status === 'pending' ? 'default' : 'muted' }}
-            />
-          ))
+          <>
+            <Section footer={t('manage.requests.claimHint')}>
+              <Field label={t('manage.requests.venueName')} value={venueName} onChangeText={setVenueName} maxLength={80} />
+              <Field label={t('manage.requests.address')} value={address} onChangeText={setAddress} maxLength={200} />
+            </Section>
+            {contact.section}
+            <View style={{ gap: space.sm }}>
+              <StatusLine text={error} error />
+              {/* An error line makes room above: the button and the note glide down instead of jumping. */}
+              <Animated.View layout={slide} style={{ gap: space.sm }}>
+                <Button label={busy ? t('manage.requests.sending') : t('manage.requests.submit')} onPress={submit} busy={busy} />
+                <LegalNote note="partnerRequest" />
+              </Animated.View>
+            </View>
+          </>
         )}
-      </Section>
+      </Swap>
+
+      <Animated.View layout={slide}>
+        <Section title={t('manage.requests.mine')}>
+          {!mine ? (
+            <View style={{ padding: space.lg }}>
+              <ListSkeleton rows={2} thumb={false} />
+            </View>
+          ) : mine.length === 0 ? (
+            <Message icon="inbox" title={t('manage.requests.none')} />
+          ) : (
+            mine.map((r) => (
+              <ListRow
+                key={r._id}
+                title={r.venueName}
+                subtitle={[
+                  `${t(`manage.requests.kind.${r.kind}`)} · ${r.address}`,
+                  r.rejectReason ? t('manage.requests.reason', { reason: r.rejectReason }) : null,
+                ]
+                  .filter(Boolean)
+                  .join('\n')}
+                badge={{ label: t(`manage.requests.status.${r.status}`), tone: r.status === 'pending' ? 'default' : 'muted' }}
+              />
+            ))
+          )}
+        </Section>
+      </Animated.View>
     </Page>
   );
 }

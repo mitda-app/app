@@ -1,10 +1,9 @@
 // Members and invite links of an organizer (docs/tech/MANAGE.md "Team invite").
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { audit, requireRole, requireUser, roleCovers } from './lib/access';
+import { audit, authUserId, requireRole, requireUser, roleCovers } from './lib/access';
 import { newShareToken } from './lib/plan';
 import { hit } from './lib/rateLimit';
 import { isLastOwner } from './lib/team';
@@ -106,7 +105,7 @@ export const invite = query({
     const row = await inviteByToken(ctx, token);
     const organizer = row && (await ctx.db.get(row.organizerId));
     if (!row || !organizer) return null;
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     const mine = userId
       ? await ctx.db
           .query('memberships')

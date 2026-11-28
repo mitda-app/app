@@ -1,15 +1,16 @@
 // Crew: the people you plan with (docs/tech/SOCIAL.md). Nobody adds anybody: whoever voted on your vote links with an
 // account, and whoever's links you voted on, is your crew. Plans are deleted after 90 days, so a crew you stop
 // planning with fades by itself. Nothing but the "removed" list is stored.
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { requireUser } from './lib/access';
+import { authUserId, requireUser } from './lib/access';
 import { pushTo } from './lib/notify';
-import { MAX_VOTERS } from './lib/plan';
+import { MAX_VOTE_ROWS } from './lib/plan';
+import { hit } from './lib/rateLimit';
 import { firstName } from './lib/social';
+import { visitedBy } from './visits';
 
 const PLANS = 30; // newest plans looked at, per direction
 const CREW_MAX = 50;
@@ -18,7 +19,7 @@ function votesOf(ctx: QueryCtx, planId: Id<'plans'>) {
   return ctx.db
     .query('votes')
     .withIndex('by_plan_guest', (q) => q.eq('planId', planId))
-    .take(MAX_VOTERS);
+    .take(MAX_VOTE_ROWS);
 }
 
 /** The user's crew, people who removed them (or were removed) left out. Names may be empty for accounts without one. */
@@ -53,7 +54,7 @@ export async function crewOf(ctx: QueryCtx, me: Doc<'users'>) {
 export const list = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     const me = userId ? await ctx.db.get(userId) : null;
     if (!me) return null;
     const crew = await crewOf(ctx, me);
@@ -87,11 +88,14 @@ export const remove = mutation({
 export const signals = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     const me = userId ? await ctx.db.get(userId) : null;
     const events: Record<string, string[]> = {};
     const places: Record<string, string[]> = {};
-    if (!me) return { events, places };
+    // Who said "War super" (`loved`) or "War okay" (`been`) the morning after, by item id like the two above.
+    const loved = { events: {} as Record<string, string[]>, places: {} as Record<string, string[]> };
+    const been = { events: {} as Record<string, string[]>, places: {} as Record<string, string[]> };
+    if (!me) return { events, places, loved, been };
     const add = (map: Record<string, string[]>, id: string, name: string) => {
       if (!(map[id] ??= []).includes(name)) map[id].push(name);
     };
@@ -109,9 +113,18 @@ export const signals = query({
         .withIndex('by_user', (q) => q.eq('userId', member._id))
         .order('desc')
         .take(PLANS);
-      for (const vote of votes) add(events, vote.eventId, name);
+      // A row without an option is "can't come" (convex/plans.ts).
+      for (const vote of votes) if (vote.eventId) add(events, vote.eventId, name);
+      // A place as an option (docs/tech/SHARING.md "Places in a plan").
+      for (const vote of votes) if (vote.placeId) add(places, vote.placeId, name);
+      // "Wie war's?" (docs/tech/VISITS.md): where they have been. On the place, and on later dates of the same series.
+      for (const visit of await visitedBy(ctx, member._id)) {
+        const to = visit.loved ? loved : been;
+        if (visit.placeId) add(to.places, visit.placeId, name);
+        for (const id of visit.later) add(to.events, id, name);
+      }
     }
-    return { events, places };
+    return { events, places, loved, been };
   },
 });
 
@@ -126,6 +139,8 @@ export const notifyPlan = mutation({
       .unique();
     if (!plan || plan.creatorId !== me._id) throw new ConvexError('unknown plan');
     if (plan.crewNotifiedAt) return 0;
+    // Plans are cheap to make, so the push is limited per sender: a real evening needs one or two.
+    await hit(ctx, `crewPush:${me._id}`, 5, 24 * 60 * 60 * 1000);
     const crew = await crewOf(ctx, me);
     await ctx.db.patch(plan._id, { crewNotifiedAt: Date.now() });
     await pushTo(ctx, crew.map((u) => u._id), `${firstName(me.name) || 'Deine Crew'} plant was`, 'Stimm ab, wo’s hingeht.', `/v/${token}`);

@@ -39,6 +39,10 @@ update() {
 }
 
 serve() {
+  # Published timetable range for "Fahrplan noch nicht veröffentlicht": MOTIS serves its web folder (/app/ui, relative
+  # to the working dir) as static files, so Convex reads it at TRANSIT_URL/timetable_metrics.json. Copied, since
+  # MOTIS doesn't follow symlinks there.
+  cp $D/current/timetable_metrics.json /app/ui/ 2>/dev/null || echo "no timetable metrics"
   /motis server -d $D/current &
   PID=$!
 }

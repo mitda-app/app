@@ -1,47 +1,117 @@
-import { useQuery } from 'convex/react';
-import { useRouter } from 'expo-router';
-import { useMemo } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useMemo, useState } from 'react';
 
-import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
-import { DayStrip } from '@/components/day-strip';
 import { EventMap } from '@/components/event-map';
-import { TitledScreen } from '@/components/screen-title';
+import { Appear, Swap } from '@/components/motion';
+import { LocateButton, NearHint } from '@/components/near';
+import { Floating, TitledScreen } from '@/components/screen-title';
+import { space } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
-import { dayOptions, pickRange, useWhen } from '@/screens/feed/filters';
+import { DayBar } from '@/screens/feed/day-bar';
+import { filterLabels } from '@/screens/feed/filters';
+import { useFeed } from '@/screens/feed/use-feed';
 import { useAge } from '@/hooks/use-age';
+import { useKept } from '@/hooks/use-kept';
+import { useNear } from '@/hooks/use-near';
 import { useTabFocused } from '@/hooks/use-tab-focused';
 import { pinsOf } from '@/utils/map-pins';
+import type { LatLng } from '@/utils/near';
 
-/** Every place with events in the range, one pin each. Tapping a pin opens the place (its events are listed there). */
+/**
+ * Every place with events on the chosen day, one pin each; with "Orte" picked in the filters, the places themselves.
+ * Day and filters are Entdecken's (one store, one query), so both tabs always show the same selection.
+ * Tapping a pin opens the place (its events are listed there).
+ * `?focus=<placeId>&lat&lng&name&radius` ("Auf Karte zeigen" on an event or place): the camera flies there and that pin
+ * is highlighted; it is added (with its area, for a big site) if the day's pins don't have it.
+ */
 export function MapScreen() {
-  const { range, now } = useWhen();
-  const items = useQuery(api.feed.list, { citySlug: 'chemnitz', range, now });
+  const { range, filters, events, places, loading } = useFeed();
   const { age } = useAge();
-  // A deal pin only if this viewer gets the deal or its alcohol-free variant (docs/tech/AGE.md).
-  const pins = useMemo(() => pinsOf((items ?? []).map((i) => ({ place: i.place, deal: i.deal && dealFor(i.deal, age) }))), [items, age]);
+  const found = useMemo(
+    () =>
+      // A deal pin only if this viewer gets the deal or its alcohol-free variant (docs/tech/AGE.md).
+      filters.kind === 'places'
+        ? // A backend from before places carried their spot sends none: no pin rather than one at nowhere.
+          pinsOf(
+            (places ?? [])
+              .filter((p) => typeof p.lat === 'number')
+              .map((p) => ({
+                place: p,
+                deal: p.deal && dealFor(p.deal, age),
+                categories: p.categories,
+              })),
+          )
+        : pinsOf(
+            (events ?? []).map((i) => ({
+              place: i.place,
+              deal: i.deal && dealFor(i.deal, age),
+              categories: i.categories,
+            })),
+          ),
+    [filters.kind, events, places, age],
+  );
   const router = useRouter();
   const tabFocused = useTabFocused();
+  const filtered = filterLabels(filters).length > 0;
+  const { pos: me } = useNear();
+  const [centre, setCentre] = useState<LatLng>();
+  const target = useLocalSearchParams<{ focus?: string; lat?: string; lng?: string; name?: string; radius?: string }>();
+  const spot = useMemo(
+    () =>
+      target.focus && target.lat && target.lng
+        ? { id: target.focus, name: target.name ?? '', lat: Number(target.lat), lng: Number(target.lng), radiusM: Number(target.radius) || undefined }
+        : undefined,
+    [target.focus, target.lat, target.lng, target.name, target.radius],
+  );
+  // A new focus flies the camera there, like the locate button (set during render, as in useStaggeredPins).
+  const [flown, setFlown] = useState<typeof spot>();
+  if (flown !== spot) {
+    setFlown(spot);
+    if (spot) setCentre({ lat: spot.lat, lng: spot.lng });
+  }
+  const emptyText = filtered ? t('feed.emptyFiltered') : range === 'tonight' ? t('map.emptyTonight') : range === 'weekend' ? t('map.empty') : t('map.emptyOther');
+  // Another day or filter: the last pins (and the hint that said there were none) stay until the next ones are there, so
+  // the map never blinks empty in between. Native pins can't fade, so this is the map's fade-through.
+  const fresh = useMemo(() => ({ pins: found, empty: emptyText }), [found, emptyText]);
+  const kept = useKept(loading ? undefined : fresh);
+  const { pins: dayPins, empty } = kept ?? fresh;
+  const pins = useMemo(
+    () => (!spot || dayPins.some((p) => p.id === spot.id) ? dayPins : [...dayPins, { ...spot, count: 0, deal: false, categories: [] }]),
+    [dayPins, spot],
+  );
 
   return (
-    // Same title and the same day strip as Entdecken (one store), pinned in the bar so the map keeps the room.
+    // No title (owner, 2026-11-27: the tab bar already says "Karte", and the map keeps the room): Entdecken's control
+    // row, pinned, with the locate button at its end, and a hint under it when there is one.
     <TitledScreen
-      title={t('map.hero')}
       below={
         <>
-          <DayStrip options={dayOptions(now)} value={range} onChange={pickRange} label={t('feed.rangeLabel')} />
-          {items !== undefined && pins.length === 0 ? (
-            <ThemedText variant="subhead" tone="secondaryLabel" accessibilityLiveRegion="polite">
-              {range === 'tonight' ? t('map.emptyTonight') : range === 'weekend' ? t('map.empty') : t('map.emptyOther')}
-            </ThemedText>
+          {/* Asks for the location on its first tap, never before (docs/tech/ARCHITECTURE.md "Location"). */}
+          <DayBar trailing={<LocateButton onLocated={(pos) => setCentre({ ...pos })} />} />
+          <NearHint floating />
+          {/* Comes and goes with the day and the filters: it fades, and its words cross-fade from one day to the next. */}
+          {kept && dayPins.length === 0 ? (
+            <Appear>
+              <Floating
+                style={{
+                  alignSelf: 'center',
+                  paddingHorizontal: space.md,
+                  paddingVertical: space.sm,
+                }}>
+                <Swap id={empty}>
+                  <ThemedText variant="subhead" tone="secondaryLabel" accessibilityLiveRegion="polite">
+                    {empty}
+                  </ThemedText>
+                </Swap>
+              </Floating>
+            </Appear>
           ) : null}
         </>
       }>
       {/* The map fills the screen under the title; its own controls start below it. */}
-      {(inset) => (
-        <EventMap style={{ flex: 1 }} topInset={inset.top} pins={pins} play={tabFocused} onPinPress={(id) => router.push({ pathname: '/p/[id]', params: { id } })} />
-      )}
+      {(inset) => <EventMap style={{ flex: 1 }} topInset={inset.top} pins={pins} play={tabFocused} me={me} centre={centre} focus={spot?.id} onPinPress={(id) => router.push({ pathname: '/p/[id]', params: { id } })} />}
     </TitledScreen>
   );
 }

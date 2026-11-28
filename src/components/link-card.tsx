@@ -1,0 +1,132 @@
+import { useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { Image } from 'expo-image';
+import { openBrowserAsync } from 'expo-web-browser';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useContext, useEffect, useRef, useState } from 'react';
+import { Linking, View } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
+
+import { api } from '@convex/_generated/api';
+import { SectionHeader, cardSurface } from '@/components/card';
+import { DetailScroll } from '@/components/detail';
+import { Icon } from '@/components/icon';
+import { Appear, Spotlight } from '@/components/motion';
+import { Rail } from '@/components/rail';
+import { StaggerIn } from '@/components/stagger-in';
+import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
+import { colors, duration, railCard, space, type icons } from '@/constants/theme';
+import { t } from '@/i18n';
+
+type Platform = 'instagram' | 'tiktok' | 'web';
+export type LinkCardData = FunctionReturnType<typeof api.links.forItem>[number] & {
+  about?: { kind: 'event' | 'place'; _id: string; name: string } | null;
+};
+
+// shortcut: no play / newspaper glyph in the icon map yet; add them to `icons` (theme.ts) for a sharper mark.
+const platformIcon: Record<Platform, keyof typeof icons> = { instagram: 'image', tiktok: 'image', web: 'link' };
+
+/**
+ * Opens a "Presse & Posts" link. Instagram and TikTok go to the OS (universal links / app links hand them to the
+ * installed app, else the browser); articles open in the in-app browser, as tickets do.
+ */
+export function openLink(link: { url: string; platform: string }) {
+  if (link.platform === 'web') return openBrowserAsync(link.url);
+  return Linking.openURL(link.url);
+}
+
+/** "@handle auf Instagram": whose post and where. Articles and posts without a handle: the source alone. */
+export function sourceText(link: { source: string; platform: string }) {
+  const platform = t(`links.platform.${link.platform}`);
+  return link.platform === 'web' || link.source === platform ? link.source : t('links.by', { source: link.source, platform });
+}
+
+/**
+ * The poster card of a link (docs/tech/LINKS.md): our copy of its picture, the source with the platform's mark, the
+ * title, and what it is about (the "Aus Chemnitz" rail). Sits in a `Rail`, `railCard` wide. No picture: text only.
+ */
+/** `onPress`: the feed's rail opens our page instead of the platform (owner, 2026-11-27). */
+export function LinkCard({ link, onPress }: { link: LinkCardData; onPress?: () => void }) {
+  const platform = link.platform as Platform;
+  const title = link.title ?? t(`links.untitled.${platform}`);
+  const platformName = t(`links.platform.${platform}`);
+  const source = sourceText(link);
+  return (
+    <Touchable
+      style={{ ...cardSurface, width: railCard, flexGrow: 1 }}
+      accessibilityRole="link"
+      accessibilityLabel={[title, source, link.about ? t('links.about', { name: link.about.name }) : null].filter(Boolean).join(', ')}
+      accessibilityHint={t('links.open', { platform: platformName })}
+      onPress={onPress ?? (() => openLink(link))}>
+      {link.image ? (
+        <View style={{ aspectRatio: 1.6, backgroundColor: colors.fill }}>
+          <Image source={link.image} style={{ flex: 1 }} contentFit="cover" transition={duration.image} accessibilityIgnoresInvertColors />
+        </View>
+      ) : null}
+      <View style={{ padding: space.md, gap: space.xxs }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+          <Icon name={platformIcon[platform]} size="inline" color={colors.secondaryLabel} />
+          <ThemedText variant="captionStrong" tone="secondaryLabel" numberOfLines={1} style={{ flexShrink: 1 }}>
+            {source}
+          </ThemedText>
+        </View>
+        <ThemedText variant="headline" numberOfLines={2}>
+          {title}
+        </ThemedText>
+        {link.about ? (
+          <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={1}>
+            {t('links.about', { name: link.about.name })}
+          </ThemedText>
+        ) : null}
+      </View>
+    </Touchable>
+  );
+}
+
+/**
+ * "Presse & Posts" on an event or place page. Nothing while loading or without links: it is an extra.
+ * `?link=<id>` (a card in the feed's "Aus Chemnitz" rail): that post comes first, the page scrolls to the section and
+ * lights it up once, like Pläne's `?focus=people`.
+ */
+export function LinkRail(target: { eventId: string } | { placeId: string }) {
+  const links = useQuery(api.links.forItem, target);
+  const { link: focus } = useLocalSearchParams<{ link?: string }>();
+  const router = useRouter();
+  const scrollTo = useContext(DetailScroll);
+  const y = useRef<number | undefined>(undefined);
+  const [spot, setSpot] = useState(0);
+  const found = !!focus && !!links?.some((l) => l._id === focus);
+  useEffect(() => {
+    if (!found) return;
+    // After the page has laid out and arrived.
+    const id = setTimeout(() => {
+      if (y.current !== undefined) scrollTo(y.current);
+      setSpot((n) => n + 1);
+      router.setParams({ link: undefined });
+    }, duration.enter);
+    return () => clearTimeout(id);
+  }, [found, scrollTo, router]);
+  const ordered = links && found ? [...links].sort((a, b) => Number(b._id === focus) - Number(a._id === focus)) : links;
+  return (
+    // There with the page it is just there; arriving after it, it fades in and the blocks below glide (MOTION.md "No layout shift").
+    <LayoutAnimationConfig skipEntering>
+      {ordered?.length ? (
+        <Appear onLayout={(e) => (y.current = e.nativeEvent.layout.y)}>
+          <Spotlight play={spot}>
+            <View style={{ gap: space.sm }}>
+              <SectionHeader level="editorial" title={t('links.section')} />
+              <Rail>
+                {ordered.map((link, i) => (
+                  <StaggerIn key={link._id} index={i}>
+                    <LinkCard link={link} />
+                  </StaggerIn>
+                ))}
+              </Rail>
+            </View>
+          </Spotlight>
+        </Appear>
+      ) : null}
+    </LayoutAnimationConfig>
+  );
+}

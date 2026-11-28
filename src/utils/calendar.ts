@@ -1,0 +1,19 @@
+import type { CalendarEntry } from './ics';
+
+/**
+ * "In den Kalender" on iOS and Android: the system's own new-event editor, filled in. The person saves it there, so the
+ * app needs no calendar permission (iOS 17+; Android fires the insert intent). Web: calendar.web.ts.
+ * Imported on press: a dev build from before expo-calendar has no native module, and only this button should fail there.
+ */
+export async function addToCalendar(e: CalendarEntry) {
+  // The root import is SDK 58's object API, which needs a calendar (and so the permission) first.
+  const { createEventInCalendarAsync } = await import('expo-calendar/legacy');
+  await createEventInCalendarAsync({
+    title: e.title,
+    startDate: new Date(e.startsAt),
+    endDate: new Date(e.endsAt),
+    location: e.location,
+    notes: e.url,
+    timeZone: 'Europe/Berlin', // the city's, as in src/utils/format.ts
+  });
+}

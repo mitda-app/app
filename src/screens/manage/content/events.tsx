@@ -3,18 +3,21 @@ import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ListRow, reviewBadge, Section, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
+import { Appear, skeletonOut, slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { colors, duration, ease, radius, space, touchTarget } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -60,10 +63,10 @@ function EventRow({ e, index, withDate, onPress, trailing }: { e: Row; index: nu
 /** Loading state shaped like the page: the filter and week card, then rows with a picture. */
 function ProgramSkeleton({ rowsOnly }: { rowsOnly?: boolean }) {
   return (
-    <View style={{ gap: space.xl }}>
+    <Animated.View exiting={skeletonOut} style={{ gap: space.xl }}>
       {rowsOnly ? null : <Skeleton height={touchTarget * 4} />}
       <ListSkeleton rows={3} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -82,9 +85,10 @@ export function ManageEvents({ org }: { org: string }) {
   const { error, run } = useRun();
 
   const upcoming = useQuery(api.manage.events, { organizerId: org, scope: 'upcoming', now });
-  // Past events only when they are looked at: an earlier week, or the "Vergangene" filter.
+  // Past events only when they are looked at: an earlier week, or the "Vergangene" filter. Once loaded they are kept,
+  // so a trip to a later week and back doesn't blink to the skeleton or drop the week's dots.
   const needPast = filter === 'past' || week < today;
-  const past = useQuery(api.manage.events, needPast ? { organizerId: org, scope: 'past', now } : 'skip');
+  const past = useKept(useQuery(api.manage.events, needPast ? { organizerId: org, scope: 'past', now } : 'skip'), org);
   const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href);
 
   if (!upcoming) {
@@ -132,120 +136,143 @@ export function ManageEvents({ org }: { org: string }) {
       <Section>
         <PickOne options={FILTERS} value={filter} onChange={setFilter} />
         {filter ? null : (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.sm }}>
+          <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.sm, paddingTop: space.sm }}>
             {/* The theme has one chevron: mirrored for "back". On a wrapper, because Touchable owns its own transform. */}
             <View style={{ transform: [{ scaleX: -1 }] }}>
               <IconButton variant="plain" icon="chevron" iconSize="body" label={t('manage.content.prevWeek')} onPress={() => move(-1)} />
             </View>
-            <ThemedText variant="headline" accessibilityLiveRegion="polite" style={{ flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-              {`${dateFmt.format(week)} – ${dateFmt.format(days[6])}`}
-            </ThemedText>
+            <Swap id={week} style={{ flex: 1 }}>
+              <ThemedText variant="headline" accessibilityLiveRegion="polite" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+                {`${dateFmt.format(week)} – ${dateFmt.format(days[6])}`}
+              </ThemedText>
+            </Swap>
             <IconButton variant="plain" icon="chevron" iconSize="body" label={t('manage.content.nextWeek')} onPress={() => move(1)} />
-          </View>
+          </Appear>
         )}
         {filter ? null : (
-          <View
-            // A sideways swipe moves by a week; the arrows above do the same for everyone else.
-            onTouchStart={(e) => {
-              touchX.current = e.nativeEvent.pageX;
-            }}
-            onTouchEnd={(e) => {
-              const dx = e.nativeEvent.pageX - touchX.current;
-              if (Math.abs(dx) > SWIPE) move(dx < 0 ? 1 : -1);
-            }}
-            style={{ flexDirection: 'row', padding: space.sm, gap: space.xxs }}>
-            {days.map((ms) => {
-              const count = onDay(ms).length;
-              const selected = ms === day;
-              const free = count === 0 && ms >= today;
-              return (
-                <Touchable
-                  key={ms}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${longDayFmt.format(ms)}, ${t(count === 0 ? 'manage.content.dayFree' : 'manage.content.dayCount', { count })}`}
-                  accessibilityHint={free ? t('manage.content.dayFreeHint') : undefined}
-                  onPress={() => {
-                    // A second tap on a free day opens the form for that date.
-                    if (selected && free) return newOn(ms)();
-                    haptic.select();
-                    setDay(ms);
-                  }}
-                  style={{
-                    flex: 1,
-                    minHeight: touchTarget,
-                    alignItems: 'center',
-                    gap: space.xxs,
-                    paddingVertical: space.sm,
-                    borderRadius: radius.md,
-                    borderCurve: 'continuous',
-                    backgroundColor: selected ? colors.fill : 'transparent',
-                  }}>
-                  <ThemedText variant="caption" tone="secondaryLabel">
-                    {weekdayFmt.format(ms)}
-                  </ThemedText>
-                  <ThemedText variant="headline" tone={ms === today ? 'accent' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
-                    {new Date(ms).getDate()}
-                  </ThemedText>
-                  <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: count > 0 ? colors.label : 'transparent' }} />
-                </Touchable>
-              );
-            })}
-          </View>
+          <Appear>
+            <View
+              // A sideways swipe moves by a week; the arrows above do the same for everyone else.
+              onTouchStart={(e) => {
+                touchX.current = e.nativeEvent.pageX;
+              }}
+              onTouchEnd={(e) => {
+                const dx = e.nativeEvent.pageX - touchX.current;
+                if (Math.abs(dx) > SWIPE) move(dx < 0 ? 1 : -1);
+              }}
+              style={{ padding: space.sm }}>
+              {/* Another week: its days crossfade in place, nothing slides (MOTION.md §3). */}
+              <Swap id={week} style={{ flexDirection: 'row', gap: space.xxs }}>
+                {days.map((ms) => {
+                  const count = onDay(ms).length;
+                  const selected = ms === day;
+                  const free = count === 0 && ms >= today;
+                  return (
+                    <Touchable
+                      key={ms}
+                      accessibilityRole="button"
+                      accessibilityState={{ selected }}
+                      accessibilityLabel={`${longDayFmt.format(ms)}, ${t(count === 0 ? 'manage.content.dayFree' : 'manage.content.dayCount', { count })}`}
+                      accessibilityHint={free ? t('manage.content.dayFreeHint') : undefined}
+                      onPress={() => {
+                        // A second tap on a free day opens the form for that date.
+                        if (selected && free) return newOn(ms)();
+                        haptic.select();
+                        setDay(ms);
+                      }}
+                      style={{ flex: 1, minHeight: touchTarget, alignItems: 'center', gap: space.xxs, paddingVertical: space.sm }}>
+                      {/* Select: the picked day's fill fades in, the last one's out. Opacity only, so it stays under Reduce Motion. */}
+                      <Animated.View
+                        style={{
+                          position: 'absolute',
+                          top: 0,
+                          bottom: 0,
+                          left: 0,
+                          right: 0,
+                          borderRadius: radius.md,
+                          borderCurve: 'continuous',
+                          backgroundColor: colors.fill,
+                          opacity: selected ? 1 : 0,
+                          transitionProperty: 'opacity',
+                          transitionDuration: duration.small,
+                          transitionTimingFunction: ease.cssOut,
+                        }}
+                      />
+                      <ThemedText variant="caption" tone="secondaryLabel">
+                        {weekdayFmt.format(ms)}
+                      </ThemedText>
+                      <ThemedText variant="headline" tone={ms === today ? 'accent' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
+                        {new Date(ms).getDate()}
+                      </ThemedText>
+                      <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: count > 0 ? colors.label : 'transparent' }} />
+                    </Touchable>
+                  );
+                })}
+              </Swap>
+            </View>
+          </Appear>
         )}
         {!filter && week !== weekStartOf(now) ? (
-          <View style={{ padding: space.md }}>
+          <Appear style={{ padding: space.md }}>
             <Button variant="tonal" icon="calendar" label={t('manage.content.thisWeek')} onPress={toToday} />
-          </View>
+          </Appear>
         ) : null}
       </Section>
 
       {/* Skipping a date is the list's only action: its error sits right above the rows. */}
       <StatusLine text={error} error />
 
-      {filter ? (
-        !flat ? (
-          <ProgramSkeleton rowsOnly />
-        ) : flat.length === 0 ? (
-          <Message icon="calendar" title={t(`manage.content.filterEmpty.${filter}`)} action={{ label: t('manage.content.showAll'), onPress: () => setFilter(undefined) }} />
-        ) : (
-          <Section title={t(`manage.content.filter.${filter}`)}>
-            {flat.map((e, i) => (
-              <EventRow
-                key={e._id}
-                e={e}
-                index={i}
-                withDate
-                onPress={go(`event/${e._id}`)}
-                trailing={filter === 'past' ? <Button variant="tonal" icon="copy" label={t('manage.content.duplicate')} onPress={go(`event/new?from=${e._id}`)} /> : skipAction(e)}
-              />
-            ))}
-          </Section>
-        )
-      ) : day < today && past === undefined ? (
-        <ProgramSkeleton rowsOnly />
-      ) : dayEvents.length > 0 ? (
-        <Section title={longDayFmt.format(day)}>
-          {dayEvents.map((e, i) => (
-            <EventRow key={e._id} e={e} index={i} onPress={go(`event/${e._id}`)} trailing={skipAction(e)} />
-          ))}
-          {day >= today ? <ListRow icon="add" title={t('manage.content.addOnDay')} onPress={newOn(day)} /> : null}
-        </Section>
-      ) : upcoming.length === 0 && day >= today ? (
-        // Nothing planned at all: the first step, not an empty day.
-        <Message icon="calendar" title={t('manage.content.noUpcoming')} body={t('manage.content.programEmpty')} action={{ label: t('manage.content.newEvent'), onPress: newOn(day) }} />
-      ) : day >= today ? (
-        <Section title={longDayFmt.format(day)}>
-          <ListRow icon="add" title={t('manage.content.dayFreeAdd')} subtitle={t('manage.content.dayFreeSub')} onPress={newOn(day)} />
-        </Section>
-      ) : (
-        <Message icon="history" title={longDayFmt.format(day)} body={t('manage.content.dayPast')} action={{ label: t('manage.content.thisWeek'), onPress: toToday }} />
-      )}
+      {/* Another day or filter: the list crossfades to the new one and its first rows arrive (MOTION.md §3).
+          The week card above folds away under a filter: the list and the rows below it glide to their place. */}
+      <Animated.View layout={slide}>
+        <Swap id={filter ?? day}>
+          {filter ? (
+            !flat ? (
+              <ProgramSkeleton rowsOnly />
+            ) : flat.length === 0 ? (
+              <Message icon="calendar" title={t(`manage.content.filterEmpty.${filter}`)} action={{ label: t('manage.content.showAll'), onPress: () => setFilter(undefined) }} />
+            ) : (
+              <Section title={t(`manage.content.filter.${filter}`)}>
+                {flat.map((e, i) => (
+                  <EventRow
+                    key={e._id}
+                    e={e}
+                    index={i}
+                    withDate
+                    onPress={go(`event/${e._id}`)}
+                    trailing={filter === 'past' ? <Button variant="tonal" icon="copy" label={t('manage.content.duplicate')} onPress={go(`event/new?from=${e._id}`)} /> : skipAction(e)}
+                  />
+                ))}
+              </Section>
+            )
+          ) : day < today && past === undefined ? (
+            <ProgramSkeleton rowsOnly />
+          ) : dayEvents.length > 0 ? (
+            <Section title={longDayFmt.format(day)}>
+              {dayEvents.map((e, i) => (
+                <EventRow key={e._id} e={e} index={i} onPress={go(`event/${e._id}`)} trailing={skipAction(e)} />
+              ))}
+              {day >= today ? <ListRow icon="add" title={t('manage.content.addOnDay')} onPress={newOn(day)} /> : null}
+            </Section>
+          ) : upcoming.length === 0 && day >= today ? (
+            // Nothing planned at all: the first step, not an empty day.
+            <Message icon="calendar" title={t('manage.content.noUpcoming')} body={t('manage.content.programEmpty')} action={{ label: t('manage.content.newEvent'), onPress: newOn(day) }} />
+          ) : day >= today ? (
+            <Section title={longDayFmt.format(day)}>
+              <ListRow icon="add" title={t('manage.content.dayFreeAdd')} subtitle={t('manage.content.dayFreeSub')} onPress={newOn(day)} />
+            </Section>
+          ) : (
+            <Message icon="history" title={longDayFmt.format(day)} body={t('manage.content.dayPast')} action={{ label: t('manage.content.thisWeek'), onPress: toToday }} />
+          )}
+        </Swap>
+      </Animated.View>
 
-      <Section>
-        <ListRow icon="add" title={t('manage.content.newEvent')} onPress={go('event/new')} />
-        <ListRow icon="repeat" title={t('manage.content.series')} subtitle={t('manage.content.seriesHint')} onPress={go('series')} />
-      </Section>
+      <Animated.View layout={slide}>
+        <Section>
+          <ListRow icon="add" title={t('manage.content.newEvent')} onPress={go('event/new')} />
+          <ListRow icon="repeat" title={t('manage.content.series')} subtitle={t('manage.content.seriesHint')} onPress={go('series')} />
+        </Section>
+      </Animated.View>
     </Page>
   );
 }

@@ -1,29 +1,54 @@
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { v } from 'convex/values';
 
-import type { Doc } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
-import { followedPlaces } from './follows';
+import { authUserId } from './lib/access';
+import { followedIds } from './follows';
+import { hasSignal } from './lib/awareness';
 import { activeDeal, dealTeaser, dealValidAt } from './lib/deals';
 import { imageFor } from './lib/images';
 import { proofOf } from './lib/hype';
+import { openAt } from './lib/hours';
 import { hypeWeight, tierWeight } from './lib/rank';
 import { isSolo } from './lib/social';
-import { feedWindow } from './lib/time';
+import { cardTime, carried, MAX_RUN_MS } from './lib/span';
+import { feedWindow, wallClock } from './lib/time';
 import { classify, DEFAULT_EVENT_MS, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
 import { forecast } from './weather';
 
-/** The viewer's followed places; read only when the "Folge ich" filter is on, so every other feed stays shared in the cache. */
+/** The viewer's followed places and organizers; read only when the "Folge ich" filter is on, so every other feed stays shared in the cache. */
 async function myFollows(ctx: QueryCtx) {
-  const userId = await getAuthUserId(ctx);
-  return userId ? followedPlaces(ctx, userId) : new Set<string>();
+  const userId = await authUserId(ctx);
+  return userId ? followedIds(ctx, userId) : new Set<string>();
 }
 
 const SAMPLE_CAP = 1000; // shortcut: in-memory filtering, fine for one city; add filtered indexes past ~1k events/week
 
+/** A place's position as clients need it for distances and the map: the pin, and a big site's reach and ways in (src/utils/near.ts). */
+export const siteOf = (p: Doc<'places'>) => ({ lat: p.lat, lng: p.lng, radiusM: p.radiusM ?? null, entrances: p.entrances ?? null });
+
+/**
+ * The city's published events of [from, to) by start, plus, first, the several-day ones that started before `from`
+ * and are still on (convex/lib/span.ts). Every list of "what's on" reads through this, so a festival is in each of its days.
+ */
+export async function eventsIn(ctx: QueryCtx, cityId: Id<'cities'>, from: number, to?: number) {
+  const starting = (lo: number, hi?: number) =>
+    ctx.db
+      .query('events')
+      .withIndex('by_city_status_start', (q) => {
+        const lower = q.eq('cityId', cityId).eq('status', 'published').gte('startsAt', lo);
+        return hi === undefined ? lower : lower.lt('startsAt', hi);
+      })
+      .take(SAMPLE_CAP);
+  const [before, within] = await Promise.all([starting(from - MAX_RUN_MS, from), starting(from, to)]);
+  return [...before.filter((e) => carried(e, from)), ...within];
+}
+
 /**
  * One event card row. `place` = its published place or null, `deal` = the deal valid at the event's start or null,
  * `weather` = the card's weather badge (WEATHER.md), only the feed sets it. `proof` = its social-proof label (HYPE.md).
+ * `time` = what the card says in a day's list when the event runs over several days (`cardTime`): `startsAt` is then
+ * that day's time, and `runsUntil` is set when it is simply on.
  */
 export async function eventRow(
   ctx: QueryCtx,
@@ -31,12 +56,14 @@ export async function eventRow(
   place: Doc<'places'> | null,
   deal: Doc<'deals'> | null,
   weather: WeatherBadge = null,
+  time: ReturnType<typeof cardTime> = { startsAt: event.startsAt, runsUntil: null },
 ) {
   const tier = event.tier ?? place?.tier ?? 'normal';
   return {
     _id: event._id,
     title: event.title,
-    startsAt: event.startsAt,
+    ...time,
+    series: event.seriesId ?? null,
     categories: event.categories,
     isFree: event.isFree,
     priceMin: event.priceMin ?? null,
@@ -44,12 +71,17 @@ export async function eventRow(
     ageMax: event.ageMax ?? null,
     tier,
     proof: proofOf(event, tier),
+    // Live signals (HYPE.md): "Heute was los" until then, and the end for "Läuft gerade". The client decides with its own clock.
+    tonightUntil: event.tonightUntil ?? null,
+    endsAt: event.endsAt ?? null,
     fitAgeMin: event.fitAgeMin ?? null,
     fitAgeMax: event.fitAgeMax ?? null,
     solo: isSolo(event, place),
+    awareness: hasSignal(event, place), // one badge, no list: the detail page names the signals
     isSample: event.source === 'sample',
     ...(await imageFor(ctx, event, place)),
-    place: place ? { _id: place._id, name: place.name, lat: place.lat, lng: place.lng } : null,
+    place: place ? { _id: place._id, name: place.name, ...siteOf(place) } : null,
+    organizerId: event.organizerId ?? null, // for "an event of an organizer you follow" (convex/lib/rank.ts); the id only
     deal: deal ? dealTeaser(deal) : null,
     weather,
   };
@@ -60,12 +92,16 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
   return {
     _id: place._id,
     name: place.name,
+    ...siteOf(place),
     categories: place.categories,
     priceLevel: place.priceLevel,
     tier: place.tier ?? 'normal',
     proof: proofOf(place, place.tier ?? 'normal', now),
+    tonightUntil: place.tonightUntil ?? null, // "Heute was los" until then (HYPE.md "Live signals")
     isFree: place.tags.includes('free'),
     solo: isSolo(null, place),
+    awareness: hasSignal(place),
+    hours: place.hours ?? null, // the client words it with its own clock (src/components/hours.tsx)
     ...(await imageFor(ctx, place)),
     deal: deal ? dealTeaser(deal) : null,
     weather,
@@ -94,7 +130,9 @@ export const list = query({
     indoor: v.optional(v.boolean()),
     alcoholFree: v.optional(v.boolean()),
     solo: v.optional(v.boolean()), // "Auch solo"
-    following: v.optional(v.boolean()), // only places the signed-in user follows; nothing for guests
+    awareness: v.optional(v.boolean()), // at least one awareness signal (convex/lib/awareness.ts)
+    following: v.optional(v.boolean()), // only places and organizers the signed-in user follows; nothing for guests
+    openNow: v.optional(v.boolean()), // "Jetzt offen" narrows places only (feed.places); events keep their own time
     category: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -105,12 +143,7 @@ export const list = query({
     if (!city) return [];
 
     const [from, to] = feedWindow(args.range, args.now, city.timezone);
-    const events = await ctx.db
-      .query('events')
-      .withIndex('by_city_status_start', (q) =>
-        q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', from).lt('startsAt', to),
-      )
-      .take(SAMPLE_CAP);
+    const events = await eventsIn(ctx, city._id, from, to);
 
     const placeCache = new Map<string, Promise<Doc<'places'> | null>>();
     const dealCache = new Map<string, Promise<Doc<'deals'> | null>>();
@@ -123,15 +156,18 @@ export const list = query({
         }
         const place = pid ? await placeCache.get(pid)! : null;
         const deal = pid ? await dealCache.get(pid)! : null;
-        const dealValid = deal && dealValidAt(deal, event.startsAt, city.timezone) ? deal : null;
-        return { event, place: place?.status === 'published' ? place : null, deal: dealValid };
+        // A festival's second day: the card, the deal and the weather are that day's, not the opening's.
+        const time = cardTime(event, from, to, args.now);
+        const dealValid = deal && dealValidAt(deal, time.startsAt, city.timezone) ? deal : null;
+        return { event, time, place: place?.status === 'published' ? place : null, deal: dealValid };
       }),
     );
 
     const followed = args.following ? await myFollows(ctx) : null;
     const visible = items.filter(({ event, place, deal }) => {
       if (args.solo && !isSolo(event, place)) return false;
-      if (followed && !(place && followed.has(place._id))) return false;
+      if (args.awareness && !hasSignal(event, place)) return false;
+      if (followed && !(place && followed.has(place._id)) && !(event.organizerId && followed.has(event.organizerId))) return false;
       if (args.free && !event.isFree) return false;
       if (args.deals && !deal) return false;
       if (args.indoor && event.setting === 'outdoor') return false;
@@ -143,9 +179,9 @@ export const list = query({
     // Ranking ("Für dich", picks, compact rows) happens on the client from tier + fitAge: docs/tech/RANKING.md.
     const rows = await forecast(ctx, city._id);
     return Promise.all(
-      visible.map(({ event, place, deal }) => {
-        const w = classify(rows, event.startsAt, event.endsAt ?? event.startsAt + DEFAULT_EVENT_MS, args.now);
-        return eventRow(ctx, event, place, deal, weatherBadge(w, event.setting));
+      visible.map(({ event, time, place, deal }) => {
+        const w = classify(rows, time.startsAt, Math.min(event.endsAt ?? time.startsAt + DEFAULT_EVENT_MS, to), args.now);
+        return eventRow(ctx, event, place, deal, weatherBadge(w, event.setting), time);
       }),
     );
   },
@@ -167,7 +203,9 @@ export const places = query({
     indoor: v.optional(v.boolean()),
     alcoholFree: v.optional(v.boolean()),
     solo: v.optional(v.boolean()), // "Auch solo"
+    awareness: v.optional(v.boolean()), // at least one awareness signal (convex/lib/awareness.ts)
     following: v.optional(v.boolean()), // only places the signed-in user follows; nothing for guests
+    openNow: v.optional(v.boolean()), // "Jetzt offen" (needs `now`): open at `now`; unknown hours don't count
     category: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
@@ -182,9 +220,12 @@ export const places = query({
       .withIndex('by_city', (q) => q.eq('cityId', city._id))
       .take(SAMPLE_CAP);
     const followed = args.following ? await myFollows(ctx) : null;
+    const clock = args.openNow && args.now !== undefined ? wallClock(args.now, city.timezone) : null;
     const matching = all.filter((place) => {
       if (place.status !== 'published') return false;
+      if (clock && !(place.hours && openAt(place.hours, clock))) return false;
       if (args.solo && !isSolo(null, place)) return false;
+      if (args.awareness && !hasSignal(place)) return false;
       if (followed && !followed.has(place._id)) return false;
       if (args.free && !place.tags.includes('free')) return false;
       if (args.indoor && place.setting === 'outdoor') return false;

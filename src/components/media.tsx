@@ -4,9 +4,10 @@ import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
+import { Pop } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { brandArt, colors, duration, type icons, radius, shadow, space } from '@/constants/theme';
+import { brandArt, brandArtFor, colors, duration, type icons, radius, shadow, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
 
@@ -45,6 +46,8 @@ export function Media({
   aspect = 2,
   rounded,
   credit,
+  dot = true,
+  popMark,
   children,
 }: {
   image: string | null;
@@ -58,10 +61,14 @@ export function Media({
   aspect?: number;
   /** Own corners (detail pages). Cards clip it themselves. */
   rounded?: boolean;
+  /** The small second circle of the art. Off on a detail page's band, where it would read as a button by the back button. */
+  dot?: boolean;
+  /** The category mark pops once on arrival (detail pages): brand art is the one thing that may overshoot. */
+  popMark?: boolean;
   children?: ReactNode;
 }) {
   const n = hash(seed);
-  const art = brandArt[kind][n % brandArt[kind].length];
+  const art = brandArtFor(kind, categories);
   const known = categories.find((c): c is keyof Strings['category'] => c in categoryIcons);
   const mark = known ? categoryIcons[known] : kind === 'event' ? 'calendar' : 'store';
   // The big circle leans out of a corner; which one varies per entry.
@@ -83,14 +90,18 @@ export function Media({
               right ? { right: '-12%' } : { left: '-12%' },
             ]}
           />
-          <View
-            style={[
-              // Below the pill and the sticker, which sit along the top edge.
-              { position: 'absolute', top: '34%', height: '16%', aspectRatio: 1, borderRadius: radius.full, backgroundColor: art.dot },
-              right ? { left: '14%' } : { right: '14%' },
-            ]}
-          />
-          <Icon name={mark} size="art" color={art.icon} />
+          {dot ? (
+            <View
+              style={[
+                // Below the pill and the sticker, which sit along the top edge.
+                { position: 'absolute', top: '34%', height: '16%', aspectRatio: 1, borderRadius: radius.full, backgroundColor: art.dot },
+                right ? { left: '14%' } : { right: '14%' },
+              ]}
+            />
+          ) : null}
+          <Pop play={!!popMark} art>
+            <Icon name={mark} size="art" color={art.icon} />
+          </Pop>
         </View>
       )}
       {image && credit ? (
@@ -137,9 +148,8 @@ export function KindPill({ kind, onMedia }: { kind: Kind; onMedia?: boolean }) {
   );
 }
 
-/** The deal marker: a plum sticker with a white edge, slightly tilted. One per card or page. */
-export function DealSticker({ minGroupSize }: { minGroupSize: number }) {
-  const s = brandArt.sticker;
+/** A tilted sticker on a picture: a white edge so it holds on any photo or art. */
+function Sticker({ tone, tilt, icon, label }: { tone: { bg: string; fg: string; edge: string }; tilt: string; icon?: keyof typeof icons; label: string }) {
   return (
     <View
       style={{
@@ -150,17 +160,27 @@ export function DealSticker({ minGroupSize }: { minGroupSize: number }) {
         paddingVertical: space.xs,
         borderRadius: radius.full,
         borderWidth: 2,
-        borderColor: s.edge,
-        backgroundColor: s.bg,
+        borderColor: tone.edge,
+        backgroundColor: tone.bg,
         boxShadow: shadow.sticker,
-        transform: [{ rotate: '4deg' }],
+        transform: [{ rotate: tilt }],
       }}>
-      <Icon name="deal" size="inline" color={s.fg} />
-      <ThemedText variant="captionStrong" style={{ color: s.fg, fontVariant: ['tabular-nums'] }}>
-        {t('feed.dealSticker', { count: minGroupSize })}
+      {icon ? <Icon name={icon} size="inline" color={tone.fg} /> : null}
+      <ThemedText variant="captionStrong" style={{ color: tone.fg, fontVariant: ['tabular-nums'] }}>
+        {label}
       </ThemedText>
     </View>
   );
+}
+
+/** The deal marker: a plum sticker, tilted right. One per card or page. */
+export function DealSticker({ minGroupSize }: { minGroupSize: number }) {
+  return <Sticker tone={brandArt.sticker} tilt="4deg" icon="deal" label={t('feed.dealSticker', { count: minGroupSize })} />;
+}
+
+/** Social proof on a detail page's picture ("Neu", "Geheimtipp"): flamingo, tilted left, so next to a deal the two sit crooked. */
+export function ProofSticker({ label }: { label: string }) {
+  return <Sticker tone={brandArt.proofSticker} tilt="-3deg" label={label} />;
 }
 
 /** Full credit of a stock photo for detail pages: the work links to its page, the licence to its text. */

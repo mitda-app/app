@@ -1,12 +1,11 @@
 // Activity list, push tokens and delivery (docs/tech/MANAGE.md "Notifications"). Rows are written by convex/lib/notify.ts.
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import { components, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import type { ActionCtx, QueryCtx } from './_generated/server';
 import { internalAction, internalMutation, internalQuery, mutation, query } from './_generated/server';
-import { requireUser } from './lib/access';
+import { authUserId, requireUser } from './lib/access';
 import { env } from './lib/env';
 import { copyOf } from './lib/notify';
 
@@ -45,7 +44,7 @@ export const removePushToken = mutation({
   args: { token: v.string() },
   returns: v.null(),
   handler: async (ctx, { token }) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     const row = await ctx.db
       .query('pushTokens')
       .withIndex('by_token', (q) => q.eq('token', token))
@@ -61,7 +60,7 @@ export const removePushToken = mutation({
 export const mine = query({
   args: { organizerId: v.optional(v.id('organizers')) },
   handler: async (ctx, { organizerId }) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return [];
     const all = ctx.db
       .query('notifications')
@@ -89,7 +88,7 @@ export const unreadCount = query({
   args: {},
   returns: v.number(),
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return 0;
     return (await unread(ctx, userId, UNREAD_CAP)).length;
   },
@@ -146,6 +145,13 @@ export const load = internalQuery({
 export const tokensOfUsers = internalQuery({
   args: { userIds: v.array(v.id('users')) },
   handler: async (ctx, { userIds }) => (await Promise.all(userIds.map((id) => tokensOf(ctx, id)))).flat(),
+});
+
+/** Readable addresses only (magic-link users): Apple and Google identities keep none. */
+export const emailsOfUsers = internalQuery({
+  args: { userIds: v.array(v.id('users')) },
+  handler: async (ctx, { userIds }) =>
+    (await Promise.all(userIds.map((userId) => ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId })))).filter((e): e is string => !!e),
 });
 
 export const dropTokens = internalMutation({
@@ -219,12 +225,33 @@ export const deliver = internalAction({
  * push to users known to be under 16, no alcohol in the text unless all are 18+ (docs/tech/AGE.md rule 8).
  */
 export const pushToUsers = internalAction({
-  args: { userIds: v.array(v.id('users')), title: v.string(), body: v.string(), url: v.string() },
-  handler: async (ctx, { userIds, title, body, url }): Promise<void> => {
+  // `mail`: also one email to each user with an address (a plan's result: the web vote page promises it, and web has no push).
+  args: { userIds: v.array(v.id('users')), title: v.string(), body: v.string(), url: v.string(), mail: v.optional(v.boolean()) },
+  handler: async (ctx, { userIds, title, body, url, mail }): Promise<void> => {
     for (let i = 0; i < userIds.length; i += CHUNK) {
       try {
-        const tokens = await ctx.runQuery(internal.notify.tokensOfUsers, { userIds: userIds.slice(i, i + CHUNK) });
+        const chunk = userIds.slice(i, i + CHUNK);
+        const tokens = await ctx.runQuery(internal.notify.tokensOfUsers, { userIds: chunk });
         await sendPush(ctx, tokens, title, body, url);
+        if (!mail || !env.RESEND_API_KEY) continue;
+        for (const to of await ctx.runQuery(internal.notify.emailsOfUsers, { userIds: chunk })) {
+          await ctx.scheduler.runAfter(0, internal.email.deliver, {
+            apiKey: env.RESEND_API_KEY,
+            from: env.AUTH_EMAIL_FROM,
+            to: [to],
+            subject: title,
+            text: `Hi!
+
+${title}. ${body}
+
+${env.SITE_URL}${url}
+
+mitda`,
+            attempt: 0,
+            maxAttempts: 3,
+            backoffMs: 2000,
+          });
+        }
       } catch (e) {
         console.error('notify.pushToUsers failed', e);
       }

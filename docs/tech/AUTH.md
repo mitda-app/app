@@ -45,9 +45,11 @@ All are required at push time. In dev, placeholders (`not-configured`) let the b
 ## Flows
 
 - **Email link:** form → `sendEmailMagicLink` → email with `<SITE_URL>/auth/link?code=…` → that page (web, or the app via universal link) finishes sign-in. A link works once, 10 minutes, **only on the device that asked** (it holds a secret). In dev on a phone the link opens `localhost` in the browser and fails; test email sign-in on web.
+- **Email code:** the same email carries a 6-digit code (also in the subject), for when the link opens elsewhere (the laptop, a mail app's browser). The library only mints long link codes, so `email:send` (`convex/email.ts`) makes the code and stores it with that link's code in `loginCodes` (one row per address, the newest). The "check your inbox" view has a code field: `email:redeemCode({ email, code })` hands back the link code, which is redeemed in place with `useSignInWithEmailMagicLink`, exactly as the landing page would. So the code too works only on the device that asked: who requests a code for someone else's address holds the device secret, which is why a code dies after 5 wrong tries (`convex/lib/loginCode.ts`) and after 10 minutes.
 - **Apple / Google, web:** the library redirects to the provider and finishes on return.
-- **Apple / Google, native:** the library only returns to http(s), so `redirectTo` is the HTTP action `<convex site>/auth/app?to=<app url>` (allowed via the backend's `CONVEX_SITE_URL`). It answers with a 302 to `<app url>?convexAuthCode=…`, which `openAuthSessionAsync` catches; the app then redeems the code. `<app url>` is `Linking.createURL('auth/app')`: `mitda://auth/app` in a build, `exp://…/--/auth/app` in Expo Go. The server accepts `mitda://` always and `exp://` only while `SITE_URL` isn't https (in production any Expo project could catch the code). Without the right scheme the Android browser hangs on the provider's page. Android delivers the return as a deep link, so the router also lands on `/auth/app`, which steps back. No web page loads, and it works without the web app.
+- **Apple / Google, native:** Google gets `prompt=select_account` (added in the app; the library has no option for it), so its account chooser always shows instead of reusing the browser session. Web still reuses it: the library navigates there itself. The library only returns to http(s), so `redirectTo` is the HTTP action `<convex site>/auth/app?to=<app url>` (allowed via the backend's `CONVEX_SITE_URL`). It answers with a 302 to `<app url>?convexAuthCode=…`, which `openAuthSessionAsync` catches; the app then redeems the code. `<app url>` is `Linking.createURL('auth/app')`: `mitda://auth/app` in a build, `exp://…/--/auth/app` in Expo Go. The server accepts `mitda://` always and `exp://` only while `SITE_URL` isn't https (in production any Expo project could catch the code). Without the right scheme the Android browser hangs on the provider's page. Android delivers the return as a deep link, so the router also lands on `/auth/app`, which steps back. No web page loads, and it works without the web app.
 - **Guest votes → account:** after every sign-in, `ClaimGuestVotes` (root layout) attaches the device's guest votes to the user.
+- **Device:** after every sign-in, `DeviceSync` (root layout) registers the device for device bans ("Bans" below).
 - **Sessions** are stored in the keychain/keystore on native (`expo-secure-store`), localStorage on web.
 
 ## Buttons per platform
@@ -60,7 +62,26 @@ A native sheet offering Apple/Google in one tap, after a vote (in-app vote page)
 
 ## Setup
 
-After every sign-in, `SetupGate` (root layout) checks `users.setupDoneAt`: missing → `/setup` (replacing the sign-in screen), else it closes the sign-in screen. Steps, each saved by `users.updateProfile`: **name** (only when Apple/Google gave none, i.e. email sign-in), **interests** (category keys, `users.interests`; "Mich holt alles raus", or picking every sticker by hand, saves `users.allInterests` instead of a list, so categories added later are included; the stickers are the keys of the i18n `category` map, see `src/screens/feed/filters.ts`), **Wochenend-Drop** (preview of the notification, then the OS permission; `users.dropOptIn`). Setup runs once; later changes use the account tab's own forms (name, interests) and the Drop switch under Einstellungen. Sending the Drop push is not built yet: no push tokens are stored.
+After every sign-in, `SetupGate` (root layout) checks `users.setupDoneAt`: missing → `/setup` (replacing the sign-in screen), else it closes the sign-in screen. Not on the web vote page, the emailed link's landing page and `/get` ([CONVERSION.md](CONVERSION.md) "No setup on the way"). Steps, each saved by `users.updateProfile`: **name** (only when Apple/Google gave none, i.e. email sign-in), **interests** (category keys, `users.interests`; "Mich holt alles raus", or picking every sticker by hand, saves `users.allInterests` instead of a list, so categories added later are included; the stickers are the keys of the i18n `category` map, see `src/screens/feed/filters.ts`), **Wochenend-Drop** (preview of the notification, then the OS permission; `users.dropOptIn`). Setup runs once; later changes use the account tab's own forms (name, interests) and the Drop switch under Einstellungen. Sending the Drop push is not built yet: no push tokens are stored.
+
+## Email limits
+
+On top of Convex Auth's own limits on starting a magic link (5/h per address, 20/h per IP), our sender `email:send` refuses, before anything is stored or sent:
+
+- **Throwaway addresses:** `isDisposable` (`convex/lib/disposable.ts`, a static list of ~580 common throwaway domains, subdomains included) → `ConvexError('disposable email')` → "Bitte nutze eine echte E-Mail-Adresse …". Also hits accounts that already signed up with such an address.
+- **More than 10 emails a day per address:** counter `mail:<salted hash>` in `rateLimits` → `'rate limited'` → the "too many" line.
+- **Banned addresses** (below): `'banned'` → "Dieses Konto ist gesperrt …". No mail reaches a banned address, so it can't sign in or sign up by link.
+
+The sender throws, so the challenge and the library's counters roll back with it. The thrown `ConvexError` reaches the client as the `cause` of the hook's `OTHER_ERROR`; `EmailSignIn` (`src/components/sign-in.tsx`) maps it to the line.
+
+## Bans
+
+An admin ban ([MANAGE.md](MANAGE.md#admin-screens), [SECURITY.md](SECURITY.md)) sets `users.bannedAt` and writes `bans` rows: the account, its devices, its verified emails (salted hash) and, at its next Apple/Google sign-in, that provider account (`users.onSignIn`; the auth components can't list a user's OAuth accounts). It revokes all sessions. Then:
+
+- `requireUser` refuses every call with `'banned'`. `users.me` still returns the row (with `bannedAt`), so `SetupGate` opens `/banned` ("Dein Konto ist gesperrt", contact, sign out) and keeps it open until the ban is lifted or the person signs out.
+- **Sign-up:** `users.createUser` throws `'banned'` for a banned Apple/Google account (`identity` = hash of `<method>:<sub>`) or a verified provider email that is banned; the provider buttons say so. Magic-link sign-ups never get the email (above).
+- **Devices:** `DeviceSync` (root layout) calls `devices:register` once per sign-in and app start. A banned device bans the account on it (`ban.evaded` security event); a banned account bans every new device it shows up on.
+- Signing in to a banned account still works (to see why, and to delete it): deleting it keeps the device, email and identity bans.
 
 ## Account deletion
 

@@ -12,6 +12,7 @@ import { interestsOf, useMe } from '@/hooks/use-me';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES, type Category } from '@/screens/feed/filters';
+import { LessList } from '@/screens/feed/why-sheet';
 import { forgetPushToken } from '@/utils/push';
 
 /** Saves a profile change and closes the sheet. */
@@ -84,11 +85,37 @@ export function EditInterests() {
           </Section>
         </Appear>
       )}
+      {/* "Weniger davon": what they turned down on a pick, each to take back. */}
+      <LessList />
     </EditSheet>
   );
 }
 
 /** Delete the account (App Store / GDPR): the same sheet as name and interests, the notice, then a hold like redeeming a deal. */
+/** "Abmelden?": a plain button, not a hold, because signing out loses nothing and you can sign in again. */
+export function SignOut() {
+  const close = useCloseSheet();
+  const { signOut } = useAuthActions();
+  const { run, busy, error, setError } = useRun();
+  const confirm = async () => {
+    const done = await run(async () => {
+      // The token goes first: once signed out, the server can't tell whose it was.
+      await forgetPushToken();
+      await signOut();
+    });
+    if (done) close();
+    else setError(t('setup.error'));
+  };
+  return (
+    <Sheet
+      title={t('account.signOutTitle')}
+      body={t('account.signOutConfirm')}
+      status={{ text: error, error: true }}
+      actions={<Button label={t('account.signOut')} busy={busy} onPress={confirm} />}
+    />
+  );
+}
+
 export function DeleteAccount() {
   const close = useCloseSheet();
   const deleteAccount = useMutation(api.users.deleteAccount);

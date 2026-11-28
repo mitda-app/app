@@ -2,18 +2,22 @@ import { AppleMaps } from 'expo-maps';
 import { useState } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import { useBrand } from '@/constants/theme';
-import { CITY_CENTER } from '@/utils/map-pins';
+import { mapArea, useBrand } from '@/constants/theme';
+import { circleRing, CITY_CENTER } from '@/utils/map-pins';
 
 export type LatLng = { lat: number; lng: number };
-export type PinPickerProps = { value: LatLng | null; onChange: (value: LatLng) => void; style?: StyleProp<ViewStyle> };
+/**
+ * `radiusM`: the area of a big site around the pin, drawn live. `marks`: numbered dots next to the pin (a site's
+ * entrances, 1 for the first), clearly not the pin itself.
+ */
+export type PinPickerProps = { value: LatLng | null; onChange: (value: LatLng) => void; radiusM?: number; marks?: LatLng[]; style?: StyleProp<ViewStyle> };
 
 /**
  * Map to set one pin by tapping (the dashboard's place coordinates). iOS: Apple Maps (expo-maps).
  * Android: pin-picker.android.tsx, web: pin-picker.web.tsx (both MapLibre). Starts at the pin, else the city centre.
  * A map can fail to load, so callers offer typed coordinates next to it (src/screens/manage/admin/pin.tsx).
  */
-export function PinPicker({ value, onChange, style }: PinPickerProps) {
+export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerProps) {
   const brand = useBrand();
   // Fixed per mount: the camera must not jump every time the pin moves.
   const [camera] = useState(() => {
@@ -24,10 +28,26 @@ export function PinPicker({ value, onChange, style }: PinPickerProps) {
     <AppleMaps.View
       style={style}
       cameraPosition={camera}
+      // 0: a tap on the area's outline still sets the pin.
+      properties={{ polylineTapThreshold: 0 }}
       onMapClick={({ coordinates: c }) => {
         if (c.latitude != null && c.longitude != null) onChange({ lat: c.latitude, lng: c.longitude });
       }}
       markers={value ? [{ id: 'pin', coordinates: { latitude: value.lat, longitude: value.lng }, tintColor: brand.accent }] : []}
+      // Only the outline here: expo-maps keeps every tap inside a circle or polygon for itself, and a tap in the area must
+      // still set the pin (Android and web fill it).
+      polylines={
+        value && radiusM
+          ? [{ id: 'area', coordinates: circleRing(value, radiusM).map(([longitude, latitude]) => ({ latitude, longitude })), color: brand.accent, width: mapArea.line }]
+          : []
+      }
+      annotations={marks?.map((m, i) => ({
+        id: `mark-${i}`,
+        coordinates: { latitude: m.lat, longitude: m.lng },
+        text: String(i + 1),
+        backgroundColor: brand.selected,
+        textColor: brand.onSelected,
+      }))}
     />
   );
 }

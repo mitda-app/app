@@ -29,6 +29,7 @@ const OPEN: { key: keyof Overview['open']; path: string }[] = [
   { key: 'deals', path: '/manage/admin/queue' },
   { key: 'series', path: '/manage/admin/queue' },
   { key: 'placeChanges', path: '/manage/admin/queue' },
+  { key: 'awareness', path: '/manage/admin/queue' },
   { key: 'stalePlaces', path: '/manage/admin/content?filter=stale' },
 ];
 
@@ -140,16 +141,14 @@ export function AdminOverview() {
         </>
       )}
 
-      {/* Wide screens have the section nav on the left. */}
-      {wide ? null : (
-        <Block title={t('manage.admin.sections')}>
-          <Section>
-            {SECTIONS.filter((s) => s.key !== 'overview').map((s) => (
-              <ListRow key={s.key} icon={s.icon} title={t(`manage.admin.nav.${s.key}`)} onPress={go(s.path)} />
-            ))}
-          </Section>
-        </Block>
-      )}
+      {/* Wide screens have the section nav on the left; "Presse & Posts" isn't in it, so its row stays. */}
+      <Block title={t('manage.admin.sections')}>
+        <Section>
+          {wide
+            ? null
+            : SECTIONS.filter((s) => s.key !== 'overview').map((s) => <ListRow key={s.key} icon={s.icon} title={t(`manage.admin.nav.${s.key}`)} onPress={go(s.path)} />)}
+        </Section>
+      </Block>
     </AdminScreen>
   );
 }

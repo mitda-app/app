@@ -7,7 +7,7 @@
 
 | What | Check |
 |---|---|
-| Pinned title (`TitledScreen`) | iOS 26: the Liquid Glass panel (display font on glass in light and dark, long titles, the map's second line inside the panel, content passing behind the status bar above it). Older iOS: the solid panel. Android: the solid top bar. Web: the frosted bar. Feed pull-to-refresh spinner under the title. Content start under the title on feed, plans, account. |
+| Tab root header (`TitledScreen`, 2026-11-27) | iOS 26: the title scrolling away and fading, the pinned glass capsules (`DayBar`, the map's locate button and hint pills), content passing behind the status bar once the title is gone, scroll-linked lag on fast flings. Older iOS: the solid capsules. Android: the solid bar and status bar. Web: the frosted bar and the CSS edge mask. Suche: the empty native bar above the title. Plans' scroll-to-focus still landing right. Feed pull-to-refresh spinner under the title. Content start under the title on feed, plans, account, search. |
 | Map under the title | Attribution and controls on Android and web (`EventMap topInset`), Apple Maps compass and camera centre on iOS. |
 | Glass sheets (iOS 26+) | All nine sheets on glass: text contrast, the age poster card, native wheels, `Section` surfaces. iOS below 26 must show the normal opaque sheet. |
 | `Appear` inside fit-to-content sheets | Interests chips, redeem tier / warning / hold bar: the sheet height should follow without a jump. |

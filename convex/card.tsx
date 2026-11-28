@@ -78,7 +78,8 @@ export const render = internalAction({
         <div style={{ fontFamily: 'Unbounded', fontSize: 64, lineHeight: 1.02, marginBottom: 32 }}>Wer ist mitda?</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 820 }}>
           {options.map((o, i) => {
-            const price = o.isFree ? 'kostenlos' : o.priceMin != null ? euro(o.priceMin) : null;
+            // A place as an option has a price level instead of a price, and no place line (its name is the title).
+            const price = o.isFree ? 'kostenlos' : o.priceMin != null ? euro(o.priceMin) : o.priceLevel ? '€'.repeat(o.priceLevel) : null;
             const meta = [time.format(o.startsAt), o.placeName, price].filter(Boolean).join(' · ');
             return (
               <div key={o._id} style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: options.length > 3 ? 26 : 30 }}>

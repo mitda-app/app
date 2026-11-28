@@ -3,7 +3,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { PLAN_MAX, toggle } from './plan-tray.ts';
+import { byKind, PLAN_MAX, toggle } from './plan-tray.ts';
+
+test('the tray splits into events and places, in the order they were picked', () => {
+  assert.deepEqual(byKind(['e1', 'p1', 'e2', 'p2'], new Set(['p1', 'p2', 'gone'])), { eventIds: ['e1', 'e2'], placeIds: ['p1', 'p2'] });
+  assert.deepEqual(byKind(['e1', 'e2'], new Set()), { eventIds: ['e1', 'e2'], placeIds: [] });
+});
 
 test('adds, removes and stops at the max', () => {
   assert.deepEqual(toggle([], 'a'), { list: ['a'], result: 'added' });

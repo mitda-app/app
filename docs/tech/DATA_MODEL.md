@@ -7,20 +7,26 @@ Product context: [../PRODUCT.md](../PRODUCT.md). Self-hosted Convex. The schema 
 | Entity | Key fields | Notes |
 |---|---|---|
 | `city` | id, name, slug, center (geo), timezone | Only Chemnitz at launch |
-| `place` | id, city_id, name, location (geo), address, category[], opening_hours, **setting** (`indoor`/`outdoor`/`mixed`), price_level (1–3), tags[] (e.g. `alcohol_free_friendly`, `student`, `free`), verified_at, status | Permanent venues/spots |
-| `event` | id, city_id, place_id?, title, starts_at, ends_at, category[], **setting**, price_min/max, is_free, age_min, age_max, ticket_url, source, source_url, verified_at, status (`draft`/`published`/`cancelled`/`hidden`) | Date-bound |
+| `place` | id, city_id, name, location (geo), radius_m?, entrances[]? ([below](#big-sites)), address, category[], hours ([below](#opening-hours)), **setting** (`indoor`/`outdoor`/`mixed`), price_level (1–3), tags[] (e.g. `alcohol_free_friendly`, `student`, `free`), verified_at, status | Permanent venues/spots |
+| `event` | id, city_id, place_id?, title, starts_at, ends_at, category[], **setting**, price_min/max, is_free, age_min, age_max, ticket_url, program[]? ([below](#programme)), source, source_url, verified_at, status (`draft`/`published`/`cancelled`/`hidden`) | Date-bound. Longer than 24 h: listed on every day it runs ([RANKING.md](RANKING.md#several-days)) |
 | `organizers`, `memberships`, `invites`, `requests`, `event_series`, `audit_log` | see [MANAGE.md](MANAGE.md#data) | Venue dashboard: who owns and may edit what, join/claim requests, repeating events. Schema built |
 | `deal` | see below | Group deals |
-| `redemption` | id, deal_id, tier_id, user_id, group_size_confirmed, code, redeemed_at, confirmed_by | Single-use code. Deleted after 3 years (daily `plans.cleanup`) |
-| `plan` | id, city_id, share_token, event_ids (2–5, inline), status (`open`/`locked`), creator_id?, winner_id? (set by `plans.lock`, never changes) | Created by the compose flow. Built: `convex/plans.ts`. Deleted after 90 days with its votes. Later: title/date, non-event options (place/deal/text) |
-| `vote` | id, plan_id, event_id, guest_token, display_name, user_id? | One per guest token per plan, changeable. Guests vote by device token ([SHARING.md](SHARING.md#guest-voting)); `user_id` is set when the guest signs up |
-| `users` | id, name? | App users. Identities (email, Apple, Google) live in the Convex Auth components ([AUTH.md](AUTH.md)) |
-| `rounds`, `round_members`, `follows`, `lists` | see [SOCIAL.md](SOCIAL.md#data) | Open rounds, followed places, saved lists. Built. Also there: `users.crew_visible` / `crew_removed`, `events.solo` |
+| `redemption` | id, deal_id, place_id, organizer_id, user_id, group_size, perk + condition (snapshot), alcohol_free, night, claimed_until, activated_at?, show_until? | A claim until activated in front of staff ([MANAGE.md](MANAGE.md#redemption-claim-then-activate-in-front-of-staff)). Only activated rows count. Run-out claims deleted daily; the rest after 3 years (daily `plans.cleanup`). No position stored |
+| `plan` | id, city_id, share_token, event_ids + place_ids? (inline, together the 2–5 options), at? (when the group would go: set whenever there is a place, which has no time of its own; the planner moves it with `plans.setAt` until the first answer), status (`open`/`locked`), creator_id?, creator_guest? (the device that made it: its planner without an account, never sent to clients), creator_name? (the planner's first name on the vote page: given at `plans.create`, else the account's first name, else the name of the planner's first vote; changed with `plans.setName`), winner_id? or winner_place_id? (the event or the place that won; set by `plans.lock`, never changes) | Created by the compose flow. Built: `convex/plans.ts`. Options are events and places, mixed ([SHARING.md](SHARING.md#places-in-a-plan-2026-11-27)); a plan of events only has no place_ids and no at, like every plan from before places. Deleted after 90 days with its votes. Later: title, deal/text options |
+| `vote` | id, plan_id, event_id? or place_id? (never both), guest_token, display_name, user_id? | One row per guest token and option they'd come to (several per plan), changeable. A row **without** an option (no `event_id`, no `place_id`) is "Ich kann diesmal nicht": the person answered and comes to none (at most one per guest and plan, never beside picks). It counts as an answer (`answered`, the 50-people cap) but never as a vote for an option or in the bars' denominator. Guests vote by device token ([SHARING.md](SHARING.md#guest-voting)); `user_id` is set when the guest signs up |
+| `users` | id, name?, less? (categories, place ids, series ids) | App users. Identities (email, Apple, Google) live in the Convex Auth components ([AUTH.md](AUTH.md)). `less` is "Weniger davon" ([RANKING.md](RANKING.md)): what the person turned down on a pick, written by `convex/less.ts`, gone with the user row |
+| `rounds`, `round_members`, `follows`, `lists` | see [SOCIAL.md](SOCIAL.md#data) | Open rounds, followed places and organizers (`follows`: user_id plus exactly one of place_id / organizer_id), saved lists. Built. Also there: `users.crew_visible` / `crew_removed`, `events.solo` |
 | `rate_limits` | key (purpose + salted IP hash + plan), window_start, count | Fixed-window counters for the vote endpoint; stale rows removed daily |
+| `funnel` | day (`YYYY-MM-DD`, UTC), step (`open`/`tap`/`name`/`voted`/`out`/`account`/`store`/`details`/`share`), count | Vote page funnel and the feed's pick counts (`pick_shown_<kind>` / `pick_open_<kind>`, [CONVERSION.md](CONVERSION.md)): how often each step happened per day, one row per day and step. **No token, no user, no IP** (only the usual salted-hash `rate_limits` row, 60 per 10 min). Written by `POST /funnel` (`convex/funnel.ts`); read with `npx convex run funnel:report` (last 30 days) |
+| `reports` | kind (`event`/`place`), targetId, reason, note?, email? (DSA notices only), userId?, status (`open`/`done`), resolvedBy?, resolvedAt? | "Stimmt was nicht?" ([LEGAL.md](LEGAL.md#reports)). Built: `convex/reports.ts`. Email cleared on close; closed rows deleted after 6 months |
+| `loginCodes` | email (lower case), code, token (the link's code), tries, expiresAt | The typed alternative to the emailed sign-in link ([AUTH.md](AUTH.md) "Email code"). One row per address; deleted on use, after 5 wrong tries or after 10 minutes |
+| `links` | cityId, url, platform (`instagram`/`tiktok`/`web`), pending?, title?, customTitle?, source, imageUrl? (never sent to clients), imageCopyId?, imageHidden?, eventId? / placeId? (neither = the city), inFeed? | "Presse & Posts" ([LINKS.md](LINKS.md)). Built: `convex/links.ts`. Deleted with their event |
 | `weatherForecast` | cityId, hour, temp, precipProbability, gust, condition, alert, fetchedAt | Filled by a job ([WEATHER.md](WEATHER.md)) |
-| `user_profile` | user_id, display_name, home_stop? {name, lat, lng} (optional, a stop never an address; only set while the night reminder is on, otherwise on the device; no MOTIS ids, they change per import), filters (json), birth_year, birth_month ([AGE.md](AGE.md)) | **Never store a precise home address** |
+| `user_profile` | user_id, display_name, filters (json), birth_year, birth_month ([AGE.md](AGE.md)) | **Never store a precise home address** |
+| `homeReminders` | push_token, platform, from {lat,lng}, home {lat,lng} rounded to 3 decimals (~100 m), after, title, target (app path), answer, checked_at, done steps, reminded, changed, activity_token? (iOS), job ids | "Heimweg begleiten" ([TRANSIT.md](TRANSIT.md#night-reminder-server)). Belongs to a device's Expo push token, works for guests. **No address or home name**; deleted when switched off and 3 h after the night. The home otherwise lives only on the device |
+| `visits` | user_id, event_id? and/or place_id? (an event's row also names its place), series_id?, day (the night, `YYYY-MM-DD`, 06:00 cut), hint (`redeem`/`near`/`round`/`plan`/`home`/`calendar`/`saved`: the strongest sign that they were there), rating? (`super`/`okay`/`no`/`absent`) | "Wie war's?" ([VISITS.md](VISITS.md)). Built: `convex/visits.ts`. One row per person, thing and night, written by the morning job or by the client's calendar / location hint; stands alone once the plan or round is gone. **No position stored.** Deleted with the account and after 3 years |
 
-Later: `comment`, `report`, `sponsorship`, `stamp_set` / `stamp` (Chemnitz-Pass), `drop` (Wochenend-Drop issue).
+Later: `comment`, `sponsorship`, `stamp_set` / `stamp` (Chemnitz-Pass), `drop` (Wochenend-Drop issue).
 
 ## Deal
 
@@ -32,7 +38,10 @@ deal
   valid_weekdays int[]          -- e.g. {2,3} for Tue/Wed
   valid_from_time, valid_to_time
   valid_from_date, valid_to_date
-  max_redemptions_per_day?      -- venue capacity control
+  per_guest? {count, period}    -- day/week/month/ever; unset = once a night
+  cap? {count, period}          -- total for everyone, day/week/month (old: max_redemptions_per_day)
+  rules? []                     -- perTable, notCombinable, reservation, dineIn
+  fine_print?                   -- venue's own terms, ≤ 300 chars
   age_min? (16/18)              -- alcohol: 16 beer/wine, 18 spirits; unset = none (AGE.md)
   title_alcohol_free?           -- set = has an alcohol-free variant
   status (draft/active/paused)  -- venue can pause itself
@@ -41,9 +50,55 @@ deal_tier
   min_group_size int            -- 2, 4, 8, ...
   perk text                     -- free text, written by the venue ("Runde Shots aufs Haus")
   perk_alcohol_free?            -- this tier in the alcohol-free variant
+  condition?                    -- "bei Kauf von 4 Cocktails"
 ```
 
-Redemption flow: the user picks the deal and enters the group size → the app shows the code + headcount → staff confirm with one tap (venue role) or by entering the code. The tier is resolved by the confirmed headcount.
+Redemption flow: claim (group size, holds a spot) → activate on the guest's phone in front of staff, at the venue → live screen with the sign of the night. See [MANAGE.md](MANAGE.md#redemption-claim-then-activate-in-front-of-staff).
+
+## Opening hours
+
+`places.hours` (optional; unset = unknown, shown as "Zeiten unbekannt"). Logic: `convex/lib/hours.ts` (pure, tested); wording: `src/components/hours.tsx`.
+
+```
+hours
+  week        7 days, Mon … Sun; each a list of { from, to }   -- [] = closed that day
+  exceptions? [{ date 'YYYY-MM-DD', ranges }]                  -- replaces that date's weekday; [] = closed
+  source?     'osm'                                            -- imported and not edited since
+```
+
+- `from` / `to` are minutes of the day in the **city's local time**. `to <= from` means the range ends the next day (Fri 18:00–03:00 is stored on Friday); 0–0 is all day.
+- Clients get the raw hours on every place row and word them with their own clock ("Offen bis 2" / "Öffnet 18 Uhr" / "Heute geschlossen"), so queries stay cacheable. The place page also shows the week, a link that looks the place up in the phone's maps app (without hours it says so and is the section's whole answer; tapping it also files a `noHours` report, see [LEGAL.md](LEGAL.md#reports)), and "Zeiten: OpenStreetMap" while `source` is `osm`.
+- "Jetzt offen" (Entdecken filter) narrows places only (`feed.places`, `openNow` + `now`); unknown hours don't count as open.
+- Editing: the venue's place form (`manage.updatePlace`), also for admins acting as the venue. Hours go live at once, no review. A save that touches them drops `source`.
+- **OpenStreetMap import** (`convex/hours.ts`, admin button under Inhalte → Orte): for every place without hours, one [Overpass](https://overpass-api.de) query (no key, 50 places per request, 40 s timeout) for objects with `opening_hours` within 50 m; the nearest one whose name matches loosely wins. `convex/lib/osmHours.ts` reads only the common syntax (day ranges and lists, several time ranges, `off`, past midnight, `24/7`; `PH off` is dropped) and skips everything else, so a place stays unknown rather than wrong. Never overwrites existing hours. Data is ODbL: credited in the Impressum ("Quellen") and on the place page.
+- Limits: the arithmetic is on wall-clock minutes, so a range crossing a DST switch is off by an hour on two nights a year. No public-holiday calendar; holidays are entered as exceptions. Exceptions are not listed on the place page (they only change that day's line).
+
+## Big sites
+
+A bar is a point. A festival ground or a park is not, so a `place` can carry two optional fields (owner, 2026-11-27). Both unset = a point, as before. Admins set them next to the pin (Inhalte → Orte; `admin.updatePlace`, `adminContent.createPlace`); venues can't, like the pin itself.
+
+| Field | Meaning |
+|---|---|
+| `radiusM` | How far the site reaches from the pin, in metres (1–3000; 0 clears it) |
+| `entrances` | Its ways in: up to 12 points, each with an optional name ("Eingang Nord"), at most 500 m outside the radius (`checkSite` in `convex/lib/manage.ts`) |
+
+What they change (all in `src/utils/near.ts`, pure and tested; the server sends them with every place: `siteOf` in `convex/feed.ts`):
+
+- **Distance** (`metersTo`): 0 on the site, else to the nearest entrance, else to the site's edge. Cards, pages, "In der Nähe" sorting and the ranking's distance factor all use it. On the site the label is "Du bist da" (`onSite`; not when measured from the home stop).
+- **Route** (`entranceFor`, `useRoute` in `src/screens/event`): the maps app opens at the entrance nearest to the viewer (the first one without a position) instead of searching the address. A place page lists its entrances from two on.
+- **Deal activation** (`nearVenue` in `convex/lib/redeem.ts`): the phone may be the radius plus the usual 150 m from the pin.
+- **Map:** the area is drawn under the pin in the pin's colour (`EventMap`; `circleRing` in `src/utils/map-pins.ts` for MapLibre).
+
+Not changed: "Wie komm ich heim?" still starts at the pin, Überrasch mich measures stop to stop from pin to pin, and the OpenStreetMap hours import still looks within 50 m of the pin. Stages have no position. A drawn outline (polygon) is not built: a radius is enough at this scale.
+
+## Programme
+
+`events.program` (optional, unset when empty): the line-up, an array of `{ title, startsAt, endsAt?, stage? }` sorted by start. `stage` is a name only. Checked by `checkProgram` (`convex/lib/manage.ts`): at most 150 acts, an act starts while the event runs (an event without an end: within 24 h of its start), names up to 80 and stages up to 40 characters. Display logic is pure (`convex/lib/program.ts`): by night (to 06:00), then by stage in the order the stages first play; an act without an end counts as on for an hour, or until the next act on its stage.
+
+- Event page: "Programm" after the facts (`src/screens/event/program.tsx`), with a day switch over several nights and "Läuft gerade" on the acts on stage.
+- Search matches acts and stage names, and returns the event.
+- Editing: the venue's event form ([MANAGE.md](MANAGE.md#programm-event-form)). Series dates have none.
+- Acts are not events: no saving, voting, hype or pushes per act. A programme change sends no push.
 
 ## Images
 
@@ -88,6 +143,19 @@ Nothing is generated. `convex/stock.ts` searches [Wikimedia Commons](https://com
 
 Venues set link, upload and switch in the dashboard ([MANAGE.md](MANAGE.md)). A stored file belongs to one entry: it is deleted when the entry gets another upload, loses its upload or is deleted. Series dates have no picture of their own; they inherit the place's.
 
+## Awareness signals
+
+A fixed list of keys, no free text (`AWARENESS` in `convex/lib/awareness.ts`, copy in `src/i18n/awareness.ts`): `awareness_team`, `awareness_concept`, `queer_friendly`, `approachable`, `free_water`, `quiet_room`. They are not `tags`: tags are not checked by an admin, these are.
+
+| Field | On | Meaning |
+|---|---|---|
+| `awareness` | places, events | The signals guests see. An event shows its own plus its place's. Unset when empty. |
+| `awarenessPending` | places, events | Signals a venue claimed that wait for an admin. Never public. Unset when empty (the index `events.by_awareness_pending` relies on it). |
+| `awarenessNote` | places, events | The admin's reason for the last rejection; cleared by the venue's next save. |
+| `awarenessApproved` | organizers | Signals approved on one of the venue's events; its later events need no new check for them. |
+
+Cards get one boolean (`awareness` in `feed.eventRow` / `placeRow`) for the badge and the Extras filter; the detail queries return the keys. Approval rule: [MANAGE.md](MANAGE.md#awareness-signals).
+
 ## Visibility rules
 
 Product rule: no ghost-town numbers ([../PRODUCT.md §4](../PRODUCT.md#4-social-proof-without-the-ghost-town-effect)).
@@ -95,4 +163,5 @@ Product rule: no ghost-town numbers ([../PRODUCT.md §4](../PRODUCT.md#4-social-
 - Counts (votes on public items, "going", likes) are returned by the API **only if `count >= PUBLIC_COUNT_THRESHOLD`** (config, default 20). Below that, the API returns `null` and the UI shows qualitative labels or nothing. Enforce this server-side (view or function), not just in the UI.
 - Votes **inside a plan** are always visible to the plan's participants. That's a private context, so there's no threshold.
 - Labels (`Gerade angesagt`, `Beliebt`, `Geheimtipp`, `Neu`): `hype` on events and places is computed hourly, `hypeOverride` is the admin's; `opens` holds the per-day open counters. One label per card, built by `proofOf`. See [HYPE.md](HYPE.md).
+- Live signals ([HYPE.md](HYPE.md#live-signals)): `tonightUntil` on events and places (epoch ms) = "Heute was los" until then, written by the same hourly job; a value in the past means nothing and is never cleared. Rows return it as is and the client compares it with its clock. Everything else is derived at read time from fields that exist (deal window and `cap`, `hours`, `startsAt` / `endsAt`, `rounds`): no status field anywhere.
 - **Ranking fields** ([RANKING.md](RANKING.md)): `place.tier` and `event.tier` (`highlight` / `normal` / `listed`; unset = normal on places, "like its place" on events) and `event.fitAgeMin` / `fitAgeMax` (the ages it suits best; soft, unlike `ageMin` / `ageMax`). Admin-only, never shown to venues or users. They change prominence, never visibility.

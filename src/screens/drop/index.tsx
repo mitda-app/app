@@ -2,14 +2,16 @@ import { useQuery } from 'convex/react';
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { Text, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { SectionHeader } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { Appear } from '@/components/motion';
-import { Page } from '@/components/page';
+import { Appear, skeletonOut } from '@/components/motion';
+import { Page, pageContent } from '@/components/page';
 import { PosterCard } from '@/components/poster';
-import { Message } from '@/components/screen-state';
+import { ScreenMessage } from '@/components/screen-state';
+import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
@@ -75,22 +77,33 @@ export function Drop() {
   const drop = useDrop();
   const { age } = useAge();
   const router = useRouter();
+  if (drop === null) {
+    return (
+      <>
+        <Stack.Screen options={{ headerTitle: '' }} />
+        <ScreenMessage
+          icon="clock"
+          title={t('drop.emptyTitle')}
+          body={t('drop.emptyBody')}
+          action={{ label: t('drop.toFeed'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }}
+        />
+      </>
+    );
+  }
   return (
     <Page title={drop?.title} subtitle={drop?.intro || undefined}>
       {/* No bar title while loading or empty either: the page never shows two titles. */}
       <Stack.Screen options={{ headerTitle: '' }} />
       {drop === undefined ? (
-        <View style={{ gap: space.lg }}>
+        <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
+          {/* The title's room, so the cards don't jump down when it arrives with the Drop. */}
+          <View style={{ gap: space.sm }}>
+            <Skeleton width="70%" height={space.xxl} />
+            <Skeleton width="45%" height={space.lg} />
+          </View>
           <EventCardSkeleton />
           <EventCardSkeleton />
-        </View>
-      ) : drop === null ? (
-        <Message
-          icon="hand"
-          title={t('drop.emptyTitle')}
-          body={t('drop.emptyBody')}
-          action={{ label: t('drop.toFeed'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }}
-        />
+        </Animated.View>
       ) : (
         // A plain map, not a virtualized list: at most 7 picks. The first ones arrive one after another (MOTION.md).
         drop.items.map((item, i) => (

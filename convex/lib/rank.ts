@@ -9,11 +9,29 @@ export const tierWeight: Record<Tier, number> = { highlight: 1.5, normal: 1, lis
 /** Social proof (docs/tech/HYPE.md). Below an interest match (×1.5): "your thing" beats "everyone's thing". */
 export const hypeWeight = (proof: Proof | null | undefined) => (proof === 'angesagt' ? 1.3 : proof === 'beliebt' ? 1.15 : 1);
 
-/** `interests` only when the person chose some: "everything" and guests are undefined (no preference known). */
-export type Viewer = { age?: number; interests?: string[] };
+export type Viewer = {
+  age?: number;
+  /** Only when the person chose some: "everything" and guests are undefined (no preference known). */
+  interests?: string[];
+  /** Learned from what the person saves, plans and redeems (convex/lib/taste.ts): category → 0..1. */
+  taste?: Record<string, number>;
+  /** Ids of the places and organizers the person follows. */
+  follows?: ReadonlySet<string>;
+  /** Keys (`seenKey`) of what the person already opened, saved or planned: no need to recommend it again. */
+  seen?: ReadonlySet<string>;
+  /** "Weniger davon" (`users.less`): the categories the person turned down, and the places and series they muted. */
+  less?: { categories: readonly string[]; places: readonly string[]; series: readonly string[] };
+  /** The clock, for "can you still make it". */
+  now?: number;
+};
 export type Rankable = {
+  _id?: string;
   tier: Tier;
   categories: string[];
+  placeId?: string | null;
+  organizerId?: string | null; // who puts the event on; following them counts like following its place
+  series?: string | null; // the repeating event it is a date of
+  startsAt?: number;
   ageMin?: number | null; // legal limits (AGE.md)
   ageMax?: number | null;
   fitAgeMin?: number | null; // soft: the ages it suits best
@@ -23,19 +41,54 @@ export type Rankable = {
   weather?: 'rain' | 'sun' | 'cold' | null;
   crew?: boolean; // someone from the viewer's crew has it on their radar
   proof?: Proof | null; // the card's social-proof label; only the two hype levels rank
+  meters?: number; // from the viewer, when the device knows where they are (never sent to the server)
 };
-export type Reason = { kind: 'interest'; category: string } | { kind: 'hype'; level: 'beliebt' | 'angesagt' } | { kind: 'tier' } | null;
+export type Reason =
+  | { kind: 'follow' }
+  | { kind: 'interest'; category: string }
+  | { kind: 'hype'; level: 'beliebt' | 'angesagt' }
+  | { kind: 'tier' }
+  | { kind: 'explore' }
+  | null;
+export type Ranked = {
+  score: number;
+  reason: Reason;
+  /** Good enough for a poster. */ pick: boolean;
+  /** Matches what the viewer likes. */ liked: boolean;
+  /** The viewer asked for less of this (a category, its place or its series): never the lead, never "Mal was anderes". Only set when true. */
+  less?: true;
+};
 
 export const PICK_MIN = 1.2; // a pick needs something that speaks for it
+/** "Weniger davon": a turned-down category halves the fit, as if the entry were one tier lower. A first value, like the others. */
+export const LESS = 0.5;
+const CONTEXT_MAX = 2; // deal × crew × hype × weather × … together: fit stays the main driver
+const RUNNING_AFTER = 30 * 60_000;
+
+/** A weekly quiz is one thing, not a new one every week. */
+export const seenKey = (item: { _id?: string; series?: string | null }) => item.series ?? item._id ?? '';
 
 /**
- * score = quality × fit × context. Fit is a ladder: a chosen interest beats the age prior, which only counts
- * when the interests say nothing. Outside the legal age the score is 0. Nothing is ever hidden by it.
+ * score = quality × fit × context. Fit is a ladder: what the person does (follows, learned taste) and what they chose
+ * (interests) beat the age prior, which only counts when those say nothing. Outside the legal age the score is 0.
+ * Nothing is ever hidden by it. A **pick** needs quality or fit: a deal or good weather alone is not a recommendation.
  */
-export function rank(item: Rankable, viewer: Viewer): { score: number; reason: Reason } {
-  if (!fitsAge(item, viewer.age)) return { score: 0, reason: null };
-  const liked = viewer.interests?.find((c) => item.categories.includes(c));
-  const interest = viewer.interests?.length ? (liked ? 1.5 : 0.8) : 1;
+export function rank(item: Rankable, viewer: Viewer): Ranked {
+  if (!fitsAge(item, viewer.age)) return { score: 0, reason: null, pick: false, liked: false };
+  const followed = [item.placeId, item.organizerId].some((id) => !!id && !!viewer.follows?.has(id));
+  // "Weniger davon": a turned-down category never speaks for the item (not liked, not the reason), it counts against it.
+  const wanted = viewer.less ? item.categories.filter((c) => !viewer.less!.categories.includes(c)) : item.categories;
+  const down = wanted.length < item.categories.length;
+  // A muted place or series is never a pick.
+  const muted = !!viewer.less && ((!!item.placeId && viewer.less.places.includes(item.placeId)) || (!!item.series && viewer.less.series.includes(item.series)));
+  const chosen = viewer.interests?.find((c) => wanted.includes(c));
+  // The category they act on most, among this item's.
+  const learned = wanted.reduce<string | undefined>((best, c) => ((viewer.taste?.[c] ?? 0) > (best ? viewer.taste![best] : 0) ? c : best), undefined);
+  const taste = learned ? viewer.taste![learned] : 0;
+  const liked = followed || !!chosen || taste >= 0.3;
+  const knows = !!viewer.interests?.length || Object.keys(viewer.taste ?? {}).length > 0;
+  // Graded: a category they keep coming back to (up to ×1.7) outranks one only ticked at setup (×1.5).
+  const interest = Math.max(chosen ? 1.5 : 0, taste > 0 ? 1 + 0.7 * taste : 0) || (knows ? 0.8 : 1);
 
   let age = 1;
   const hasFit = item.fitAgeMin != null || item.fitAgeMax != null;
@@ -44,24 +97,77 @@ export function rank(item: Rankable, viewer: Viewer): { score: number; reason: R
     age = gap === 0 ? 1.2 : Math.max(0.4, 1 - 0.1 * gap);
   }
 
-  const context =
+  const merit = tierWeight[item.tier] * interest * age * (followed ? 1.6 : 1) * hypeWeight(item.proof) * (down ? LESS : 1);
+  const context = Math.min(
+    CONTEXT_MAX,
     (item.deal ? 1.2 : 1) *
-    (item.crew ? 1.5 : 1) *
-    hypeWeight(item.proof) *
-    (item.weather === 'rain' ? 0.6 : item.weather === 'sun' ? 1.2 : item.weather === 'cold' ? 0.9 : 1) *
-    // Under 20 the budget is small: free counts more.
-    (item.isFree && viewer.age !== undefined && viewer.age < 20 ? 1.2 : 1);
+      (item.crew ? 1.5 : 1) *
+      (item.weather === 'rain' ? 0.6 : item.weather === 'sun' ? 1.2 : item.weather === 'cold' ? 0.9 : 1) *
+      // Under 20 the budget is small: free counts more.
+      (item.isFree && viewer.age !== undefined && viewer.age < 20 ? 1.2 : 1) *
+      (item.meters === undefined ? 1 : item.meters <= 1000 ? 1.15 : item.meters > 5000 ? 0.9 : 1),
+  );
+  // Already running: you'd walk in late.
+  const late = item.startsAt !== undefined && viewer.now !== undefined && viewer.now - item.startsAt > RUNNING_AFTER ? 0.6 : 1;
+  const stale = viewer.seen?.has(seenKey(item)) ? 0.5 : 1;
 
+  const score = merit * context * late * stale;
   return {
-    score: tierWeight[item.tier] * interest * age * context,
-    reason: liked
-      ? { kind: 'interest', category: liked }
-      : item.proof === 'angesagt' || item.proof === 'beliebt'
-        ? { kind: 'hype', level: item.proof }
-        : item.tier === 'highlight'
-          ? { kind: 'tier' }
-          : null,
+    score,
+    liked,
+    pick: !muted && item.tier !== 'listed' && score >= PICK_MIN && (merit > 1 || !!item.crew),
+    ...(down || muted ? { less: true as const } : null),
+    reason: followed
+      ? { kind: 'follow' }
+      : chosen || (learned && taste >= 0.3)
+        ? { kind: 'interest', category: (taste >= 0.3 && learned) || chosen! }
+        : item.proof === 'angesagt' || item.proof === 'beliebt'
+          ? { kind: 'hype', level: item.proof }
+          : item.tier === 'highlight'
+            ? { kind: 'tier' }
+            : null,
   };
 }
 
-export const isPick = (item: Pick<Rankable, 'tier'>, score: number) => item.tier !== 'listed' && score >= PICK_MIN;
+const PER_PLACE = 1;
+const PER_CATEGORY = 2;
+const EXPLORE_FROM = 3; // a rail this long can afford one card outside the viewer's bubble
+
+/**
+ * The "Für dich" rail: the best picks, but not five of the same (one per place, two per main category), and for people
+ * whose taste we know one card from outside it ("Mal was anderes"), so the rail doesn't close in on itself and new
+ * things get a chance.
+ */
+export function pickRail<T extends { _id: string; tier: Tier; placeId?: string | null; categories: string[] }>(
+  items: readonly T[],
+  ranked: (id: string) => Ranked | undefined,
+  max: number,
+  explore: boolean,
+): { item: T; reason: Reason }[] {
+  const best = items
+    .map((item) => ({ item, r: ranked(item._id) }))
+    .filter((x): x is { item: T; r: Ranked } => !!x.r && x.r.score > 0)
+    .sort((a, b) => b.r.score - a.r.score);
+  const places = new Map<string, number>();
+  const categories = new Map<string, number>();
+  const fits = ({ item }: { item: T }) =>
+    (!item.placeId || (places.get(item.placeId) ?? 0) < PER_PLACE) && (categories.get(item.categories[0] ?? '') ?? 0) < PER_CATEGORY;
+  const take = ({ item }: { item: T }) => {
+    if (item.placeId) places.set(item.placeId, (places.get(item.placeId) ?? 0) + 1);
+    categories.set(item.categories[0] ?? '', (categories.get(item.categories[0] ?? '') ?? 0) + 1);
+  };
+
+  const rail: { item: T; reason: Reason }[] = [];
+  for (const x of best) {
+    if (rail.length >= max) break;
+    if (!x.r.pick || !fits(x)) continue;
+    take(x);
+    rail.push({ item: x.item, reason: x.r.reason });
+  }
+  if (explore && rail.length >= EXPLORE_FROM) {
+    // The best thing they would not have been shown: not their taste, not demoted, not seen.
+    const other = best.find((x) => !x.r.liked && !x.r.less && x.item.tier !== 'listed' && x.r.score >= 0.8 && !rail.some((p) => p.item === x.item) && fits(x));
+    if (other) rail[rail.length < max ? rail.length : max - 1] = { item: other.item, reason: { kind: 'explore' } };
+  }
+  return rail;
+}

@@ -32,8 +32,20 @@ export const startsInMin = (deal: { validWeekdays: number[]; validFromTime: stri
   return diff > 0 ? diff : null;
 };
 
-/** What the group-size sheet needs: the deal as this viewer sees it (the alcohol-free variant when too young). */
-export type Offer = { dealId: Id<'deals'>; title: string; tiers: { minGroupSize: number; perk: string }[] };
+/** What the claim sheet needs: the deal as this viewer sees it (the alcohol-free variant when too young). */
+export type Offer = {
+  dealId: Id<'deals'>;
+  title: string;
+  tiers: { minGroupSize: number; perk: string; condition: string | null }[];
+  terms: string[];
+  finePrint: string | null;
+};
+
+/** The deal's rules and the per-guest limit as short labels ("1× pro Tisch", "1× pro Woche"): ticket, claim sheet, live screen. */
+export const dealTerms = (rules: readonly string[], perGuest?: { count: number; period: string }) => [
+  ...rules.map((r) => t(`deal.rules.${r}`)),
+  ...(perGuest ? [t(`deal.limit.${perGuest.period}`, { count: perGuest.count })] : []),
+];
 
 // The sheet is a route; the deal travels here instead of through the URL. Opened without one (reload, deep link), the sheet says so.
 let offer: Offer | undefined;
@@ -45,7 +57,7 @@ export const currentOffer = () => offer;
 /** The backend's code ('group too small') of a failed redemption, '' for anything else (network, unknown). */
 export const redeemCode = (e: unknown) => (e instanceof ConvexError && typeof e.data === 'string' ? e.data : '');
 
-/** Friendly text with a next step for every code of convex/redemptions.ts `redeem`. */
+/** Friendly text with a next step for every code of convex/redemptions.ts, and 'location denied' from the phone. */
 export function redeemError(code: string): string {
   const key = code.replace(/ (\w)/g, (_, c: string) => c.toUpperCase());
   return t(`redeem.error.${key}`, { defaultValue: t('redeem.error.generic') });

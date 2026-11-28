@@ -15,22 +15,22 @@
 
 ### Semantic colors (static-safe)
 
-Resolved on-device via `Color` from `expo-router`. They adapt to light/dark, Increase Contrast, and on Android the wallpaper (dynamic color). Wrap each in `Platform.select` with a web hex fallback (web: light/dark pair via `useColorScheme`).
+**Tinted canvas** (owner, 2026-11-27): on iOS and web these are fixed light/dark pairs with a very subtle brand tint (`tint()` in the theme: `DynamicColorIOS` on iOS, so they still follow dark mode and Increase Contrast without a hook; CSS variables in `global.css` on web). Android keeps the wallpaper palette (`Color.android.dynamic.*`). `destructive` stays the system red.
 
-| Token | iOS (`Color.ios.*`) | Android (`Color.android.dynamic.*`) | Web light / dark | Use |
-|---|---|---|---|---|
-| `background` | `systemBackground` | `surface` | `#FFFFFF` / `#0B0B0F` | Screen background (plain) |
-| `groupedBackground` | `systemGroupedBackground` | `surfaceContainerLow` | `#F2F2F7` / `#000000` | Screens made of grouped lists |
-| `surface` | `secondarySystemBackground` | `surfaceContainer` | `#F2F2F7` / `#1C1C1E` | Feed cards, deal box background |
-| `surfaceRaised` | `tertiarySystemBackground` | `surfaceContainerHigh` | `#FFFFFF` / `#2C2C2E` | Floating-control fallback, raised rows |
-| `fill` | `tertiarySystemFill` | `surfaceContainerHighest` | `#E5E5EA` / `#3A3A3C` | Unselected filter capsule, skeletons |
-| `label` | `label` | `onSurface` | `#000000` / `#FFFFFF` | Primary text |
-| `secondaryLabel` | `secondaryLabel` | `onSurfaceVariant` | `#3C3C43` (60 %) / `#EBEBF5` (60 %) | Meta text (time · venue) |
-| `tertiaryLabel` | `tertiaryLabel` | `outline` | `#3C3C43` (30 %) / `#EBEBF5` (30 %) | Placeholder, disabled |
-| `separator` | `separator` | `outlineVariant` | `#C6C6C8` / `#38383A` | Hairlines |
-| `destructive` | `systemRed` | `error` | `#FF3B30` / `#FF453A` | Delete, errors |
+| Token | iOS + web, light / dark | Android (`Color.android.dynamic.*`) | Use |
+|---|---|---|---|
+| `background` | `#FFFCFD` / `#0D090B` | `surface` | Screen background (plain) |
+| `groupedBackground` | `#F8F3F5` / `#070506` | `surfaceContainerLow` | Screens made of grouped lists |
+| `surface` | `#F7F1F4` / `#1C1619` | `surfaceContainer` | Feed cards, deal box background |
+| `surfaceRaised` | `#FFFFFF` / `#2A2227` | `surfaceContainerHigh` | Floating-control fallback, raised rows |
+| `fill` | `#EEE6EA` / `#382F34` | `surfaceContainerHighest` | Unselected filter capsule, skeletons |
+| `label` | `#2A0A1E` ink / `#FFF5FA` | `onSurface` | Primary text |
+| `secondaryLabel` | ink 64 % / `#FFF5FA` 64 % (85 % with Increase Contrast) | `onSurfaceVariant` | Meta text (time · venue) |
+| `tertiaryLabel` | ink 32 % / `#FFF5FA` 32 % (60 %) | `outline` | Placeholder, disabled |
+| `separator` | `#E0D6DB` / `#3A3035` | `outlineVariant` | Hairlines |
+| `destructive` | `systemRed` (web `#FF3B30` / `#FF453A`) | `error` | Delete, errors |
 
-Not defined: there is no `colors.control` and no `colors.success`. Native controls take the app tint (iOS) or dynamic `primary` (Android) themselves; our own selected states use the brand `accent`. Nothing in the app uses a success green; add the token here and in the theme first if one is needed. (`control` in the theme is the control-height token, see [Spacing](#spacing).)
+Not defined: there is no `colors.control` and no `colors.success`. Native controls take the app tint (iOS) or dynamic `primary` (Android) themselves; our own selected states use the brand `selected`. Nothing in the app uses a success green; add the token here and in the theme first if one is needed. (`control` in the theme is the control-height token, see [Spacing](#spacing).)
 
 Rules:
 - Android: call `useColorScheme()` inside any component rendering these, so React Compiler memoization doesn't hold a stale theme.
@@ -43,7 +43,9 @@ Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
-| `accent` | `#004AFD` Electric Blue | `#3A67FF` | Primary CTA fill, links, app tint |
+| `accent` | `#004AFD` Electric Blue | `#3A67FF` | Primary CTA fill, links. Only actions |
+| `selected` | `#2A0A1E` Ink | `#FAC7E1` Flamingo | A picked chip, the filter disc, checks, saved, the tab bar's selected icon (iOS, web) |
+| `onSelected` | `#FAC7E1` | `#2A0A1E` | Text/icons on `selected` (12.3:1) |
 | `onAccent` | `#FFFFFF` | `#FFFFFF` | Text/icons on `accent` |
 | `accentContainer` | `#FAC7E1` Flamingo | `#3A1430` | Deal box, sticker backgrounds, image fallback, brand surfaces |
 | `onAccentContainer` | `#2A0A1E` Ink | `#FAC7E1` | Text on `accentContainer` |
@@ -55,8 +57,10 @@ Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand
 - `deal` vs. black background is 3.8:1: fine for the burst shape, never for text.
 - **Never put `accent` and `deal` on each other** (1.1:1, they flicker).
 - **Budget: max 2 brand-filled *controls* per screen** (e.g. one CTA + one active filter pill). Pictures don't count: brand art, the kind pill and the deal sticker on a card or hero are content (owner, 2026-11-26: "more of our colours").
-- **Brand art** (`brandArt` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in poster colours, the same in light and dark. Events are pink (flamingo or plum), places are ink with a blue circle, so the kind reads from the colour. The kind pill on top: Event = ink, Ort = flamingo. The deal sticker (`DealSticker`): a plum pill with a white edge, tilted 4°.
-- iOS: set the accent as the app tint, except toolbar/header icons, which stay monochrome (Liquid Glass rule).
+- **Category colours** (`categoryColors`, `categoryFamily`, `categoryColor(categories)`): six families, each `soft` (an area, with `categoryColors.on` ink text, ≥ 12:1) and `strong` (a shape or map pin, never text). Families and where they appear: [BRAND.md](BRAND.md#category-colours-owner-2026-11-27). Fixed in light and dark. `Chip` takes `category` and fills with the soft colour when picked.
+- **Map pins** (`mapPin`): the category's `strong` colour. A deal is the deal glyph in the pin on iOS, a larger pin with a thicker ring on Android (`dealRadius`, `dealStroke`) and a larger marker on web (`dealScale`).
+- **Brand art** (`brandArtFor(kind, categories)` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in the category's colours, the same in light and dark. Events have the soft colour as ground, places are ink with the strong colour as the circle, so the kind still reads from the picture. The kind pill on top: Event = ink, Ort = flamingo. The deal sticker (`DealSticker`): a plum pill with a white edge, tilted 4°.
+- iOS and web: the tab bar's selected tint is `selected`; toolbar/header icons stay monochrome (Liquid Glass rule).
 - Android: native controls use dynamic `primary`. The accent appears only on our own content components and the FAB.
 
 ## Typography
@@ -81,7 +85,7 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 | `caption` | 12/16 Regular (caption1) | 12/16 Regular (bodySmall) | Fine print (deal conditions, attribution) |
 | `captionStrong` | 12/16 Semibold | same | Pills and stickers on pictures (kind pill, deal sticker) |
 
-- **Screen titles** (owner, 2026-11-26; same rule as [PLATFORMS.md](PLATFORMS.md#navigation-structure)). No native large titles anywhere. Tab roots: `display` title pinned at the top in the platform's own bar (Liquid Glass panel on iOS, M3 top app bar on Android, frosted bar on web) (`TitledScreen`), no native bar. Pushed consumer pages: native bar with only the back button; `Page` sets `title` (back labels, web tab) with `headerTitle: ''` and shows the name once as a `display` title in the content (`PageTitle`, `accessibilityRole="header"`). Dashboard pages: the native bar title, no display title. Never both a bar title and a display title.
+- **Screen titles** (owner, 2026-11-26; same rule as [PLATFORMS.md](PLATFORMS.md#navigation-structure)). No native large titles anywhere. Tab roots: `display` title at the top of the content, scrolling away with it, only controls pinned (`TitledScreen`, owner 2026-11-27), no native bar (Suche's carries only the search field). Pushed consumer pages: native bar with only the back button; `Page` sets `title` (back labels, web tab) with `headerTitle: ''` and shows the name once as a `display` title in the content (`PageTitle`, `accessibilityRole="header"`). Dashboard pages: the native bar title, no display title. Never both a bar title and a display title.
 - **Section headers** (`SectionHeader`): two levels only. `editorial` (`displaySmall`) for the sections of a content page, `group` (`headline`) for rows, settings and forms.
 - No Ultralight/Thin/Light weights. Minimum size 11pt/sp.
 - `fontVariant: ['tabular-nums']` on times, prices, countdowns and codes.
@@ -93,6 +97,7 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 - One weight (ExtraBold 800) from `@expo-google-fonts/unbounded`, loaded with `useFonts` in the root layout (native waits for it; web doesn't block). Family name `Unbounded_800ExtraBold` on all platforms. Set weight via `fontFamily`, never `fontWeight`.
 - Body text on brand surfaces outside native screens (web voting page, share cards) uses **DM Sans** (`@expo-google-fonts/dm-sans`, Regular and Bold, loaded on web only; `BRAND_BODY_FONT` / `BRAND_BODY_FONT_BOLD`). Inside the app everything else stays the system font.
 - Only for the display roles (`poster`, `display`, `displaySmall`, `displayStub`). Never body text, buttons or the native bar.
+- **The public site** (`/hallo`, `/ueber`, `/fuer-laeden`; [SITE.md](../tech/SITE.md)) has its own three sizes, `siteType` in the theme, passed as `style`: `shout` (the one-word answer, "Doch."), `pitch` (a page's or a band's headline) and `lead` (the one paragraph under a headline, with `brandBody`). On the web they grow with the window (CSS `clamp()`); native gets fixed sizes. Its layout values are `site`: `band` (room above and below a band), `measure` (the widest line of running text), `column` / `wide` (the narrowest a step tile / an answer gets before its row wraps), `rail` (room kept for the event rail while it loads). `brandBody` / `brandBodyBold` are DM Sans on the web and nothing on native. Each block of the start page has its own value set: `siteHero`, `siteBoard`, `sitePicks`, `sitePhone` and `siteShell`. The poster's colours by the clock are `sitePhase` (the hours) and `sitePoster` (day, dusk and night). On the web, text on a poster takes `onPoster`, which holds CSS variables; native gets the day values.
 - Exception to rule 6: `display` may use `maxFontSizeMultiplier={1.6}` (huge hero text pushes content off-screen at AX sizes). Everything else scales without a cap.
 
 ## Spacing
@@ -122,7 +127,7 @@ Prefer `gap` over margins. Pad scroll content with `contentContainerStyle`, not 
 | `md` | 44 / 48 | Buttons |
 | `lg` | 52 / 56 | Brand-screen buttons and inputs, a hero stepper's buttons |
 
-`titleBar` (`blur` 16, `gap` 12): the pinned title of a tab root, blur strength of the web bar and the room between the bar and the first content.
+`titleBar` (`blur` 16, `gap` 12): a tab root's header, blur strength of the web bar and the room between the title or pinned controls and the first content.
 
 ## Shape
 

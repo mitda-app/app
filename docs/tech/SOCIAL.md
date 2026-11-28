@@ -12,7 +12,7 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §4 (no ghost town), §5 (audien
 | **Offene Runde** | A group at an event takes people in: "Wir sind 3, noch 2 Plätze" | yes, plus name and age |
 | **Crew** | The people you plan with, found by themselves from vote links | yes |
 | **Friend signals** | "Lena und Max haben’s auf dem Schirm" on cards and pages | yes |
-| **Folgen** | Follow a place; one push per new event and deal there | yes |
+| **Folgen** | Follow a place or an organizer; one push per new event (and per new deal of a place) | yes |
 | **Listen** | Save events and places; share a list by link | yes to save, no to open a link |
 
 Left out on purpose: public profiles, followers between people, an activity feed, comments, chat, direct messages.
@@ -22,10 +22,10 @@ Left out on purpose: public profiles, followers between people, an activity feed
 No new tab. Each feature sits where its context is:
 
 - **Feed:** "Auch solo" badge and one crew line on the card. The filter sheet has a group "Für dich": *Auch solo*, *Folge ich*.
-- **Event page:** bookmark next to the plan button; crew line under the facts; a section "Offene Runden" below the buttons.
+- **Event page:** bookmark next to the plan button; crew line under the facts; one *Folgen* under the facts (see [Folgen](#folgen)); a section "Offene Runden" below the buttons.
 - **Place page:** *Folgen* and the bookmark in one row under Route / Teilen; crew line under the facts.
-- **Pläne tab** (rebuilt 2026-11-26): everything you are in on, by state. *Als Nächstes* (one hero card: the next fixed plan's winner or a round you host or were accepted into) → *Braucht dich* (join requests, the collected tray with "Wer ist mitda?") → *Läuft* (open votes as cards; the creator closes one with "Festmachen", `plans.lock`, which stores the winner) → *Gemerkt* (a rail from your lists) → *Deal-Codes* → crew, followed places, past plans. Empty groups are hidden. With nothing at all the tab is a starter: three things on tonight and Überrasch mich.
-  - Known gap: a plan made signed out has no `creatorId`, so it can't be fixed.
+- **Pläne tab** (rebuilt 2026-11-26): everything you are in on, by state. *Als Nächstes* (one hero card: the next fixed plan's winner or a round you host or were accepted into) → *Braucht dich* (join requests, the collected tray with "Wer ist mitda?") → *Läuft* (open votes as cards; the creator closes one with "Festmachen", `plans.lock`, which stores the winner) → *Gemerkt* (a rail from your lists) → *Deal-Codes* → crew, followed places, past plans. Empty groups are hidden. With nothing at all the tab is a starter: three things on tonight and Überrasch mich. Getting home (2026-11-27, [TRANSIT.md](TRANSIT.md)): with a home on the device the hero carries one quiet line, "Letzte Bahn heim 23:35" (only a real last connection; nothing for walking, no data or no home), and a fixed plan's page (`/v/[token]`) shows the full "Wie komm ich heim?" section for the winner until its evening is over (`plans.get` returns `winnerId` and the option's `lat`/`lng`/`endsAt`; `plans.mine` the same per option).
+  - Voting v3 (2026-11-27, [SHARING.md](SHARING.md#voting-v3-2026-11-27)): the vote card is the vote itself, live: every option with who would come, a tap picks (several are fine), "Du bist dran" while your own pick is missing. The planner fixes or deletes it from the card, also without an account (the device that made it); everyone else can remove it from their plans. Plans you voted in or opened are here too, not only the ones you made.
 - **Share sheet:** "Crew Bescheid sagen" once a crew exists.
 - **Account:** identity, settings and "Mein Laden" only. Crew, *Folge ich* and *Gemerkt* are reached from the Pläne tab.
 
@@ -77,14 +77,21 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 ### Friend signals
 
 - A crew member has an item "auf dem Schirm" if they saved it to any list or voted for the event in any plan.
-- `users.crewVisible` (default on, switch in the account) turns one's own signals off.
+- **Been there** ([VISITS.md](VISITS.md)): a member who answered "War super" or "War okay" the morning after shows as "Lena fand's super" / "Lena war schon da": on the place (also when it was an event there), and on an event only when it is a later date of the same series. "Nicht meins" and "War nicht da" show nothing. One line per item, the strongest: super → been → auf dem Schirm (`crew.signals` returns `loved` and `been` beside `events` and `places`; `useSignals` merges them).
+- `users.crewVisible` (default on, switch in the account) turns one's own signals off, where they have been included.
 - Friend-scoped, so shown at any number (PRODUCT §4).
 
 ### Folgen
 
-- You follow a **place**. A new event or deal there is announced once (`announcedAt`); dates of a series and edits are not.
+- You follow a **place** or an **organizer** (owner, 2026-11-27: a Fachschaft, a Studentenclub, a collective that plays in other people's venues). Nothing else: no series, no categories, no people. A `follows` row has exactly one of `placeId` / `organizerId`; up to 200 per person, both kinds together.
+- **Which organizers:** active ones, never the house organizer ("mitda Redaktion", what mitda entered itself). Only the id and the name leave the server (`publicOrganizer` in `convex/follows.ts`), never the contact fields. There is no public organizer page.
+- **Where it is offered:** on the event page, when the event's organizer is not simply the business behind its own place (no place, or the place belongs to someone else); otherwise following the place covers it. `events.get` returns that as `organizer: { _id, name } | null` (`followableOrganizer`), and the page names it in a fact row.
+- **Event page:** one *Folgen* (`EventFollowButton`, `src/screens/crew/follow.tsx`). One thing to follow (the place, or the organizer of an event without a place) toggles at once, as on the place page. A place and an organizer open the sheet `/follow?id=<event>` with a switch each ("Ort: Weltecho", "Veranstalter: FSR Informatik"); the button says "Folge ich" as soon as one is on.
+- **Push:** a new event is announced once (`announcedAt`) to the followers of its place and of its organizer, each person once (who follows both hears it under the place's name; the others under the organizer's). An event without a place still goes to its organizer's followers. A new deal goes to the place's followers only. Dates of a series and edits are not announced.
 - Nobody known to be under 16 gets these pushes; an alcohol deal only goes to people known to be 18+ (AGE.md rule 8).
-- "Folge ich" in Extras filters the feed to followed places.
+- **Ranking and filter:** an event of a followed organizer ranks like one at a followed place (×1.6, reason "Folge ich"; feed rows carry `organizerId`), and "Folge ich" in Extras keeps the events at followed places and by followed organizers. An organizer follow teaches no taste and counts for no place's hype.
+- **"Folge ich" list** (`/following`): places open their page; an organizer has none, so its row carries *Entfolgen* (toast with undo).
+- **Gone organizers:** nothing deletes an organizer or a place today; a suspended organizer, like a hidden place, drops out of the list, is not offered and is not announced, and the row stays for when it is back. Whoever adds deleting one must delete its `follows` (index `by_organizer`).
 
 ### Listen
 
@@ -92,21 +99,32 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 - Every list has an unguessable link `/l/<shareToken>`, readable without an account like a vote link. Past and unpublished entries drop out of the page.
 - A list title is the only free text in all six features. It is visible only to people with the link.
 
+### Changes to events
+
+- **Triggers:** cancelled, start moved by 30 minutes or more, another place. Nothing else; un-cancelling alone is silent. Never for events that already started or were never public.
+- **Who:** signed-in people who saved the event, made a plan with it (open, or fixed on it), voted in such a plan, or host / asked to join a round there. Each once. Not followers. Deal codes are not included: a redemption belongs to a deal, not an event, and exists only once redeemed.
+- **How:** every mutation that writes an event calls `eventChanged(ctx, before)` (`convex/changes.ts`): `manage.updateEvent`, `manage.setEventStatus`, series sync / skip / unskip / end, and the admin's approval of a reviewed edit. It stores what people last knew in `events.changeKnown` and schedules `changes.flush` 10 minutes later. The flush compares that with the event as it is then, sends one push (`pushTo`, opens `/e/<id>`) and clears the field; back where it was = no push. While the event is out of sight (in review, hidden) the notice waits.
+- **Push copy:** kinds `event.cancelled` (body = the venue's reason), `event.moved`, `event.newPlace` in `convex/lib/notify.ts`. Push only, no activity row (that list is the venue dashboard's).
+- **Reason:** `manage.setEventStatus` takes an optional `reason` (`events.cancelReason`, max. 300), shown under "Abgesagt" on the event page.
+- **Guests:** the vote page marks an option "Neue Zeit" / "Neuer Ort" when `events.changed.at` is later than the plan (`plans.get` → `moved`); cancelled options already say "Abgesagt".
+- Ending or shortening a series deletes a date only when no plan, list or round points at it; otherwise it is cancelled, so people hear.
+
 ## Data
 
 | Where | Field | Notes |
 |---|---|---|
 | `events`, `eventSeries` | `solo?` | "Auch solo"; places use the tag `solo` |
 | `events`, `deals` | `announcedAt?` | followers were told |
+| `events` | `cancelReason?`, `changeKnown?`, `changed?` | Changes to events |
 | `rounds` | eventId, hostId, adult, groupSize, spots, startsAt | |
 | `roundMembers` | roundId, userId, status (`pending`/`accepted`) | declined or left = deleted |
-| `follows` | userId, placeId | |
+| `follows` | userId, placeId?, organizerId? | exactly one of the two; indexes `by_user`, `by_place`, `by_user_organizer`, `by_organizer` |
 | `lists` | ownerId, title, shareToken, items[] | |
 | `users` | `crewVisible?`, `crewRemoved?` | |
 | `plans` | `crewNotifiedAt?` | |
 | `votes` | index `by_user` | crew and account deletion |
 
-Account deletion removes rounds, requests, follows and lists (`removeUser`).
+Account deletion removes rounds, requests, follows, lists and visits (`removeUser`).
 
 ## Code
 

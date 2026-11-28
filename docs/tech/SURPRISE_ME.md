@@ -24,7 +24,12 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
    - `event → late food`
    - Kneipentour preset: `bar → bar → bar (→ bar)`
 4. **Constraints between stops:** walking time ≤ 15 min (straight-line distance as an approximation, routed walking later), the stop is open when the group arrives, and time per stop is ~60–120 min, depending on type.
-5. **Getting home:** if the user has a home stop, the plan must end before the last connection ([TRANSIT.md](TRANSIT.md)). Otherwise show a warning on the last stop.
+5. **Getting home** ([TRANSIT.md](TRANSIT.md), built 2026-11-27): with a home on the device, the app asks for the last connection from the evening's **last stop**, leaving after the group gets there (`useWayHome`; the home never goes to `surprise.build`). The stop's label gains its end ("Stopp 3 · ab 22:30 · bis 23:20") and one row sits under it:
+   - fits (the evening ends before the walk to the stop + 10 min): "Letzte Bahn heim 23:35" · stop · walk.
+   - too late: "Letzte Bahn 23:35 – danach wird's teuer" and the row **"Rechtzeitig heim"**, which rebuilds the evening with `endBy` = departure − walk − 10 min (the query's window ends then; offered only if at least an hour of evening is left). A cut evening offers "Bis zum Schluss bleiben" to drop it; it survives "Neu mischen", and an empty result offers the same way out.
+   - nothing tonight anymore from there: "Von hier fährt heute nichts mehr heim" with the first morning time. Walking distance, no data or newer answer kinds: no row.
+   - no home: one row "Wo wohnst du?" → the home sheet (`/home`).
+   Pure rule: `src/screens/surprise/way-home.ts` (tested next to it); each stop carries `end` (cut at the end of the window) from the engine.
 6. Return the **top 3 sequences**. The user can swap a single stop ("anderer Ort") or reroll everything ("Neu mischen").
 
 Greedy search over a small candidate set (top ~30 per stop type) is fast enough. No solver is needed.
@@ -50,8 +55,8 @@ The **Erstiwoche kit** uses this engine with a fixed "city starter" template: cl
 `convex/surprise.ts` (`build` query, client sends `seed`; a new seed = "Neu mischen") over the pure engine `convex/lib/surprise.ts` (tests next to it). Screen: `/surprise` (feed button; bar pages link `?tour=1&start=<id>`).
 Known gaps, as shortcuts in the code:
 - No food category in the data, so no `essen → …` templates and no "essen" vibe. Templates: `bar → event → bar`, `bar → event`, `event → bar`, `event → club`, `bar → club`.
-- No opening hours on places: every bar counts as open all evening.
-- Not yet: start location, getting-home check (needs TRANSIT), "new to this user" and editorial bonus, swapping a single stop, "Das machen wir" (a plan is a vote on 2–5 events; evenings contain places).
+- Opening hours ([DATA_MODEL.md](DATA_MODEL.md#opening-hours)): a place is only picked when it is open for its whole stop (cut at 02:00, the end of the evening). Places with **unknown hours are left out only when the places with known hours are enough to build a combined evening**; otherwise they count as open, as before. This keeps the feature alive until hours are imported everywhere; known-closed places never come back. The start bar of a tour is the guest's own pick and always stays.
+- Not yet: start location, "new to this user" and editorial bonus, swapping a single stop, "Das machen wir" (a plan can hold places now, [SHARING.md](SHARING.md#places-in-a-plan-2026-11-27), but it is a vote between 2–5 options at one time; an evening is a sequence of stops at different times, so it needs an option that is a whole evening. Until then every stop, place or event, has its + and goes into the tray on its own).
 
 ## Failure behaviour
 

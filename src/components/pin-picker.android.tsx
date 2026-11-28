@@ -1,9 +1,9 @@
 import { useMemo, useState } from 'react';
 import { TurboModuleRegistry, View } from 'react-native';
 
-import { mapPalette, space, useBrand } from '@/constants/theme';
+import { mapArea, mapPalette, mapPin, space, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { CITY_CENTER, MAP_STYLE } from '@/utils/map-pins';
+import { circleRing, CITY_CENTER, MAP_STYLE } from '@/utils/map-pins';
 
 import type { PinPickerProps } from './pin-picker';
 
@@ -13,7 +13,7 @@ const MapLibre: typeof import('@maplibre/maplibre-react-native') | null =
   TurboModuleRegistry.get('MLRNCameraModule') ? require('@maplibre/maplibre-react-native') : null;
 
 /** Android: MapLibre + OpenFreeMap. A tap sets the pin, drawn as a map layer like the pins of the event map. */
-export function PinPicker({ value, onChange, style }: PinPickerProps) {
+export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerProps) {
   const brand = useBrand();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   // Fixed per mount: the camera must not jump every time the pin moves.
@@ -24,6 +24,20 @@ export function PinPicker({ value, onChange, style }: PinPickerProps) {
       features: value ? [{ type: 'Feature', geometry: { type: 'Point', coordinates: [value.lng, value.lat] }, properties: {} }] : [],
     }),
     [value],
+  );
+  const area = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: value && radiusM ? [{ type: 'Feature', geometry: { type: 'Polygon', coordinates: [circleRing(value, radiusM)] }, properties: {} }] : [],
+    }),
+    [value, radiusM],
+  );
+  const dots = useMemo<GeoJSON.FeatureCollection>(
+    () => ({
+      type: 'FeatureCollection',
+      features: (marks ?? []).map((m, i) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [m.lng, m.lat] }, properties: { n: String(i + 1) } })),
+    }),
+    [marks],
   );
 
   if (!MapLibre) return <View style={style} />;
@@ -41,6 +55,22 @@ export function PinPicker({ value, onChange, style }: PinPickerProps) {
         onChange({ lat, lng });
       }}>
       <Camera initialViewState={start} />
+      {/* In this order, so the area lies under the marks and those under the pin. No onPress on a source: every tap is the map's. */}
+      <GeoJSONSource data={area}>
+        <Layer type="fill" paint={{ 'fill-color': brand.accent, 'fill-opacity': mapArea.fill }} />
+        <Layer type="line" paint={{ 'line-color': brand.accent, 'line-width': mapArea.line }} />
+      </GeoJSONSource>
+      <GeoJSONSource data={dots}>
+        <Layer
+          type="circle"
+          paint={{ 'circle-radius': mapArea.mark, 'circle-color': brand.selected, 'circle-stroke-width': mapPin.stroke, 'circle-stroke-color': mapPalette[scheme].pinStroke }}
+        />
+        <Layer
+          type="symbol"
+          layout={{ 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': mapArea.markText, 'text-allow-overlap': true }} // the font: see event-map.android.tsx
+          paint={{ 'text-color': brand.onSelected }}
+        />
+      </GeoJSONSource>
       <GeoJSONSource data={data}>
         <Layer
           type="circle"

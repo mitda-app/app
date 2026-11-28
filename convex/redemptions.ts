@@ -1,21 +1,42 @@
-// Deal redemption, Too Good To Go style (docs/tech/MANAGE.md "Redemption"): the guest redeems on their own phone
-// in front of staff, who only look at the live screen. Pure rules: convex/lib/redeem.ts.
-import { getAuthUserId } from '@convex-dev/auth/server';
+// Deal redemption (docs/tech/MANAGE.md "Redemption"): the guest claims a deal anywhere (it holds a spot for CLAIM_MS),
+// then activates it on their own phone at the venue, in front of staff, with a hold. Staff check the sign of the night
+// and the live code against Mein Laden. No staff input, no scanning. Pure rules: convex/lib/redeem.ts, convex/lib/sign.ts.
 import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id, TableNames } from './_generated/dataModel';
-import { mutation, query, type QueryCtx } from './_generated/server';
-import { requireAdmin, requireRole, requireUser } from './lib/access';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { authUserId, requireAdmin, requireRole, requireUser } from './lib/access';
 import { ageAt } from './lib/age';
 import { dealValidAt } from './lib/deals';
+import { deviceKey, deviceStatus } from './lib/device';
+import { env } from './lib/env';
 import { hit } from './lib/rateLimit';
-import { checkId, redeemPerk, SHOW_MS, soldOut, tally } from './lib/redeem';
-import { localDate } from './lib/series';
+import {
+  activated,
+  checkId,
+  CLAIM_MS,
+  dealCap,
+  guestLimit,
+  locationVerdict,
+  nearVenue,
+  nextPeriod,
+  nightOf,
+  periodStart,
+  redeemPerk,
+  SHOW_MS,
+  tally,
+  used,
+  type Limit,
+} from './lib/redeem';
+import { logSecurity } from './lib/security';
+import { daySign, liveCode, tickSlot } from './lib/sign';
 
 const DAY = 24 * 60 * 60 * 1000;
 // Stats read at most this many redemptions of the last 30 days (newest first); beyond it `truncated` is true
 // and the counts are a lower bound. shortcut: counted on read, move to a daily rollup table when a venue gets near it.
 const SCAN = 5000;
+// Bounded reads for the limits. Far above any real limit; a monthly cap past it would undercount.
+const LIMIT_SCAN = 2000;
 
 type Row = Doc<'redemptions'>;
 
@@ -46,60 +67,107 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
   const perDeal = (now: number) =>
     [...group(rows, (r) => r.dealId)]
       .map(([dealId, rs]) => ({
-      dealId,
-      title: deals.get(dealId)?.title ?? null,
-      placeName: places.get(rs[0].placeId)?.name ?? null,
-      organizerId: rs[0].organizerId ?? null,
-      ...tally(rs, now),
-    }))
+        dealId,
+        title: deals.get(dealId)?.title ?? null,
+        placeName: places.get(rs[0].placeId)?.name ?? null,
+        organizerId: rs[0].organizerId ?? null,
+        ...tally(rs, now),
+      }))
       .sort((a, b) => b.month - a.month);
   const row = (r: Row) => ({
     _id: r._id,
-    time: r._creationTime,
+    time: r.activatedAt ?? r._creationTime,
     dealTitle: titleOf(deals.get(r.dealId), r.alcoholFree),
     placeName: places.get(r.placeId)?.name ?? null,
     perk: r.perk,
+    condition: r.condition ?? null,
     groupSize: r.groupSize,
     alcoholFree: r.alcoholFree,
-    showUntil: r.showUntil,
+    showUntil: r.showUntil ?? 0,
   });
   return { deals, perDeal, row };
 }
 
 /**
- * Redeem a deal for a group, in front of staff. Returns the redemption id for the live screen; a second call on the
- * same city-local day returns the first redemption instead of failing, so reopening the screen works.
- * `now` is accepted for symmetry with the queries but ignored: the server clock decides.
+ * The guest's rows of this deal, and everyone's, in the period of each limit. With `device`, also the rows other accounts
+ * claimed on this phone: the per-guest limit holds per device too, so a second account doesn't get the deal again.
  */
-export const redeem = mutation({
-  args: { dealId: v.id('deals'), groupSize: v.number(), now: v.optional(v.number()) },
-  handler: async (ctx, { dealId, groupSize }) => {
+async function limitRows(ctx: QueryCtx, deal: Doc<'deals'>, userId: Id<'users'>, night: string, device?: string) {
+  const guest = guestLimit(deal);
+  const cap = dealCap(deal);
+  const from = periodStart(guest.period, night);
+  const mine = await ctx.db
+    .query('redemptions')
+    .withIndex('by_user_deal_day', (q) => q.eq('userId', userId).eq('dealId', deal._id).gte('day', from))
+    .take(LIMIT_SCAN);
+  const onDevice = device
+    ? await ctx.db
+        .query('redemptions')
+        .withIndex('by_deal_device_day', (q) => q.eq('dealId', deal._id).eq('deviceKey', device).gte('day', from))
+        .take(LIMIT_SCAN)
+    : [];
+  const others = onDevice.filter((r) => r.userId !== userId);
+  return { guest, cap, mine, others, all: cap ? await capRows(ctx, deal._id, cap, night) : [] };
+}
+
+const capRows = (ctx: QueryCtx, dealId: Id<'deals'>, cap: Limit, night: string) =>
+  ctx.db
+    .query('redemptions')
+    .withIndex('by_deal_day', (q) => q.eq('dealId', dealId).gte('day', periodStart(cap.period, night)))
+    .take(LIMIT_SCAN);
+
+/** Where a guest stands with a deal: the open claim or live activation, spots left, and when they may claim again. */
+function standing(rows: Awaited<ReturnType<typeof limitRows>>, now: number, night: string) {
+  const open = rows.mine.find((r) => (activated(r) ? (r.showUntil ?? 0) > now : r.claimedUntil! > now));
+  const atLimit = used(rows.mine, now) + used(rows.others, now) >= rows.guest.count;
+  return {
+    open: open ?? null,
+    // The night the guest may claim again; '' = never ('ever').
+    again: atLimit ? (nextPeriod(rows.guest.period, night) ?? '') : null,
+    left: rows.cap ? Math.max(0, rows.cap.count - used(rows.all, now)) : null,
+  };
+}
+
+async function load(ctx: QueryCtx, dealId: Id<'deals'>) {
+  const deal = await ctx.db.get(dealId);
+  const place = deal && (await ctx.db.get(deal.placeId));
+  const city = place && (await ctx.db.get(place.cityId));
+  if (!deal || !place || !city) throw new ConvexError('deal unavailable');
+  return { deal, place, city };
+}
+
+const live = (deal: Doc<'deals'>, place: Doc<'places'>) => deal.status === 'active' && !deal.review && place.status === 'published';
+
+/**
+ * Claim a deal for a group: holds a spot in the limits for CLAIM_MS, from anywhere. Claiming again while a claim or
+ * activation of this deal is open returns that one, so reopening the screen works.
+ */
+export const claim = mutation({
+  // deviceId = src/utils/device.ts deviceId(), platform = EXPO_OS.
+  args: { dealId: v.id('deals'), groupSize: v.number(), deviceId: v.string(), platform: v.optional(v.string()) },
+  handler: async (ctx, { dealId, groupSize, deviceId, platform }) => {
     const user = await requireUser(ctx);
-    const deal = await ctx.db.get(dealId);
-    const place = deal && (await ctx.db.get(deal.placeId));
-    const city = place && (await ctx.db.get(place.cityId));
-    if (!deal || !place || !city) throw new ConvexError('deal unavailable');
-
+    const device = await deviceKey(deviceId);
+    const status = await deviceStatus(ctx, device);
+    if (status.banned) throw new ConvexError('device banned');
+    // shortcut: the platform is the client's word, so a scripted client can say 'web' to skip attestation; close it
+    // when the web gets its own check or loses deals.
+    if (env.ATTEST_ENFORCE === '1' && platform !== 'web' && !status.attested) throw new ConvexError('device not verified');
+    const { deal, place, city } = await load(ctx, dealId);
     const now = Date.now();
-    // shortcut: the calendar day, so a deal running past midnight can be redeemed once before and once after 00:00;
-    // switch to a "night" day (06:00 cut like the feed) if venues complain.
-    const day = localDate(now, city.timezone);
-    // Bounded: one deal on one day. The cap is far above any real maxRedemptionsPerDay.
-    const today = await ctx.db
-      .query('redemptions')
-      .withIndex('by_deal_day', (q) => q.eq('dealId', dealId).eq('day', day))
-      .take(2000);
-    const mine = today.find((r) => r.userId === user._id);
-    if (mine) return mine._id;
+    const night = nightOf(now, city.timezone);
+    const s = standing(await limitRows(ctx, deal, user._id, night, device), now, night);
+    if (s.open) return s.open._id;
 
-    if (deal.status !== 'active' || deal.review || place.status !== 'published') throw new ConvexError('deal unavailable');
+    if (!live(deal, place)) throw new ConvexError('deal unavailable');
     if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
     const age =
       user.birthYear !== undefined && user.birthMonth !== undefined ? ageAt({ year: user.birthYear, month: user.birthMonth }, now) : undefined;
     const pick = redeemPerk(deal, groupSize, age);
     if (typeof pick === 'string') throw new ConvexError(pick);
-    if (soldOut(today.length, deal.maxRedemptionsPerDay)) throw new ConvexError('sold out');
-    // Counts new redemptions only: a throw above rolls the counter back, and reopening returned earlier.
+    if (s.again !== null) throw new ConvexError('limit reached');
+    if (s.left === 0) throw new ConvexError('sold out');
+    // Counts new claims only: a throw above rolls the counter back, and reopening returned earlier.
     await hit(ctx, 'redeem:' + user._id, 10, 3600_000);
 
     return ctx.db.insert('redemptions', {
@@ -110,32 +178,190 @@ export const redeem = mutation({
       groupSize,
       perk: pick.perk,
       alcoholFree: pick.alcoholFree,
-      day,
-      showUntil: now + SHOW_MS,
+      ...(pick.condition && { condition: pick.condition }),
+      day: night,
+      claimedUntil: now + CLAIM_MS,
+      deviceKey: device,
     });
   },
 });
 
-/** The live screen. Only the owner reads it; anyone else (and signed out) gets null. */
-export const get = query({
-  args: { redemptionId: v.string() }, // from the URL: a bad id is "not found", not a crash
+async function ownClaim(ctx: MutationCtx, redemptionId: Id<'redemptions'>) {
+  const user = await requireUser(ctx);
+  const r = await ctx.db.get(redemptionId);
+  if (!r || r.userId !== user._id) throw new ConvexError('not found');
+  return r;
+}
+
+/**
+ * Activate a claim in front of staff, at the venue: the phone must be within NEAR_M of the place. Coordinates are only
+ * compared, never stored. Activating twice returns quietly. A faked fix (locationVerdict) is refused with
+ * `{ blocked }` instead of a throw, so its security event is kept; a weak one activates and is flagged for staff.
+ */
+export const activate = mutation({
+  args: {
+    redemptionId: v.id('redemptions'),
+    lat: v.number(),
+    lng: v.number(),
+    accuracy: v.number(),
+    // From expo-location's LocationObject, and EXPO_OS.
+    timestamp: v.optional(v.number()),
+    mocked: v.optional(v.boolean()),
+    platform: v.optional(v.string()),
+  },
+  handler: async (ctx, { redemptionId, lat, lng, accuracy, timestamp, mocked, platform }): Promise<{ blocked: 'mocked' | 'suspect' } | undefined> => {
+    const r = await ownClaim(ctx, redemptionId);
+    if (activated(r)) return;
+    const now = Date.now();
+    if (r.claimedUntil! <= now) throw new ConvexError('claim expired');
+    const { deal, place, city } = await load(ctx, r.dealId);
+    if (!live(deal, place)) throw new ConvexError('deal unavailable');
+    if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
+    // Rate-limited apart from claims: a guest can't probe positions to find the venue's edge.
+    await hit(ctx, 'activate:' + r.userId, 20, 3600_000);
+    const verdict = locationVerdict(place, { lat, lng, accuracy, timestamp, mocked, platform }, now);
+    const event = { userId: r.userId, deviceKey: r.deviceKey, placeId: place._id };
+    if (verdict.kind === 'mocked' || verdict.kind === 'suspect') {
+      await logSecurity(ctx, { ...event, kind: 'location.' + verdict.kind, ...(verdict.kind === 'suspect' && { detail: verdict.rule }) });
+      return { blocked: verdict.kind };
+    }
+    if (!nearVenue(place, { lat, lng }, accuracy)) throw new ConvexError('too far');
+    const flag = verdict.kind === 'weak' ? verdict.rule : undefined;
+    if (flag) await logSecurity(ctx, { ...event, kind: flag === 'web' ? 'location.web' : 'location.weak', detail: flag });
+    await ctx.db.patch(r._id, { activatedAt: now, showUntil: now + SHOW_MS, ...(flag && { locationFlag: flag }) });
+  },
+});
+
+/** Give a claim back before activating it (wrong group size, plans changed): the spot is free again. */
+export const cancel = mutation({
+  args: { redemptionId: v.id('redemptions') },
   handler: async (ctx, { redemptionId }) => {
-    const userId = await getAuthUserId(ctx);
+    const r = await ownClaim(ctx, redemptionId);
+    if (!activated(r)) await ctx.db.delete(r._id);
+  },
+});
+
+/** The deal box's line: spots left, the guest's open claim or activation, and the night they may claim again. */
+export const forDeal = query({
+  args: { dealId: v.id('deals'), now: v.number() },
+  handler: async (ctx, { dealId, now }) => {
+    const userId = await authUserId(ctx);
+    const deal = await ctx.db.get(dealId);
+    const place = deal && (await ctx.db.get(deal.placeId));
+    const city = place && (await ctx.db.get(place.cityId));
+    if (!deal || !city) return null;
+    const night = nightOf(now, city.timezone);
+    if (!userId) {
+      const cap = dealCap(deal);
+      return { left: cap ? Math.max(0, cap.count - used(await capRows(ctx, dealId, cap, night), now)) : null, open: null, again: null };
+    }
+    const s = standing(await limitRows(ctx, deal, userId, night), now, night);
+    return { left: s.left, again: s.again, open: s.open && { _id: s.open._id, activated: activated(s.open) } };
+  },
+});
+
+/**
+ * One redemption for its guest: a claim to activate, the live screen with the sign of the night, or the receipt.
+ * Anyone else (and signed out) gets null. The sign is only sent while the activation is live.
+ */
+export const get = query({
+  args: { redemptionId: v.string(), now: v.number() }, // from the URL: a bad id is "not found", not a crash
+  handler: async (ctx, { redemptionId, now }) => {
+    const userId = await authUserId(ctx);
     const id = ctx.db.normalizeId('redemptions', redemptionId);
     const r = id && (await ctx.db.get(id));
     if (!r || !userId || r.userId !== userId) return null;
     const { deals, row } = await withNames(ctx, [r]);
     const deal = deals.get(r.dealId);
-    // A deleted deal can't say whether it had alcohol: no ID hint then.
-    return { ...row(r), _creationTime: r._creationTime, checkId: !!deal && checkId(deal, r.alcoholFree) };
+    const place = await ctx.db.get(r.placeId);
+    const city = place && (await ctx.db.get(place.cityId));
+    const on = activated(r);
+    const isLive = on && (r.showUntil ?? 0) > now;
+    const state: 'claimed' | 'expired' | 'live' | 'done' = on ? (isLive ? 'live' : 'done') : r.claimedUntil! > now ? 'claimed' : 'expired';
+    return {
+      ...row(r),
+      state,
+      claimedUntil: r.claimedUntil ?? null,
+      rules: deal?.rules ?? [],
+      finePrint: deal?.finePrint ?? null,
+      sign: isLive && city ? await daySign(env.IP_HASH_SALT, r.placeId, nightOf(r.activatedAt!, city.timezone)) : null,
+      // A deleted deal can't say whether it had alcohol: no ID hint then.
+      checkId: !!deal && checkId(deal, r.alcoholFree),
+    };
   },
 });
 
-/** The caller's 20 newest redemptions. Signed out: []. */
-export const mine = query({
+// The live code is checked against the server clock: a slot more than one off is refused, so it can't be precomputed.
+const slotNow = (slot: number) => Math.abs(slot - tickSlot(Date.now())) <= 1;
+
+/** The live code on the guest's screen, for `slot` = tickSlot(now); null outside the live window. */
+export const code = query({
+  args: { redemptionId: v.id('redemptions'), slot: v.number() },
+  handler: async (ctx, { redemptionId, slot }) => {
+    const userId = await authUserId(ctx);
+    const r = await ctx.db.get(redemptionId);
+    if (!r || r.userId !== userId || !activated(r) || !slotNow(slot)) return null;
+    if ((r.showUntil ?? 0) <= Date.now()) return null;
+    return liveCode(env.IP_HASH_SALT, r._id, slot);
+  },
+});
+
+/**
+ * Staff: the sign of the night per place, and the live code of each activation on a guest's screen right now, with
+ * the first two letters of the guest's name so staff can tell two groups apart. Staff may read.
+ */
+export const staffLive = query({
+  args: { organizerId: v.id('organizers'), slot: v.number() },
+  handler: async (ctx, { organizerId, slot }) => {
+    const { organizer } = await requireRole(ctx, organizerId, 'staff');
+    const city = await ctx.db.get(organizer.cityId);
+    if (!city) return null;
+    const now = Date.now();
+    const places = await ctx.db
+      .query('places')
+      .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
+      .take(50);
+    const night = nightOf(now, city.timezone);
+    const rows = await ctx.db
+      .query('redemptions')
+      .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - DAY))
+      .take(SCAN);
+    const liveRows = rows.filter((r) => r.activatedAt !== undefined && (r.showUntil ?? 0) > now);
+    const users = await byId(ctx, liveRows.map((r) => r.userId));
+    return {
+      signs: await Promise.all(places.map(async (p) => ({ placeId: p._id, placeName: p.name, ...(await daySign(env.IP_HASH_SALT, p._id, night)) }))),
+      live: await Promise.all(
+        liveRows.map(async (r) => ({
+          _id: r._id,
+          // A staff phone whose clock is off gets no code, but still the sign.
+          code: slotNow(slot) ? await liveCode(env.IP_HASH_SALT, r._id, slot) : null,
+          nameHint: (users.get(r.userId)?.name ?? '').trim().slice(0, 2) || null,
+          // A weak location signal at activation: staff look twice at the sign and the code.
+          unsure: r.locationFlag !== undefined,
+        })),
+      ),
+    };
+  },
+});
+
+/** Daily: claims that ran out without activation hold nothing; drop them. */
+export const cleanupClaims = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const rows = await ctx.db
+      .query('redemptions')
+      .withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - DAY))
+      .order('desc')
+      .take(1000);
+    for (const r of rows) if (!activated(r)) await ctx.db.delete(r._id);
+  },
+});
+
+/** The caller's 20 newest redemptions, open claims included (they lead back to the activation). Signed out: []. */
+export const mine = query({
+  args: { now: v.number() },
+  handler: async (ctx, { now }) => {
+    const userId = await authUserId(ctx);
     if (!userId) return [];
     const rows = await ctx.db
       .query('redemptions')
@@ -143,7 +369,8 @@ export const mine = query({
       .order('desc')
       .take(20);
     const { row } = await withNames(ctx, rows);
-    return rows.map(row);
+    // Run-out claims are noise here; the daily cleanup removes them.
+    return rows.filter((r) => activated(r) || r.claimedUntil! > now).map((r) => ({ ...row(r), claimed: !activated(r) }));
   },
 });
 
@@ -153,14 +380,15 @@ export const forOrganizer = query({
   handler: async (ctx, { organizerId, now }) => {
     const { organizer } = await requireRole(ctx, organizerId, 'staff');
     const city = await ctx.db.get(organizer.cityId);
-    const rows = await ctx.db
+    const raw = await ctx.db
       .query('redemptions')
       .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - 30 * DAY))
       .order('desc')
       .take(SCAN);
+    const rows = raw.filter(activated); // claims aren't visits yet
     const { perDeal, row } = await withNames(ctx, rows);
-    const day = city && localDate(now, city.timezone);
-    const today = rows.filter((r) => r.day === day).map((r) => ({ ...row(r), live: r.showUntil > now }));
+    const day = city && nightOf(now, city.timezone);
+    const today = rows.filter((r) => r.day === day).map((r) => ({ ...row(r), live: (r.showUntil ?? 0) > now }));
     const t = tally(rows, now);
     return {
       today,
@@ -172,7 +400,7 @@ export const forOrganizer = query({
         avgGroupSize: t.month ? Math.round((t.guestsMonth / t.month) * 10) / 10 : null,
       },
       deals: perDeal(now),
-      truncated: rows.length === SCAN,
+      truncated: raw.length === SCAN,
     };
   },
 });
@@ -182,11 +410,12 @@ export const adminStats = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
     await requireAdmin(ctx);
-    const rows = await ctx.db
+    const raw = await ctx.db
       .query('redemptions')
       .withIndex('by_creation_time', (q) => q.gt('_creationTime', now - 30 * DAY))
       .order('desc')
       .take(SCAN);
+    const rows = raw.filter(activated);
     const { perDeal } = await withNames(ctx, rows);
     const byOrganizer = group(rows, (r) => r.organizerId ?? null);
     const organizers = await byId(ctx, [...byOrganizer.keys()].flatMap((id) => (id ? [id] : [])));
@@ -197,7 +426,7 @@ export const adminStats = query({
         .map(([id, rs]) => ({ organizerId: id, name: (id && organizers.get(id)?.name) ?? null, ...tally(rs, now) }))
         .sort((a, b) => b.month - a.month),
       deals: perDeal(now),
-      truncated: rows.length === SCAN,
+      truncated: raw.length === SCAN,
     };
   },
 });

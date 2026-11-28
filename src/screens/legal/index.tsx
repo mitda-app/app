@@ -77,14 +77,16 @@ const IMPRINT: Block[] = [
   {
     heading: 'Inhalte von Läden und Veranstaltern',
     body: [
-      'Events, Deals und Angaben zu Orten stammen zum Teil von den Läden und Veranstaltern selbst. Wir prüfen sie vor der Veröffentlichung, können aber nicht für jede Angabe garantieren. Wenn dir ein falscher oder rechtswidriger Inhalt auffällt, nutze bitte „Inhalt melden“ auf der jeweiligen Seite oder schreib uns. Wir kümmern uns zeitnah darum.',
+      'Events, Deals und Angaben zu Orten stammen zum Teil von den Läden und Veranstaltern selbst. Wir prüfen sie vor der Veröffentlichung, können aber nicht für jede Angabe garantieren. Wenn dir ein falscher oder rechtswidriger Inhalt auffällt, nutze bitte „Stimmt was nicht?“ auf der jeweiligen Seite oder schreib uns. Wir kümmern uns zeitnah darum.',
     ],
   },
   {
     heading: 'Quellen',
     body: [
       'Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Kartenkacheln von OpenFreeMap.',
+      'Öffnungszeiten zum Teil aus OpenStreetMap, © OpenStreetMap-Mitwirkende (ODbL). Wo das so ist, steht es beim Ort.',
       'Wetterdaten: Deutscher Wetterdienst, abgerufen über Bright Sky.',
+      'Fahrplandaten: DELFI e.V., bereitgestellt von GTFS.DE (CC BY 4.0); Echtzeitdaten: GTFS.DE (CC BY-SA 4.0). Für die Antworten bei „Wie komm ich heim?“ angepasst.',
       'Fotos ohne eigenes Bild des Ladens: Wikimedia Commons. Urheber und Lizenz stehen jeweils am Bild.',
     ],
   },
@@ -113,13 +115,14 @@ const PRIVACY: Block[] = [
     body: [
       `App und Website laufen auf unserem Server bei ${OPERATOR.host}, der für uns als Auftragsverarbeiter tätig ist. Bei jedem Aufruf verarbeitet der Server technisch nötige Daten: deine IP-Adresse, Zeitpunkt, aufgerufene Adresse und Gerätetyp. Das brauchen wir, um die App auszuliefern, sicher zu betreiben und Missbrauch abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Server-Protokolle löschen wir nach spätestens 7 Tagen.`,
       'Um Abstimmungen vor Spam zu schützen, speichern wir außerdem einen Zähler. Der enthält nicht deine IP-Adresse, sondern einen verschlüsselten Wert (Hash), aus dem sie sich nicht zurückrechnen lässt. Er wird nach einem Tag gelöscht.',
-      'Wetterdaten und Fotos holt unser Server selbst ab. Dabei gibt er keine Daten von dir weiter. Alle Bilder in mitda kommen von unserem eigenen Server.',
+      'Meldest du uns über „Stimmt was nicht?“ eine falsche Angabe oder einen problematischen Inhalt, speichern wir den Grund, deine Notiz und, wenn du angemeldet bist, den Bezug zu deinem Konto. Deine E-Mail-Adresse speichern wir nur, wenn du sie bei der Meldung eines unangemessenen oder rechtswidrigen Inhalts angibst: um dir den Eingang zu bestätigen und dir zu sagen, was wir entschieden haben (Art. 16 DSA, Art. 6 Abs. 1 lit. c DSGVO; im Übrigen Art. 6 Abs. 1 lit. f DSGVO: richtige Angaben in mitda). Der betroffene Laden sieht Meldungen zu falschen Angaben, aber nie, von wem sie stammen. Die E-Mail-Adresse löschen wir, sobald die Meldung erledigt ist, die Meldung selbst sechs Monate danach. Löschst du dein Konto, bleibt die Meldung ohne Bezug zu dir. Gegen Missbrauch zählen wir Meldungen pro Konto oder, ohne Konto, pro IP-Adresse, die wir dafür nur als gekürzten Hashwert speichern; den Zähler löschen wir nach einem Tag.',
+      'Wetterdaten, Fotos und Vorschauen verlinkter Artikel und Posts holt unser Server selbst ab. Dabei gibt er keine Daten von dir weiter. Alle Bilder in mitda kommen von unserem eigenen Server.',
     ],
   },
   {
     heading: '3. Was auf deinem Gerät gespeichert wird',
     body: [
-      'Damit mitda funktioniert, speichern wir einige Angaben auf deinem Gerät (im App-Speicher oder im Browser): eine zufällige Gast-Kennung (damit deine Stimme dir zugeordnet bleibt), den Namen, den du beim Abstimmen angibst, auf Wunsch Geburtsmonat und -jahr, deine Anmeldung und deine Einstellungen (Darstellung, Sprache, Haptik).',
+      'Damit mitda funktioniert, speichern wir einige Angaben auf deinem Gerät (im App-Speicher oder im Browser): eine zufällige Gast-Kennung (damit deine Stimme dir zugeordnet bleibt), den Namen, den du beim Abstimmen angibst, auf Wunsch Geburtsmonat und -jahr, deine Anmeldung und deine Einstellungen (Darstellung, Sprache, Haptik). Im Browser merken wir uns außerdem in einem Cookie ohne Kennung, dass du schon einmal im Feed warst, damit mitda.de dir beim nächsten Mal gleich den Feed zeigt statt der Startseite.',
       'Diese Speicherung ist unbedingt erforderlich, um dir die Funktionen bereitzustellen, die du nutzt (§ 25 Abs. 2 Nr. 2 TDDDG). Cookies für Werbung oder Statistik setzen wir nicht. Du kannst die Daten jederzeit löschen, indem du die App löschst oder die Website-Daten im Browser entfernst.',
     ],
   },
@@ -142,7 +145,8 @@ const PRIVACY: Block[] = [
   {
     heading: '6. „Für dich“: wie wir sortieren',
     body: [
-      'Im Modus „Für dich“ sortieren wir Events und Orte nach deinen Interessen und danach, ob sie zu deinem Alter passen. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Mit „Nach Zeit“ schaltest du die Sortierung jederzeit ab. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Für das Highlight oben und die Reihe „Für dich“ wählen wir Events und Orte nach deinen Interessen, danach, ob sie zu deinem Alter passen, und danach, welchen Läden du folgst. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Darunter zeigt mitda immer alles nach Zeit sortiert, ohne Auswahl. Deine Interessen änderst oder löschst du unter Konto. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      '„Beliebt“ und „Gerade angesagt“ berechnen wir aus Zahlen: wie oft Einträge gemerkt, geplant, eingelöst und geöffnet wurden. Aufrufe zählen wir nur pro Eintrag und Tag, ohne Bezug zu dir (Art. 6 Abs. 1 lit. f DSGVO).',
     ],
   },
   {
@@ -164,7 +168,8 @@ const PRIVACY: Block[] = [
   {
     heading: '9. Deals einlösen',
     body: [
-      'Löst du einen Deal ein, speichern wir, welcher Deal es war, wann und für wie viele Personen. So verhindern wir, dass ein Code mehrfach genutzt wird (Art. 6 Abs. 1 lit. b DSGVO). Der Laden sieht nur Zahlen, also wie viele Gruppen wie groß waren, nie deinen Namen.',
+      'Sicherst du einen Deal, speichern wir, welcher Deal es war, wann und für wie viele Personen. So halten wir die Grenzen ein, die der Laden gesetzt hat, etwa einmal pro Woche (Art. 6 Abs. 1 lit. b DSGVO). Der Laden sieht Zahlen, also wie viele Gruppen wie groß waren. Nur in den 10 Minuten, in denen du den Deal vorzeigst, sieht das Team die ersten zwei Buchstaben deines Vornamens, damit es Gruppen auseinanderhalten kann.',
+      'Aktivierst du einen Deal im Laden, schickt die App deinen Standort einmal an uns. Wir prüfen damit nur, ob du wirklich vor Ort bist (höchstens 150 m entfernt), und speichern ihn nicht (Art. 6 Abs. 1 lit. b DSGVO). Ohne Standortfreigabe kannst du Deals ansehen und sichern, aber nicht aktivieren.',
       'Wir bewahren eingelöste Deals drei Jahre auf, um mit den Läden abrechnen und ihnen zeigen zu können, was mitda bringt (Art. 6 Abs. 1 lit. f DSGVO). Löschst du dein Konto vorher, bleiben nur die Zahlen ohne Bezug zu dir.',
     ],
   },
@@ -179,13 +184,16 @@ const PRIVACY: Block[] = [
   {
     heading: '11. E-Mails',
     body: [
-      'Login-Links und Hinweise für Läden versenden wir über Resend (Resend, Inc., USA). Resend verarbeitet dafür deine E-Mail-Adresse und den Inhalt der E-Mail. Mit Resend haben wir einen Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission geschlossen (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Newsletter oder Werbung per E-Mail verschicken wir nicht.',
+      'Login-Links, Hinweise für Läden und Eingangsbestätigungen für Meldungen versenden wir über Resend (Resend, Inc., USA). Resend verarbeitet dafür deine E-Mail-Adresse und den Inhalt der E-Mail. Mit Resend haben wir einen Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission geschlossen (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Newsletter oder Werbung per E-Mail verschicken wir nicht.',
     ],
   },
   {
     heading: '12. Karten',
     body: [
-      'Auf dem iPhone zeigt Apple Karten die Karte. Auf Android und im Browser laden wir Kartenkacheln von OpenFreeMap. Dabei erfährt der Kartendienst deine IP-Adresse und welchen Kartenausschnitt du ansiehst, sonst nichts. Das ist nötig, um dir die Karte zu zeigen, die du öffnest (Art. 6 Abs. 1 lit. f DSGVO). Deinen Standort fragen wir nicht ab.',
+      'Auf dem iPhone zeigt Apple Karten die Karte. Auf Android und im Browser laden wir Kartenkacheln von OpenFreeMap. Dabei erfährt der Kartendienst deine IP-Adresse und welchen Kartenausschnitt du ansiehst, sonst nichts. Das ist nötig, um dir die Karte zu zeigen, die du öffnest (Art. 6 Abs. 1 lit. f DSGVO).',
+      'Deinen Standort fragen wir nur ab, wenn du „In der Nähe“ oder den Standort-Knopf auf der Karte antippst und es deinem Gerät erlaubst. Die App rechnet damit auf deinem Gerät aus, wie weit es bis zu einem Ort ist, und zeigt dir auf der Karte, wo du bist. Dein Standort bleibt dabei auf deinem Gerät: Wir senden ihn nicht an unsere Server und speichern ihn nicht. Das Auslesen ist nötig für die Funktion, die du damit aufrufst (§ 25 Abs. 2 Nr. 2 TDDDG). Die Freigabe kannst du jederzeit in den Einstellungen deines Geräts zurücknehmen.',
+      '„Wie komm ich heim?“: Dein Zuhause (Adresse, Haltestelle oder Ort) speichern wir nur auf deinem Gerät. Für eine Antwort schickt die App die Koordinaten des Veranstaltungsorts und deines Zuhauses an unseren eigenen Fahrplan-Server; wir speichern sie dabei nicht. Tippst du „Mein Standort verwenden“, senden wir deinen Standort einmal an diesen Server, um die nächste Adresse zu finden, und speichern ihn nicht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Schaltest du „Heimweg begleiten“ ein, speichern wir bis wenige Stunden nach dem Abend: die Koordinaten deines Zuhauses auf etwa 100 m gerundet (ohne Adresse), den Ort und die Zeit, die gefundene Verbindung und die Gerätekennung für Mitteilungen. Damit prüfen wir am Abend die Verbindung und schicken dir die Erinnerung (Abschnitt 10). Auf dem iPhone geht die Anzeige auf dem Sperrbildschirm über Apple (Apple Push Notification Service). Schaltest du es aus, löschen wir die Daten sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
     ],
   },
   {
@@ -264,7 +272,7 @@ const TERMS: Block[] = [
   {
     heading: '5. Wie wir sortieren',
     body: [
-      '„Nach Zeit“ zeigt alles nach Beginn sortiert. „Für dich“ sortiert danach, ob ein Eintrag von unserer Redaktion hervorgehoben ist, ob er zu deinen Interessen passt und ob er zu deinem Alter passt. Das Wetter kann außerdem beeinflussen, welche Orte wir zuerst zeigen. Für Platzierungen bezahlt niemand. Sollte sich das ändern, kennzeichnen wir bezahlte Platzierungen deutlich als „Anzeige“.',
+      'Die Liste des Abends zeigt alles nach Beginn sortiert. Für das Highlight oben und die Reihe „Für dich“ zählt vor allem, ob ein Eintrag von unserer Redaktion hervorgehoben ist, ob er zu deinen Interessen und deinem Alter passt und ob du dem Laden folgst. Außerdem fließen ein: ob es einen Gruppen-Deal gibt, ob deine Crew ihn sich gemerkt hat, ob er gerade beliebt ist (siehe Datenschutzerklärung Abschnitt 6) und das Wetter. Für Platzierungen bezahlt niemand. Sollte sich das ändern, kennzeichnen wir bezahlte Platzierungen deutlich als „Anzeige“.',
     ],
   },
   {
@@ -291,7 +299,7 @@ const TERMS: Block[] = [
   {
     heading: '9. Melden und Moderation',
     body: [
-      'Ist dir ein Inhalt aufgefallen, der rechtswidrig ist oder gegen diese Regeln verstößt, nutze „Inhalt melden“ auf der jeweiligen Seite oder schreib uns eine E-Mail. Erkläre kurz, worum es geht und warum, und sag uns, wo genau der Inhalt zu finden ist. Wir prüfen jede Meldung zeitnah, sorgfältig und unvoreingenommen und sagen dir, was wir entschieden haben, wenn du uns eine Kontaktmöglichkeit gibst.',
+      'Ist dir ein Inhalt aufgefallen, der rechtswidrig ist oder gegen diese Regeln verstößt, nutze „Stimmt was nicht?“ auf der jeweiligen Seite oder schreib uns eine E-Mail. Erkläre kurz, worum es geht und warum, und sag uns, wo genau der Inhalt zu finden ist. Wir prüfen jede Meldung zeitnah, sorgfältig und unvoreingenommen und sagen dir, was wir entschieden haben, wenn du uns eine Kontaktmöglichkeit gibst.',
       'Wir prüfen Inhalte von Läden und Veranstaltern vor der Veröffentlichung von Hand. Wir setzen keine automatische Moderation ein. Verstößt ein Inhalt gegen das Recht oder diese Bedingungen, können wir ihn ablehnen, entfernen oder seine Sichtbarkeit einschränken und bei schweren oder wiederholten Verstößen Konten sperren. Dabei berücksichtigen wir die Interessen aller Beteiligten, auch die Meinungsfreiheit.',
       'Betrifft eine solche Maßnahme dich, erklären wir dir die Gründe, sofern wir dich erreichen können. Bist du nicht einverstanden, schreib uns. Wir sehen uns die Entscheidung dann noch einmal an. Der Weg zu den Gerichten steht dir immer offen.',
     ],
@@ -387,7 +395,7 @@ const PARTNERS: Block[] = [
   {
     heading: '9. Ranking und eigene Inhalte',
     body: [
-      'Wie wir sortieren, steht in den Nutzungsbedingungen unter „Wie wir sortieren“. Die wichtigsten Kriterien sind: Beginn, redaktionelle Hervorhebung, die Interessen und das Alter der Nutzer und das Wetter. Partner können eine bessere Platzierung zurzeit nicht kaufen.',
+      'Wie wir sortieren, steht in den Nutzungsbedingungen unter „Wie wir sortieren“. Die wichtigsten Kriterien sind: Beginn, redaktionelle Hervorhebung, die Interessen und das Alter der Nutzer, ob sie dem Laden folgen, ob es einen Gruppen-Deal gibt, wie beliebt ein Eintrag gerade ist und das Wetter. Partner können eine bessere Platzierung zurzeit nicht kaufen.',
       'Unsere Redaktion („mitda Redaktion“) stellt selbst Orte und Events ein und stellt den Wochenend-Drop zusammen. Diese Inhalte behandeln wir beim Sortieren wie eure, außer dass die Redaktion Einträge als Highlight auswählt.',
       'Daten: Ihr seht in der App die Zahlen zu euren eingelösten Deals. Wir nutzen zusammengefasste Nutzungszahlen, um mitda zu verbessern. Personenbezogene Daten von Gästen erhaltet ihr nicht und wir verkaufen keine Daten an Dritte.',
     ],

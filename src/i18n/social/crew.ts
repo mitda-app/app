@@ -1,4 +1,4 @@
-// Crew, friend signals, follow a place (docs/tech/SOCIAL.md). Keys: t('social.crew.<key>').
+// Crew, friend signals, follow a place or an organizer (docs/tech/SOCIAL.md). Keys: t('social.crew.<key>').
 export const de = {
   title: 'Crew',
   hero: 'Deine Crew.',
@@ -20,11 +20,15 @@ export const de = {
   cancel: 'Abbrechen',
 
   visible: 'Crew sieht, was ich merke',
-  visibleHint: 'Aus heißt: Niemand sieht, was du dir merkst oder wofür du stimmst.',
+  visibleHint: 'Aus heißt: Niemand sieht, was du dir merkst, wofür du stimmst oder wo du warst.',
 
   following: 'Folge ich',
-  followingEmptyTitle: 'Du folgst noch keinem Laden.',
-  followingEmpty: 'Noch nichts. Folgen kannst du auf der Seite einer Location.',
+  followingEmptyTitle: 'Du folgst noch niemandem.',
+  followingEmpty: 'Noch nichts. Folgen kannst du auf der Seite einer Location oder eines Events.',
+  organizer: 'Veranstalter',
+  unfollow: 'Entfolgen',
+  unfollowLabel: '%{name} entfolgen',
+  unfollowed: 'Du folgst %{name} nicht mehr.',
 
   emptyTitle: 'Noch keine Crew',
   empty: 'Mach einen Plan und schick den Link rum. Wer abstimmt, ist dabei.',
@@ -36,9 +40,17 @@ export const de = {
 
   follow: 'Folgen',
   followed: 'Folge ich',
+  followToast: 'Notiert. Wir melden uns, sobald hier was ansteht.',
+  followToastNamed: 'Notiert. Wir melden uns, sobald %{name} was Neues hat.',
+  // The sheet on an event page whose place and organizer can both be followed: a switch each.
+  followSheetTitle: 'Wem folgen?',
+  followSheetBody: 'Wir melden uns, sobald dort was Neues ansteht.',
+  followPlace: 'Ort: %{name}',
+  followOrganizer: 'Veranstalter: %{name}',
 
   notify: 'Crew Bescheid sagen',
   notified: 'Crew weiß Bescheid',
+  tooMany: 'Deine Crew weiß heute schon oft Bescheid. Morgen wieder.',
 };
 
 export const en: typeof de = {
@@ -60,11 +72,15 @@ export const en: typeof de = {
   cancel: 'Cancel',
 
   visible: 'Crew sees what I save',
-  visibleHint: 'Off means nobody sees what you save or vote for.',
+  visibleHint: 'Off means nobody sees what you save, vote for or where you’ve been.',
 
   following: 'Following',
-  followingEmptyTitle: 'You’re not following a place yet.',
-  followingEmpty: 'Nothing yet. You can follow on a place’s page.',
+  followingEmptyTitle: 'You’re not following anyone yet.',
+  followingEmpty: 'Nothing yet. You can follow on a place’s or an event’s page.',
+  organizer: 'Organizer',
+  unfollow: 'Unfollow',
+  unfollowLabel: 'Unfollow %{name}',
+  unfollowed: 'You no longer follow %{name}.',
 
   emptyTitle: 'No crew yet',
   empty: 'Make a plan and send the link round. Whoever votes is in.',
@@ -76,7 +92,14 @@ export const en: typeof de = {
 
   follow: 'Follow',
   followed: 'Following',
+  followToast: 'Noted. We’ll ping you when something’s on here.',
+  followToastNamed: 'Noted. We’ll ping you when %{name} has something new.',
+  followSheetTitle: 'Follow who?',
+  followSheetBody: 'We’ll ping you when something new is on there.',
+  followPlace: 'Place: %{name}',
+  followOrganizer: 'Organizer: %{name}',
 
   notify: 'Tell the crew',
   notified: 'Crew knows',
+  tooMany: 'Your crew has heard from you a lot today. Try again tomorrow.',
 };

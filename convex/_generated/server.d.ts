@@ -30,6 +30,14 @@ import type { DataModel } from "./dataModel.js";
 type Env = {
   readonly CONVEX_CLOUD_URL: string;
   readonly CONVEX_SITE_URL: string;
+  readonly ANDROID_PACKAGE: string | undefined;
+  readonly APNS_BUNDLE_ID: string | undefined;
+  readonly APNS_KEY_ID: string | undefined;
+  readonly APNS_KEY_P8: string | undefined;
+  readonly APNS_PRODUCTION: string | undefined;
+  readonly APNS_TEAM_ID: string | undefined;
+  readonly ATTEST_ENFORCE: string | undefined;
+  readonly ATTEST_IOS_APP_ID: string | undefined;
   readonly AUTH_APPLE_CLIENT_ID: string;
   readonly AUTH_APPLE_KEY_ID: string;
   readonly AUTH_APPLE_PRIVATE_KEY: string;
@@ -38,6 +46,8 @@ type Env = {
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
   readonly IP_HASH_SALT: string;
+  readonly PLAY_CLOUD_PROJECT_NUMBER: string | undefined;
+  readonly PLAY_INTEGRITY_SERVICE_ACCOUNT: string | undefined;
   readonly RESEND_API_KEY: string;
   readonly SITE_URL: string;
   readonly TRANSIT_URL: string | undefined;

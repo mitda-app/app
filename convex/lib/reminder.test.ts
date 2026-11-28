@@ -1,0 +1,165 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/reminder.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import {
+  changeCopy,
+  changeOf,
+  cleanupAt,
+  decide,
+  dueAtStart,
+  liveActivityPayload,
+  nextStep,
+  reminderCopy,
+  stepTimes,
+  toHeimwegState,
+} from './reminder.ts';
+import type { Connection, HomeAnswer } from './transit.ts';
+
+const TZ = 'Europe/Berlin';
+const at = (s: string) => Date.parse(`2026-11-${s}+01:00`);
+const MIN = 60_000;
+const AFTER = at('27T22:00:00'); // Friday, event ends 22:00
+
+const conn = (dep: string, o: Partial<Connection> = {}): Connection => ({
+  departs: at(dep),
+  arrives: at(dep) + 40 * MIN,
+  stop: 'Bf Mitte',
+  walkMin: 14,
+  changes: 1,
+  lines: ['C13', 'RB30'],
+  live: false,
+  ...o,
+});
+const last = (dep: string, o: Partial<Connection> = {}): HomeAnswer => ({ kind: 'last', last: conn(dep, o) });
+const gone: HomeAnswer = { kind: 'gone', first: conn('28T05:12:00', { stop: 'Zentralhaltestelle', walkMin: 3 }) };
+
+test('stepTimes: afternoon, then 60/30/10 min before leaving (departure minus walk), end after departure', () => {
+  const steps = stepTimes(last('27T23:35:00'), AFTER, TZ); // leave 23:21
+  assert.deepEqual(
+    steps.map((s) => [s.step, new Date(s.at).toISOString()]),
+    [
+      ['afternoon', '2026-11-27T14:00:00.000Z'],
+      ['m60', '2026-11-27T21:21:00.000Z'],
+      ['m30', '2026-11-27T21:51:00.000Z'],
+      ['m10', '2026-11-27T22:11:00.000Z'],
+      ['end', '2026-11-27T22:37:00.000Z'],
+    ],
+  );
+});
+
+test('stepTimes: event after midnight belongs to the evening before; no last connection = only afternoon, m60, end', () => {
+  const steps = stepTimes({ kind: 'unknown' }, at('28T01:00:00'), TZ);
+  assert.deepEqual(steps.map((s) => s.step), ['afternoon', 'm60', 'end']);
+  assert.equal(steps[0].at, at('27T15:00:00'));
+  // A connection before 16:00 makes the afternoon check pointless.
+  assert.ok(!stepTimes(last('27T15:30:00', { walkMin: 0 }), at('27T15:00:00'), TZ).some((s) => s.step === 'afternoon'));
+});
+
+test('stepTimes uses Berlin time across DST', () => {
+  const summer = Date.parse('2027-07-02T22:00:00+02:00');
+  assert.equal(stepTimes({ kind: 'unknown' }, summer, TZ)[0].at, Date.parse('2027-07-02T15:00:00+02:00'));
+});
+
+test('nextStep: next undone step; overdue ones collapse into the latest', () => {
+  const a = last('27T23:35:00');
+  assert.deepEqual(nextStep(a, AFTER, TZ, at('27T12:00:00'), []), { step: 'afternoon', at: at('27T15:00:00'), skip: [] });
+  assert.deepEqual(nextStep(a, AFTER, TZ, at('27T16:00:00'), ['afternoon']), { step: 'm60', at: at('27T22:21:00'), skip: [] });
+  // Departure moved 25 min earlier at the m60 check: m30 is now overdue, m10 is not.
+  const now = at('27T22:30:00');
+  assert.deepEqual(nextStep(last('27T23:10:00'), AFTER, TZ, now, ['afternoon', 'm60']), { step: 'm30', at: now, skip: [] });
+  // Both overdue: run m10 now, skip m30.
+  assert.deepEqual(nextStep(last('27T22:50:00'), AFTER, TZ, now, ['afternoon', 'm60']), { step: 'm10', at: now, skip: ['m30'] });
+  assert.equal(nextStep(a, AFTER, TZ, now, ['afternoon', 'm60', 'm30', 'm10', 'end']), null);
+});
+
+test('dueAtStart: a late opt-in skips what is due, never the end', () => {
+  assert.deepEqual(dueAtStart(last('27T23:35:00'), AFTER, TZ, at('27T22:55:00')), ['afternoon', 'm60', 'm30']);
+  assert.deepEqual(dueAtStart(last('27T23:35:00'), AFTER, TZ, at('27T10:00:00')), []);
+});
+
+test('cleanupAt: three hours after the night or the event, whichever is later', () => {
+  assert.equal(cleanupAt(AFTER, at('28T03:00:00')), at('28T06:00:00'));
+  assert.equal(cleanupAt(at('28T04:00:00'), at('28T03:00:00')), at('28T07:00:00'));
+});
+
+test('changeOf: only meaningful changes', () => {
+  const a = last('27T23:35:00');
+  assert.equal(changeOf(a, last('27T23:36:00')), 'none'); // < 2 min
+  assert.equal(changeOf(a, last('27T23:37:00')), 'later');
+  assert.equal(changeOf(a, last('27T23:20:00')), 'earlier');
+  assert.equal(changeOf(a, last('27T23:35:00', { stop: 'Zentralhaltestelle' })), 'stop');
+  assert.equal(changeOf(a, gone), 'gone');
+  assert.equal(changeOf(gone, a), 'back');
+  assert.equal(changeOf(a, { kind: 'unknown' }), 'none'); // failed check: silent
+  assert.equal(changeOf({ kind: 'unknown' }, a), 'none');
+  assert.equal(changeOf(gone, gone), 'none');
+});
+
+test('copy: planned reminder, changes, nothing left', () => {
+  const a = last('27T23:35:00');
+  assert.deepEqual(reminderCopy(a, 'none', at('27T22:51:00'), TZ), {
+    title: 'In 30 Min. los',
+    body: 'Letzte Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß',
+  });
+  assert.equal(reminderCopy(a, 'none', at('27T23:20:30'), TZ)?.title, 'Jetzt los');
+  assert.equal(reminderCopy(a, 'later', at('27T22:51:00'), TZ)?.body, 'Neue letzte Verbindung: 23:35 ab Bf Mitte · 14 Min. zu Fuß');
+  assert.equal(reminderCopy(last('27T23:35:00', { walkMin: 0 }), 'none', at('27T23:05:00'), TZ)?.body, 'Letzte Verbindung 23:35 ab Bf Mitte');
+  assert.equal(reminderCopy({ kind: 'walk', walkMin: 20 }, 'none', 0, TZ), null);
+  assert.deepEqual(changeCopy('later', last('27T23:50:00'), TZ), {
+    title: 'Du hast mehr Zeit',
+    body: 'Neue letzte Verbindung: 23:50 ab Bf Mitte · 14 Min. zu Fuß',
+  });
+  assert.equal(changeCopy('earlier', a, TZ)?.title, 'Früher los als gedacht');
+  assert.deepEqual(changeCopy('gone', gone, TZ), {
+    title: 'Heute fährt nichts mehr – Taxi?',
+    body: 'Erste Verbindung am Morgen: 05:12 ab Zentralhaltestelle',
+  });
+  assert.equal(changeCopy('back', a, TZ)?.title, 'Doch noch ein Weg heim');
+  assert.equal(changeCopy('none', a, TZ), null);
+});
+
+test('decide: one push at most, silent when nothing changed, failed checks keep the old answer', () => {
+  const a = last('27T23:35:00');
+  const base = { prev: a, reminded: false, now: at('27T22:21:00'), tz: TZ };
+  assert.deepEqual(decide({ ...base, step: 'm60', next: last('27T23:35:30') }), {
+    answer: last('27T23:35:30'), change: 'none', push: null, reminded: false, live: false,
+  });
+  const moved = decide({ ...base, step: 'm60', next: last('27T23:50:00') });
+  assert.equal(moved.push?.title, 'Du hast mehr Zeit');
+  assert.ok(moved.live && !moved.reminded);
+  const failed = decide({ ...base, step: 'afternoon', next: { kind: 'unknown' } });
+  assert.deepEqual(failed.answer, a);
+  assert.equal(failed.push, null);
+  const planned = decide({ ...base, step: 'm30', now: at('27T22:51:00'), next: a });
+  assert.equal(planned.push?.title, 'In 30 Min. los');
+  assert.ok(planned.reminded && !planned.live);
+  // Reminder missed at m30 (skipped): m10 carries it, and always updates the live surface.
+  const late = decide({ ...base, step: 'm10', now: at('27T23:11:00'), next: a });
+  assert.equal(late.push?.title, 'In 10 Min. los');
+  assert.ok(late.live);
+  assert.equal(decide({ ...base, step: 'm10', reminded: true, next: a }).push, null);
+});
+
+test('toHeimwegState and the Live Activity payload', () => {
+  const s = toHeimwegState(last('27T23:35:00', { live: true }), false);
+  assert.deepEqual(s, {
+    departs: at('27T23:35:00'),
+    leaveAt: at('27T23:21:00'),
+    stop: 'Bf Mitte',
+    lines: 'C13 › RB30',
+    walkMin: 14,
+    status: 'ok',
+    live: true,
+  });
+  assert.equal(toHeimwegState(last('27T23:35:00'), true)?.status, 'changed');
+  assert.equal(toHeimwegState(gone, true)?.status, 'gone');
+  assert.equal(toHeimwegState({ kind: 'unknown' }, false), null);
+  const p = liveActivityPayload(s!, 'end', 1_800_000_000_500, 1_800_000_900_000);
+  const cs = { name: 'Heimweg', props: JSON.stringify(s) };
+  assert.deepEqual(p, { aps: { timestamp: 1_800_000_000, event: 'end', 'content-state': cs, 'dismissal-date': 1_800_000_900 } });
+  const u = liveActivityPayload(s!, 'update', 0).aps;
+  assert.ok(!('dismissal-date' in u));
+  assert.equal(u['stale-date'], Math.floor(s!.leaveAt / 1000));
+});

@@ -6,9 +6,12 @@ import * as Notifications from 'expo-notifications';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { ListRow, Section, SwitchRow } from '@/components/form';
+import { Appear } from '@/components/motion';
+import { useToast } from '@/components/toast';
 import { Page } from '@/components/page';
 import { Segmented } from '@/components/segmented';
 import { space } from '@/constants/theme';
@@ -17,7 +20,8 @@ import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { CrewVisibleSwitch, Following } from '@/screens/crew';
 import { MyLists } from '@/screens/list';
-import { setHapticsEnabled } from '@/utils/haptics';
+import { haptic, setHapticsEnabled } from '@/utils/haptics';
+import { resetTips } from '@/utils/tips';
 import { hapticsOn, saveAppearance, savedAppearance, savedLanguage, saveHaptics, saveLanguage, type Appearance, type Language } from '@/utils/prefs';
 import { syncPushToken } from '@/utils/push';
 
@@ -46,6 +50,7 @@ export function SettingsScreen() {
   const me = useMe();
   const router = useRouter();
   const gate = useGate();
+  const toast = useToast();
   const crew = useQuery(api.crew.list, me ? {} : 'skip');
   const update = useMutation(api.users.updateProfile);
   const [dropDenied, setDropDenied] = useState(false);
@@ -68,78 +73,99 @@ export function SettingsScreen() {
 
   return (
     <Page title={t('account.settings')}>
-      {native ? (
-        <Section title={t('settings.appearance')}>
+      {/* What is there on opening is simply there; only the crew switch, which loads a moment later, fades in. */}
+      <LayoutAnimationConfig skipEntering>
+        {native ? (
+          <Section title={t('settings.appearance')}>
+            <View style={segment}>
+              <Segmented<Appearance>
+                options={[
+                  { value: 'system', label: t('settings.system') },
+                  { value: 'light', label: t('settings.light') },
+                  { value: 'dark', label: t('settings.dark') },
+                ]}
+                value={appearance}
+                onChange={(value) => {
+                  setAppearance(value);
+                  saveAppearance(value);
+                }}
+              />
+            </View>
+          </Section>
+        ) : null}
+
+        <Section title={t('settings.language')} footer={t('settings.languageHint')}>
           <View style={segment}>
-            <Segmented<Appearance>
+            <Segmented<Language>
               options={[
                 { value: 'system', label: t('settings.system') },
-                { value: 'light', label: t('settings.light') },
-                { value: 'dark', label: t('settings.dark') },
+                // Each language in its own name, so it can be found from the other one.
+                { value: 'de', label: 'Deutsch' },
+                { value: 'en', label: 'English' },
               ]}
-              value={appearance}
-              onChange={(value) => {
-                setAppearance(value);
-                saveAppearance(value);
-              }}
+              value={savedLanguage()}
+              onChange={setLanguage}
             />
           </View>
         </Section>
-      ) : null}
 
-      <Section title={t('settings.language')} footer={t('settings.languageHint')}>
-        <View style={segment}>
-          <Segmented<Language>
-            options={[
-              { value: 'system', label: t('settings.system') },
-              // Each language in its own name, so it can be found from the other one.
-              { value: 'de', label: 'Deutsch' },
-              { value: 'en', label: 'English' },
-            ]}
-            value={savedLanguage()}
-            onChange={setLanguage}
-          />
-        </View>
-      </Section>
+        <Section title={t('settings.notifications')} footer={dropDenied ? t('account.dropDenied') : undefined}>
+          {/* The Drop is sent to accounts: guests get the sign-in sheet instead of a switch that can't be saved. */}
+          {me ? (
+            <SwitchRow label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />
+          ) : (
+            <ListRow icon="drop" title={t('account.drop')} subtitle={t('account.dropHint')} onPress={() => gate('follow')} />
+          )}
+          {native ? <ListRow icon="bell" title={t('settings.systemNotifications')} onPress={() => Linking.openSettings()} /> : null}
+        </Section>
 
-      <Section title={t('settings.notifications')} footer={dropDenied ? t('account.dropDenied') : undefined}>
-        {/* The Drop is sent to accounts: guests get the sign-in sheet instead of a switch that can't be saved. */}
-        {me ? (
-          <SwitchRow label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />
-        ) : (
-          <ListRow icon="drop" title={t('account.drop')} subtitle={t('account.dropHint')} onPress={() => gate('follow')} />
-        )}
-        {native ? <ListRow icon="bell" title={t('settings.systemNotifications')} onPress={() => Linking.openSettings()} /> : null}
-      </Section>
-
-      {native ? (
+        {native ? (
+          <Section>
+            <SwitchRow
+              label={t('settings.haptics')}
+              hint={t('settings.hapticsHint')}
+              value={haptics}
+              onValueChange={(on) => {
+                setHaptics(on);
+                saveHaptics(on);
+                setHapticsEnabled(on);
+              }}
+            />
+          </Section>
+        ) : null}
+        {/* Web too: the welcome card is there as well. */}
         <Section>
-          <SwitchRow
-            label={t('settings.haptics')}
-            hint={t('settings.hapticsHint')}
-            value={haptics}
-            onValueChange={(on) => {
-              setHaptics(on);
-              saveHaptics(on);
-              setHapticsEnabled(on);
+          <ListRow
+            icon="drop"
+            title={t('settings.tipsReset')}
+            subtitle={t('settings.tipsResetHint')}
+            onPress={() => {
+              resetTips();
+              haptic.success();
+              toast.show(t('settings.tipsResetDone'));
             }}
           />
         </Section>
-      ) : null}
 
-      {crew ? (
-        <Section title={t('social.crew.title')}>
-          <CrewVisibleSwitch visible={crew.visible} />
-        </Section>
-      ) : null}
+        {crew ? (
+          <Appear>
+            <Section title={t('social.crew.title')}>
+              <CrewVisibleSwitch visible={crew.visible} />
+            </Section>
+          </Appear>
+        ) : null}
 
-      <Section title={t('settings.legal')} footer={version ? t('settings.version', { version }) : undefined}>
-        <ListRow icon="idCard" title={t('settings.imprint')} onPress={() => router.push('/legal/imprint' as Href)} />
-        <ListRow icon="shield" title={t('settings.privacy')} onPress={() => router.push('/legal/privacy' as Href)} />
-        <ListRow icon="help" title={t('settings.terms')} onPress={() => router.push('/legal/terms' as Href)} />
-        <ListRow icon="store" title={t('settings.partners')} onPress={() => router.push('/legal/partners' as Href)} />
-        <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />
-      </Section>
+        {/* Slides down to make room for it. */}
+        <Appear>
+          <Section title={t('settings.legal')} footer={version ? t('settings.version', { version }) : undefined}>
+            <ListRow icon="idCard" title={t('settings.imprint')} onPress={() => router.push('/legal/imprint' as Href)} />
+            <ListRow icon="shield" title={t('settings.privacy')} onPress={() => router.push('/legal/privacy' as Href)} />
+            <ListRow icon="help" title={t('settings.terms')} onPress={() => router.push('/legal/terms' as Href)} />
+            <ListRow icon="store" title={t('settings.partners')} onPress={() => router.push('/legal/partners' as Href)} />
+            <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />
+          </Section>
+        </Appear>
+      </LayoutAnimationConfig>
     </Page>
   );
 }

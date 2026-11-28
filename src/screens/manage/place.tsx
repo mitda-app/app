@@ -14,7 +14,10 @@ import { t } from '@/i18n';
 import { de } from '@/i18n/de';
 import { copyLink, shareLink } from '@/utils/share';
 
+import { AwarenessSection } from './awareness';
+import { useHours } from './hours';
 import { imageArgs, imageOf, ImageSection, type ImageState } from './image';
+import { LinksSection } from './links';
 import { InfoCard, PageState } from './page';
 
 type Place = NonNullable<FunctionReturnType<typeof api.manage.place>>;
@@ -49,16 +52,19 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
   const [address, setAddress] = useState(place.address);
   const [categories, setCategories] = useState(place.categories);
   const [tags, setTags] = useState(place.tags);
+  const [awareness, setAwareness] = useState(place.awareness);
   const [setting, setSetting] = useState(place.setting);
   const [priceLevel, setPriceLevel] = useState(place.priceLevel);
   const [image, setImage] = useState(() => imageOf(place));
   const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
+  const hours = useHours(place.hours);
   const { busy, error, run, fail } = useRun();
 
   const submit = () => {
     if (image.uploading) return fail(t('manage.shell.image.wait'));
+    if (hours.bad) return fail(t('hours.formError'));
     run(
-      () => updatePlace({ organizerId: org, placeId: place._id, name, address, categories, tags, setting, priceLevel, ...imageArgs(image) }),
+      () => updatePlace({ organizerId: org, placeId: place._id, name, address, categories, tags, awareness, setting, priceLevel, hours: hours.value, ...imageArgs(image) }),
       (saved) => {
         // The toast lives at the app root, so it stays while this screen closes.
         router.back();
@@ -109,6 +115,7 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
       <Section title={t('manage.shell.tags')}>
         <ChoiceChips options={options('tag', Object.keys(de.tag), place.tags)} value={tags} onChange={setTags} />
       </Section>
+      <AwarenessSection value={awareness} onChange={setAwareness} pending={place.awarenessPending} note={place.awarenessNote} />
       <Section title={t('manage.shell.setting')}>
         <View style={{ padding: space.lg }}>
           <Segmented options={SETTINGS} value={setting} onChange={setSetting} />
@@ -119,7 +126,9 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
           <Segmented options={PRICE_LEVELS} value={String(priceLevel)} onChange={(v) => setPriceLevel(Number(v))} />
         </View>
       </Section>
+      {hours.section}
       <ImageSection org={org} image={image} set={patchImage} />
+      <LinksSection placeId={place._id} />
     </FormScreen>
   );
 }

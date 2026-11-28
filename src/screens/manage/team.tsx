@@ -3,11 +3,13 @@ import { ConvexError } from 'convex/values';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
+import { Appear, slide } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
 import { StaggerIn } from '@/components/stagger-in';
 import { StatusLine } from '@/components/status-line';
@@ -141,42 +143,47 @@ export function ManageTeam({ org }: { org: string }) {
             <Segmented options={ROLES} value={inviteRole} onChange={setInviteRole} />
             <View style={{ gap: space.sm }}>
               <StatusLine text={inviting.error} error />
-              <Button
-                icon="share"
-                label={t('manage.team.createInvite')}
-                busy={inviting.busy}
-                // The new link shows under "open invites" and goes straight to the share sheet.
-                onPress={() => inviting.run(() => createInvite({ organizerId, role: inviteRole }), ({ token }) => void share(token))}
-              />
+              {/* An error line makes room above: the button glides down instead of jumping. */}
+              <Animated.View layout={slide}>
+                <Button
+                  icon="share"
+                  label={t('manage.team.createInvite')}
+                  busy={inviting.busy}
+                  // The new link shows under "open invites" and goes straight to the share sheet.
+                  onPress={() => inviting.run(() => createInvite({ organizerId, role: inviteRole }), ({ token }) => void share(token))}
+                />
+              </Animated.View>
             </View>
           </View>
         </Section>
       ) : null}
       {team.invites.length > 0 ? (
-        <Section title={t('manage.team.openInvites')}>
-          {team.invites.map((i) => (
-            <View key={i.id}>
-              <ListRow title={t(`manage.team.role.${i.role}`)} subtitle={t('manage.team.expires', { date: formatDate(i.expiresAt) })} />
-              <Actions style={{ paddingHorizontal: space.sm, paddingBottom: space.sm }}>
-                <Button variant="plain" icon="share" label={t('manage.team.shareAgain')} onPress={() => share(i.token)} />
-                <Button
-                  variant="plain"
-                  tone="destructive"
-                  icon="trash"
-                  label={t('manage.team.revoke')}
-                  onPress={() =>
-                    confirm({
-                      title: t('manage.team.revoke'),
-                      body: t('manage.team.revokeConfirm'),
-                      action: t('manage.team.revoke'),
-                      onConfirm: () => act(() => revokeInvite({ organizerId, inviteId: i.id }), t('manage.team.revoked')),
-                    })
-                  }
-                />
-              </Actions>
-            </View>
-          ))}
-        </Section>
+        <Appear>
+          <Section title={t('manage.team.openInvites')}>
+            {team.invites.map((i) => (
+              <View key={i.id}>
+                <ListRow title={t(`manage.team.role.${i.role}`)} subtitle={t('manage.team.expires', { date: formatDate(i.expiresAt) })} />
+                <Actions style={{ paddingHorizontal: space.sm, paddingBottom: space.sm }}>
+                  <Button variant="plain" icon="share" label={t('manage.team.shareAgain')} onPress={() => share(i.token)} />
+                  <Button
+                    variant="plain"
+                    tone="destructive"
+                    icon="trash"
+                    label={t('manage.team.revoke')}
+                    onPress={() =>
+                      confirm({
+                        title: t('manage.team.revoke'),
+                        body: t('manage.team.revokeConfirm'),
+                        action: t('manage.team.revoke'),
+                        onConfirm: () => act(() => revokeInvite({ organizerId, inviteId: i.id }), t('manage.team.revoked')),
+                      })
+                    }
+                  />
+                </Actions>
+              </View>
+            ))}
+          </Section>
+        </Appear>
       ) : null}
 
       <Section title={t('manage.team.roles')}>

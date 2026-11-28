@@ -5,8 +5,9 @@
 import { Host, Switch } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Stack, usePreventRemove } from 'expo-router';
-import { Children, useState, type ReactNode } from 'react';
-import { ScrollView, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import { Children, isValidElement, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Badge } from '@/components/badge';
@@ -14,13 +15,13 @@ import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
-import { Appear } from '@/components/motion';
+import { Appear, fadeIn, fadeOut, slide, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, MaxWideWidth, radius, space, touchTarget, type, type icons, WideBreakpoint } from '@/constants/theme';
+import { colors, control, duration, ease, MaxWideWidth, radius, space, touchTarget, type, type icons, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatEuro, parseEuro } from '@/utils/money';
@@ -30,12 +31,21 @@ const pad = { paddingHorizontal: space.lg, paddingVertical: space.md } as const;
 
 export type BadgeSpec = { label: string; tone: 'default' | 'muted' };
 
+/** An error comes and goes with a fade, and replaces the hint by cross-fading; a hint there from the start is just there. */
 function Caption({ error, hint }: { error?: string; hint?: string }) {
-  if (!error && !hint) return null;
+  const text = error ?? hint;
   return (
-    <ThemedText variant="caption" tone={error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion={error ? 'polite' : 'none'}>
-      {error ?? hint}
-    </ThemedText>
+    <LayoutAnimationConfig skipEntering>
+      {text ? (
+        <Appear>
+          <Swap id={text}>
+            <ThemedText variant="caption" tone={error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion={error ? 'polite' : 'none'}>
+              {text}
+            </ThemedText>
+          </Swap>
+        </Appear>
+      ) : null}
+    </LayoutAnimationConfig>
   );
 }
 
@@ -51,10 +61,18 @@ export function Field({
   keyboardType,
   autoCapitalize,
   maxLength,
+  onDone,
+  onSubmit,
+  autoComplete,
+  flush,
 }: {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
+  /** The person is done typing: return key, or the field loses focus. May fire twice. */
+  onDone?: () => void;
+  /** The return key alone (a form that sends): leaving the field does nothing. */
+  onSubmit?: () => void;
   placeholder?: string;
   error?: string;
   hint?: string;
@@ -62,15 +80,20 @@ export function Field({
   keyboardType?: TextInputProps['keyboardType'];
   autoCapitalize?: TextInputProps['autoCapitalize'];
   maxLength?: number;
+  autoComplete?: TextInputProps['autoComplete'];
+  /** Inside a surface that pads itself (a card): no padding of its own. */
+  flush?: boolean;
 }) {
   return (
-    <View style={[pad, { gap: space.xs }]}>
+    <View style={[flush ? null : pad, { gap: space.xs }]}>
       <ThemedText variant="subhead" tone="secondaryLabel">
         {label}
       </ThemedText>
       <TextInput
         value={value}
         onChangeText={onChangeText}
+        onBlur={onDone}
+        onSubmitEditing={onSubmit ?? onDone}
         placeholder={placeholder}
         placeholderTextColor={colors.tertiaryLabel}
         aria-label={label}
@@ -78,6 +101,8 @@ export function Field({
         multiline={multiline}
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
+        autoComplete={autoComplete}
+        autoCorrect={autoComplete === 'email' ? false : undefined}
         maxLength={maxLength}
         style={[
           type.body,
@@ -122,7 +147,7 @@ export function MoneyField({ label, cents, onChange }: { label: string; cents: n
 export function SwitchRow({ label, hint, value, onValueChange }: { label: string; hint?: string; value: boolean; onValueChange: (value: boolean) => void }) {
   return (
     <View style={[pad, { gap: space.xs }]}>
-      <Host matchContents={{ vertical: true }} style={{ width: '100%' }}>
+      <Host matchContents={{ vertical: true }} ignoreSafeArea="all" style={{ width: '100%' }}>
         <Switch label={label} value={value} onValueChange={onValueChange} />
       </Host>
       <Caption hint={hint} />
@@ -133,21 +158,37 @@ export function SwitchRow({ label, hint, value, onValueChange }: { label: string
 /** Grouped form section: one surface, hairline between its children. Wrap anything that isn't a kit piece in a padded View. */
 export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   return (
-    <View style={{ gap: space.sm }}>
-      {title ? <SectionHeader title={title} /> : null}
-      <View style={cardSurface}>
-        {Children.toArray(children).map((child, i) => (
-          <View key={i} style={{ borderTopWidth: i === 0 ? 0 : 1, borderTopColor: colors.separator }}>
-            {child}
-          </View>
-        ))}
-      </View>
-      {footer ? (
-        <ThemedText variant="caption" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
-          {footer}
-        </ThemedText>
-      ) : null}
-    </View>
+    <LayoutAnimationConfig skipEntering>
+      {/* The whole section glides when something above it comes, goes or grows. */}
+      <Animated.View layout={slide} style={{ gap: space.sm }}>
+        {title ? <SectionHeader title={title} /> : null}
+        {/* A row that comes or goes fades, the rows around it slide (MOTION.md "Appear"). Nothing on the first frame. */}
+        <Animated.View layout={slide} style={cardSurface}>
+          {/* Keyed by the child's own key, so a row added above doesn't remount (and re-stagger) every row below it. */}
+          {Children.toArray(children).map((child, i) => (
+            <Animated.View
+              key={isValidElement(child) && child.key != null ? child.key : i}
+              entering={fadeIn}
+              exiting={fadeOut}
+              layout={slide}>
+              {/* A hairline of its own, inset from the edge like a native list. A border on this animated view came out
+                  black on iOS (the dynamic colour got lost) and ran edge to edge. */}
+              {i === 0 ? null : <View style={{ height: StyleSheet.hairlineWidth, marginLeft: space.lg, backgroundColor: colors.separator }} />}
+              {child}
+            </Animated.View>
+          ))}
+        </Animated.View>
+        {footer ? (
+          <Appear>
+            <Swap id={footer}>
+              <ThemedText variant="caption" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
+                {footer}
+              </ThemedText>
+            </Swap>
+          </Appear>
+        ) : null}
+      </Animated.View>
+    </LayoutAnimationConfig>
   );
 }
 
@@ -156,6 +197,7 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
  * `leading`: anything in front instead of an icon (avatar, thumbnail, time stub, check mark).
  * `meta`: a quiet line above the title (time · place). `badges`: several tags in a row. `trailing` sits before the
  * chevron (a switch, a button, a price). `selected`: the row of a list-detail layout that is open.
+ * `accessory`: the glyph at the end of a pressable row that does something other than open a page (add, external).
  */
 export function ListRow({
   title,
@@ -167,9 +209,11 @@ export function ListRow({
   leading,
   onPress,
   trailing,
+  accessory = 'chevron',
   selected,
   accessibilityRole = 'button',
   accessibilityLabel,
+  above,
 }: {
   title: string;
   subtitle?: string;
@@ -180,39 +224,57 @@ export function ListRow({
   leading?: ReactNode;
   onPress?: () => void;
   trailing?: ReactNode;
+  accessory?: keyof typeof icons;
   selected?: boolean;
   accessibilityRole?: 'button' | 'link' | 'checkbox';
   accessibilityLabel?: string;
+  /** A block on its own line over the title, e.g. the way home's departure tile. */
+  above?: ReactNode;
 }) {
   const tags = badges ?? (badge ? [badge] : []);
   const content = (
     <>
+      {/* The open row of a list-detail layout: its fill fades (a platform colour, so opacity, not colour). */}
+      {selected === undefined ? null : (
+        <Animated.View
+          pointerEvents="none"
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.fill, opacity: selected ? 1 : 0, transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut }]}
+        />
+      )}
       {leading ?? (icon ? <Icon name={icon} color={colors.secondaryLabel} /> : null)}
       <View style={{ flex: 1, gap: space.xxs }}>
+        {above ? <View style={{ marginBottom: space.xs }}>{above}</View> : null}
         {meta ? (
-          <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-            {meta}
-          </ThemedText>
+          <Swap id={meta}>
+            <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
+              {meta}
+            </ThemedText>
+          </Swap>
         ) : null}
-        <ThemedText variant="headline">{title}</ThemedText>
+        <Swap id={title}>
+          <ThemedText variant="headline">{title}</ThemedText>
+        </Swap>
         {subtitle ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {subtitle}
-          </ThemedText>
+          <Swap id={subtitle}>
+            <ThemedText variant="subhead" tone="secondaryLabel">
+              {subtitle}
+            </ThemedText>
+          </Swap>
         ) : null}
         {tags.length ? (
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+          // A new review state ("Wartet" → "Abgelehnt") cross-fades.
+          <Swap id={tags.map((b) => b.label).join()} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
             {tags.map((b) => (
               <Badge key={b.label} label={b.label} muted={b.tone === 'muted'} />
             ))}
-          </View>
+          </Swap>
         ) : null}
       </View>
       {trailing}
-      {onPress ? <Icon name="chevron" size="inline" color={colors.tertiaryLabel} /> : null}
+      {onPress ? <Icon name={accessory} size="inline" color={colors.tertiaryLabel} /> : null}
     </>
   );
-  const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }, selected ? { backgroundColor: colors.fill } : null] as const;
+  const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }] as const;
   return onPress ? (
     <Touchable row accessibilityRole={accessibilityRole} accessibilityLabel={accessibilityLabel} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} style={style}>
       {content}
@@ -327,7 +389,8 @@ export function DateTimeField({
     <View style={[pad, { gap: space.xs }]}>
       <View style={{ minHeight: control.md, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
         <ThemedText>{label}</ThemedText>
-        {picker}
+        {/* iOS: the first tap turns the button into the system's picker, cross-faded in place. */}
+        <Swap id={os === 'ios' && value !== undefined ? 'picker' : 'button'}>{picker}</Swap>
       </View>
       <Caption error={error} />
       {os === 'android' && step ? (
@@ -422,29 +485,37 @@ export function FormScreen({
         {aside && !wide ? (
           <View style={{ gap: space.sm }}>
             {asideTitle ? <SectionHeader title={asideTitle} accessory={fold} /> : <View style={{ alignItems: 'flex-end' }}>{fold}</View>}
-            {folded ? null : <Appear>{aside}</Appear>}
+            {/* Folded and shown again it fades; with the page it is just there. */}
+            <LayoutAnimationConfig skipEntering>{folded ? null : <Appear>{aside}</Appear>}</LayoutAnimationConfig>
           </View>
         ) : null}
-        {children}
+        {/* One block, so the form glides up and down when the preview folds instead of jumping. */}
+        <Animated.View layout={slide} style={{ gap: pageContent.gap }}>
+          {children}
+        </Animated.View>
       </ScrollView>
-      <View
-        style={{
-          borderTopWidth: 1,
-          borderTopColor: colors.separator,
-          backgroundColor: colors.background,
-          paddingHorizontal: pageContent.padding,
-          paddingTop: space.md,
-          paddingBottom: Math.max(insets.bottom, space.md),
-        }}>
-        <View style={{ gap: space.sm, maxWidth: pageContent.maxWidth, width: '100%', alignSelf: 'center' }}>
-          <StatusLine text={error} error />
-          {/* wrap-reverse: when both don't fit in one row, the submit button stays on top. */}
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap-reverse', gap: space.sm }}>
-            {secondary ? <Button variant="tonal" label={secondary.label} onPress={secondary.onPress} disabled={disabled || busy} style={{ flexGrow: 1 }} /> : null}
-            <Button label={busy ? t('manage.shell.saving') : submitLabel} onPress={onSubmit} busy={busy} disabled={disabled} style={{ flexGrow: 1 }} />
+      {/* An error makes the bar taller: its top edge glides up over the form while the buttons glide down inside it by
+          as much, so they stay where they are. The border stays on a plain view (its platform colour, as in `Section`). */}
+      <Animated.View layout={slide}>
+        <View
+          style={{
+            borderTopWidth: 1,
+            borderTopColor: colors.separator,
+            backgroundColor: colors.background,
+            paddingHorizontal: pageContent.padding,
+            paddingTop: space.md,
+            paddingBottom: Math.max(insets.bottom, space.md),
+          }}>
+          <View style={{ gap: space.sm, maxWidth: pageContent.maxWidth, width: '100%', alignSelf: 'center' }}>
+            <StatusLine text={error} error />
+            {/* wrap-reverse: when both don't fit in one row, the submit button stays on top. */}
+            <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap-reverse', gap: space.sm }}>
+              {secondary ? <Button variant="tonal" label={secondary.label} onPress={secondary.onPress} disabled={disabled || busy} style={{ flexGrow: 1 }} /> : null}
+              <Button label={busy ? t('manage.shell.saving') : submitLabel} onPress={onSubmit} busy={busy} disabled={disabled} style={{ flexGrow: 1 }} />
+            </Animated.View>
           </View>
         </View>
-      </View>
+      </Animated.View>
     </View>
   );
 

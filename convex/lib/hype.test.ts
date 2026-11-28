@@ -63,3 +63,11 @@ test('proofOf: override wins, listed shows nothing computed, Neu only with a clo
   assert.equal(proofOf({ ...doc, hypeOverride: 'geheimtipp' }, 'listed'), 'geheimtipp');
   assert.equal(proofOf({ _creationTime: now - 30 * DAY }, 'highlight', now), null);
 });
+
+test('guest plans and votes count like opens: no people, capped at what accounts did', () => {
+  const now = 100 * 86_400_000;
+  const t = tally(now);
+  for (let i = 0; i < 1000; i++) t.anon('item0', 'plan', now);
+  assert.equal(t.items.get('item0')!.people.size, 0);
+  assert.equal(levels(['item0'], t.items).size, 0);
+});

@@ -1,6 +1,9 @@
 import { v } from 'convex/values';
 
 import { query } from './_generated/server';
+import { siteOf } from './feed';
+import { followableOrganizer } from './follows';
+import { signals } from './lib/awareness';
 import { activeDeal, dealValidAt, publicDeal } from './lib/deals';
 import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
@@ -26,6 +29,7 @@ export const get = query({
       startsAt: event.startsAt,
       endsAt: event.endsAt ?? null,
       categories: event.categories,
+      series: event.seriesId ?? null, // "Weniger davon" can turn the series down
       setting: event.setting,
       isFree: event.isFree,
       priceMin: event.priceMin ?? null,
@@ -33,14 +37,19 @@ export const get = query({
       ageMin: event.ageMin ?? null,
       ageMax: event.ageMax ?? null,
       solo: isSolo(event, visiblePlace),
+      awareness: signals(event.awareness, visiblePlace?.awareness), // its own signals plus its place's
       proof: proofOf(event, event.tier ?? visiblePlace?.tier ?? 'normal'),
+      tonightUntil: event.status === 'published' ? (event.tonightUntil ?? null) : null, // "Heute was los" until then (HYPE.md "Live signals")
       ticketUrl: event.ticketUrl ?? null,
       source: event.source,
       sourceUrl: event.sourceUrl ?? null,
       verifiedAt: event.verifiedAt,
       cancelled: event.status === 'cancelled',
+      cancelReason: (event.status === 'cancelled' && event.cancelReason) || null,
       ...(await imageFor(ctx, event, visiblePlace)),
-      place: visiblePlace ? { _id: visiblePlace._id, name: visiblePlace.name, address: visiblePlace.address } : null,
+      program: event.program ?? [],
+      place: visiblePlace ? { _id: visiblePlace._id, name: visiblePlace.name, address: visiblePlace.address, ...siteOf(visiblePlace) } : null,
+      organizer: await followableOrganizer(ctx, event, visiblePlace), // { _id, name } when it can be followed apart from the place (docs/tech/SOCIAL.md "Folgen")
       deal: deal && city && dealValidAt(deal, event.startsAt, city.timezone) ? publicDeal(deal) : null,
     };
   },

@@ -8,6 +8,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
+import { Appear } from '@/components/motion';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
 import { StaggerIn } from '@/components/stagger-in';
@@ -19,6 +20,7 @@ import { haptic } from '@/utils/haptics';
 
 import { ago } from './ago';
 import { Actions, ListSkeleton, Page } from './page';
+import { VenueReports } from './reports';
 
 type Notice = FunctionReturnType<typeof api.notify.mine>[number];
 
@@ -29,6 +31,8 @@ const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: '
   'item.hidden': { key: 'itemHidden', icon: 'eyeOff', fallback: 'item', reason: true },
   'place.changeApproved': { key: 'placeChangeApproved', icon: 'store', fallback: 'venue' },
   'place.changeRejected': { key: 'placeChangeRejected', icon: 'warning', fallback: 'venue', reason: true },
+  'awareness.approved': { key: 'awarenessApproved', icon: 'checked', fallback: 'item' },
+  'awareness.rejected': { key: 'awarenessRejected', icon: 'warning', fallback: 'item', reason: true },
   'request.approved': { key: 'requestApproved', icon: 'shield', fallback: 'venue' },
   'request.rejected': { key: 'requestRejected', icon: 'inbox', fallback: 'venue', reason: true },
 };
@@ -121,21 +125,27 @@ export function ManageActivity({ org }: { org: string }) {
   return (
     <Page title={title}>
       {unread.length > 0 ? (
-        <Actions>
-          <Button variant="tonal" icon="check" label={t('manage.shell.notice.markAll')} onPress={markAll} />
-        </Actions>
+        <Appear>
+          <Actions>
+            <Button variant="tonal" icon="check" label={t('manage.shell.notice.markAll')} onPress={markAll} />
+          </Actions>
+        </Appear>
       ) : null}
-      {rows.length === 0 ? (
-        <Message icon="bell" title={t('manage.shell.notice.emptyTitle')} body={t('manage.shell.notice.empty')} action={{ label: t('manage.shell.notice.back'), onPress: () => router.back() }} />
-      ) : (
-        <Section>
-          {rows.map((n, i) => (
-            <StaggerIn key={n._id} index={i}>
-              <Row n={n} now={now} onPress={() => open(n)} />
-            </StaggerIn>
-          ))}
-        </Section>
-      )}
+      {all ? null : <VenueReports org={org} />}
+      {/* The button above goes and the reports come with their own query: the list glides to its place. */}
+      <Appear>
+        {rows.length === 0 ? (
+          <Message icon="bell" title={t('manage.shell.notice.emptyTitle')} body={t('manage.shell.notice.empty')} action={{ label: t('manage.shell.notice.back'), onPress: () => router.back() }} />
+        ) : (
+          <Section>
+            {rows.map((n, i) => (
+              <StaggerIn key={n._id} index={i}>
+                <Row n={n} now={now} onPress={() => open(n)} />
+              </StaggerIn>
+            ))}
+          </Section>
+        )}
+      </Appear>
     </Page>
   );
 }

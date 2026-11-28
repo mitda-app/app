@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkName, checkToken, isOver, isTonight, leading, minutesUntil, newShareToken, nextUp, planState } from './plan.ts';
+import { atOn, checkName, checkToken, daysAhead, defaultAt, isOver, isTonight, leading, minutesUntil, newShareToken, nextUp, optionIds, optionOf, planState, saneAt, tally } from './plan.ts';
 
 test('share tokens are url-safe, 22 chars and unique', () => {
   const tokens = new Set(Array.from({ length: 1000 }, newShareToken));
@@ -72,4 +72,87 @@ test('minutes until the start never go below zero', () => {
   assert.equal(minutesUntil(NOW + 90 * 60_000, NOW), 90);
   assert.equal(minutesUntil(NOW + 30_001, NOW), 1);
   assert.equal(minutesUntil(NOW - H, NOW), 0);
+});
+
+test('a person who picks two options counts once', () => {
+  const vote = (guestToken: string, eventId: string) => ({ guestToken, eventId, displayName: guestToken });
+  const { people, names } = tally([vote('lena', 'a'), vote('lena', 'b'), vote('max', 'a')]);
+  assert.equal(people, 2);
+  assert.deepEqual(names.get('a'), ['lena', 'max']);
+  assert.deepEqual(names.get('b'), ['lena']);
+  assert.equal(names.get('c'), undefined);
+});
+
+test('"can not come" is an answer, not a vote for an option', () => {
+  const t = tally([
+    { guestToken: 'lena', eventId: 'a', displayName: 'Lena' },
+    { guestToken: 'lena', eventId: 'b', displayName: 'Lena' },
+    { guestToken: 'max', displayName: 'Max' },
+    { guestToken: 'ida', displayName: 'Ida' },
+  ]);
+  assert.equal(t.people, 1);
+  assert.equal(t.answered, 3);
+  assert.deepEqual(t.out, ['Max', 'Ida']);
+  assert.deepEqual([...t.names.keys()], ['a', 'b']);
+  assert.deepEqual(tally([]), { people: 0, names: new Map(), out: [], answered: 0 });
+});
+
+// --- Places in a plan ---
+test('options are events then places; a plan from before places has only events', () => {
+  assert.deepEqual(optionIds({ eventIds: ['e1'], placeIds: ['p1', 'p2'] }), ['e1', 'p1', 'p2']);
+  assert.deepEqual(optionIds({ eventIds: ['e1', 'e2'] }), ['e1', 'e2']);
+  assert.equal(optionOf({ eventId: 'e1' }), 'e1');
+  assert.equal(optionOf({ placeId: 'p1' }), 'p1');
+  assert.equal(optionOf({}), undefined);
+});
+
+test('a vote for a place counts like a vote for an event', () => {
+  const t = tally([
+    { guestToken: 'lena', eventId: 'e1', displayName: 'Lena' },
+    { guestToken: 'lena', placeId: 'p1', displayName: 'Lena' },
+    { guestToken: 'max', placeId: 'p1', displayName: 'Max' },
+    { guestToken: 'ida', displayName: 'Ida' },
+  ]);
+  assert.equal(t.people, 2);
+  assert.equal(t.answered, 3);
+  assert.deepEqual(t.names.get('p1'), ['Lena', 'Max']);
+  assert.deepEqual(t.names.get('e1'), ['Lena']);
+  assert.deepEqual(t.out, ['Ida']);
+  // A place option starts at the plan's `at`: it leads, wins and is over like any other option.
+  const options = [opt('e1', NOW + 3 * H, 1), opt('p1', NOW + 2 * H, 2)];
+  assert.equal(leading(options)?._id, 'p1');
+  assert.equal(planState({ status: 'locked', winnerId: 'p1', options }, NOW), 'fixed');
+  assert.equal(planState({ status: 'locked', winnerId: 'p1', options }, NOW + 9 * H), 'over');
+});
+
+test('"Wann?" starts at 20:00 today, or the next full hour once that has passed', () => {
+  const tz = 'Europe/Berlin';
+  const at = (h: number, min = 0, d = 27) => Date.UTC(2026, 10, d, h - 1, min); // Berlin is UTC+1 in November
+  assert.equal(defaultAt(at(18), tz), at(20));
+  assert.equal(defaultAt(at(19, 59), tz), at(20));
+  assert.equal(defaultAt(at(20), tz), at(21));
+  assert.equal(defaultAt(at(21, 30), tz), at(22));
+  assert.equal(defaultAt(at(23, 30), tz), at(0, 0, 28)); // past midnight: tomorrow's date
+  assert.equal(defaultAt(at(3), tz), at(20));
+});
+
+test('a day and a time of day make the time of a plan, in the city', () => {
+  const tz = 'Europe/Berlin';
+  assert.equal(atOn(NOW, tz, 0, 21, 30), Date.UTC(2026, 10, 27, 20, 30));
+  assert.equal(atOn(NOW, tz, 2, 19), Date.UTC(2026, 10, 29, 18));
+  assert.equal(atOn(NOW, tz, 5, 20), Date.UTC(2026, 11, 2, 19)); // over the end of the month
+  assert.equal(daysAhead(NOW, NOW, tz), 0);
+  assert.equal(daysAhead(atOn(NOW, tz, 3, 0, 30), NOW, tz), 3);
+  assert.equal(daysAhead(Date.UTC(2026, 10, 27, 23, 30), NOW, tz), 1); // 00:30 in Berlin is tomorrow
+  // Summer time: 20:00 in Berlin is 18:00 UTC.
+  assert.equal(atOn(Date.UTC(2026, 6, 1, 10), tz, 0, 20), Date.UTC(2026, 6, 1, 18));
+});
+
+test('the time of a plan must be ahead (or tonight) and within the 90 days a plan lives', () => {
+  assert.equal(saneAt(NOW + 2 * H, NOW), true);
+  assert.equal(saneAt(NOW - 2 * H, NOW), true); // already there
+  assert.equal(saneAt(NOW - 7 * H, NOW), false);
+  assert.equal(saneAt(NOW + 89 * 24 * H, NOW), true);
+  assert.equal(saneAt(NOW + 91 * 24 * H, NOW), false);
+  assert.equal(saneAt(NaN, NOW), false);
 });

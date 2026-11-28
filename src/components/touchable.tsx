@@ -44,7 +44,8 @@ export function Touchable({ style, row, onPressIn, onPressOut, ...rest }: Toucha
         row && pressed && os === 'ios' ? { backgroundColor: colors.fill } : null,
         // The one disabled look of every custom pressable.
         off ? { opacity: unfitOpacity } : null,
-        { transitionProperty: ['transform', 'opacity', 'backgroundColor'], transitionDuration: duration.press, transitionTimingFunction: ease.cssOut },
+        // No backgroundColor: Reanimated CSS transitions can't interpolate PlatformColor (colors.fill) and throw.
+        { transitionProperty: ['transform', 'opacity'], transitionDuration: duration.press, transitionTimingFunction: ease.cssOut },
       ]}
       {...rest}
     />

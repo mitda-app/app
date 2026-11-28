@@ -4,7 +4,7 @@ import { FilterChip, Text } from '@expo/ui/jetpack-compose';
 import type { ChipProps } from '@/components/chip';
 import { haptic } from '@/utils/haptics';
 
-/** Native Material 3 filter chip (dynamic color, system ripple and check icon). */
+/** Native Material 3 filter chip (dynamic color, system ripple and check icon). `category` is ignored: Material You. */
 export function Chip({ label, selected, onPress }: ChipProps) {
   return (
     <Host matchContents>

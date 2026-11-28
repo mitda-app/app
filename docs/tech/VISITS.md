@@ -1,0 +1,93 @@
+# Visits: "Wie war's?"
+
+Product context: [../PRODUCT.md](../PRODUCT.md) §4 (no public numbers), §7.2 (no profiles, comments or chat). Owner decisions: 2026-11-27.
+
+**Goal:** the morning after a night out the app asks one question about the event or place the person probably went to. The answer keeps our data honest ("Fand nicht statt"), teaches the personal ranking and gives the crew a line. It is never a public rating: no stars, no counts, no text.
+
+## The question
+
+One card per thing at the top of the Pläne tab ("Wie war's gestern?"), four answers in one tap: **War super · War okay · Nicht meins · War nicht da**, plus a quiet link **Fand nicht statt**.
+
+- A night ends at 06:00 the next morning (`day`, as on redemptions). The card shows from then, until it is answered, at most 7 days.
+- At most 3 cards, surest hint first, then the newest night.
+- An event that was cancelled, taken down or deleted is not asked about.
+- **Guests see the card too**, so that it is a reason to sign up: a fixed plan this device knows (it made the plan or voted for the winner) whose evening is over. A tap opens the sign-in sheet (`useGate('visit')`); the tap waits on the device for an hour and is saved right after the sign-in.
+
+## Hints
+
+No proof needed: any one of these is enough for the card. `visits.hint` keeps the strongest.
+
+| Hint | What it is | Read from |
+|---|---|---|
+| `redeem` | A deal activated at the place that night → the place | `redemptions` |
+| `near` | The phone was within 200 m of the place (plus a big site's radius) from 30 min before the start until the end (no end: start + 6 h), while the event page was open | the device, see Privacy |
+| `round` | Host or accepted member of an Offene Runde there | `rounds`, `roundMembers` |
+| `plan` | A fixed plan whose winner was that night; the planner and whoever voted for the winner. A place that won counts by the plan's `at`. Only a plan made before its winner began: a night can't be claimed afterwards | `plans`, `votes` |
+| `home` | A Heimweg night reminder for it, on a device the account is signed in on | `homeReminders`, `pushTokens` |
+| `calendar` | Tapped "In den Kalender" for it, signed in | the device |
+| `saved` | Saved the event to a list. Weakest: **card only, no push.** A saved place names no night and never counts | `lists` |
+
+**The morning job** (`visits.morning`, hourly; acts per city by its own clock):
+
+- **05:00 and 11:00:** `collect` reads what the night left behind and writes one `visits` row per person and thing. Most of it does not last (rounds go a day after the event, Heimweg reminders from 06:00, plans after 90 days), so the row stands alone. 05:00 is for the reminders, 11:00 catches the rest; running twice is safe.
+- **11:00:** one push per person, about the thing we are surest of: "Wie war's gestern?" with its name, opening the Pläne tab. Not for `saved`. Not for anyone known to be under 16 ([AGE.md](AGE.md) rule 8); their card still shows. Guests get none (no push token).
+
+`calendar` and `near` are written by the client the moment they happen (`visits.hint`). The server only takes `near` while the event runs and `calendar` until it is over, so a night can't be claimed afterwards.
+
+## What an answer does
+
+| Answer | Ranking ([RANKING.md](RANKING.md)) | Hype ([HYPE.md](HYPE.md)) | Crew line ([SOCIAL.md](SOCIAL.md)) |
+|---|---|---|---|
+| War super | Taste +5 for the item's categories, like a redemption. Lifts the "already seen" penalty for that series or place: it should come up again | Counts 5 for the place | "Lena fand's super" |
+| War okay | — | — | "Lena war schon da" |
+| Nicht meins | Taste −5 for the categories, never below 0 | — | — |
+| War nicht da | — | — | — |
+| Fand nicht statt | — (kept as "War nicht da") | — | — |
+
+- **Crew line:** on a place (cards and page), also when the visit was an event there; on an event only when it is a **later date of the same series**. One line per item, the strongest: "fand's super" → "war schon da" → "hat's auf dem Schirm". Only members with `crewVisible` on. Friend-scoped, so shown at any number (PRODUCT §4).
+- **Fand nicht statt** files a report with the fixed reason `notHeld` through the normal queue ([LEGAL.md](LEGAL.md#reports)). Nothing is hidden automatically.
+- Hype is never a number: a "super" is one more signal in the hourly job.
+
+## Nochmal?
+
+Owner decision, 2026-11-28. Right after **War super** the card turns into an offer to do it again with the same people: one tap starts a new vote ([SHARING.md](SHARING.md)).
+
+**What is offered** is a ladder; the first step that fits leads, the steps below it add one or two:
+
+1. The liked thing was an event of a **series** → its next date, however far off.
+2. It was an **event** → another event at the same place in the next 14 days that shares its main category (the first of its categories).
+3. It was a **place** → the place itself, on the same weekday next week. A visit to a place only knows the night, so the time is 20:00. Closed then by its known hours (`openAt`): the next evening within a week on which it is open. Unknown hours make no claim.
+4. Fill up: events of the same main category in the next 14 days on a similar weekday and time (both on a Friday or Saturday night or both on a weeknight, starting at most 3 h apart; a night runs to 06:00), best first by tier × hype, the earlier one on a tie. Never a "listed" one.
+
+- A plan needs two options, so the offer is the lead plus one or two (never more than three; one date per series). **Fewer than two: no offer**, and the card leaves with the thanks, as after any other answer.
+- Never something cancelled, taken down, already begun or outside the person's legal age ([AGE.md](AGE.md); an unknown age fits everything). Checked when the offer shows (`again.offer` is a live query, so an option that is cancelled meanwhile drops out) and again by `plans.create` when the plan is made.
+- **The card:** in place of the four answers "Nochmal?", the lead with its date ("Kneipenquiz · Di., 8.12., 20:00"), the others in one quiet line ("Oder: …"), the filled "Wer ist mitda?" and a plain "Heute nicht", which lets the card leave. The button makes the plan through `useSharePlan` (`shareOffer`: these options instead of the tray, which stays as it is; a place's proposed time becomes `plans.at`) and opens the share sheet, where "Crew Bescheid sagen" sends the crew its push and "Wann?" can still move a place's time.
+- No numbers anywhere (PRODUCT §4): hype only orders the fill.
+
+## Data
+
+`visits`: `userId`, `eventId?` and/or `placeId?` (an event's row also names its place; a row without an event is about the place itself), `seriesId?`, `day` (the night, `YYYY-MM-DD`), `hint`, `rating?` (`super` / `okay` / `no` / `absent`; unset = not answered). One row per person, thing and night. Indexes `by_user_day`, `by_day`.
+
+Deleted with the account (`removeUserVisits`) and after 3 years (`visits.cleanup`, daily).
+
+## Privacy
+
+- **The position never leaves the device.** The `near` hint is decided in `src/hooks/use-visit-hint.ts` from a position the device already has ("In der Nähe" is on); it never asks for the permission. What is sent is "was near event X".
+- A visit says where an account was on which night: personal data. Ratings and the two device hints must be named in the privacy policy ([LEGAL.md](LEGAL.md) to-do). The crew line runs on legitimate interest with the `crewVisible` off switch, as the other crew signals do.
+- Nobody but the person and their crew (first name, one line) ever sees a visit. Venues see nothing.
+
+## Code
+
+- `convex/lib/visits.ts`: the pure rules with tests (hints and their order, which give a push, a night's bounds, dedupe, the cap, who a plan speaks for, the location check).
+- `convex/visits.ts`: `pending` (the cards), `answer`, `hint`, `morning`, `cleanup`, `visitedBy` (crew line), `removeUserVisits`.
+- Client: `src/screens/plans/visit-card.tsx` (`VisitCards`, mounted at the top of the Pläne tab), `src/hooks/use-visit-hint.ts`, copy in `src/i18n/visits.ts`.
+- `VisitCards` takes `afterSuper(visit, done)`: what a card shows instead of the answers right after "War super" (for the "Nochmal?" offer). The card stays until `done()` is called.
+- "Nochmal?": `convex/lib/again.ts` (the ladder, pure, with tests: `again`, `placeAt`, `similar`), `convex/again.ts` (`offer`: loads the candidates, one read of the city's next 14 days plus the series' next dates), `src/screens/plans/again.tsx` (`Again`, passed as `afterSuper` in the Pläne tab), copy in `src/i18n/again.ts`.
+
+## Open
+
+- No switch to turn the morning push off (apart from the system's notification settings).
+- An answer can't be changed afterwards: the card is gone. `visits.answer` would take it.
+- A "super" for an event speaks for its place in the hype job, not for the next dates of its series.
+- The morning job reads each source up to 2000 rows per run and the plans without an index on the winner; fine for one city.
+- "Nochmal?" is asked for after the tap, so the card is briefly just its title before the offer fades in. It reads at most 500 events of the city's next 14 days and filters in memory; fine for one city. A place's original time (the redemption, the plan's `at`) is not carried on the visit, so a place is always proposed for 20:00. When a closed day moves that proposal a week or more ahead, the share sheet's "Wann?" strip (seven days) marks no day; the time is kept and can still be changed.

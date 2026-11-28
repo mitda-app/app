@@ -4,6 +4,7 @@ import { ConvexError } from 'convex/values';
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -14,14 +15,15 @@ import { SectionHeader } from '@/components/card';
 import { Field, ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { LegalNote } from '@/components/legal';
-import { Appear } from '@/components/motion';
-import { Page, PageTitle } from '@/components/page';
+import { Appear, fadeOut, skeletonOut, slide, Swap } from '@/components/motion';
+import { Page, pageContent, PageTitle } from '@/components/page';
 import { DetailState, Message } from '@/components/screen-state';
 import { Sheet, useCloseSheet } from '@/components/sheet';
 import { SignUpPrompt } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { StatusLine } from '@/components/status-line';
+import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
@@ -87,9 +89,8 @@ function useToggle() {
   });
 }
 
-/** The bookmark next to the main button on event and place pages. Tap: the default list. Long-press: pick lists. */
-export function SaveButton({ kind, id }: Item) {
-  const brand = useBrand();
+/** Saving an entry: `press` toggles the default list, `pick` opens "which list?". The bookmark and the hero's double-tap share it. */
+export function useSave({ kind, id }: Item) {
   const router = useRouter();
   const gate = useGate();
   const toast = useToast();
@@ -112,6 +113,13 @@ export function SaveButton({ kind, id }: Item) {
       toast.show(errorText(e));
     });
   };
+  return { saved, press, pick };
+}
+
+/** The bookmark next to the main button on event and place pages. Tap: the default list. Long-press: pick lists. */
+export function SaveButton(item: Item) {
+  const brand = useBrand();
+  const { saved, press, pick } = useSave(item);
 
   return (
     // Not `IconButton`: it has no long-press, hint or accessibility actions.
@@ -125,7 +133,7 @@ export function SaveButton({ kind, id }: Item) {
       onPress={press}
       onLongPress={pick}
       style={{ width: control.md, height: control.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.fill }}>
-      <Icon name={saved ? 'saved' : 'save'} color={saved ? brand.accent : colors.label} />
+      <Icon name={saved ? 'saved' : 'save'} color={saved ? brand.selected : colors.label} />
     </Touchable>
   );
 }
@@ -150,7 +158,9 @@ export function SaveSheet({ kind, id }: Item) {
       actions={<Button icon="add" label={t('social.lists.create')} onPress={add} busy={busy} disabled={!title.trim()} />}>
       {/* shortcut: no ScrollView in a fitToContents sheet (sheet.tsx), so 20 lists on a small phone can run past the screen; switch to fixed detents + a list if people hit that. */}
       {lists === undefined ? (
-        <Skeleton height={touchTarget} />
+        <Animated.View exiting={skeletonOut}>
+          <Skeleton height={touchTarget} />
+        </Animated.View>
       ) : lists.length ? (
         <Section>
           {lists.map((l) => (
@@ -169,7 +179,10 @@ export function SaveSheet({ kind, id }: Item) {
               <ThemedText variant="headline" style={{ flex: 1 }}>
                 {l.title}
               </ThemedText>
-              <Icon name={l.has ? 'checked' : 'unchecked'} color={l.has ? brand.accent : colors.tertiaryLabel} />
+              {/* Select (MOTION.md): the check cross-fades, as on the vote's options. */}
+              <Swap id={l.has ? 'on' : 'off'}>
+                <Icon name={l.has ? 'checked' : 'unchecked'} color={l.has ? brand.selected : colors.tertiaryLabel} />
+              </Swap>
             </Touchable>
           ))}
         </Section>
@@ -193,31 +206,38 @@ export function MyLists() {
   const router = useRouter();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const lists = useQuery(api.lists.mine, isAuthenticated ? {} : 'skip');
-  if (isLoading || (isAuthenticated && !lists)) return <Skeleton height={touchTarget * 3} />;
-  if (!lists) return null;
-  if (lists.length === 0) {
-    return (
-      <Message
-        icon="saved"
-        title={t('social.lists.emptyTitle')}
-        body={t('social.lists.emptyMine')}
-        action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
-      />
-    );
-  }
+  const state = isLoading || (isAuthenticated && !lists) ? 'loading' : !lists ? null : lists.length ? 'lists' : 'empty';
+  if (!state) return null;
+  // The skeleton fades into the lists, never a blink.
   return (
-    <Section>
-      {lists.map((l, i) => (
-        <StaggerIn key={l._id} index={i}>
-          <ListRow title={l.title} subtitle={t('social.lists.count', { count: l.count })} onPress={() => router.push(`/l/${l.token}` as Href)} />
-        </StaggerIn>
-      ))}
-    </Section>
+    <Swap id={state}>
+      {!lists ? (
+        <Skeleton height={touchTarget * 3} />
+      ) : lists.length === 0 ? (
+        <Message
+          icon="heart-stool"
+          title={t('social.lists.emptyTitle')}
+          body={t('social.lists.emptyMine')}
+          action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+        />
+      ) : (
+        <Section>
+          {lists.map((l, i) => (
+            <StaggerIn key={l._id} index={i}>
+              <ListRow title={l.title} subtitle={t('social.lists.count', { count: l.count })} onPress={() => router.push(`/l/${l.token}` as Href)} />
+            </StaggerIn>
+          ))}
+        </Section>
+      )}
+    </Swap>
   );
 }
 
-/** The list page's scaffold. Like the vote page: on the web the wordmark stands in for the app header. */
-function Frame({ title, children }: { title: string; children: ReactNode }) {
+/**
+ * The list page's scaffold. Like the vote page: on the web the wordmark stands in for the app header.
+ * `state` names what is shown: a new one cross-fades with the old (skeleton → list), with the page's own gap.
+ */
+function Frame({ title, state, children }: { title: string; state: 'loading' | 'list'; children: ReactNode }) {
   const router = useRouter();
   return (
     <Page automaticallyAdjustKeyboardInsets>
@@ -227,7 +247,9 @@ function Frame({ title, children }: { title: string; children: ReactNode }) {
           <BrandMark kind="wordmark" size={112} />
         </Touchable>
       ) : null}
-      {children}
+      <Swap id={state} style={{ gap: pageContent.gap }}>
+        {children}
+      </Swap>
     </Page>
   );
 }
@@ -245,6 +267,7 @@ export function ListPage({ token }: { token: string }) {
   const list = useQuery(api.lists.get, { token, now });
   const rename = useMutation(api.lists.rename);
   const remove = useMutation(api.lists.remove);
+  const toggle = useToggle();
   const [draft, setDraft] = useState<string>(); // set while renaming
   const [leaving, setLeaving] = useState(false);
   const { run, busy, error, setError } = useListRun();
@@ -252,10 +275,14 @@ export function ListPage({ token }: { token: string }) {
   // `leaving`: the deleted list turns null a moment before the screen is gone; keep the skeleton instead of "not found".
   if (list === undefined || leaving) {
     return (
-      <Frame title="">
-        <View style={{ gap: space.sm }}>
-          <Skeleton width="30%" height={type.label.lineHeight} />
-          <Skeleton width="80%" height={type.display.lineHeight} />
+      <Frame title="" state="loading">
+        <View style={{ gap: space.lg }}>
+          <View style={{ gap: space.sm }}>
+            <Skeleton width="30%" height={type.label.lineHeight} />
+            <Skeleton width="80%" height={type.display.lineHeight} />
+          </View>
+          {/* The share button's room, so the cards stand where they will. */}
+          <Skeleton height={control.md} />
         </View>
         <View style={{ gap: space.lg }}>
           <EventCardSkeleton />
@@ -285,11 +312,31 @@ export function ListPage({ token }: { token: string }) {
     if ((await shareLink(`/l/${token}`, list.title)) === 'copied') toast.show(t('social.lists.copied'));
   };
 
+  // Your own list: swipe an entry off, with an undo (it puts the entry back). Others' lists only show.
+  const swipeOff = (kind: Item['kind'], id: string, card: ReactNode) => {
+    if (!list.mine) return card;
+    const flip = () => toggle({ kind, id, listId: list._id });
+    const off = () => {
+      haptic.select();
+      flip()
+        .then(() => toast.show(t('social.lists.unsaved'), { undo: () => flip().catch(() => toast.show(t('social.lists.error'))) }))
+        .catch((e) => {
+          haptic.error();
+          toast.show(errorText(e));
+        });
+    };
+    return (
+      <SwipeAction edge="end" tone="destructive" icon="trash" label={t('social.lists.unsave')} onAction={off}>
+        {card}
+      </SwipeAction>
+    );
+  };
+
   const both = list.events.length > 0 && list.places.length > 0;
   const renaming = draft !== undefined;
 
   return (
-    <Frame title={list.title}>
+    <Frame title={list.title} state="list">
       <View style={{ gap: space.lg }}>
         <PageTitle
           title={list.title}
@@ -309,54 +356,66 @@ export function ListPage({ token }: { token: string }) {
               <Field label={t('social.lists.renameLabel')} value={draft} onChangeText={setDraft} autoCapitalize="sentences" maxLength={TITLE_MAX} />
             </Section>
             <StatusLine text={error} error />
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {/* An error line makes room above: the buttons glide down instead of jumping. */}
+            <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               <Button variant="tonal" label={t('social.lists.renameSave')} onPress={saveName} busy={busy} disabled={!draft.trim()} style={{ flexGrow: 1 }} />
               <Button variant="plain" label={t('social.lists.cancel')} onPress={cancelRename} disabled={busy} />
-            </View>
+            </Animated.View>
           </Appear>
         ) : null}
-        <Button icon="share" label={t('social.lists.share')} onPress={share} />
+        {/* The rename form opens above: this and everything below slides (`slide`, `Appear`). */}
+        <Animated.View layout={slide}>
+          <Button icon="share" label={t('social.lists.share')} onPress={share} />
+        </Animated.View>
       </View>
 
       {list.events.length + list.places.length === 0 ? (
-        <Message
-          icon="hand"
-          title={t('social.lists.emptyTitle')}
-          body={t(list.mine ? 'social.lists.emptyMine' : 'social.lists.emptyOther')}
-          action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
-        />
+        <Animated.View layout={slide}>
+          <Message
+            icon="heart-stool"
+            title={t('social.lists.emptyTitle')}
+            body={t(list.mine ? 'social.lists.emptyMine' : 'social.lists.emptyOther')}
+            action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+          />
+        </Animated.View>
       ) : (
         // A plain map like the Drop: at most 50 entries.
-        <View style={{ gap: space.lg }}>
+        <Animated.View layout={slide} style={{ gap: space.lg }}>
           {both ? <SectionHeader level="editorial" title={t('social.lists.events')} /> : null}
+          {/* An entry swiped off fades and the ones below close the gap (undo brings it back the same way). Reduce Motion: only the fade. */}
           {list.events.map((item, i) => (
-            <StaggerIn key={item._id} index={i}>
-              <EventCard item={item} age={age} />
-            </StaggerIn>
+            <Animated.View key={item._id} layout={slide} exiting={fadeOut}>
+              <StaggerIn index={i}>{swipeOff('event', item._id, <EventCard item={item} age={age} />)}</StaggerIn>
+            </Animated.View>
           ))}
           {both ? <SectionHeader level="editorial" title={t('social.lists.places')} /> : null}
           {list.places.map((item, i) => (
-            <StaggerIn key={item._id} index={list.events.length + i}>
-              <PlaceCard item={item} age={age} />
-            </StaggerIn>
+            <Animated.View key={item._id} layout={slide} exiting={fadeOut}>
+              <StaggerIn index={list.events.length + i}>{swipeOff('place', item._id, <PlaceCard item={item} age={age} />)}</StaggerIn>
+            </Animated.View>
           ))}
-        </View>
+        </Animated.View>
       )}
 
       {/* Where people land from a chat: after the list, what an account would get them (SOCIAL.md "Sign-ups"). */}
       {!isAuthenticated && !isLoading ? (
         <SignUpPrompt
           title={t('social.lists.promptTitle')}
-          lines={[t('social.lists.promptSave'), t('social.lists.promptShare'), t('social.lists.promptFree')]}
+          rows={[
+            { icon: 'save', text: t('social.lists.promptSave') },
+            { icon: 'share', text: t('social.lists.promptShare') },
+            { icon: 'check', text: t('social.lists.promptFree') },
+          ]}
           cta={t('social.lists.promptCta')}
           onPress={() => gate('save')}
         />
       ) : null}
 
       {list.mine && !renaming ? (
-        <View style={{ gap: space.sm }}>
+        // Gives way to the rename form and comes back after it.
+        <Appear style={{ gap: space.sm }}>
           <StatusLine text={error} error align="center" />
-          <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
+          <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: space.sm }}>
             <Button variant="plain" icon="edit" label={t('social.lists.rename')} onPress={() => setDraft(list.title)} />
             <Button
               variant="plain"
@@ -367,10 +426,12 @@ export function ListPage({ token }: { token: string }) {
                 confirm({ title: t('social.lists.remove'), body: t('social.lists.removeConfirm'), action: t('social.lists.remove'), cancel: t('social.lists.cancel'), onConfirm: removeList })
               }
             />
-          </View>
-        </View>
+          </Animated.View>
+        </Appear>
       ) : null}
-      <LegalNote />
+      <Animated.View layout={slide}>
+        <LegalNote />
+      </Animated.View>
     </Frame>
   );
 }

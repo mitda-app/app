@@ -19,6 +19,17 @@ const app = defineApp({
     AUTH_GOOGLE_CLIENT_SECRET: v.string(),
     IP_HASH_SALT: v.string(), // random secret; rate-limit keys never store raw IPs
     TRANSIT_URL: v.optional(v.string()), // MOTIS route planner, e.g. http://motis:8080 (docs/tech/TRANSIT.md)
+    APNS_KEY_ID: v.optional(v.string()), // iOS Live Activity pushes (docs/tech/TRANSIT.md "Night reminder (server)")
+    APNS_TEAM_ID: v.optional(v.string()),
+    APNS_KEY_P8: v.optional(v.string()),
+    APNS_BUNDLE_ID: v.optional(v.string()),
+    APNS_PRODUCTION: v.optional(v.string()),
+    // Device attestation (convex/attest.ts, docs/tech/SECURITY.md); unset = that platform stays unattested.
+    ATTEST_IOS_APP_ID: v.optional(v.string()), // TEAMID.bundleId, e.g. ABCDE12345.de.mitda.app
+    PLAY_INTEGRITY_SERVICE_ACCOUNT: v.optional(v.string()), // service-account key JSON of the Play-linked Cloud project
+    PLAY_CLOUD_PROJECT_NUMBER: v.optional(v.string()), // that Cloud project's number (not its id)
+    ANDROID_PACKAGE: v.optional(v.string()), // default de.mitda.app
+    ATTEST_ENFORCE: v.optional(v.string()), // '1' = deal claims from the app need an attested device
   },
 });
 

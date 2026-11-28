@@ -1,6 +1,7 @@
 import { View } from 'react-native';
 
 import { IconButton } from '@/components/icon-button';
+import { Swap } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
 import { ThemedText } from '@/components/themed-text';
 import { space, touchTarget } from '@/constants/theme';
@@ -50,9 +51,12 @@ export function Stepper({
           {text ?? String(value)}
         </RollingNumber>
         {unit ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {unit}
-          </ThemedText>
+          // "Person" → "Personen" as the number rolls: the word cross-fades with it.
+          <Swap id={unit}>
+            <ThemedText variant="subhead" tone="secondaryLabel">
+              {unit}
+            </ThemedText>
+          </Swap>
         ) : null}
       </View>
       <IconButton icon="add" label={more} size={hero ? 'lg' : 'md'} iconSize="body" disabled={disabled || value >= max} onPress={() => step(value + 1)} />

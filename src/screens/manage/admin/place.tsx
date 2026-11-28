@@ -20,11 +20,12 @@ import { de } from '@/i18n/de';
 import { formatDate } from '@/utils/format';
 
 import { HypeSection } from '../content/rank';
+import { LinksSection } from '../links';
 import { ListSkeleton, NotFound } from '../page';
 import { CATEGORIES, options, PRICE_LEVELS, SETTINGS } from '../place';
 import { useRowAction } from './actions';
 import { Submit, type PaneProps } from './panes';
-import { PinField } from './pin';
+import { EntrancesSection, PinField, type Entrance } from './pin';
 
 type Place = FunctionReturnType<typeof api.adminContent.places>[number];
 
@@ -41,10 +42,15 @@ function useFields(place?: Place) {
   const [setting, setSetting] = useState(place?.setting ?? 'indoor');
   const [priceLevel, setPriceLevel] = useState(place?.priceLevel ?? 2);
   const [pin, setPin] = useState<LatLng | null>(place ? { lat: place.lat, lng: place.lng } : null);
+  // A big site's reach in metres: digits only, so empty is 0, a point. Too big is the server's to refuse (`bad radius`).
+  const [radius, setRadius] = useState(place?.radiusM ? String(place.radiusM) : '');
+  const [entrances, setEntrances] = useState<Entrance[]>(() => (place?.entrances ?? []).map((e, i) => ({ key: i + 1, name: e.name ?? '', lat: e.lat, lng: e.lng })));
+  const radiusM = Number(radius);
   const [imageUrl, setImageUrl] = useState(place?.imageUrl ?? '');
   const linkBad = !!imageUrl.trim() && !imageUrl.trim().startsWith('https://');
   return {
-    values: { name, address, categories, tags, setting, priceLevel, pin, imageUrl: imageUrl.trim() },
+    // Both always go along: 0 and [] make an edited place a point without entrances again.
+    values: { name, address, categories, tags, setting, priceLevel, pin, radiusM, entrances: entrances.map(({ name, lat, lng }) => ({ name, lat, lng })), imageUrl: imageUrl.trim() },
     linkBad,
     identity: (
       <Section>
@@ -55,8 +61,12 @@ function useFields(place?: Place) {
     rest: (
       <>
         <Section title={t('manage.admin.pin')}>
-          <PinField value={pin} onChange={setPin} />
+          <PinField value={pin} onChange={setPin} radiusM={radiusM} />
         </Section>
+        <Section title={t('manage.admin.site')} footer={t('manage.admin.siteHint')}>
+          <Field label={t('manage.admin.siteRadius')} value={radius} onChangeText={(text) => setRadius(text.replace(/\D/g, ''))} placeholder="0" keyboardType="number-pad" maxLength={4} />
+        </Section>
+        <EntrancesSection pin={pin} radiusM={radiusM} value={entrances} onChange={setEntrances} />
         <Section title={t('manage.shell.categories')}>
           <ChoiceChips options={options('category', CATEGORIES, place?.categories ?? [])} value={categories} onChange={setCategories} />
         </Section>
@@ -193,6 +203,7 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
         <SwitchRow label={t('manage.shell.image.hidden')} hint={t('manage.shell.image.hiddenHint')} value={imageHidden} onValueChange={setImageHidden} />
       </Section>
       <Submit label={t('manage.shell.save')} onPress={submit} busy={busy} error={error} />
+      <LinksSection placeId={place._id} />
       <Section title={t('manage.admin.moreSection')}>
         {place.organizerId ? (
           <ListRow icon="store" title={place.organizerName ?? t('manage.admin.venue')} subtitle={t('manage.admin.venueFormHint')} onPress={() => router.push(`/manage/${place.organizerId}/place/${place._id}` as Href)} />

@@ -1,0 +1,57 @@
+import { Stack } from 'expo-router';
+import { useRef, useState, type ComponentRef } from 'react';
+import { View } from 'react-native';
+
+import { Icon } from '@/components/icon';
+import { IconButton } from '@/components/icon-button';
+import { Dropdown } from '@/components/menu-pill';
+import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
+import { colors, space, touchTarget, type icons } from '@/constants/theme';
+import { t } from '@/i18n';
+import { haptic } from '@/utils/haptics';
+
+export type PageMenuItem = { title: string; icon: keyof typeof icons; onPress: () => void };
+
+/**
+ * The ··· at the top right of event and place pages, across from the back button. iOS: page-menu.ios.tsx (native
+ * toolbar menu). shortcut: Android shares this JS dropdown with web, like `MenuPill`; move to the toolbar menu once
+ * Android has a "more" image to give it (it drops SF Symbols).
+ */
+export function PageMenu({ items, onMedia }: { items: PageMenuItem[]; /** Over a picture: the solid disc of the back button. */ onMedia?: boolean }) {
+  return <Stack.Screen options={{ headerRight: () => <More items={items} onMedia={onMedia} /> }} />;
+}
+
+function More({ items, onMedia }: { items: PageMenuItem[]; onMedia?: boolean }) {
+  const anchorRef = useRef<ComponentRef<typeof View>>(null);
+  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const close = () => setAnchor(null);
+  return (
+    <View ref={anchorRef} collapsable={false}>
+      <IconButton
+        icon="more"
+        label={t('common.more')}
+        background={onMedia ? colors.surfaceRaised : undefined}
+        accessibilityState={{ expanded: !!anchor }}
+        onPress={() => anchorRef.current?.measureInWindow((x, y, _w, h) => setAnchor({ x, y: y + h + space.xs }))}
+      />
+      <Dropdown anchor={anchor} onClose={close}>
+        {items.map((item) => (
+          <Touchable
+            key={item.title}
+            row
+            accessibilityRole="menuitem"
+            onPress={() => {
+              haptic.select();
+              close();
+              item.onPress();
+            }}
+            style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg }}>
+            <Icon name={item.icon} />
+            <ThemedText style={{ flex: 1 }}>{item.title}</ThemedText>
+          </Touchable>
+        ))}
+      </Dropdown>
+    </View>
+  );
+}

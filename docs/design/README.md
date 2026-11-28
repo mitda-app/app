@@ -27,13 +27,23 @@ Detail lives in [COMPONENTS.md](COMPONENTS.md) and the topic docs. Where these d
 
 1. **One of each.** UI that appears twice is one shared component. Screens compose, they don't rebuild. [COMPONENTS.md](COMPONENTS.md) is the catalogue.
 2. **Sheets: two kinds.** `ask` (left-aligned, no hero) and `moment` (centred, hero on top). The OS owns the transition. On iOS 26+ sheets are glass (transparent content, via `sheetScreenOptions`). No Cancel or "Später" buttons on native (swiping down is cancel); web gets a close button.
-3. **Titles.** Tab roots: the display title is pinned in the platform's own bar (Liquid Glass panel on iOS, M3 top app bar on Android, frosted bar on web), and content (lists, the map) runs underneath (`TitledScreen`). Pushed consumer pages: native bar with only the back button, display title in the content. Dashboard pages: native bar title. See [PLATFORMS.md](PLATFORMS.md#navigation-structure).
+3. **Titles.** Tab roots: the display title is content and scrolls away, only controls stay pinned (`TitledScreen`; owner, 2026-11-27, see the block below). Pushed consumer pages: native bar with only the back button, display title in the content. Dashboard pages: native bar title. See [PLATFORMS.md](PLATFORMS.md#navigation-structure).
 4. **Section headers: two levels.** `editorial` (display font) and `group` (headline).
 5. **Feedback.** Errors sit inline above the action. "Saved" and "copied" are a toast (our own, on every platform, mounted at the root). No Done pages, except at the end of a multi-step flow.
 6. **Arrival pop.** Text and cards never scale past 100 %. Only brand art overshoots (`pop` token, `Pop` component).
 7. **Native adoptions.** Glass sheets, `Link.AppleZoom` from feed to detail, tab bar `minimizeBehavior="onScrollDown"`, a stack cross-fade under Reduce Motion (`useStackScreenOptions()`). Rows stay our own `Section` / `ListRow` and the empty state stays our `Message` on every platform.
 8. **Motion: one vocabulary of six moves** (arrive, roll, select, appear, ready, commit) for the consumer app and the dashboard alike. The dashboard also gets a few delight moments. See [MOTION.md](MOTION.md#motion-vocabulary).
 9. **Haptics: one map** ([COMPONENTS.md](COMPONENTS.md#feedback-one-rule-per-outcome)). `useRun`, `Stepper`, `Chip`, `MenuPill` and `Segmented` own theirs; callers don't add another.
+
+## Owner decisions (2026-11-27)
+
+More colour, more brand. Detail: [BRAND.md](BRAND.md#colour). Where these differ from the blocks above, these win.
+
+1. **Tinted canvas, very subtle**, on iOS and web: backgrounds, cards and text carry a brand tint (`colors` in the theme are fixed light/dark pairs there). Android keeps Material You. Chrome stays native everywhere.
+2. **Category colours:** six families on brand art, category chips, interest stickers and map pins.
+3. **Picked is ink, blue is only the action** (`selected` / `onSelected`).
+4. **One mould for every tab root.** The display title is content and scrolls away; only controls stay pinned, as floating glass capsules on iOS. Entdecken pins the filter and the days (date, weather and count are off for now), Karte has no title and pins the same row plus the locate button, Pläne and Konto pin nothing, Suche gets a display title too and its native bar keeps only the field. See [COMPONENTS.md](COMPONENTS.md) "Tab root".
+5. **Posters stay rare:** one more, "Als Nächstes" on Pläne. **No decorative background shapes.**
 
 ## Personality
 
@@ -49,9 +59,9 @@ Every UI change must satisfy these. They're ordered by how often they get broken
 
 1. **Use the native thing first.** Before building any control, check [PLATFORMS.md](PLATFORMS.md#component-map). Expo Router (stack, `NativeTabs`, `formSheet`, `Link.Menu`/`Link.Preview`) → `@expo/ui` → React Native core → custom. Custom components are allowed only for **content** (cards, rows, badges, deal tiers), never for chrome (tab bars, headers, back buttons, sheets, switches, menus). Custom means shared: take it from [COMPONENTS.md](COMPONENTS.md), never rebuild it in a screen.
 2. **Each platform wears its own uniform.** No FAB, ripple or Material chips on iOS. No glass, blur chrome, iOS back chevrons or iOS switches on Android. Web gets the neutral brand baseline (see PLATFORMS.md).
-3. **Glass is for the navigation/control layer only.** Never on cards, rows or backgrounds. Custom glass (`GlassView`) only for a few floating controls over content. The pinned title of a tab root is the one other custom chrome material. See [PLATFORMS.md](PLATFORMS.md#liquid-glass-rules).
+3. **Glass is for the navigation/control layer only.** Never on cards, rows or backgrounds. Custom glass (`GlassView`) only for a few floating controls over content. A tab root's pinned controls are such floating controls (`Floating`). See [PLATFORMS.md](PLATFORMS.md#liquid-glass-rules).
 4. **No hardcoded visual values.** Colors, sizes, spacing, radii, shadows and motion come from the theme (`src/constants/theme.ts`, see [FOUNDATIONS.md](FOUNDATIONS.md#where-tokens-live)). A literal that appears twice is a token.
-5. **Semantic colors, brand colours by role.** Text/backgrounds/separators use platform semantic colors (they adapt to dark mode, contrast settings and Material You). Brand colours keep their roles (blue = action, flamingo = brand surface, plum = deal, see [BRAND.md](BRAND.md#colour)), and there are **max 1–2 brand-filled controls per screen** (pictures, brand art and stickers on cards are content and don't count, see [FOUNDATIONS.md](FOUNDATIONS.md)).
+5. **Semantic colors, brand colours by role.** Text/backgrounds/separators use the semantic `colors` (they adapt to dark mode and contrast settings; brand-tinted on iOS and web, Material You on Android). Brand colours keep their roles (blue = action, flamingo = brand surface, plum = deal, ink = picked, see [BRAND.md](BRAND.md#colour)), and there are **max 1–2 brand-filled controls per screen** (pictures, brand art and stickers on cards are content and don't count, see [FOUNDATIONS.md](FOUNDATIONS.md)).
 6. **Text always scales.** Never `allowFontScaling={false}`, never fixed heights around text. Check at the largest accessibility size.
 7. **Motion needs a purpose and the right tier** ([MOTION.md](MOTION.md#1-should-it-animate)). Frequent actions get no or near-invisible motion; delight is reserved for rare moments. Springs come from the tokens, never ad-hoc numbers. Reduce Motion is handled in the same change.
 8. **Navigation transitions are native.** Never rebuild push/pop, sheets or tab switches in JS. Tabs never slide.
@@ -91,6 +101,7 @@ Take screenshots on **iOS and Android, light and dark**, and run through:
 | **Bounce Everything** | Overshoot on menus, lists, tab switches | Standard springs; expressive springs only on rare moments |
 | **The Spinner Blink** | Full-screen spinner between states | Layout-shaped skeleton, then content |
 | **Accent Confetti** | Brand blue or pink on every label, icon and border | Semantic colors; accent ≤ 2 per screen |
+| **Bubble Wallpaper** | Spheres, blobs or gradients behind titles and content as decoration | Colour through content: brand art, category colours, the one poster |
 | **Dead Room** | "0 votes", "1 attendee" | Qualitative signals (PRODUCT §4) |
 
 ## Tools for agents

@@ -46,7 +46,7 @@ export function Nudge({ from }: { from: NudgeTrigger }) {
           }}
         />
       }>
-      <ProviderButtons />
+      <ProviderButtons reserve />
     </Sheet>
   );
 }

@@ -47,7 +47,17 @@ export function useAge() {
     saveBirth(next);
     device = next ?? undefined;
     listeners.forEach((l) => l());
-    if (me) update({ birth: next }).catch(() => {});
+    // 'age locked' (convex/users.ts): the account keeps its pool, so the device goes back to the account's answer.
+    if (!me) return Promise.resolve(true);
+    return update({ birth: next }).then(
+      () => true,
+      () => {
+        saveBirth(account ?? null);
+        device = account;
+        listeners.forEach((l) => l());
+        return false;
+      },
+    );
   };
 
   return { age: birth ? ageAt(birth, now) : undefined, birth, setBirth };

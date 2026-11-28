@@ -1,7 +1,8 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { useMemo, useState, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -10,6 +11,7 @@ import { Chip } from '@/components/chip';
 import { ListRow, reviewBadge, Section, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { MenuPill } from '@/components/menu-pill';
+import { Appear, slide, Swap, useFadeThrough } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
 import { Sheet } from '@/components/sheet';
@@ -17,11 +19,13 @@ import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, space, type icons } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { formatDate, formatTime, formatWeekdays } from '@/utils/format';
 
 import { Actions } from '../page';
 import { ReasonForm, SheetHost, useRowAction } from './actions';
+import { OsmHours } from './osm-hours';
 import { AdminScreen, ItemRow, ListSkeleton, SearchField, Thumb, ThumbIcon, useSelection } from './panes';
 import { PlacePane } from './place';
 
@@ -141,82 +145,95 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
   const organizers = useQuery(api.admin.organizers);
   const house = useQuery(api.adminContent.houseOrganizer, {});
   const review = flags.review ? ('pending' as const) : undefined;
-  const places = useQuery(
+  // A new search or filter keeps the rows on screen until the new ones are in (no skeleton blink); another tab is another page (below).
+  const places = useKept(useQuery(
     api.adminContent.places,
     tab === 'places'
       ? { search, now, filter: { status: status as 'published' | 'hidden' | undefined, organizerId, noImage: flags.noImage || undefined, stale: flags.stale || undefined, review: flags.review || undefined } }
       : 'skip',
-  );
-  const events = useQuery(
+  ), tab);
+  const events = useKept(useQuery(
     api.adminContent.events,
     tab === 'events'
       ? { search, now, scope, filter: { status: status as 'draft' | 'published' | 'cancelled' | 'hidden' | undefined, organizerId, noImage: flags.noImage || undefined, review } }
       : 'skip',
-  );
-  const deals = useQuery(api.adminContent.deals, tab === 'deals' ? { search, filter: { status: status as 'draft' | 'active' | 'paused' | undefined, organizerId, review } } : 'skip');
-  const series = useQuery(api.adminContent.series, tab === 'series' ? { search, filter: { status: status as 'active' | 'ended' | undefined, organizerId, review } } : 'skip');
+  ), tab);
+  const deals = useKept(useQuery(api.adminContent.deals, tab === 'deals' ? { search, filter: { status: status as 'draft' | 'active' | 'paused' | undefined, organizerId, review } } : 'skip'), tab);
+  const series = useKept(useQuery(api.adminContent.series, tab === 'series' ? { search, filter: { status: status as 'active' | 'ended' | undefined, organizerId, review } } : 'skip'), tab);
 
-  const rows: Row[] | undefined =
-    tab === 'places'
-      ? places?.map((p) => ({
-          id: p._id,
-          title: p.name,
-          subtitle: dots(p.address, p.organizerName),
-          thumb: <Thumb image={p.image} kind="place" seed={p._id} categories={p.categories} />,
-          badges: [
-            p.status === 'hidden' && muted(t('manage.shell.hidden')),
-            p.pendingChange && { label: t('manage.shell.changePending'), tone: 'default' as const },
-            p.stale && { label: t('manage.admin.staleBadge'), tone: 'default' as const },
-            p.isHouse && muted(t('manage.admin.house')),
-          ],
-          organizerId: p.organizerId,
-          page: `/p/${p._id}`,
-          hide: 'place' as const,
-          place: { hidden: p.status === 'hidden' },
-        }))
-      : tab === 'events'
-        ? events?.map((e) => ({
-            id: e._id,
-            title: e.title,
-            subtitle: dots(`${formatDate(e.startsAt)}, ${formatTime(e.startsAt)}`, e.placeName, e.organizerName),
-            thumb: <Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} />,
-            badges: [reviewBadge(e.review, e.status), !e.organizerId && muted(t('manage.admin.noVenue'))],
-            organizerId: e.organizerId,
-            edit: e.organizerId ? `/manage/${e.organizerId}/event/${e._id}` : undefined,
-            page: `/e/${e._id}`,
-            hide: e.status === 'hidden' ? undefined : ('event' as const),
+  const rows: Row[] | undefined = useMemo(
+    () =>
+      tab === 'places'
+        ? places?.map((p) => ({
+            id: p._id,
+            title: p.name,
+            subtitle: dots(p.address, p.organizerName),
+            thumb: <Thumb image={p.image} kind="place" seed={p._id} categories={p.categories} />,
+            badges: [
+              p.status === 'hidden' && muted(t('manage.shell.hidden')),
+              p.pendingChange && { label: t('manage.shell.changePending'), tone: 'default' as const },
+              p.stale && { label: t('manage.admin.staleBadge'), tone: 'default' as const },
+              p.isHouse && muted(t('manage.admin.house')),
+            ],
+            organizerId: p.organizerId,
+            page: `/p/${p._id}`,
+            hide: 'place' as const,
+            place: { hidden: p.status === 'hidden' },
           }))
-        : tab === 'deals'
-          ? deals?.map((d) => ({
-              id: d._id,
-              title: d.title,
-              subtitle: dots(d.placeName, d.organizerName),
-              thumb: <ThumbIcon icon="deal" />,
-              badges: [reviewBadge(d.review, d.status)],
-              organizerId: d.organizerId,
-              edit: d.organizerId ? `/manage/${d.organizerId}/deal/${d._id}` : undefined,
-              page: `/p/${d.placeId}`,
-              hide: 'deal' as const,
+        : tab === 'events'
+          ? events?.map((e) => ({
+              id: e._id,
+              title: e.title,
+              subtitle: dots(`${formatDate(e.startsAt)}, ${formatTime(e.startsAt)}`, e.placeName, e.organizerName),
+              thumb: <Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} />,
+              badges: [reviewBadge(e.review, e.status), !e.organizerId && muted(t('manage.admin.noVenue'))],
+              organizerId: e.organizerId,
+              edit: e.organizerId ? `/manage/${e.organizerId}/event/${e._id}` : undefined,
+              page: `/e/${e._id}`,
+              hide: e.status === 'hidden' ? undefined : ('event' as const),
             }))
-          : series?.map((s) => ({
-              id: s._id,
-              title: s.title,
-              subtitle: dots(t(`manage.admin.freq.${s.freq}`), formatWeekdays([s.weekday]), s.startTime, s.placeName, s.organizerName),
-              thumb: <ThumbIcon icon="repeat" />,
-              badges: [reviewBadge(s.review, s.status), s.status === 'ended' && muted(t('manage.admin.ended'))],
-              organizerId: s.organizerId,
-              edit: `/manage/${s.organizerId}/series/${s._id}`,
-            }));
+          : tab === 'deals'
+            ? deals?.map((d) => ({
+                id: d._id,
+                title: d.title,
+                subtitle: dots(d.placeName, d.organizerName),
+                thumb: <ThumbIcon icon="deal" />,
+                badges: [reviewBadge(d.review, d.status)],
+                organizerId: d.organizerId,
+                edit: d.organizerId ? `/manage/${d.organizerId}/deal/${d._id}` : undefined,
+                page: `/p/${d.placeId}`,
+                hide: 'deal' as const,
+              }))
+            : series?.map((s) => ({
+                id: s._id,
+                title: s.title,
+                subtitle: dots(t(`manage.admin.freq.${s.freq}`), formatWeekdays([s.weekday]), s.startTime, s.placeName, s.organizerName),
+                thumb: <ThumbIcon icon="repeat" />,
+                badges: [reviewBadge(s.review, s.status), s.status === 'ended' && muted(t('manage.admin.ended'))],
+                organizerId: s.organizerId,
+                edit: `/manage/${s.organizerId}/series/${s._id}`,
+              })),
+    [tab, places, events, deals, series],
+  );
+  // Another tab is another page: its rows fade through, and the skeleton only shows when the answer is slow (MOTION.md §3 "Reload").
+  // Memoized, because the fade-through tells a new page by its identity; the page carries its tab for the list's key.
+  const fresh = useMemo(() => rows && { tab, rows }, [tab, rows]);
+  const { shown: page, pageStyle, skeletonStyle } = useFadeThrough(fresh, tab);
+  const shown = page?.rows;
 
   const venueName = organizers?.find((o) => o._id === organizerId)?.name;
+  const newAt = venueName || house ? t('manage.admin.newAt', { name: venueName ?? t('manage.admin.houseName') }) : t('manage.admin.newNeedsHouse');
   const filtered = !!(search || status || organizerId || flags.noImage || flags.stale || flags.review);
   const reset = () => {
     setStatus(undefined);
     setOrganizerId(undefined);
     setFlags({ noImage: false, stale: false, review: false });
   };
+  // Which flags there are depends on the tab: one that comes or goes fades, the others slide.
   const flag = (key: keyof typeof flags) => (
-    <Chip label={t(`manage.admin.flag.${key}`)} selected={flags[key]} onPress={() => setFlags({ ...flags, [key]: !flags[key] })} />
+    <Appear>
+      <Chip label={t(`manage.admin.flag.${key}`)} selected={flags[key]} onPress={() => setFlags({ ...flags, [key]: !flags[key] })} />
+    </Appear>
   );
   const create = () => {
     if (tab === 'places') return open('new');
@@ -258,53 +275,85 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
             onSelect={(value) => setOrganizerId(value === organizerId ? undefined : (value as Id<'organizers'>))}
           />
           {tab === 'events' ? (
-            <MenuPill
-              label={t(`manage.admin.scope.${scope}`)}
-              active={scope !== 'upcoming'}
-              sections={[{ options: (['upcoming', 'past', 'all'] as const).map((value) => ({ value, label: t(`manage.admin.scope.${value}`) })) }]}
-              selected={[scope]}
-              onSelect={(value) => setScope(value as Scope)}
-            />
+            <Appear>
+              <MenuPill
+                label={t(`manage.admin.scope.${scope}`)}
+                active={scope !== 'upcoming'}
+                sections={[{ options: (['upcoming', 'past', 'all'] as const).map((value) => ({ value, label: t(`manage.admin.scope.${value}`) })) }]}
+                selected={[scope]}
+                onSelect={(value) => setScope(value as Scope)}
+              />
+            </Appear>
           ) : null}
           {flag('review')}
           {tab === 'places' || tab === 'events' ? flag('noImage') : null}
           {tab === 'places' ? flag('stale') : null}
         </ScrollView>
         {tab === 'places' ? null : (
-          <ThemedText variant="caption" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
-            {venueName || house ? t('manage.admin.newAt', { name: venueName ?? t('manage.admin.houseName') }) : t('manage.admin.newNeedsHouse')}
-          </ThemedText>
+          <Appear>
+            <Swap id={newAt}>
+              <ThemedText variant="caption" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
+                {newAt}
+              </ThemedText>
+            </Swap>
+          </Appear>
         )}
       </View>
 
-      {house === null || rows?.some((r) => !r.organizerId) ? <House missing={house === null} /> : null}
+      {house === null || shown?.some((r) => !r.organizerId) ? (
+        <Appear>
+          <House missing={house === null} />
+        </Appear>
+      ) : null}
 
-      {!rows ? (
-        <ListSkeleton />
-      ) : rows.length === 0 ? (
-        <Message
-          icon="empty"
-          title={t('manage.admin.noResults')}
-          body={t(filtered ? 'manage.admin.noResultsFiltered' : 'manage.admin.noResultsEmpty')}
-          action={filtered ? { label: t('manage.admin.resetFilters'), onPress: reset } : { label: t('manage.admin.new'), onPress: create }}
-        />
-      ) : (
-        <Section footer={t(rows.length >= 200 ? 'manage.admin.rowsCapped' : 'manage.admin.rows', { count: rows.length })}>
-          {rows.map((row, i) => (
-            <StaggerIn key={row.id} index={i}>
-              <ItemRow
-                thumb={row.thumb}
-                title={row.title}
-                subtitle={row.subtitle}
-                badges={row.badges}
-                selected={wide && row.id === selected}
-                onPress={() => press(row)}
-                trailing={<IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={t('manage.admin.moreFor', { name: row.title })} onPress={() => setMenu(row)} />}
-              />
-            </StaggerIn>
-          ))}
-        </Section>
-      )}
+      {/* What is above comes and goes with the tab: the list glides to its place. */}
+      <Animated.View layout={slide}>
+        {/* The old tab's rows are only a picture while the next ones load. */}
+        <Animated.View style={pageStyle} pointerEvents={page === fresh ? 'auto' : 'none'}>
+          {!shown ? (
+            // First load: unseen, it only keeps the room for the skeleton over it.
+            <ListSkeleton />
+          ) : (
+            // Rows ↔ "nothing found": a cross-fade, not a jump. Keyed by the tab, so the last tab's rows are gone at
+            // once (unseen) instead of fading out under the page as it comes back.
+            <Swap key={page?.tab} id={shown.length === 0 ? 'empty' : 'rows'}>
+              {shown.length === 0 ? (
+                <Message
+                  icon="empty"
+                  title={t('manage.admin.noResults')}
+                  body={t(filtered ? 'manage.admin.noResultsFiltered' : 'manage.admin.noResultsEmpty')}
+                  action={filtered ? { label: t('manage.admin.resetFilters'), onPress: reset } : { label: t('manage.admin.new'), onPress: create }}
+                />
+              ) : (
+                <Section footer={t(shown.length >= 200 ? 'manage.admin.rowsCapped' : 'manage.admin.rows', { count: shown.length })}>
+                  {shown.map((row, i) => (
+                    <StaggerIn key={row.id} index={i}>
+                      <ItemRow
+                        thumb={row.thumb}
+                        title={row.title}
+                        subtitle={row.subtitle}
+                        badges={row.badges}
+                        selected={wide && row.id === selected}
+                        onPress={() => press(row)}
+                        trailing={<IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={t('manage.admin.moreFor', { name: row.title })} onPress={() => setMenu(row)} />}
+                      />
+                    </StaggerIn>
+                  ))}
+                </Section>
+              )}
+            </Swap>
+          )}
+        </Animated.View>
+        {/* Only while there is nothing else to show: the first load, or a tab whose answer is slow (`useFadeThrough`). */}
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, skeletonStyle]}>
+          <ListSkeleton />
+        </Animated.View>
+      </Animated.View>
+      {tab === 'places' ? (
+        <Appear>
+          <OsmHours />
+        </Appear>
+      ) : null}
       {menu ? <RowSheet row={menu} onClose={() => setMenu(undefined)} /> : null}
     </AdminScreen>
   );

@@ -5,14 +5,17 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { announce } from './follows';
+import { awarenessQueue } from './awareness';
+import { eventChanged } from './changes';
 import { audit, claimable, countApproval, isTrusted, requireAdmin } from './lib/access';
 import { dealAgeMin } from './lib/age';
 import { cleanImageUrl, imageFor } from './lib/images';
-import { checkCoords, checkPriceLevel, checkReason, labels, text } from './lib/manage';
+import { checkCoords, checkPriceLevel, checkReason, checkSite, labels, text } from './lib/manage';
 import { notifyOrganizer, notifyUser } from './lib/notify';
-import { hypeOverride, tier } from './schema';
+import { entrance, hypeOverride, tier } from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
+import { dealCap } from './lib/redeem';
 
 // Exported helpers are shared with convex/adminContent.ts.
 export const STALE_AFTER = 30 * 86_400_000;
@@ -126,7 +129,10 @@ export const queue = query({
             validToDate: d.validToDate ?? null,
             ageMin: dealAgeMin(d) ?? null,
             titleAlcoholFree: d.titleAlcoholFree ?? null,
-            maxRedemptionsPerDay: d.maxRedemptionsPerDay ?? null,
+            cap: dealCap(d) ?? null,
+            perGuest: d.perGuest ?? null,
+            rules: d.rules ?? [],
+            finePrint: d.finePrint ?? null, // venue text: admins review it like the perks
             tiers: d.tiers,
             placeId: d.placeId,
             placeName: place?.name ?? null,
@@ -174,6 +180,7 @@ export const queue = query({
             organizerName: await nameOf(ctx, p.organizerId),
           })),
       ),
+      awareness: await awarenessQueue(ctx, places),
     };
   },
 });
@@ -313,6 +320,7 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
       approve ? { status: 'published', review: undefined, reviewNote, verifiedAt: Date.now() } : { review: 'rejected', reviewNote },
     );
     await announce(ctx, 'events', event._id);
+    await eventChanged(ctx, event); // a live event that was edited and reviewed is back: people hear what changed
   } else if (kind === 'deal') {
     const dealId = ctx.db.normalizeId('deals', id);
     const deal = dealId ? await ctx.db.get(dealId) : null;
@@ -446,6 +454,8 @@ export const updatePlace = mutation({
     placeId: v.id('places'),
     lat: v.optional(v.number()),
     lng: v.optional(v.number()),
+    radiusM: v.optional(v.number()), // a big site's reach; 0 = a point again
+    entrances: v.optional(v.array(entrance)), // every way in; [] = none
     status: v.optional(v.union(v.literal('published'), v.literal('hidden'))),
     verified: v.optional(v.boolean()),
     name: v.optional(v.string()),
@@ -459,11 +469,16 @@ export const updatePlace = mutation({
     tier,
     hypeOverride: v.optional(v.union(hypeOverride, v.null())), // null = automatic (docs/tech/HYPE.md)
   },
-  handler: async (ctx, { placeId, lat, lng, status, verified, ...args }) => {
+  handler: async (ctx, { placeId, lat, lng, radiusM, entrances, status, verified, ...args }) => {
     const user = await requireAdmin(ctx);
     checkCoords(lat, lng);
     const place = await ctx.db.get(placeId);
     if (!place) throw new ConvexError('no place');
+    // Checked against the pin this save leaves; what wasn't sent stays.
+    const site =
+      radiusM === undefined && entrances === undefined
+        ? null
+        : checkSite({ lat: lat ?? place.lat, lng: lng ?? place.lng }, radiusM ?? place.radiusM, entrances ?? place.entrances);
     const imageUrl = cleanImageUrl(args.imageUrl ?? undefined);
     if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
     const identity = {
@@ -474,6 +489,7 @@ export const updatePlace = mutation({
     const patch = {
       ...(lat !== undefined && { lat }),
       ...(lng !== undefined && { lng }),
+      ...site, // unset fields are deleted: that is how a site becomes a point again
       ...(status && { status }),
       ...(verified && { verifiedAt: Date.now() }),
       ...identity,

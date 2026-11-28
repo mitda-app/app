@@ -1,10 +1,16 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 
+// The app opens on Entdecken, not whichever tab the navigator would pick.
+export const unstable_settings = { initialRouteName: '(feed)' };
+
 export default function TabsLayout() {
+  const brand = useBrand();
   return (
-    <NativeTabs minimizeBehavior="onScrollDown">
+    // Selected tab: the selected colour, not system blue. Android keeps its dynamic colours.
+    <NativeTabs minimizeBehavior="onScrollDown" tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected}>
       <NativeTabs.Trigger name="(feed)">
         <NativeTabs.Trigger.Icon sf="sparkles" md="explore" />
         <NativeTabs.Trigger.Label>{t('feed.title')}</NativeTabs.Trigger.Label>

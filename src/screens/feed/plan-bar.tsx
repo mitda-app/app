@@ -1,31 +1,23 @@
 import { View } from 'react-native';
-import Animated, { FadeIn, FadeOut, FadeOutDown, LinearTransition, ReduceMotion, useReducedMotion, withSpring, withTiming } from 'react-native-reanimated';
+import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
-import { Appear } from '@/components/motion';
+import { Appear, fadeIn, fadeOut, slide, sprung } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
-import { colors, duration, MaxContentWidth, radius, shadow, space, spring, stagger, tabBarInset } from '@/constants/theme';
+import { TipSpot } from '@/components/tip';
+import { colors, MaxContentWidth, radius, shadow, space, spring, stagger, tabBarInset } from '@/constants/theme';
 import { useSharePlan } from '@/hooks/use-share-plan';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { clearPlan, PLAN_MAX, PLAN_MIN, usePlanTray } from '@/utils/plan-tray';
+import { learn } from '@/utils/tips';
 
-/** Rises from below while it fades in (`spring.default`). A worklet, so the spring is the theme's and not the builder's. */
-const rise = () => {
-  'worklet';
-  return {
-    initialValues: { opacity: 0, transform: [{ translateY: stagger.rise }] },
-    animations: { opacity: withTiming(1, { duration: duration.small }), transform: [{ translateY: withSpring(0, spring.default) }] },
-  };
-};
-// Reduce Motion: no travel, the bar fades.
-const fadeIn = FadeIn.duration(duration.small).reduceMotion(ReduceMotion.Never);
-const fadeOut = FadeOut.duration(duration.press).reduceMotion(ReduceMotion.Never);
+/** Rises from below while it fades in (`spring.default`). */
+const rise = sprung(FadeInDown).withInitialValues({ transform: [{ translateY: stagger.rise }] });
 // Leaves faster than it came (MOTION.md §2).
-const sink = FadeOutDown.duration(duration.small);
-const settle = LinearTransition.duration(duration.small);
+const sink = sprung(FadeOutDown, spring.fast);
 
 /**
  * Floating plan tray above the tab bar (PRODUCT §3 P2). Appears with the first +, turns into the one blue action
@@ -42,7 +34,7 @@ export function PlanBar() {
 
   const ready = tray.length >= PLAN_MIN;
   const note = error
-    ? t('plan.error')
+    ? t(error)
     : tray.length >= PLAN_MAX
       ? t('plan.max')
       : ready
@@ -51,11 +43,12 @@ export function PlanBar() {
 
   return (
     <Animated.View
+      // Reduce Motion: no travel, the bar fades.
       entering={reduce ? fadeIn : rise}
       exiting={reduce ? fadeOut : sink}
       style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md + tabBarInset, alignItems: 'center', pointerEvents: 'box-none' }}>
       <Animated.View
-        layout={settle}
+        layout={slide}
         style={{
           flexDirection: 'row',
           alignItems: 'center',
@@ -83,7 +76,18 @@ export function PlanBar() {
         </View>
         {ready ? (
           <Appear>
-            <Button icon="share" label={t('plan.ask')} busy={busy} onPress={share} />
+            {/* The first time a plan can go out: the group needs no app (PRODUCT §3 P2). */}
+            <TipSpot tip="vote" symbol="person.3.fill">
+              <Button
+                icon="share"
+                label={t('plan.ask')}
+                busy={busy}
+                onPress={() => {
+                  learn('vote');
+                  share();
+                }}
+              />
+            </TipSpot>
           </Appear>
         ) : null}
       </Animated.View>

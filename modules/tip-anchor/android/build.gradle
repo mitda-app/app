@@ -1,0 +1,36 @@
+// Compose wiring mirrors node_modules/@expo/ui/android/build.gradle (same versions, so they resolve to one).
+buildscript {
+  repositories {
+    mavenCentral()
+  }
+  dependencies {
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+group = 'de.mitda.tipanchor'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.tipanchor"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  buildFeatures {
+    compose true
+  }
+}
+
+dependencies {
+  implementation 'androidx.compose.foundation:foundation-android:1.12.1'
+  implementation 'androidx.compose.ui:ui-android:1.12.1'
+  implementation 'androidx.compose.material3:material3-android:1.5.0-beta01'
+  implementation 'androidx.lifecycle:lifecycle-runtime:2.10.0'
+}

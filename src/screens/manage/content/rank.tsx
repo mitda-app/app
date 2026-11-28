@@ -1,6 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -9,6 +10,7 @@ import { TIERS, type Tier } from '@convex/lib/rank';
 import { Button } from '@/components/button';
 import { Field, Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
+import { slide } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
@@ -59,7 +61,10 @@ export function RankSection({
       <HypeSection computed={event.hype} value={hype} onChange={setHype} />
       <View style={{ gap: space.sm }}>
         <StatusLine text={error} error />
-        <Button variant="tonal" label={t('manage.admin.tier.save')} onPress={save} busy={busy} />
+        {/* An error line makes room above: the button glides down instead of jumping. */}
+        <Animated.View layout={slide}>
+          <Button variant="tonal" label={t('manage.admin.tier.save')} onPress={save} busy={busy} />
+        </Animated.View>
       </View>
     </>
   );

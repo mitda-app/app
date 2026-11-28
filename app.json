@@ -15,7 +15,10 @@
       "bundleIdentifier": "de.mitda.app",
       "associatedDomains": [
         "applinks:mitda.de"
-      ]
+      ],
+      "entitlements": {
+        "com.apple.developer.devicecheck.appattest-environment": "production"
+      }
     },
     "android": {
       "adaptiveIcon": {
@@ -72,6 +75,15 @@
       "expo-router",
       "expo-notifications",
       [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Damit du siehst, wie weit es bis zu einem Ort ist, und wir deine Haltestelle für den Heimweg finden. Wir speichern deinen Standort nicht.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false
+        }
+      ],
+      [
         "expo-splash-screen",
         {
           "backgroundColor": "#FAC7E1",
@@ -87,7 +99,15 @@
       "expo-secure-store",
       "expo-sharing",
       "expo-maps",
-      "@maplibre/maplibre-react-native"
+      "@maplibre/maplibre-react-native",
+      [
+        "expo-widgets",
+        {
+          "enablePushNotifications": true
+        }
+      ],
+      "expo-quick-actions",
+      "expo-sqlite"
     ],
     "experiments": {
       "typedRoutes": true,

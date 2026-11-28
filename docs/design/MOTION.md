@@ -22,6 +22,18 @@ Before writing motion, name its purpose in one word: *feedback, spatial, state, 
 
 ### Motion vocabulary
 
+**Almost nothing snaps** (owner, 2026-11-27): every change of state the user can see transitions, with the moves below: text that changes (Swap), a list that reloads after a day, filter or segment change (a fade-through, `useFadeThrough`), rows added or removed (Appear), loading → content (skeleton fades). What stays still: scrolling, tab switches, the OS's own sheets and pushes.
+
+**Like a set of gears** (owner, 2026-11-27, later the same day). Three rules on top:
+
+1. **Physics everywhere.** Whatever moves or fades by itself runs on a spring token, also entering, exiting and layout animations (`sprung()` and the presets `fadeIn`, `fadeOut`, `slide` in `src/components/motion.tsx`). No `FadeIn.duration(…)` or `LinearTransition.duration(…)` in a screen. Timed curves are left only for press feedback, colour changes inside the shared controls and the few moves that are a wait, not a motion (`duration.hold`, toasts).
+2. **No layout shift.** Nothing jumps to a new place: what stays glides there (`slide`, `Appear`, `itemLayoutAnimation={slide}`), and what loads late has its room kept (a skeleton in the shape of the content). A title that wraps onto another line moves the controls and the list under it on a spring (`TitledScreen`).
+3. **No loading element when the answer is fast.** A reload shows the skeleton only once the old page has faded out and the next one still isn't there (`useFadeThrough`); new data for the page that is showing (a live update, a pull) is simply shown (`useKept`).
+
+A page that arrives in pieces: every block of an event or place page glides by itself (`layout={slide}` on its root), a block that comes late fades in (`Appear`), and a screen asks for what its late blocks need next to its own query, so they are usually there on the first frame. An error line: see `StatusLine` in [COMPONENTS.md](COMPONENTS.md). A list that shows another page starts at its top, but the pinned controls stay under the finger (`rewind` of `useTitleScroll`).
+
+One user action turns every part at once: picking a day slides the strip's highlight, the title glides in from the side that day lies on, and the page fades through, all starting in the same frame.
+
 One vocabulary of six moves for the consumer app and the dashboard alike (owner, 2026-11-26), plus two for the front page (Slide, Drift; the owner asked for richer native motion the same day). If a motion isn't one of these or a [delight moment](#delight-moments), don't build it. When to use each: [COMPONENTS.md](COMPONENTS.md#motion-vocabulary).
 
 | Move | What happens | Implementation |
@@ -29,17 +41,20 @@ One vocabulary of six moves for the consumer app and the dashboard alike (owner,
 | **Arrive** | A list or page appears | `StaggerIn` (`stagger`, `spring.default`), see §3 |
 | **Roll** | A number the user changes | `RollingNumber` |
 | **Select** | A chip, check, save, follow or vote option changes state | Colour/icon change over `duration.small`, inside the shared control |
-| **Appear** | A block that is only sometimes there | `Appear`: fades over `duration.small`, neighbours slide |
+| **Appear** | A block that is only sometimes there | `Appear`: fades on `spring.effects`, neighbours slide on `spring.default`. Rows of a `Section` do the same by themselves. Reduce Motion: it still fades, nothing slides |
+| **Swap** | Text or a small block changes in place (a title's day, a button's count, a subtitle, a badge) | `Swap` (`src/components/motion.tsx`): the old content fades where it is (`spring.effects`), the new one rises `shift.text` into its place (`spring.default`); nothing on the first frame. `dx`: it glides in from the side instead (the title of a day: `shift.title`, from the side the day lies on). `Button` labels and `ScreenTitle` already do it. Reduce Motion: a plain cross-fade |
 | **Ready** | The primary action becomes available | `Button` goes from disabled to filled |
 | **Commit** | The action worked | Haptic, then the sheet closes or a toast shows |
+| **Point** | Someone was sent to a block on another tab | `Spotlight` (`src/components/motion.tsx`): the page scrolls there, an `accentContainer` halo fades in over `duration.enter`, holds `duration.hold`, fades out. Opacity only, so it stays under Reduce Motion |
 | **Slide** | One of several places on a line is picked | `DayStrip`: one highlight slides and resizes with `spring.fast`, labels cross-fade over `duration.small`. Reduce Motion: each day's own fill fades in place |
-| **Drift** | A lead picture while its page scrolls | `LeadCard`: the picture moves at `parallax.factor` of the scroll offset on the UI thread, inside an overscan of `parallax.scale`. Reduce Motion: still |
+| **Hint** | A horizontal scroller hides more at an edge | `ScrollHint` (a chevron beside it, it never moves) and `EdgeMask` (the content runs out softly over `scrollHint.fade`, a real alpha mask, so pill backgrounds fade too). Both are scroll-linked on the UI thread: they come in over the first `scrollHint.fade` points scrolled away from that end. Opacity only, so they stay under Reduce Motion |
+| **Drift** | A lead picture while its page scrolls | `LeadCard` and `DetailPage`: the picture moves at `parallax.factor` of the scroll offset on the UI thread, inside an overscan of `parallax.scale`. Reduce Motion: still |
 
 Delight on top, rare moments only: `Pop` (`src/components/motion.tsx`).
 
 ## 2. Tokens
 
-Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`, resolved per platform. Use the semantic name; never put numbers in a component.
+Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `shift`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`, resolved per platform. Use the semantic name; never put numbers in a component.
 
 ### Springs (Reanimated `withSpring` configs)
 
@@ -56,6 +71,7 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `pop`,
 - iOS values approximate SwiftUI's `.smooth` / `.snappy` / `.bouncy` presets (Apple doesn't publish exact numbers). Tune them on a device, and change the token, not the call site.
 - Gesture release: spread the token and add `velocity` from the gesture. Hard edges: `overshootClamping: true`.
 - Color/opacity never overshoots (effects springs are critically damped).
+- Layout animations (`entering`, `exiting`, `layout`, `itemLayoutAnimation`) take the same tokens through `sprung(Preset, spring.x)`; use the ready presets `fadeIn`, `fadeOut` and `slide` first.
 
 ### Timing (no finger involved)
 
@@ -66,12 +82,13 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `pop`,
 | `ease.inOut` | `Easing.bezier(0.77, 0, 0.175, 1)` | Something moving on screen |
 | `ease.cssPop` | `cubicBezier(0.34, 1.56, 0.64, 1)` | Overshoots by about 10 % and settles: the pop of a picked interest sticker (brand art only) |
 | `duration.press` | 120 ms | Press-in feedback |
-| `duration.small` | 180 ms | Toggle, chip, exit of small elements, `Appear` |
+| `duration.small` | 180 ms | Toggle, chip, colour change inside a control |
 | `duration.enter` | 250 ms | Element entering |
 | `duration.image` | 200 ms | Image placeholder crossfade |
 | `duration.hold` | 1200 ms | `HoldToConfirm` fill |
 | `duration.toast` / `duration.toastUndo` | 4000 ms / 8000 ms | How long a toast stays (longer with an undo) |
 | `stagger` | `gap` 50 ms, `max` 5 rows, `rise` 16, `pinSteps` 12 | Arriving content (§3) and the Drop's picks |
+| `shift` | `text` 8, `title` 24 | How far new content travels into the place of old content (`Swap`) |
 | `parallax` | `factor` 0.12, `scale` 1.16 | Drift of the lead picture |
 | `pop` | `from` 0.92, `art` 1.06 | Arrival pop (`Pop`): text and cards grow from `from` to 1 and never past it; brand art may overshoot to `art` |
 | `shuffle` | see the theme | The Überrasch mich shuffle ([delight moments](#delight-moments)) |
@@ -79,7 +96,7 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `pop`,
 | `stickerFloat` | `rise` 4, `sway` 1.5, `period` 2600 ms, `stagger` 230 ms, `cascade` 70 ms, `off` 0.93, `on` 0.99 | Interest stickers on the brand screens bob gently; a picked one grows from `off` to `on` (both below 1) |
 | `marquee` | `speed` 28 pt/s | The one-line run of interest stickers on the account card |
 
-Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations ≤ 300 ms (platform transitions may be longer; don't override them). `hold` and the toast durations are waiting times, not animations.
+Never `ease-in` on UI. Exits are faster than entries (they fade on `spring.effects`, entries move on `spring.default`). Keep custom UI animations ≤ 300 ms (platform transitions may be longer; don't override them). `hold` and the toast durations are waiting times, not animations.
 
 ## 3. Transitions
 
@@ -91,9 +108,10 @@ Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations 
 | Tab switch | none | none | Tabs never slide. The tab's content may arrive (see "Arriving content") |
 | Scrolling a tab | Tab bar minimises (`minimizeBehavior="onScrollDown"`) | none | System animation |
 | Long-press | `Link.Preview` peek + `Link.Menu` | `Link.Menu` | System animation |
-| Loading → content | Skeleton crossfade `duration.image` | same | Never a spinner blink |
+| Loading → content | The skeleton fades out on `spring.effects` over what arrives (`skeletonOut` from `motion.tsx`), in the shape of the content so nothing shifts | same | Never a spinner blink |
+| Reload (another day, filter, segment) | A fade-through (`useFadeThrough`): the last page fades out at once (`spring.effects`, with the keys it had so its rows don't remount), and the next one arrives as soon as it is there and the old one is out of sight. The skeleton fades in (`spring.default`) only if the answer still isn't there by then, and turns back if it comes a moment later | same | Never a blink to empty, never a skeleton for a fast answer. Interruptible: picking the old day again mid-fade brings its page back |
 | Filter change | Filter capsule animates selection (`duration.small`); results arrive as below | same | |
-| **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`) | same | Purpose: *continuity*. Standard spring, never expressive. Only the front page's head blocks (context line, lead, rails), never timeline rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
+| **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`); on another day or filter the pins that are in both sets stay and only the new ones pop in | same | Purpose: *continuity*. Standard spring, never expressive. Only the front page's head blocks (context line, lead, rails), never timeline rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
 | Reduce Motion on | Stack `animation: 'fade'` via `useStackScreenOptions()` | same | Every Stack takes its options from the hook. See §6 |
 
 ## 4. Press & gesture feedback
@@ -104,7 +122,7 @@ Never `ease-in` on UI. Exits are faster than entries. Keep custom UI animations 
 - All three live in `Touchable` (`src/components/touchable.tsx`), which also owns the one disabled look (`unfitOpacity`). Never write press feedback in a screen.
 - Native components (`@expo/ui`, stack, tabs) bring their own feedback. Don't add any.
 - Feedback starts on **press-in**, commits on press-out. Set `pressRetentionOffset`.
-- Gestures: `react-native-gesture-handler` + shared values on the UI thread. Never `PanResponder`, never `setState` per frame. Dismiss on velocity **or** distance. Rubber-band at edges.
+- Gestures: `react-native-gesture-handler` + shared values on the UI thread. Never `PanResponder`, never `setState` per frame. Dismiss on velocity **or** distance. Rubber-band at edges. The root layout holds the one `GestureHandlerRootView`. Swipe rows: `SwipeAction`; picture zoom and double tap: `ZoomHero` (COMPONENTS.md).
 
 ## 5. Haptics
 
@@ -157,6 +175,22 @@ The **only** places that get expressive springs + success haptic + symbol effect
 6. **Dashboard** (owner, 2026-11-26; a work tool, so only these three): the **first event published**, a **submission approved**, the **first redemption of a deal**. Same `Pop` and success haptic, nothing longer.
 
 Everything else uses the six moves of the [vocabulary](#motion-vocabulary) with the standard tokens. "Bounce everything" is an anti-pattern.
+
+## The public site
+
+The start page, `/ueber` and `/fuer-laeden` ([SITE.md](../tech/SITE.md)) are a brand surface seen once, not a screen used daily, so they spend the delight budget everywhere and may move on scroll (owner, 2026-11-27: "it needs aliveness"). The app's rule "nothing animates on scroll" does not apply to them.
+
+- **CSS, not Reanimated.** One stylesheet (`src/screens/site/motion.tsx`), hooked onto nodes by `m('…')` (a `data-m` attribute). The server's HTML already carries it, so the hero plays before the JS has loaded and nothing flashes on hydration. Native ignores the attributes: in the app the pages stand still. Values: `siteMotion` in the theme.
+- **Moves:**
+  - The hero arrives in order, then turns through its objections; each one gets "Doch." stamped onto it and swaps in its proof card.
+  - The board's cells flip like a split-flap display as it scrolls into view and on each page.
+  - The category stickers pop in and can be thrown; they spring back home.
+  - The "So geht's" phone stays pinned while its screens swap, and the pieces inside each screen arrive on beats (`phone-in`, `phone-pop`, `phone-out`).
+  - The answers drop in, set in display type.
+  - Headlines and tiles rise in as they scroll into view (`animation-timeline: view()`).
+  - The closing hand leans toward the pointer and waves.
+  - The poster colours follow the clock (day, dusk, night) and are set before the first paint.
+- **Reduce Motion:** one media query stops every animation and transition on the site. The carousel and the board stop paging on their own, and the phone screens swap with a plain fade.
 
 ## 6. Reduced motion & accessibility
 

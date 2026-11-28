@@ -1,13 +1,30 @@
+import { StyleSheet } from 'react-native';
+import Animated from 'react-native-reanimated';
+
 import { Touchable } from '@/components/touchable';
 import { ThemedText } from '@/components/themed-text';
-import { colors, control, radius, space, useBrand } from '@/constants/theme';
+import { categoryColor, categoryColors, colors, control, duration, ease, radius, space, useBrand } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
-export type ChipProps = { label: string; selected: boolean; onPress: () => void };
+export type ChipProps = {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+  /** A category chip wears its category colour when picked (iOS/web; Android keeps Material You). */
+  category?: string;
+};
 
-/** iOS/web filter toggle: content-layer capsule (iOS has no chip control). Android: chip.android.tsx (M3 FilterChip). */
-export function Chip({ label, selected, onPress }: ChipProps) {
+const fade = { transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut } as const;
+
+/**
+ * iOS/web filter toggle: content-layer capsule (iOS has no chip control). Android: chip.android.tsx (M3 FilterChip).
+ * Picking it cross-fades the fill and the label colour over `duration.small` (MOTION.md "Select"); opacity only, so it
+ * stays under Reduce Motion, and nothing plays on the first frame.
+ */
+export function Chip({ label, selected, onPress, category }: ChipProps) {
   const brand = useBrand();
+  const bg = category ? categoryColor([category]).soft : brand.selected;
+  const fg = category ? categoryColors.on : brand.onSelected;
   return (
     <Touchable
       onPress={() => {
@@ -15,6 +32,7 @@ export function Chip({ label, selected, onPress }: ChipProps) {
         onPress();
       }}
       accessibilityRole="togglebutton"
+      accessibilityLabel={label}
       accessibilityState={{ checked: selected }}
       hitSlop={{ top: control.slop, bottom: control.slop }}
       style={{
@@ -22,11 +40,22 @@ export function Chip({ label, selected, onPress }: ChipProps) {
         paddingHorizontal: space.lg,
         justifyContent: 'center',
         borderRadius: radius.full,
-        backgroundColor: selected ? brand.accent : colors.fill,
+        backgroundColor: colors.fill,
       }}>
-      <ThemedText variant="label" tone={selected ? 'onAccent' : 'label'}>
-        {label}
-      </ThemedText>
+      {/* The picked fill and label lie over the plain ones and fade in (platform colours don't interpolate), as in DayStrip. */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.full, backgroundColor: bg, opacity: selected ? 1 : 0 }, fade]} />
+      <Animated.View style={[{ opacity: selected ? 0 : 1 }, fade]}>
+        <ThemedText variant="label">{label}</ThemedText>
+      </Animated.View>
+      <Animated.View
+        pointerEvents="none"
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', opacity: selected ? 1 : 0 }, fade]}>
+        <ThemedText variant="label" style={{ color: fg }}>
+          {label}
+        </ThemedText>
+      </Animated.View>
     </Touchable>
   );
 }

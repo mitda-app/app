@@ -8,17 +8,23 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Stack, components, hosting, background jobs, compliance | PRODUCT §9 |
 | [DATA_MODEL.md](DATA_MODEL.md) | Entities, deal tiers, place attributes, visibility rules | PRODUCT §3 P1, §4 |
 | [AUTH.md](AUTH.md) | Accounts: email link, Apple, Google; guest-vote claiming; deletion | PRODUCT §3 P2 |
+| [SECURITY.md](SECURITY.md) | Fraud and abuse: devices, attestation, bans, fake-location checks, rate limits, admin alerts, server hardening | PRODUCT §9 |
 | [SHARING.md](SHARING.md) | Vote link (A), share card + text (B), guest voting, deep links | PRODUCT §3 P2 |
+| [SITE.md](SITE.md) | The public site: start page (`/hallo`), `/ueber`, `/fuer-laeden`; what `mitda.de/` shows to whom | PRODUCT §5, §13 |
+| [CONVERSION.md](CONVERSION.md) | After the vote: account, then app; store links, `/get`, link preview, funnel counts | PRODUCT §3 P2 |
 | [TRANSIT.md](TRANSIT.md) | "Wie komm ich heim?": last connection home, automated | PRODUCT §3 P3 |
 | [AGE.md](AGE.md) | One self-declared age for alcohol deals and age-limited events; alcohol-free variants | PRODUCT §5, §10.4 |
 | [WEATHER.md](WEATHER.md) | Weather-aware ranking, automated | PRODUCT §7 |
 | [LEGAL.md](LEGAL.md) | Impressum, privacy, terms, partner terms: decisions and open to-dos | PRODUCT §10.4 |
 | [MANAGE.md](MANAGE.md) | Venue & admin dashboard: roles, review, join/claim requests, team invites, repeating events | PRODUCT §3 P1/P5, §7 |
 | [SOCIAL.md](SOCIAL.md) | Auch solo, Offene Runde (age pools), Crew, friend signals, Folgen, Listen | PRODUCT §4, §7.2 |
+| [VISITS.md](VISITS.md) | "Wie war's?": the morning-after question, the hints that someone was there, what an answer does to ranking, hype and the crew line | PRODUCT §4, §7.2 |
 | [DEVICE_TESTING.md](DEVICE_TESTING.md) | Dev-client builds on real phones without developer accounts: local Android APK, iOS IPA via GitHub Actions + Feather | — |
 | [HYPE.md](HYPE.md) | Social proof: which entries are "Beliebt" / "Gerade angesagt", the signals, open tracking, admin override | PRODUCT §4 |
 | [RANKING.md](RANKING.md) | What gets to whom: editorial tier, interests, age fit; picks rail, compact rows, "Für dich" | PRODUCT §3 P4, §7 |
+| [LINKS.md](LINKS.md) | Presse & Posts: articles and Instagram/TikTok posts on pages and in Entdecken, previews read without an API key | PRODUCT §3 P4, §7 |
 | [SURPRISE_ME.md](SURPRISE_ME.md) | "Überrasch mich" evening builder + Kneipentour preset | PRODUCT §7 |
+| [../LAUNCH.md](../LAUNCH.md) | Launch checklist: what to buy, accounts, legal, production server and app config, store listings, content, final device test | — |
 
 ## Ground rules for all agents
 

@@ -13,7 +13,7 @@ Expo Go is enough for the baseline. **Widgets and Live Activities require a deve
 |---|---|---|---|
 | **Native share sheet** | Share event/place, share vote link (P2 option A), share card image (option B) | `Share` (RN) for text/URL; `expo-sharing` for the share-card image file | iOS share sheet / Android sharesheet. Never a custom share UI. Web: Web Share API → copy-link fallback. |
 | **Copy link** | Vote link, deal code | `expo-clipboard` | Success haptic + symbol bounce, inline "Kopiert" state |
-| **Add to calendar** | Event detail, finished plan | `expo-calendar` → **system event editor** (`createEventInCalendarAsync`), so no full calendar permission is needed | Prefill title, venue address, start/end, deep link in notes |
+| **Add to calendar** | Event detail, finished plan | `expo-calendar/legacy` → **system event editor** (`createEventInCalendarAsync`), so no calendar permission and no config plugin is needed (iOS 17+). Web: an `.ics` file made in the browser. `AddToCalendar` in `src/components/add-to-calendar.tsx` | Prefill title, venue address, start/end (3 h without an end), public link in notes |
 | **Open in Maps / directions** | Place + event detail | `Linking` to Apple Maps (`maps.apple.com`) / Google Maps (`geo:` / `google.navigation:`) | Offer both on iOS via a menu if Google Maps is installed |
 | **In-app map** | Discover map view (PRODUCT §6) | `expo-maps` (Apple Maps on iOS, Google Maps on Android) | Native map, native annotations |
 | **Context menus + previews** | Every feed card, place/event links | `Link.Menu`, `Link.Preview` (Expo Router) | Actions: Teilen, Zum Plan, In Karten öffnen, Kalender |
@@ -28,6 +28,14 @@ Expo Go is enough for the baseline. **Widgets and Live Activities require a deve
 | **Localization** | Everywhere | `expo-localization` + i18n (set up) | System language picks DE/EN. Per-app language on Android 13+ / iOS settings. |
 | **Location (coarse, optional)** | "In der Nähe", transit home (P3) | `expo-location`, **when-in-use only, approximate accuracy** preferred | GDPR: on-device only where possible (tech ground rule). App works fully without it. |
 
+## Quick actions (built 2026-11-27)
+
+Long-press the app icon (iOS Home Screen Quick Actions / Android app shortcuts): **Überrasch mich** (`/surprise`), **Meine Pläne** (`/plans`), **Suchen** (`/search`). The three jumps a planner makes without browsing first; the feed is the normal launch anyway, the account tab is never urgent.
+
+- `expo-quick-actions` (config plugin in `app.json`). `QuickActionRoutes` in `src/utils/quick-actions.ts`, mounted in the root layout: `setItems` with `t('quickActions.*')` on start (so the titles follow the app language), `useQuickActionRouting` navigates to `params.href` with the feed as anchor.
+- Icons: SF Symbols on iOS (`dice`, `hand.wave` like the Pläne tab, `magnifyingglass`). Android: no icons yet (they need drawables via the plugin's `androidIcons`).
+- Web: the package's no-op build. Old dev builds without the module: `setItems` is a no-op. **Needs a new dev build.**
+
 ## MVP: Live Activities (iOS) / Live Updates (Android)
 
 The "going out" moment is exactly what Live Activities are for: the planner is out with friends, phone locked, and needs one glanceable fact.
@@ -35,11 +43,12 @@ The "going out" moment is exactly what Live Activities are for: the planner is o
 | Activity | Shows | Start | End |
 |---|---|---|---|
 | **Deal active** | Venue, deal tier, redemption code, "gültig bis 23:00" | Planner taps "Deal einlösen" | Redeemed (success state for 5 s) or validity ends |
-| **Heimweg** (with P3) | "Letzte Bahn: Linie C13 ab Zentralhaltestelle in 23 min", countdown | User opts in on event/place detail | Departure time passed |
+| **Heimweg** (with P3, built 2026-11-27) | "Los in 12:03" (system timer to `leaveAt`), "23:35 ab Bf Mitte", "RB30 › RB2 · 14 Min. zu Fuß", "Echtzeit" marker. From `leaveAt`: "Jetzt los · Fährt in" counting to the departure. `changed`: "Neue Verbindung". `gone`: "Heute nichts mehr" + first morning time, no countdown | User opts in on event/place detail (`startHeimweg`, `src/live/heimweg.ts`) | 2 min after the departure (Android: system timeout; iOS: server `end` push, or the app on next launch) |
 
 - iOS: `expo-widgets` → `createLiveActivity(name, component)`, `start/update/end`. Layout regions: `banner` (Lock Screen), `compactLeading/Trailing`, `minimal`, `expanded*` (Dynamic Island). Countdown via system timer text, not per-second updates.
 - Server updates (e.g. a delay on the last train) need `enablePushNotifications: true` and APNs live-activity pushes from Convex. Local-only is fine for the MVP deal activity.
-- Android: no Live Activities API. Equivalent: an ongoing notification, using Android 16 **Live Updates** (promoted ongoing notification / progress style) where available, plus `expo-widgets` `createCustomNotification`. *Verify capability when building. Fallback: a standard ongoing notification with the code.*
+- Android: no Live Activities API. Equivalent: an ongoing notification, using Android 16 **Live Updates** (promoted ongoing notification / progress style) where available. *Checked 2026-11-27 for Heimweg:* `expo-widgets` `createCustomNotification` renders `RemoteViews`, which Android never promotes to a Live Update and which has no system countdown, and `expo-notifications` has no chronometer. So Heimweg uses a small local module (`modules/heimweg-live`, Kotlin): a standard `BigTextStyle` notification with a counting-down chronometer (`setWhen` + `setUsesChronometer` + `setChronometerCountDown`), `setRequestPromotedOngoing` and `POST_PROMOTED_NOTIFICATIONS` on Android 16+ (status bar chip with the countdown), a plain ongoing notification below that. An alarm at `leaveAt` swaps to the departure countdown.
+- Heimweg build notes: the iOS layout is `src/live/heimweg-activity.tsx` (`'widget'` directive; strings, event name and tint are baked into the layout string on start, because the widget runtime has no i18n and pushes carry only the state). `expo-widgets` with `enablePushNotifications: true` (app group `group.de.mitda.app`, `aps-environment`). Push payloads and limits: [TRANSIT.md "Live surface (native)"](../tech/TRANSIT.md#live-surface-native). **Needs a new dev build** (iOS widget extension, the local module on both platforms).
 - Design: brand accent as `activityBackgroundTint`/key color, code in `tabular-nums`, at most 2 lines in compact. Don't make it a mini app.
 
 ## MVP: home-screen widgets

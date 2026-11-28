@@ -17,6 +17,10 @@ export function ageOf(user: { birthYear?: number; birthMonth?: number }, now: nu
  */
 export const isAdult = (age: number) => age >= 18;
 
+/** May a birth date be set, given the first one ever given? Only if both put the person in the same pool now. */
+export const samePool = (locked: { year: number; month: number } | undefined, next: { year: number; month: number }, now: number) =>
+  !locked || isAdult(ageAt(locked, now)) === isAdult(ageAt(next, now));
+
 /** "Auch solo": the event says so, or its place carries the tag. */
 export const isSolo = (event: { solo?: boolean } | null, place: { tags: string[] } | null) =>
   !!event?.solo || !!place?.tags.includes('solo');

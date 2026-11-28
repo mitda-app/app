@@ -1,10 +1,9 @@
 // "Join mitda" and "Das ist mein Laden" requests, venue side (docs/tech/MANAGE.md). Admin side: convex/admin.ts.
-import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { claimable, requireUser } from './lib/access';
+import { authUserId, claimable, requireUser } from './lib/access';
 
 const MAX_PENDING = 3;
 
@@ -82,7 +81,7 @@ export const submitClaim = mutation({
 export const mine = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     if (!userId) return [];
     const rows = await ctx.db
       .query('requests')
@@ -109,7 +108,7 @@ export const claimState = query({
     const placeId = ctx.db.normalizeId('places', args.placeId);
     const place = placeId ? await ctx.db.get(placeId) : null;
     if (!place || place.status !== 'published') return null;
-    const userId = await getAuthUserId(ctx);
+    const userId = await authUserId(ctx);
     // A place of the house organizer counts as unowned (docs/tech/MANAGE.md "House organizer").
     if (!(await claimable(ctx, place))) {
       const member =

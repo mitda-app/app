@@ -3,11 +3,13 @@ import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
+import { skeletonOut, slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
 import { Skeleton } from '@/components/skeleton';
@@ -115,11 +117,12 @@ function Detail({ o }: { o: Organizer }) {
     <>
       <View style={{ gap: space.sm }}>
         <DetailTitle>{o.name}</DetailTitle>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+        {/* Trust and suspension change right here, with the controls below: the badges crossfade. */}
+        <Swap id={`${o.trusted}:${o.status}`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
           {o.isHouse ? <Badge label={t('manage.admin.house')} muted /> : null}
           <Badge label={t(o.trusted ? 'manage.admin.trusted' : 'manage.admin.untrusted')} muted={!o.trusted} />
           {o.status === 'suspended' ? <Badge label={t('manage.admin.suspended')} /> : null}
-        </View>
+        </Swap>
       </View>
       <Actions>
         <Button variant="tonal" icon="store" label={t('manage.admin.actAs')} style={{ flexGrow: 1 }} onPress={go(`/manage/${o._id}`)} />
@@ -151,12 +154,15 @@ function Detail({ o }: { o: Organizer }) {
         {dirty ? (
           <View style={[padded, { gap: space.sm }]}>
             <StatusLine text={save.error} error />
-            <Button
-              variant="tonal"
-              label={t('manage.shell.save')}
-              busy={save.busy}
-              onPress={() => save.run(() => update({ organizerId: o._id, name, contactName, contact, note }), t('manage.admin.saved'))}
-            />
+            {/* An error line makes room above: the button glides down instead of jumping. */}
+            <Animated.View layout={slide}>
+              <Button
+                variant="tonal"
+                label={t('manage.shell.save')}
+                busy={save.busy}
+                onPress={() => save.run(() => update({ organizerId: o._id, name, contactName, contact, note }), t('manage.admin.saved'))}
+              />
+            </Animated.View>
           </View>
         ) : null}
       </Section>
@@ -176,9 +182,9 @@ function Detail({ o }: { o: Organizer }) {
         {stats ? (
           <ListRow title={t('manage.admin.redemptions')} subtitle={redeemed ? t('manage.admin.red.line', redeemed) : t('manage.admin.red.none')} />
         ) : (
-          <View style={padded}>
+          <Animated.View exiting={skeletonOut} style={padded}>
             <Skeleton height={touchTarget} />
-          </View>
+          </Animated.View>
         )}
       </Section>
 
@@ -244,32 +250,37 @@ function List({ initial }: { initial?: string }) {
       <SearchField label={t('manage.admin.search.organizers')} onSearch={setSearch} />
       {!shown ? (
         <ListSkeleton />
-      ) : shown.length === 0 ? (
-        <Message
-          icon="store"
-          title={t(q ? 'manage.admin.noResults' : 'manage.admin.noOrganizers')}
-          body={q ? t('manage.admin.noResultsFiltered') : undefined}
-          action={q ? undefined : { label: t('manage.admin.newVenue'), onPress: () => open('new') }}
-        />
       ) : (
-        <Section>
-          {shown.map((o, i) => (
-            <StaggerIn key={o._id} index={i}>
-              <ItemRow
-                thumb={<ThumbIcon icon="store" />}
-                title={o.name}
-                subtitle={`${o.contactName} · ${o.contact}\n${t('manage.admin.counts', { places: o.placeCount, members: o.memberCount, approved: o.approvedCount })}`}
-                badges={[
-                  o.isHouse && { label: t('manage.admin.house'), tone: 'muted' },
-                  o.trusted && { label: t('manage.admin.trusted'), tone: 'muted' },
-                  o.status === 'suspended' && { label: t('manage.admin.suspended'), tone: 'default' },
-                ]}
-                selected={wide && o._id === selected}
-                onPress={() => open(o._id)}
-              />
-            </StaggerIn>
-          ))}
-        </Section>
+        // Rows ↔ "nothing found": a cross-fade, not a jump.
+        <Swap id={shown.length === 0 ? 'empty' : 'rows'}>
+          {shown.length === 0 ? (
+            <Message
+              icon="store"
+              title={t(q ? 'manage.admin.noResults' : 'manage.admin.noOrganizers')}
+              body={q ? t('manage.admin.noResultsFiltered') : undefined}
+              action={q ? undefined : { label: t('manage.admin.newVenue'), onPress: () => open('new') }}
+            />
+          ) : (
+            <Section>
+              {shown.map((o, i) => (
+                <StaggerIn key={o._id} index={i}>
+                  <ItemRow
+                    thumb={<ThumbIcon icon="store" />}
+                    title={o.name}
+                    subtitle={`${o.contactName} · ${o.contact}\n${t('manage.admin.counts', { places: o.placeCount, members: o.memberCount, approved: o.approvedCount })}`}
+                    badges={[
+                      o.isHouse && { label: t('manage.admin.house'), tone: 'muted' },
+                      o.trusted && { label: t('manage.admin.trusted'), tone: 'muted' },
+                      o.status === 'suspended' && { label: t('manage.admin.suspended'), tone: 'default' },
+                    ]}
+                    selected={wide && o._id === selected}
+                    onPress={() => open(o._id)}
+                  />
+                </StaggerIn>
+              ))}
+            </Section>
+          )}
+        </Swap>
       )}
     </AdminScreen>
   );

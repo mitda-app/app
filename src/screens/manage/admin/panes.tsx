@@ -1,11 +1,13 @@
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, TextInput, View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
+import { slide } from '@/components/motion';
 import { pageBottom, pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { ScreenTitle } from '@/components/screen-title';
@@ -32,6 +34,7 @@ export const SECTIONS = [
   { key: 'organizers', path: '/manage/admin/organizers', icon: 'store' },
   { key: 'users', path: '/manage/admin/users', icon: 'person' },
   { key: 'drop', path: '/manage/admin/drop', icon: 'drop' },
+  { key: 'links', path: '/manage/admin/links', icon: 'link' },
   { key: 'log', path: '/manage/admin/log', icon: 'history' },
 ] as const satisfies readonly { key: string; path: string; icon: keyof typeof icons }[];
 export type SectionKey = (typeof SECTIONS)[number]['key'];
@@ -165,7 +168,10 @@ export function Submit({ label, onPress, busy, error }: { label: string; onPress
   return (
     <View style={{ gap: space.sm }}>
       <StatusLine text={error} error />
-      <Button label={busy ? t('manage.shell.saving') : label} onPress={onPress} busy={busy} />
+      {/* An error line makes room above: the button glides down instead of jumping. */}
+      <Animated.View layout={slide}>
+        <Button label={busy ? t('manage.shell.saving') : label} onPress={onPress} busy={busy} />
+      </Animated.View>
     </View>
   );
 }

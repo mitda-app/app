@@ -1,13 +1,14 @@
 import { Stack } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
 import { Card, cardSurface, SectionHeader } from '@/components/card';
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Media, type Kind } from '@/components/media';
-import { Appear } from '@/components/motion';
+import { Appear, Swap, skeletonOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { RollingNumber } from '@/components/rolling-number';
 import { Message } from '@/components/screen-state';
@@ -45,14 +46,15 @@ export function Page({ title, children, wide }: { title: string; children: React
   );
 }
 
+
 /** The dashboard's one page skeleton: a heading over a block of rows. */
 export function PageSkeleton() {
   return (
-    <View style={{ gap: space.md }}>
+    <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
       <Skeleton width="40%" height={20} />
       <Skeleton height={touchTarget * 3} />
       <Skeleton height={touchTarget * 2} />
-    </View>
+    </Animated.View>
   );
 }
 
@@ -62,7 +64,7 @@ const THUMB = control.lg;
 /** The dashboard's one list skeleton: rows of two lines, with a picture and a search field where the list has them. */
 export function ListSkeleton({ rows = 6, search, thumb = true }: { rows?: number; search?: boolean; thumb?: boolean }) {
   return (
-    <View style={{ gap: space.lg }}>
+    <Animated.View exiting={skeletonOut} style={{ gap: space.lg }}>
       {search ? <Skeleton height={touchTarget} /> : null}
       {Array.from({ length: rows }, (_, i) => (
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -73,7 +75,7 @@ export function ListSkeleton({ rows = 6, search, thumb = true }: { rows?: number
           </View>
         </View>
       ))}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -92,7 +94,12 @@ export function Hero({ title, line, children }: { title: string; line?: string; 
   return (
     <View style={{ gap: space.sm }}>
       <ScreenTitle>{title}</ScreenTitle>
-      {line ? <ThemedText tone="secondaryLabel">{line}</ThemedText> : null}
+      {/* The status line follows live data (a deal switched off, a rejection in): it crossfades. */}
+      {line ? (
+        <Swap id={line}>
+          <ThemedText tone="secondaryLabel">{line}</ThemedText>
+        </Swap>
+      ) : null}
       {children ? <Actions style={{ paddingTop: space.xs }}>{children}</Actions> : null}
     </View>
   );
@@ -101,17 +108,20 @@ export function Hero({ title, line, children }: { title: string; line?: string; 
 /** A titled part of an overview page (`SectionHeader` editorial). Rows, settings and forms use `Section` instead. */
 export function Block({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <View style={{ gap: space.md }}>
+    // A block above that comes, goes or grows (a late query, a live list): this one glides to its new place.
+    <Animated.View layout={slide} style={{ gap: space.md }}>
       <View style={{ gap: space.xxs }}>
         <SectionHeader title={title} level="editorial" />
         {hint ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {hint}
-          </ThemedText>
+          <Swap id={hint}>
+            <ThemedText variant="subhead" tone="secondaryLabel">
+              {hint}
+            </ThemedText>
+          </Swap>
         ) : null}
       </View>
       {children}
-    </View>
+    </Animated.View>
   );
 }
 
@@ -151,6 +161,7 @@ export function StubRow({
   badge,
   marked,
   onPress,
+  trailing,
 }: {
   time: number;
   day?: boolean;
@@ -159,6 +170,7 @@ export function StubRow({
   badge?: BadgeSpec;
   marked?: boolean;
   onPress?: () => void;
+  trailing?: ReactNode;
 }) {
   return (
     <ListRow
@@ -178,6 +190,7 @@ export function StubRow({
       subtitle={subtitle}
       badge={badge}
       onPress={onPress}
+      trailing={trailing}
     />
   );
 }
@@ -223,7 +236,9 @@ export function Tray({ children }: { children: ReactNode }) {
   );
 }
 
-const tile = { flexGrow: 1, flexBasis: '40%', gap: space.xxs } as const;
+// The tile's place in the row, and the surface that fills it.
+const tile = { flexGrow: 1, flexBasis: '40%' } as const;
+const tileSurface = { flexGrow: 1, gap: space.xxs } as const;
 
 /** One number with its label; a changing number rolls. With `onPress` the tile is the way to the list behind the number. */
 export function StatTile({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
@@ -237,20 +252,29 @@ export function StatTile({ value, label, onPress }: { value: number; label: stri
       </ThemedText>
     </>
   );
-  return onPress ? (
-    <Touchable accessibilityRole="link" onPress={onPress} style={[cardSurface, tile, { minHeight: touchTarget, padding: space.lg }]}>
-      {content}
-    </Touchable>
-  ) : (
-    <Card accessible style={tile}>
-      {content}
-    </Card>
+  return (
+    // A tile that comes or goes with live data (the first redemption today, a queue emptied) fades, the others slide.
+    <Appear style={tile}>
+      {onPress ? (
+        <Touchable accessibilityRole="link" onPress={onPress} style={[cardSurface, tileSurface, { minHeight: touchTarget, padding: space.lg }]}>
+          {content}
+        </Touchable>
+      ) : (
+        <Card accessible style={tileSurface}>
+          {content}
+        </Card>
+      )}
+    </Appear>
   );
 }
 
-/** `StatTile`s side by side, wrapping. */
+/** `StatTile`s side by side, wrapping. Nothing on the first frame: only a tile that comes later fades in. */
 export function StatTiles({ children }: { children: ReactNode }) {
-  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>{children}</View>;
+  return (
+    <LayoutAnimationConfig skipEntering>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>{children}</View>
+    </LayoutAnimationConfig>
+  );
 }
 
 /**

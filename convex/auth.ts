@@ -32,9 +32,9 @@ export const { sendEmailMagicLink, signInWithEmailMagicLink } = setupEmailMagicL
 export const { startSignInWithApple, completeSignInWithApple } = setupApple(auth, {
   component: components.authApple,
   allowedRedirectOrigins,
-}).attachUserCallbacks({ createUser: internal.users.createUser });
+}).attachUserCallbacks({ createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });
 
 export const { startSignInWithGoogle, completeSignInWithGoogle } = setupGoogle(auth, {
   component: components.authGoogle,
   allowedRedirectOrigins,
-}).attachUserCallbacks({ createUser: internal.users.createUser });
+}).attachUserCallbacks({ createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });

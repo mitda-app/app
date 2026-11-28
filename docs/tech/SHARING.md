@@ -19,6 +19,14 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 
 ## Option A — vote link
 
+> **"Nochmal?" (decided 2026-11-28):** a plan can also start from the morning-after card: right after "War super" it offers a vote on doing it again, made through the same `useSharePlan` and share sheet. See [VISITS.md](VISITS.md#nochmal).
+
+> **Places in a plan (decided 2026-11-27):** an option is an event or a place (a bar, a bouldering hall), mixed freely. See [Places in a plan](#places-in-a-plan-2026-11-27) below; where older text says "event", read "option".
+
+> **Voting v4 (decided 2026-11-27):** the vote page asks less and says more: who asks, tap first and name second, "Ich kann diesmal nicht", details before voting, deal progress, one main action. See [Voting v4](#voting-v4-2026-11-27) below; where v3 or older text differs, v4 wins.
+
+> **Voting v3 (decided 2026-11-27):** several picks, a planner without an account, pushes, deleting. See [Voting](#voting-v3-2026-11-27) below; where the older text on this page differs, that section wins.
+
 > **Plan tray (v3, 2026-11-26):** no compose mode any more. Every feed card (and the event page, and the iOS long-press menu) has a + that puts the event in an app-wide tray (`src/utils/plan-tray.ts`). A floating bar above the tab bar shows the count and, from 2 picks, the one blue action "Wer ist mitda?" → share sheet. Created tokens are kept on the device, so the **Pläne** tab (`plans.mine`) shows your plans as cards (options, votes, who voted) even without an account; signed-in users also see plans by `creatorId`.
 
 > **Built (v2, 2026-11-25):** compose mode in the feed → share sheet with A (vote link, primary) and B (image & text, muted). `/v/<token>` vote page: pink brand look on web (native screen in the app), name + one tap per option, votes visible to everyone with the link, soft sign-up prompt after voting ([AUTH.md](AUTH.md)). Link preview via `generateMetadata` (server-rendered OG tags) with the share card from `GET <convex-site>/card?t=<token>` (Convex node action: satori + resvg, fonts embedded by `scripts/embed-card-fonts.mjs`). Votes go through `POST <convex-site>/vote` with a per-IP+plan limit (20 / 10 min, salted IP hash). Guest token persists in the keychain/keystore on native. Plans and votes are deleted after 90 days (daily cron). Universal links / App Links for `mitda.de` (`/v`, `/e`, `/p`, `/auth`): see "Deep links" below.
@@ -33,10 +41,58 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 ### Guest voting
 
 - A guest gets a random `guest_token` stored on the device (cookie/localStorage), plus a display name.
-- One vote per token per plan (the guest can change it). Rate-limit per IP + plan.
+- One set of picks per token per plan (the guest can change it). Rate-limit per IP + plan.
 - Manipulation is acceptable for friend plans (low stakes). Guest votes **never** feed public rankings of venues.
 - On registration, link the existing guest votes to the new account.
 - Delete guest data with the plan, or after 90 days at the latest (GDPR minimisation).
+
+## Voting (v3, 2026-11-27)
+
+Owner decisions: several picks per person; a planner needs no account to fix or delete; push is what an account adds.
+
+- **Several picks.** You tap every option you would come to (like a WhatsApp poll), and the option most people can make wins; a tie goes to the earlier start (`leading`). One `votes` row per person and option. `POST /vote` takes the whole set (`eventIds`) and replaces the old one; an empty set takes the vote back.
+- **One component, two places.** `useVote` + `VoteOptions` (`src/screens/vote/options.tsx`) are the vote page's options and the card in the Pläne tab: picture, when and where, price and deal, a bar (how many of the voters would come; only the option in front wears the accent), and the names. A tap shows at once and is sent after; on a failure it goes back and the error line says why. Everything is a live Convex query, so other people's votes appear by themselves.
+- **Name.** Signed in: the account's first name, no field. Guests: the name field; picks made before a name is typed wait for it and go out when the field is done. The tab's card has no field: without a name it opens the vote page.
+- **Planner without an account.** `plans.creatorGuest` is the guest token of the device that made the plan. `owns` (account or device) decides who may fix (`plans.lock`) and delete (`plans.remove`). On sign-in `users.claimGuestVotes` hands such plans to the account.
+- **Deleting.** The planner deletes the plan for everyone: the link stops working, the votes go. Anyone else "removes it from my plans": their votes are taken back and the device forgets the link. Both ask first.
+- **The Pläne tab knows every plan you touched:** the ones you made, the ones you voted in while signed in (`votes.by_user`), and the ones this device opened (the vote page remembers the token).
+- **Pushes** (signed-in people with notifications on; `pushTo`, deep link `/v/<token>`):
+  - the planner, once per person who votes for the first time: "Lena hat abgestimmt" / "Vorn: Kneipenquiz". Changes are silent, so is taking the vote back and voting again (one push per person and plan a day), the planner's own vote too.
+  - everyone who voted, and the planner, when it is fixed: "Steht fest: Kneipenquiz" / "Fr., 20:00 · Bar X". Not to who fixed it.
+  - A signed-in planner is asked for the OS permission in the share sheet ("Sag mir, wenn jemand abstimmt"); a guest planner gets the sign-in sheet with that promise when the share sheet closes.
+- **Fixed.** The vote page's title becomes "Es steht fest.", the winner is marked, and a tap on an option opens its event.
+- Known limits: a person who takes their vote back and votes again counts as new for the planner's push (bounded by the vote rate limit). Web has no push.
+
+## Voting v4 (2026-11-27)
+
+The page is opened by friends from a WhatsApp link, mostly on mobile web, without an account and without knowing mitda. v3 asked for a name before it showed why, and said little about who asks and what happens next. v4 changes the page, not the model: still several picks, still one live component in two places. What comes after the vote (account, app, result) is [CONVERSION.md](CONVERSION.md).
+
+- **Who asks, and when.** The title is "Lena fragt: Wer ist am Freitag mitda?": the planner's name (`plans.creatorName`; not shown to the planner) and the evening, when every option is on the same one ("heute" for tonight; a night runs to 06:00, as `isTonight`). Without either it stays "Wer ist mitda?". Why: a link from a friend is answered, a link from an app is not.
+- **Who answered.** "3 haben schon geantwortet" with the initials of everyone who answered (`answered`: picks or "can't come"), only above zero. These are your friends, so the number is shown (PRODUCT §4).
+- **Tap first, name second.** No name field on top any more. A guest just taps; the pick shows at once. Only when an answer waits for a name does `NameBar` (`src/screens/vote/name-bar.tsx`) appear, pinned to the bottom above the keyboard: "Wie heißt du?", one field, "Fertig". Done sends the waiting answer and the bar goes. It is a question, never an error. A saved name or an account never sees it. Why: the name was the first thing on the page and the reason people left before doing anything.
+- **A pick looks like a vote.** Your own name and initial join the option's line in the same frame, before the server answers (`withMe`: never twice once the server has it), and the whole card wears the pick, not only the check.
+- **"Ich kann diesmal nicht."** A quiet row under the options: it clears the picks and sends `out: true` with no `eventIds` (`POST /vote`); tapping an option clears it again; no picks and no `out` takes everything back. Who can't come is named under it (`out`, `myOut`). Why: without it the planner can't tell "no" from "hasn't looked".
+- **Details before voting.** Each option has a "Details" link under it that opens `/e/<id>` without picking. It is a sibling of the row's checkbox, not inside it, so screen readers get a checkbox and a link. The Pläne tab's card (`flat`) has neither this nor the "can't come" row; its header opens the vote page.
+- **What you answered.** After voting, and on every return, the top says "Du bist dabei: Kneipenquiz, Bowling" or "Du kannst diesmal nicht.", with "Tipp nochmal, um’s zu ändern." It replaces the "Deine Stimme ist drin" toast, which was gone before it was read.
+- **Deal progress.** An option with a group deal says how far it is while the vote runs: "Noch 2, dann: Runde aufs Haus", then "Ihr seid genug: …". Who picked it gets "Leute dazuholen" under it, which shares the link. Why: the deal is the one reason to bring more people, so it is said where the people are counted.
+- **One main action per state.** Planner with votes: "Festmachen". Planner without votes: share. A voter: none among the buttons (the next step is the card from CONVERSION.md); share and "Aus meinen Plänen entfernen" are plain. Deleting and leaving work as in v3.
+- **The planner's name at the source.** `useSharePlan` sends `name` with `plans.create` (account first name, else the name saved on the device). When there is none, the share sheet asks once, "Von wem kommt die Einladung?" (`plans.setName`, and the name is saved on the device). The backend also takes the name the planner first votes with.
+- **Counting.** The page counts its funnel anonymously (`track`, `src/utils/funnel.ts`; all steps in [CONVERSION.md](CONVERSION.md#funnel)): `open` (not the planner), `tap` (first of a visit), `name`, `voted` (first of a visit), `out`, `details`, `share`. `useVote` counts `tap` / `voted` / `out` from the Pläne tab's card as well.
+- Known limits: on web the bar relies on the browser bringing a focused field above its keyboard (no `visualViewport` handling). Two people with the same name read as one in the "answered" initials. The weekday is not qualified, so a plan more than a week ahead still reads "am Freitag".
+
+## Places in a plan (2026-11-27)
+
+Owner decision: a plan can also hold places, mixed freely with events (the pub quiz, or just the bar?). Nothing else about voting changes: several picks, one live component, the same link.
+
+- **Model.** `plans.placeIds` beside `eventIds`: together they are the 2–5 options, events first. A place has no time of its own, so a plan with a place carries the evening: `plans.at`. A vote row has `eventId`, `placeId` or neither ("can't come"), never both. When a place wins, `plans.winnerPlaceId` is set instead of `winnerId`. Plans of events only store none of this and behave as before; so does every plan from before places.
+- **By option id.** Everything goes by the option's id, whichever kind: `optionIds` / `optionOf` (`convex/lib/plan.ts`), `tally`, `leading`, `planState`. `plans.get` / `plans.mine` return one option shape with `kind: 'event' | 'place'`; `winnerId` and `myVotes` there are option ids of either kind. `POST /vote` still calls the picks `eventIds` (the wire name from before places); they are option ids.
+- **A place as an option** has the place's name as its title, `startsAt = plan.at`, its categories, `priceLevel` ("€€" instead of a price), its picture, `lat` / `lng`, its deal when that is valid at `at`, and `closed`: its known opening hours say it is closed at `at` (`openAt`; unknown hours make no claim). `placeName` is empty, the name is the title. Creating the plan is never blocked by this: the option wears "Dann geschlossen" and the planner decides.
+- **Taken down.** A place that is no longer published counts as cancelled, like an event taken down: it stays in the list struck through ("Nicht mehr verfügbar"), shows no picture, deal or position any more, and never leads or wins.
+- **Compose.** The + is on every place card and row and on the place page (`PlanToggle` / `addToPlan(id, 'place')`); the tray is still one list of ids and knows beside it which are places (`src/utils/plan-tray.ts`).
+- **"Wann?"** Only with a place in the plan. There is no step before the link exists: `useSharePlan` creates the plan with a default (`defaultAt`: today 20:00, or the next full hour once that has passed), and the share sheet shows "Wann?" above its buttons: the next seven days (`DayStrip`) and the time (the platform's time picker). A pick moves the plan (`plans.setAt`) and shows at once; a place that is closed then is named under it. Only the planner sees it, and only until the first answer: a vote is a yes to that time. Why not a step of its own: the default is right for most plans made tonight, and one more sheet between "Wer ist mitda?" and the link costs plans.
+- **Everything after.** The vote page, the share card and text, the Pläne tab's cards, "Steht fest" (a place that won: just the time, the title is the place), "Als Nächstes", the way home (from the place's position) and the calendar entry (it links to `/p/<id>`) take a place as an option or as the winner.
+- **What a place vote means elsewhere:** a crew signal for the place (`crew.signals`), a taste signal for its categories (`taste.mine`), and it counts for the place in hype the way an event vote counts for an event (`hype.recompute`).
+- Known limits: all places of a plan share one time. "Überrasch mich" still has no "Das machen wir": its evenings are a sequence of stops at different times, a plan is a choice between options at one ([SURPRISE_ME.md](SURPRISE_ME.md)); its place stops can go into the tray one by one with their +. The time can't be changed once someone has answered (delete the plan and make a new one). The day strip offers seven days; `plans.create` itself takes any time up to 90 days ahead.
 
 ## Option B — image & text
 
@@ -66,4 +122,11 @@ Track A vs. B usage and conversions (vote page opens → votes → registrations
 
 ## Rate limit caveat
 
-The vote endpoint reads the client IP from `X-Forwarded-For` (first hop). The reverse proxy in front of Convex must overwrite that header, or clients can spoof it.
+Two places read the client IP, and both trust the reverse proxy in front of Convex:
+
+- **HTTP actions** (`/vote`, `/funnel`, `/report`): `clientIp` in `convex/lib/rateLimit.ts` takes the **rightmost** `X-Forwarded-For` entry, the hop the proxy appended (anything left of it came from the client), else `X-Real-IP`.
+- **Public functions** (`plans.create`, `hype.seen`, `transit.*`, `homeReminders.start`, and Convex Auth's own per-IP limits on sign-in): `ctx.meta.getRequestMetadata().ip`, which the backend takes from the **first** `X-Forwarded-For` entry, else the socket peer (`caller` in `rateLimit.ts`).
+
+So the proxy must **overwrite** `X-Forwarded-For` with the peer address, not append to it (nginx: `proxy_set_header X-Forwarded-For $remote_addr;` and `X-Real-IP $remote_addr`; Caddy's `reverse_proxy` does this by default for clients outside `trusted_proxies`; Traefik needs `forwardedHeaders.insecure` off and no trusted IPs for the entrypoint). Then first and last are the same, real address. Without any forwarding header every caller would be the proxy's own IP, and all signed-out limits would be shared. The backend ports 3210/3211 are bound to `127.0.0.1` (`docker-compose.yml`), so nobody reaches the backend around the proxy.
+
+Signed in, limits count per account; signed out, per IP hash, with a bigger allowance because a group on one café Wi-Fi shares an IP. `plans.create`: 20 an hour per account, 60 per IP.

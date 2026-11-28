@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { endOfDay, fromHHMM, fromYmd, isoWeekday, nextWeekSameTime, startOfDay, toHHMM, toYmd } from './manage-dates.ts';
+import { DAY, endOfDay, fromHHMM, fromYmd, HOUR, isoWeekday, nextSlotStart, nextWeekSameTime, shiftSlots, slotFits, startOfDay, toHHMM, toYmd } from './manage-dates.ts';
 
 // Local wall-clock dates, so the tests pass in any timezone. 2026-11-25 is a Wednesday.
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -41,4 +41,30 @@ test("'YYYY-MM-DD' round trip", () => {
   assert.equal(toYmd(at(2027, 1, 3, 23, 59)), '2027-01-03');
   assert.equal(fromYmd('2026-11-25'), at(2026, 11, 25));
   assert.equal(toYmd(fromYmd('2028-02-29')), '2028-02-29');
+});
+
+test('acts move with the event and keep an unset end unset', () => {
+  const acts = [{ title: 'A', startsAt: now, endsAt: now + HOUR }, { title: 'B', startsAt: now + HOUR }];
+  assert.deepEqual(shiftSlots(acts, 7 * DAY), [{ title: 'A', startsAt: now + 7 * DAY, endsAt: now + 7 * DAY + HOUR }, { title: 'B', startsAt: now + 7 * DAY + HOUR, endsAt: undefined }]);
+  assert.deepEqual(shiftSlots(shiftSlots(acts, -HOUR), HOUR)[0], acts[0]);
+});
+
+test('a new act starts with the event, then an hour after the last one or at its end', () => {
+  assert.equal(nextSlotStart([], now), now);
+  assert.equal(nextSlotStart([{ startsAt: now }], now), now + HOUR);
+  assert.equal(nextSlotStart([{ startsAt: now, endsAt: now + HOUR / 2 }], now), now + HOUR);
+  assert.equal(nextSlotStart([{ startsAt: now }, { startsAt: now + HOUR, endsAt: now + 3 * HOUR }], now), now + 3 * HOUR);
+});
+
+test('an act starts while the event runs and ends within a day of its own start', () => {
+  const event = { startsAt: now, endsAt: now + 3 * HOUR };
+  assert.equal(slotFits({ startsAt: now }, event), true);
+  assert.equal(slotFits({ startsAt: now - 1 }, event), false);
+  assert.equal(slotFits({ startsAt: now + 3 * HOUR }, event), false); // the event's end is too late
+  assert.equal(slotFits({ startsAt: now + 2 * HOUR, endsAt: now + 5 * HOUR }, event), true); // may run past the end
+  assert.equal(slotFits({ startsAt: now, endsAt: now }, event), false);
+  assert.equal(slotFits({ startsAt: now, endsAt: now + DAY + 1 }, event), false);
+  // Without an end the event counts as a day long.
+  assert.equal(slotFits({ startsAt: now + DAY - 1 }, { startsAt: now }), true);
+  assert.equal(slotFits({ startsAt: now + DAY }, { startsAt: now }), false);
 });

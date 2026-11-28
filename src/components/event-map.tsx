@@ -1,35 +1,70 @@
 import { AppleMaps } from 'expo-maps';
+import { useEffect, useRef } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import { useBrand } from '@/constants/theme';
-import { CITY_CENTER, useStaggeredPins, type Pin } from '@/utils/map-pins';
+import { categoryColor, icons, mapArea, useBrand } from '@/constants/theme';
+import { useStaggeredPins } from '@/hooks/use-staggered-pins';
+import { CITY_CENTER, ME_ZOOM, type Pin } from '@/utils/map-pins';
+import type { LatLng } from '@/utils/near';
 
 /**
  * `play` false clears the pins (tab in the background), so they pop in again on the next visit.
  * `topInset`: height of a title pinned over the map; Android and web move their attribution below it (Apple Maps keeps its own at the bottom).
+ * `me`: the viewer's position is known (the locate button, src/components/near.tsx), so the map shows it with its own
+ * user-location display. `centre`: where the button last sent the camera; a new object moves it again.
+ * `focus`: the place id "Auf Karte zeigen" came for; its pin is drawn bigger in the `selected` colour.
+ * A pin with `radiusM` (a big site) gets its area under it: a soft fill in the pin's colour with a thin outline, not tappable.
  */
-export type EventMapProps = { pins: Pin[]; play?: boolean; onPinPress?: (placeId: string) => void; topInset?: number; style?: StyleProp<ViewStyle> };
+export type EventMapProps = {
+  pins: Pin[];
+  play?: boolean;
+  onPinPress?: (placeId: string) => void;
+  topInset?: number;
+  me?: LatLng;
+  centre?: LatLng;
+  focus?: string;
+  style?: StyleProp<ViewStyle>;
+};
 
 const camera = { coordinates: { latitude: CITY_CENTER.lat, longitude: CITY_CENTER.lng }, zoom: 13 };
+// Apple Maps takes a fill as one colour: the pin's hex with the area's opacity as its alpha byte.
+const AREA_ALPHA = Math.round(mapArea.fill * 255)
+  .toString(16)
+  .padStart(2, '0');
 
 /** iOS: Apple Maps (expo-maps). Android: event-map.android.tsx, web: event-map.web.tsx (both MapLibre + OpenFreeMap). */
-export function EventMap({ pins: all, play, onPinPress, style }: EventMapProps) {
+export function EventMap({ pins: all, play, onPinPress, me, centre, focus, style }: EventMapProps) {
   const pins = useStaggeredPins(all, play);
   const brand = useBrand();
   const onMarkerClick = (m: { id?: string }) => m.id && onPinPress?.(m.id);
+  // The colour says the category, so a deal is told by its glyph, not by plum.
+  const tint = (p: Pin) => (p.id === focus ? brand.selected : categoryColor(p.categories).strong);
+  const map = useRef<AppleMaps.MapView>(null);
+  useEffect(() => {
+    if (centre) map.current?.setCameraPosition({ coordinates: { latitude: centre.lat, longitude: centre.lng }, zoom: ME_ZOOM });
+  }, [centre]);
 
   return (
     <AppleMaps.View
+      ref={map}
       style={style}
       cameraPosition={camera}
+      properties={{ isMyLocationEnabled: !!me }}
+      // Our own locate button sits in the pinned row; Apple's would double it, and its 3D toggle sits under that row.
+      uiSettings={{ myLocationButtonEnabled: false, togglePitchEnabled: false }}
       onMarkerClick={onMarkerClick}
       markers={pins.map((p) => ({
         id: p.id,
         coordinates: { latitude: p.lat, longitude: p.lng },
         title: p.name,
-        tintColor: p.deal ? brand.deal : brand.accent,
-        systemImage: p.deal ? 'tag.fill' : undefined,
+        tintColor: tint(p),
+        systemImage: p.deal ? icons.deal.ios : undefined,
       }))}
+      // Overlays lie under the markers and come from the same staggered pins, so an area arrives with its pin. No
+      // onCircleClick: a tap on it does nothing, and expo-maps hit-tests the markers first.
+      circles={pins.flatMap((p) =>
+        p.radiusM ? [{ id: `area-${p.id}`, center: { latitude: p.lat, longitude: p.lng }, radius: p.radiusM, color: tint(p) + AREA_ALPHA, lineColor: tint(p), lineWidth: mapArea.line }] : [],
+      )}
     />
   );
 }

@@ -28,6 +28,7 @@ export type HomeAnswer =
   | { kind: 'last'; last: Connection } // the last connection tonight
   | { kind: 'gone'; first: Connection } // nothing tonight anymore: first one in the morning
   | { kind: 'walk'; walkMin: number } // close enough to walk
+  | { kind: 'unpublished'; until: number } // beyond the published timetable: "Fahrplan ab <until> noch nicht veröffentlicht"
   | { kind: 'unknown' }; // no data (no timetable for that day, or the planner is down): UI shows only the VMS/DB link
 
 const MIN = 60_000;
@@ -45,15 +46,60 @@ export const inArea = (p: LatLng) =>
   Number.isFinite(p.lat) && Number.isFinite(p.lng) &&
   p.lat >= BOX.lat[0] && p.lat <= BOX.lat[1] && p.lng >= BOX.lng[0] && p.lng <= BOX.lng[1];
 
-/** The first 03:00 (local) strictly after `after`: where "tonight" ends. */
+/**
+ * 03:00 (local) at the end of the night `after` belongs to. A night runs noon to noon: from 12:00 on it ends the next
+ * morning; before 12:00 it already ended today at 03:00 (so an event ending at 04:00 gets the first morning connection,
+ * not the next evening's last one).
+ */
 export function nightEnd(after: number, tz: string) {
   const w = wallClock(after, tz);
-  const today = fromWallClock(w.y, w.m, w.d, NIGHT_END_HOUR, tz);
-  return today > after ? today : fromWallClock(w.y, w.m, w.d + 1, NIGHT_END_HOUR, tz);
+  return fromWallClock(w.y, w.m, w.h >= 12 ? w.d + 1 : w.d, NIGHT_END_HOUR, tz);
+}
+
+/** MOTIS `timetable_metrics.json`, as far as we read it: one entry per dataset, days as 'YYYY-MM-DD' (local). */
+export type TimetableMetrics = { firstDay?: string; lastDay?: string }[];
+
+/** End of the last published day (local midnight after it), or null if the metrics are unreadable. */
+export function publishedUntil(metrics: unknown, tz: string): number | null {
+  if (!Array.isArray(metrics)) return null;
+  const days = (metrics as TimetableMetrics).map((m) => m?.lastDay).filter((d): d is string => /^\d{4}-\d\d-\d\d$/.test(d ?? ''));
+  if (days.length === 0) return null;
+  const [y, m, d] = days.sort().at(-1)!.split('-').map(Number);
+  return fromWallClock(y, m, d + 1, 0, tz);
+}
+
+/** True when the night `after` belongs to starts after the last published day (its late trips still count as published). */
+export const unpublished = (after: number, until: number, tz: string) => {
+  const w = wallClock(until, tz);
+  return nightEnd(after, tz) > fromWallClock(w.y, w.m, w.d, NIGHT_END_HOUR, tz);
+};
+
+// A MOTIS geocode/reverse-geocode hit, as far as we read it.
+export type GeoHit = { type: string; name: string; lat: number; lon: number; areas?: { name: string; default?: boolean }[] };
+export type Spot = { kind: 'stop' | 'address' | 'place'; name: string; area: string; lat: number; lng: number };
+
+/** Hits as the home picker shows them: in the area, named with their town, one row per name and town. */
+export function toSpots(hits: GeoHit[], max = 8): Spot[] {
+  const seen = new Set<string>();
+  const out: Spot[] = [];
+  for (const h of hits) {
+    const p = { lat: h.lat, lng: h.lon };
+    if (!inArea(p)) continue;
+    const kind = h.type === 'STOP' ? 'stop' : h.type === 'ADDRESS' ? 'address' : 'place';
+    const area = h.areas?.find((a) => a.default)?.name ?? '';
+    // Stops already carry their town ("Zwickau, Zentrum"); streets come once per postcode, so drop the repeats.
+    const key = `${h.name}|${area}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push({ kind, name: h.name, area: kind === 'stop' || h.name.startsWith(area) ? '' : area, ...p });
+    if (out.length === max) break;
+  }
+  return out;
 }
 
 export function planUrl(base: string, from: LatLng, to: LatLng, after: number, tz: string) {
-  const window = Math.round((nightEnd(after, tz) + MORNING_MS - after) / 1000);
+  // Until a few hours into the morning; at least that long when the night is already over.
+  const window = Math.round((Math.max(nightEnd(after, tz), after) + MORNING_MS - after) / 1000);
   const q = new URLSearchParams({
     fromPlace: `${from.lat},${from.lng}`,
     toPlace: `${to.lat},${to.lng}`,

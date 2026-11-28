@@ -1,0 +1,180 @@
+// "Folgen" (docs/tech/SOCIAL.md): the button on place and event pages, the sheet of an event with two things to follow,
+// and the "Folge ich" list. You follow a place or an organizer, nothing else.
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import * as Notifications from 'expo-notifications';
+import { useRouter, type Href } from 'expo-router';
+import { type StyleProp, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
+
+import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { Button } from '@/components/button';
+import { ListRow, Section, SwitchRow } from '@/components/form';
+import { skeletonOut } from '@/components/motion';
+import { Message } from '@/components/screen-state';
+import { Sheet } from '@/components/sheet';
+import { Skeleton } from '@/components/skeleton';
+import { StaggerIn } from '@/components/stagger-in';
+import { useToast } from '@/components/toast';
+import { touchTarget } from '@/constants/theme';
+import { useGate } from '@/hooks/use-nudge';
+import { t } from '@/i18n';
+import { haptic } from '@/utils/haptics';
+import { syncPushToken } from '@/utils/push';
+
+type Target = { placeId: string } | { organizerId: string };
+type Named = { _id: string; name: string };
+
+/** Whether you follow a place or an organizer, and the flip for it. `onFollowed` runs once a follow (not an unfollow) went through. */
+function useFollow(target: Target, onFollowed?: () => void) {
+  const following = useQuery(api.follows.state, target) ?? false;
+  // Flips with the tap, so the haptic and the new label land in the same frame.
+  const set = useMutation(api.follows.toggle).withOptimisticUpdate((store, args) => {
+    const current = store.getQuery(api.follows.state, args);
+    if (current !== undefined) store.setQuery(api.follows.state, args, !current);
+  });
+  const toggle = async () => {
+    const now = await set(target as { placeId: Id<'places'> } | { organizerId: Id<'organizers'> }).catch(() => undefined);
+    if (!now) return;
+    onFollowed?.();
+    // A refusal changes nothing: still following, and the "Folge ich" filter works without pushes.
+    if (process.env.EXPO_OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted) syncPushToken();
+  };
+  return { following, toggle };
+}
+
+/** The one look of "Folgen" / "Folge ich": the bell rings when it changes. */
+function Bell({ following, onPress, style }: { following: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+  return (
+    <Button
+      variant="tonal"
+      icon={following ? 'following' : 'follow'}
+      label={t(following ? 'social.crew.followed' : 'social.crew.follow')}
+      accessibilityState={{ checked: following }}
+      onPress={onPress}
+      style={style}
+      wiggle
+    />
+  );
+}
+
+/**
+ * Follow a place (one push per new event and deal there) or an organizer (per new event of theirs). Guests get the
+ * sign-in sheet. `name`: the toast says whom, where the page is not the thing followed (an event page).
+ */
+export function FollowButton({ name, style, ...target }: Target & { name?: string; style?: StyleProp<ViewStyle> }) {
+  const gate = useGate();
+  const toast = useToast();
+  // A friendly moment, once per follow: the hand waves in the toast.
+  const { following, toggle } = useFollow(target, () => toast.show(name ? t('social.crew.followToastNamed', { name }) : t('social.crew.followToast'), { hand: true }));
+  const onPress = () => {
+    if (!gate('follow')) return;
+    haptic.select();
+    toggle();
+  };
+  return <Bell following={following} onPress={onPress} style={style} />;
+}
+
+/**
+ * The one "Folgen" of an event page. With one thing to follow (the place, or an organizer whose event has no place) it
+ * toggles like on a place page; a place and an organizer of its own open the sheet with a switch each. Nothing to
+ * follow: no button. `organizer` is only set when it is not simply the business behind the place (`events.get`).
+ */
+export function EventFollowButton({ eventId, place, organizer, style }: { eventId: string; place: Named | null; organizer: Named | null; style?: StyleProp<ViewStyle> }) {
+  if (place && organizer) return <FollowEither eventId={eventId} placeId={place._id} organizerId={organizer._id} style={style} />;
+  if (place) return <FollowButton placeId={place._id} name={place.name} style={style} />;
+  return organizer ? <FollowButton organizerId={organizer._id} name={organizer.name} style={style} /> : null;
+}
+
+function FollowEither({ eventId, placeId, organizerId, style }: { eventId: string; placeId: string; organizerId: string; style?: StyleProp<ViewStyle> }) {
+  const gate = useGate();
+  const router = useRouter();
+  const place = useQuery(api.follows.state, { placeId }) ?? false;
+  const organizer = useQuery(api.follows.state, { organizerId }) ?? false;
+  return (
+    <Bell
+      following={place || organizer}
+      onPress={() => {
+        if (gate('follow')) router.push(`/follow?id=${eventId}` as Href);
+      }}
+      style={style}
+    />
+  );
+}
+
+/** "Wem folgen?" (/follow?id=<event>, a formSheet): the event's place and its organizer, a switch each. Swiping down closes. */
+export function FollowSheet({ eventId }: { eventId: string }) {
+  // The event page under the sheet holds this subscription, so the answer is there on the first frame.
+  const event = useQuery(api.events.get, { id: eventId });
+  return (
+    <Sheet title={t('social.crew.followSheetTitle')} body={t('social.crew.followSheetBody')}>
+      {event ? (
+        <Section>
+          {event.place ? <FollowSwitch label={t('social.crew.followPlace', { name: event.place.name })} placeId={event.place._id} /> : null}
+          {event.organizer ? <FollowSwitch label={t('social.crew.followOrganizer', { name: event.organizer.name })} organizerId={event.organizer._id} /> : null}
+        </Section>
+      ) : null}
+    </Sheet>
+  );
+}
+
+// The native switch fires the system's haptic and is its own feedback: no toast.
+function FollowSwitch({ label, ...target }: Target & { label: string }) {
+  const { following, toggle } = useFollow(target);
+  return <SwitchRow label={label} value={following} onValueChange={(on) => (on === following ? undefined : toggle())} />;
+}
+
+/** The places and organizers you follow, or where to follow one (the /following page). Nothing signed out: the account row asks to sign in first. */
+export function Following() {
+  const router = useRouter();
+  const toast = useToast();
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  const follows = useQuery(api.follows.mine, isAuthenticated ? {} : 'skip');
+  const toggle = useMutation(api.follows.toggle);
+  if (isLoading || (isAuthenticated && !follows)) {
+    return (
+      <Animated.View exiting={skeletonOut}>
+        <Skeleton height={touchTarget * 3} />
+      </Animated.View>
+    );
+  }
+  if (!follows) return null;
+  if (follows.length === 0) {
+    return (
+      <Message
+        icon="following"
+        title={t('social.crew.followingEmptyTitle')}
+        body={t('social.crew.followingEmpty')}
+        action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+      />
+    );
+  }
+  // An organizer has no page of its own, so its row lets go of it; the toast takes that back.
+  const unfollow = (organizerId: Id<'organizers'>, name: string) => {
+    const flip = () => toggle({ organizerId });
+    haptic.select();
+    flip()
+      .then(() => toast.show(t('social.crew.unfollowed', { name }), { undo: () => flip().catch(() => {}) }))
+      .catch(() => {});
+  };
+  return (
+    <Section>
+      {follows.map((f, i) => (
+        <StaggerIn key={f._id} index={i}>
+          {f.kind === 'place' ? (
+            <ListRow icon="place" title={f.name} onPress={() => router.push({ pathname: '/p/[id]', params: { id: f._id } })} />
+          ) : (
+            <ListRow
+              icon="crew"
+              title={f.name}
+              subtitle={t('social.crew.organizer')}
+              trailing={
+                <Button variant="plain" label={t('social.crew.unfollow')} accessibilityLabel={t('social.crew.unfollowLabel', { name: f.name })} onPress={() => unfollow(f._id, f.name)} />
+              }
+            />
+          )}
+        </StaggerIn>
+      ))}
+    </Section>
+  );
+}

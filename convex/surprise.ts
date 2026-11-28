@@ -5,6 +5,7 @@ import { query } from './_generated/server';
 import { eventRow, placeRow } from './feed';
 import { fitsAge } from './lib/age';
 import { activeDeal, dealValidAt } from './lib/deals';
+import { covers, spans, type Hours } from './lib/hours';
 import { buildEvenings, eventPriceLevel, placeStopType, type Candidate } from './lib/surprise';
 import { fromWallClock, wallClock } from './lib/time';
 import { classify, weatherFactor } from './lib/weather';
@@ -27,13 +28,15 @@ export const build = query({
     tour: v.optional(v.boolean()),
     startPlaceId: v.optional(v.string()),
     age: v.optional(v.number()),
+    // Getting home (SURPRISE_ME.md item 5): end the evening by then, the last connection minus the way to it. Only a time: the home stays on the device.
+    endBy: v.optional(v.number()),
   },
   handler: async (ctx, args) => {
     const city = await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', args.citySlug)).unique();
     if (!city) return [];
     const tz = city.timezone;
     const w = wallClock(args.now, tz);
-    const windowEnd = fromWallClock(w.y, w.m, w.h < 6 ? w.d : w.d + 1, 2, tz);
+    const windowEnd = Math.min(fromWallClock(w.y, w.m, w.h < 6 ? w.d : w.d + 1, 2, tz), args.endBy ?? Infinity);
     if (windowEnd <= args.now) return [];
 
     const [places, events, rows] = await Promise.all([
@@ -56,12 +59,18 @@ export const build = query({
       return !!d && dealValidAt(d, ms, tz) && d.tiers.some((t) => t.minGroupSize <= args.groupSize);
     };
 
-    // shortcut: places have no opening hours yet, so every bar counts as open all evening.
+    // Opening hours in minutes since today's midnight (lib/hours.ts), read once per place. Unknown hours: lib/surprise.ts decides.
+    const midnight = Math.floor(args.now / 60_000) * 60_000 - (w.h * 60 + w.min) * 60_000;
+    const openOf = (hours: Hours | undefined) => {
+      if (!hours) return undefined;
+      const open = spans(hours, w, 2);
+      return (from: number, to: number) => covers(open, (from - midnight) / 60_000, (to - midnight) / 60_000);
+    };
     const candidates: Candidate[] = [
       ...[...published.values()].flatMap((p): Candidate[] => {
         const type = placeStopType(p.categories);
         return type
-          ? [{ id: p._id, kind: 'place', type, lat: p.lat, lng: p.lng, start: null, end: null, setting: p.setting, categories: p.categories, price: p.priceLevel, dealAt: dealAt(p._id) }]
+          ? [{ id: p._id, kind: 'place', type, lat: p.lat, lng: p.lng, start: null, end: null, setting: p.setting, categories: p.categories, price: p.priceLevel, dealAt: dealAt(p._id), open: openOf(p.hours) }]
           : [];
       }),
       ...events
@@ -105,12 +114,12 @@ export const build = query({
             if (s.kind === 'place') {
               const p = published.get(s.id)!;
               const d = deals.get(s.id) ?? null;
-              return { kind: 'place' as const, at: s.at, place: await placeRow(ctx, p, d && dealValidAt(d, s.at, tz) ? d : null) };
+              return { kind: 'place' as const, at: s.at, end: s.end ?? null, place: await placeRow(ctx, p, d && dealValidAt(d, s.at, tz) ? d : null) };
             }
             const e = eventById.get(s.id)!;
             const p = e.placeId ? (published.get(e.placeId) ?? null) : null;
             const d = e.placeId ? (deals.get(e.placeId) ?? null) : null;
-            return { kind: 'event' as const, at: s.at, event: await eventRow(ctx, e, p, d && dealValidAt(d, e.startsAt, tz) ? d : null) };
+            return { kind: 'event' as const, at: s.at, end: s.end ?? null, event: await eventRow(ctx, e, p, d && dealValidAt(d, e.startsAt, tz) ? d : null) };
           }),
         ),
       })),

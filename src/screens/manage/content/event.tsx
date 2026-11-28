@@ -11,14 +11,18 @@ import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { EventPreview } from '@/components/preview';
 import { space } from '@/constants/theme';
+import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatLong } from '@/utils/format';
-import { fromHHMM, fromYmd, nextWeekSameTime } from '@/utils/manage-dates';
+import { DAY, fromHHMM, fromYmd, HOUR, nextWeekSameTime, shiftSlots, slotFits } from '@/utils/manage-dates';
 
+import { AwarenessSection } from '../awareness';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
+import { LinksSection } from '../links';
 import { ExpandRow, ListSkeleton, PageState } from '../page';
+import { actsOf, programArgs, ProgramSection } from './lineup';
 import { RankSection } from './rank';
 import {
   badAges,
@@ -39,7 +43,6 @@ import {
 } from './shared';
 
 type EventData = NonNullable<FunctionReturnType<typeof api.manage.event>>;
-const HOUR = 3_600_000;
 
 /** Create (`id` unset; `date` = 'YYYY-MM-DD' picked in the week view), duplicate (`from` = the event to copy) and edit (`id`) in one form. */
 export function ManageEvent({ org, id, from, date }: { org: string; id?: string; from?: string; date?: string }) {
@@ -67,7 +70,8 @@ export function ManageEvent({ org, id, from, date }: { org: string; id?: string;
 function Templates({ org, now }: { org: string; now: number }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
-  const past = useQuery(api.manage.events, open ? { organizerId: org, scope: 'past', now } : 'skip');
+  // Kept while the row is folded, so opening it again doesn't blink back to the skeleton.
+  const past = useKept(useQuery(api.manage.events, open ? { organizerId: org, scope: 'past', now } : 'skip'));
   // A weekly quiz is one template, not fifty: the latest event per title.
   const templates = past?.filter((e, i) => past.findIndex((x) => x.title === e.title) === i);
   return (
@@ -124,9 +128,15 @@ function EventForm({
     source ? source.startsAt + shift : date && /^\d{4}-\d{2}-\d{2}$/.test(date) ? fromHHMM('20:00', fromYmd(date)) : undefined,
   );
   const [endsAt, setEndsAt] = useState(source?.endsAt == null ? undefined : source.endsAt + shift);
+  // Until a start is picked, the end and the acts count from the next full hour.
+  const base = startsAt ?? Math.ceil(now / HOUR) * HOUR;
+  const [acts, setActs] = useState(() => actsOf(source?.program, shift));
+  const [openAct, setOpenAct] = useState<number>();
   const [more, setMore] = useState(!!source);
   const [done, setDone] = useState<Outcome>();
-  const dirty = useDirty(JSON.stringify([d, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden]));
+  const [reason, setReason] = useState('');
+  const [awareness, setAwareness] = useState(source?.awareness ?? []);
+  const dirty = useDirty(JSON.stringify([d, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, awareness, acts]));
   const allowLeave = useLeaveGuard(dirty && !done);
   const back = () => {
     allowLeave();
@@ -142,7 +152,15 @@ function EventForm({
     if (startsAt === undefined) return fail(t('manage.error.badStart'));
     if (badAges(d)) return fail(t('manage.error.badAge'));
     if (image.uploading) return fail(t('manage.shell.image.wait'));
-    const args = { organizerId: org, ...detailArgs(d), ...imageArgs(image), startsAt, endsAt, draft: draft || undefined };
+    // An end before the start would put every act outside the event: say that instead.
+    if (endsAt !== undefined && endsAt <= startsAt) return fail(t('manage.error.badEnd'));
+    // What the server checks (checkProgram), so the act that is wrong can be opened.
+    const badAct = acts.find((a) => !a.title.trim() || !slotFits(a, { startsAt, endsAt }));
+    if (badAct) {
+      setOpenAct(badAct.key);
+      return fail(t('manage.error.badProgram'));
+    }
+    const args = { organizerId: org, ...detailArgs(d), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined };
     run(
       () => (existing ? updateEvent({ ...args, eventId: existing._id }) : createEvent(args)),
       // A new event ends on its closing page; an edit says what became of it and goes back.
@@ -154,7 +172,7 @@ function EventForm({
     );
   };
   const setStatus = (status: 'cancelled' | 'published') => {
-    if (existing) run(() => setEventStatus({ organizerId: org, eventId: existing._id, status }), t(status === 'cancelled' ? 'manage.content.cancelledDone' : 'manage.content.uncancelled'));
+    if (existing) run(() => setEventStatus({ organizerId: org, eventId: existing._id, status, reason: status === 'cancelled' ? reason : undefined }), t(status === 'cancelled' ? 'manage.content.cancelledDone' : 'manage.content.uncancelled'));
   };
   const remove = async () => {
     if (!existing) return;
@@ -179,7 +197,7 @@ function EventForm({
       aside={
         <EventPreview
           title={d.title.trim() || t('manage.content.previewTitle')}
-          startsAt={startsAt ?? Math.ceil(now / HOUR) * HOUR}
+          startsAt={base}
           placeName={places.find((p) => p._id === d.placeId)?.name}
           // Same rule as ImageSection: the upload (also the local file right after picking) wins over the link.
           image={image.preview ?? (isImageLink(link) ? link : null)}
@@ -205,22 +223,23 @@ function EventForm({
         </Section>
       ) : null}
 
-      <Section title={t('manage.content.basics')}>
+      <Section title={t('manage.content.basics')} footer={endsAt !== undefined && endsAt - base > DAY ? t('manage.content.multiDay') : undefined}>
         <Field label={t('manage.content.title')} value={d.title} onChangeText={(title) => set({ title })} placeholder={t('manage.content.eventPlaceholder')} maxLength={120} />
         <DateTimeField
           label={t('manage.content.start')}
           mode="datetime"
           value={startsAt}
           onChange={(next) => {
-            // The end keeps its distance to the start.
-            if (startsAt !== undefined && endsAt !== undefined) setEndsAt(endsAt + next - startsAt);
+            // The end and the acts keep their distance to the start.
+            if (endsAt !== undefined) setEndsAt(endsAt + next - base);
+            setActs(shiftSlots(acts, next - base));
             setStartsAt(next);
           }}
         />
         <SwitchRow
           label={t('manage.content.hasEnd')}
           value={endsAt !== undefined}
-          onValueChange={(on) => setEndsAt(on ? (startsAt ?? Math.ceil(now / HOUR) * HOUR) + 3 * HOUR : undefined)}
+          onValueChange={(on) => setEndsAt(on ? base + 3 * HOUR : undefined)}
         />
         {endsAt === undefined ? null : <DateTimeField label={t('manage.content.end')} mode="datetime" value={endsAt} onChange={setEndsAt} />}
       </Section>
@@ -240,16 +259,19 @@ function EventForm({
           />
         </Section>
       )}
+      <ProgramSection acts={acts} onChange={setActs} open={openAct} onOpen={setOpenAct} start={base} />
 
       {more ? (
         <Appear style={{ gap: pageContent.gap }}>
           <MoreDetails d={d} set={set} />
+          <AwarenessSection event value={awareness} onChange={setAwareness} pending={existing?.awarenessPending} note={existing?.awarenessNote} />
         </Appear>
       ) : (
         <Button variant="tonal" label={t('manage.content.more')} onPress={() => setMore(true)} />
       )}
 
       {existing ? <RankSection event={existing} /> : null}
+      {existing ? <LinksSection eventId={existing._id} /> : null}
       {existing ? (
         <Section>
           <ListRow icon="copy" title={t('manage.content.duplicate')} onPress={() => router.push(`/manage/${org}/event/new?from=${existing._id}` as Href)} />
@@ -264,11 +286,16 @@ function EventForm({
       {/* Destructive actions sit apart, below everything else. Series dates can't be deleted (the daily job would recreate them): skip the date in the series instead. */}
       {existing?.status === 'published' || (existing?.status === 'draft' && !existing.seriesId) ? (
         existing.status === 'published' ? (
-          <Danger
-            icon="cancelled"
-            label={t('manage.content.cancelEvent')}
-            onPress={() => confirm({ title: t('manage.content.cancelConfirm'), action: t('manage.content.cancelEvent'), onConfirm: () => setStatus('cancelled') })}
-          />
+          <>
+            <Section footer={t('changes.reasonHint')}>
+              <Field label={t('changes.reasonLabel')} value={reason} onChangeText={setReason} placeholder={t('changes.reasonPlaceholder')} maxLength={140} />
+            </Section>
+            <Danger
+              icon="cancelled"
+              label={t('manage.content.cancelEvent')}
+              onPress={() => confirm({ title: t('manage.content.cancelConfirm'), action: t('manage.content.cancelEvent'), onConfirm: () => setStatus('cancelled') })}
+            />
+          </>
         ) : (
           <Danger label={t('manage.content.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('manage.content.delete'), onConfirm: remove })} />
         )
