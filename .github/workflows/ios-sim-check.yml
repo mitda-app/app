@@ -1,5 +1,6 @@
 # Smoke test of the standalone Release app on an iOS Simulator: does it launch and keep running with no dev server?
-# Uploads screenshots, the app log and any crash report. Run manually; costs ~20-25 free macOS minutes.
+# Uploads screenshots, the app log and any crash report. Run manually.
+# The compiled app is cached by native fingerprint: a JS-only change just re-bundles JS into it (~5-8 min); a native change rebuilds (~20-25 min).
 name: iOS simulator check
 
 on: workflow_dispatch
@@ -24,20 +25,44 @@ jobs:
           cache: npm
       - run: test -n "$EXPO_PUBLIC_CONVEX_URL" || { echo "Set repo variable EXPO_PUBLIC_CONVEX_URL"; exit 1; }
       - run: npm ci
-      - run: npx expo prebuild --platform ios --clean
+      # Hash of everything native (deps, app config, plugins, local modules); JS changes don't move it.
+      - name: Native fingerprint
+        run: echo "FP=$(npx @expo/fingerprint fingerprint:generate --platform ios | jq -r .hash)" >> "$GITHUB_ENV"
+      - id: cache
+        uses: actions/cache/restore@v4
+        with:
+          path: app/mitda.app
+          key: ios-sim-app-${{ env.FP }}-${{ hashFiles('.github/workflows/ios-sim-check.yml') }}
+      - if: steps.cache.outputs.cache-hit != 'true'
+        run: npx expo prebuild --platform ios --clean
       # Ad-hoc signed (no Apple account): an unsigned app has no keychain entitlement, unlike the Feather-signed IPA.
       - name: Build for simulator (Release)
+        if: steps.cache.outputs.cache-hit != 'true'
         run: |
           xcodebuild -workspace ios/mitda.xcworkspace -scheme mitda \
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= | tail -50
           test "${PIPESTATUS[0]}" -eq 0
+          mkdir -p app && cp -R build/Build/Products/Release-iphonesimulator/mitda.app app/
+      # Saved right away, so a failing check below still keeps the build.
+      - if: steps.cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with:
+          path: app/mitda.app
+          key: ${{ steps.cache.outputs.cache-primary-key }}
+      # Cached app: swap in this commit's JS (Hermes bytecode, as Xcode's Release bundle step makes it) and re-sign.
+      - name: Rebuild JS bundle
+        if: steps.cache.outputs.cache-hit == 'true'
+        run: |
+          npx expo export:embed --platform ios --dev false --bytecode --entry-file node_modules/expo-router/entry.js \
+            --bundle-output app/mitda.app/main.jsbundle --assets-dest app/mitda.app
+          codesign --force --sign - --preserve-metadata=entitlements app/mitda.app
       - name: Launch and capture
         run: |
           mkdir out
           UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID"
-          xcrun simctl install "$UDID" build/Build/Products/Release-iphonesimulator/mitda.app
+          xcrun simctl install "$UDID" app/mitda.app
           xcrun simctl spawn "$UDID" log stream --style compact --predicate 'process == "mitda"' > out/app.log 2>&1 &
           xcrun simctl launch "$UDID" de.mitda.app
           for t in 5 20 45; do sleep $((t - ${prev:-0})); prev=$t; xcrun simctl io "$UDID" screenshot "out/after-${t}s.png"; done
