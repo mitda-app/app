@@ -14,7 +14,7 @@ import { StatTile, StatTiles } from '@/screens/manage/page';
 
 import { m } from './motion';
 
-// The example the three screens share: the sign on the guest's phone is the one in Mein Laden, which is the whole check.
+// The example the three screens share: the sign on the guest's phone is the one in Mein Place, which is the whole check.
 const SIGN = { color: 'mint', word: 'Otter' } as const;
 const TIERS = [
   { from: 4, perk: 'round' },
@@ -135,7 +135,7 @@ export function LiveScreen() {
   );
 }
 
-/** Step 3: "Mein Laden". Tonight's sign, which staff compare with the guest's, and the groups that came through mitda. */
+/** Step 3: "Mein Place". Tonight's sign, which staff compare with the guest's, and the groups that came through mitda. */
 export function ShopScreen() {
   return (
     <Screen title={t('site.venues.mock.shop')}>

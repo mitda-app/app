@@ -176,7 +176,7 @@ export const generateImageUploadUrl = mutation({
 const placeNamesOf = async (ctx: QueryCtx, access: Access) =>
   new Map((await placesOf(ctx, access.organizer._id)).map((p) => [p._id, p.name]));
 
-/** The signed-in user's venues. Never throws: the account sheet uses it to decide whether to show "Mein Laden". */
+/** The signed-in user's venues. Never throws: the account sheet uses it to decide whether to show "Mein Place". */
 export const myOrganizers = query({
   args: {},
   handler: async (ctx) => {

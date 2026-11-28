@@ -20,6 +20,7 @@ import { formatDay, formatTime } from '@/utils/format';
 import { ASKS, heroProofs, type Proof } from './hero-proofs';
 import { Css, m } from './motion';
 import { Band, SiteLink, SiteNav } from './shell';
+import { Waitlist } from './waitlist';
 
 const web = process.env.EXPO_OS === 'web';
 // shortcut: one city, like the feed's formatters (src/utils/format.ts).
@@ -142,7 +143,7 @@ function ProofCard({ proof: { ask, item, week }, i, on }: { proof: Proof<FeedIte
 }
 
 /** The start page's hero: the poster band with the nav, the objections with "Doch.", a real event as proof, the one action. */
-export function Hero({ week, now, onGo }: { /** The week from `now`, in time order; undefined while loading. */ week: readonly FeedItem[] | undefined; now: number; onGo: () => void }) {
+export function Hero({ week, now, onGo }: { /** The week from `now`, in time order; undefined while loading. */ week: readonly FeedItem[] | undefined; now: number; /** Into the feed; none before launch: the waitlist instead. */ onGo?: () => void }) {
   const proofs = useMemo(() => (week ? heroProofs(week, feedWindow('tonight', now, TZ)[1]) : []), [week, now]);
   // Native stands still: the first objection and its proof.
   const shown = web ? proofs : proofs.slice(0, 1);
@@ -222,8 +223,8 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
           </View>
         </View>
 
-        {/* Its room is always there, so it arrives without moving anything. */}
-        <View {...hm('pick')} style={{ height: control.md, marginLeft: -space.xxs }}>
+        {/* Its room is always there, so it arrives without moving anything (none when there is nothing to prove). */}
+        <View {...hm('pick')} style={{ height: bare ? 0 : control.md, marginLeft: -space.xxs }}>
           {shown.length > 1 ? (
             <View {...hm('picks')} style={{ flex: 1, flexDirection: 'row' }}>
               {shown.map((p, i) => (
@@ -265,8 +266,14 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
             {t('site.hero.body')}
           </ThemedText>
           <View {...m('in', 4)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.xs }}>
-            <Button accessibilityRole="link" label={t('site.hero.cta')} onPress={onGo} style={{ flexGrow: 1, maxWidth: site.wide, minHeight: control.lg }} />
-            <SiteLink href="/get" label={t('site.nav.app')} chevron />
+            {onGo ? (
+              <>
+                <Button accessibilityRole="link" label={t('site.hero.cta')} onPress={onGo} style={{ flexGrow: 1, maxWidth: site.wide, minHeight: control.lg }} />
+                <SiteLink href="/get" label={t('site.nav.app')} chevron />
+              </>
+            ) : (
+              <Waitlist />
+            )}
           </View>
           <ThemedText {...m('in', 5)} variant="caption" tone="secondaryLabel" style={brandBody}>
             {t('site.hero.fine')}

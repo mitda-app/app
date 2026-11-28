@@ -1,4 +1,4 @@
-# Venue & Admin Dashboard ("Mein Laden")
+# Venue & Admin Dashboard ("Mein Place")
 
 Product context: [../PRODUCT.md §3 P1, P5, §6.5, §7](../PRODUCT.md). Decided with the owner on 2026-11-25.
 
@@ -6,7 +6,7 @@ Product context: [../PRODUCT.md §3 P1, P5, §6.5, §7](../PRODUCT.md). Decided 
 
 ## Shape
 
-- **One codebase, no separate admin app.** A `/manage` section in the Expo app: opened from a "Mein Laden" row in the account sheet (native) or at `mitda.de/manage` (web). Only members and admins see the row.
+- **One codebase, no separate admin app.** A `/manage` section in the Expo app: opened from a "Mein Place" row in the account sheet (native) or at `mitda.de/manage` (web). Only members and admins see the row.
 - **Phone first.** Wider web screens get more columns, not a different panel.
 - **Sign-in** is the existing Convex Auth ([AUTH.md](AUTH.md)). Every request and every invite needs an account first.
 
@@ -37,7 +37,7 @@ First admin: `npx convex run users:setAdmin '{"userId":"<id>","isAdmin":true}'`.
 ## Flows
 
 1. **Join request ("Join mitda"):** sign in → form (venue, address, contact) → `requests` (kind `join`) → admin approves → organizer + hidden place are created, the requester becomes owner. The admin sets the place's coordinates and publishes it.
-2. **Claim a listing:** "Das ist mein Laden" on a place page → `requests` (kind `claim`) → admin checks by phone or in person → the place and its events get the `organizerId`; the requester becomes owner (or joins the existing organizer if they already own one).
+2. **Claim a listing:** "Das ist mein Place" on a place page → `requests` (kind `claim`) → admin checks by phone or in person → the place and its events get the `organizerId`; the requester becomes owner (or joins the existing organizer if they already own one).
 3. **Team invite:** owner creates a link for a role → shares it (WhatsApp/email) → the invitee signs in and joins. Single use, 7 days. Owners can remove members; the last owner can't be removed.
 4. **Venue home ("Heute"):** tonight's events, a pause switch per deal, "new event" / "new deal".
 5. **Duplicate and template:** "Duplizieren" on any event or deal opens the create form prefilled; "Aus früherem Event" picks a past event as the template. No template table: past items are the templates.
@@ -122,7 +122,7 @@ Decided with the owner on 2026-11-27. No staff code, no scanning: the guest acti
 1. **Claim** (anywhere): deal → group size → "Deal sichern". It holds a spot in the limits for 15 min (`CLAIM_MS`). Claiming again while one is open returns it. The guest can give it back ("Freigeben"). Run-out claims hold nothing and are deleted daily.
 2. **Activate** (at the venue): on the claim screen, hold "Vor dem Personal aktivieren". The phone sends its position once; the server checks it is within 150 m of the place (after the phone's accuracy, which counts up to 100 m; a big site counts out to its radius plus the 150 m, [DATA_MODEL.md](DATA_MODEL.md#big-sites)) and **never stores it**. Activation is rate-limited apart from claims.
 3. **Live screen** (10 min, `SHOW_MS`): the **sign of the night** on top (a colour + an animal word, an HMAC of the place and the night, 06:00 cut), then the perk, group size, the tier's condition and the deal's rules, "Ausweis checken" on alcohol deals, the clock and a **live code** (two digits that change every 30 s, checked against the server clock). Afterwards a calm receipt.
-4. **Staff** check at a glance: the sign matches the one in Mein Laden → Heute, and if in doubt, the live code and the guest's first two letters on the staff list. A recording from yesterday, a copied page or an old screenshot has the wrong sign or a dead code. Known limit: a guest who activated tonight could pass tonight's sign on; the live code and the list catch that.
+4. **Staff** check at a glance: the sign matches the one in Mein Place → Heute, and if in doubt, the live code and the guest's first two letters on the staff list. A recording from yesterday, a copied page or an old screenshot has the wrong sign or a dead code. Known limit: a guest who activated tonight could pass tonight's sign on; the live code and the list catch that.
 
 **Terms.** Each tier can carry a condition ("bei Kauf von 4 Cocktails"). The deal has fixed rules (`perTable` 1× pro Tisch, `notCombinable`, `reservation`, `dineIn`) and free fine print (≤ 300 chars). All of it shows on the deal ticket, the claim sheet and the live screen.
 

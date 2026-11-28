@@ -1,4 +1,4 @@
-// "Join mitda" and "Das ist mein Laden" requests, venue side (docs/tech/MANAGE.md). Admin side: convex/admin.ts.
+// "Join mitda" and "Das ist mein Place" requests, venue side (docs/tech/MANAGE.md). Admin side: convex/admin.ts.
 import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
@@ -101,7 +101,7 @@ export const mine = query({
   },
 });
 
-/** What the "Das ist mein Laden" button on a place page shows. null = no such published place. */
+/** What the "Das ist mein Place" button on a place page shows. null = no such published place. */
 export const claimState = query({
   args: { placeId: v.string() },
   handler: async (ctx, args) => {

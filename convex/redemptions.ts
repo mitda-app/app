@@ -1,6 +1,6 @@
 // Deal redemption (docs/tech/MANAGE.md "Redemption"): the guest claims a deal anywhere (it holds a spot for CLAIM_MS),
 // then activates it on their own phone at the venue, in front of staff, with a hold. Staff check the sign of the night
-// and the live code against Mein Laden. No staff input, no scanning. Pure rules: convex/lib/redeem.ts, convex/lib/sign.ts.
+// and the live code against Mein Place. No staff input, no scanning. Pure rules: convex/lib/redeem.ts, convex/lib/sign.ts.
 import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id, TableNames } from './_generated/dataModel';

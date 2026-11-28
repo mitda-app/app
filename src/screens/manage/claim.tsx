@@ -11,7 +11,7 @@ import { t } from '@/i18n';
 import { Sent, useContact } from './join';
 import { Page, PageState } from './page';
 
-/** /manage/claim/[place]: "Das ist mein Laden" for a place that has no organizer yet. */
+/** /manage/claim/[place]: "Das ist mein Place" for a place that has no organizer yet. */
 export function ManageClaim({ placeId }: { placeId: string }) {
   const router = useRouter();
   // Fixed per mount so the subscription isn't recreated every render.

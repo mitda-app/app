@@ -77,6 +77,7 @@ import type * as lib_team from "../lib/team.js";
 import type * as lib_time from "../lib/time.js";
 import type * as lib_transit from "../lib/transit.js";
 import type * as lib_visits from "../lib/visits.js";
+import type * as lib_waitlist from "../lib/waitlist.js";
 import type * as lib_weather from "../lib/weather.js";
 import type * as links from "../links.js";
 import type * as lists from "../lists.js";
@@ -100,6 +101,7 @@ import type * as team from "../team.js";
 import type * as transit from "../transit.js";
 import type * as users from "../users.js";
 import type * as visits from "../visits.js";
+import type * as waitlist from "../waitlist.js";
 import type * as weather from "../weather.js";
 
 import type {
@@ -178,6 +180,7 @@ declare const fullApi: ApiFromModules<{
   "lib/time": typeof lib_time;
   "lib/transit": typeof lib_transit;
   "lib/visits": typeof lib_visits;
+  "lib/waitlist": typeof lib_waitlist;
   "lib/weather": typeof lib_weather;
   links: typeof links;
   lists: typeof lists;
@@ -201,6 +204,7 @@ declare const fullApi: ApiFromModules<{
   transit: typeof transit;
   users: typeof users;
   visits: typeof visits;
+  waitlist: typeof waitlist;
   weather: typeof weather;
 }>;
 

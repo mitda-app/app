@@ -51,7 +51,7 @@ const perPlace = (rows: Activation[]) => {
   return m;
 };
 
-const placeName = async (ctx: MutationCtx, id: string) => (await ctx.db.get(id as Id<'places'>))?.name ?? 'Ein Laden';
+const placeName = async (ctx: MutationCtx, id: string) => (await ctx.db.get(id as Id<'places'>))?.name ?? 'Ein Place';
 
 export const check = internalMutation({
   args: {},

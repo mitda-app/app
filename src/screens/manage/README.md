@@ -1,4 +1,4 @@
-# Venue dashboard screens ("Mein Laden")
+# Venue dashboard screens ("Mein Place")
 Spec: `docs/tech/MANAGE.md`. Read this instead of the shell's code.
 
 ## Routes (`src/app/manage/**` = thin files, screens live here)

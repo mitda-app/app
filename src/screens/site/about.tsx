@@ -5,8 +5,10 @@ import { View } from 'react-native';
 import { BlobCrew } from '@/components/story-card';
 import { site, siteShell, space } from '@/constants/theme';
 import { t } from '@/i18n';
+import { launched } from '@/utils/app-links';
 
 import { Answers, Band, Closing, CONTACT, P, Pitch, SiteLink, SiteNav, SitePage } from './shell';
+import { Waitlist } from './waitlist';
 
 // Two blocks side by side when there is room, one under the other on a phone (by flex-basis, never by window width).
 const columns = { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xxxl, rowGap: space.xxl } as const;
@@ -89,7 +91,9 @@ export function About() {
         </View>
       </Band>
 
-      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={() => router.replace('/')} />
+      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={launched ? () => router.replace('/') : undefined}>
+        <Waitlist center />
+      </Closing>
     </SitePage>
   );
 }

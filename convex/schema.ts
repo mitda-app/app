@@ -317,7 +317,7 @@ export default defineSchema({
     .index('by_token', ['token'])
     .index('by_organizer', ['organizerId']),
 
-  // "Join mitda" (new venue) and "Das ist mein Laden" (claim an existing place). Reviewed by admins.
+  // "Join mitda" (new venue) and "Das ist mein Place" (claim an existing place). Reviewed by admins.
   requests: defineTable({
     kind: v.union(v.literal('join'), v.literal('claim')),
     userId: v.id('users'),
@@ -544,6 +544,12 @@ export default defineSchema({
     'by_email',
     ['email'],
   ),
+
+  // The launch waitlist from the start page (convex/waitlist.ts, docs/tech/SITE.md "Before launch"). Double opt-in: a row
+  // without `confirmedAt` is deleted after 48 hours. `token` is the confirm and leave link's; one mail at launch, then gone.
+  waitlist: defineTable({ email: v.string(), token: v.string(), confirmedAt: v.optional(v.number()) })
+    .index('by_email', ['email'])
+    .index('by_token', ['token']),
 
   // Anonymous day counters (convex/funnel.ts): the vote page's funnel and the feed's pick counts (docs/tech/CONVERSION.md).
   // How often a step happened per day (YYYY-MM-DD, UTC). No token, no user, no item, no IP.

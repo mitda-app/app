@@ -51,7 +51,7 @@ export function hoppers(rows: Activation[]): Alert[] {
   for (const [userId, list] of byUser) {
     list.sort((a, b) => a.at - b.at);
     const hit = list.some((r, i) => new Set(list.slice(i).filter((x) => x.at - r.at <= HOP_MS).map((x) => x.placeId)).size >= HOP_PLACES);
-    if (hit) out.push({ key: `hop:${userId}`, title: `Auffällig: 1 Konto, ${HOP_PLACES}+ Läden in ${HOP_MS / MIN} min`, body: 'Deal-Aktivierungen an mehreren Orten fast gleichzeitig.', url: USERS_URL });
+    if (hit) out.push({ key: `hop:${userId}`, title: `Auffällig: 1 Konto, ${HOP_PLACES}+ Places in ${HOP_MS / MIN} min`, body: 'Deal-Aktivierungen an mehreren Orten fast gleichzeitig.', url: USERS_URL });
   }
   return out;
 }
@@ -83,7 +83,7 @@ export function eventAlerts(events: SecurityEvent[], now: number, names: Record<
   for (const [userId, n] of count(within(LOCATION_MS, 'location.suspect'), (e) => e.userId))
     if (n >= SUSPECT_PER_USER) out.push({ key: `suspect:${userId}`, title: `Auffällig: ${n} verdächtige Standorte`, body: 'Ein Konto in den letzten 24 h.', url: USERS_URL });
   for (const [placeId, n] of count(within(VENUE_MS, 'location.suspect', 'location.weak'), (e) => e.placeId))
-    if (n >= VENUE_BAD) out.push({ key: `venue:${placeId}`, title: `Auffällig: ${n} unsichere Standorte`, body: `${names[placeId] ?? 'Ein Laden'} · heute Nacht`, url: placeUrl(placeId) });
+    if (n >= VENUE_BAD) out.push({ key: `venue:${placeId}`, title: `Auffällig: ${n} unsichere Standorte`, body: `${names[placeId] ?? 'Ein Place'} · heute Nacht`, url: placeUrl(placeId) });
   const attest = within(ATTEST_MS, 'attest.failed');
   for (const [k, n] of count(attest, (e) => e.deviceKey ?? e.userId))
     if (n >= ATTEST_PER_KEY) out.push({ key: `attest:${k}`, title: `Auffällig: ${n}× Geräteprüfung fehlgeschlagen`, body: 'Ein Gerät in der letzten Stunde.', url: USERS_URL });

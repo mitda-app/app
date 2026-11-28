@@ -17,6 +17,9 @@ export const visitorPlatform = (): StorePlatform | null =>
 /** Is there a store to send this visitor to? A phone needs its own; a desktop takes either (the /get page lists them). */
 export const hasStore = (platform: StorePlatform | null, urls: Partial<typeof storeUrls> = storeUrls) => !!(platform ? urls[platform] : urls.ios || urls.android);
 
+/** Is the app in a store yet? Until then the public site never links into the app nor shows live data (docs/tech/SITE.md "Before launch"). */
+export const launched = hasStore(null);
+
 /** The numeric id of an App Store link (…/app/mitda/id1234567890), for the Safari smart banner. */
 export const iosAppId = (url: string | undefined) => url?.match(/\/id(\d+)/)?.[1];
 

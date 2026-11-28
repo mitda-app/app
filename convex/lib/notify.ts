@@ -71,7 +71,7 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       body: d ?? 'Schau im Dashboard nach, woran es lag.',
     }),
     'request.approved': (t) => ({
-      title: `${t ?? 'Dein Laden'} ist dabei`,
+      title: `${t ?? 'Dein Place'} ist dabei`,
       body: 'Du kannst jetzt Events und Deals anlegen.',
     }),
     'request.rejected': (t, d) => ({

@@ -105,7 +105,7 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
 }
 
 /**
- * Account tab: who you are, settings and "Mein Laden". Signed out: the sign-in poster card. Signed in: your poster card
+ * Account tab: who you are, settings and "Mein Place". Signed out: the sign-in poster card. Signed in: your poster card
  * (name, interests), then native grouped rows: profile and settings, sign-out, the venue door; deletion (App Store /
  * GDPR) stays quiet at the bottom and explains itself in its confirmation sheet. What you are in on (saved things,
  * crew, followed places, deal codes) lives on the Pläne tab; one row points there and lights them up.

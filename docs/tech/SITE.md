@@ -14,12 +14,35 @@ Most visitors never see the start page: vote links, share cards and event pages 
 
 | Path | Screen | Job | The one action |
 |---|---|---|---|
-| `/hallo` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`) |
-| `/ueber` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed |
+| `/hallo` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`); before launch the waitlist |
+| `/ueber` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed; before launch the waitlist |
 | `/fuer-laeden` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Laden eintragen" → `/manage/join` |
-| `/get`, `/legal/*` | existing | Linked from every footer | |
+| `/get`, `/legal/*` | existing | Linked from every footer (`/get` only after launch) | |
+| `/warteliste` | `src/app/warteliste.tsx` | The waitlist mail's confirm and leave link | |
 
 Shared blocks: `src/screens/site/shell.tsx` (`SitePage`, `Band`, `SiteNav`, `SiteLink`, `Pitch`, `P`, `Steps`, `Answers`, `Cta`, `Closing`). Copy: `src/i18n/site.ts` (DE and EN). The pages are ordinary routes of the one Expo app, so they also open in the native apps as pushed pages.
+
+## Before launch
+
+Decided with the owner on 2026-11-28: **until the app is in a store, the site never links into the app (not even the web app) and never shows live data.** One switch, `launched` in `src/utils/app-links.ts`: true as soon as `EXPO_PUBLIC_IOS_STORE_URL` or `EXPO_PUBLIC_ANDROID_STORE_URL` is set. The site then becomes the version described below by itself; nothing else to change. (`EXPO_PUBLIC_*` is inlined at build time, so set the variable and rebuild.)
+
+Before launch:
+
+- **Start page**: no `feed.list` query. The hero is the first objection and "Doch." without a proof card. There is no board and no picks rail, and the phone screens show category stand-ins (`shots()` with no events). The hero's button and "App holen" become the **waitlist**, and so does the closing poster.
+- **`/ueber`**: the closing poster carries the waitlist instead of "Ja, zeig mal." → `/`.
+- **Footer**: no `/get` link.
+- **`/fuer-laeden` keeps "Place eintragen" → `/manage/join`** (owner: getting venues on board before launch is how the feed fills up).
+- `mitda.de/` keeps its cookie rule (owner): only a browser that reached the feed some other way gets the feed there.
+
+### Waitlist
+
+`src/screens/site/waitlist.tsx` → `convex/waitlist.ts` (table `waitlist`). Double opt-in:
+
+1. `waitlist.join` checks the address (`isEmail`, not disposable). It rate-limits 5 an hour per caller and 2 confirmation mails a day per address. It mails a link to `/warteliste?t=<token>` through Resend, or sends nothing without `RESEND_API_KEY`. The answer is always `sent`, so nobody can test whether an address is already on the list.
+2. `/warteliste` (`src/app/warteliste.tsx`, noindex) calls `waitlist.confirm`, which sets `confirmedAt`. `&stop=1`, or "Adresse löschen" on that page, deletes the row.
+3. A row without `confirmedAt` is deleted 48 hours after it was created (`waitlist.expire`).
+
+The privacy text (§11 E-Mails) says that consent is the legal basis: one mail at launch, then the address is deleted. **Open at launch:** the launch mail itself isn't built yet. It needs an admin action that mails every confirmed row once, with the leave link, and then deletes the rows. Have the lawyer check the waitlist paragraph and the missing age check (DSGVO Art. 8: consent only from 16).
 
 ## What `mitda.de/` shows
 

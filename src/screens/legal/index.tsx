@@ -75,9 +75,9 @@ const IMPRINT: Block[] = [
     ],
   },
   {
-    heading: 'Inhalte von Läden und Veranstaltern',
+    heading: 'Inhalte von Places und Veranstaltern',
     body: [
-      'Events, Deals und Angaben zu Orten stammen zum Teil von den Läden und Veranstaltern selbst. Wir prüfen sie vor der Veröffentlichung, können aber nicht für jede Angabe garantieren. Wenn dir ein falscher oder rechtswidriger Inhalt auffällt, nutze bitte „Stimmt was nicht?“ auf der jeweiligen Seite oder schreib uns. Wir kümmern uns zeitnah darum.',
+      'Events, Deals und Angaben zu Orten stammen zum Teil von den Places und Veranstaltern selbst. Wir prüfen sie vor der Veröffentlichung, können aber nicht für jede Angabe garantieren. Wenn dir ein falscher oder rechtswidriger Inhalt auffällt, nutze bitte „Stimmt was nicht?“ auf der jeweiligen Seite oder schreib uns. Wir kümmern uns zeitnah darum.',
     ],
   },
   {
@@ -87,7 +87,7 @@ const IMPRINT: Block[] = [
       'Öffnungszeiten zum Teil aus OpenStreetMap, © OpenStreetMap-Mitwirkende (ODbL). Wo das so ist, steht es beim Ort.',
       'Wetterdaten: Deutscher Wetterdienst, abgerufen über Bright Sky.',
       'Fahrplandaten: DELFI e.V., bereitgestellt von GTFS.DE (CC BY 4.0); Echtzeitdaten: GTFS.DE (CC BY-SA 4.0). Für die Antworten bei „Wie komm ich heim?“ angepasst.',
-      'Fotos ohne eigenes Bild des Ladens: Wikimedia Commons. Urheber und Lizenz stehen jeweils am Bild.',
+      'Fotos ohne eigenes Bild des Places: Wikimedia Commons. Urheber und Lizenz stehen jeweils am Bild.',
     ],
   },
   {
@@ -115,7 +115,7 @@ const PRIVACY: Block[] = [
     body: [
       `App und Website laufen auf unserem Server bei ${OPERATOR.host}, der für uns als Auftragsverarbeiter tätig ist. Bei jedem Aufruf verarbeitet der Server technisch nötige Daten: deine IP-Adresse, Zeitpunkt, aufgerufene Adresse und Gerätetyp. Das brauchen wir, um die App auszuliefern, sicher zu betreiben und Missbrauch abzuwehren (Art. 6 Abs. 1 lit. f DSGVO). Server-Protokolle löschen wir nach spätestens 7 Tagen.`,
       'Um Abstimmungen vor Spam zu schützen, speichern wir außerdem einen Zähler. Der enthält nicht deine IP-Adresse, sondern einen verschlüsselten Wert (Hash), aus dem sie sich nicht zurückrechnen lässt. Er wird nach einem Tag gelöscht.',
-      'Meldest du uns über „Stimmt was nicht?“ eine falsche Angabe oder einen problematischen Inhalt, speichern wir den Grund, deine Notiz und, wenn du angemeldet bist, den Bezug zu deinem Konto. Deine E-Mail-Adresse speichern wir nur, wenn du sie bei der Meldung eines unangemessenen oder rechtswidrigen Inhalts angibst: um dir den Eingang zu bestätigen und dir zu sagen, was wir entschieden haben (Art. 16 DSA, Art. 6 Abs. 1 lit. c DSGVO; im Übrigen Art. 6 Abs. 1 lit. f DSGVO: richtige Angaben in mitda). Der betroffene Laden sieht Meldungen zu falschen Angaben, aber nie, von wem sie stammen. Die E-Mail-Adresse löschen wir, sobald die Meldung erledigt ist, die Meldung selbst sechs Monate danach. Löschst du dein Konto, bleibt die Meldung ohne Bezug zu dir. Gegen Missbrauch zählen wir Meldungen pro Konto oder, ohne Konto, pro IP-Adresse, die wir dafür nur als gekürzten Hashwert speichern; den Zähler löschen wir nach einem Tag.',
+      'Meldest du uns über „Stimmt was nicht?“ eine falsche Angabe oder einen problematischen Inhalt, speichern wir den Grund, deine Notiz und, wenn du angemeldet bist, den Bezug zu deinem Konto. Deine E-Mail-Adresse speichern wir nur, wenn du sie bei der Meldung eines unangemessenen oder rechtswidrigen Inhalts angibst: um dir den Eingang zu bestätigen und dir zu sagen, was wir entschieden haben (Art. 16 DSA, Art. 6 Abs. 1 lit. c DSGVO; im Übrigen Art. 6 Abs. 1 lit. f DSGVO: richtige Angaben in mitda). Der betroffene Place sieht Meldungen zu falschen Angaben, aber nie, von wem sie stammen. Die E-Mail-Adresse löschen wir, sobald die Meldung erledigt ist, die Meldung selbst sechs Monate danach. Löschst du dein Konto, bleibt die Meldung ohne Bezug zu dir. Gegen Missbrauch zählen wir Meldungen pro Konto oder, ohne Konto, pro IP-Adresse, die wir dafür nur als gekürzten Hashwert speichern; den Zähler löschen wir nach einem Tag.',
       'Wetterdaten, Fotos und Vorschauen verlinkter Artikel und Posts holt unser Server selbst ab. Dabei gibt er keine Daten von dir weiter. Alle Bilder in mitda kommen von unserem eigenen Server.',
     ],
   },
@@ -138,14 +138,14 @@ const PRIVACY: Block[] = [
     body: [
       'Du meldest dich mit einem Login-Link per E-Mail, mit Apple oder mit Google an. Wir speichern deine E-Mail-Adresse, deinen Namen und die Kennung des Anmeldedienstes. Meldest du dich mit Apple oder Google an, erfährt der jeweilige Anbieter, dass du dich bei mitda anmeldest. Dafür gelten zusätzlich die Datenschutzbestimmungen von Apple bzw. Google.',
       'In deinem Profil speichern wir: Name, Interessen, auf Wunsch Geburtsmonat und -jahr (nie den Tag), ob du den Wochenend-Drop willst und ob deine Crew sieht, was du dir merkst.',
-      'Was du in der App tust, speichern wir, damit es funktioniert: deine Listen, Pläne und Stimmen, Läden, denen du folgst, offene Runden und eingelöste Deals.',
+      'Was du in der App tust, speichern wir, damit es funktioniert: deine Listen, Pläne und Stimmen, Places, denen du folgst, offene Runden und eingelöste Deals.',
       'Rechtsgrundlage ist der Nutzungsvertrag mit dir (Art. 6 Abs. 1 lit. b DSGVO). Die Daten bleiben gespeichert, bis du dein Konto löschst, soweit unten keine kürzere Frist steht.',
     ],
   },
   {
     heading: '6. „Für dich“: wie wir sortieren',
     body: [
-      'Für das Highlight oben und die Reihe „Für dich“ wählen wir Events und Orte nach deinen Interessen, danach, ob sie zu deinem Alter passen, und danach, welchen Läden du folgst. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Darunter zeigt mitda immer alles nach Zeit sortiert, ohne Auswahl. Deine Interessen änderst oder löschst du unter Konto. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Für das Highlight oben und die Reihe „Für dich“ wählen wir Events und Orte nach deinen Interessen, danach, ob sie zu deinem Alter passen, und danach, welchen Places du folgst. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Darunter zeigt mitda immer alles nach Zeit sortiert, ohne Auswahl. Deine Interessen änderst oder löschst du unter Konto. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
       '„Beliebt“ und „Gerade angesagt“ berechnen wir aus Zahlen: wie oft Einträge gemerkt, geplant, eingelöst und geöffnet wurden. Aufrufe zählen wir nur pro Eintrag und Tag, ohne Bezug zu dir (Art. 6 Abs. 1 lit. f DSGVO).',
     ],
   },
@@ -162,21 +162,21 @@ const PRIVACY: Block[] = [
     heading: '8. Alter',
     body: [
       'Bei Deals mit Alkohol und Events mit Altersgrenze fragen wir einmal nach Geburtsmonat und -jahr. Damit zeigen wir dir nur Angebote, die für dich erlaubt sind, und trennen offene Runden nach Altersgruppen. Rechtsgrundlagen: Art. 6 Abs. 1 lit. b DSGVO und unser berechtigtes Interesse am Jugendschutz (Art. 6 Abs. 1 lit. f DSGVO).',
-      'Die Angabe bleibt auf deinem Gerät oder, wenn du angemeldet bist, in deinem Konto. Du kannst sie jederzeit ändern oder entfernen. Läden prüfen das Alter vor Ort selbst. Sie erfahren dein Geburtsdatum über mitda nicht.',
+      'Die Angabe bleibt auf deinem Gerät oder, wenn du angemeldet bist, in deinem Konto. Du kannst sie jederzeit ändern oder entfernen. Places prüfen das Alter vor Ort selbst. Sie erfahren dein Geburtsdatum über mitda nicht.',
     ],
   },
   {
     heading: '9. Deals einlösen',
     body: [
-      'Sicherst du einen Deal, speichern wir, welcher Deal es war, wann und für wie viele Personen. So halten wir die Grenzen ein, die der Laden gesetzt hat, etwa einmal pro Woche (Art. 6 Abs. 1 lit. b DSGVO). Der Laden sieht Zahlen, also wie viele Gruppen wie groß waren. Nur in den 10 Minuten, in denen du den Deal vorzeigst, sieht das Team die ersten zwei Buchstaben deines Vornamens, damit es Gruppen auseinanderhalten kann.',
-      'Aktivierst du einen Deal im Laden, schickt die App deinen Standort einmal an uns. Wir prüfen damit nur, ob du wirklich vor Ort bist (höchstens 150 m entfernt), und speichern ihn nicht (Art. 6 Abs. 1 lit. b DSGVO). Ohne Standortfreigabe kannst du Deals ansehen und sichern, aber nicht aktivieren.',
-      'Wir bewahren eingelöste Deals drei Jahre auf, um mit den Läden abrechnen und ihnen zeigen zu können, was mitda bringt (Art. 6 Abs. 1 lit. f DSGVO). Löschst du dein Konto vorher, bleiben nur die Zahlen ohne Bezug zu dir.',
+      'Sicherst du einen Deal, speichern wir, welcher Deal es war, wann und für wie viele Personen. So halten wir die Grenzen ein, die der Place gesetzt hat, etwa einmal pro Woche (Art. 6 Abs. 1 lit. b DSGVO). Der Place sieht Zahlen, also wie viele Gruppen wie groß waren. Nur in den 10 Minuten, in denen du den Deal vorzeigst, sieht das Team die ersten zwei Buchstaben deines Vornamens, damit es Gruppen auseinanderhalten kann.',
+      'Aktivierst du einen Deal im Place, schickt die App deinen Standort einmal an uns. Wir prüfen damit nur, ob du wirklich vor Ort bist (höchstens 150 m entfernt), und speichern ihn nicht (Art. 6 Abs. 1 lit. b DSGVO). Ohne Standortfreigabe kannst du Deals ansehen und sichern, aber nicht aktivieren.',
+      'Wir bewahren eingelöste Deals drei Jahre auf, um mit den Places abrechnen und ihnen zeigen zu können, was mitda bringt (Art. 6 Abs. 1 lit. f DSGVO). Löschst du dein Konto vorher, bleiben nur die Zahlen ohne Bezug zu dir.',
     ],
   },
   {
     heading: '10. Mitteilungen',
     body: [
-      'Push-Mitteilungen bekommst du nur, wenn du sie in deinem Handy erlaubst. Dann speichern wir eine Gerätekennung (Push-Token). Mitteilungen gibt es zum Beispiel, wenn jemand in deine Runde will, ein Laden, dem du folgst, etwas Neues hat oder der Wochenend-Drop da ist. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für den Zugriff auf das Gerät § 25 Abs. 2 Nr. 2 TDDDG.',
+      'Push-Mitteilungen bekommst du nur, wenn du sie in deinem Handy erlaubst. Dann speichern wir eine Gerätekennung (Push-Token). Mitteilungen gibt es zum Beispiel, wenn jemand in deine Runde will, ein Place, dem du folgst, etwas Neues hat oder der Wochenend-Drop da ist. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für den Zugriff auf das Gerät § 25 Abs. 2 Nr. 2 TDDDG.',
       'Zugestellt werden Mitteilungen über den Push-Dienst von Expo (650 Industries, Inc., USA) und von dort über Apple oder Google. Dabei werden die Gerätekennung und der Text der Mitteilung übermittelt. Für die Übermittlung in die USA haben wir mit Expo die Standardvertragsklauseln der EU-Kommission vereinbart (Art. 46 Abs. 2 lit. c DSGVO).',
       'Den Wochenend-Drop schaltest du unter Konto aus, alle Mitteilungen in den Einstellungen deines Handys. Beim Abmelden und beim Löschen deines Kontos löschen wir die Gerätekennung.',
     ],
@@ -184,7 +184,8 @@ const PRIVACY: Block[] = [
   {
     heading: '11. E-Mails',
     body: [
-      'Login-Links, Hinweise für Läden und Eingangsbestätigungen für Meldungen versenden wir über Resend (Resend, Inc., USA). Resend verarbeitet dafür deine E-Mail-Adresse und den Inhalt der E-Mail. Mit Resend haben wir einen Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission geschlossen (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Newsletter oder Werbung per E-Mail verschicken wir nicht.',
+      'Login-Links, Hinweise für Places und Eingangsbestätigungen für Meldungen versenden wir über Resend (Resend, Inc., USA). Resend verarbeitet dafür deine E-Mail-Adresse und den Inhalt der E-Mail. Mit Resend haben wir einen Vertrag zur Auftragsverarbeitung und die Standardvertragsklauseln der EU-Kommission geschlossen (Art. 28 und Art. 46 Abs. 2 lit. c DSGVO). Newsletter oder Werbung per E-Mail verschicken wir nicht.',
+      'Warteliste: Solange mitda noch nicht im App Store und bei Google Play ist, kannst du auf der Startseite deine E-Mail-Adresse eintragen. Wir schicken dir dann einen Bestätigungslink; erst wenn du ihn öffnest, stehst du auf der Liste (Einwilligung, Art. 6 Abs. 1 lit. a DSGVO). Ohne Bestätigung löschen wir die Adresse nach 48 Stunden. Wir schreiben dir genau eine E-Mail, wenn die App da ist, und löschen die Adresse danach. Über den Link in der Bestätigungsmail oder per Nachricht an uns kannst du deine Einwilligung jederzeit widerrufen.',
     ],
   },
   {
@@ -197,9 +198,9 @@ const PRIVACY: Block[] = [
     ],
   },
   {
-    heading: '13. Für Läden und Veranstalter',
+    heading: '13. Für Places und Veranstalter',
     body: [
-      'Fragst du an, einem Laden beizutreten oder einen Eintrag zu übernehmen, speichern wir die Angaben aus dem Formular: Name des Ladens, Adresse, Ansprechperson, Telefon oder E-Mail und deine Nachricht. Gehörst du zum Team eines Ladens, speichern wir deine Rolle und protokollieren, wer was geändert hat. Das brauchen wir, um Anfragen zu prüfen und den Laden zu verwalten (Art. 6 Abs. 1 lit. b DSGVO) und um bei Problemen nachvollziehen zu können, wer was getan hat (Art. 6 Abs. 1 lit. f DSGVO). Das Protokoll löschen wir nach drei Jahren.',
+      'Fragst du an, einem Place beizutreten oder einen Eintrag zu übernehmen, speichern wir die Angaben aus dem Formular: Name des Places, Adresse, Ansprechperson, Telefon oder E-Mail und deine Nachricht. Gehörst du zum Team eines Places, speichern wir deine Rolle und protokollieren, wer was geändert hat. Das brauchen wir, um Anfragen zu prüfen und den Place zu verwalten (Art. 6 Abs. 1 lit. b DSGVO) und um bei Problemen nachvollziehen zu können, wer was getan hat (Art. 6 Abs. 1 lit. f DSGVO). Das Protokoll löschen wir nach drei Jahren.',
     ],
   },
   {
@@ -211,7 +212,7 @@ const PRIVACY: Block[] = [
   {
     heading: '15. Löschen',
     body: [
-      'Unter Konto → Konto löschen löschst du dein Konto sofort, mit Anmeldedaten, Profil, Stimmen, Listen, Runden, Folgen, Anfragen und Gerätekennungen. Ausnahmen: Eingelöste Deals bleiben als Zahl ohne Bezug zu dir (Abschnitt 9). Pläne, die du erstellt hast, bleiben für die anderen bis zur automatischen Löschung nach 90 Tagen sichtbar, ebenfalls ohne Bezug zu dir. Bist du der letzte Inhaber eines Ladens, übergib den Laden bitte vorher an jemand anderen aus dem Team.',
+      'Unter Konto → Konto löschen löschst du dein Konto sofort, mit Anmeldedaten, Profil, Stimmen, Listen, Runden, Folgen, Anfragen und Gerätekennungen. Ausnahmen: Eingelöste Deals bleiben als Zahl ohne Bezug zu dir (Abschnitt 9). Pläne, die du erstellt hast, bleiben für die anderen bis zur automatischen Löschung nach 90 Tagen sichtbar, ebenfalls ohne Bezug zu dir. Bist du der letzte Inhaber eines Places, übergib den Place bitte vorher an jemand anderen aus dem Team.',
       'Daten auf deinem Gerät verschwinden, wenn du die App löschst oder die Website-Daten im Browser entfernst.',
     ],
   },
@@ -247,7 +248,7 @@ const TERMS: Block[] = [
     heading: '1. Wer wir sind und worum es geht',
     body: [
       `mitda ist eine kostenlose App und Website für Events, Orte und Gruppen-Deals in Chemnitz. Anbieter ist die ${OPERATOR.name} („wir“, Kontakt im Impressum). Diese Bedingungen regeln, wie du mitda nutzen darfst. Sie gelten, sobald du mitda nutzt, mit oder ohne Konto.`,
-      'Für Läden und Veranstalter, die eigene Inhalte einstellen, gelten zusätzlich die Partnerbedingungen.',
+      'Für Places und Veranstalter, die eigene Inhalte einstellen, gelten zusätzlich die Partnerbedingungen.',
     ],
   },
   {
@@ -265,22 +266,22 @@ const TERMS: Block[] = [
   {
     heading: '4. Was mitda ist und was nicht',
     body: [
-      'mitda zeigt Angebote von Läden und Veranstaltern. Verträge über Events, Tickets, Speisen, Getränke oder Deals schließt du nur mit dem jeweiligen Laden oder Veranstalter, nicht mit uns. Für deren Leistung ist allein der Laden bzw. Veranstalter verantwortlich.',
-      'Wir prüfen Einträge vor der Veröffentlichung, Zeiten, Preise und Angebote können sich aber kurzfristig ändern. Verbindlich ist, was der Laden oder Veranstalter vor Ort bzw. auf seiner Seite angibt. Links führen zu fremden Seiten, für deren Inhalt wir nicht verantwortlich sind.',
+      'mitda zeigt Angebote von Places und Veranstaltern. Verträge über Events, Tickets, Speisen, Getränke oder Deals schließt du nur mit dem jeweiligen Place oder Veranstalter, nicht mit uns. Für deren Leistung ist allein der Place bzw. Veranstalter verantwortlich.',
+      'Wir prüfen Einträge vor der Veröffentlichung, Zeiten, Preise und Angebote können sich aber kurzfristig ändern. Verbindlich ist, was der Place oder Veranstalter vor Ort bzw. auf seiner Seite angibt. Links führen zu fremden Seiten, für deren Inhalt wir nicht verantwortlich sind.',
     ],
   },
   {
     heading: '5. Wie wir sortieren',
     body: [
-      'Die Liste des Abends zeigt alles nach Beginn sortiert. Für das Highlight oben und die Reihe „Für dich“ zählt vor allem, ob ein Eintrag von unserer Redaktion hervorgehoben ist, ob er zu deinen Interessen und deinem Alter passt und ob du dem Laden folgst. Außerdem fließen ein: ob es einen Gruppen-Deal gibt, ob deine Crew ihn sich gemerkt hat, ob er gerade beliebt ist (siehe Datenschutzerklärung Abschnitt 6) und das Wetter. Für Platzierungen bezahlt niemand. Sollte sich das ändern, kennzeichnen wir bezahlte Platzierungen deutlich als „Anzeige“.',
+      'Die Liste des Abends zeigt alles nach Beginn sortiert. Für das Highlight oben und die Reihe „Für dich“ zählt vor allem, ob ein Eintrag von unserer Redaktion hervorgehoben ist, ob er zu deinen Interessen und deinem Alter passt und ob du dem Place folgst. Außerdem fließen ein: ob es einen Gruppen-Deal gibt, ob deine Crew ihn sich gemerkt hat, ob er gerade beliebt ist (siehe Datenschutzerklärung Abschnitt 6) und das Wetter. Für Platzierungen bezahlt niemand. Sollte sich das ändern, kennzeichnen wir bezahlte Platzierungen deutlich als „Anzeige“.',
     ],
   },
   {
     heading: '6. Deals',
     body: [
       'Für jeden Deal gelten die Bedingungen, die in der App stehen, etwa Wochentage, Uhrzeiten, Gruppengröße und eine Höchstzahl pro Tag. Zeig den Code erst, wenn das Personal vor dir steht: Er gilt danach nur kurz und kann einmal genutzt werden. Pro Person kannst du einen Deal einmal am Tag einlösen.',
-      'Alkohol gibt es nur im Rahmen des Jugendschutzgesetzes: Bier, Wein und Sekt ab 16, andere alkoholische Getränke ab 18. Der Laden darf und muss das Alter vor Ort prüfen, zum Beispiel per Ausweis, und darf den Deal ablehnen, wenn die Bedingungen nicht erfüllt sind. Deine Altersangabe in mitda ersetzt diese Prüfung nicht.',
-      'Hält sich ein Laden nicht an seinen Deal, sag uns bitte Bescheid. Einen Anspruch gegen uns auf die Leistung des Ladens hast du nicht.',
+      'Alkohol gibt es nur im Rahmen des Jugendschutzgesetzes: Bier, Wein und Sekt ab 16, andere alkoholische Getränke ab 18. Der Place darf und muss das Alter vor Ort prüfen, zum Beispiel per Ausweis, und darf den Deal ablehnen, wenn die Bedingungen nicht erfüllt sind. Deine Altersangabe in mitda ersetzt diese Prüfung nicht.',
+      'Hält sich ein Place nicht an seinen Deal, sag uns bitte Bescheid. Einen Anspruch gegen uns auf die Leistung des Places hast du nicht.',
     ],
   },
   {
@@ -300,7 +301,7 @@ const TERMS: Block[] = [
     heading: '9. Melden und Moderation',
     body: [
       'Ist dir ein Inhalt aufgefallen, der rechtswidrig ist oder gegen diese Regeln verstößt, nutze „Stimmt was nicht?“ auf der jeweiligen Seite oder schreib uns eine E-Mail. Erkläre kurz, worum es geht und warum, und sag uns, wo genau der Inhalt zu finden ist. Wir prüfen jede Meldung zeitnah, sorgfältig und unvoreingenommen und sagen dir, was wir entschieden haben, wenn du uns eine Kontaktmöglichkeit gibst.',
-      'Wir prüfen Inhalte von Läden und Veranstaltern vor der Veröffentlichung von Hand. Wir setzen keine automatische Moderation ein. Verstößt ein Inhalt gegen das Recht oder diese Bedingungen, können wir ihn ablehnen, entfernen oder seine Sichtbarkeit einschränken und bei schweren oder wiederholten Verstößen Konten sperren. Dabei berücksichtigen wir die Interessen aller Beteiligten, auch die Meinungsfreiheit.',
+      'Wir prüfen Inhalte von Places und Veranstaltern vor der Veröffentlichung von Hand. Wir setzen keine automatische Moderation ein. Verstößt ein Inhalt gegen das Recht oder diese Bedingungen, können wir ihn ablehnen, entfernen oder seine Sichtbarkeit einschränken und bei schweren oder wiederholten Verstößen Konten sperren. Dabei berücksichtigen wir die Interessen aller Beteiligten, auch die Meinungsfreiheit.',
       'Betrifft eine solche Maßnahme dich, erklären wir dir die Gründe, sofern wir dich erreichen können. Bist du nicht einverstanden, schreib uns. Wir sehen uns die Entscheidung dann noch einmal an. Der Weg zu den Gerichten steht dir immer offen.',
     ],
   },
@@ -341,15 +342,15 @@ const PARTNERS: Block[] = [
   {
     heading: '1. Für wen diese Bedingungen gelten',
     body: [
-      `Diese Bedingungen gelten für Läden, Veranstalter, Vereine und Initiativen („Partner“), die bei mitda Orte, Events oder Deals einstellen oder verwalten. Vertragspartner ist die ${OPERATOR.name} („wir“). Ergänzend gelten die Nutzungsbedingungen. Wer für einen Partner handelt, versichert, dazu berechtigt zu sein.`,
+      `Diese Bedingungen gelten für Places, Veranstalter, Vereine und Initiativen („Partner“), die bei mitda Orte, Events oder Deals einstellen oder verwalten. Vertragspartner ist die ${OPERATOR.name} („wir“). Ergänzend gelten die Nutzungsbedingungen. Wer für einen Partner handelt, versichert, dazu berechtigt zu sein.`,
       'Abweichende Bedingungen des Partners gelten nur, wenn wir ihnen ausdrücklich in Textform zustimmen.',
     ],
   },
   {
     heading: '2. Beitreten und Team',
     body: [
-      'Ihr könnt einen neuen Laden anlegen lassen oder einen bestehenden Eintrag übernehmen. Wir prüfen jede Anfrage und dürfen sie ohne Begründung ablehnen. Einen Anspruch auf Aufnahme gibt es nicht.',
-      'Wer einen Laden als Inhaber verwaltet, kann weitere Personen ins Team einladen und ist dafür verantwortlich, dass nur Berechtigte Zugang haben. Was ein Teammitglied in mitda tut, gilt als Handlung des Partners. Ändern sich Ansprechperson oder Kontaktdaten, gebt uns bitte Bescheid oder passt sie in der App an.',
+      'Ihr könnt einen neuen Place anlegen lassen oder einen bestehenden Eintrag übernehmen. Wir prüfen jede Anfrage und dürfen sie ohne Begründung ablehnen. Einen Anspruch auf Aufnahme gibt es nicht.',
+      'Wer einen Place als Inhaber verwaltet, kann weitere Personen ins Team einladen und ist dafür verantwortlich, dass nur Berechtigte Zugang haben. Was ein Teammitglied in mitda tut, gilt als Handlung des Partners. Ändern sich Ansprechperson oder Kontaktdaten, gebt uns bitte Bescheid oder passt sie in der App an.',
     ],
   },
   {
@@ -389,13 +390,13 @@ const PARTNERS: Block[] = [
   {
     heading: '8. Jugendschutz',
     body: [
-      'Für den Jugendschutz in eurem Laden und bei euren Events seid allein ihr verantwortlich, besonders für Alterskontrollen beim Ausschank (§ 9 JuSchG) und beim Einlass (§§ 4 und 5 JuSchG). Die Altersangaben in mitda beruhen auf Selbstauskunft der Gäste und ersetzen keine Kontrolle. Stellt die Altersgrenzen von Deals und Events korrekt ein. Bietet ihr Deals mit Alkohol an, könnt ihr eine alkoholfreie Variante hinterlegen, die Jüngere stattdessen sehen.',
+      'Für den Jugendschutz in eurem Place und bei euren Events seid allein ihr verantwortlich, besonders für Alterskontrollen beim Ausschank (§ 9 JuSchG) und beim Einlass (§§ 4 und 5 JuSchG). Die Altersangaben in mitda beruhen auf Selbstauskunft der Gäste und ersetzen keine Kontrolle. Stellt die Altersgrenzen von Deals und Events korrekt ein. Bietet ihr Deals mit Alkohol an, könnt ihr eine alkoholfreie Variante hinterlegen, die Jüngere stattdessen sehen.',
     ],
   },
   {
     heading: '9. Ranking und eigene Inhalte',
     body: [
-      'Wie wir sortieren, steht in den Nutzungsbedingungen unter „Wie wir sortieren“. Die wichtigsten Kriterien sind: Beginn, redaktionelle Hervorhebung, die Interessen und das Alter der Nutzer, ob sie dem Laden folgen, ob es einen Gruppen-Deal gibt, wie beliebt ein Eintrag gerade ist und das Wetter. Partner können eine bessere Platzierung zurzeit nicht kaufen.',
+      'Wie wir sortieren, steht in den Nutzungsbedingungen unter „Wie wir sortieren“. Die wichtigsten Kriterien sind: Beginn, redaktionelle Hervorhebung, die Interessen und das Alter der Nutzer, ob sie dem Place folgen, ob es einen Gruppen-Deal gibt, wie beliebt ein Eintrag gerade ist und das Wetter. Partner können eine bessere Platzierung zurzeit nicht kaufen.',
       'Unsere Redaktion („mitda Redaktion“) stellt selbst Orte und Events ein und stellt den Wochenend-Drop zusammen. Diese Inhalte behandeln wir beim Sortieren wie eure, außer dass die Redaktion Einträge als Highlight auswählt.',
       'Daten: Ihr seht in der App die Zahlen zu euren eingelösten Deals. Wir nutzen zusammengefasste Nutzungszahlen, um mitda zu verbessern. Personenbezogene Daten von Gästen erhaltet ihr nicht und wir verkaufen keine Daten an Dritte.',
     ],

@@ -2,7 +2,7 @@
 export const de = {
   // Shared by the forms
   title: 'Titel',
-  place: 'Laden',
+  place: 'Place',
   start: 'Beginn',
   more: 'Mehr Angaben',
   publish: 'Veröffentlichen',
@@ -155,7 +155,7 @@ export const de = {
 
   // Preview, review, leaving a form
   previewFeed: 'So sieht’s im Feed aus',
-  previewDeal: 'So sieht’s bei deinem Laden aus',
+  previewDeal: 'So sieht’s bei deinem Place aus',
   previewTitle: 'Dein Titel',
   previewFree: 'Wer unter %{age} ist, sieht das:',
   previewShow: 'Vorschau',
@@ -228,7 +228,7 @@ export const de = {
 
 export const en: typeof de = {
   title: 'Title',
-  place: 'Venue',
+  place: 'Place',
   start: 'Start',
   more: 'More details',
   publish: 'Publish',
@@ -375,7 +375,7 @@ export const en: typeof de = {
   allFollowing: 'Saving applies to this and all following dates.',
 
   previewFeed: 'How it looks in the feed',
-  previewDeal: 'How it looks on your venue page',
+  previewDeal: 'How it looks on your Place page',
   previewTitle: 'Your title',
   previewFree: 'People under %{age} see this:',
   previewShow: 'Preview',

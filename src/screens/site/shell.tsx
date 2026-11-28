@@ -33,6 +33,7 @@ import {
   type CategoryFamily,
 } from '@/constants/theme';
 import { t } from '@/i18n';
+import { launched } from '@/utils/app-links';
 import { START_PATH } from '@/utils/start';
 
 import { m, SiteMotion } from './motion';
@@ -160,7 +161,7 @@ function Footer() {
           <View role="navigation" style={row}>
             <SiteLink href="/fuer-laeden" label={t('site.nav.venues')} />
             <SiteLink href="/ueber" label={t('site.nav.about')} />
-            <SiteLink href="/get" label={t('site.nav.app')} />
+            {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
           </View>
         </View>
         <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
@@ -432,8 +433,9 @@ function Hand() {
 /**
  * The last band of a page: the poster by the clock with the page's action once more, centred, the one band that is.
  * `hand`: the consumer pages' "Bist du mitda?", as big as the window allows, with the hand that waves back.
+ * Without `onPress` the `children` stand in for the button (the waitlist before launch).
  */
-export function Closing({ title, body, cta, onPress, hand }: { title: string; body?: string; cta: string; onPress: () => void; hand?: boolean }) {
+export function Closing({ title, body, cta, onPress, hand, children }: { title: string; body?: string; cta: string; onPress?: () => void; hand?: boolean; children?: ReactNode }) {
   return (
     <Band tone="poster" size="loose" style={{ alignItems: 'center' }}>
       {hand ? <Hand /> : null}
@@ -445,7 +447,7 @@ export function Closing({ title, body, cta, onPress, hand }: { title: string; bo
           {body}
         </P>
       ) : null}
-      <Cta center label={cta} onPress={onPress} />
+      {onPress ? <Cta center label={cta} onPress={onPress} /> : children}
     </Band>
   );
 }

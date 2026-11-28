@@ -8,6 +8,7 @@ import { ThemedText } from '@/components/themed-text';
 import { brandBodyBold, site, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { t } from '@/i18n';
+import { launched } from '@/utils/app-links';
 import { track } from '@/utils/funnel';
 
 import { Board } from './board';
@@ -16,6 +17,7 @@ import { PhoneStory } from './phone';
 import { Picks } from './picks';
 import { FindScreen, GoScreen, VoteScreen } from './screens';
 import { Answers, Band, Closing, onInk, P, Pitch, SiteLink, SitePage } from './shell';
+import { Waitlist } from './waitlist';
 import { EmptyTuesday } from './week';
 
 // shortcut: one city, hardcoded like the feed's citySlug; read it from the city once #2 exists.
@@ -26,12 +28,14 @@ const CITY = 'chemnitz';
  * One job: answer "what is this?" and get the visitor into the feed. Its proof is the feed itself: every objection in
  * the hero, every row of the board and every card is a real event, because there are no user numbers to show and we
  * never invent any. One query (the week from now, in time order) feeds all of it.
+ * Before launch (no store link yet) it shows no live data and never links into the app: no query, no board, no picks,
+ * the phone shows category stand-ins, and the action is the waitlist.
  */
 export function Start() {
   const router = useRouter();
   const { age } = useAge();
   const [now] = useState(Date.now);
-  const week = useQuery(api.feed.list, { citySlug: CITY, range: 'week', now });
+  const week = useQuery(api.feed.list, launched ? { citySlug: CITY, range: 'week', now } : 'skip');
   useEffect(() => track('start'), []);
   const go = () => {
     track('startGo');
@@ -41,9 +45,13 @@ export function Start() {
 
   return (
     <SitePage>
-      <Hero week={week} now={now} onGo={go} />
-      <Board week={week} now={now} />
-      <Picks week={week} age={age} />
+      <Hero week={launched ? week : []} now={now} onGo={launched ? go : undefined} />
+      {launched ? (
+        <>
+          <Board week={week} now={now} />
+          <Picks week={week} age={age} />
+        </>
+      ) : null}
 
       <Band tone="soft">
         <Pitch>{t('site.how.title')}</Pitch>
@@ -82,7 +90,9 @@ export function Start() {
         <SiteLink href="/ueber" label={t('site.why.link')} chevron />
       </Band>
 
-      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={go} />
+      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={launched ? go : undefined}>
+        <Waitlist center />
+      </Closing>
     </SitePage>
   );
 }

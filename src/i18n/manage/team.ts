@@ -8,7 +8,7 @@ export const de = {
   roles: 'Rollen',
   roleHint: {
     owner: 'Darf alles, auch das Team verwalten.',
-    manager: 'Pflegt Events, Deals und Läden.',
+    manager: 'Pflegt Events, Deals und Places.',
     staff: 'Löst bald Deal-Codes ein, sonst nichts.',
   },
   remove: 'Entfernen',
@@ -16,7 +16,7 @@ export const de = {
   removed: '%{name} ist raus aus dem Team.',
   roleChanged: 'Rolle geändert.',
   leave: 'Team verlassen',
-  leaveConfirm: 'Du verlierst den Zugriff auf diesen Laden. Zurück geht’s nur mit einer neuen Einladung.',
+  leaveConfirm: 'Du verlierst den Zugriff auf diesen Place. Zurück geht’s nur mit einer neuen Einladung.',
   invite: 'Einladen',
   inviteHint: 'Der Link gilt 7 Tage und für genau eine Person.',
   createInvite: 'Einladungslink teilen',
@@ -37,9 +37,9 @@ export const de = {
   notFound: 'Diese Einladung gibt es nicht',
   used: 'Diese Einladung wurde schon benutzt',
   expired: 'Diese Einladung ist abgelaufen',
-  askNew: 'Frag im Laden nach einem neuen Link.',
+  askNew: 'Frag im Place nach einem neuen Link.',
   member: 'Du bist schon dabei',
-  toManage: 'Zu meinem Laden',
+  toManage: 'Zu meinem Place',
 };
 
 export const en: typeof de = {
@@ -51,7 +51,7 @@ export const en: typeof de = {
   roles: 'Roles',
   roleHint: {
     owner: 'Can do everything, including managing the team.',
-    manager: 'Looks after events, deals and venues.',
+    manager: 'Looks after events, deals and Places.',
     staff: 'Will redeem deal codes soon, nothing else.',
   },
   remove: 'Remove',
@@ -59,7 +59,7 @@ export const en: typeof de = {
   removed: '%{name} is off the team.',
   roleChanged: 'Role changed.',
   leave: 'Leave team',
-  leaveConfirm: 'You lose access to this venue. The only way back is a new invite.',
+  leaveConfirm: 'You lose access to this Place. The only way back is a new invite.',
   invite: 'Invite',
   inviteHint: 'The link is valid for 7 days and for exactly one person.',
   createInvite: 'Share invite link',
@@ -80,7 +80,7 @@ export const en: typeof de = {
   notFound: 'This invite doesn’t exist',
   used: 'This invite was already used',
   expired: 'This invite has expired',
-  askNew: 'Ask the venue for a new link.',
+  askNew: 'Ask the Place for a new link.',
   member: 'You’re already in',
-  toManage: 'To my venue',
+  toManage: 'To my Place',
 };

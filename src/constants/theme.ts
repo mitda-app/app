@@ -141,7 +141,7 @@ export const brandArt = {
 } as const;
 
 /**
- * The sign of the night on a live deal and in Mein Laden (docs/tech/MANAGE.md "Redemption"). Keys from convex/lib/sign.ts.
+ * The sign of the night on a live deal and in Mein Place (docs/tech/MANAGE.md "Redemption"). Keys from convex/lib/sign.ts.
  * Bright and far apart so staff tell them apart at a glance in a dark bar; the same in light and dark. Ink sits on all of them.
  */
 export const signColors = {

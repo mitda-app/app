@@ -3,7 +3,7 @@
 export const de = {
   title: 'Awareness',
   hint: 'Kreuz nur an, was bei euch wirklich so ist. Neue Angaben prüfen wir, bevor Gäste sie sehen.',
-  eventHint: 'Nur was für dieses Event dazukommt: Die Angaben deines Ladens zeigen wir hier automatisch mit. Neue Angaben prüfen wir, bevor Gäste sie sehen.',
+  eventHint: 'Nur was für dieses Event dazukommt: Die Angaben deines Places zeigen wir hier automatisch mit. Neue Angaben prüfen wir, bevor Gäste sie sehen.',
   pending: 'In Prüfung: %{list}.',
   rejected: 'Zuletzt nicht übernommen: %{reason}',
 
@@ -16,8 +16,8 @@ export const de = {
 
 export const en: typeof de = {
   title: 'Awareness',
-  hint: 'Only tick what is really true at your venue. We check new claims before guests see them.',
-  eventHint: 'Only what this event adds: your venue’s signals are shown here automatically. We check new claims before guests see them.',
+  hint: 'Only tick what is really true at your Place. We check new claims before guests see them.',
+  eventHint: 'Only what this event adds: your Place’s signals are shown here automatically. We check new claims before guests see them.',
   pending: 'In review: %{list}.',
   rejected: 'Not accepted last time: %{reason}',
 
