@@ -41,7 +41,7 @@ cmake.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk\\cmake\\4.1.2
 
 ## Checking the standalone (Release) app without a phone
 
-- **iOS:** `.github/workflows/ios-sim-check.yml` (Actions → iOS simulator check) builds the Release app for the iOS Simulator, launches it and uploads screenshots after 5, 20 and 45 s, the app log and any crash report (artifact `ios-sim-check`). It fails if the app isn't running after 45 s. Costs about 20–25 free macOS minutes.
+- **iOS:** `.github/workflows/ios-sim-check.yml` (Actions → iOS simulator check) builds the Release app for the iOS Simulator, launches it and uploads screenshots after 5, 20 and 45 s, the app log and any crash report (artifact `ios-sim-check`). It fails if the app isn't running after 45 s. The compiled app is cached by native fingerprint (`@expo/fingerprint`): after a JS-only change the run only re-bundles the JS into the cached app; a native change (dependency, `app.json`, plugin, `modules/`) or an edit to the workflow rebuilds it (about 20–25 macOS minutes).
 - **Android emulator on Windows** (free, unlimited). One-time: `sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"`, then `avdmanager create avd -n mitda -k "system-images;android-35;google_apis;x86_64" -d pixel_7`. Run:
 
   ```powershell
