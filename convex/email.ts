@@ -28,7 +28,8 @@ export const send = internalMutation({
     const email = normalEmail(to[0]);
     if (isDisposable(email)) throw new ConvexError('disposable email');
     const value = await emailValue(email);
-    if (await isBanned(ctx, value)) throw new ConvexError('banned');
+    // Full bans only: a soft-banned account may still sign in and see that it's banned; users.createUser refuses new ones.
+    if ((await isBanned(ctx, value))?.full) throw new ConvexError('banned');
     await hit(ctx, `mail:${value}`, 10, 86_400_000);
     // The typed alternative to the link: same sign-in, so it also works only on the device that asked.
     const code = newCode();

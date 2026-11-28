@@ -429,9 +429,15 @@ export const de = {
   sheet: { close: 'Schließen' },
   banned: {
     title: 'Dein Konto ist gesperrt',
-    body: 'Du kannst mitda mit diesem Konto gerade nicht nutzen. Glaubst du, das ist ein Fehler? Schreib uns, wir schauen es uns an.',
+    body: 'Alles, was dein Konto braucht, ist aus, etwa Deals, Crew und Speichern. Den Rest nutzt du weiter wie ohne Konto. Glaubst du, das ist ein Fehler? Schreib uns.',
+    ok: 'Verstanden',
     contact: 'Schreib uns',
-    signOut: 'Abmelden',
+  },
+  // Full ban: the only screen left (src/app/blocked.tsx).
+  blocked: {
+    title: 'Du denkst, wir haben einen Fehler gemacht?',
+    body: 'mitda ist auf diesem Gerät gesperrt. Schreib uns an %{contact}, dann schauen wir es uns an.',
+    contact: 'Schreib uns',
   },
   home: {
     title: 'Wo wohnst du?',
@@ -690,12 +696,12 @@ export const de = {
     appQr: 'QR-Code zur mitda-App',
   },
   get: {
+    eyebrow: 'Chemnitz · Kostenlos',
+    soonLead: 'Bald im App Store und bei Google Play. Lass deine Adresse da, dann schreiben wir dir genau eine Mail, wenn es so weit ist.',
     title: 'Hol dir mitda.',
     body: 'Was geht in Chemnitz, Deals für eure Runde und der Weg heim. Kostenlos.',
     ios: 'Im App Store laden',
     android: 'Bei Google Play laden',
-    soon: 'Bald im App Store und bei Google Play.',
-    soonBody: 'Bis dahin läuft mitda hier im Browser.',
     toWeb: 'Im Browser weiter',
     scan: 'Scann den Code mit dem Handy.',
     qr: 'QR-Code zur mitda-App',

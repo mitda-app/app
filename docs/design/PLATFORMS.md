@@ -83,7 +83,7 @@ Web exists mainly for **shared links** (`/e/:id`, `/p/:id`, vote page) opened fr
 - Same tokens, hex fallbacks. System font stack, brand display font for hero titles.
 - No imitation of iOS glass or Material chrome. A sticky header may use CSS `backdrop-filter: blur()` as a neutral frosted bar (the pinned tab title does, `titleBar.blur`).
 - Sheets have no swipe on web, so `Sheet` shows a close button there. Body text on brand surfaces (vote page) is DM Sans, loaded on web only.
-- Mobile-first layout, max content width 720px centered on desktop. The public site (`/hallo`, `/ueber`, `/fuer-laeden`) is the exception: full-width bands, a column up to `WideBreakpoint`, type that grows with the window ([SITE.md](../tech/SITE.md)). On the web it has its own nav instead of the stack's bar.
+- Mobile-first layout, max content width 720px centered on desktop. The public site (`/hallo`, `/about`, `/for-places`) is the exception: full-width bands, a column up to `WideBreakpoint`, type that grows with the window ([SITE.md](../tech/SITE.md)). On the web it has its own nav instead of the stack's bar.
 - Every public page has a clear "In der App öffnen" (smart app banner / universal link) without blocking the content.
 
 ## Navigation structure

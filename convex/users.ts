@@ -49,11 +49,12 @@ export const onSignIn = internalMutation({
   args: { method: vMethod, userId: v.id('users') },
   returns: v.null(),
   handler: async (ctx, { method, userId }) => {
-    if (!(await ctx.db.get(userId))?.bannedAt) return null;
+    const user = await ctx.db.get(userId);
+    if (!user?.bannedAt) return null;
     // A ban caught from a shared device stays on the account only (lib/bans.ts banUser `spread`).
     const own = await ctx.db.query('bans').withIndex('by_value', (q) => q.eq('value', userId)).first();
     if (own?.reason.startsWith('device:')) return null;
-    for (const { kind, value } of await signInValues(method)) await addBan(ctx, kind, value, spreadFrom(userId));
+    for (const { kind, value } of await signInValues(method)) await addBan(ctx, kind, value, spreadFrom(userId), undefined, user.banFull);
     return null;
   },
 });
@@ -172,7 +173,16 @@ export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
     .query('pushTokens')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .take(50);
-  await Promise.all([...notifications, ...pushTokens].map((row) => ctx.db.delete(row._id)));
+  // Device rows name the account (privacy text § 16); bans keep their own device key, so evasion is still caught.
+  const devices = await ctx.db
+    .query('devices')
+    .withIndex('by_user', (q) => q.eq('userId', userId))
+    .take(50);
+  const challenges = await ctx.db
+    .query('attestChallenges')
+    .withIndex('by_user', (q) => q.eq('userId', userId))
+    .take(50);
+  await Promise.all([...notifications, ...pushTokens, ...devices, ...challenges].map((row) => ctx.db.delete(row._id)));
   await ctx.runMutation(components.authEmail.verifiedEmails.deleteUser, { userId });
   await ctx.runMutation(components.authApple.provider.deleteUser, { userId });
   await ctx.runMutation(components.authGoogle.provider.deleteUser, { userId });
@@ -181,7 +191,7 @@ export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .collect();
   await Promise.all(votes.map((vote) => ctx.db.delete(vote._id)));
-  // Their plans stay for the others until the 90-day cleanup, but without their account or name (privacy text § 15).
+  // Their plans stay for the others until the 90-day cleanup, but without their account or name (privacy text § 16).
   const plans = await ctx.db
     .query('plans')
     .withIndex('by_creator', (q) => q.eq('creatorId', userId))

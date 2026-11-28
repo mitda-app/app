@@ -4,7 +4,7 @@ import { DMSans_700Bold } from '@expo-google-fonts/dm-sans/700Bold';
 import { useFonts } from '@expo-google-fonts/unbounded/useFonts';
 import { Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded/800ExtraBold';
 import { ConvexReactClient } from 'convex/react';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
@@ -18,6 +18,8 @@ import { sheetScreenOptions, useStackScreenOptions } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { ResumeInvite } from '@/screens/invite';
+import { ScreenMessage } from '@/components/screen-state';
+import { Lost } from '@/screens/site/lost';
 import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
 import { QuickActionRoutes } from '@/utils/quick-actions';
@@ -41,6 +43,15 @@ const storage =
 
 // The DM Sans body font is only used on the web vote page (BRAND.md), so native doesn't load it.
 const fonts = process.env.EXPO_OS === 'web' ? { Unbounded_800ExtraBold, DMSans_400Regular, DMSans_700Bold } : { Unbounded_800ExtraBold };
+
+/**
+ * Anything that throws and no route catches: the site's error page on the web (docs/tech/SITE.md "Error pages"), a retry
+ * in the app. Renders outside this layout's providers, so neither may need Convex.
+ */
+export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+  if (process.env.EXPO_OS === 'web') return <Lost kind="broken" retry={retry} />;
+  return <ScreenMessage icon="offline" title={t('site.lost.broken.title')} body={t('site.lost.broken.body')} action={{ label: t('site.lost.retry'), onPress: retry }} />;
+}
 
 export default function RootLayout() {
   const colorScheme = useColorScheme();
@@ -81,8 +92,9 @@ export default function RootLayout() {
             name="nudge"
             options={{ title: t('account.title'), ...sheetScreenOptions }}
           />
-          {/* "Dein Konto ist gesperrt": no swipe-away, SetupGate opens and closes it. */}
-          <Stack.Screen name="banned" options={{ ...sheetScreenOptions, gestureEnabled: false, sheetGrabberVisible: false }} />
+          {/* Bans: the full ban's screen can't be left, the account ban's popup can. SetupGate opens and closes both. */}
+          <Stack.Screen name="blocked" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+          <Stack.Screen name="banned" options={sheetScreenOptions} />
           <Stack.Screen
             name="age"
             options={{ title: t('age.title'), ...sheetScreenOptions }}
@@ -126,8 +138,10 @@ export default function RootLayout() {
           <Stack.Screen name="legal/terms" options={{ title: t('settings.terms') }} />
           {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}
           <Stack.Screen name="hallo" options={{ title: 'mitda', headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="ueber" options={{ title: t('site.nav.about'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="fuer-laeden" options={{ title: t('site.nav.venues'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: '', headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label') }} />
           <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle') }} />
           {/* The nested stack in manage/_layout owns the header. */}

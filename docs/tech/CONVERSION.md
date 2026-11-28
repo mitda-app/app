@@ -89,7 +89,7 @@ Known limits: the emailed link only works in the browser that asked (the library
 | `store` | `/get` sends someone to a store, or a store button there is tapped |
 | `start` | the start page (`/hallo`) is shown ([SITE.md](SITE.md)) |
 | `startGo` | its button "Was geht heute?" is tapped (hero or closing) |
-| `venueJoin` | "Laden eintragen" is tapped on `/fuer-laeden` |
+| `venueJoin` | "Laden eintragen" is tapped on `/for-places` |
 | `appBanner` | the web app's app card shows ("App banner" above) |
 | `appBannerTap` | it is tapped, on to `/get` |
 

@@ -243,7 +243,7 @@ async function collect(ctx: MutationCtx, city: Doc<'cities'>, day: string) {
     ctx.db.query('lists').order('desc').take(CAP),
   ]);
 
-  for (const r of redemptions) if (activated(r) && r.day === day) await atPlace(r.userId, r.placeId, 'redeem');
+  for (const r of redemptions) if (activated(r) && r.day === day && r.userId) await atPlace(r.userId, r.placeId, 'redeem');
 
   for (const plan of plans) {
     if (plan.status !== 'locked' || plan.cityId !== city._id) continue;

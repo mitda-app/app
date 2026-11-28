@@ -25,6 +25,7 @@ const illustrations = {
   clock: { src: require('@/assets/images/illustrations/clock.png'), ar: 184 / 220 },
   'heart-stool': { src: require('@/assets/images/illustrations/heart-stool.png'), ar: 386 / 384 },
   'desert-cacti': { src: require('@/assets/images/illustrations/desert-cacti.png'), ar: 461 / 396 },
+  'one-way-sign': { src: require('@/assets/images/illustrations/one-way-sign.png'), ar: 280 / 684 },
 };
 
 export type IllustrationName = keyof typeof illustrations;

@@ -3,6 +3,7 @@
 // The first objection and its "Doch." are the server's HTML (the page's h1); the run is client state after hydration.
 // Motion is CSS on data attributes like the rest of the site (motion.tsx), so native stands still: there the hero
 // is the first objection with its proof.
+import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
@@ -12,7 +13,8 @@ import { Button } from '@/components/button';
 import { Media } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, siteHero as sh, siteMotion as sm, siteType, space, stickerTilt } from '@/constants/theme';
+import { Icon } from '@/components/icon';
+import { brandBody, brandBodyBold, categoryColors, control, icons, onPoster, radius, shadow, site, siteHero as sh, siteMotion as sm, sitePhone, siteType, space, stickerTilt, type CategoryFamily } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { FeedItem } from '@/screens/feed/event-card';
 import { formatDay, formatTime } from '@/utils/format';
@@ -50,6 +52,7 @@ const CSS = `
 @keyframes hero-fill{from{transform:scaleX(0)}}
 @keyframes hero-fade{from{opacity:0}}
 [data-m=hero-grid]{--hero-aspect:${sh.aspect};--hero-lean:${sh.lean}}
+[data-m=hero-grid][data-shot=true] [data-m=hero-proof]{order:9}
 [data-m=hero-asks]{display:grid}
 [data-m=hero-ask]{grid-area:1/1;align-self:end;text-wrap:balance}
 [data-m=hero-ask][data-on=false]{opacity:0}
@@ -63,9 +66,9 @@ ${ASKS.map((_, i) => `[data-m=hero-card][data-d="${i}"]{--tilt:${tilt(i)}}`).joi
 @supports (width:1cqi){
 [data-m=hero-head]{container-type:inline-size}[data-hero=shout]{font-size:min(${sh.shout.max}px,${fit}cqi)!important;line-height:${sh.shout.leading}!important}
 @media (min-width:${sh.split}px){
-div[data-m=hero-grid]{display:grid;grid-template:"head card" auto "pick card" auto "body card" 1fr/minmax(0,1fr) min(${sh.proof}px,${sh.share * 100}%);column-gap:${sh.gap}px;--hero-aspect:${sh.aspectWide};--hero-lean:1}
+div[data-m=hero-grid]{display:grid;grid-template:"eye card" auto "head card" auto "pick card" auto "body card" 1fr/minmax(0,1fr) min(${sh.proof}px,${sh.share * 100}%);column-gap:${sh.gap}px;--hero-aspect:${sh.aspectWide};--hero-lean:1}
 div[data-m=hero-grid][data-bare=true]{display:flex}
-[data-m=hero-head]{grid-area:head}[data-m=hero-pick]{grid-area:pick}[data-m=hero-body]{grid-area:body}[data-m=hero-proof]{grid-area:card;align-self:center}
+[data-m=hero-eye]{grid-area:eye}[data-m=hero-head]{grid-area:head}[data-m=hero-pick]{grid-area:pick}[data-m=hero-body]{grid-area:body}[data-m=hero-proof]{grid-area:card;align-self:center}
 }}
 @media (prefers-reduced-motion:no-preference){
 [data-m=hero-ask][data-on=false]{transform:translateY(${sh.shift}em);transition:opacity ${sh.leave}ms linear,transform 0s ${sh.leave}ms}
@@ -142,6 +145,67 @@ function ProofCard({ proof: { ask, item, week }, i, on }: { proof: Proof<FeedIte
   );
 }
 
+// Before launch the proof is the app itself: a screenshot in a phone, with what it does stuck around it.
+const SHOT = require('@/assets/images/site-hero-shot.png');
+const TAGS: { key: 'deal' | 'home' | 'free'; icon: keyof typeof icons; family: CategoryFamily; at: object }[] = [
+  { key: 'deal', icon: 'deal', family: 'yellow', at: { top: '14%', left: -space.xxl } },
+  { key: 'home', icon: 'transit', family: 'green', at: { top: '48%', right: -space.xxl } },
+  { key: 'free', icon: 'check', family: 'blue', at: { bottom: '10%', left: -space.xl } },
+];
+
+/** The app in a phone, before launch: the picture is a stand-in until the real screenshot is in `site-hero-shot.png`. */
+export function Shot() {
+  return (
+    <View {...hm('proof')} style={{ width: '100%', alignItems: 'center', paddingVertical: space.xl }}>
+      <View {...m('in', 2)} style={{ width: sitePhone.screen + sitePhone.bezel * 2 }}>
+        {/* As the page scrolls the phone sinks and the stickers in front of it rise, each at its own depth (`sink`). */}
+        <View
+          {...m('sink', 4)}
+          style={{
+            padding: sitePhone.bezel,
+            borderRadius: sitePhone.radius,
+            borderCurve: 'continuous',
+            backgroundColor: categoryColors.on,
+            boxShadow: sitePhone.shadow,
+          }}>
+          <Image
+            source={SHOT}
+            accessibilityLabel={t('site.hero.shot')}
+            contentFit="cover"
+            style={{ width: '100%', aspectRatio: 1179 / 2556, borderRadius: sitePhone.radius - sitePhone.bezel }}
+          />
+        </View>
+        {/* What the app does, as stickers: they pop on after the phone and bob. Decorative, the copy says it. */}
+        {TAGS.map((tag, i) => (
+          <View key={tag.key} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" {...m('sink', -2 - i)} style={[{ position: 'absolute' }, tag.at]}>
+            <View {...m('float', i)}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.sm,
+                  paddingVertical: space.sm,
+                  paddingHorizontal: space.md,
+                  borderRadius: radius.full,
+                  backgroundColor: categoryColors[tag.family].soft,
+                  borderWidth: 2,
+                  borderColor: categoryColors.on,
+                  boxShadow: shadow.sticker,
+                  transform: [{ rotate: tilt(i) }],
+                }}>
+                <Icon name={tag.icon} size="inline" color={categoryColors.on} />
+                <ThemedText variant="subhead" style={[brandBodyBold, { color: categoryColors.on }]}>
+                  {t(`site.hero.tags.${tag.key}`)}
+                </ThemedText>
+              </View>
+            </View>
+          </View>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 /** The start page's hero: the poster band with the nav, the objections with "Doch.", a real event as proof, the one action. */
 export function Hero({ week, now, onGo }: { /** The week from `now`, in time order; undefined while loading. */ week: readonly FeedItem[] | undefined; now: number; /** Into the feed; none before launch: the waitlist instead. */ onGo?: () => void }) {
   const proofs = useMemo(() => (week ? heroProofs(week, feedWindow('tonight', now, TZ)[1]) : []), [week, now]);
@@ -197,12 +261,24 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
 
   const ask = shown[active]?.ask ?? ASKS[0];
   // Loaded and nothing to prove: no proof and no room for one.
-  const bare = !!week && !shown.length;
+  // Before launch there is no feed to prove anything with: the app's screenshot stands in.
+  const shot = !onGo;
+  const bare = !shot && !!week && !shown.length;
   return (
     <Band tone="poster" style={{ paddingTop: space.lg, gap: space.xl }}>
       <Css css={CSS} />
       <SiteNav />
-      <View ref={grid} {...hm('grid', { away, bare })}>
+      <View ref={grid} {...hm('grid', { away, bare, shot })}>
+        {shot ? (
+          <View {...hm('eye')} style={{ flexDirection: 'row', marginBottom: space.md }}>
+            <View {...m('in')} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingVertical: space.xs, paddingHorizontal: space.md, borderRadius: radius.full, backgroundColor: onPoster.card }}>
+              <Icon name="place" size="inline" color={onPoster.label} />
+              <ThemedText variant="subhead" style={[brandBodyBold, { color: onPoster.label }]}>
+                {t('site.hero.eyebrow')}
+              </ThemedText>
+            </View>
+          </View>
+        ) : null}
         {/* For a screen reader the headline stays the first objection and its answer: the others are the selector's labels. */}
         <View role="heading" aria-level={1} {...hm('head')}>
           <View {...m('in')}>
@@ -224,7 +300,7 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
         </View>
 
         {/* Its room is always there, so it arrives without moving anything (none when there is nothing to prove). */}
-        <View {...hm('pick')} style={{ height: bare ? 0 : control.md, marginLeft: -space.xxs }}>
+        <View {...hm('pick')} style={{ height: bare || shot ? 0 : control.md, marginLeft: -space.xxs }}>
           {shown.length > 1 ? (
             <View {...hm('picks')} style={{ flex: 1, flexDirection: 'row' }}>
               {shown.map((p, i) => (
@@ -248,7 +324,7 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
           ) : null}
         </View>
 
-        {bare ? null : (
+        {shot ? <Shot /> : bare ? null : (
           <View {...hm('proof')} style={{ width: '100%', maxWidth: sh.proof, marginTop: space.sm }}>
             {/* An empty proof keeps the room, while the week loads and for the tallest of them. */}
             <View aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" pointerEvents="none" style={{ opacity: 0 }}>
@@ -272,12 +348,14 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
                 <SiteLink href="/get" label={t('site.nav.app')} chevron />
               </>
             ) : (
-              <Waitlist />
+              <Waitlist id="join-top" />
             )}
           </View>
-          <ThemedText {...m('in', 5)} variant="caption" tone="secondaryLabel" style={brandBody}>
-            {t('site.hero.fine')}
-          </ThemedText>
+          {shot ? null : (
+            <ThemedText {...m('in', 5)} variant="caption" tone="secondaryLabel" style={brandBody}>
+              {t('site.hero.fine')}
+            </ThemedText>
+          )}
         </View>
       </View>
     </Band>

@@ -419,9 +419,14 @@ export const en: Strings = {
   sheet: { close: 'Close' },
   banned: {
     title: 'Your account is blocked',
-    body: 'You can’t use mitda with this account right now. Think this is a mistake? Write to us and we’ll take a look.',
+    body: 'Everything that needs your account is off, like deals, crew and saving. The rest works as if you were signed out. Think this is a mistake? Write to us.',
+    ok: 'Got it',
     contact: 'Write to us',
-    signOut: 'Sign out',
+  },
+  blocked: {
+    title: 'Think we made a mistake?',
+    body: 'mitda is blocked on this device. Write to us at %{contact} and we’ll take a look.',
+    contact: 'Write to us',
   },
   home: {
     title: 'Where do you live?',
@@ -664,12 +669,12 @@ export const en: Strings = {
     appQr: 'QR code to the mitda app',
   },
   get: {
+    eyebrow: 'Chemnitz · Free',
+    soonLead: 'Coming soon to the App Store and Google Play. Leave your address and we send you exactly one mail when it’s out.',
     title: 'Get mitda.',
     body: 'What’s on in Chemnitz, deals for your group and the way home. Free.',
     ios: 'Download on the App Store',
     android: 'Get it on Google Play',
-    soon: 'Coming soon to the App Store and Google Play.',
-    soonBody: 'Until then mitda runs right here in the browser.',
     toWeb: 'Continue in the browser',
     scan: 'Scan the code with your phone.',
     qr: 'QR code to the mitda app',

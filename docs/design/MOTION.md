@@ -178,7 +178,7 @@ Everything else uses the six moves of the [vocabulary](#motion-vocabulary) with 
 
 ## The public site
 
-The start page, `/ueber` and `/fuer-laeden` ([SITE.md](../tech/SITE.md)) are a brand surface seen once, not a screen used daily, so they spend the delight budget everywhere and may move on scroll (owner, 2026-11-27: "it needs aliveness"). The app's rule "nothing animates on scroll" does not apply to them.
+The start page, `/about` and `/for-places` ([SITE.md](../tech/SITE.md)) are a brand surface seen once, not a screen used daily, so they spend the delight budget everywhere and may move on scroll (owner, 2026-11-27: "it needs aliveness"). The app's rule "nothing animates on scroll" does not apply to them.
 
 - **CSS, not Reanimated.** One stylesheet (`src/screens/site/motion.tsx`), hooked onto nodes by `m('…')` (a `data-m` attribute). The server's HTML already carries it, so the hero plays before the JS has loaded and nothing flashes on hydration. Native ignores the attributes: in the app the pages stand still. Values: `siteMotion` in the theme.
 - **Moves:**
@@ -189,6 +189,7 @@ The start page, `/ueber` and `/fuer-laeden` ([SITE.md](../tech/SITE.md)) are a b
   - The answers drop in, set in display type.
   - Headlines and tiles rise in as they scroll into view (`animation-timeline: view()`).
   - The closing hand leans toward the pointer and waves.
+  - **Parallax** (owner, 2026-11-28): `m('para', depth)` drifts a node against its block while it crosses the window (`view()` timeline), `m('sink', depth)` does it over the first `siteMotion.sinkOver` px for the hero, which is already on screen at load (`scroll()` timeline). Depth × `siteMotion.depth` px; negative = further back. Used on: the hero's phone (sinks) and its stickers (rise), the city photo behind "Chemnitz ist nicht tot.", the illustration on top of each tile card, the /about sofa, the closing hand. Decoration only, never text you read, and never on anything pinned.
   - The poster colours follow the clock (day, dusk, night) and are set before the first paint.
 - **Reduce Motion:** one media query stops every animation and transition on the site. The carousel and the board stop paging on their own, and the phone screens swap with a plain fade.
 

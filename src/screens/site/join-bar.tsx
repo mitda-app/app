@@ -1,0 +1,80 @@
+// The site's sticky action (the start page before launch, /for-places) (docs/tech/SITE.md): once the hero's waitlist is scrolled away, a pill
+// at the bottom of the window takes the visitor to the closing one. Gone again while either form is in view. Web only.
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+
+import { Button } from '@/components/button';
+import { ThemedText } from '@/components/themed-text';
+import { brandBodyBold, brandSurface, radius, shadow, siteMotion as sm, space } from '@/constants/theme';
+import { t } from '@/i18n';
+
+import { Css } from './motion';
+
+const web = process.env.EXPO_OS === 'web';
+const CSS = `
+[data-m=join-bar]{transition:transform 420ms ${sm.out},opacity 200ms linear}
+[data-m=join-bar][data-on=false]{transform:translate(-50%,calc(100% + ${space.xl}px));opacity:0;pointer-events:none}
+@media (prefers-reduced-motion:reduce){[data-m=join-bar]{transition:opacity 200ms linear}[data-m=join-bar][data-on=false]{transform:translateX(-50%)}}
+`;
+
+/** Scrolls the form with this `nativeID` into view and puts the cursor in its first field. Web only. */
+export function jumpTo(id: string) {
+  const form = document.getElementById(id);
+  form?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
+  form?.querySelector('input')?.focus({ preventScroll: true });
+}
+
+/**
+ * `top` / `bottom`: the `nativeID`s of the hero's and the closing's action. Default: the waitlist, and the pill jumps to
+ * the closing form. `/for-places` passes its own words and action (the join form).
+ */
+export function JoinBar({ top, bottom, text, cta, onPress }: { top: string; bottom: string; text?: string; cta?: string; onPress?: () => void }) {
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    const a = document.getElementById(top);
+    const b = document.getElementById(bottom);
+    if (!a || !b) return;
+    let past = false;
+    let near = false;
+    const io = new IntersectionObserver((entries) => {
+      for (const e of entries) {
+        if (e.target === a) past = !e.isIntersecting && e.boundingClientRect.bottom < 0;
+        else near = e.isIntersecting || e.boundingClientRect.top < 0;
+      }
+      setOn(past && !near);
+    });
+    io.observe(a);
+    io.observe(b);
+    return () => io.disconnect();
+  }, [top, bottom]);
+  if (!web) return null;
+
+  const jump = () => jumpTo(bottom);
+  return (
+    <View
+      {...({ dataSet: { m: 'join-bar', on } } as object)}
+      aria-hidden={!on}
+      style={{
+        position: 'absolute',
+        left: '50%',
+        bottom: space.lg,
+        transform: [{ translateX: '-50%' }],
+        zIndex: 10,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space.md,
+        maxWidth: `calc(100% - ${space.lg * 2}px)` as unknown as number,
+        padding: space.xs,
+        paddingLeft: space.lg,
+        borderRadius: radius.full,
+        backgroundColor: brandSurface.ink,
+        boxShadow: shadow.floating,
+      }}>
+      <Css css={CSS} />
+      <ThemedText variant="subhead" numberOfLines={1} style={[brandBodyBold, { flexShrink: 1, color: brandSurface.onInk }]}>
+        {text ?? t('site.wait.bar')}
+      </ThemedText>
+      <Button label={cta ?? t('site.wait.cta')} onPress={onPress ?? jump} {...(on ? null : { disabled: true })} />
+    </View>
+  );
+}

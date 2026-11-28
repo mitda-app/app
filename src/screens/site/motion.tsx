@@ -24,6 +24,8 @@ const web = process.env.EXPO_OS === 'web';
  * that cannot take a CSS variable (a picture): only the one of the current phase is shown. The shell's own: `fade`
  * (like `reveal`, without the travel: quiet text), `land` (an answer coming down onto its line), `link` with `chev`
  * and `bar` (a link's chevron and underline under the pointer), `hand` (the closing hand leaning), `site` (the page).
+ * Parallax: `para` drifts against its block while it crosses the window (`d` = depth, negative = behind), `sink` does the
+ * same over the first `sinkOver` px of the page, for the hero (it is already in the window when the page opens).
  */
 export const m = (name: string, d = 0) => (web ? ({ dataSet: { m: name, d } } as object) : null);
 
@@ -46,6 +48,8 @@ const phaseArgs = [sitePhase.day, sitePhase.dusk, sitePhase.night] as const;
 const vars = (p: (typeof sitePoster)[keyof typeof sitePoster]) => `--site-bg:${p.bg};--site-glow:${p.glow};--site-fg:${p.fg};--site-muted:${p.muted};--site-fill:${p.fill};--site-card:${p.card}`;
 
 const steps = [0, 1, 2, 3, 4, 5, 6, 7];
+// Parallax depths (`para`, `sink`): `d` × `sm.depth` px, negative for what moves against the scroll.
+const depths = [-6, -5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6];
 // Where on its way into the window a block's reveal runs: in px, so it is as short in a tall window as in a small one.
 // The share of the way comes first, for a browser that takes no lengths there (it drops the second line).
 const range = (from: number, to: number, fromPx: number, toPx: number) => `animation-range:cover ${from}% cover ${to}%;animation-range:cover ${fromPx}px cover ${toPx}px`;
@@ -59,7 +63,7 @@ const CSS = `
 :root[data-phase=night] [data-m=day]{display:none!important}
 :root[data-phase=night] [data-m=night]{display:flex!important}
 @keyframes mitda-rise{from{opacity:0;transform:translateY(${sm.rise}px)}}
-@keyframes mitda-stamp{0%{opacity:0;transform:translateY(.35em) rotate(-14deg) scale(.55)}60%{opacity:1;transform:rotate(5deg) scale(1)}100%{transform:none}}
+@keyframes mitda-stamp{0%{opacity:0;transform:translateY(.12em) rotate(-4deg) scale(.9)}55%{opacity:1;transform:rotate(.8deg) scale(1.012)}100%{transform:none}}
 @keyframes mitda-pop{from{opacity:0;transform:scale(.4)}}
 @keyframes mitda-float{from{transform:translateY(-${sm.bob}px) rotate(var(--tilt))}to{transform:translateY(${sm.bob}px) rotate(calc(var(--tilt) + 4deg))}}
 @keyframes mitda-pulse{from{transform:scale(1);opacity:.7}to{transform:scale(3);opacity:0}}
@@ -74,6 +78,9 @@ ${steps.map((d) => `[data-m=float][data-d="${d}"]{animation-delay:${sm.beat * (d
 [data-m=wave]{transform-origin:50% 90%}
 @keyframes mitda-reveal{from{opacity:0;transform:translateY(${sh.reveal.rise}px)}}
 @keyframes mitda-fade{from{opacity:0}}
+@keyframes mitda-para{from{transform:translateY(calc(var(--depth) * 1px))}to{transform:translateY(calc(var(--depth) * -1px))}}
+@keyframes mitda-sink{to{transform:translateY(calc(var(--depth) * 1px))}}
+${depths.map((d) => `[data-m=para][data-d="${d}"],[data-m=sink][data-d="${d}"]{--depth:${d * sm.depth}}`).join('')}
 @keyframes mitda-land{from{opacity:0;transform:translateY(${sh.land.drop}em) rotate(${sh.land.tilt}deg) scale(${sh.land.from})}}
 [data-t=balance]{text-wrap:balance}
 [data-t=pretty]{text-wrap:pretty}
@@ -91,7 +98,9 @@ ${steps.map((d) => `[data-m=reveal][data-d="${d}"]{${range(d * sh.reveal.step, s
 [data-m=fade]{animation:mitda-fade linear both;animation-timeline:view();${range(0, sh.reveal.to, 0, sh.reveal.span)}}
 [data-m=land]{animation:mitda-land ${sm.out} both;animation-timeline:view();${range(0, sh.land.to, 0, sh.land.span)}}
 [data-m=wave]{animation:mitda-wave linear both;animation-timeline:view();animation-range:entry 40% cover 60%}
+[data-m=para]{animation:mitda-para linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
 }
+@supports (animation-timeline:scroll()){[data-m=sink]{animation:mitda-sink linear both;animation-timeline:scroll(nearest);animation-range:0px ${sm.sinkOver}px}}
 @media (prefers-reduced-motion:reduce){[data-m],[data-m]>*{animation:none!important;transition:none!important}}
 `;
 

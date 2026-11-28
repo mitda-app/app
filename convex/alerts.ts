@@ -42,7 +42,7 @@ async function activations(ctx: MutationCtx, from: number, to: number): Promise<
     .query('redemptions')
     .withIndex('by_activated', (q) => q.gt('activatedAt', from).lte('activatedAt', to))
     .take(CAP);
-  return rows.map((r) => ({ userId: r.userId, placeId: r.placeId, at: r.activatedAt! }));
+  return rows.flatMap((r) => (r.userId ? [{ userId: r.userId, placeId: r.placeId, at: r.activatedAt! }] : [])); // no user: anonymized
 }
 
 const perPlace = (rows: Activation[]) => {

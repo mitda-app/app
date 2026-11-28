@@ -31,7 +31,7 @@ export function AdminUsers() {
   const deleteUser = useMutation(api.adminContent.deleteUser);
   const banUser = useMutation(api.adminContent.banUser);
   const unbanUser = useMutation(api.adminContent.unbanUser);
-  const [banning, setBanning] = useState<{ _id: Id<'users'>; name: string }>();
+  const [banning, setBanning] = useState<{ _id: Id<'users'>; name: string; full: boolean }>();
 
   return (
     <AdminScreen title={t('manage.admin.nav.users')} section="users">
@@ -63,7 +63,7 @@ export function AdminUsers() {
                         u.isAdmin
                           ? { label: t('manage.shell.admin'), tone: 'default' }
                           : u.bannedAt
-                            ? { label: t('manage.admin.banned'), tone: 'muted' }
+                            ? { label: t(u.banFull ? 'manage.admin.bannedFull' : 'manage.admin.banned'), tone: 'muted' }
                             : undefined
                       }
                       open={open}
@@ -95,6 +95,14 @@ export function AdminUsers() {
                             })
                           }
                         />
+                        {u.isAdmin || u.banFull ? null : (
+                          <>
+                            {u.bannedAt ? null : (
+                              <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.ban')} onPress={() => setBanning({ _id: u._id, name, full: false })} />
+                            )}
+                            <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.banFull')} onPress={() => setBanning({ _id: u._id, name, full: true })} />
+                          </>
+                        )}
                         {u.bannedAt ? (
                           <Button
                             variant="tonal"
@@ -110,9 +118,7 @@ export function AdminUsers() {
                               })
                             }
                           />
-                        ) : u.isAdmin ? null : (
-                          <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.ban')} onPress={() => setBanning({ _id: u._id, name })} />
-                        )}
+                        ) : null}
                         <Button
                           variant="plain"
                           tone="destructive"
@@ -138,14 +144,14 @@ export function AdminUsers() {
       )}
       {banning ? (
         <ReasonSheet
-          title={t('manage.admin.banTitle', { name: banning.name })}
+          title={t(banning.full ? 'manage.admin.banFullTitle' : 'manage.admin.banTitle', { name: banning.name })}
           presets={BAN_REASONS}
-          action={t('manage.admin.ban')}
-          hint={t('manage.admin.banHint')}
+          action={t(banning.full ? 'manage.admin.banFull' : 'manage.admin.ban')}
+          hint={t(banning.full ? 'manage.admin.banFullHint' : 'manage.admin.banHint')}
           onClose={() => setBanning(undefined)}
           onSubmit={(reason) => {
             setBanning(undefined);
-            run(() => banUser({ userId: banning._id, reason: reason ?? '' }), t('manage.admin.bannedDone'));
+            run(() => banUser({ userId: banning._id, reason: reason ?? '', full: banning.full }), t('manage.admin.bannedDone'));
           }}
         />
       ) : null}

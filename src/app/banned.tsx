@@ -1,17 +1,14 @@
-// "Dein Konto ist gesperrt" (docs/tech/AUTH.md "Bans"). SetupGate opens it while the account is banned and closes it
-// once the ban is lifted or the person signs out.
-import { useAuthActions } from '@convex-dev/auth/react';
+// "Dein Konto ist gesperrt" (docs/tech/AUTH.md "Bans"): the account functions are off, the rest of the app works as
+// signed out. SetupGate opens it once per app start while the account is banned; closing it is fine.
 import * as Linking from 'expo-linking';
 
 import { Button } from '@/components/button';
-import { Sheet } from '@/components/sheet';
+import { Sheet, useCloseSheet } from '@/components/sheet';
 import { t } from '@/i18n';
 import { CONTACT } from '@/screens/site/shell';
-import { haptic } from '@/utils/haptics';
-import { forgetPushToken } from '@/utils/push';
 
 export default function BannedRoute() {
-  const { signOut } = useAuthActions();
+  const close = useCloseSheet();
   return (
     <Sheet
       kind="moment"
@@ -20,18 +17,8 @@ export default function BannedRoute() {
       footnote={CONTACT}
       actions={
         <>
-          <Button icon="mail" label={t('banned.contact')} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />
-          <Button
-            variant="plain"
-            tone="secondaryLabel"
-            label={t('banned.signOut')}
-            onPress={async () => {
-              haptic.tap();
-              // Best effort: the token goes first, as in account/edit.tsx SignOut.
-              await forgetPushToken().catch(() => {});
-              await signOut();
-            }}
-          />
+          <Button label={t('banned.ok')} onPress={close} />
+          <Button variant="plain" tone="secondaryLabel" icon="mail" label={t('banned.contact')} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />
         </>
       }
     />

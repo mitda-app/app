@@ -26,6 +26,7 @@ import {
   radius,
   site,
   sitePoster,
+  siteMotion,
   siteShell,
   siteType,
   space,
@@ -36,7 +37,7 @@ import { t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 import { START_PATH } from '@/utils/start';
 
-import { m, SiteMotion } from './motion';
+import { Css, m, SiteMotion } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
 
@@ -105,8 +106,11 @@ export function Band({ tone = 'canvas', size = 'normal', children, style }: { to
   );
 }
 
-/** A page: the bands, then the footer. The native bar (back button) is the root layout's; the web has `SiteNav`. */
-export function SitePage({ children }: { children: ReactNode }) {
+/**
+ * A page: the bands, then the footer. The native bar (back button) is the root layout's; the web has `SiteNav`.
+ * `overlay`: what floats over the page, outside its scroller (the start page's sticky action).
+ */
+export function SitePage({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
   return (
     <ThemedView style={{ flex: 1 }} {...m('site')}>
       <SiteMotion />
@@ -114,6 +118,7 @@ export function SitePage({ children }: { children: ReactNode }) {
         {children}
         <Footer />
       </ScrollView>
+      {overlay}
     </ThemedView>
   );
 }
@@ -159,8 +164,8 @@ function Footer() {
         <View style={[row, { justifyContent: 'space-between' }]}>
           <Home />
           <View role="navigation" style={row}>
-            <SiteLink href="/fuer-laeden" label={t('site.nav.venues')} />
-            <SiteLink href="/ueber" label={t('site.nav.about')} />
+            <SiteLink href="/for-places" label={t('site.nav.venues')} />
+            <SiteLink href="/about" label={t('site.nav.about')} />
             {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
           </View>
         </View>
@@ -241,8 +246,8 @@ export function SiteNav(_: { /** No longer needed: the band says it. */ onBrand?
       }}>
       <Home />
       <View style={{ flexDirection: 'row', gap: space.xl }}>
-        <SiteLink href="/fuer-laeden" label={t('site.nav.venues')} />
-        <SiteLink href="/ueber" label={t('site.nav.about')} />
+        <SiteLink href="/for-places" label={t('site.nav.venues')} />
+        <SiteLink href="/about" label={t('site.nav.about')} />
       </View>
     </View>
   );
@@ -354,6 +359,65 @@ export function Answers({ rows }: { rows: readonly { q?: string; a: string; d: s
   );
 }
 
+const FAQ_CSS = `
+div[data-m=faq-body]{display:grid;grid-template-rows:0fr;transition:grid-template-rows ${siteShell.faq.ms}ms ${siteMotion.out}}
+div[data-m=faq-body][data-open=true]{grid-template-rows:1fr}
+div[data-m=faq-body]>div{min-height:0;overflow:hidden;visibility:hidden;transition:visibility 0s ${siteShell.faq.ms}ms}
+div[data-m=faq-body][data-open=true]>div{visibility:visible;transition:none}
+[data-m=faq-icon]{transition:transform ${siteShell.faq.ms}ms ${siteMotion.out}}
+[data-m=faq-icon][data-open=true]{transform:rotate(45deg)}
+@media (prefers-reduced-motion:reduce){div[data-m=faq-body],div[data-m=faq-body]>div,[data-m=faq-icon]{transition:none!important}}
+`;
+
+/**
+ * Questions that open in place, one or several at a time: the question is the row, a + turns into ×, and the answer
+ * (its short word, the why, a link on) slides open under it. On the web the height is CSS (grid rows 0fr → 1fr), so
+ * nothing below jumps; a closed answer is hidden from screen readers and the keyboard. Native: it simply appears.
+ */
+export function Faq({ rows }: { rows: readonly { q: string; a: string; d: string; link?: { href: string; label: string } }[] }) {
+  const on = useOn();
+  const [open, setOpen] = useState<number[]>([]);
+  return (
+    <View style={{ borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: on.line, maxWidth: siteShell.pitch }}>
+      <Css css={FAQ_CSS} />
+      {rows.map((r, i) => {
+        const shown = open.includes(i);
+        const id = `faq-${i}`;
+        return (
+          <View key={r.q} {...m('reveal', i % 3)} style={{ borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: on.line }}>
+            <Touchable
+              accessibilityRole="button"
+              accessibilityState={{ expanded: shown }}
+              {...(web ? ({ 'aria-expanded': shown, 'aria-controls': id } as object) : null)}
+              onPress={() => setOpen((o) => (shown ? o.filter((x) => x !== i) : [...o, i]))}
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, paddingVertical: space.lg, minHeight: control.lg }}>
+              <ThemedText variant="headline" style={[brandBodyBold, siteShell.faq.q, { flex: 1, color: on.fg }]}>
+                {r.q}
+              </ThemedText>
+              <View {...(web ? { dataSet: { m: 'faq-icon', open: shown } } : null)} style={{ width: control.md, height: control.md, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: on.fg }}>
+                <Icon name="add" size="inline" color={on.fg} />
+              </View>
+            </Touchable>
+            {web || shown ? (
+              <View nativeID={id} {...(web ? { dataSet: { m: 'faq-body', open: shown } } : null)}>
+                <View>
+                  <View style={{ gap: space.sm, paddingBottom: space.xl, paddingRight: control.md + space.lg }}>
+                    <ThemedText variant="display" style={[siteShell.type.answer, { color: on.fg }]}>
+                      {r.a}
+                    </ThemedText>
+                    <ThemedText style={[brandBody, { color: on.muted, maxWidth: site.measure }]}>{r.d}</ThemedText>
+                    {r.link ? <SiteLink href={r.link.href} label={r.link.label} chevron /> : null}
+                  </View>
+                </View>
+              </View>
+            ) : null}
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** The page's main action with what sits next to it: full width on a phone, its own width beside the rest on a desktop. */
 export function Cta({ label, onPress, children, center, enter }: { label: string; onPress: () => void; children?: ReactNode; center?: boolean; enter?: number }) {
   return (
@@ -438,7 +502,11 @@ function Hand() {
 export function Closing({ title, body, cta, onPress, hand, children }: { title: string; body?: string; cta: string; onPress?: () => void; hand?: boolean; children?: ReactNode }) {
   return (
     <Band tone="poster" size="loose" style={{ alignItems: 'center' }}>
-      {hand ? <Hand /> : null}
+      {hand ? (
+        <View {...m('para', 2)}>
+          <Hand />
+        </View>
+      ) : null}
       <ThemedText {...mt('reveal', 0, 'balance')} variant="display" accessibilityRole="header" aria-level={2} style={[hand ? siteShell.type.closing : siteShell.type.statement, { textAlign: 'center' }]}>
         {title}
       </ThemedText>

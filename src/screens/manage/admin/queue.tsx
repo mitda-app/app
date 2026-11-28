@@ -122,6 +122,8 @@ function RequestCard({ r }: { r: Queue['requests'][number] }) {
           dots(r.contactName, r.contact),
           r.userName && t('manage.admin.account', { name: r.userName }),
           r.placeName && t('manage.admin.listedAs', { name: r.placeName }),
+          !r.userId && t('manage.admin.noAccount'),
+          r.match && t('manage.admin.match', { name: r.match.name, address: r.match.address }),
           r.message && `„${r.message}“`,
           formatDate(r._creationTime),
         ]
@@ -154,6 +156,15 @@ function RequestCard({ r }: { r: Queue['requests'][number] }) {
               : send()
           }
         />
+        {r.match ? (
+          <Button
+            variant="tonal"
+            icon="store"
+            label={t('manage.admin.takeOver')}
+            style={{ flexGrow: 1 }}
+            onPress={() => run(() => approve({ requestId: r._id, placeId: r.match!.placeId, ...(pin ?? {}) }), t('manage.admin.requestApproved.claim'))}
+          />
+        ) : null}
         <Button variant="plain" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
       </Actions>
       {asking ? (

@@ -52,7 +52,7 @@ export const join = mutation({
         ],
         cta: { label: 'Ja, sag mir Bescheid ›', url: link },
         after: [
-          { text: 'Du kennst einen Laden, der rein sollte? Je mehr Places dabei sind, desto mehr ist los, wenn’s losgeht.', link: { label: 'Schick ihm diese Seite', url: `${env.SITE_URL}/fuer-laeden` } },
+          { text: 'Du kennst einen Laden, der rein sollte? Je mehr Places dabei sind, desto mehr ist los, wenn’s losgeht.', link: { label: 'Schick ihm diese Seite', url: `${env.SITE_URL}/for-places` } },
           { text: 'Doch nicht?', link: { label: 'Adresse sofort löschen', url: `${link}&stop=1` } },
         ],
         footer: 'Du hast dich nicht eingetragen? Dann ignorier die Mail. Ohne Klick ist die Adresse in 48 Stunden gelöscht.',

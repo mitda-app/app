@@ -32,10 +32,11 @@ All four are optional: unset, that platform stays unattested and nothing breaks.
 
 ## Bans
 
-Admin → Nutzer → Sperren / Entsperren (`adminContent.banUser` / `unbanUser`, reason 2–300 characters, audited; admins can't be banned). Logic: `convex/lib/bans.ts`; details in [AUTH.md](AUTH.md#bans).
+Admin → Nutzer → Konto sperren / Komplett sperren / Entsperren (`adminContent.banUser` with `full` / `unbanUser`, reason 2–300 characters, audited; admins can't be banned). Logic: `convex/lib/bans.ts`; details in [AUTH.md](AUTH.md#bans).
 
-- A ban sets `users.bannedAt`, signs the account out everywhere and bans its devices and verified emails. Apple/Google accounts are banned at their next sign-in (`users.onSignIn`: they can't be listed earlier).
-- `requireUser` refuses a banned account; `authUserId` treats it as a guest. The banned person can still sign in to see the "Dein Konto ist gesperrt" sheet (`src/app/banned.tsx`) and to delete the account. Deleting keeps the bans.
+- **Account ban:** account functions off, the app works as signed out, a closable popup once per start (`src/app/banned.tsx`). **Full ban:** the app shows only `src/app/blocked.tsx` on the account's devices, signed in or not, the account is signed out everywhere and its emails get no link. [AUTH.md](AUTH.md#bans).
+- A ban sets `users.bannedAt` (full: `banFull`) and bans its devices and verified emails at the same level. Apple/Google accounts are banned at their next sign-in (`users.onSignIn`: they can't be listed earlier).
+- `requireUser` refuses a banned account; `authUserId` treats it as a guest. An account-banned person can still sign in to see why and to delete the account. Deleting keeps the bans.
 - Sign-up with a banned email or provider account fails (`users.createUser`). No email is sent to a banned address.
 - **A banned device:** claims refuse it (`device banned`). An account that signs in on it is banned too and `ban.evaded` is logged, but that ban stays on the account: a friend who signs in on the banned person's phone doesn't lose their own phone and address. The admin alert follows; an admin confirms and bans in full, or unbans.
 

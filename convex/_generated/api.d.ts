@@ -65,6 +65,7 @@ import type * as lib_rateLimit from "../lib/rateLimit.js";
 import type * as lib_redeem from "../lib/redeem.js";
 import type * as lib_reminder from "../lib/reminder.js";
 import type * as lib_report from "../lib/report.js";
+import type * as lib_requests from "../lib/requests.js";
 import type * as lib_search from "../lib/search.js";
 import type * as lib_security from "../lib/security.js";
 import type * as lib_series from "../lib/series.js";
@@ -169,6 +170,7 @@ declare const fullApi: ApiFromModules<{
   "lib/redeem": typeof lib_redeem;
   "lib/reminder": typeof lib_reminder;
   "lib/report": typeof lib_report;
+  "lib/requests": typeof lib_requests;
   "lib/search": typeof lib_search;
   "lib/security": typeof lib_security;
   "lib/series": typeof lib_series;

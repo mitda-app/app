@@ -261,7 +261,7 @@ export const type = {
 const fluid = (min: number, vw: number, max: number, native: number) =>
   (process.env.EXPO_OS === 'web' ? `clamp(${min}px, ${vw}vw, ${max}px)` : native) as number;
 /**
- * The public site's type (/hallo, /ueber, /fuer-laeden; docs/tech/SITE.md), passed as `style` on a display variant.
+ * The public site's type (/hallo, /about, /for-places; docs/tech/SITE.md), passed as `style` on a display variant.
  * `shout`: the one-word answer ("Doch."). `pitch`: a page's or a band's headline, short lines only.
  */
 export const siteType = {
@@ -275,12 +275,25 @@ export const siteType = {
  * `column` / `wide` = the narrowest a step tile / an answer gets before the row wraps (so the layout needs no
  * window width and renders the same on the server), `rail` = the room kept for the event rail while it loads.
  */
+/**
+ * The Chemnitz photo card (src/screens/site/city.tsx): how tall it stands and the ink scrim its text sits on. The scrim
+ * keeps flamingo text above 7:1 over the brightest part of the photo it covers.
+ */
+export const siteCity = {
+  minHeight: fluid(420, 48, 620, 420),
+  scrim: 'linear-gradient(180deg, rgba(42,10,30,0) 25%, rgba(42,10,30,.55) 55%, rgba(42,10,30,.92) 100%)',
+  scrimNative: 'rgba(42,10,30,0.6)',
+  /** px the photo reaches past the card above and below: room for its parallax (`para` -4 = 48 px each way). */
+  drift: 56,
+} as const;
+
 export const site = { band: fluid(48, 7, 88, 48), measure: 600, column: 260, wide: 360, rail: 216 } as const;
 
 /**
  * The public site's motion (MOTION.md "The public site"), written as CSS so the server's HTML already plays it.
  * `rise` px a block travels in, `enter` ms of an entrance, `beat` ms between the hero's pieces, `float` ms of a sticker's
  * bob (one way) and `bob` px of it, `ticker` ms per event in the live ticker, `lift` px a card rises under the pointer.
+ * `depth`: px of parallax per step of a `para` / `sink` node's depth; `sinkOver`: the px of scrolling the hero's sink runs over.
  */
 export const siteMotion = {
   rise: 28,
@@ -290,6 +303,8 @@ export const siteMotion = {
   bob: 6,
   ticker: 4500,
   lift: 6,
+  depth: 12,
+  sinkOver: 900,
   out: 'cubic-bezier(0.23, 1, 0.32, 1)',
   pop: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
 } as const;
@@ -314,7 +329,7 @@ export const sitePhone = {
   top: 16,
   gap: 12,
   card: 208,
-  dwell: 30,
+  dwell: 24,
   last: 12,
   lead: 30,
   wide: 900,
@@ -376,7 +391,7 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
 /**
  * What the three site pages share (src/screens/site/shell.tsx, about, venues, week, venue-screens).
  * `type`: `closing` = "Bist du mitda?" on the last poster, `statement` = a page's own headline on its hero poster,
- * `answer` = the answer of an objection ("Nein."). `band`: a band's room above and below when it is not the default
+ * `answer` = the answer of an objection ("Nein."). `quote` = a statement of a few sentences (/about's why). `band`: a band's room above and below when it is not the default
  * (`site.band`), so the page gets a rhythm. `pitch`: the widest a display headline runs.
  * `reveal`: a block fades in over the first `span` px of its way into the window (`gap` px later per place in a row),
  * rising `rise` px: short, so nothing is half-transparent while it is read. `to` / `step`: the same as a share of the
@@ -389,12 +404,14 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
  * evenings' dots and names are, and when the group arrives: once the picture is whole in the window, one every `gap`
  * px of scrolling, each over `span` px (`range`: the same in % of `cover`, for a browser that takes no lengths there).
  * `mock`: the venue page's phone screens (venue-screens.tsx): the side of the sign's colour square.
+ * `faq`: the accordion (shell.tsx `Faq`): how long an answer takes to open or close, and the question's type.
  */
 export const siteShell = {
   type: {
     closing: { fontFamily: DISPLAY_FONT, fontSize: fluid(52, 15, 104, 52), lineHeight: fluid(56, 16, 110, 56), letterSpacing: -2 },
     statement: { fontFamily: DISPLAY_FONT, fontSize: fluid(36, 9.6, 88, 40), lineHeight: fluid(42, 11, 96, 46), letterSpacing: -1.5 },
     answer: { fontFamily: DISPLAY_FONT, fontSize: fluid(26, 4.4, 36, 28), lineHeight: fluid(32, 5.4, 44, 34), letterSpacing: -0.5 },
+    quote: { fontFamily: DISPLAY_FONT, fontSize: fluid(24, 2.9, 40, 26), lineHeight: fluid(32, 3.8, 50, 34), letterSpacing: -0.5 },
   },
   band: { tight: fluid(32, 4.5, 56, 32), loose: fluid(64, 10, 128, 64) },
   pitch: 760,
@@ -403,6 +420,11 @@ export const siteShell = {
   hand: { lean: 7, shift: 6, reach: 480, ms: 900 },
   link: { nudge: 4, bar: 2, hover: 0.4, ms: 200 },
   ring: { width: 2, offset: 3 },
+  /** /about's sofa for two (the stand-in for a photo of the founders), at most this wide. */
+  sofa: 200,
+  /** Height of the error pages' street art (screens/site/lost.tsx): the tall sign, the squat cone. */
+  lost: { sign: 220, cone: 160 },
+  faq: { ms: 320, q: { fontSize: fluid(18, 1.6, 22, 18), lineHeight: fluid(24, 2.1, 30, 24) } },
   week: { rows: 6, dot: 40, drop: 14, from: 0.9, beat: 140, wait: 600, quiet: 0.35, label: 0.7, gap: 40, span: 80, range: { from: 30, step: 4, span: 8 } },
   mock: { swatch: 64 },
 } as const;

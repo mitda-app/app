@@ -15,9 +15,11 @@ Most visitors never see the start page: vote links, share cards and event pages 
 | Path | Screen | Job | The one action |
 |---|---|---|---|
 | `/hallo` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`); before launch the waitlist |
-| `/ueber` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed; before launch the waitlist |
-| `/fuer-laeden` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Laden eintragen" → `/manage/join` |
-| `/get`, `/legal/*` | existing | Linked from every footer (`/get` only after launch) | |
+| `/about` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed; before launch the waitlist |
+| `/for-places` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Place eintragen" → the join form at the bottom (`venue-form.tsx`, no account; docs/tech/MANAGE.md "Public join form") |
+| `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores; before launch the app in a phone and the waitlist |
+| `/legal/*` | existing | Linked from every footer | |
+| any unknown path | `Lost` (`lost.tsx`, `src/app/+not-found.tsx`) | **Error pages**: the 404 (one-way sign, "Hier geht's nicht weiter.") and, from the root `ErrorBoundary` in `_layout.tsx`, the crash page (traffic cone, retry). Need no backend; native gets a plain `ScreenMessage` | "Zur Startseite" / "Noch mal versuchen" |
 | `/warteliste` | `src/app/warteliste.tsx` | The waitlist mail's confirm and leave link | |
 
 Shared blocks: `src/screens/site/shell.tsx` (`SitePage`, `Band`, `SiteNav`, `SiteLink`, `Pitch`, `P`, `Steps`, `Answers`, `Cta`, `Closing`). Copy: `src/i18n/site.ts` (DE and EN). The pages are ordinary routes of the one Expo app, so they also open in the native apps as pushed pages.
@@ -28,10 +30,10 @@ Decided with the owner on 2026-11-28: **until the app is in a store, the site ne
 
 Before launch:
 
-- **Start page**: no `feed.list` query. The hero is the first objection and "Doch." without a proof card. There is no board and no picks rail, and the phone screens show category stand-ins (`shots()` with no events). The hero's button and "App holen" become the **waitlist**, and so does the closing poster.
-- **`/ueber`**: the closing poster carries the waitlist instead of "Ja, zeig mal." → `/`.
+- **Start page** (reworked 2026-11-28, owner: "premium and converting"; goal: waitlist sign-ups and venue sign-ups): no `feed.list` query. The hero has a "Chemnitz · Bald als App" pill, the first objection and "Doch.", the pitch and the **waitlist**; on the right (below the form on a phone) the app's **screenshot** in a phone frame with three stickers of what it does (deal, last train, free). The picture is `assets/images/site-hero-shot.png` (1179 × 2556), a **placeholder until the owner drops in a real screenshot** (owner: a real screenshot, not a rebuilt screen). Under the hero, **"Rausgehen. Mit deinen Leuten."** (`features.tsx`): the app's welcome card as a poster card, the floating blob crew (`BlobCrew`: the welcome card's three, `smiling`, `cheering`, `calm`) and six feature tiles. The card is `TileCard`, shared with `/about` and `/for-places`. Then "So geht's" with category stand-ins (`shots()` with no events), **"Ja, aber …" as an accordion** (`Faq` in `shell.tsx`, with "Wann kommt die App?" and a venue question that links to `/for-places`), the venue band with a **"Laden eintragen"** button, and the closing poster with the waitlist. A **sticky pill** (`join-bar.tsx`) shows once the hero's form is scrolled away and hides again when the closing form is in view; it jumps to the closing form and focuses it. The waitlist is one pill (field + button), with three ticks under it instead of fine print.
+- **`/about`**: the closing poster carries the waitlist instead of "Ja, zeig mal." → `/`.
 - **Footer**: no `/get` link.
-- **`/fuer-laeden` keeps "Place eintragen" → `/manage/join`** (owner: getting venues on board before launch is how the feed fills up).
+- **`/for-places` keeps "Place eintragen" → `/manage/join`** (owner: getting venues on board before launch is how the feed fills up).
 - `mitda.de/` keeps its cookie rule (owner): only a browser that reached the feed some other way gets the feed there.
 
 ### Waitlist
@@ -63,11 +65,11 @@ Rebuilt 2026-11-28 (owner: "as premium, branded and alive as possible"; mobile f
 3. **Picks** ("Worauf hast du Lust?"): category stickers you can tap or throw (Gesture Handler, `spring.expressive`) to filter a `Rail` of `PickCard`s (`picks.tsx`, `picks-filter.ts`, tested). It has the page's "Alles ansehen" link.
 4. **So geht's**: one phone stays pinned while the three steps scroll by, and its screen changes with the step in front (`phone.tsx`; screens in `screens.tsx`, which are drawings with `aria-hidden` and are built from tonight's events). On a phone the steps stack under it like cards; from 900 px they stand on the left. On native the plain step tiles are shown.
 5. **Ja, aber …**: four objections, with the answers dropping in as display type. This is the FAQ.
-6. **Venue band** (ink): "Ihr Dienstag ist leer." beside the empty-Tuesday chart (`week.tsx`), with a link to `/fuer-laeden`.
-7. **Chemnitz ist nicht tot.** (soft): two sentences of why, and a link to `/ueber`. It sits between the two dark bands so the ink band never runs into the closing poster at night.
+6. **Venue band** (ink): "Ihr Dienstag ist leer." beside the empty-Tuesday chart (`week.tsx`), with a link to `/for-places`.
+7. **Chemnitz ist nicht tot.** (soft): the line on the photo card (`city.tsx`: the empty Markt with the Neues Rathaus, [Maximilian Scheffler on Unsplash](https://unsplash.com/de/fotos/ein-grosses-gebaude-mit-einem-uhrturm-darauf-XphC-wuuV0o), credited in the corner, file `assets/images/site-chemnitz.jpg`), two sentences of why under it, and a link to `/about`. It sits between the two dark bands so the ink band never runs into the closing poster at night.
 8. **Closing poster**: the hand leans toward the pointer and waves back, "Bist du mitda?", the same button.
 
-`/ueber` and `/fuer-laeden` use the same blocks. `/ueber` has a poster hero and the "nevers" on ink. `/fuer-laeden` has an ink hero with the empty Tuesday, and a `PhoneStory` of venue screens (`venue-screens.tsx`), each tagged "Beispiel".
+`/about` and `/for-places` use the same blocks (renamed from `/ueber` and `/fuer-laeden` on 2026-11-28; the old paths answer `301` in `src/app/+middleware.ts`, so printed and mailed links keep working). `/about` has the Chemnitz photo card as its hero, the why as two numbered chapters (one big statement; then three goals with an icon each and the name's meaning as a poster card), and the "nevers" as a `TileCard` ("Versprochen"). The blob crew belongs to the start page's card only (owner, 2026-11-28): the other `TileCard`s pass `art`, Kitbitz objects of their own (a stop sign on `/about`, a table with two chairs on `/for-places`), and "Wer wir sind" shows a sofa for two until there is a photo of the founders. `/for-places` has an ink hero with the empty Tuesday, a `TileCard` of what a Place gets (each tile is what the dashboard does today), a `PhoneStory` of venue screens (`venue-screens.tsx`, each tagged "Beispiel"), the facts as a `Faq` accordion (cost and commitment link to `/legal/partners`), and the sticky pill (`JoinBar` with "Place eintragen" → `/manage/join`) between the hero's button and the closing poster.
 
 **Photos**: a card shows the event's real photo, or its category art when the owner turned photos off (`noImage`). The site never brings photos of its own.
 
@@ -97,7 +99,7 @@ There are no testimonials and no user counts before launch, and PRODUCT §4 forb
 - Bands are full width with one centred column (`WideBreakpoint` wide). Rows wrap by `flex-basis` (`site.column`, `site.wide`), never by window width, so the server renders the same layout as the browser and nothing reflows on hydration.
 - Type grows with the window through CSS `clamp()` (`siteType.shout`, `pitch`, `lead` in the theme); native gets fixed sizes.
 - Flamingo and ink bands are posters with fixed colours; the other bands use the semantic colours and follow light and dark through CSS.
-- Nav and footer links are real anchors (`SiteLink`), so crawlers reach `/ueber`, `/fuer-laeden`, `/get` and the legal pages.
+- Nav and footer links are real anchors (`SiteLink`), so crawlers reach `/about`, `/for-places`, `/get` and the legal pages.
 - Each route exports `generateMetadata` (title, description, Open Graph).
 
 ## Motion
@@ -110,7 +112,7 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 
 ## Shortcuts and open points
 
-- **No photo of the founders yet**: two blobs stand in on `/ueber`. Swap in a photo when there is one. The "Wer wir sind" text is a draft from PRODUCT and the imprint; the owners should read it once.
+- **No photo of the founders yet**: two blobs stand in on `/about`. Swap in a photo when there is one. The "Wer wir sind" text is a draft from PRODUCT and the imprint; the owners should read it once.
 - **No link-preview image** for the three pages (`twitter: summary`). Add a 1200×630 brand card when one exists.
 - **No sitemap or robots.txt.** Add both when the domain is live (they need the public origin).
 - **The rail and the count load in the browser**, after the page is shown. A route `loader` could put them into the server's HTML if search engines should see tonight's events.

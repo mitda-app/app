@@ -669,6 +669,7 @@ export const users = query({
             name: u.name ?? null,
             isAdmin: u.isAdmin ?? false,
             bannedAt: u.bannedAt ?? null,
+            banFull: u.banFull ?? false,
             // Verified email of the magic-link sign-in; null for accounts that only ever used Apple or Google.
             email: await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: u._id }),
             memberships: await Promise.all(
@@ -700,19 +701,20 @@ export const setAdmin = mutation({
 });
 
 /**
- * Bans an account (docs/tech/SECURITY.md): it, its devices and its emails, and signs it out. Its Apple/Google accounts
- * follow at its next sign-in (users.onSignIn). Admins are not banned: take the flag away first.
+ * Bans an account (docs/tech/SECURITY.md): it, its devices and its emails. `full`: the app is blocked on its devices and
+ * it is signed out; otherwise only its account functions are off. Its Apple/Google accounts follow at its next sign-in
+ * (users.onSignIn). Admins are not banned: take the flag away first. Banning a banned account again can make it full.
  */
 export const banUser = mutation({
-  args: { userId: v.id('users'), reason: v.string() },
-  handler: async (ctx, { userId, reason }) => {
+  args: { userId: v.id('users'), reason: v.string(), full: v.boolean() },
+  handler: async (ctx, { userId, reason, full }) => {
     const user = await requireAdmin(ctx);
     const target = await ctx.db.get(userId);
     if (!target) throw new ConvexError('no user');
     if (target.isAdmin) throw new ConvexError('is admin');
     const why = text(reason, 2, 300, 'bad reason');
-    await ban(ctx, userId, why, user._id);
-    await audit(ctx, { user }, 'admin.user.ban', { target: userId, detail: why });
+    await ban(ctx, userId, why, user._id, true, full);
+    await audit(ctx, { user }, 'admin.user.ban', { target: userId, detail: `${full ? 'full' : 'account'}: ${why}` });
   },
 });
 

@@ -107,7 +107,8 @@
         }
       ],
       "expo-quick-actions",
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-image"
     ],
     "experiments": {
       "typedRoutes": true,

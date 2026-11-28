@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { usePathname, useRouter, type Href } from 'expo-router';
+import { usePathname, useRouter, useSegments, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -21,7 +21,7 @@ const KEY = 'mitda.appBanner';
 const SNOOZE = 14 * 86_400_000;
 const DELAY = 4000;
 // Pages with their own way to the app or no room for one: vote page offer, /get, sign-in, setup, the site, the dashboard, redeeming.
-const QUIET = /^\/(v|get|welcome|setup|auth|hallo|ueber|fuer-laeden|manage|redeem|legal|nudge|age|confirm)(\/|$)/;
+const QUIET = /^\/(v|get|welcome|setup|auth|hallo|about|for-places|manage|redeem|legal|nudge|age|confirm)(\/|$)/;
 
 /**
  * Web only: "mitda als App", a floating card above the bottom chrome (docs/tech/CONVERSION.md "App banner").
@@ -33,10 +33,11 @@ const QUIET = /^\/(v|get|welcome|setup|auth|hallo|ueber|fuer-laeden|manage|redee
  */
 export function AppBanner() {
   const path = usePathname();
+  const lost = (useSegments() as string[])[0] === '+not-found'; // the 404 has no path of its own to list in QUIET
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [gone, setGone] = useState(false);
-  const allowed = !QUIET.test(path);
+  const allowed = !QUIET.test(path) && !lost;
   const platform = visitorPlatform();
   const listed = hasStore(platform);
   const key = listed ? KEY : `${KEY}.soon`;

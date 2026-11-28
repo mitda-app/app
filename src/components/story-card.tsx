@@ -18,6 +18,7 @@ const BLOBS = {
   smiling: { source: require('@/assets/images/illustrations/smiling-blob.png'), inset: 0.005 },
   cheering: { source: require('@/assets/images/illustrations/cheering-blob.png'), inset: 0.043 },
   calm: { source: require('@/assets/images/illustrations/calm-blob.png'), inset: 0.06 },
+  cheeky: { source: require('@/assets/images/illustrations/cheeky-blob.png'), inset: 0.06 },
   bush: { source: require('@/assets/images/illustrations/bush-buddy.png'), inset: 0.219 },
   mushroom: { source: require('@/assets/images/illustrations/mushroom-buddy.png'), inset: 0.094 },
 } as const;

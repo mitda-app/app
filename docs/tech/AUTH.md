@@ -76,12 +76,14 @@ The sender throws, so the challenge and the library's counters roll back with it
 
 ## Bans
 
-An admin ban ([MANAGE.md](MANAGE.md#admin-screens), [SECURITY.md](SECURITY.md)) sets `users.bannedAt` and writes `bans` rows: the account, its devices, its verified emails (salted hash) and, at its next Apple/Google sign-in, that provider account (`users.onSignIn`; the auth components can't list a user's OAuth accounts). It revokes all sessions. Then:
+An admin ban ([MANAGE.md](MANAGE.md#admin-screens), [SECURITY.md](SECURITY.md)) sets `users.bannedAt` and writes `bans` rows: the account, its devices, its verified emails (salted hash) and, at its next Apple/Google sign-in, that provider account (`users.onSignIn`; the auth components can't list a user's OAuth accounts). Two levels, chosen by the admin:
 
-- `requireUser` refuses every call with `'banned'`. `users.me` still returns the row (with `bannedAt`), so `SetupGate` opens `/banned` ("Dein Konto ist gesperrt", contact, sign out) and keeps it open until the ban is lifted or the person signs out.
+- **Account ban** (default): the account stays signed in, its account functions are off. `requireUser` refuses every call with `'banned'`, `authUserId` treats it as a guest. `users.me` still returns the row (with `bannedAt`), so `SetupGate` opens the `/banned` popup ("Dein Konto ist gesperrt", Verstanden / Schreib uns) once per app start; it can be closed. Its emails still get sign-in links (an existing account may sign in and see why); new accounts with them are refused.
+- **Full ban** (`users.banFull`, `bans.full`): all sessions are revoked, its emails get no sign-in link, and `SetupGate` holds `/blocked` ("Du denkst, wir haben einen Fehler gemacht?", contact only) open while `devices:blocked` says this device is fully banned or `me.banFull` is set, signed in or not. Banning an account-banned account again makes it full.
 - **Sign-up:** `users.createUser` throws `'banned'` for a banned Apple/Google account (`identity` = hash of `<method>:<sub>`) or a verified provider email that is banned; the provider buttons say so. Magic-link sign-ups never get the email (above).
 - **Devices:** `DeviceSync` (root layout) calls `devices:register` once per sign-in and app start. A banned device bans the account on it (`ban.evaded` security event); a banned account bans every new device it shows up on.
-- Signing in to a banned account still works (to see why, and to delete it): deleting it keeps the device, email and identity bans.
+- Signing in to an account-banned account still works (to see why, and to delete it): deleting it keeps the device, email and identity bans. A fully banned person deletes by writing to us (GDPR art. 17 by request).
+- A ban caught from a banned device is always an account ban on the new account; the device's own (full) ban still blocks the app on it.
 
 ## Account deletion
 

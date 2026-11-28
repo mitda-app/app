@@ -327,7 +327,7 @@ export const staffLive = query({
       .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - DAY))
       .take(SCAN);
     const liveRows = rows.filter((r) => r.activatedAt !== undefined && (r.showUntil ?? 0) > now);
-    const users = await byId(ctx, liveRows.map((r) => r.userId));
+    const users = await byId(ctx, liveRows.flatMap((r) => (r.userId ? [r.userId] : [])));
     return {
       signs: await Promise.all(places.map(async (p) => ({ placeId: p._id, placeName: p.name, ...(await daySign(env.IP_HASH_SALT, p._id, night)) }))),
       live: await Promise.all(
@@ -335,7 +335,7 @@ export const staffLive = query({
           _id: r._id,
           // A staff phone whose clock is off gets no code, but still the sign.
           code: slotNow(slot) ? await liveCode(env.IP_HASH_SALT, r._id, slot) : null,
-          nameHint: (users.get(r.userId)?.name ?? '').trim().slice(0, 2) || null,
+          nameHint: ((r.userId && users.get(r.userId)?.name) || '').trim().slice(0, 2) || null,
           // A weak location signal at activation: staff look twice at the sign and the code.
           unsure: r.locationFlag !== undefined,
         })),
@@ -354,6 +354,30 @@ export const cleanupClaims = internalMutation({
       .order('desc')
       .take(1000);
     for (const r of rows) if (!activated(r)) await ctx.db.delete(r._id);
+  },
+});
+
+const ANON_AFTER = 90 * DAY;
+
+/**
+ * Daily (privacy text § 9): after 90 days a redemption no longer names the guest or their phone; venues keep the count.
+ * 90 days outlast every per-guest limit but 'ever', so those keep both while their deal exists.
+ * shortcut: reads the week before the cutoff, so up to 6 missed days are caught up; scan all rows if the job ever stops longer.
+ */
+export const anonymize = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const cutoff = Date.now() - ANON_AFTER;
+    const rows = await ctx.db
+      .query('redemptions')
+      .withIndex('by_creation_time', (q) => q.gte('_creationTime', cutoff - 7 * DAY).lt('_creationTime', cutoff))
+      .take(2000);
+    for (const r of rows) {
+      if (r.userId === undefined && r.deviceKey === undefined) continue;
+      const deal = await ctx.db.get(r.dealId);
+      if (deal && guestLimit(deal).period === 'ever') continue;
+      await ctx.db.patch(r._id, { userId: undefined, deviceKey: undefined });
+    }
   },
 });
 

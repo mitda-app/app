@@ -9,6 +9,8 @@ crons.daily('delete old plans', { hourUTC: 3, minuteUTC: 0 }, internal.plans.cle
 // Open rounds (SOCIAL.md) go a day after their event.
 // Deal claims that ran out without activation (MANAGE.md "Redemption").
 crons.daily('delete expired deal claims', { hourUTC: 3, minuteUTC: 45 }, internal.redemptions.cleanupClaims, {});
+// After 90 days a redemption keeps no user or device (privacy text § 9).
+crons.daily('anonymize old redemptions', { hourUTC: 3, minuteUTC: 40 }, internal.redemptions.anonymize, {});
 crons.daily('delete old rounds', { hourUTC: 3, minuteUTC: 15 }, internal.rounds.cleanup, {});
 // Repeating events (MANAGE.md): keep every series materialised 8 weeks ahead.
 crons.daily('materialize event series', { hourUTC: 3, minuteUTC: 30 }, internal.series.materializeAll, {});

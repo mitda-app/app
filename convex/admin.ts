@@ -16,6 +16,13 @@ import { entrance, hypeOverride, tier } from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { dealCap } from './lib/redeem';
+import { env } from './lib/env';
+import { newShareToken } from './lib/plan';
+import { FORGET_AFTER, mailTo } from './requests';
+import { sameName } from './lib/requests';
+
+// The owner invite of a public join request: longer than a team invite (7 days), a venue may read its mail late.
+const OWNER_INVITE_TTL = 14 * 86_400_000;
 
 // Exported helpers are shared with convex/adminContent.ts.
 export const STALE_AFTER = 30 * 86_400_000;
@@ -88,6 +95,8 @@ export const queue = query({
           contactName: r.contactName,
           contact: r.contact,
           message: r.message ?? null,
+          // A join for a place that is already listed (the form doesn't make venues search): offered as "take this one over".
+          match: r.kind === 'join' ? (sameName(places, r.cityId, r.venueName) ?? null) : null,
         })),
       ),
       events: await Promise.all(
@@ -186,13 +195,19 @@ export const queue = query({
 });
 
 export const approveRequest = mutation({
-  args: { requestId: v.id('requests'), lat: v.optional(v.number()), lng: v.optional(v.number()) },
-  handler: async (ctx, { requestId, lat, lng }) => {
+  // `placeId`: a join request for a place that is already listed (the queue's `match`) takes that place over, as a claim would.
+  args: { requestId: v.id('requests'), lat: v.optional(v.number()), lng: v.optional(v.number()), placeId: v.optional(v.id('places')) },
+  handler: async (ctx, { requestId, lat, lng, placeId: listed }) => {
     const user = await requireAdmin(ctx);
     checkCoords(lat, lng);
     const request = await ctx.db.get(requestId);
     if (!request || request.status !== 'pending') throw new ConvexError('not pending');
-    if (!(await ctx.db.get(request.userId))) throw new ConvexError('user gone');
+    // No account: the public form's request; its owner comes through a mailed invite (below).
+    const requester = request.userId ? await ctx.db.get(request.userId) : null;
+    if (request.userId && !requester) throw new ConvexError('user gone');
+    if (!requester && !request.email) throw new ConvexError('no requester');
+    const kind = listed ? 'claim' : request.kind;
+    const claimedId = listed ?? request.placeId;
     const now = Date.now();
     const newOrganizer = () =>
       ctx.db.insert('organizers', {
@@ -203,11 +218,15 @@ export const approveRequest = mutation({
         approvedCount: 0,
         status: 'active',
       });
-    const makeOwner = (organizerId: Id<'organizers'>) =>
-      ctx.db.insert('memberships', { userId: request.userId, organizerId, role: 'owner' });
+    let token: string | null = null;
+    const makeOwner = async (organizerId: Id<'organizers'>) => {
+      if (requester) return void (await ctx.db.insert('memberships', { userId: requester._id, organizerId, role: 'owner' }));
+      token = newShareToken();
+      await ctx.db.insert('invites', { token, organizerId, role: 'owner', createdBy: user._id, expiresAt: now + OWNER_INVITE_TTL });
+    };
 
     let organizerId: Id<'organizers'>;
-    if (request.kind === 'join') {
+    if (kind === 'join') {
       const city = await ctx.db.get(request.cityId);
       if (!city) throw new ConvexError('no city');
       organizerId = await newOrganizer();
@@ -229,14 +248,16 @@ export const approveRequest = mutation({
       await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
       await makeOwner(organizerId);
     } else {
-      const place = request.placeId ? await ctx.db.get(request.placeId) : null;
+      const place = claimedId ? await ctx.db.get(claimedId) : null;
       if (!place) throw new ConvexError('no place');
       if (!(await claimable(ctx, place))) throw new ConvexError('already claimed');
       const house = place.organizerId; // set = the place belongs to the house organizer and moves to the claimant
-      const memberships = await ctx.db
-        .query('memberships')
-        .withIndex('by_user', (q) => q.eq('userId', request.userId))
-        .take(50);
+      const memberships = requester
+        ? await ctx.db
+            .query('memberships')
+            .withIndex('by_user', (q) => q.eq('userId', requester._id))
+            .take(50)
+        : [];
       // Reuse the requester's own venue only when it is active and in the same city; otherwise the place gets a new one.
       const ownedOrgs = await Promise.all(memberships.filter((m) => m.role === 'owner').map((m) => ctx.db.get(m.organizerId)));
       const owned = ownedOrgs.find((o) => o?.status === 'active' && o.cityId === place.cityId);
@@ -271,9 +292,23 @@ export const approveRequest = mutation({
         await Promise.all(series.filter((s) => s.placeId === place._id).map((s) => ctx.db.patch(s._id, { organizerId })));
       }
     }
-    await ctx.db.patch(requestId, { status: 'approved', reviewedBy: user._id, reviewedAt: now });
-    await audit(ctx, { user }, `admin.request.approve.${request.kind}`, { organizerId, target: requestId });
-    await notifyUser(ctx, request.userId, { kind: 'request.approved', target: requestId, title: request.venueName }, organizerId);
+    await ctx.db.patch(requestId, { status: 'approved', reviewedBy: user._id, reviewedAt: now, ...(listed && { placeId: listed }) });
+    await audit(ctx, { user }, `admin.request.approve.${kind}`, { organizerId, target: requestId });
+    if (requester) {
+      await notifyUser(ctx, requester._id, { kind: 'request.approved', target: requestId, title: request.venueName }, organizerId);
+    } else if (token && request.email) {
+      const url = `${env.SITE_URL}/invite/${token}`;
+      await mailTo(ctx, request.email, `${request.venueName} ist bei mitda`, {
+        preheader: 'Legen Sie Ihr Konto an, dann gehört der Place Ihnen.',
+        title: 'Willkommen bei mitda.',
+        lines: [
+          `Wir haben ${request.venueName} angelegt. Mit dem Link legen Sie Ihr Konto an (eine E-Mail-Adresse reicht) und verwalten den Place ab dann selbst: Deals, Events, Öffnungszeiten.`,
+        ],
+        cta: { label: 'Konto anlegen ›', url },
+        after: ['Der Link gilt 14 Tage und nur einmal. Abgelaufen? Antworten Sie auf diese Mail, wir schicken einen neuen.'],
+        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} auf mitda.de angemeldet haben.`,
+      });
+    }
     return organizerId;
   },
 });
@@ -288,8 +323,19 @@ export const rejectRequest = mutation({
     await ctx.db.patch(requestId, { status: 'rejected', rejectReason, reviewedBy: user._id, reviewedAt: Date.now() });
     await audit(ctx, { user }, 'admin.request.reject', { target: requestId, detail: rejectReason });
     // The requester may have deleted their account since.
-    if (await ctx.db.get(request.userId)) {
+    if (request.userId && (await ctx.db.get(request.userId))) {
       await notifyUser(ctx, request.userId, { kind: 'request.rejected', target: requestId, title: request.venueName, detail: rejectReason });
+    } else if (!request.userId && request.email) {
+      await ctx.scheduler.runAfter(FORGET_AFTER, internal.requests.forget, { id: requestId });
+      await mailTo(ctx, request.email, `Ihre Anfrage für ${request.venueName}`, {
+        preheader: 'Diesmal hat es leider nicht gepasst.',
+        title: 'Diesmal leider nicht.',
+        lines: [
+          `Wir können ${request.venueName} gerade nicht aufnehmen.${rejectReason ? ` Grund: ${rejectReason}` : ''}`,
+          'Wenn sich etwas ändert oder wir etwas falsch verstanden haben: Antworten Sie einfach auf diese Mail.',
+        ],
+        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} auf mitda.de angemeldet haben.`,
+      });
     }
   },
 });

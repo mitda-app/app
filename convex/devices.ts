@@ -2,7 +2,7 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { v } from 'convex/values';
 
-import { mutation } from './_generated/server';
+import { mutation, query } from './_generated/server';
 import { addBan, banUser, isBanned, spreadFrom } from './lib/bans';
 import { deviceKey } from './lib/device';
 import { logSecurity } from './lib/security';
@@ -28,10 +28,17 @@ export const register = mutation({
     if (row) await ctx.db.patch(row._id, { platform, lastSeen: Date.now() });
     else await ctx.db.insert('devices', { key, userId: user._id, platform, lastSeen: Date.now() });
 
-    if (user.bannedAt) return addBan(ctx, 'device', key, spreadFrom(user._id));
+    if (user.bannedAt) return addBan(ctx, 'device', key, spreadFrom(user._id), undefined, user.banFull);
+    // Caught on a banned device: the account loses its account functions only; a full device ban blocks the app anyway.
     if (await isBanned(ctx, key)) {
       await banUser(ctx, user._id, `device:${key}`, undefined, false);
       await logSecurity(ctx, { kind: 'ban.evaded', userId: user._id, deviceKey: key });
     }
   },
+});
+
+/** Whether this device is fully banned: then the app shows only src/app/blocked.tsx, signed in or not. */
+export const blocked = query({
+  args: { deviceId: v.string() },
+  handler: async (ctx, { deviceId }) => !!(await isBanned(ctx, await deviceKey(deviceId)))?.full,
 });

@@ -201,7 +201,7 @@ async function tonight(
       if ('startsAt' in doc) add(doc.placeId, who);
     };
     const night = nightOf(now, tz);
-    for (const r of rows.redemptions) if (activated(r) && r.day === night) add(r.placeId, r.userId);
+    for (const r of rows.redemptions) if (activated(r) && r.day === night && r.userId) add(r.placeId, r.userId);
     for (const p of rows.plans) {
       // Fixed on an event (in `docs` only when it starts tonight), or on a place for tonight.
       const target = p.winnerId ?? (p.at !== undefined && on(p.at) ? p.winnerPlaceId : undefined);

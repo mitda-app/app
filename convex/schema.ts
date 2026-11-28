@@ -241,6 +241,7 @@ export default defineSchema({
     // "Weniger davon" (docs/tech/RANKING.md, convex/less.ts): turned-down categories, muted places and series. Picks only; nothing is hidden.
     less: v.optional(v.object({ categories: v.array(v.string()), places: v.array(v.id('places')), series: v.array(v.id('eventSeries')) })),
     bannedAt: v.optional(v.number()), // set by an admin ban (docs/tech/SECURITY.md); requireUser refuses the account
+    banFull: v.optional(v.boolean()), // full ban: the app shows only src/app/blocked.tsx; unset = account functions only
   }).index('by_admin', ['isAdmin']),
 
   // --- Social (docs/tech/SOCIAL.md) ---
@@ -320,7 +321,8 @@ export default defineSchema({
   // "Join mitda" (new venue) and "Das ist mein Place" (claim an existing place). Reviewed by admins.
   requests: defineTable({
     kind: v.union(v.literal('join'), v.literal('claim')),
-    userId: v.id('users'),
+    userId: v.optional(v.id('users')), // unset: sent from the public form on /for-places, without an account
+    email: v.optional(v.string()), // public form only: where the owner invite goes on approval
     cityId: v.id('cities'),
     placeId: v.optional(v.id('places')), // claim only
     venueName: v.string(),
@@ -401,7 +403,7 @@ export default defineSchema({
     dealId: v.id('deals'),
     placeId: v.id('places'),
     organizerId: v.optional(v.id('organizers')),
-    userId: v.id('users'),
+    userId: v.optional(v.id('users')), // cleared with deviceKey after 90 days (redemptions.anonymize), unless the deal's limit is 'ever'
     groupSize: v.number(),
     perk: v.string(), // snapshot of the tier's perk as shown to the guest
     alcoholFree: v.boolean(),
@@ -515,6 +517,7 @@ export default defineSchema({
     value: v.string(),
     reason: v.string(),
     by: v.optional(v.id('users')), // admin; unset = spread automatically from another ban
+    full: v.optional(v.boolean()), // device: the whole app is blocked on it; email: no sign-in link
     at: v.number(),
   })
     .index('by_value', ['value'])

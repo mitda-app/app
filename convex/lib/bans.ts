@@ -14,44 +14,53 @@ export const identityValue = async (method: string, sub: string) => 'i' + (await
 /** The reason of every row a user's ban spread to, so lifting it finds them again. */
 export const spreadFrom = (userId: Id<'users'>) => `user:${userId}`;
 
+/** The ban row on `value`, or null. */
 export async function isBanned(ctx: QueryCtx, value: string) {
-  return (await ctx.db.query('bans').withIndex('by_value', (q) => q.eq('value', value)).first()) !== null;
-}
-
-/** Adds a row unless `value` is banned already: the first ban keeps it, so lifting a later one doesn't free it. */
-export async function addBan(ctx: MutationCtx, kind: Doc<'bans'>['kind'], value: string, reason: string, by?: Id<'users'>) {
-  if (!(await isBanned(ctx, value))) await ctx.db.insert('bans', { kind, value, reason, by, at: Date.now() });
+  return ctx.db.query('bans').withIndex('by_value', (q) => q.eq('value', value)).first();
 }
 
 /**
- * Bans the account, its devices and verified emails, and signs it out everywhere. `by` unset = spread automatically.
- * `spread: false` bans only the account: a ban caught from a shared device must not reach the friend's own phone and
- * address (an admin who confirms the evasion bans again in full).
+ * Adds a row unless `value` is banned already: the first ban keeps it, so lifting a later one doesn't free it. A full
+ * ban still makes an existing row full.
  */
-export async function banUser(ctx: MutationCtx, userId: Id<'users'>, reason: string, by?: Id<'users'>, spread = true) {
-  await ctx.db.patch(userId, { bannedAt: Date.now() });
-  await addBan(ctx, 'user', userId, reason, by);
-  if (spread) await spreadBan(ctx, userId, by);
+export async function addBan(ctx: MutationCtx, kind: Doc<'bans'>['kind'], value: string, reason: string, by?: Id<'users'>, full?: boolean) {
+  const row = await isBanned(ctx, value);
+  if (!row) await ctx.db.insert('bans', { kind, value, reason, by, full: full || undefined, at: Date.now() });
+  else if (full && !row.full) await ctx.db.patch(row._id, { full: true });
+}
+
+/**
+ * Bans the account, its devices and verified emails. `by` unset = spread automatically. `full`: the app shows only the
+ * blocked screen on its devices and the account is signed out everywhere; otherwise it stays signed in with its account
+ * functions off (the app says so once per start, src/app/banned.tsx). `spread: false` bans only the account: a ban
+ * caught from a shared device must not reach the friend's own phone and address (an admin who confirms the evasion
+ * bans again in full).
+ */
+export async function banUser(ctx: MutationCtx, userId: Id<'users'>, reason: string, by?: Id<'users'>, spread = true, full = false) {
+  await ctx.db.patch(userId, { bannedAt: Date.now(), banFull: full || undefined });
+  await addBan(ctx, 'user', userId, reason, by, full);
+  if (spread) await spreadBan(ctx, userId, by, full);
+  if (!full) return;
   const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
   await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map((s) => s.sessionId) });
 }
 
-async function spreadBan(ctx: MutationCtx, userId: Id<'users'>, by?: Id<'users'>) {
+async function spreadBan(ctx: MutationCtx, userId: Id<'users'>, by: Id<'users'> | undefined, full: boolean) {
   const from = spreadFrom(userId);
   const devices = await ctx.db
     .query('devices')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .take(50);
-  for (const d of devices) await addBan(ctx, 'device', d.key, from, by);
+  for (const d of devices) await addBan(ctx, 'device', d.key, from, by, full);
   for (const e of await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId })) {
-    await addBan(ctx, 'email', await emailValue(e.email), from, by);
+    await addBan(ctx, 'email', await emailValue(e.email), from, by, full);
   }
   // Apple/Google accounts can't be listed per user: users.onSignIn bans them at the account's next sign-in.
 }
 
 /** Lifts a ban: the account's own row and every row its ban spread to. */
 export async function unbanUser(ctx: MutationCtx, userId: Id<'users'>) {
-  await ctx.db.patch(userId, { bannedAt: undefined });
+  await ctx.db.patch(userId, { bannedAt: undefined, banFull: undefined });
   const from = spreadFrom(userId);
   const own = await ctx.db
     .query('bans')
