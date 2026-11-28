@@ -8,6 +8,7 @@ import { Icon } from '@/components/icon';
 import { slide } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 
 import { body, bold, web } from './options';
@@ -25,6 +26,7 @@ const lines = [
  */
 export function AboutMitda() {
   const router = useRouter();
+  const { city } = useCity();
   if (!web) return null;
   return (
     // The offer above it comes with the answer: this card slides down for it.
@@ -37,7 +39,7 @@ export function AboutMitda() {
           <View key={line} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
             <Icon name={icon} size="inline" color={colors.secondaryLabel} />
             <ThemedText variant="subhead" style={[body, { flex: 1 }]}>
-              {t(line)}
+              {t(line, { city: city?.name ?? 'Chemnitz' })}
             </ThemedText>
           </View>
         ))}

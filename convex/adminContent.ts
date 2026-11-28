@@ -6,6 +6,7 @@ import { components } from './_generated/api';
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
 import { allPlaces, EVENT_STATUSES, STALE_AFTER } from './admin';
+import { townIdFor } from './cities';
 import { awarenessQueue } from './awareness';
 import { audit, ensureHouse as ensureHouseOf, houseOf, isTrusted, requireAdmin } from './lib/access';
 import { banUser as ban, unbanUser as unban } from './lib/bans';
@@ -27,7 +28,7 @@ const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mi
 const reviewState = v.union(v.literal('pending'), v.literal('rejected'));
 const cityArgs = { cityId: v.optional(v.id('cities')), citySlug: v.optional(v.string()) };
 
-/** The city by id or slug; without either, the first one (single-city default, as in requests.submitJoin). */
+/** The city by id or slug; neither is an error (no silent default region). */
 async function cityOf(ctx: QueryCtx, { cityId, citySlug }: { cityId?: Id<'cities'>; citySlug?: string }) {
   const city = cityId
     ? await ctx.db.get(cityId)
@@ -36,7 +37,7 @@ async function cityOf(ctx: QueryCtx, { cityId, citySlug }: { cityId?: Id<'cities
           .query('cities')
           .withIndex('by_slug', (q) => q.eq('slug', citySlug))
           .unique()
-      : await ctx.db.query('cities').first();
+      : null;
   if (!city) throw new ConvexError('no city');
   return city;
 }
@@ -142,7 +143,7 @@ export const overview = query({
         .withIndex('by_status', (q) => q.eq('status', 'active'))
         .take(500),
       allPlaces(ctx), // 1000 per city
-      ctx.db.query('cities').take(20),
+      ctx.db.query('cities').collect(),
       ctx.db.query('users').take(2000),
       ctx.db.query('organizers').take(500),
       ctx.db.query('deals').take(1000),
@@ -309,7 +310,7 @@ export const events = query({
       all = await rows.order(upcoming ? 'asc' : 'desc').take(1000);
     } else {
       // 500 per city and status: the soonest (upcoming) or the latest (past, all).
-      const cities = await ctx.db.query('cities').take(20);
+      const cities = await ctx.db.query('cities').collect();
       const lists = await Promise.all(
         cities.flatMap((city) =>
           (filter.status ? [filter.status] : EVENT_STATUSES).map((status) =>
@@ -502,11 +503,13 @@ export const createPlace = mutation({
     checkCoords(args.lat, args.lng);
     const imageUrl = cleanImageUrl(args.imageUrl);
     if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
+    const address = text(args.address, 5, 200, 'bad address');
     const placeId = await ctx.db.insert('places', {
       cityId: organizer.cityId,
       organizerId: organizer._id,
       name: text(args.name, 2, 80, 'bad name'),
-      address: text(args.address, 5, 200, 'bad address'),
+      address,
+      townId: await townIdFor(ctx, organizer.cityId, address),
       lat: args.lat,
       lng: args.lng,
       ...checkSite(args, args.radiusM, args.entrances),

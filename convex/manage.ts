@@ -13,6 +13,7 @@ import { findStockPhoto } from './stock';
 import { announce } from './follows';
 import { eventChanged } from './changes';
 import { deleteLinksOf } from './links';
+import { townIdFor } from './cities';
 import { checkDeal, checkEvent, checkPriceLevel, checkReason, labels, publishState, text } from './lib/manage';
 import { validHours } from './lib/hours';
 import { hit } from './lib/rateLimit';
@@ -296,7 +297,7 @@ export const updatePlace = mutation({
     // A new change also drops the reason of the last rejected one.
     const identity = !changed
       ? {}
-      : { reviewNote: undefined, ...(access.asAdmin ? { name, address, pendingChange: undefined } : { pendingChange: { name, address } }) };
+      : { reviewNote: undefined, ...(access.asAdmin ? { name, address, townId: await townIdFor(ctx, p.cityId, address), pendingChange: undefined } : { pendingChange: { name, address } }) };
     await ctx.db.patch(p._id, {
       categories: labels(args.categories, 10, 'bad categories'),
       setting: args.setting,

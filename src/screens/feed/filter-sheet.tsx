@@ -7,12 +7,13 @@ import { Chip } from '@/components/chip';
 import { Segmented } from '@/components/segmented';
 import { Sheet, useCloseSheet } from '@/components/sheet';
 import { space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
-import { CATEGORIES, FACT_FLAGS, KINDS, SOCIAL_FLAGS, filterLabels, resetFilters, setKind, toggleCategory, toggleFlag, type Flag } from './filters';
+import { CATEGORIES, FACT_FLAGS, KINDS, SOCIAL_FLAGS, filterLabels, resetFilters, setKind, toggleCategory, toggleFlag, toggleTown, townIn, type Flag } from './filters';
 import { useFeed } from './use-feed';
 
 function Group({ title, children }: { title: string; children: ReactNode }) {
@@ -36,7 +37,10 @@ export function FilterSheet() {
   const close = useCloseSheet();
   // The last known count stays while the next one loads, so the button doesn't blink.
   const shown = useKept(count);
-  const filtered = filterLabels(filters).length > 0;
+  const region = useCity();
+  const { slug, city } = region;
+  const filtered = filterLabels(filters, region).length > 0;
+  const town = townIn(filters, slug);
 
   const flagChips = (flags: Flag[]) => (
     <View style={chips}>
@@ -78,6 +82,17 @@ export function FilterSheet() {
           ))}
         </View>
       </Group>
+      {/* Only a region with towns around its city has a "where": Chemnitz alone never shows it. */}
+      {city?.towns.length ? (
+        <Group title={t('filter.where')}>
+          <View style={chips}>
+            <Chip label={t('filter.everywhere')} selected={town === undefined} onPress={() => town !== undefined && toggleTown(slug, town)} />
+            {[{ _id: null, name: city.name }, ...city.towns].map((x) => (
+              <Chip key={x._id ?? ''} label={x.name} selected={town === x._id} onPress={() => toggleTown(slug, x._id)} />
+            ))}
+          </View>
+        </Group>
+      ) : null}
       <Group title={t('filter.extras')}>{flagChips(FACT_FLAGS)}</Group>
       <Group title={t('filter.forYou')}>{flagChips(SOCIAL_FLAGS)}</Group>
     </Sheet>

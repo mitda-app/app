@@ -616,6 +616,8 @@ export const icons = {
   map: icon('map', 'map'),
   directions: icon('arrow.triangle.turn.up.right.diamond', 'directions'),
   transit: icon('tram.fill', 'directions_transit'), // "Wie komm ich heim?"
+  walk: icon('figure.walk', 'directions_walk'), // a leg on foot (Überrasch mich)
+  car: icon('car.fill', 'directions_car'), // a leg by car
   taxi: icon('car.fill', 'local_taxi'), // "Wie komm ich heim?" when nothing runs
   home: icon('house.fill', 'home'),
   location: icon('location.fill', 'my_location'),

@@ -3,7 +3,8 @@ import { useState } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import { mapArea, useBrand } from '@/constants/theme';
-import { circleRing, CITY_CENTER } from '@/utils/map-pins';
+import { circleRing } from '@/utils/map-pins';
+import { useMapCentre } from '@/hooks/use-city';
 
 export type LatLng = { lat: number; lng: number };
 /**
@@ -14,14 +15,15 @@ export type PinPickerProps = { value: LatLng | null; onChange: (value: LatLng) =
 
 /**
  * Map to set one pin by tapping (the dashboard's place coordinates). iOS: Apple Maps (expo-maps).
- * Android: pin-picker.android.tsx, web: pin-picker.web.tsx (both MapLibre). Starts at the pin, else the city centre.
+ * Android: pin-picker.android.tsx, web: pin-picker.web.tsx (both MapLibre). Starts at the pin, else the region's centre.
  * A map can fail to load, so callers offer typed coordinates next to it (src/screens/manage/admin/pin.tsx).
  */
 export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerProps) {
   const brand = useBrand();
+  const centre = useMapCentre();
   // Fixed per mount: the camera must not jump every time the pin moves.
   const [camera] = useState(() => {
-    const at = value ?? CITY_CENTER;
+    const at = value ?? centre;
     return { coordinates: { latitude: at.lat, longitude: at.lng }, zoom: value ? 16 : 13 };
   });
   return (

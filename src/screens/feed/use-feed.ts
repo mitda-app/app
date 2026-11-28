@@ -1,9 +1,10 @@
 import { useQuery } from 'convex/react';
 
 import { api } from '@convex/_generated/api';
+import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 
-import { useFilters, useWhen } from './filters';
+import { townIn, useFilters, useWhen } from './filters';
 
 /** Most cards a rail shows: it is a plain row, not a virtualized list. With "Orte" picked the places become rows and all show. */
 export const RAIL_MAX = 12;
@@ -16,7 +17,8 @@ export function useFeed() {
   const { range, now } = useWhen();
   const filters = useFilters();
   const { kind } = filters;
-  const args = { citySlug: 'chemnitz', category: filters.category, ...filters.flags };
+  const { slug } = useCity();
+  const args = { citySlug: slug, category: filters.category, town: townIn(filters, slug), ...filters.flags };
   // A pull or coming back to the app only moves the clock: keep showing the last answer until the new one is there.
   const key = JSON.stringify([range, kind, args]);
   const events = useKept(useQuery(api.feed.list, kind === 'places' ? 'skip' : { ...args, range, now }), key);

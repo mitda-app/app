@@ -8,6 +8,7 @@ import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
 import { brandBodyBold, brandSurface, control, site, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { DEFAULT_CITY } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 import { track } from '@/utils/funnel';
@@ -24,8 +25,8 @@ import { JoinBar } from './join-bar';
 import { Waitlist } from './waitlist';
 import { EmptyTuesday } from './week';
 
-// shortcut: one city, hardcoded like the feed's citySlug; read it from the city once #2 exists.
-const CITY = 'chemnitz';
+// The marketing site is Chemnitz's.
+const CITY = DEFAULT_CITY;
 
 /**
  * The start page (/hallo, docs/tech/SITE.md): what a browser that has never been in the feed gets at mitda.de/.

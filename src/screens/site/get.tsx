@@ -54,13 +54,13 @@ export function Get() {
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xxl }}>
           <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: site.wide, gap: space.lg }}>
             <ThemedText {...m('in')} variant="label" style={[brandBodyBold, { color: onPoster.secondaryLabel }]}>
-              {t('get.eyebrow')}
+              {t('get.eyebrow', { city: 'Chemnitz' })}
             </ThemedText>
             <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
               {t('get.title')}
             </ThemedText>
             <P lead enter={2}>
-              {t(listed.length ? 'get.body' : 'get.soonLead')}
+              {t(listed.length ? 'get.body' : 'get.soonLead', { city: 'Chemnitz' })}
             </P>
             {listed.length ? (
               <View {...m('in', 3)} style={{ gap: space.md }}>

@@ -18,6 +18,7 @@ import { DecisionLine, DetailEyebrow, DetailFooter, DetailPage, DetailSkeleton }
 import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { JsonLd } from '@/components/json-ld';
 import { reportItem } from '@/components/legal';
 import { LinkRail } from '@/components/link-card';
 import { DealSticker, Media, PhotoCredit, ProofSticker } from '@/components/media';
@@ -37,6 +38,7 @@ import type { Strings } from '@/i18n/de';
 import { formatDate, formatPrice, formatShort, formatTime, nightKey } from '@/utils/format';
 import { entranceFor, onSite, type Site } from '@/utils/near';
 import { usePlanTray } from '@/utils/plan-tray';
+import { eventLd } from '@/utils/structured-data';
 import { bump, learn } from '@/utils/tips';
 import { openInMaps, shareLink, showOnMap } from '@/utils/share';
 import { CrewSignal, EventFollowButton, useSignals } from '@/screens/crew';
@@ -98,16 +100,20 @@ export function EventDetail({ id }: { id: string }) {
     bump('peek');
   }, [id]);
   // The skeleton fades into the page, never a blink (MOTION.md §3).
+  // The schema.org data sits beside `Swap`, which takes one child (docs/tech/SEO.md).
   return (
-    <Swap id={event === undefined ? 'loading' : event ? 'event' : 'missing'} style={{ flex: 1 }}>
-      {event === undefined ? (
-        <DetailSkeleton />
-      ) : !event ? (
-        <DetailState loading={false} notFound={{ title: t('common.notFound'), back: t('common.back'), onBack: () => router.replace('/') }} />
-      ) : (
-        <Content event={event} />
-      )}
-    </Swap>
+    <>
+      <Swap id={event === undefined ? 'loading' : event ? 'event' : 'missing'} style={{ flex: 1 }}>
+        {event === undefined ? (
+          <DetailSkeleton />
+        ) : !event ? (
+          <DetailState loading={false} notFound={{ title: t('common.notFound'), back: t('common.back'), onBack: () => router.replace('/') }} />
+        ) : (
+          <Content event={event} />
+        )}
+      </Swap>
+      {event && <JsonLd data={eventLd(event)} />}
+    </>
   );
 }
 
@@ -260,7 +266,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
           <ListRow
             accessibilityRole="link"
             icon="place"
-            title={place.name}
+            title={[place.name, place.town].filter(Boolean).join(' · ')}
             subtitle={place.address}
             onPress={() => router.push({ pathname: '/p/[id]', params: { id: place._id } })}
           />

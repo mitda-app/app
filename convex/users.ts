@@ -134,6 +134,12 @@ export const claimGuestVotes = mutation({
       .withIndex('by_creator_guest', (q) => q.eq('creatorGuest', guestToken))
       .take(50);
     await Promise.all(plans.filter((p) => !p.creatorId).map((p) => ctx.db.patch(p._id, { creatorId: userId })));
+    // Same for evenings saved from "Überrasch mich" (convex/evenings.ts).
+    const evenings = await ctx.db
+      .query('evenings')
+      .withIndex('by_creator_guest', (q) => q.eq('creatorGuest', guestToken))
+      .take(50);
+    await Promise.all(evenings.filter((e) => !e.creatorId).map((e) => ctx.db.patch(e._id, { creatorId: userId })));
     return mine.length;
   },
 });

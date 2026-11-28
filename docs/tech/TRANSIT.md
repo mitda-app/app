@@ -14,6 +14,7 @@ Status: decided 2026-11-26. Built: MOTIS on Coolify (`transit/`), Convex actions
 - **Beyond the published timetable:** "Fahrplan ab 13.12. noch nicht veröffentlicht", never "Keine Verbindung" (that would look like a real answer).
 - **No home set:** one row, "Wo wohnst du?", opening the home sheet (`/home`): **"Mein Standort verwenden"** first (location permission, then the nearest address names it), then a search over **addresses, stops and towns** (MOTIS geocoding on the Saxony OSM data; icons per kind, town as subtitle).
 - In Überrasch mich: the evening plan ends before the last connection, or shows a warning ([SURPRISE_ME.md](SURPRISE_ME.md)).
+- Between the stops of an Überrasch-mich evening (2026-11-28): `transit.leg` (walk / transit / car, arriving by the next stop, MOTIS `/api/v5/plan` with `arriveBy`; walk and car send an empty `transitModes`, a transit ask can answer with a walk when that is as quick) and a daily walk matrix between places within 2 km (`/api/v1/one-to-many`, mode WALK, `convex/walks.ts`). CAR uses the osr car profile that `street_routing: true` already builds. See [SURPRISE_ME.md](SURPRISE_ME.md#v2-2026-11-28).
 
 ## Data
 

@@ -18,6 +18,7 @@ import { Skeleton } from '@/components/skeleton';
 import { SwipeAction } from '@/components/swipe-action';
 import { TipSpot } from '@/components/tip';
 import { CrewSignal } from '@/screens/crew';
+import { useCity } from '@/hooks/use-city';
 import { useNearText } from '@/hooks/use-near';
 import { phaseLabel, useDealState, useLiveLabel } from '@/hooks/use-tonight';
 import { ThemedText } from '@/components/themed-text';
@@ -108,19 +109,22 @@ const stubOf = (item: { startsAt: number; endsAt?: number | null; runsUntil?: nu
 const unfitLabel = (item: FeedItem) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, t('feed.ageNoFit')].filter(Boolean).join(', ');
 
 /** The long-press menu of an event (iOS). A function, not a component: `Link` looks for `Link.Menu` among its own children. */
-const eventMenu = (item: FeedItem, inPlan: boolean, /** A pick: "Warum sehe ich das?" with "Weniger davon". */ onWhy?: () => void) => (
+/** The maps search for a place: its name and its town, else the region's city; the pin keeps it exact. */
+const mapsTo = (place: { name: string; town: string | null; lat: number; lng: number }, city: string | undefined) =>
+  openInMaps(`${place.name}, ${place.town ?? city ?? 'Chemnitz'}`, place);
+const eventMenu = (item: FeedItem, inPlan: boolean, city: string | undefined, /** A pick: "Warum sehe ich das?" with "Weniger davon". */ onWhy?: () => void) => (
   <Link.Menu>
     {onWhy ? <Link.MenuAction title={t('less.title')} icon="questionmark.circle" onPress={onWhy} /> : null}
     <Link.MenuAction title={inPlan ? t('plan.remove') : t('plan.add')} icon={inPlan ? 'minus.circle' : 'plus.circle'} onPress={() => addToPlan(item._id)} />
     <Link.MenuAction title={t('action.share')} icon="square.and.arrow.up" onPress={() => shareLink(`/e/${item._id}`, item.title)} />
-    {item.place ? <Link.MenuAction title={t('action.maps')} icon="map" onPress={() => openInMaps(`${item.place!.name}, Chemnitz`)} /> : null}
+    {item.place ? <Link.MenuAction title={t('action.maps')} icon="map" onPress={() => mapsTo(item.place!, city)} /> : null}
   </Link.Menu>
 );
-const placeMenu = (item: FeedPlace, inPlan: boolean) => (
+const placeMenu = (item: FeedPlace, inPlan: boolean, city: string | undefined) => (
   <Link.Menu>
     <Link.MenuAction title={inPlan ? t('plan.remove') : t('plan.add')} icon={inPlan ? 'minus.circle' : 'plus.circle'} onPress={() => addToPlan(item._id, 'place')} />
     <Link.MenuAction title={t('action.share')} icon="square.and.arrow.up" onPress={() => shareLink(`/p/${item._id}`, item.name)} />
-    <Link.MenuAction title={t('action.maps')} icon="map" onPress={() => openInMaps(`${item.name}, Chemnitz`)} />
+    <Link.MenuAction title={t('action.maps')} icon="map" onPress={() => mapsTo(item, city)} />
   </Link.Menu>
 );
 
@@ -267,6 +271,7 @@ export function CardFrame({
  */
 export function EventCard({ item, age, signal, reason }: { item: FeedItem; age: number | undefined; signal?: string[]; reason?: string }) {
   const inPlan = usePlanTray().includes(item._id);
+  const { city } = useCity();
   const price = formatPrice(item);
   const fits = fitsAge(item, age);
   const near = useNearText(item.place);
@@ -299,7 +304,7 @@ export function EventCard({ item, age, signal, reason }: { item: FeedItem; age: 
                   {stubOf(item).time}
                 </ThemedText>
                 <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1 }}>
-                  {[stubOf(item).day, item.place?.name, near].filter(Boolean).join(' · ')}
+                  {[stubOf(item).day, item.place?.name, item.place?.town, near].filter(Boolean).join(' · ')}
                 </ThemedText>
               </View>
             }
@@ -321,7 +326,7 @@ export function EventCard({ item, age, signal, reason }: { item: FeedItem; age: 
         </Touchable>
       </Link.Trigger>
       <Link.Preview />
-      {eventMenu(item, inPlan)}
+      {eventMenu(item, inPlan, city?.name)}
     </Link>
   );
 }
@@ -329,6 +334,7 @@ export function EventCard({ item, age, signal, reason }: { item: FeedItem; age: 
 /** Place card: same frame, no time. The + puts it in the plan tray like an event (the plan then asks "Wann?"). */
 export function PlaceCard({ item, age, signal, reason }: { item: FeedPlace; age: number | undefined; signal?: string[]; reason?: string }) {
   const inPlan = usePlanTray().includes(item._id);
+  const { city } = useCity();
   const near = useNearText(item);
   const live = useLiveLabel(item);
   const dealState = useDealState(item.deal, item._id);
@@ -351,7 +357,7 @@ export function PlaceCard({ item, age, signal, reason }: { item: FeedPlace; age:
             reason={live ?? reason ?? proofText(item.proof)}
             meta={
               <ThemedText variant="subhead" tone="secondaryLabel">
-                {[placeMeta(item), near].filter(Boolean).join(' · ')}
+                {[placeMeta(item), item.town, near].filter(Boolean).join(' · ')}
               </ThemedText>
             }
             facts={
@@ -368,7 +374,7 @@ export function PlaceCard({ item, age, signal, reason }: { item: FeedPlace; age:
         </Touchable>
       </Link.Trigger>
       <Link.Preview />
-      {placeMenu(item, inPlan)}
+      {placeMenu(item, inPlan, city?.name)}
     </Link>
   );
 }
@@ -397,6 +403,7 @@ export function PickCard({
 }) {
   const event = 'startsAt' in item ? item : null;
   const inPlan = usePlanTray().includes(item._id);
+  const { city } = useCity();
   const fits = !event || fitsAge(event, age);
   const near = useNearText(event ? event.place : (item as FeedPlace));
   const dim = fits ? undefined : { opacity: unfitOpacity };
@@ -420,15 +427,15 @@ export function PickCard({
             </ThemedText>
             <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={1}>
               {event
-                ? [[stubOf(event).day, stubOf(event).time].filter(Boolean).join(' '), event.place?.name].filter(Boolean).join(' · ')
-                : [near, placeMeta(item as FeedPlace)].filter(Boolean).join(' · ')}
+                ? [[stubOf(event).day, stubOf(event).time].filter(Boolean).join(' '), event.place?.name, event.place?.town].filter(Boolean).join(' · ')
+                : [near, (item as FeedPlace).town, placeMeta(item as FeedPlace)].filter(Boolean).join(' · ')}
             </ThemedText>
             <CrewSignal names={signal} compact />
           </View>
         </Touchable>
       </Link.Trigger>
       <Link.Preview />
-      {event ? eventMenu(event, inPlan, onWhy) : placeMenu(item as FeedPlace, inPlan)}
+      {event ? eventMenu(event, inPlan, city?.name, onWhy) : placeMenu(item as FeedPlace, inPlan, city?.name)}
     </Link>
   );
 }
@@ -461,6 +468,7 @@ export function LeadCard({
   const reduce = useReducedMotion();
   const still = reduce || (!item.noImage && !!item.image && !!item.credit);
   const inPlan = usePlanTray().includes(item._id);
+  const { city } = useCity();
   const fits = fitsAge(item, age);
   const near = useNearText(item.place);
   const dim = fits ? undefined : { opacity: unfitOpacity };
@@ -504,7 +512,7 @@ export function LeadCard({
                     {stubOf(item).time}
                   </ThemedText>
                   <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1 }}>
-                    {[stubOf(item).day, item.place?.name, near].filter(Boolean).join(' · ')}
+                    {[stubOf(item).day, item.place?.name, item.place?.town, near].filter(Boolean).join(' · ')}
                   </ThemedText>
                 </View>
                 <CrewSignal names={signal} compact />
@@ -514,7 +522,7 @@ export function LeadCard({
           </Touchable>
         </Link.Trigger>
         <Link.Preview />
-        {eventMenu(item, inPlan, onWhy)}
+        {eventMenu(item, inPlan, city?.name, onWhy)}
       </Link>
     </TipSpot>
   );
@@ -532,6 +540,7 @@ export function FeedRow({ item, age, swipeTip }: { item: FeedItem | FeedPlace; a
   const brand = useBrand();
   const event = 'startsAt' in item ? item : null;
   const inPlan = usePlanTray().includes(item._id);
+  const { city } = useCity();
   const fits = !event || fitsAge(event, age);
   const near = useNearText(event ? event.place : (item as FeedPlace));
   const tier = teaserFor(item.deal, age)?.firstTier;
@@ -572,7 +581,7 @@ export function FeedRow({ item, age, swipeTip }: { item: FeedItem | FeedPlace; a
                 {event ? event.title : (item as FeedPlace).name}
               </ThemedText>
               <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={1}>
-                {event ? event.place?.name : placeMeta(item as FeedPlace)}
+                {event ? [event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace), (item as FeedPlace).town].filter(Boolean).join(' · ')}
               </ThemedText>
               {fact ? (
                 // The walking distance arrives once the location is known: it cross-fades in, row by row in place.
@@ -598,7 +607,7 @@ export function FeedRow({ item, age, swipeTip }: { item: FeedItem | FeedPlace; a
         </Touchable>
       </Link.Trigger>
       <Link.Preview />
-      {event ? eventMenu(event, inPlan) : placeMenu(item as FeedPlace, inPlan)}
+      {event ? eventMenu(event, inPlan, city?.name) : placeMenu(item as FeedPlace, inPlan, city?.name)}
     </Link>
   );
   // Swipe right: the + without aiming for it, on events and places alike.

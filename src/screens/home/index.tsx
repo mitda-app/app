@@ -19,6 +19,7 @@ import { StatusLine } from '@/components/status-line';
 import { StubTile } from '@/components/stub-tile';
 import { useToast } from '@/components/toast';
 import { categoryColors, space, touchTarget, type } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { canRemind, useHeimweg } from '@/hooks/use-heimweg';
 import { useHomeStop, useWayHome } from '@/hooks/use-home';
 import { useKept } from '@/hooks/use-kept';
@@ -34,6 +35,7 @@ const spotIcon = { stop: 'transit', address: 'home', place: 'place' } as const;
 /** Where home is (/home): your position, or an address, stop or town. Kept on this device only (docs/tech/TRANSIT.md). */
 export function HomeSheet() {
   const { home, setHome } = useHomeStop();
+  const { city } = useCity();
   const search = useAction(api.transit.search);
   const here = useAction(api.transit.here);
   const toast = useToast();
@@ -114,7 +116,7 @@ export function HomeSheet() {
       </Section>
       {/* The error line above comes and goes: the field glides, like the section before it and the results after it. */}
       <Animated.View layout={slide}>
-        <Field label={t('home.search')} placeholder={home?.name ?? t('home.searchHint')} value={text} onChangeText={setText} autoCapitalize="words" maxLength={80} />
+        <Field label={t('home.search')} placeholder={home?.name ?? t('home.searchHint', { city: city?.name ?? 'Chemnitz' })} value={text} onChangeText={setText} autoCapitalize="words" maxLength={80} />
       </Animated.View>
       {/* Skeleton, no match or the results: each fades into the next, never a blink. */}
       {q.length < 2 ? null : (
@@ -179,8 +181,11 @@ function Companion(props: Parameters<typeof useHeimweg>[0]) {
 
 /** The maps app the answer opens: the system's own on iOS, Google Maps elsewhere. iOS keeps a Google Maps row too. */
 const mapsApp = process.env.EXPO_OS === 'ios' ? 'apple' : 'google';
-// shortcut: GTFS stop names lead with the city ("Chemnitz, Morgenleite"); drops everything up to the first comma. Move to the import once a city names its stops differently.
-const stopName = (stop: string) => stop.replace(/^[^,]+,\s*/, '');
+// shortcut: GTFS stop names lead with their town ("Chemnitz, Morgenleite"); only the region's own city is dropped, so "Flöha, Bahnhof" keeps its town. Move to the import once a region names its stops differently.
+const stopName = (stop: string, city: string) => {
+  const [head, ...rest] = stop.split(/,\s*/);
+  return head === city && rest.length ? rest.join(', ') : stop;
+};
 
 /**
  * "Wie komm ich heim?" on event, place and plan pages: one answer (time, stop, walk) that opens the route in the maps
@@ -191,6 +196,7 @@ const stopName = (stop: string) => stop.replace(/^[^,]+,\s*/, '');
 export function WayHome({ from, after, title, target, compact, footerCredit = true }: { from: LatLng; after: number; title?: string; target?: string; compact?: boolean; footerCredit?: boolean }) {
   const router = useRouter();
   const { home, answer } = useWayHome(from, after);
+  const { city } = useCity();
 
   if (!home) {
     return (
@@ -206,7 +212,8 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
 
   const to = { lat: home.lat, lng: home.lng };
   const route = () => openTransitRoute(mapsApp, from, to);
-  const where = (stop: string, walkMin: number) => (walkMin > 0 ? t('home.fromWalk', { stop: stopName(stop), min: walkMin }) : t('home.from', { stop: stopName(stop) }));
+  const cityName = city?.name ?? 'Chemnitz';
+  const where = (stop: string, walkMin: number) => (walkMin > 0 ? t('home.fromWalk', { stop: stopName(stop, cityName), min: walkMin }) : t('home.from', { stop: stopName(stop, cityName) }));
   // Every answer opens the route: the maps app has live times and the alternatives.
   const open = { accessibilityRole: 'link', accessory: 'external', onPress: route } as const;
   const result = !answer ? (

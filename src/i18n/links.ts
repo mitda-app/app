@@ -1,7 +1,7 @@
 // "Presse & Posts" (docs/tech/LINKS.md): link cards on event and place pages, the "Aus Chemnitz" rail, and editing.
 export const de = {
   section: 'Presse & Posts',
-  rail: 'Aus Chemnitz',
+  rail: 'Aus %{city}',
   // When the page gave no headline or caption
   untitled: { instagram: 'Post auf Instagram', tiktok: 'Video auf TikTok', web: 'Artikel' },
   platform: { instagram: 'Instagram', tiktok: 'TikTok', web: 'Web' },
@@ -13,7 +13,7 @@ export const de = {
   edit: {
     title: 'Presse & Posts',
     hint: 'Artikel, Instagram- oder TikTok-Posts über dich. Link einfügen, Titel und Bild holen wir selbst.',
-    cityHint: 'Links über die Stadt. Was hier an ist, steht in Entdecken unter „Aus Chemnitz“ (60 Tage lang).',
+    cityHint: 'Links über die Stadt. Was hier an ist, steht in Entdecken unter „Aus %{city}“ (60 Tage lang).',
     url: 'Link',
     urlPlaceholder: 'https://instagram.com/p/…',
     add: 'Hinzufügen',
@@ -28,7 +28,7 @@ export const de = {
     empty: 'Noch keine Links.',
     admin: 'Presse & Posts',
     all: 'Alle Links',
-    adminHint: 'Alle Links der Stadt. Schalte an, was in Entdecken unter „Aus Chemnitz“ stehen soll.',
+    adminHint: 'Alle Links der Stadt. Schalte an, was in Entdecken unter „Aus %{city}“ stehen soll.',
     city: 'Über die Stadt',
     hidden: 'Nicht öffentlich',
     error: {
@@ -41,7 +41,7 @@ export const de = {
 
 export const en: typeof de = {
   section: 'Press & posts',
-  rail: 'From Chemnitz',
+  rail: 'From %{city}',
   untitled: { instagram: 'Post on Instagram', tiktok: 'Video on TikTok', web: 'Article' },
   platform: { instagram: 'Instagram', tiktok: 'TikTok', web: 'Web' },
   about: 'About %{name}',
@@ -50,7 +50,7 @@ export const en: typeof de = {
   edit: {
     title: 'Press & posts',
     hint: 'Articles, Instagram or TikTok posts about you. Paste a link, we fetch the title and picture.',
-    cityHint: 'Links about the city. What is switched on shows in Discover under “From Chemnitz” (for 60 days).',
+    cityHint: 'Links about the city. What is switched on shows in Discover under “From %{city}” (for 60 days).',
     url: 'Link',
     urlPlaceholder: 'https://instagram.com/p/…',
     add: 'Add',
@@ -65,7 +65,7 @@ export const en: typeof de = {
     empty: 'No links yet.',
     admin: 'Press & posts',
     all: 'All links',
-    adminHint: 'Every link in the city. Switch on what should show in Discover under “From Chemnitz”.',
+    adminHint: 'Every link in the city. Switch on what should show in Discover under “From %{city}”.',
     city: 'About the city',
     hidden: 'Not public',
     error: {

@@ -1,0 +1,55 @@
+/// <reference types="node" />
+// Run: node --test src/utils/structured-data.test.ts src/utils/sitemap.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { eventLd, eventLine, placeLd } from './structured-data.ts';
+
+const place = { name: 'Atomino', address: 'Zietenstraße 32', lat: 50.84, lng: 12.93, town: null };
+const event = {
+  _id: 'e1',
+  title: 'Kneipenquiz',
+  startsAt: Date.UTC(2026, 10, 27, 19), // Fr 20:00 in Berlin
+  endsAt: null,
+  isFree: false,
+  priceMin: 1200,
+  priceMax: null,
+  ticketUrl: null,
+  cancelled: false,
+  image: 'https://x.test/a.jpg',
+  place,
+  organizer: null,
+};
+
+test('event line: when, where, price', () => {
+  assert.equal(eventLine(event), 'Fr., 27. Nov., 20:00 · Atomino · ab 12 €');
+  assert.equal(eventLine({ ...event, isFree: true, place: null }), 'Fr., 27. Nov., 20:00 · kostenlos');
+});
+
+test('event JSON-LD has what Google requires for event listings', () => {
+  const ld = eventLd(event);
+  assert.equal(ld['@type'], 'Event');
+  assert.equal(ld.startDate, '2026-11-27T19:00:00.000Z');
+  assert.equal(ld.eventStatus, 'https://schema.org/EventScheduled');
+  assert.equal(ld.location?.address.addressLocality, 'Chemnitz');
+  assert.equal(ld.offers?.price, 12);
+  assert.equal(ld.organizer, undefined);
+});
+
+test('a cancelled, free event without a place', () => {
+  const ld = eventLd({ ...event, cancelled: true, isFree: true, priceMin: null, place: null });
+  assert.equal(ld.eventStatus, 'https://schema.org/EventCancelled');
+  assert.equal(ld.offers?.price, 0);
+  assert.equal(ld.location, undefined);
+});
+
+test('no price known: no offer', () => {
+  assert.equal(eventLd({ ...event, priceMin: null }).offers, undefined);
+});
+
+test('place JSON-LD', () => {
+  const ld = placeLd({ _id: 'p1', ...place, town: 'Flöha', image: null, priceLevel: 2 });
+  assert.equal(ld.address.addressLocality, 'Flöha');
+  assert.equal(ld.priceRange, '€€');
+  assert.equal(ld.image, undefined);
+});

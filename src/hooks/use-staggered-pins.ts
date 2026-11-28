@@ -3,6 +3,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 
 import { stagger } from '@/constants/theme';
 import { centreOut, type Pin } from '@/utils/map-pins';
+import { useMapCentre } from './use-city';
 
 /**
  * The pins to draw right now (native maps): they pop in from the centre outwards, a few more every `stagger.gap`.
@@ -12,7 +13,8 @@ import { centreOut, type Pin } from '@/utils/map-pins';
  */
 export function useStaggeredPins(pins: Pin[], play = true): Pin[] {
   const reduce = useReducedMotion();
-  const ordered = useMemo(() => centreOut(pins), [pins]);
+  const centre = useMapCentre();
+  const ordered = useMemo(() => centreOut(pins, centre), [pins, centre]);
   const ids = useMemo(() => ordered.map((p) => p.id).join(), [ordered]);
   const [run, setRun] = useState({ ids, play, shown: 0, kept: '' });
   const current = run.ids === ids && run.play === play;

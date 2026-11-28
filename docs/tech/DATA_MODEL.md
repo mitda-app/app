@@ -6,8 +6,9 @@ Product context: [../PRODUCT.md](../PRODUCT.md). Self-hosted Convex. The schema 
 
 | Entity | Key fields | Notes |
 |---|---|---|
-| `city` | id, name, slug, center (geo), timezone | Only Chemnitz at launch |
-| `place` | id, city_id, name, location (geo), radius_m?, entrances[]? ([below](#big-sites)), address, category[], hours ([below](#opening-hours)), **setting** (`indoor`/`outdoor`/`mixed`), price_level (1–3), tags[] (e.g. `alcohol_free_friendly`, `student`, `free`), verified_at, status | Permanent venues/spots |
+| `city` | id, name, slug, center (geo), timezone | A region: the city and the towns around it ([below](#regions)). Only Chemnitz at launch |
+| `town` | city_id, name (as in addresses, e.g. `Frankenberg/Sa.`), slug, center (geo) | Towns around a region's city ([below](#regions)) |
+| `place` | id, city_id, town_id? (unset = in the city itself), name, location (geo), radius_m?, entrances[]? ([below](#big-sites)), address, category[], hours ([below](#opening-hours)), **setting** (`indoor`/`outdoor`/`mixed`), price_level (1–3), tags[] (e.g. `alcohol_free_friendly`, `student`, `free`), verified_at, status | Permanent venues/spots |
 | `event` | id, city_id, place_id?, title, starts_at, ends_at, category[], **setting**, price_min/max, is_free, age_min, age_max, ticket_url, program[]? ([below](#programme)), source, source_url, verified_at, status (`draft`/`published`/`cancelled`/`hidden`) | Date-bound. Longer than 24 h: listed on every day it runs ([RANKING.md](RANKING.md#several-days)) |
 | `organizers`, `memberships`, `invites`, `requests`, `event_series`, `audit_log` | see [MANAGE.md](MANAGE.md#data) | Venue dashboard: who owns and may edit what, join/claim requests, repeating events. Schema built |
 | `deal` | see below | Group deals |
@@ -27,6 +28,17 @@ Product context: [../PRODUCT.md](../PRODUCT.md). Self-hosted Convex. The schema 
 | `visits` | user_id, event_id? and/or place_id? (an event's row also names its place), series_id?, day (the night, `YYYY-MM-DD`, 06:00 cut), hint (`redeem`/`near`/`round`/`plan`/`home`/`calendar`/`saved`: the strongest sign that they were there), rating? (`super`/`okay`/`no`/`absent`) | "Wie war's?" ([VISITS.md](VISITS.md)). Built: `convex/visits.ts`. One row per person, thing and night, written by the morning job or by the client's calendar / location hint; stands alone once the plan or round is gone. **No position stored.** Deleted with the account and after 3 years |
 
 Later: `comment`, `sponsorship`, `stamp_set` / `stamp` (Chemnitz-Pass), `drop` (Wochenend-Drop issue).
+
+## Regions
+
+Decided 2026-11-28 ([PRODUCT.md §14](../PRODUCT.md#14-open-decisions-owner)). A `cities` row is a **region**: one city and the towns around it. Every entity is scoped by its region (`cityId`), so the feed, hype ("relative to the city"), the Drop and the weather all work per region. A town (`towns`, `convex/cities.ts`) is a label and a filter inside it, not a scope of its own.
+
+- **Town of a place:** taken from the locality after the postcode in its address (`convex/lib/town.ts`, "Markt 1, 09669 Frankenberg/Sa." → Frankenberg/Sa.), set on every write of the address. No match = the city itself (`townId` unset), so places in Chemnitz cost nothing extra. After adding towns: `npx convex run cities:reassignTowns '{"cityId": "…"}'`. The towns around Chemnitz: `npx convex run cities:seedChemnitzTowns`.
+- **Shown:** cards and pages name the town next to the place only when it has one; maps searches use the town, else the city's name.
+- **Filter:** `town` on `feed.list`, `feed.places`, `search.find`: unset = the whole region, `null` = the city only, an id = that town. The filter sheet offers it only in a region that has towns.
+- **The viewer's region** (`src/hooks/use-city.ts`): on the device only. Chosen in Konto (shown with 2+ regions); before that the nearest region (to its city or any of its towns) to the position or home stop, once known, remembered so it never flips; before that Chemnitz. The feed never waits for it.
+- **No silent default:** every function that takes a region throws without one (no "first city" fallback), so nothing lands in the wrong region.
+- **Time zone:** one per region (`timezone`); the app still formats in Europe/Berlin, which every German region shares. Read the region's own before a region abroad.
 
 ## Deal
 

@@ -19,6 +19,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, space, type icons } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { formatDate, formatTime, formatWeekdays } from '@/utils/format';
@@ -108,11 +109,12 @@ function House({ missing }: { missing: boolean }) {
   const run = useRowAction();
   const ensureHouse = useMutation(api.adminContent.ensureHouse);
   const adoptCurated = useMutation(api.adminContent.adoptCurated);
+  const { slug } = useCity();
   const adoptAll = async () => {
     const sum = { places: 0, events: 0 };
     // Each call moves up to 200 places and 200 events; the cap only guards against a server that never finishes.
     for (let i = 0; i < 50; i++) {
-      const batch = await adoptCurated({});
+      const batch = await adoptCurated({ citySlug: slug });
       sum.places += batch.places;
       sum.events += batch.events;
       if (!batch.more) break;
@@ -122,7 +124,7 @@ function House({ missing }: { missing: boolean }) {
   return (
     <Section title={t('manage.admin.houseTitle')} footer={t('manage.admin.houseHint')}>
       <Actions style={{ padding: space.lg }}>
-        {missing ? <Button variant="tonal" icon="add" label={t('manage.admin.houseCreate')} onPress={() => run(() => ensureHouse({}), t('manage.admin.houseCreated'))} /> : null}
+        {missing ? <Button variant="tonal" icon="add" label={t('manage.admin.houseCreate')} onPress={() => run(() => ensureHouse({ citySlug: slug }), t('manage.admin.houseCreated'))} /> : null}
         <Button variant="tonal" label={t('manage.admin.adopt')} onPress={() => run(adoptAll, (sum) => t('manage.admin.adopted', sum))} />
       </Actions>
     </Section>
@@ -143,7 +145,8 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
   const [menu, setMenu] = useState<Row>();
 
   const organizers = useQuery(api.admin.organizers);
-  const house = useQuery(api.adminContent.houseOrganizer, {});
+  const { slug } = useCity();
+  const house = useQuery(api.adminContent.houseOrganizer, { citySlug: slug });
   const review = flags.review ? ('pending' as const) : undefined;
   // A new search or filter keeps the rows on screen until the new ones are in (no skeleton blink); another tab is another page (below).
   const places = useKept(useQuery(

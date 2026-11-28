@@ -17,6 +17,7 @@ import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { radius, space, type, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 
@@ -28,7 +29,8 @@ const HOUR = 3600_000;
  */
 export function useDrop() {
   const [now] = useState(() => Math.floor(Date.now() / HOUR) * HOUR);
-  const drop = useQuery(api.drop.current, { citySlug: 'chemnitz', now });
+  const { slug } = useCity();
+  const drop = useQuery(api.drop.current, { citySlug: slug, now });
   return drop && drop.items.length === 0 ? null : drop;
 }
 

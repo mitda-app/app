@@ -100,7 +100,7 @@ There are no testimonials and no user counts before launch, and PRODUCT §4 forb
 - Type grows with the window through CSS `clamp()` (`siteType.shout`, `pitch`, `lead` in the theme); native gets fixed sizes.
 - Flamingo and ink bands are posters with fixed colours; the other bands use the semantic colours and follow light and dark through CSS.
 - Nav and footer links are real anchors (`SiteLink`), so crawlers reach `/about`, `/for-places`, `/get` and the legal pages.
-- Each route exports `generateMetadata` (title, description, Open Graph).
+- Each route exports `generateMetadata` through `pageMeta` (title, description, canonical, Open Graph with a branded picture; [SEO.md](SEO.md)).
 
 ## Motion
 
@@ -113,8 +113,7 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 ## Shortcuts and open points
 
 - **No photo of the founders yet**: two blobs stand in on `/about`. Swap in a photo when there is one. The "Wer wir sind" text is a draft from PRODUCT and the imprint; the owners should read it once.
-- **No link-preview image** for the three pages (`twitter: summary`). Add a 1200×630 brand card when one exists.
-- **No sitemap or robots.txt.** Add both when the domain is live (they need the public origin).
+- Link previews, preview pictures, sitemap and robots.txt: [SEO.md](SEO.md).
 - **The rail and the count load in the browser**, after the page is shown. A route `loader` could put them into the server's HTML if search engines should see tonight's events.
 - **The venue page says "Sie", the join form behind it says "du".** Decide on one before the first venues read both.
 - **The cookie is a preference, not a login.** The privacy text lists it; have the lawyer confirm it counts as necessary ([LEGAL.md](LEGAL.md)).

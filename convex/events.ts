@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 
 import { query } from './_generated/server';
 import { siteOf } from './feed';
+import { townName } from './cities';
 import { followableOrganizer } from './follows';
 import { signals } from './lib/awareness';
 import { activeDeal, dealValidAt, publicDeal } from './lib/deals';
@@ -48,7 +49,9 @@ export const get = query({
       cancelReason: (event.status === 'cancelled' && event.cancelReason) || null,
       ...(await imageFor(ctx, event, visiblePlace)),
       program: event.program ?? [],
-      place: visiblePlace ? { _id: visiblePlace._id, name: visiblePlace.name, address: visiblePlace.address, ...siteOf(visiblePlace) } : null,
+      place: visiblePlace
+        ? { _id: visiblePlace._id, name: visiblePlace.name, address: visiblePlace.address, ...siteOf(visiblePlace), town: await townName(ctx, visiblePlace) }
+        : null,
       organizer: await followableOrganizer(ctx, event, visiblePlace), // { _id, name } when it can be followed apart from the place (docs/tech/SOCIAL.md "Folgen")
       deal: deal && city && dealValidAt(deal, event.startsAt, city.timezone) ? publicDeal(deal) : null,
     };

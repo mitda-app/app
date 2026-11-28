@@ -15,6 +15,7 @@ import { notifyOrganizer, notifyUser } from './lib/notify';
 import { entrance, hypeOverride, tier } from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
+import { townIdFor } from './cities';
 import { dealCap } from './lib/redeem';
 import { env } from './lib/env';
 import { newShareToken } from './lib/plan';
@@ -35,7 +36,7 @@ async function nameOf(ctx: QueryCtx, id: Id<'organizers'> | Id<'places'> | Id<'u
 
 // shortcut: reads up to 1000 places per city (no index on pendingChange / verifiedAt); add indexes past ~1000 places per city
 export async function allPlaces(ctx: QueryCtx) {
-  const cities = await ctx.db.query('cities').take(20);
+  const cities = await ctx.db.query('cities').collect(); // a handful of regions
   const perCity = await Promise.all(
     cities.map((city) =>
       ctx.db
@@ -237,6 +238,7 @@ export const approveRequest = mutation({
         lat: lat ?? city.lat,
         lng: lng ?? city.lng,
         address: request.address,
+        townId: await townIdFor(ctx, city._id, request.address),
         categories: [],
         setting: 'indoor',
         priceLevel: 2,
@@ -354,7 +356,11 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
     if (!place?.pendingChange) throw new ConvexError('not pending');
     organizerId = place.organizerId;
     title = place.name;
-    await ctx.db.patch(place._id, { ...(approve ? place.pendingChange : {}), pendingChange: undefined, reviewNote });
+    await ctx.db.patch(place._id, {
+      ...(approve && place.pendingChange && { ...place.pendingChange, townId: await townIdFor(ctx, place.cityId, place.pendingChange.address) }),
+      pendingChange: undefined,
+      reviewNote,
+    });
   } else if (kind === 'event') {
     const eventId = ctx.db.normalizeId('events', id);
     const event = eventId ? await ctx.db.get(eventId) : null;
@@ -531,6 +537,7 @@ export const updatePlace = mutation({
       ...(args.name !== undefined && { name: text(args.name, 2, 80, 'bad name') }),
       ...(args.address !== undefined && { address: text(args.address, 5, 200, 'bad address') }),
     };
+    const town = identity.address !== undefined && { townId: await townIdFor(ctx, place.cityId, identity.address) };
     // patch() deletes fields passed as undefined, so only include what was sent
     const patch = {
       ...(lat !== undefined && { lat }),
@@ -539,6 +546,7 @@ export const updatePlace = mutation({
       ...(status && { status }),
       ...(verified && { verifiedAt: Date.now() }),
       ...identity,
+      ...town,
       ...(Object.keys(identity).length > 0 && { pendingChange: undefined, reviewNote: undefined }),
       ...(args.categories && { categories: labels(args.categories, 10, 'bad categories') }),
       ...(args.setting && { setting: args.setting }),

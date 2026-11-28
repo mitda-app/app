@@ -1,10 +1,11 @@
 import { AppleMaps } from 'expo-maps';
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import { categoryColor, icons, mapArea, useBrand } from '@/constants/theme';
 import { useStaggeredPins } from '@/hooks/use-staggered-pins';
-import { CITY_CENTER, ME_ZOOM, type Pin } from '@/utils/map-pins';
+import { ME_ZOOM, type Pin } from '@/utils/map-pins';
+import { useMapCentre } from '@/hooks/use-city';
 import type { LatLng } from '@/utils/near';
 
 /**
@@ -26,7 +27,6 @@ export type EventMapProps = {
   style?: StyleProp<ViewStyle>;
 };
 
-const camera = { coordinates: { latitude: CITY_CENTER.lat, longitude: CITY_CENTER.lng }, zoom: 13 };
 // Apple Maps takes a fill as one colour: the pin's hex with the area's opacity as its alpha byte.
 const AREA_ALPHA = Math.round(mapArea.fill * 255)
   .toString(16)
@@ -40,6 +40,9 @@ export function EventMap({ pins: all, play, onPinPress, me, centre, focus, style
   // The colour says the category, so a deal is told by its glyph, not by plum.
   const tint = (p: Pin) => (p.id === focus ? brand.selected : categoryColor(p.categories).strong);
   const map = useRef<AppleMaps.MapView>(null);
+  const start = useMapCentre();
+  // Fixed per mount (`start` is): a new object would move the camera.
+  const [camera] = useState(() => ({ coordinates: { latitude: start.lat, longitude: start.lng }, zoom: 13 }));
   useEffect(() => {
     if (centre) map.current?.setCameraPosition({ coordinates: { latitude: centre.lat, longitude: centre.lng }, zoom: ME_ZOOM });
   }, [centre]);

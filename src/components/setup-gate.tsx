@@ -1,4 +1,5 @@
-import { useQuery } from 'convex/react';
+import { useAuthActions } from '@convex-dev/auth/react';
+import { useConvexAuth, useQuery } from 'convex/react';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { useEffect, useRef } from 'react';
 
@@ -24,6 +25,13 @@ export function SetupGate() {
   const loaded = me !== undefined && deviceBlocked !== undefined;
   const needsSetup = me && !banned ? !me.setupDoneAt : undefined;
   const bannedShown = useRef(false);
+  const { isAuthenticated } = useConvexAuth();
+  const { signOut } = useAuthActions();
+  // A session whose user row is gone (account deleted elsewhere, data reset): sign out, or every screen waits on `me` forever.
+  const orphaned = isAuthenticated && me === null;
+  useEffect(() => {
+    if (orphaned) void signOut();
+  }, [orphaned, signOut]);
   useEffect(() => {
     // /auth/app is the Android OAuth return on its way back (src/app/auth/app.tsx); act once it has stepped back.
     if (path === '/auth/app') return;

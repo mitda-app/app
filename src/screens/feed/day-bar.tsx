@@ -6,6 +6,7 @@ import { DayStrip } from '@/components/day-strip';
 import { IconButton } from '@/components/icon-button';
 import { Floating } from '@/components/screen-title';
 import { colors, radius, space, useBrand } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
 
 import { dayOptions, filterLabels, pickRange, useFilters, useWhen } from './filters';
@@ -18,7 +19,7 @@ import { dayOptions, filterLabels, pickRange, useFilters, useWhen } from './filt
  */
 export function DayBar({ trailing }: { trailing?: ReactNode }) {
   const { range, now } = useWhen();
-  const labels = filterLabels(useFilters());
+  const labels = filterLabels(useFilters(), useCity());
   const brand = useBrand();
   const router = useRouter();
   const on = labels.length > 0;

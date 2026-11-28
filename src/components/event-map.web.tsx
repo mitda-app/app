@@ -7,7 +7,8 @@ import { View } from 'react-native';
 import { categoryColor, duration, mapArea, mapPin, stagger, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
-import { centreOut, circleRing, CITY_CENTER, MAP_STYLE, ME_ZOOM } from '@/utils/map-pins';
+import { centreOut, circleRing, MAP_STYLE, ME_ZOOM } from '@/utils/map-pins';
+import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 
@@ -18,6 +19,7 @@ export function EventMap({ pins, play = true, onPinPress, topInset = 0, me, cent
   const [map, setMap] = useState<MapLibreMap>();
   const [styled, setStyled] = useState<MapLibreMap>();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const start = useMapCentre();
 
   useEffect(() => {
     let created: MapLibreMap | undefined;
@@ -29,7 +31,7 @@ export function EventMap({ pins, play = true, onPinPress, topInset = 0, me, cent
       created = new maplibregl.Map({
         container: ref.current,
         style: MAP_STYLE[scheme],
-        center: [CITY_CENTER.lng, CITY_CENTER.lat],
+        center: [start.lng, start.lat],
         zoom: 12.5,
         attributionControl: false,
       });
@@ -46,7 +48,7 @@ export function EventMap({ pins, play = true, onPinPress, topInset = 0, me, cent
       cancelled = true;
       created?.remove();
     };
-  }, [scheme]);
+  }, [scheme, start]);
 
   // A title pinned over the map: MapLibre's top controls (the attribution) start below it.
   useEffect(() => {
@@ -83,7 +85,7 @@ export function EventMap({ pins, play = true, onPinPress, topInset = 0, me, cent
       // Pins pop in from the centre outwards, all within pinSteps × gap. Reduce Motion: they are just there.
       const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
       const gap = Math.min(stagger.gap, (stagger.gap * stagger.pinSteps) / pins.length);
-      markers = centreOut(pins).map((p, i) => {
+      markers = centreOut(pins, start).map((p, i) => {
         // The colour says the category, so a deal is told by size, not by plum.
         const focused = p.id === focus;
         const marker = new maplibregl.Marker({
@@ -118,7 +120,7 @@ export function EventMap({ pins, play = true, onPinPress, topInset = 0, me, cent
       cancelled = true;
       markers.forEach((m) => m.remove());
     };
-  }, [map, pins, play, onPinPress, focus, brand.selected]);
+  }, [map, pins, play, onPinPress, focus, brand.selected, start]);
 
   // The areas of big sites: layers on the map's canvas, so under the pins (DOM markers) and never in the way of a click.
   // Drawn anew with the pins, fading in while those pop. Reduce Motion: they are just there.

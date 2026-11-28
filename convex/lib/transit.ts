@@ -145,3 +145,55 @@ export function pickHome(itineraries: Itinerary[], after: number, tz: string): H
   const morning = options.find((c) => c.departs >= end);
   return morning ? { kind: 'gone', first: morning } : { kind: 'unknown' };
 }
+
+// Getting from one stop of an evening to the next (docs/tech/SURPRISE_ME.md): one leg, arriving by a given time.
+export type Mode = 'walk' | 'transit' | 'car';
+export type LegAnswer =
+  // `departs`: when the first vehicle leaves (transit), else = `leaves`.
+  | { kind: 'ok'; mode: Mode; minutes: number; leaves: number; departs: number; arrives: number; lines: string[]; stop: string | null; walkMin: number; live: boolean }
+  | { kind: 'none' } // no connection in that mode in time (e.g. no tram running)
+  | { kind: 'unknown' }; // no data / MOTIS down / rate limited
+/** The part of a v5 /plan answer `pickLeg` reads: `direct` = street-only trips (no timetable), `itineraries` = transit. */
+export type PlanAnswer = { direct?: { duration: number }[]; itineraries?: Itinerary[] };
+
+const MAX_DIRECT_S: Record<Mode, number> = { walk: 90 * 60, car: 2 * 3600, transit: 30 * 60 };
+
+/** v5 /plan arriving by `arriveBy`. walk/car: direct only (empty transitModes); transit: walking at the ends, plus the direct walk. */
+export function legUrl(base: string, from: LatLng, to: LatLng, arriveBy: number, mode: Mode) {
+  const q = new URLSearchParams({
+    fromPlace: `${from.lat},${from.lng}`,
+    toPlace: `${to.lat},${to.lng}`,
+    time: new Date(arriveBy).toISOString(),
+    arriveBy: 'true',
+    directModes: mode === 'car' ? 'CAR' : 'WALK',
+    maxDirectTime: String(MAX_DIRECT_S[mode]),
+  });
+  // MOTIS: "send an empty transitModes parameter" for street-only answers.
+  if (mode !== 'transit') q.set('transitModes', '');
+  else {
+    q.set('searchWindow', '3600'); // arriveBy: departures from an hour before on
+    q.set('numItineraries', '3');
+  }
+  return `${base.replace(/\/$/, '')}/api/v5/plan?${q}`;
+}
+
+const direct = (mode: Mode, seconds: number, arriveBy: number): LegAnswer => {
+  const minutes = Math.ceil(seconds / 60);
+  return { kind: 'ok', mode, minutes, leaves: arriveBy - minutes * MIN, departs: arriveBy - minutes * MIN, arrives: arriveBy, lines: [], stop: null, walkMin: mode === 'walk' ? minutes : 0, live: false };
+};
+
+/**
+ * The answer for one leg. Transit: the ride arriving latest but by `arriveBy`; MOTIS skips transit when walking takes
+ * under 5 min or beats it, so then the direct walk is the honest answer (mode 'walk').
+ */
+export function pickLeg(res: PlanAnswer, arriveBy: number, mode: Mode): LegAnswer {
+  const walk = res.direct?.[0];
+  if (mode !== 'transit') return walk ? direct(mode, walk.duration, arriveBy) : { kind: 'none' };
+  const best = (res.itineraries ?? [])
+    .filter((it) => Date.parse(it.endTime) <= arriveBy && it.legs.some((l) => l.mode !== 'WALK'))
+    .sort((a, b) => Date.parse(b.endTime) - Date.parse(a.endTime) || Date.parse(b.startTime) - Date.parse(a.startTime))[0];
+  const c = best && connection(best);
+  if (!c) return walk ? direct('walk', walk.duration, arriveBy) : { kind: 'none' };
+  const leaves = Date.parse(best.startTime);
+  return { kind: 'ok', mode, minutes: Math.ceil((c.arrives - leaves) / MIN), leaves, departs: c.departs, arrives: c.arrives, lines: c.lines, stop: c.stop, walkMin: c.walkMin, live: c.live };
+}

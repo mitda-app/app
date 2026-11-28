@@ -13,6 +13,7 @@ import { DayBar } from '@/screens/feed/day-bar';
 import { filterLabels } from '@/screens/feed/filters';
 import { useFeed } from '@/screens/feed/use-feed';
 import { useAge } from '@/hooks/use-age';
+import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNear } from '@/hooks/use-near';
 import { useTabFocused } from '@/hooks/use-tab-focused';
@@ -29,6 +30,9 @@ import type { LatLng } from '@/utils/near';
 export function MapScreen() {
   const { range, filters, events, places, loading } = useFeed();
   const { age } = useAge();
+  // Another region (Account) is another map: it opens on that region's centre.
+  const region = useCity();
+  const { slug } = region;
   const found = useMemo(
     () =>
       // A deal pin only if this viewer gets the deal or its alcohol-free variant (docs/tech/AGE.md).
@@ -54,7 +58,7 @@ export function MapScreen() {
   );
   const router = useRouter();
   const tabFocused = useTabFocused();
-  const filtered = filterLabels(filters).length > 0;
+  const filtered = filterLabels(filters, region).length > 0;
   const { pos: me } = useNear();
   const [centre, setCentre] = useState<LatLng>();
   const target = useLocalSearchParams<{ focus?: string; lat?: string; lng?: string; name?: string; radius?: string }>();
@@ -111,7 +115,7 @@ export function MapScreen() {
         </>
       }>
       {/* The map fills the screen under the title; its own controls start below it. */}
-      {(inset) => <EventMap style={{ flex: 1 }} topInset={inset.top} pins={pins} play={tabFocused} me={me} centre={centre} focus={spot?.id} onPinPress={(id) => router.push({ pathname: '/p/[id]', params: { id } })} />}
+      {(inset) => <EventMap key={slug} style={{ flex: 1 }} topInset={inset.top} pins={pins} play={tabFocused} me={me} centre={centre} focus={spot?.id} onPinPress={(id) => router.push({ pathname: '/p/[id]', params: { id } })} />}
     </TitledScreen>
   );
 }

@@ -1,6 +1,8 @@
 import type { api } from '@convex/_generated/api';
 import type { FunctionReturnType } from 'convex/server';
 
+import type { LatLng } from '@/utils/near';
+
 type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
 /**
  * `categories`: of the place's first entry in the list; they give the pin its colour (`categoryColor`).
@@ -8,17 +10,17 @@ type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
  */
 export type Pin = { id: string; name: string; lat: number; lng: number; radiusM?: number | null; count: number; deal: boolean; categories: readonly string[] };
 
-// shortcut: one city, hardcoded like the feed's citySlug; read cities.lat/lng once city #2 exists.
-export const CITY_CENTER = { lat: 50.8322, lng: 12.9252 };
+/** Chemnitz's centre: only where a map opens while the regions are still loading. */
+export const FALLBACK_CENTER = { lat: 50.8322, lng: 12.9252 };
 /** Zoom after the locate button: the streets around the viewer. */
 export const ME_ZOOM = 15;
 
 // OpenFreeMap: free vector tiles, no key (web + Android). shortcut: no SLA; self-host a Protomaps extract if it gets flaky.
 export const MAP_STYLE = { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark' };
 
-const fromCentre = (p: Pin) => Math.hypot((p.lng - CITY_CENTER.lng) * Math.cos((CITY_CENTER.lat * Math.PI) / 180), p.lat - CITY_CENTER.lat);
-/** Nearest to the city centre first: the order pins pop in. */
-export const centreOut = (pins: Pin[]) => [...pins].sort((a, b) => fromCentre(a) - fromCentre(b));
+const fromCentre = (p: Pin, c: LatLng) => Math.hypot((p.lng - c.lng) * Math.cos((c.lat * Math.PI) / 180), p.lat - c.lat);
+/** Nearest to the region's centre first: the order pins pop in. */
+export const centreOut = (pins: Pin[], centre: LatLng) => [...pins].sort((a, b) => fromCentre(a, centre) - fromCentre(b, centre));
 
 /** One pin per place, counting its events. Events without a place can't be placed on the map. */
 export function pinsOf(items: { place: FeedItem['place']; deal: unknown; categories: readonly string[] }[]): Pin[] {

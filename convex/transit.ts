@@ -6,7 +6,9 @@ import { env } from './lib/env';
 import { caller, tryHit } from './lib/rateLimit';
 import {
   inArea,
+  legUrl,
   pickHome,
+  pickLeg,
   planUrl,
   publishedUntil,
   toSpots,
@@ -15,8 +17,12 @@ import {
   type HomeAnswer,
   type Itinerary,
   type LatLng,
+  type LegAnswer,
+  type PlanAnswer,
   type Spot,
 } from './lib/transit';
+
+export type { LegAnswer, Mode } from './lib/transit';
 
 // "Wie komm ich heim?" (docs/tech/TRANSIT.md): thin proxy to our self-hosted MOTIS (TRANSIT_URL).
 // Nothing is stored and the home location is never logged: the device keeps the home stop and its answers.
@@ -42,7 +48,8 @@ export async function allowed(ctx: ActionCtx, name: string, perUser: number, per
   return ctx.runMutation(internal.transit.limit, { key: `${name}:${who.key}`, limit: who.user ? perUser : perIp, windowMs });
 }
 
-async function motis<T>(path: string): Promise<T | null> {
+/** GET from MOTIS; null when it's off, down, slow or answers an error. Logs reasons, never the URL. */
+export async function motis<T>(path: string): Promise<T | null> {
   if (!env.TRANSIT_URL) return null;
   try {
     const res = await fetch(`${env.TRANSIT_URL.replace(/\/$/, '')}${path}`, { signal: AbortSignal.timeout(TIMEOUT_MS) });
@@ -121,5 +128,22 @@ export const here = action({
     const spot = toSpots(res ?? [], 1)[0];
     // Name from the address, position from the phone: the person is exactly where they are.
     return spot ? { ...spot, lat: at.lat, lng: at.lng } : null;
+  },
+});
+
+const mode = v.union(v.literal('walk'), v.literal('transit'), v.literal('car'));
+
+/** One leg of an evening: from the previous stop to the next, arriving by `arriveBy`. Positions are venues, never logged. */
+export const leg = action({
+  args: { from: latLng, to: latLng, arriveBy: v.number(), mode },
+  // An evening has up to 3 legs, re-asked every 5 minutes and on each mode switch (src/hooks/use-legs.ts).
+  handler: async (ctx, { from, to, arriveBy, mode }): Promise<LegAnswer> => {
+    const now = Date.now();
+    if (!inArea(from) || !inArea(to) || !Number.isFinite(arriveBy) || arriveBy < now - 3_600_000 || arriveBy > now + 400 * 86_400_000) {
+      return { kind: 'unknown' };
+    }
+    if (!(await allowed(ctx, 'transitLeg', 150, 450))) return { kind: 'unknown' };
+    const res = await motis<PlanAnswer>(legUrl('', from, to, arriveBy, mode));
+    return res ? pickLeg(res, arriveBy, mode) : { kind: 'unknown' };
   },
 });

@@ -3,7 +3,8 @@ import { TurboModuleRegistry, View } from 'react-native';
 
 import { mapArea, mapPalette, mapPin, space, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { circleRing, CITY_CENTER, MAP_STYLE } from '@/utils/map-pins';
+import { circleRing, MAP_STYLE } from '@/utils/map-pins';
+import { useMapCentre } from '@/hooks/use-city';
 
 import type { PinPickerProps } from './pin-picker';
 
@@ -16,8 +17,9 @@ const MapLibre: typeof import('@maplibre/maplibre-react-native') | null =
 export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerProps) {
   const brand = useBrand();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const centre = useMapCentre();
   // Fixed per mount: the camera must not jump every time the pin moves.
-  const [start] = useState(() => ({ center: [(value ?? CITY_CENTER).lng, (value ?? CITY_CENTER).lat] as [number, number], zoom: value ? 15 : 12.5 }));
+  const [start] = useState(() => ({ center: [(value ?? centre).lng, (value ?? centre).lat] as [number, number], zoom: value ? 15 : 12.5 }));
   const data = useMemo<GeoJSON.FeatureCollection>(
     () => ({
       type: 'FeatureCollection',

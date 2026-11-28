@@ -23,6 +23,7 @@ import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
+import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
 import { brandArt, colors, icons, iconSize, planCard, radius, railCard, space, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -64,7 +65,8 @@ export type Fixed = Picture & {
 };
 
 const eventHref = (id: string) => ({ pathname: '/e/[id]', params: { id } }) as const;
-const mapsQuery = (place: string) => `${place}, Chemnitz`;
+// shortcut: plan payloads carry no town, so a place outside the city is searched with the region's city name (the pin, where known, keeps it right); add `town` to them once plans span towns.
+const mapsQuery = (place: string, city: string | undefined) => `${place}, ${city ?? 'Chemnitz'}`;
 
 /**
  * "Heute": the pill on the hero's picture while its evening is today. iOS: the symbol pulses (MOTION.md "Symbol
@@ -130,7 +132,8 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
     if ((await shareLink(optionPath(item), item.title)) === 'copied') toast.show(t('action.copied'));
   };
   const where = optionWhere(item);
-  const maps = where ? () => openInMaps(mapsQuery(where)) : undefined;
+  const { city } = useCity();
+  const maps = where ? () => openInMaps(mapsQuery(where, city?.name), item.lat != null && item.lng != null ? { lat: item.lat, lng: item.lng } : undefined) : undefined;
 
   return (
     <Pop play={celebrate}>
@@ -211,7 +214,7 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
               path={optionPath(item)}
               title={item.title}
               startsAt={item.startsAt}
-              location={where ? mapsQuery(where) : undefined}
+              location={where ? mapsQuery(where, city?.name) : undefined}
               style={{ flexGrow: 1 }}
             />
           )}
@@ -287,6 +290,7 @@ export function RailPoster({ item }: { item: PosterItem }) {
   const event = item.kind === 'event';
   const path = `/${event ? 'e' : 'p'}/${item._id}`;
   const place = event ? item.placeName : item.title;
+  const { city } = useCity();
   return (
     <Link href={event ? eventHref(item._id) : { pathname: '/p/[id]', params: { id: item._id } }} asChild>
       <Link.Trigger>
@@ -311,7 +315,7 @@ export function RailPoster({ item }: { item: PosterItem }) {
       <Link.Preview />
       <Link.Menu>
         <Link.MenuAction title={t('action.share')} icon="square.and.arrow.up" onPress={() => shareLink(path, item.title)} />
-        {place ? <Link.MenuAction title={t('action.maps')} icon="map" onPress={() => openInMaps(mapsQuery(place))} /> : null}
+        {place ? <Link.MenuAction title={t('action.maps')} icon="map" onPress={() => openInMaps(mapsQuery(place, city?.name))} /> : null}
       </Link.Menu>
     </Link>
   );

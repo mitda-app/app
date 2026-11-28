@@ -5,7 +5,8 @@ import { TurboModuleRegistry, View } from 'react-native';
 import { categoryColor, mapArea, mapPalette, mapPin, space, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStaggeredPins } from '@/hooks/use-staggered-pins';
-import { circleRing, CITY_CENTER, MAP_STYLE, ME_ZOOM } from '@/utils/map-pins';
+import { circleRing, MAP_STYLE, ME_ZOOM } from '@/utils/map-pins';
+import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 
@@ -46,6 +47,7 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
   }, [pins, focus, brand.selected]);
 
   const camera = useRef<CameraRef>(null);
+  const start = useMapCentre();
   useEffect(() => {
     if (centre) camera.current?.flyTo({ center: [centre.lng, centre.lat], zoom: ME_ZOOM });
   }, [centre]);
@@ -54,7 +56,7 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
   const { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } = MapLibre;
   return (
     <Map style={style} mapStyle={MAP_STYLE[scheme]} logo={false} compass={false} attributionPosition={{ top: topInset + space.sm, right: space.sm }} tintColor={brand.accent}>
-      <Camera ref={camera} initialViewState={{ center: [CITY_CENTER.lng, CITY_CENTER.lat], zoom: 12.5 }} />
+      <Camera ref={camera} initialViewState={{ center: [start.lng, start.lat], zoom: 12.5 }} />
       {/* MapLibre's own puck; only once the location permission is there (`me` is set). */}
       {me ? <NativeUserLocation /> : null}
       {/* Mounted before the pins, so its layers lie under them; a source of its own without onPress, so a tap goes through it. */}

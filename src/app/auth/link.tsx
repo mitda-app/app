@@ -14,6 +14,9 @@ import { store } from '@/utils/guest';
 import { track } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
 
+// A secret link or a personal page: never in a search index (docs/tech/SEO.md).
+export { noindex as generateMetadata } from '@/utils/seo';
+
 /** Landing page of the emailed sign-in link (web, or the app via universal link). Works only on the device that asked. */
 export default function MagicLinkRoute() {
   const { code } = useLocalSearchParams<{ code?: string }>();

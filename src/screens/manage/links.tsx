@@ -13,6 +13,7 @@ import { openLink, sourceText } from '@/components/link-card';
 import { Appear, slide } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -82,6 +83,7 @@ export function LinksSection(target: { eventId: string } | { placeId: string } |
   const [url, setUrl] = useState('');
   const [openId, setOpenId] = useState<string>();
   const { busy, error, run } = useRun();
+  const { city } = useCity();
 
   if (!data) return <ListSkeleton rows={2} />;
   const submit = async () => {
@@ -89,7 +91,7 @@ export function LinksSection(target: { eventId: string } | { placeId: string } |
   };
 
   return (
-    <Section title={t('links.edit.title')} footer={t('citySlug' in target ? 'links.edit.cityHint' : 'links.edit.hint')}>
+    <Section title={t('links.edit.title')} footer={t('citySlug' in target ? 'links.edit.cityHint' : 'links.edit.hint', { city: city?.name ?? 'Chemnitz' })}>
       {data.links.map((l) => (
         <LinkRow key={l._id} link={l} asAdmin={data.asAdmin} open={l._id === openId} onToggle={() => setOpenId(l._id === openId ? undefined : l._id)} />
       ))}

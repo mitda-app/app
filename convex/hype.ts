@@ -58,7 +58,7 @@ export const recompute = internalMutation({
     const known = new Map<string, Known>();
     const perCity: { events: string[]; places: string[] }[] = [];
     for (const city of await ctx.db.query('cities').collect()) {
-      const p = (await ctx.db.query('places').withIndex('by_city', (q) => q.eq('cityId', city._id)).take(CAP)).filter((x) => x.status === 'published');
+      const p = await ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP);
       const e = await ctx.db
         .query('events')
         .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', now).lt('startsAt', now + EVENTS_AHEAD))
@@ -182,7 +182,7 @@ async function tonight(
     const tz = city.timezone;
     const until = feedWindow('tonight', now, tz)[1]; // 06:00
     const on = (ms: number) => isTonight(ms, now, tz);
-    const places = (await ctx.db.query('places').withIndex('by_city', (q) => q.eq('cityId', city._id)).take(CAP)).filter((p) => p.status === 'published');
+    const places = await ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP);
     // shortcut: an event counts on the night it starts; a festival's later days get no label of their own.
     const events = (
       await ctx.db

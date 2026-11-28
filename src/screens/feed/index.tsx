@@ -21,6 +21,7 @@ import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
 import { iconSize, railCard, shift, space, stagger } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useCity } from '@/hooks/use-city';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNear } from '@/hooks/use-near';
 import { openedBefore } from '@/hooks/use-seen';
@@ -37,7 +38,7 @@ import { pull } from '@/utils/pull';
 
 import { AgeCard } from './age-card';
 import { FeedRow, FeedSkeleton, LeadCard, PickCard, reasonText, teaserFor, type FeedItem, type FeedPlace } from './event-card';
-import { FLAGS, RANGES, filterLabels, heroTitle, pickRange, resetFilters, timeGroup } from './filters';
+import { FLAGS, RANGES, filterLabels, heroTitle, pickRange, resetFilters, timeGroup, townIn } from './filters';
 import { PlanBar } from './plan-bar';
 import { WelcomeCard } from './welcome-card';
 import { DayBar } from './day-bar';
@@ -111,13 +112,16 @@ export function Feed() {
   // This week's Wochenend-Drop leads the page when there is one. Waited for, so the lead doesn't swap after the page is up.
   const drop = useDrop();
   const loading = feedLoading || drop === undefined;
+  const region = useCity();
+  const { slug, city } = region;
+  const cityName = city?.name ?? 'Chemnitz';
   // Rain tonight: the places (indoor first) become the "Regenplan".
-  const weather = useQuery(api.weather.tonight, { citySlug: 'chemnitz', now });
-  const links = useQuery(api.links.feed, { citySlug: 'chemnitz', now });
+  const weather = useQuery(api.weather.tonight, { citySlug: slug, now });
+  const links = useQuery(api.links.feed, { citySlug: slug, now });
 
-  const labels = filterLabels(filters);
+  const labels = filterLabels(filters, region);
   const filtered = labels.length > 0;
-  const filterKey = [range, kind, filters.category, ...FLAGS.filter((f) => filters.flags[f])].join();
+  const filterKey = [range, kind, filters.category, townIn(filters, slug), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
   const reset = () => {
     haptic.select();
@@ -303,7 +307,7 @@ export function Feed() {
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessibilityLiveRegion="polite">
                   <WavingHand size={iconSize.hero} wave={eager} />
                   <ThemedText variant="subhead" tone="secondaryLabel" style={{ flex: 1 }}>
-                    {t('feed.eagerPull')}
+                    {t('feed.eagerPull', { city: cityName })}
                   </ThemedText>
                 </View>
               </Appear>
@@ -412,7 +416,7 @@ export function Feed() {
       case 'links':
         return (
           <Appear style={{ gap: space.sm }}>
-            <SectionHeader level="editorial" title={t('links.rail')} />
+            <SectionHeader level="editorial" title={t('links.rail', { city: cityName })} />
             <Rail>
               {row.items.map((link, i) => (
                 <StaggerIn key={link._id} index={i} play={tabFocused}>
@@ -461,7 +465,7 @@ export function Feed() {
           <Message
             icon={filtered ? 'kitten-lamp' : range === 'tonight' ? 'sleepy-bed' : 'bus-stop'}
             title={t('feed.emptyTitle')}
-            body={filtered ? t('feed.emptyFiltered') : range === 'tonight' ? t('feed.emptyTonight') : range === 'weekend' ? t('feed.empty') : t('feed.emptyOther')}
+            body={filtered ? t('feed.emptyFiltered') : range === 'tonight' ? t('feed.emptyTonight', { city: cityName }) : range === 'weekend' ? t('feed.empty') : t('feed.emptyOther')}
             action={
               filtered
                 ? { label: t('feed.resetFilters'), onPress: reset }

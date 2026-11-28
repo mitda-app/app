@@ -12,6 +12,10 @@ crons.daily('delete expired deal claims', { hourUTC: 3, minuteUTC: 45 }, interna
 // After 90 days a redemption keeps no user or device (privacy text § 9).
 crons.daily('anonymize old redemptions', { hourUTC: 3, minuteUTC: 40 }, internal.redemptions.anonymize, {});
 crons.daily('delete old rounds', { hourUTC: 3, minuteUTC: 15 }, internal.rounds.cleanup, {});
+// Saved "Überrasch mich" evenings (SURPRISE_ME.md) go a day after their last stop.
+crons.daily('delete old evenings', { hourUTC: 3, minuteUTC: 20 }, internal.evenings.cleanup, {});
+// Routed walking minutes between nearby places for the evening engine (convex/walks.ts); quiet hours, MOTIS is shared.
+crons.daily('refresh walking times', { hourUTC: 4, minuteUTC: 10 }, internal.walks.refreshAll, {});
 // Repeating events (MANAGE.md): keep every series materialised 8 weeks ahead.
 crons.daily('materialize event series', { hourUTC: 3, minuteUTC: 30 }, internal.series.materializeAll, {});
 // Wochenend-Drop (MANAGE.md): publish scheduled drops that are due and send the push once.

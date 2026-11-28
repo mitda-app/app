@@ -1,10 +1,15 @@
 // "Überrasch mich" evening builder (docs/tech/SURPRISE_ME.md). Pure: candidates come scored-ready from convex/surprise.ts.
 // Rule-based greedy search with seeded jitter: the same seed gives the same evening, "Neu mischen" sends a new seed.
+// Smart times: wall-clock windows per type (bars from 17:00, clubs from 22:30, cafés end by 20:00), flexible stays that
+// fill the gaps, places start on the quarter hour, deals pull a start to their first quarter. Each leg is walk or transit;
+// the best route wins (stops minus leg minutes minus sameness), one evening.
 import type { Setting } from './weather.ts';
 
 export type StopType = 'event' | 'bar' | 'club';
 export type Vibe = 'chill' | 'party' | 'kultur' | 'aktiv';
 export type Relax = 'distance' | 'budget' | 'vibe';
+export type Mode = 'walk' | 'transit' | 'car';
+export type Why = 'deal' | 'followed' | 'hype' | 'near';
 
 export type Candidate = {
   id: string;
@@ -21,6 +26,8 @@ export type Candidate = {
   dealAt: (ms: number) => boolean;
   /** Places with known opening hours: open from … to without a break. Unset = hours unknown. */
   open?: (from: number, to: number) => boolean;
+  followed?: boolean; // the user follows this place
+  hype?: number; // 0–1
 };
 
 export type Options = {
@@ -33,22 +40,47 @@ export type Options = {
   seed: number;
   /** Weather multiplier for a stop's time (WEATHER.md); 1 without data. */
   weather: (from: number, to: number, setting: Setting) => number;
+  startAt?: number; // "Wann geht's los?" (ms); the evening starts at max(now, startAt)
+  midnight: number; // local midnight of the evening's day; type windows are wall-clock minutes since it
+  walk?: (a: string, b: string) => number | undefined; // routed walking minutes between two place ids
 };
 
-/** `end`: when the group leaves, cut at the end of the evening (the getting-home check reads it). */
-export type Stop = { id: string; kind: 'event' | 'place'; at: number; end?: number };
+/** Estimate from the previous stop to this one. */
+export type Leg = { mode: Mode; minutes: number };
+/** `end`: when the group leaves, cut at the end of the evening (the getting-home check reads it). First stop has no `leg`. */
+export type Stop = { id: string; kind: 'event' | 'place'; at: number; end?: number; leg?: Leg; why?: Why };
 /** `relaxed`: the constraints given up to find it, in that order. `single` = nothing combined, these are just the best single picks. */
 export type Evening = { stops: Stop[]; relaxed: Relax[]; single?: true };
 
 const MIN = 60_000;
 const SLOT = 15 * MIN;
-const MAX_WALK = 15; // minutes, straight line at 80 m/min (routed walking later)
-const MAX_WAIT = 45 * MIN; // longest gap before an event starts
+const DETOUR = 1.3; // streets vs straight line
+const MAX_WALK = 15; // minutes; longer goes by transit
+const MAX_TRANSIT = 30; // minutes per transit leg
+const MAX_TRANSIT_RELAXED = 45; // once 'distance' is relaxed
+const MAX_WAIT = 45 * MIN; // longest idle gap after an event
+const ARRIVE_EARLY = 15 * MIN; // at an event before it starts
+const SHIFT = 60 * MIN; // the first stop may start this much later for a deal
 const MAX_EVENT_STAY = 150 * MIN;
+const CLUB_STAY = 120 * MIN; // when a club closes before the end of the evening
 const ANCHORS = 15; // top candidates tried as the anchor of each template
-const RESULTS = 3;
+const PICKS = 3; // single picks when nothing combines
+const JITTER = 0.3; // only breaks near-ties
+const LEG_COST = 0.04; // per leg minute
+const TRANSIT_COST = 0.1; // flat extra per transit leg (changing, waiting)
+const SAMENESS = 0.5; // per pair of stops with the same categories (not in a Kneipentour)
 
-const STAY: Record<Exclude<StopType, 'event'>, number> = { bar: 90 * MIN, club: 120 * MIN };
+// Wall-clock windows in minutes since midnight.
+const BAR_FROM = 17 * 60; // bars and beer gardens fill from the evening on
+const CLUB_FROM = 22 * 60 + 30; // nobody's in a club before
+const CAFE_UNTIL = 20 * 60; // cafés close early
+const BEERGARDEN_UNTIL = 22 * 60; // quiet hours outside
+
+// Minutes per place stop; a club stays to the end of the evening.
+const STAY: Record<'bar' | 'club', { min: number; def: number; max: number }> = {
+  bar: { min: 60 * MIN, def: 90 * MIN, max: 150 * MIN },
+  club: { min: 60 * MIN, def: Infinity, max: Infinity },
+};
 
 const VIBES: Record<Vibe, string[]> = {
   chill: ['cafe', 'bar', 'beergarden', 'quiz', 'games', 'culture', 'market'],
@@ -82,45 +114,106 @@ function random(seed: number) {
   };
 }
 
-/** Walking minutes between two candidates; unknown coordinates count as a short walk. */
-export function walkMinutes(a: Candidate, b: Candidate) {
-  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return 10;
+const quarter = (ms: number) => Math.ceil(ms / SLOT) * SLOT;
+
+function meters(a: Candidate, b: Candidate) {
+  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return null;
   const rad = Math.PI / 180;
   const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
   const y = (b.lat - a.lat) * rad;
-  const meters = Math.sqrt(x * x + y * y) * 6_371_000;
-  return Math.ceil(meters / 80 / 5) * 5;
+  return Math.sqrt(x * x + y * y) * 6_371_000;
 }
 
-type Placed = { c: Candidate; at: number; end: number };
+/** Walking minutes between two candidates (straight line with detour); unknown coordinates count as a short walk. */
+export function walkMinutes(a: Candidate, b: Candidate) {
+  const m = meters(a, b);
+  return m == null ? 10 : Math.ceil((m * DETOUR) / 80);
+}
+
+/** Walk up to 15 min (routed when known), else transit: ~10 min to the stop and waiting, then ~350 m/min. Never car. */
+export function legBetween(a: Candidate, b: Candidate, walk?: Options['walk']): Leg {
+  const routed = walk?.(a.id, b.id);
+  const minutes = routed != null ? Math.ceil(routed) : walkMinutes(a, b);
+  const m = meters(a, b);
+  if (minutes <= MAX_WALK || m == null) return { mode: 'walk', minutes };
+  return { mode: 'transit', minutes: Math.ceil((10 + m / 350) / 5) * 5 };
+}
+
+type Placed = { c: Candidate; at: number; end: number; leg?: Leg };
 
 /**
  * Opening hours: a place is only picked when it is open for its whole stop (up to the end of the evening).
  * Places with unknown hours are left out as long as the ones with known hours are enough for a combined evening;
  * otherwise they count as open, as before hours existed. The start of a tour is the guest's own pick and always stays.
+ * null = nothing at all tonight.
  */
-export function buildEvenings(candidates: Candidate[], o: Options): Evening[] {
+export function buildEvening(candidates: Candidate[], o: Options): Evening | null {
   const known = candidates.filter((c) => c.kind === 'event' || c.open || c.id === o.startId);
   if (known.length < candidates.length) {
     const strict = build(known, o);
-    if (strict.length > 0 && !strict[0].single) return strict;
+    if (strict && !strict.single) return strict;
   }
   return build(candidates, o);
 }
 
-function build(candidates: Candidate[], o: Options): Evening[] {
+function build(candidates: Candidate[], o: Options): Evening | null {
   const rand = random(o.seed);
-  const jitter = new Map(candidates.map((c) => [c.id, rand() * 0.8]));
-  const startMin = Math.ceil(o.now / SLOT) * SLOT;
+  const jitter = new Map(candidates.map((c) => [c.id, rand() * JITTER]));
+  const begin = Math.max(o.now, o.startAt ?? 0);
+  const first = quarter(begin);
   const stages: Relax[][] = [[], ['distance'], ['distance', 'budget'], ['distance', 'budget', 'vibe']];
 
   const vibeMatch = (c: Candidate) => !o.vibe || c.categories.some((cat) => VIBES[o.vibe!].includes(cat));
-  const score = (c: Candidate, at: number, end: number) =>
-    (1 + (c.kind === 'event' ? 0.5 : 0) + (o.vibe && vibeMatch(c) ? 1 : 0) + (c.dealAt(at) ? 2 : 0) + jitter.get(c.id)!) *
-    o.weather(at, end, c.setting);
-  const placeAt = (c: Candidate, at: number): Placed => ({ c, at, end: at + STAY[c.type as 'bar' | 'club'] });
-  const eventAt = (c: Candidate): Placed => ({ c, at: c.start!, end: Math.min(c.end ?? c.start! + 120 * MIN, c.start! + MAX_EVENT_STAY) });
-  const isOpen = (p: Placed) => !p.c.open || p.c.open(p.at, Math.min(p.end, o.windowEnd));
+  // [from, until] in ms; a place with several kinds counts as the latest-open one.
+  const windowOf = (c: Candidate): [number, number] => {
+    const has = (cat: string) => c.categories.includes(cat);
+    const [from, until] =
+      c.type === 'club' ? [CLUB_FROM, Infinity] : has('bar') ? [BAR_FROM, Infinity]
+      : has('beergarden') ? [BAR_FROM, BEERGARDEN_UNTIL] : has('cafe') ? [0, CAFE_UNTIL] : [BAR_FROM, Infinity];
+    return [o.midnight + from * MIN, Math.min(o.midnight + until * MIN, o.windowEnd)];
+  };
+  // A deal counts when it is valid on arrival (the card shows it) and for at least half the stay (sampled per quarter).
+  const deal = (p: Placed) => {
+    let n = 0;
+    let ok = 0;
+    for (let t = p.at; t < p.end; t += SLOT, n++) if (p.c.dealAt(t)) ok++;
+    return p.c.dealAt(p.at) && ok * 2 >= n;
+  };
+  const value = (p: Placed) =>
+    (1 + (p.c.kind === 'event' ? 0.5 : 0) + (o.vibe && vibeMatch(p.c) ? 1 : 0) + (deal(p) ? 2 : 0) +
+      (p.c.followed ? 0.75 : 0) + (p.c.hype ?? 0) * 0.75 + jitter.get(p.c.id)!) *
+    o.weather(p.at, p.end, p.c.setting);
+  const worth = (ps: Placed[]) =>
+    ps.reduce((s, p) => s + value(p) - (p.leg ? p.leg.minutes * LEG_COST + (p.leg.mode === 'transit' ? TRANSIT_COST : 0) : 0), 0);
+  const key = (c: Candidate) => [...c.categories].sort().join();
+  const sameness = (ps: Placed[]) =>
+    o.tour ? 0 : ps.reduce((n, p, i) => n + ps.slice(i + 1).filter((q) => key(q.c) === key(p.c)).length, 0) * SAMENESS;
+  const top = <T,>(list: T[], f: (x: T) => number) => list.reduce<T | null>((m, x) => (m === null || f(x) > f(m) ? x : m), null);
+
+  const eventAt = (c: Candidate): Placed => ({ c, at: c.start!, end: Math.min(c.end ?? c.start! + 120 * MIN, c.start! + MAX_EVENT_STAY, o.windowEnd) });
+  // A place from `at` until `end` (default: its usual stay, cut at its window): inside the window, long enough, open throughout.
+  const stay = (c: Candidate, at: number, end?: number): Placed | null => {
+    const [from, until] = windowOf(c);
+    const s = STAY[c.type as 'bar' | 'club'];
+    const to = end ?? Math.min(at + s.def, until);
+    if (at < from || to > until || to - at < s.min || to - at > s.max) return null;
+    if (c.open && !c.open(at, to)) return c.type === 'club' && end == null && to > at + CLUB_STAY ? stay(c, at, at + CLUB_STAY) : null;
+    return { c, at, end: to };
+  };
+  // Start quarters between `lo` and `hi`: a deal's first quarter if one begins in between (preferred), else the earliest.
+  const starts = (c: Candidate, lo: number, hi: number) => {
+    const t0 = quarter(Math.max(lo, windowOf(c)[0]));
+    for (let t = t0 + SLOT; t <= hi; t += SLOT) if (c.dealAt(t) && !c.dealAt(t - SLOT)) return [t, t0];
+    return [t0];
+  };
+  const place = (c: Candidate, lo: number, hi: number, end?: number) => starts(c, lo, hi).map((t) => stay(c, t, end)).find(Boolean) ?? null;
+  // The stop before stays on until `end`; the first stop starts later instead of staying too long.
+  const stretch = (p: Placed, end: number, isFirst: boolean) => {
+    if (end <= p.end) return p;
+    const max = STAY[p.c.type as 'bar' | 'club'].max;
+    const s = stay(p.c, isFirst && end - p.at > max ? quarter(end - max) : p.at, end);
+    return s && { ...s, leg: p.leg };
+  };
 
   for (const relaxed of stages) {
     const pool = candidates.filter(
@@ -128,82 +221,94 @@ function build(candidates: Candidate[], o: Options): Evening[] {
         (relaxed.includes('budget') || c.price <= o.budget) &&
         (relaxed.includes('vibe') || vibeMatch(c)) &&
         (!o.tour || c.type === 'bar') &&
-        (c.kind === 'place' || (c.start! >= o.now && c.start! + 60 * MIN <= o.windowEnd)),
+        (c.kind === 'place' || (c.start! >= begin && c.start! + 60 * MIN <= o.windowEnd)),
     );
-    const walkOk = (a: Candidate, b: Candidate) => relaxed.includes('distance') || walkMinutes(a, b) <= MAX_WALK;
-    const best = (list: Placed[]) => list.reduce<Placed | null>((m, p) => (!m || score(p.c, p.at, p.end) > score(m.c, m.at, m.end) ? p : m), null);
+    const legFor = (a: Candidate, b: Candidate) => {
+      const leg = legBetween(a, b, o.walk);
+      return leg.mode === 'walk' || leg.minutes <= (relaxed.includes('distance') ? MAX_TRANSIT_RELAXED : MAX_TRANSIT) ? leg : null;
+    };
+    const places = (type: StopType, used: Set<string>) => pool.filter((c) => c.type === type && c.kind === 'place' && !used.has(c.id));
 
-    // Next stop after `prev`, or the stop before `next` (places only: events have fixed times).
-    const after = (prev: Placed, type: StopType, used: Set<string>) =>
-      best(
-        pool
-          .filter((c) => c.type === type && !used.has(c.id) && walkOk(prev.c, c))
-          .flatMap((c) => {
-            const arrival = prev.end + walkMinutes(prev.c, c) * MIN;
-            if (c.kind === 'event') return c.start! >= arrival && c.start! - arrival <= MAX_WAIT ? [eventAt(c)] : [];
-            return arrival + 60 * MIN <= o.windowEnd ? [placeAt(c, arrival)].filter(isOpen) : [];
-          }),
-      );
+    // The place before an event: leaves so the group is there 15 min early, stays up to its max (starts later if the gap is longer).
     const before = (next: Placed, type: StopType, used: Set<string>) =>
-      best(
-        pool
-          .filter((c) => c.type === type && c.kind === 'place' && !used.has(c.id) && walkOk(c, next.c))
-          .flatMap((c) => {
-            const end = next.at - walkMinutes(c, next.c) * MIN;
-            const at = Math.max(startMin, end - STAY[c.type as 'bar' | 'club']);
-            return end - at >= 45 * MIN ? [{ c, at, end }].filter(isOpen) : [];
-          }),
+      top(
+        places(type, used).flatMap((c) => {
+          const leg = legFor(c, next.c);
+          if (!leg) return [];
+          const end = next.at - ARRIVE_EARLY - leg.minutes * MIN;
+          const p = place(c, Math.max(first, end - STAY[type as 'bar' | 'club'].max), end, end);
+          return p ? [[p, { ...next, leg }]] : [];
+        }),
+        worth,
+      );
+    // The next place: starts on the quarter after the leg (or at its window / deal); the stop before fills the gap.
+    const after = (prev: Placed, type: StopType, used: Set<string>, isFirst: boolean) =>
+      top(
+        places(type, used).flatMap((c) => {
+          const leg = legFor(prev.c, c);
+          if (!leg) return [];
+          const arrival = prev.end + leg.minutes * MIN;
+          const slack = prev.c.kind === 'event' ? MAX_WAIT : Math.min(prev.at + STAY[prev.c.type as 'bar' | 'club'].max, windowOf(prev.c)[1]) - prev.end;
+          for (const t of starts(c, arrival, arrival + slack)) {
+            const next = stay(c, t);
+            const stayed = next && (prev.c.kind === 'event' ? (t - arrival <= MAX_WAIT ? prev : null) : stretch(prev, t - leg.minutes * MIN, isFirst));
+            if (next && stayed) return [[stayed, { ...next, leg }]];
+          }
+          return [];
+        }),
+        worth,
       );
 
-    const found: { stops: Placed[]; score: number }[] = [];
+    let found: { stops: Placed[]; score: number } | null = null;
     for (const template of o.tour ? TOUR : TEMPLATES) {
       const k = Math.max(0, template.indexOf('event'));
       const forced = o.startId && k === 0 ? candidates.find((c) => c.id === o.startId) : undefined;
-      const anchors = (forced ? [forced] : pool.filter((c) => c.type === template[k]))
-        .map((c) => (c.kind === 'event' ? eventAt(c) : placeAt(c, startMin)))
-        .filter((p) => p.at + 60 * MIN <= o.windowEnd && (p.c === forced || isOpen(p)))
-        .sort((a, b) => score(b.c, b.at, b.end) - score(a.c, a.at, a.end))
+      const anchors = (forced ? [{ ...forced, open: undefined }] : pool.filter((c) => c.type === template[k]))
+        .map((c) => (c.kind === 'event' ? eventAt(c) : place(c, first, first + SHIFT)))
+        .filter((p): p is Placed => !!p)
+        .sort((a, b) => value(b) - value(a))
         .slice(0, ANCHORS);
       for (const anchor of anchors) {
         const stops: (Placed | null)[] = template.map(() => null);
         stops[k] = anchor;
         const used = new Set([anchor.c.id]);
         for (let i = k - 1; i >= 0 && stops[i + 1]; i--) {
-          stops[i] = before(stops[i + 1]!, template[i], used);
-          if (stops[i]) used.add(stops[i]!.c.id);
+          const r = before(stops[i + 1]!, template[i], used);
+          if (!r) break;
+          [stops[i], stops[i + 1]] = r;
+          used.add(r[0].c.id);
         }
         for (let i = k + 1; i < template.length && stops[i - 1]; i++) {
-          stops[i] = after(stops[i - 1]!, template[i], used);
-          if (stops[i]) used.add(stops[i]!.c.id);
+          const r = after(stops[i - 1]!, template[i], used, i === 1);
+          if (!r) break;
+          [stops[i - 1], stops[i]] = r;
+          used.add(r[1].c.id);
         }
         if (stops.every(Boolean)) {
           const full = stops as Placed[];
-          found.push({ stops: full, score: full.reduce((s, p) => s + score(p.c, p.at, p.end), 0) });
+          const score = worth(full) - sameness(full);
+          if (!found || score > found.score) found = { stops: full, score };
         }
       }
     }
-
-    // Top 3, each with a different anchor so the options really differ.
-    const picked: Placed[][] = [];
-    const anchorsUsed = new Set<string>();
-    for (const f of found.sort((a, b) => b.score - a.score)) {
-      const anchor = (f.stops.find((p) => p.c.kind === 'event') ?? f.stops[0]).c.id;
-      if (anchorsUsed.has(anchor)) continue;
-      anchorsUsed.add(anchor);
-      picked.push(f.stops);
-      if (picked.length === RESULTS) break;
-    }
-    if (picked.length > 0) return picked.map((stops) => ({ stops: stops.map((p) => ({ id: p.c.id, kind: p.c.kind, at: p.at, end: Math.min(p.end, o.windowEnd) })), relaxed }));
+    if (found) return { stops: found.stops.map(out), relaxed };
   }
 
   // Nothing combines: the best single picks ("Heute ist wenig los").
-  return candidates
-    .filter((c) => c.kind === 'place' || (c.start! >= o.now && c.start! < o.windowEnd))
-    .map((c) => (c.kind === 'event' ? eventAt(c) : placeAt(c, startMin)))
-    .filter(isOpen)
-    .sort((a, b) => score(b.c, b.at, b.end) - score(a.c, a.at, a.end))
-    .slice(0, RESULTS)
-    .map((p) => ({ stops: [{ id: p.c.id, kind: p.c.kind, at: p.at, end: Math.min(p.end, o.windowEnd) }], relaxed: ['distance', 'budget', 'vibe'] as Relax[], single: true as const }));
+  const singles = candidates
+    .filter((c) => c.kind === 'place' || (c.start! >= begin && c.start! < o.windowEnd))
+    .map((c) => (c.kind === 'event' ? eventAt(c) : place(c, first, first + SHIFT)))
+    .filter((p): p is Placed => !!p)
+    .sort((a, b) => value(b) - value(a))
+    .slice(0, PICKS)
+    .sort((a, b) => a.at - b.at); // best three, shown in time order
+  return singles.length ? { stops: singles.map(out), relaxed: ['distance', 'budget', 'vibe'], single: true } : null;
+
+  function out(p: Placed): Stop {
+    const why: Why | undefined = deal(p) ? 'deal' : p.c.followed ? 'followed' : (p.c.hype ?? 0) >= 0.6 ? 'hype'
+      : p.leg?.mode === 'walk' && p.leg.minutes <= 5 ? 'near' : undefined;
+    return { id: p.c.id, kind: p.c.kind, at: p.at, end: Math.min(p.end, o.windowEnd), leg: p.leg, why };
+  }
 }
 
 /** Stop type of a place by category; null = not an evening stop. */

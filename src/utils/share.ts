@@ -43,6 +43,18 @@ export function openTransitRoute(app: 'apple' | 'google', from: { lat: number; l
   return Linking.openURL(url);
 }
 
+/** From one stop of an evening to the next in that travel mode: Apple Maps on iOS, Google Maps elsewhere (docs/tech/SURPRISE_ME.md). */
+// `_toName`: neither maps URL labels a directions target given as coordinates; kept so a later label needs no caller change.
+export function openRoute(from: { lat: number; lng: number }, to: { lat: number; lng: number }, mode: 'walk' | 'transit' | 'car', _toName: string) {
+  const a = `${from.lat},${from.lng}`;
+  const b = `${to.lat},${to.lng}`;
+  const url =
+    process.env.EXPO_OS === 'ios'
+      ? `maps://?saddr=${a}&daddr=${b}&dirflg=${{ walk: 'w', transit: 'r', car: 'd' }[mode]}`
+      : `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}&travelmode=${{ walk: 'walking', transit: 'transit', car: 'driving' }[mode]}`;
+  return Linking.openURL(url);
+}
+
 /**
  * Opens the system maps app with the address (Apple Maps on iOS, Google Maps / chooser elsewhere).
  * `at`: a point the address doesn't say, e.g. an entrance of a big site; `query` is then only the label of its pin.

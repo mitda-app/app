@@ -18,6 +18,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { space, touchTarget } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -38,13 +39,14 @@ const padded = { padding: space.lg } as const;
 function Create({ swap }: Pick<PaneProps, 'swap'>) {
   const toast = useToast();
   const createOrganizer = useMutation(api.adminContent.createOrganizer);
+  const { slug } = useCity();
   const [name, setName] = useState('');
   const [contactName, setContactName] = useState('');
   const [contact, setContact] = useState('');
   const { busy, error, run } = useRun();
   const [created, setCreated] = useState<{ organizerId: string; inviteToken: string }>();
 
-  const submit = () => run(async () => setCreated(await createOrganizer({ name, contactName, contact })));
+  const submit = () => run(async () => setCreated(await createOrganizer({ name, contactName, contact, citySlug: slug })));
 
   if (created) {
     const path = `/invite/${created.inviteToken}`;

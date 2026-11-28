@@ -1,6 +1,7 @@
 import { openSettings } from 'expo-linking';
 import { View } from 'react-native';
 
+import { metersToRegion } from '@convex/lib/town';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { IconButton } from '@/components/icon-button';
@@ -8,14 +9,14 @@ import { Appear } from '@/components/motion';
 import { Floating } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
 import { radius, space } from '@/constants/theme';
+import { useCities } from '@/hooks/use-city';
 import { useNear, useNearText } from '@/hooks/use-near';
 import { t } from '@/i18n';
-import { CITY_CENTER } from '@/utils/map-pins';
+import { FALLBACK_CENTER } from '@/utils/map-pins';
 import { metersBetween, type LatLng } from '@/utils/near';
 
 const web = process.env.EXPO_OS === 'web';
 // Soft geofence: further than this from where our pins are, we say we're not there yet (it never blocks anything).
-// shortcut: one city, so CITY_CENTER stands for every pin; measure to the nearest city's centre once city #2 exists.
 const AREA_M = 25_000;
 
 /** "12 Min. zu Fuß" / "4,5 km" from where the viewer is (or from home) to a place; nothing while neither is known. */
@@ -35,7 +36,9 @@ export function Distance({ lat, lng }: { lat?: number; lng?: number }) {
  */
 export function NearHint({ floating }: { floating?: boolean }) {
   const { denied, pos } = useNear();
-  const away = !denied && !!pos && metersBetween(pos, CITY_CENTER) > AREA_M;
+  const cities = useCities();
+  // Far from every region; Chemnitz's centre while they load.
+  const away = !denied && !!pos && (cities ? Math.min(...cities.map((c) => metersToRegion(pos, c))) : metersBetween(pos, FALLBACK_CENTER)) > AREA_M;
   if (!denied && !away) return null;
   // Over the map (`floating`) it needs a surface of its own: a glass panel like the controls above it.
   if (floating) {

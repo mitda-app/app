@@ -2,12 +2,12 @@ import { v } from 'convex/values';
 
 import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
-import { eventRow, eventsIn, placeRow } from './feed';
+import { eventRow, eventsIn, inTown, placeRow, townFilter } from './feed';
 import { activeDeal, dealValidAt } from './lib/deals';
 import { matches, MIN_QUERY } from './lib/search';
 import { cardTime } from './lib/span';
 
-const SAMPLE_CAP = 1000; // shortcut: scans the city's upcoming events and its places in memory, fine for one city; add a search index past ~1k
+const SAMPLE_CAP = 1000; // shortcut: scans the city's upcoming events and its places in memory, fine for one region (places: published only); add a search index past ~1k
 const LIMIT = 30;
 const MAX_TEXT = 80;
 
@@ -25,6 +25,7 @@ export const find = query({
     text: v.string(),
     category: v.optional(v.string()),
     labelHits: v.optional(v.array(v.string())),
+    town: townFilter,
   },
   handler: async (ctx, args) => {
     const text = args.text.trim().slice(0, MAX_TEXT);
@@ -41,16 +42,17 @@ export const find = query({
       (matches(text, fields) || (args.labelHits ?? []).some((c) => categories.includes(c)));
 
     const upcoming = await eventsIn(ctx, city._id, args.now); // also a festival that is on right now
-    const allPlaces = await ctx.db
+    const publishedPlaces = await ctx.db
       .query('places')
-      .withIndex('by_city', (q) => q.eq('cityId', city._id))
+      .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
       .take(SAMPLE_CAP);
-    const published = new Map<string, Doc<'places'>>(allPlaces.filter((p) => p.status === 'published').map((p) => [p._id, p]));
+    const published = new Map<string, Doc<'places'>>(publishedPlaces.map((p) => [p._id, p]));
 
     const series = new Set<string>();
     const events = upcoming
       .map((event) => ({ event, place: (event.placeId && published.get(event.placeId)) || null }))
       .filter(({ event, place }) => {
+        if (!inTown(place, args.town)) return false;
         if (!hit(event.categories, [event.title, place?.name, place?.address, ...(event.program ?? []).flatMap((s) => [s.title, s.stage])])) return false;
         if (!event.seriesId) return true;
         if (series.has(event.seriesId)) return false;
@@ -59,7 +61,7 @@ export const find = query({
       })
       .slice(0, LIMIT);
     const places = [...published.values()]
-      .filter((place) => hit(place.categories, [place.name, place.address]))
+      .filter((place) => inTown(place, args.town) && hit(place.categories, [place.name, place.address]))
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, LIMIT);
 

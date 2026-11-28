@@ -234,8 +234,8 @@ export const nextSlot = query({
   args: { now: v.number(), citySlug: v.optional(v.string()) },
   handler: async (ctx, { now, citySlug }) => {
     await requireAdmin(ctx);
-    const city = citySlug ? await requireCity(ctx, citySlug) : await ctx.db.query('cities').first();
-    if (!city) throw new ConvexError('no city');
+    if (!citySlug) throw new ConvexError('no city');
+    const city = await requireCity(ctx, citySlug);
     return nextSlotAt(now, city.timezone);
   },
 });

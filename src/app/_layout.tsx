@@ -99,6 +99,8 @@ export default function RootLayout() {
             name="age"
             options={{ title: t('age.title'), ...sheetScreenOptions }}
           />
+          {/* Switch region (Account; only offered with 2+ regions). */}
+          <Stack.Screen name="region" options={{ title: t('account.region'), ...sheetScreenOptions }} />
           {/* Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md). */}
           {/* confirm(): our "are you sure?" sheet, never a native alert. */}
           <Stack.Screen name="confirm" options={sheetScreenOptions} />

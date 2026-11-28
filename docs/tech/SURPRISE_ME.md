@@ -3,6 +3,8 @@
 Product context: [../PRODUCT.md §7](../PRODUCT.md#7-feature-ideas--status-after-owner-review-2026-11-25). Approved, high priority.
 Goal: the group gives a few inputs, and the app returns a complete evening of 1–4 stops, with deals where possible. **Rule-based with some randomness, no ML.**
 
+> **v2 (decided 2026-11-28):** one evening instead of plans A/B/C, smart times, how to get from stop to stop (walk / ÖPNV / Auto per leg), saving and sharing (`/a/<token>`). See [v2](#v2-2026-11-28) below; where older text on this page differs, v2 wins.
+
 ## Inputs
 
 | Input | UI | Default |
@@ -10,7 +12,7 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
 | Group size | stepper | 4 |
 | Budget per person | 3 chips (€ / €€ / €€€) | €€ |
 | Vibe | chips: chill, party, kultur, aktiv, essen | none |
-| Time window | "heute ab …" | now → 02:00 |
+| Time window | "Wann geht's los?" chips: Jetzt, 18–23 Uhr still ahead | Jetzt from 18:00, else 19:00; ends 02:00 |
 | Filters | alcohol-free, free only, indoor only | from user profile |
 | Start | current location (coarse) or a stop | current location |
 
@@ -30,7 +32,7 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
    - nothing tonight anymore from there: "Von hier fährt heute nichts mehr heim" with the first morning time. Walking distance, no data or newer answer kinds: no row.
    - no home: one row "Wo wohnst du?" → the home sheet (`/home`).
    Pure rule: `src/screens/surprise/way-home.ts` (tested next to it); each stop carries `end` (cut at the end of the window) from the engine.
-6. Return the **top 3 sequences**. The user can swap a single stop ("anderer Ort") or reroll everything ("Neu mischen").
+6. ~~Return the top 3 sequences.~~ (v2: one evening.) The user can swap a single stop ("anderer Ort") or reroll everything ("Neu mischen").
 
 Greedy search over a small candidate set (top ~30 per stop type) is fast enough. No solver is needed.
 
@@ -61,3 +63,22 @@ Known gaps, as shortcuts in the code:
 ## Failure behaviour
 
 If fewer than 2 stops fit the constraints, relax them in order (walking distance → budget → vibe) and tell the user which constraint was relaxed. If nothing fits, show "Heute ist wenig los" with the top 3 single items from the feed.
+
+## v2 (2026-11-28)
+
+Owner review: the times read random ("ab 20:15 …, ab 21:55 …": stop 1 was always now rounded to 15 min, every place 90 min, walks rounded to 5), and people need to see how to get from A to B and how long it takes.
+
+**One evening.** No plans A/B/C: what you want is set with the chips (group, budget, vibe, Kneipentour), what you don't like gets "Neu mischen". `buildEvening` returns the best evening or `null`; `surprise.build` returns one evening or `null` (nothing tonight).
+
+**Smart times** (`convex/lib/surprise.ts`, tested):
+- Start at max(now, "Wann geht's los?"). Type windows in wall-clock minutes since the night's midnight (before 06:00 that is the previous day's): bars and beer gardens from 17:00, clubs arrive from 22:30, cafés end by 20:00, beer gardens by 22:00.
+- Flexible stays: bar 60–150 min (default 90), club to the end of the evening, events to their end (max 150 min). A place before an event fills the gap and arrives 15 min before it starts.
+- Place starts on :00/:15/:30/:45; the leg fits in that buffer. A deal that begins in the possible start range pulls the start to it; a deal counts only when it is valid at the start and for half the stay.
+
+**Legs between stops:** every stop after the first carries `leg: { mode, minutes }`. Walking minutes come from the `walks` table (routed on OSM paths by MOTIS one-to-many, refreshed daily, `convex/walks.ts`), else straight line × 1.3 at 80 m/min. Up to 15 min walk; beyond that ÖPNV (estimate 10 min + distance at 350 m/min), up to 30 min (45 when distance is relaxed, never unlimited). The engine never picks the car. On screen each leg row shows the live answer from `transit.leg` (MOTIS, arriving by the next stop's time: "8 Min. zu Fuß · los um 21:47", "Linie 4 ab Zentralhaltestelle · 21:42 · 12 Min.", "9 Min. mit dem Auto"), the estimate while it loads; the pill switches walk / ÖPNV / Auto, a tap opens the route in Apple/Google Maps with that mode. No leg from your location to stop 1.
+
+**Smarter score:** route-level: stop scores minus 0.04 per leg minute (transit a bit more), minus 0.5 for two stops with the same categories (not in a Kneipentour), followed places (and events at them or by followed organizers) +0.75, hype (angesagt 1, beliebt 0.5) × 0.75, jitter 0–0.3 (only breaks near-ties). Each stop gets at most one quiet "why": deal ("Deal läuft bis 21:00"), followed, hype, near (≤ 5 min walk).
+
+**Saving and sharing** (`convex/evenings.ts`, table `evenings`): "Merken" and "Teilen" under the timeline (not on "wenig los" picks). An evening is stored as references with the engine's times and the chosen leg modes, owned by the account or the device (`creatorGuest`, handed to the account on sign-in like plans). `/a/<token>` is public like a vote link: title with the saver's name, the timeline with live legs, share, "Gemerkt" for visitors (opening it remembers it on the device, like the vote page), mode switch and delete for the owner. Saved upcoming evenings are a rail "Eure Abende" in the Pläne tab. Deleted a day after the last stop (daily cron).
+
+Known limits: live legs can say to leave before the previous stop ends (only the estimate is guaranteed to fit); no OG image for `/a` yet; the walk matrix refresh is one action for all cities (fine up to a few hundred places).

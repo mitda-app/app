@@ -1,0 +1,40 @@
+# Search and link previews
+
+> Decided with the owner on 2026-11-28: private links never reach a search index; event and place pages get branded previews and structured data; a sitemap and robots.txt; every page in German. Site pages: [SITE.md](SITE.md). Vote card: [SHARING.md](SHARING.md).
+
+## What is indexed
+
+| Paths | Index | Why |
+|---|---|---|
+| `/hallo`, `/about`, `/for-places`, `/get`, `/legal/*` | yes | The public site |
+| `/e/<id>`, `/p/<id>` | **only once `launched`** (`indexLive` in `src/utils/seo.ts`) | Before launch the site shows no live data (SITE.md "Before launch"). Their previews work before. A cancelled event is never indexed. |
+| `/v`, `/l`, `/invite`, `/share`, `/redeem`, `/round`, `/confirm`, `/auth`, `/warteliste`, 404 | **never** (`noindex`) | Secret links and personal pages. A vote page names friends. |
+| `/manage/*`, `/auth/*` | not crawled (`robots.txt`) | Dashboard and sign-in |
+
+`robots.txt` keeps `/v/`, `/e/` and `/p/` crawlable on purpose: link-preview bots (WhatsApp, Telegram, iMessage) must read the tags, and a page has to be crawled for its `noindex` to be seen. New route with a secret in its URL: add `export { noindex as generateMetadata } from '@/utils/seo';` (or spread `noindex()` into its metadata).
+
+## Metadata
+
+`pageMeta` (`src/utils/seo.ts`) gives each public page its title, description, canonical URL, Open Graph (`de_DE`), Twitter card and, once the App Store link is set, the Safari app banner. URLs come from `EXPO_PUBLIC_WEB_URL`, never from the request: behind the proxy the request carries the internal host. Event and place pages read their data on the server with `quick()` (one Convex query, at most 1.5 s, else a generic page).
+
+`src/app/+html.tsx` is Expo's default document with `lang="de"`.
+
+## Preview pictures
+
+`GET <convex-site>/og?k=e|p|s&id=…` (`convex/http.ts` → `card.og` in `convex/card.tsx`, satori + resvg like the vote card): 1200×630, the brand gradient, a kicker pill (date, "Abgesagt", or town and price level), the title in Unbounded, one line (place and price, or the next event, or the address), the wordmark. With a picture (our storage copy, JPEG or PNG only) it sits tilted on the right; without, the blobs. Site pages (`k=s`) take fixed copy by path, so no request can put its own words on our card. No deal on the card: it is public to every age ([AGE.md](AGE.md)). Cached an hour.
+
+## Structured data
+
+`src/utils/structured-data.ts` (tested): schema.org `Event` (dates, status, place with address and coordinates, organizer, price as an `Offer`) and `LocalBusiness` for places. `JsonLd` (`src/components/json-ld.tsx`) renders it on the web page of the event or place.
+
+## Sitemap and robots
+
+`src/app/+middleware.ts` answers `/robots.txt` and `/sitemap.xml` (`src/utils/sitemap.ts`, tested). The sitemap lists the site pages and, once launched, every published place and every published event from yesterday on (`seo.sitemap`), `lastmod` = last verified.
+
+## Shortcuts and open points
+
+- **JSON-LD is rendered in the browser**, after the data loads, not in the server's HTML. Google runs the JS and reads it; Bing and others may not. A route `loader` would move it into the server's HTML (check how loaders behave on native first).
+- **WebP pictures get no photo on the card** (satori draws JPEG and PNG). Convert on copy in `convex/mirror.ts` if many are WebP.
+- **One sitemap file, at most 5000 events and 5000 places.** Split into a sitemap index when that gets close.
+- **At launch**: register `mitda.de` in Google Search Console and Bing Webmaster Tools (DNS verification) and submit `/sitemap.xml`. Check one event in Google's Rich Results Test.
+- Off-site: store listings (keywords, screenshots), local directories and backlinks from Chemnitz culture sites and partner venues. Not built here.

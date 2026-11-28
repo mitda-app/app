@@ -1,7 +1,9 @@
 import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
+import type { Id } from '@convex/_generated/dataModel';
 import { feedWindow, nightDay, nightOffset, wallClock, type FeedRange } from '@convex/lib/time';
+import type { Region } from '@/hooks/use-city';
 import { i18n, t } from '@/i18n';
 import { de, type Strings } from '@/i18n/de';
 
@@ -103,7 +105,7 @@ export type Category = keyof Strings['category'];
 export const CATEGORIES = Object.keys(de.category) as Category[];
 
 /** What the feed is narrowed to. `flags` holds only the ones that are on, so equal filters are equal query arguments. */
-export type Filters = { kind: KindFilter; category?: Category; flags: Partial<Record<Flag, true>> };
+export type Filters = { kind: KindFilter; category?: Category; flags: Partial<Record<Flag, true>>; town?: { slug: string; id: Id<'towns'> | null } };
 const NO_FILTERS: Filters = { kind: 'all', flags: {} };
 let filters = NO_FILTERS;
 const getFilters = () => filters;
@@ -119,11 +121,21 @@ export function toggleFlag(flag: Flag) {
   const { [flag]: on, ...rest } = filters.flags;
   setFilters({ ...filters, flags: on ? rest : { ...rest, [flag]: true } });
 }
+/** Picking the chosen place again clears it. A town is the region's: kept with its slug, so another region starts on all. */
+export const toggleTown = (slug: string, id: Id<'towns'> | null) =>
+  setFilters({ ...filters, town: filters.town?.slug === slug && filters.town.id === id ? undefined : { slug, id } });
+/** The town filter for this region: undefined = the whole region, null = the city itself, an id = that town. */
+export const townIn = (f: Filters, slug: string) => (f.town?.slug === slug ? f.town.id : undefined);
 export const resetFilters = () => setFilters(NO_FILTERS);
 
-/** The active filters in words, in the sheet's order: "Events", "Bars", "Kostenlos". Empty when nothing is filtered. */
-export const filterLabels = ({ kind, category, flags }: Filters): string[] => [
-  ...(kind === 'all' ? [] : [t(`filter.${kind}`)]),
-  ...(category ? [t(`category.${category}`)] : []),
-  ...FLAGS.filter((f) => flags[f]).map((f) => t(`filter.${f}`)),
-];
+/** The active filters in words, in the sheet's order: "Events", "Bars", "Flöha", "Kostenlos". Empty when nothing is filtered. */
+export const filterLabels = (f: Filters, { slug, city }: { slug: string; city?: Region }): string[] => {
+  const town = townIn(f, slug);
+  const where: string = (town === null ? city?.name : city?.towns.find((x) => x._id === town)?.name) ?? t('filter.where');
+  return [
+    ...(f.kind === 'all' ? [] : [t(`filter.${f.kind}`)]),
+    ...(f.category ? [t(`category.${f.category}`)] : []),
+    ...(town === undefined ? [] : [where]),
+    ...FLAGS.filter((x) => f.flags[x]).map((x) => t(`filter.${x}`)),
+  ];
+};

@@ -14,6 +14,7 @@ import { PlacePreview } from '@/components/preview';
 import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
@@ -102,7 +103,8 @@ function useFields(place?: Place) {
 
 function Create({ swap }: Pick<PaneProps, 'swap'>) {
   const organizers = useQuery(api.admin.organizers);
-  const house = useQuery(api.adminContent.houseOrganizer, {});
+  const { slug } = useCity();
+  const house = useQuery(api.adminContent.houseOrganizer, { citySlug: slug });
   const createPlace = useMutation(api.adminContent.createPlace);
   const form = useFields();
   const [picked, setPicked] = useState<Id<'organizers'>>();

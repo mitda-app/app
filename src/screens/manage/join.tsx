@@ -13,6 +13,7 @@ import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
@@ -52,6 +53,7 @@ export function useContact() {
 export function ManageJoin() {
   const submitJoin = useMutation(api.requests.submitJoin);
   const mine = useQuery(api.requests.mine);
+  const { slug } = useCity();
   const [venueName, setVenueName] = useState('');
   const [address, setAddress] = useState('');
   const contact = useContact();
@@ -59,7 +61,7 @@ export function ManageJoin() {
   const { busy, error, run } = useRun();
 
   const submit = async () => {
-    if (await run(() => submitJoin({ venueName, address, ...contact.values }))) setSent(true);
+    if (await run(() => submitJoin({ citySlug: slug, venueName, address, ...contact.values }))) setSent(true);
   };
 
   return (

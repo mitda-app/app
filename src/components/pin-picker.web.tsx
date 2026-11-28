@@ -6,7 +6,8 @@ import { View } from 'react-native';
 
 import { mapArea, mapPalette, mapPin, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { circleRing, CITY_CENTER, MAP_STYLE } from '@/utils/map-pins';
+import { circleRing, MAP_STYLE } from '@/utils/map-pins';
+import { useMapCentre } from '@/hooks/use-city';
 
 import type { PinPickerProps } from './pin-picker';
 
@@ -17,8 +18,9 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
   const [styled, setStyled] = useState<MapLibreMap>();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const brand = useBrand();
+  const centre = useMapCentre();
   // Where the map opens; later pin moves must not recreate it.
-  const [start] = useState(() => ({ at: value ?? CITY_CENTER, zoom: value ? 15 : 12.5 }));
+  const [start] = useState(() => ({ at: value ?? centre, zoom: value ? 15 : 12.5 }));
   // With marks a click adds one (the entrances' map), so the pin can't be dragged there: it is moved on its own map.
   const fixed = !!marks;
 

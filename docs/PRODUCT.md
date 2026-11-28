@@ -82,7 +82,7 @@ Low numbers ("2 votes", "1 comment") make the app look dead. Rules:
 
 **P3 (getting home) is the first post-MVP feature**, or part of the MVP if transit data turns out easy to get.
 
-**Non-goals for MVP:** comments, ticket sales, paid visibility, multiple cities, in-app chat, public profiles and followers between people, ML recommendations, user subscriptions (never). (The crew of §7.2 is not a friend graph: nobody adds anybody, and nothing but removals is stored.)
+**Non-goals for MVP:** comments, ticket sales, paid visibility, launching a second region (the app supports it: §14 Regions), in-app chat, public profiles and followers between people, ML recommendations, user subscriptions (never). (The crew of §7.2 is not a friend graph: nobody adds anybody, and nothing but removals is stored.)
 
 ## 7. Feature ideas — status after owner review (2026-11-25)
 
@@ -215,6 +215,7 @@ Gate for monetisation and city #2 (initial guess, revise with data): consistent 
   - **Programme:** an event can list its acts (name, time, stage name) on its page, by night and stage, with "Läuft gerade"; search finds the event by an act's name. Acts are not events of their own: they can't be saved or voted on one by one. Stages are names only, no map points.
   - **Several days:** one event from Friday to Sunday, in Entdecken on every day it runs (anything longer than 24 hours). A later day's card shows that day's first act, or "bis So" when it is simply on.
   - Design: [tech/DATA_MODEL.md](tech/DATA_MODEL.md#big-sites), [tech/RANKING.md](tech/RANKING.md#several-days).
+- [x] Regions (decided 2026-11-28): users, places and events come from Chemnitz **and the towns around it** (Flöha, Frankenberg, Limbach-Oberfrohna, …), more cities later. A region (`cities` row) is a city plus its towns (`towns` rows); a place's town comes from its address. Cards name the town only outside the city itself; the filter sheet can narrow to one town. The app takes the region nearest to where you are or live, remembers it, and offers a switch in Konto once there are two. Chemnitz looks exactly as before. See [tech/DATA_MODEL.md](tech/DATA_MODEL.md#regions)
 - [ ] Deal fee model and first 5–10 partner venues
 - [ ] Legal entity before taking money
 

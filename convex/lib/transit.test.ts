@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { inArea, nightEnd, pickHome, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
+import { inArea, legUrl, nightEnd, pickHome, pickLeg, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (s: string) => Date.parse(s); // ISO with offset
@@ -121,4 +121,41 @@ test('unpublished: nights starting after the last published day, not its late tr
   assert.ok(!unpublished(at('2026-12-23T01:30:00+01:00'), until, TZ)); // still the night of the 22nd
   assert.ok(unpublished(at('2026-12-23T22:00:00+01:00'), until, TZ));
   assert.ok(unpublished(at('2027-03-01T20:00:00+01:00'), until, TZ));
+});
+
+test('legUrl: arriving by, street-only for walk and car, transit with walking ends', () => {
+  const p = { lat: 50.83, lng: 12.92 };
+  const walk = new URL(legUrl('http://m/', p, p, AFTER, 'walk'));
+  assert.equal(walk.pathname, '/api/v5/plan');
+  assert.equal(walk.searchParams.get('arriveBy'), 'true');
+  assert.equal(walk.searchParams.get('time'), new Date(AFTER).toISOString());
+  assert.equal(walk.searchParams.get('transitModes'), '');
+  assert.equal(walk.searchParams.get('directModes'), 'WALK');
+  assert.equal(new URL(legUrl('http://m', p, p, AFTER, 'car')).searchParams.get('directModes'), 'CAR');
+  const transit = new URL(legUrl('http://m', p, p, AFTER, 'transit'));
+  assert.equal(transit.searchParams.get('transitModes'), null); // MOTIS default: all transit
+  assert.equal(transit.searchParams.get('directModes'), 'WALK');
+});
+
+test('pickLeg: direct walk and car leave early enough, nothing direct is "none"', () => {
+  assert.deepEqual(pickLeg({ direct: [{ duration: 610 }], itineraries: [] }, AFTER, 'walk'), {
+    kind: 'ok', mode: 'walk', minutes: 11, leaves: AFTER - 11 * 60_000, departs: AFTER - 11 * 60_000, arrives: AFTER, lines: [], stop: null, walkMin: 11, live: false,
+  });
+  const car = pickLeg({ direct: [{ duration: 300 }] }, AFTER, 'car');
+  assert.ok(car.kind === 'ok' && car.mode === 'car' && car.walkMin === 0 && car.minutes === 5);
+  assert.deepEqual(pickLeg({ direct: [] }, AFTER, 'car'), { kind: 'none' });
+});
+
+test('pickLeg transit: latest arrival by the time, else the walk, else none', () => {
+  const early = ride('27T21:20:00', '27T21:35:00', ['4']);
+  const late = ride('27T21:40:00', '27T21:55:00', ['C13'], { walk: 3, live: true });
+  const tooLate = ride('27T21:50:00', '27T22:05:00', ['5']);
+  const r = pickLeg({ direct: [{ duration: 1500 }], itineraries: [early, tooLate, late] }, AFTER, 'transit');
+  assert.deepEqual(r, {
+    kind: 'ok', mode: 'transit', minutes: 18, leaves: at('2026-11-27T21:37:00+01:00'), departs: at('2026-11-27T21:40:00+01:00'), arrives: at('2026-11-27T21:55:00+01:00'),
+    lines: ['C13'], stop: 'Chemnitz, Zentralhaltestelle', walkMin: 3, live: true,
+  });
+  const w = pickLeg({ direct: [{ duration: 240 }], itineraries: [] }, AFTER, 'transit');
+  assert.ok(w.kind === 'ok' && w.mode === 'walk' && w.minutes === 4);
+  assert.deepEqual(pickLeg({ itineraries: [tooLate] }, AFTER, 'transit'), { kind: 'none' });
 });

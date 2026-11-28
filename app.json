@@ -42,6 +42,11 @@
             {
               "scheme": "https",
               "host": "mitda.de",
+              "pathPrefix": "/a/"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
               "pathPrefix": "/e/"
             },
             {

@@ -61,6 +61,7 @@ export const entrance = v.object({ name: v.optional(v.string()), lat: v.number()
 export const slot = v.object({ title: v.string(), startsAt: v.number(), endsAt: v.optional(v.number()), stage: v.optional(v.string()) });
 
 export default defineSchema({
+  // A region: the city and the towns around it (`towns`). Everything is scoped by it (docs/tech/DATA_MODEL.md "Regions").
   cities: defineTable({
     name: v.string(),
     slug: v.string(),
@@ -69,8 +70,18 @@ export default defineSchema({
     lng: v.number(),
   }).index('by_slug', ['slug']),
 
+  // A town around a region's city (Flöha, Limbach-Oberfrohna, …). The city itself has no row: a place without `townId` is in it.
+  towns: defineTable({
+    cityId: v.id('cities'),
+    name: v.string(), // as written in addresses, e.g. "Frankenberg/Sa." (convex/lib/town.ts matches it)
+    slug: v.string(),
+    lat: v.number(),
+    lng: v.number(),
+  }).index('by_city', ['cityId']),
+
   places: defineTable({
     cityId: v.id('cities'),
+    townId: v.optional(v.id('towns')), // unset = in the region's city; set from the address (convex/lib/town.ts)
     name: v.string(),
     lat: v.number(),
     lng: v.number(),
@@ -96,6 +107,7 @@ export default defineSchema({
     ...awarenessFields,
   })
     .index('by_city', ['cityId'])
+    .index('by_city_status', ['cityId', 'status'])
     .index('by_organizer', ['organizerId']),
 
   events: defineTable({
@@ -592,4 +604,41 @@ export default defineSchema({
   })
     .index('by_user_day', ['userId', 'day'])
     .index('by_day', ['day']),
+
+  // "Überrasch mich" evenings someone saved or shared (docs/tech/SURPRISE_ME.md "Saving and sharing"): /a/<shareToken>,
+  // public like a vote link. Stops are references with the times the engine gave; rows are read fresh on every view.
+  // Deleted a day after the last stop (convex/evenings.ts cleanup).
+  evenings: defineTable({
+    cityId: v.id('cities'),
+    shareToken: v.string(),
+    creatorId: v.optional(v.id('users')),
+    creatorGuest: v.optional(v.string()), // the device that saved it; never leaves the server
+    creatorName: v.optional(v.string()),
+    stops: v.array(
+      v.object({
+        kind: v.union(v.literal('event'), v.literal('place')),
+        id: v.string(),
+        at: v.number(),
+        end: v.optional(v.number()),
+        // How the group gets here from the stop before (unset on the first stop): the engine's pick or the saver's change.
+        mode: v.optional(v.union(v.literal('walk'), v.literal('transit'), v.literal('car'))),
+      }),
+    ),
+    endsAt: v.number(), // the last stop's end, for cleanup
+  })
+    .index('by_token', ['shareToken'])
+    .index('by_creator', ['creatorId'])
+    .index('by_creator_guest', ['creatorGuest'])
+    .index('by_ends', ['endsAt']),
+
+  // Routed walking minutes between nearby places (MOTIS one-to-many on OSM paths, convex/walks.ts), one row per place.
+  // The evening engine reads them instead of straight-line estimates; missing pairs fall back to the estimate.
+  walks: defineTable({
+    cityId: v.id('cities'),
+    placeId: v.id('places'),
+    near: v.array(v.object({ id: v.id('places'), min: v.number() })),
+    at: v.number(), // when it was computed
+  })
+    .index('by_city', ['cityId'])
+    .index('by_place', ['placeId']),
 });

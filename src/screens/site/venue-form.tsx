@@ -13,6 +13,7 @@ import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, space, type } from '@/constants/theme';
+import { DEFAULT_CITY } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { track } from '@/utils/funnel';
@@ -57,6 +58,8 @@ export function VenueForm({ id }: { id?: string }) {
     setError(undefined);
     try {
       await apply({
+        // The site is Chemnitz's.
+        citySlug: DEFAULT_CITY,
         venueName: form.venue,
         address: form.address,
         contactName: form.name,

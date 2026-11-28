@@ -112,6 +112,19 @@ http.route({
   }),
 });
 
+/** Branded link preview picture for an event, place or site page (docs/tech/SEO.md). /og?k=e|p|s&id=<id or path> */
+http.route({
+  path: '/og',
+  method: 'GET',
+  handler: httpAction(async (ctx, req) => {
+    const q = new URL(req.url).searchParams;
+    const png = await ctx.runAction(internal.card.og, { kind: q.get('k') ?? '', id: (q.get('id') ?? '').slice(0, 64) });
+    if (!png) return new Response('not found', { status: 404 });
+    // An hour: crawlers fetch it once per share; a changed event shows its new card after that.
+    return new Response(png, { headers: { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=3600', 'Access-Control-Allow-Origin': '*' } });
+  }),
+});
+
 /** Native OAuth return: Convex Auth only redirects to http(s), so this hands the code straight to the app's auth session. */
 http.route({
   path: '/auth/app',

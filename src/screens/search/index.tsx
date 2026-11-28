@@ -21,6 +21,7 @@ import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
 import { nativeTabBar, space, stagger, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useTabFocused } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
@@ -62,7 +63,8 @@ export function Search() {
   const active = text.length >= MIN_QUERY || category !== undefined;
   // "Musik" finds music events: the labels are translated here, so the server gets the categories they name.
   const labelHits = text.length >= MIN_QUERY ? CATEGORIES.filter((c) => fold(t(`category.${c}`)).includes(fold(text))) : [];
-  const found = useQuery(api.search.find, active ? { citySlug: 'chemnitz', now, text, category, labelHits } : 'skip');
+  const { slug } = useCity();
+  const found = useQuery(api.search.find, active ? { citySlug: slug, now, text, category, labelHits } : 'skip');
   // The last results stay up while the next ones load, so typing doesn't blink.
   const results = useKept(found, active);
 

@@ -20,6 +20,7 @@ import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
 import { categoryColor, categoryColors, marquee, radius, space, stickerTilt, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useCity } from '@/hooks/use-city';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { t } from '@/i18n';
 import type { Category } from '@/screens/feed/filters';
@@ -124,6 +125,10 @@ export function Account() {
   const ageRow = <ListRow icon="calendar" title={t('account.age')} subtitle={birth ? formatBirth(birth) : t('account.ageUnset')} onPress={() => router.push('/age' as Href)} />;
   // Device settings and the legal pages work signed out too.
   const settingsRow = <ListRow icon="settings" title={t('account.settings')} onPress={() => router.push('/settings' as Href)} />;
+  // Only once there is a second region to switch to: with Chemnitz alone the row isn't there. Lives on the device, like age.
+  const { city, cities } = useCity();
+  const regionRow =
+    cities && cities.length >= 2 ? <ListRow icon="location" title={t('account.region')} subtitle={city?.name} onPress={() => router.push('/region' as Href)} /> : null;
 
   return (
     <TitledScreen title={t('account.hero')} scrollY={scrollY}>
@@ -180,6 +185,7 @@ export function Account() {
                       onPress={() => router.push('/profile-interests' as Href)}
                     />
                     {ageRow}
+                    {regionRow}
                     {settingsRow}
                   </Section>
                 </StaggerIn>
@@ -224,6 +230,7 @@ export function Account() {
                 <StaggerIn index={1}>
                   <Section>
                     {ageRow}
+                    {regionRow}
                     {settingsRow}
                   </Section>
                 </StaggerIn>

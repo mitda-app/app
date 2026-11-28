@@ -6,7 +6,7 @@ import { join } from 'node:path';
 
 const { APPLE_TEAM_ID, ANDROID_CERT_SHA256 } = process.env;
 const ID = 'de.mitda.app';
-const PATHS = ['/v/*', '/e/*', '/p/*', '/auth/*', '/invite/*'];
+const PATHS = ['/v/*', '/a/*', '/e/*', '/p/*', '/auth/*', '/invite/*'];
 const dir = join(process.argv[2] ?? 'public', '.well-known');
 mkdirSync(dir, { recursive: true });
 

@@ -2,6 +2,7 @@ import { v } from 'convex/values';
 
 import { query } from './_generated/server';
 import { eventsIn, siteOf } from './feed';
+import { townName } from './cities';
 import { signals } from './lib/awareness';
 import { activeDeal, publicDeal } from './lib/deals';
 import { proofOf } from './lib/hype';
@@ -26,6 +27,7 @@ export const get = query({
       _id: place._id,
       name: place.name,
       address: place.address,
+      town: await townName(ctx, place),
       ...siteOf(place),
       categories: place.categories,
       setting: place.setting,

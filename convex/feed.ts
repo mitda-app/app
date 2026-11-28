@@ -15,12 +15,18 @@ import { cardTime, carried, MAX_RUN_MS } from './lib/span';
 import { feedWindow, wallClock } from './lib/time';
 import { classify, DEFAULT_EVENT_MS, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
 import { forecast } from './weather';
+import { townName } from './cities';
 
 /** The viewer's followed places and organizers; read only when the "Folge ich" filter is on, so every other feed stays shared in the cache. */
 async function myFollows(ctx: QueryCtx) {
   const userId = await authUserId(ctx);
   return userId ? followedIds(ctx, userId) : new Set<string>();
 }
+
+/** The town filter: unset = the whole region, null = the region's city itself (no townId), an id = that town only. */
+export const townFilter = v.optional(v.union(v.id('towns'), v.null()));
+export const inTown = (place: Pick<Doc<'places'>, 'townId'> | null, town: Id<'towns'> | null | undefined) =>
+  town === undefined || (!!place && (place.townId ?? null) === town);
 
 const SAMPLE_CAP = 1000; // shortcut: in-memory filtering, fine for one city; add filtered indexes past ~1k events/week
 
@@ -80,7 +86,7 @@ export async function eventRow(
     awareness: hasSignal(event, place), // one badge, no list: the detail page names the signals
     isSample: event.source === 'sample',
     ...(await imageFor(ctx, event, place)),
-    place: place ? { _id: place._id, name: place.name, ...siteOf(place) } : null,
+    place: place ? { _id: place._id, name: place.name, ...siteOf(place), town: await townName(ctx, place) } : null,
     organizerId: event.organizerId ?? null, // for "an event of an organizer you follow" (convex/lib/rank.ts); the id only
     deal: deal ? dealTeaser(deal) : null,
     weather,
@@ -93,6 +99,7 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
     _id: place._id,
     name: place.name,
     ...siteOf(place),
+    town: await townName(ctx, place),
     categories: place.categories,
     priceLevel: place.priceLevel,
     tier: place.tier ?? 'normal',
@@ -134,6 +141,7 @@ export const list = query({
     following: v.optional(v.boolean()), // only places and organizers the signed-in user follows; nothing for guests
     openNow: v.optional(v.boolean()), // "Jetzt offen" narrows places only (feed.places); events keep their own time
     category: v.optional(v.string()),
+    town: townFilter,
   },
   handler: async (ctx, args) => {
     const city = await ctx.db
@@ -165,6 +173,7 @@ export const list = query({
 
     const followed = args.following ? await myFollows(ctx) : null;
     const visible = items.filter(({ event, place, deal }) => {
+      if (!inTown(place, args.town)) return false;
       if (args.solo && !isSolo(event, place)) return false;
       if (args.awareness && !hasSignal(event, place)) return false;
       if (followed && !(place && followed.has(place._id)) && !(event.organizerId && followed.has(event.organizerId))) return false;
@@ -207,6 +216,7 @@ export const places = query({
     following: v.optional(v.boolean()), // only places the signed-in user follows; nothing for guests
     openNow: v.optional(v.boolean()), // "Jetzt offen" (needs `now`): open at `now`; unknown hours don't count
     category: v.optional(v.string()),
+    town: townFilter,
   },
   handler: async (ctx, args) => {
     const city = await ctx.db
@@ -214,15 +224,15 @@ export const places = query({
       .withIndex('by_slug', (q) => q.eq('slug', args.citySlug))
       .unique();
     if (!city) return [];
-    // shortcut: reads the city's places and filters in memory, fine for a few hundred; index by category past that
+    // shortcut: reads the region's published places (up to SAMPLE_CAP) and filters in memory, fine for a few hundred; index by category or town past that
     const all = await ctx.db
       .query('places')
-      .withIndex('by_city', (q) => q.eq('cityId', city._id))
+      .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
       .take(SAMPLE_CAP);
     const followed = args.following ? await myFollows(ctx) : null;
     const clock = args.openNow && args.now !== undefined ? wallClock(args.now, city.timezone) : null;
     const matching = all.filter((place) => {
-      if (place.status !== 'published') return false;
+      if (!inTown(place, args.town)) return false;
       if (clock && !(place.hours && openAt(place.hours, clock))) return false;
       if (args.solo && !isSolo(null, place)) return false;
       if (args.awareness && !hasSignal(place)) return false;

@@ -1,13 +1,13 @@
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { AppState, View } from 'react-native';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import Animated, { useAnimatedRef, useDerivedValue, useReducedMotion, useScrollViewOffset, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
-import type { Vibe } from '@convex/lib/surprise';
+import type { Mode, Vibe } from '@convex/lib/surprise';
 import { Button } from '@/components/button';
 import { Card, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
@@ -15,19 +15,29 @@ import { Appear, Swap } from '@/components/motion';
 import { pageContent, PageTitle } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
+import { StatusLine } from '@/components/status-line';
 import { Stepper } from '@/components/stepper';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { control, duration, shadow, shuffle, space, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
+import { useLegs } from '@/hooks/use-legs';
+import { firstName, useMe } from '@/hooks/use-me';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
 import { formatTime } from '@/utils/format';
+import { guestToken, rememberEvening, savedName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
+import { errorText } from '@/utils/manage-error';
+import { shareLink } from '@/utils/share';
 
 import { Dealt, Deck, DECK_BLOCK, type Phase } from './deck';
 import { HomeLine } from './home-line';
+import { startHours } from './start';
+import { LegRow, spotOf, StopLabel } from './timeline';
 import { homeCheck } from './way-home';
 
 const VIBES: Vibe[] = ['chill', 'party', 'kultur', 'aktiv'];
@@ -37,14 +47,19 @@ const BUDGETS = [
   { value: '3', label: '€€€' },
 ] as const;
 const GROUP = { min: 1, max: 20, default: 4 };
-const LETTERS = ['A', 'B', 'C'] as const;
+// One city for now (as src/utils/format.ts).
+const TZ = 'Europe/Berlin';
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
+const QUARTER = 15 * 60_000;
+// The clock the evening is built on, in quarter hours: the query's args change four times an hour, not every second.
+const quarterNow = () => Math.floor(Date.now() / QUARTER) * QUARTER;
 
 /**
- * "Überrasch mich" (docs/tech/SURPRISE_ME.md). Top: who is coming and what for, in one card. Below: the table with up
- * to three plans (tabs) and their stops as cards. "Neu mischen" really shuffles: the cards gather into a deck, the deck
- * riffles while the next evening loads, new cards are dealt (./deck.tsx). Changing the setup swaps the cards in place.
- * `?tour=1&start=<placeId>` is the Kneipentour preset from a bar page.
+ * "Überrasch mich" (docs/tech/SURPRISE_ME.md). Top: who is coming, what for and from when, in one card. Below: the table
+ * with one evening, its stops as cards and the way between them as leg rows (./timeline.tsx), then save and share.
+ * "Neu mischen" really shuffles: the cards gather into a deck, the deck riffles while the next evening loads, new cards
+ * are dealt (./deck.tsx). Changing the setup swaps the cards in place. `?tour=1&start=<placeId>` is the Kneipentour
+ * preset from a bar page.
  */
 export function Surprise() {
   const params = useLocalSearchParams<{ tour?: string; start?: string }>();
@@ -57,13 +72,26 @@ export function Surprise() {
   const [vibe, setVibe] = useState<Vibe>();
   const [tour, setTour] = useState(params.tour === '1');
   const [seed, setSeed] = useState(newSeed);
-  const [now, setNow] = useState(() => Date.now());
-  const [pick, setPick] = useState<(typeof LETTERS)[number]>('A');
+  const [now, setNow] = useState(quarterNow);
+  // Time moves on: started events drop out, passed start hours go. A new quarter swaps the cards in place.
+  useEffect(() => {
+    const id = setInterval(() => setNow(quarterNow()), 60_000);
+    const sub = AppState.addEventListener('change', (s) => s === 'active' && setNow(quarterNow()));
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, []);
+  // "Wann geht's los?": a full hour tonight, undefined = now. A chosen hour that has passed counts as now.
+  const [start, setStart] = useState(() => startHours(Date.now(), TZ).initial);
+  const { hours } = startHours(now, TZ);
+  const startAt = start !== undefined && start > now ? start : undefined;
   // Getting home: the evening is cut to end by then (HomeLine's "Rechtzeitig heim"). Kept through "Neu mischen".
   const [endBy, setEndBy] = useState<number>();
+  const { slug } = useCity();
 
-  const evenings = useQuery(api.surprise.build, {
-    citySlug: 'chemnitz',
+  const built = useQuery(api.surprise.build, {
+    citySlug: slug,
     now,
     seed,
     groupSize,
@@ -74,6 +102,7 @@ export function Surprise() {
     startPlaceId: tour ? params.start : undefined,
     age,
     endBy,
+    startAt,
   });
 
   // A shuffle runs at least this long, so the deck is seen even when the answer is instant. Round 0 is the first load.
@@ -87,13 +116,27 @@ export function Surprise() {
   const shuffled = doneRound === round;
 
   // What lies on the table. While shuffling the old cards stay until the deck covers them; otherwise new answers swap in place.
-  const [shown, setShown] = useState(evenings);
-  if (evenings !== undefined && evenings !== shown && (phase === 'table' || shuffled)) {
-    setShown(evenings);
-    setPick('A');
+  const [shown, setShown] = useState(built);
+  // Leg modes the user picked (by stop index) and the saved evening's link: both belong to the evening on the table.
+  const [modes, setModes] = useState<Record<number, Mode>>({});
+  const [token, setToken] = useState<string>();
+  if (built !== undefined && built !== shown && (phase === 'table' || shuffled)) {
+    setShown(built);
+    // A live update of the same evening keeps them; another evening starts unsaved, on the engine's modes.
+    if (keyOf(built) !== keyOf(shown)) {
+      setModes({});
+      setToken(undefined);
+    }
   }
+  // For a save that resolves after a reshuffle or a mode change (see `make`).
+  const tableKey = useRef(keyOf(shown));
+  const latestModes = useRef(modes);
+  useEffect(() => {
+    tableKey.current = keyOf(shown);
+    latestModes.current = modes;
+  }, [shown, modes]);
   // Deal one frame after the new cards are laid out: each card flies from the deck to its measured place.
-  const ready = phase === 'deck' && shuffled && evenings !== undefined && shown === evenings;
+  const ready = phase === 'deck' && shuffled && built !== undefined && shown === built;
   useEffect(() => {
     if (!ready) return;
     const id = requestAnimationFrame(() => setPhase('table'));
@@ -130,20 +173,69 @@ export function Surprise() {
     setPhase('deck');
     setRound(round + 1);
     setSeed(newSeed());
-    setNow(Date.now());
+    setNow(quarterNow());
   };
 
-  const single = shown?.[0]?.single ?? false;
-  const evening = shown?.[single ? 0 : LETTERS.indexOf(pick)] ?? shown?.[0];
-  // "Wenig los": the best single picks lie side by side as one hand.
-  const stops = single ? (shown ?? []).flatMap((e) => e.stops) : (evening?.stops ?? []);
+  // "Wenig los": the best single picks lie side by side as one hand, with no legs between them.
+  const single = shown?.single ?? false;
+  const stops = shown?.stops ?? [];
+  const modeOf = (i: number): Mode => modes[i] ?? stops[i]?.leg?.mode ?? 'walk';
+  // The leg into stop i, live from the planner, arriving by the stop's time (none into stop 1: that is the start).
+  const legs = useLegs(stops.map((s, i) => (single || i === 0 ? null : { from: spotOf(stops[i - 1]).at, to: spotOf(s).at, arriveBy: s.at, mode: modeOf(i) })));
   // The last connection home from the last stop, leaving after the group gets there (SURPRISE_ME.md item 5).
   const last = single ? undefined : stops[stops.length - 1];
   const lastAt = last?.kind === 'place' ? last.place : (last?.event.place ?? undefined);
   const { home, answer } = useWayHome(lastAt, last?.at ?? now);
   const check = last ? homeCheck(answer, last.end ?? last.at, now) : undefined;
   const dealt = phase === 'table';
-  const relaxed = evening && evening.relaxed.length > 0 ? t('surprise.relaxed', { list: evening.relaxed.map((r) => t(`surprise.relax.${r}`)).join(', ') }) : null;
+  const relaxed = shown && shown.relaxed.length > 0 ? t('surprise.relaxed', { list: shown.relaxed.map((r) => t(`surprise.relax.${r}`)).join(', ') }) : null;
+
+  // Save and share (convex/evenings.ts): "Merken" makes the link once; "Teilen" makes it if needed and opens the share sheet.
+  const create = useMutation(api.evenings.create);
+  const setMode = useMutation(api.evenings.setMode);
+  const me = useMe();
+  const { busy, error, setError, run } = useRun();
+  const [doing, setDoing] = useState<'save' | 'share'>();
+  const make = async () => {
+    if (token) return token;
+    const key = keyOf(shown);
+    const sent = stops.map((s, i) => ({
+      kind: s.kind,
+      id: s.kind === 'event' ? s.event._id : s.place._id,
+      at: s.at,
+      end: s.end ?? undefined,
+      mode: i === 0 ? undefined : modeOf(i),
+    }));
+    const made = await create({ citySlug: slug, stops: sent, guestToken: guestToken(), name: firstName(me?.name) ?? (savedName().trim() || undefined) });
+    rememberEvening(made);
+    // Reshuffled while it was being saved: the link is for the evening before, not the one on the table now.
+    if (tableKey.current !== key) return made;
+    setToken(made);
+    // A mode picked while it was being saved goes after it.
+    sent.forEach((s, i) => {
+      const mode = latestModes.current[i] ?? stops[i]?.leg?.mode ?? 'walk';
+      if (s.mode && s.mode !== mode) sendMode(made, i, mode);
+    });
+    return made;
+  };
+  const act = (which: 'save' | 'share') => {
+    setDoing(which);
+    if (which === 'save') return run(make, t('surprise.savedToast'));
+    const text = [t('surprise.shareHead'), ...stops.map((s) => `${formatTime(s.at)} ${spotOf(s).name}`)].join('\n');
+    return run(
+      async () => shareLink(`/a/${await make()}`, text),
+      (how) => (how === 'copied' ? t('action.copied') : undefined),
+    );
+  };
+  const sendMode = (saved: string, i: number, mode: Mode) =>
+    setMode({ token: saved, index: i, mode, guestToken: guestToken() }).catch((e) => {
+      haptic.error();
+      setError(errorText(e));
+    });
+  const pickMode = (i: number, mode: Mode) => {
+    setModes({ ...modes, [i]: mode });
+    if (token) sendMode(token, i, mode);
+  };
   // Text around the cards crossfades with the deal; it never moves.
   const fade = { opacity: dealt ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: duration.small };
 
@@ -184,6 +276,15 @@ export function Surprise() {
             <Segmented options={BUDGETS} value={budget} onChange={setBudget} />
           </View>
           <View style={{ gap: space.sm }}>
+            <SectionHeader title={t('surprise.start')} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              <Chip label={t('surprise.startNow')} selected={startAt === undefined} onPress={() => setStart(undefined)} />
+              {hours.map((ms) => (
+                <Chip key={ms} label={formatTime(ms)} selected={startAt === ms} onPress={() => setStart(ms)} />
+              ))}
+            </View>
+          </View>
+          <View style={{ gap: space.sm }}>
             <SectionHeader title={t('surprise.vibe')} />
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
               {VIBES.map((v) => (
@@ -208,7 +309,7 @@ export function Surprise() {
           accessibilityLabel={dealt ? undefined : t('surprise.mixing')}
           accessibilityLiveRegion="polite"
           style={{ gap: space.lg, minHeight: shuffle.deck.h + touchTarget }}>
-          {shown === undefined ? null : shown.length === 0 ? (
+          {shown === undefined ? null : shown === null ? (
             <Animated.View style={fade}>
               <Message
                 icon="sleepy-bed"
@@ -232,16 +333,7 @@ export function Surprise() {
                   </>
                 ) : (
                   <>
-                    <SectionHeader level="editorial" title={t('surprise.plans')} />
-                    {shown.length > 1 ? (
-                      <Appear>
-                        <Segmented
-                          options={LETTERS.slice(0, shown.length).map((l) => ({ value: l, label: t('surprise.plan', { letter: l }) }))}
-                          value={pick}
-                          onChange={setPick}
-                        />
-                      </Appear>
-                    ) : null}
+                    <SectionHeader level="editorial" title={t('surprise.evening')} />
                     {relaxed ? (
                       <Appear>
                         <Swap id={relaxed}>
@@ -255,22 +347,57 @@ export function Surprise() {
               {/* Keyed by seat, not by content: a card that is in the deck gets its new face there, unseen. */}
               {stops.map((stop, i) => (
                 <Dealt key={i} phase={phase} index={i} count={stops.length} deckTop={deckTop}>
-                  {/* On the table, another plan or setup cross-fades each seat's face in place. In the deck the id holds
-                      still, so the new face is already there, unseen, when the card is dealt. */}
-                  <Swap id={dealt ? `${stop.kind === 'event' ? stop.event._id : stop.place._id}-${stop.at}` : 'deck'} style={{ gap: space.xs }}>
-                  {single ? null : (
-                    <ThemedText variant="label" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-                      {t(stop.kind === 'event' ? 'surprise.stopAt' : 'surprise.stopFrom', { n: i + 1, time: formatTime(stop.at) })}
-                      {/* The last stop says when the evening ends, next to the last connection home below it. */}
-                      {stop === last && stop.end != null && (check?.kind === 'fits' || check?.kind === 'late') ? ` · ${t('evening.until', { time: formatTime(stop.end) })}` : null}
-                    </ThemedText>
+                  {/* The way here from the stop before travels with this card: gathered and dealt with it. */}
+                  {single || i === 0 ? null : (
+                    <LegRow
+                      mode={modeOf(i)}
+                      answer={legs[i]}
+                      estimate={stop.leg}
+                      from={spotOf(stops[i - 1]).at}
+                      to={spotOf(stop).at}
+                      toName={spotOf(stop).name}
+                      onMode={(m) => pickMode(i, m)}
+                    />
                   )}
-                  {stop.kind === 'event' ? <EventCard item={stop.event} age={age} /> : <PlaceCard item={stop.place} age={age} />}
+                  {/* On the table, another setup cross-fades each seat's face in place. In the deck the id holds still, so
+                      the new face is already there, unseen, when the card is dealt. */}
+                  <Swap id={dealt ? `${stop.kind === 'event' ? stop.event._id : stop.place._id}-${stop.at}` : 'deck'} style={{ gap: space.xs }}>
+                    {single ? null : (
+                      <StopLabel
+                        n={i + 1}
+                        kind={stop.kind}
+                        at={stop.at}
+                        // The last stop says when the evening ends, next to the last connection home below it.
+                        until={stop === last && stop.end != null && (check?.kind === 'fits' || check?.kind === 'late') ? stop.end : undefined}
+                        why={stop.why}
+                        dealUntil={stop.dealUntil}
+                      />
+                    )}
+                    {stop.kind === 'event' ? <EventCard item={stop.event} age={age} /> : <PlaceCard item={stop.place} age={age} />}
                   </Swap>
                 </Dealt>
               ))}
-              <Animated.View style={fade} pointerEvents={dealt ? 'auto' : 'none'}>
+              <Animated.View style={[{ gap: space.lg }, fade]} pointerEvents={dealt ? 'auto' : 'none'}>
                 {single && endBy === undefined ? null : <HomeLine hasHome={!!home} check={check} endBy={endBy} onEndBy={setEndBy} />}
+                {/* Quieter than "Neu mischen": tonal, side by side. Errors sit right above them. Not for "wenig los": those
+                    picks are alternatives, not a sequence. */}
+                {single ? null : (
+                <View style={{ gap: space.sm }}>
+                  <StatusLine text={error} error />
+                  <View style={{ flexDirection: 'row', gap: space.sm }}>
+                    <Button
+                      variant="tonal"
+                      icon={token ? 'saved' : 'save'}
+                      label={t(token ? 'surprise.saved' : 'surprise.save')}
+                      accessibilityState={{ checked: !!token }}
+                      busy={busy && doing === 'save'}
+                      onPress={() => (token ? undefined : act('save'))}
+                      style={{ flex: 1 }}
+                    />
+                    <Button variant="tonal" icon="share" label={t('action.share')} busy={busy && doing === 'share'} onPress={() => act('share')} style={{ flex: 1 }} />
+                  </View>
+                </View>
+                )}
               </Animated.View>
             </>
           )}
@@ -284,4 +411,12 @@ export function Surprise() {
       </Appear>
     </ThemedView>
   );
+}
+
+/** Which evening this is (its stops and times), so a live update of the same one is told apart from a new one. */
+// With `end`: an evening cut for the way home is another evening (unsaved again).
+function keyOf(
+  e: { stops: ({ kind: 'event'; at: number; end: number | null; event: { _id: string } } | { kind: 'place'; at: number; end: number | null; place: { _id: string } })[] } | null | undefined,
+) {
+  return e ? e.stops.map((s) => `${s.kind === 'event' ? s.event._id : s.place._id}@${s.at}-${s.end}`).join() : String(e);
 }

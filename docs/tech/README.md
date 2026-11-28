@@ -12,6 +12,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [SHARING.md](SHARING.md) | Vote link (A), share card + text (B), guest voting, deep links | PRODUCT §3 P2 |
 | [MAIL.md](MAIL.md) | Every mail we send: one template, the logo in the mail and in the inbox (BIMI) | — |
 | [SITE.md](SITE.md) | The public site: start page (`/hallo`), `/about`, `/for-places`; what `mitda.de/` shows to whom | PRODUCT §5, §13 |
+| [SEO.md](SEO.md) | Search index rules, link previews and branded preview pictures, structured data, sitemap and robots.txt | PRODUCT §13 |
 | [CONVERSION.md](CONVERSION.md) | After the vote: account, then app; store links, `/get`, link preview, funnel counts | PRODUCT §3 P2 |
 | [TRANSIT.md](TRANSIT.md) | "Wie komm ich heim?": last connection home, automated | PRODUCT §3 P3 |
 | [AGE.md](AGE.md) | One self-declared age for alcohol deals and age-limited events; alcohol-free variants | PRODUCT §5, §10.4 |

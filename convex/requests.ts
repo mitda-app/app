@@ -40,6 +40,7 @@ function pendingOf(ctx: QueryCtx, userId: Id<'users'>) {
 export const submitJoin = mutation({
   args: {
     cityId: v.optional(v.id('cities')),
+    citySlug: v.optional(v.string()),
     venueName: v.string(),
     address: v.string(),
     contactName: v.string(),
@@ -53,7 +54,12 @@ export const submitJoin = mutation({
       address: text(args.address, 5, 200, 'bad address'),
       ...contactFields(args),
     };
-    const city = args.cityId ? await ctx.db.get(args.cityId) : await ctx.db.query('cities').first();
+    const { cityId, citySlug } = args;
+    const city = cityId
+      ? await ctx.db.get(cityId)
+      : citySlug
+        ? await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', citySlug)).unique()
+        : null;
     if (!city) throw new ConvexError('no city');
     if ((await pendingOf(ctx, user._id)).length >= MAX_PENDING) throw new ConvexError('too many requests');
     return ctx.db.insert('requests', { kind: 'join', userId: user._id, cityId: city._id, status: 'pending', ...fields });
@@ -74,6 +80,7 @@ export const apply = mutation({
     phone: v.optional(v.string()),
     message: v.optional(v.string()),
     website: v.optional(v.string()),
+    citySlug: v.optional(v.string()),
   },
   handler: async (ctx, args): Promise<'sent'> => {
     const email = normalEmail(args.email);
@@ -91,7 +98,8 @@ export const apply = mutation({
     const value = await emailValue(email);
     await hit(ctx, `apply-mail:${value}`, 3, 86_400_000);
     if (await isBanned(ctx, value)) return 'sent';
-    const city = await ctx.db.query('cities').first();
+    const { citySlug } = args;
+    const city = citySlug ? await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', citySlug)).unique() : null;
     if (!city) throw new ConvexError('no city');
     const userId = await authUserId(ctx);
     if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');

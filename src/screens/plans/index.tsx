@@ -24,6 +24,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { colors, control, duration, planCard, space, type, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useCity } from '@/hooks/use-city';
 import { useMe } from '@/hooks/use-me';
 import { useSharePlan } from '@/hooks/use-share-plan';
 import { useTabFocused } from '@/hooks/use-tab-focused';
@@ -31,7 +32,7 @@ import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { optionPath } from '@/screens/vote/options';
 import { formatDay, formatShort, formatTime } from '@/utils/format';
-import { guestToken, rememberedPlans } from '@/utils/guest';
+import { guestToken, rememberedEvenings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { PLAN_MIN, usePlanTray } from '@/utils/plan-tray';
 
@@ -40,6 +41,7 @@ import { NextCard, RailPoster, TZ, VoteCard, type Fixed, type PosterItem } from 
 import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
+import { EveningCard } from './evening-card';
 import { VisitCards } from './visit-card';
 
 const HOUR = 3_600_000;
@@ -99,11 +101,15 @@ export function PlansScreen() {
 
   // Tabs stay mounted: on focus re-read the device's plans (one may have been made in the feed) and the clock.
   const [tokens, setTokens] = useState(rememberedPlans);
+  // Saved and opened "Überrasch mich" evenings (src/screens/evening), kept the same way.
+  const [eveningTokens, setEveningTokens] = useState(rememberedEvenings);
   const [now, setNow] = useState(Date.now);
   useFocusEffect(
     useCallback(() => {
       const next = rememberedPlans();
       setTokens((prev) => (prev.join() === next.join() ? prev : next));
+      const nextEvenings = rememberedEvenings();
+      setEveningTokens((prev) => (prev.join() === nextEvenings.join() ? prev : nextEvenings));
       setNow(Date.now());
     }, []),
   );
@@ -120,6 +126,8 @@ export function PlansScreen() {
   const [device] = useState(guestToken);
   // Kept: a plan made or removed changes `tokens`, and the tab must not blink back to its skeleton for that.
   const plans = useKept(useQuery(api.plans.mine, { tokens, guestToken: device }));
+  // Upcoming only; the hour, like the other queries. Evenings whose stops are all gone have nothing to show.
+  const evenings = useKept(useQuery(api.evenings.mine, { tokens: eveningTokens, guestToken: device, now: hour }))?.filter((e) => e.titles.length > 0);
   const rounds = useKept(useQuery(api.rounds.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const lists = useQuery(api.lists.mine, account);
   const codes = useKept(useQuery(api.redemptions.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
@@ -135,7 +143,7 @@ export function PlansScreen() {
   const [spot, setSpot] = useState(0);
   const { height } = useWindowDimensions();
 
-  const ready = plans !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined));
+  const ready = plans !== undefined && evenings !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined));
 
   // Every plan in its state, and every round by what it asks of me.
   const byState = (state: ReturnType<typeof planState>) => (plans ?? []).filter((p) => planState(p, now) === state);
@@ -168,8 +176,9 @@ export function PlansScreen() {
   const names = crew?.members.map((m) => m.name) ?? [];
 
   // Nothing planned, collected or saved: the tab offers a start instead (PRODUCT: useful to one person alone).
-  const starter = ready && fixed.length + asking.length + waiting.length + voting.length + tray.length + savedCount === 0;
-  const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: 'chemnitz', range: 'tonight', now: hour } : 'skip'), starter);
+  const starter = ready && fixed.length + asking.length + waiting.length + voting.length + tray.length + savedCount + (evenings?.length ?? 0) === 0;
+  const { slug } = useCity();
+  const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), starter);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
   const interests = me && !me.allInterests && me.interests?.length ? me.interests : undefined;
   const picks: PosterItem[] = (tonight ?? [])
@@ -252,6 +261,17 @@ export function PlansScreen() {
           <Section>{later.map(fixedRow)}</Section>
         </Appear>
       ) : null}
+    </View>
+  ));
+
+  group('evenings', !!evenings?.length, () => (
+    <View style={{ gap: space.sm }}>
+      <SectionHeader title={t('eveningPage.mine')} />
+      <Rail>
+        {evenings!.map((e) => (
+          <EveningCard key={e.token} evening={e} />
+        ))}
+      </Rail>
     </View>
   ));
 

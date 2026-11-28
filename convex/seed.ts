@@ -1,10 +1,12 @@
 import { internal } from './_generated/api';
 import { internalMutation } from './_generated/server';
 import type { Id } from './_generated/dataModel';
+import { townsOf } from './cities';
 import { ensureHouse } from './lib/access';
 import places from './data/chemnitz-places.json';
 import type { Stock } from './lib/stock';
 import { fromWallClock, wallClock } from './lib/time';
+import { townOf } from './lib/town';
 
 // Real Chemnitz venues from OpenStreetMap (© OpenStreetMap contributors, ODbL); refresh the file with `node scripts/scrape-places.mjs`.
 // Run: npx convex run seed:run. Safe to rerun: new places are added, old house-owned ones not in the file are removed
@@ -50,6 +52,7 @@ export const run = internalMutation({
       (await ctx.db.insert('cities', { name: 'Chemnitz', slug: 'chemnitz', timezone: TZ, lat: 50.8323, lng: 12.9253 }));
 
     const organizerId = await ensureHouse(ctx, cityId);
+    const towns = await townsOf(ctx, cityId);
     const now = Date.now();
     const existing = await ctx.db.query('places').withIndex('by_city', (q) => q.eq('cityId', cityId)).collect();
     const names = new Set(places.map((p) => p.name));
@@ -74,7 +77,7 @@ export const run = internalMutation({
       if (old) {
         // Refreshed fields of house-owned places; a claimed place keeps what its venue set.
         if (!old.organizerId || old.organizerId === organizerId) {
-          await ctx.db.patch(old._id, { tags: p.tags, categories: p.categories, address: p.address, ...(old.imageId || old.imageUrl || old.imageHidden || !photo ? {} : { stockImage: photo }) });
+          await ctx.db.patch(old._id, { tags: p.tags, categories: p.categories, address: p.address, townId: townOf(p.address, towns)?._id, ...(old.imageId || old.imageUrl || old.imageHidden || !photo ? {} : { stockImage: photo }) });
         }
         continue;
       }
@@ -84,6 +87,7 @@ export const run = internalMutation({
         lat: p.lat,
         lng: p.lng,
         address: p.address,
+        townId: townOf(p.address, towns)?._id,
         categories: p.categories,
         setting: p.setting as 'indoor' | 'outdoor' | 'mixed',
         priceLevel: 2, // OSM has no price data; neutral until a venue sets it

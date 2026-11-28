@@ -128,12 +128,11 @@ export const forEditor = query({
     let rows: Link[];
     if (target.eventId || target.placeId) rows = await linksOf(ctx, target);
     else {
-      const city = await cityBySlug(ctx, args.citySlug ?? 'chemnitz');
-      rows = city
-        ? (await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS)).filter(
-            (l) => !l.eventId && !l.placeId,
-          )
-        : [];
+      const city = args.citySlug ? await cityBySlug(ctx, args.citySlug) : null;
+      if (!city) throw new ConvexError('no city');
+      rows = (await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS)).filter(
+        (l) => !l.eventId && !l.placeId,
+      );
     }
     return {
       asAdmin: editor.user.isAdmin === true,
@@ -170,8 +169,8 @@ export const add = mutation({
     const editor = await editorOf(ctx, target);
     const url = cleanLink(args.url);
     if (!url) throw new ConvexError('bad link');
-    const cityId = editor.cityId ?? (await cityBySlug(ctx, args.citySlug ?? 'chemnitz'))?._id;
-    if (!cityId) throw new ConvexError('not found');
+    const cityId = editor.cityId ?? (args.citySlug ? (await cityBySlug(ctx, args.citySlug))?._id : undefined);
+    if (!cityId) throw new ConvexError('no city');
     if (!editor.asAdmin) await hit(ctx, 'link:' + editor.user._id, 30, 3600_000);
     if (target.eventId || target.placeId) {
       const existing = await linksOf(ctx, target);

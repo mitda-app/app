@@ -16,6 +16,7 @@ import { Message } from '@/components/screen-state';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
@@ -29,8 +30,6 @@ type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
 type DropPick = { kind: 'event' | 'place'; id: string; blurb: string; title: string | null; startsAt: number | null; placeName: string | null; missing: boolean };
 type Status = Drop['status'];
 
-// shortcut: one city, hardcoded like the feed's citySlug (src/utils/map-pins.ts); read it from a city picker once city #2 exists.
-const CITY = 'chemnitz';
 const MAX_PICKS = 7; // convex/lib/drop.ts
 const WEEK = 7 * 86_400_000;
 const SHOWN_CANDIDATES = 12;
@@ -73,8 +72,11 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const [publishAt, setPublishAt] = useState(drop?.publishAt ?? slot);
   const [picks, setPicks] = useState<DropPick[]>(drop?.items ?? []);
   const [search, setSearch] = useState('');
+  // A new drop is for the admin's current region (Account); a saved one keeps its own.
+  const { slug } = useCity();
+  const citySlug = drop?.citySlug ?? slug;
   // Events of the week the drop is for, and every published place. Another search or week keeps the rows until the new ones are in.
-  const candidates = useKept(useQuery(api.drop.candidates, { citySlug: drop?.citySlug ?? CITY, from: publishAt, to: publishAt + WEEK, search }));
+  const candidates = useKept(useQuery(api.drop.candidates, { citySlug, from: publishAt, to: publishAt + WEEK, search }));
   const status: Status = drop?.status ?? 'draft';
   const published = status === 'published';
   const full = picks.length >= MAX_PICKS;
@@ -84,7 +86,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const persist = () =>
     save({
       dropId: drop?._id,
-      citySlug: drop?.citySlug ?? CITY,
+      citySlug,
       title,
       intro: intro.trim() || undefined,
       publishAt,
@@ -236,8 +238,9 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
 function DropPane({ id, swap, done }: PaneProps) {
   const [now] = useState(() => Date.now());
   const isNew = id === 'new';
+  const { slug } = useCity();
   const drop = useQuery(api.drop.adminGet, isNew ? 'skip' : { dropId: id as Id<'drops'> });
-  const slot = useQuery(api.drop.nextSlot, isNew ? { now } : 'skip');
+  const slot = useQuery(api.drop.nextSlot, isNew ? { now, citySlug: slug } : 'skip');
   if (isNew ? slot === undefined : drop === undefined) return <ListSkeleton rows={4} thumb={false} />;
   if (!isNew && !drop) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
   // Mounted once loaded, so the fields start from the stored values; the status in the key resets it after publish.
@@ -246,7 +249,8 @@ function DropPane({ id, swap, done }: PaneProps) {
 
 function List({ initial }: { initial?: string }) {
   const { wide, selected, open, swap, done } = useSelection(initial, (id) => `/manage/admin/drop/${id}`);
-  const drops = useQuery(api.drop.adminList, {});
+  const { slug } = useCity();
+  const drops = useQuery(api.drop.adminList, { citySlug: slug });
   return (
     <AdminScreen
       title={t('manage.admin.nav.drop')}
