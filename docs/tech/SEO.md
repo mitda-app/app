@@ -15,13 +15,15 @@
 
 ## Metadata
 
-`pageMeta` (`src/utils/seo.ts`) gives each public page its title, description, canonical URL, Open Graph (`de_DE`), Twitter card and, once the App Store link is set, the Safari app banner. URLs come from `EXPO_PUBLIC_WEB_URL`, never from the request: behind the proxy the request carries the internal host. Event and place pages read their data on the server with `quick()` (one Convex query, at most 1.5 s, else a generic page).
+`pageMeta` (`src/utils/seo.ts`) gives each public page its title, description, canonical URL, Open Graph (`de_DE`), Twitter card and, once the App Store link is set, the Safari app banner. Titles end in ` · mitda`. Descriptions stay at 140 characters or fewer, so a phone shows them whole: `clip` (`src/utils/structured-data.ts`) cuts a longer one, such as an event with a long place name, at a word. URLs come from `EXPO_PUBLIC_WEB_URL`, never from the request: behind the proxy the request carries the internal host. Event and place pages read their data on the server with `quick()` (one Convex query, at most 1.5 s, else a generic page).
 
-`src/app/+html.tsx` is Expo's default document with `lang="de"`.
+`src/app/+html.tsx` is Expo's default document with `lang="de"`, plus what every page shares: `theme-color` (flamingo), an SVG favicon, a 32 px PNG one, the `apple-touch-icon` (all in `public/`, rendered from the logo by `scripts/brand-assets.mjs`) and the site's `WebSite` and `Organization` JSON-LD (`siteLd`).
+
+One `h1` per page: the tabs stay mounted under every other page (the stack's `anchor`), so `ScreenTitle` is level 1 only while its screen is in front.
 
 ## Preview pictures
 
-`GET <convex-site>/og?k=e|p|s&id=…` (`convex/http.ts` → `card.og` in `convex/card.tsx`, satori + resvg like the vote card): 1200×630, the brand gradient, a kicker pill (date, "Abgesagt", or town and price level), the title in Unbounded, one line (place and price, or the next event, or the address), the wordmark. With a picture (our storage copy, JPEG or PNG only) it sits tilted on the right; without, the blobs. Site pages (`k=s`) take fixed copy by path, so no request can put its own words on our card. No deal on the card: it is public to every age ([AGE.md](AGE.md)). Cached an hour.
+`GET <convex-site>/og?k=e|p|s&id=…` (`convex/http.ts` → `card.og` in `convex/card.tsx`, satori + resvg like the vote card): 1200×630, the brand gradient, a kicker pill (date, "Abgesagt", or town and price level), the title in Unbounded, one line (place and price, or the next event, or the address), and the logo's wordmark as an image (`convex/lib/wordmark.generated.ts`, written by `scripts/brand-assets.mjs`; never set in the font). With a picture (our storage copy, JPEG or PNG only) it sits tilted on the right; without, the card is type on the gradient. Site pages (`k=s`) take fixed copy by path, so no request can put its own words on our card. No deal on the card: it is public to every age ([AGE.md](AGE.md)). Cached an hour.
 
 ## Structured data
 

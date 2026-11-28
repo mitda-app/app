@@ -75,6 +75,9 @@ Several changes before a release: bump once per commit anyway; the release carri
 the native fingerprint, so a bump never cuts a build off from its updates. Build numbers count up by themselves
 (`appVersionSource: remote` in `eas.json`).
 
+`npm run deploy:backend` checks it first (`scripts/version-check.mjs`): both files agree, the version is semver, and
+nothing that ships changed since the last bump without a new one (a bump not committed yet counts).
+
 ## 5. The API check
 
 `npm run api:check` (`scripts/api-check.mjs`, rules in `scripts/api-diff.mjs`, tests in `scripts/api-diff.test.mjs`)

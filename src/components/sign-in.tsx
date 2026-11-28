@@ -187,7 +187,8 @@ function CodeEntry({ email }: { email: string }) {
         onChangeText={setCode}
         placeholder="123456"
         aria-label={t('auth.code')}
-        keyboardType="number-pad"
+        // Not number-pad: it has no return key, so iOS floats its own glass "Done" over it.
+        keyboardType="numbers-and-punctuation"
         autoComplete="one-time-code"
         textContentType="oneTimeCode"
         returnKeyType="done"

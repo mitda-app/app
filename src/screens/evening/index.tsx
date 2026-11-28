@@ -30,6 +30,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 import { TZ } from '@/screens/plans/cards';
+import { arrival, smartMode } from '@/screens/surprise/legs';
 import { LegRow, spotOf, StopLabel } from '@/screens/surprise/timeline';
 import { confirm } from '@/utils/confirm';
 import { formatLong, formatTime } from '@/utils/format';
@@ -92,14 +93,16 @@ export function EveningPage({ token }: { token: string }) {
   }, [found, token]);
 
   const stops = evening?.stops ?? [];
-  const modeOf = (i: number): Mode => modes[i] ?? stops[i]?.leg?.mode ?? 'walk';
-  // The way into stop i, live from the planner, arriving by its time. None into stop 1 or next to a stop that is gone.
+  // The way into stop i, live from the planner: leaving after the stop before, arriving by its time. None into stop 1 or
+  // next to a stop that is gone. Its mode is the saved one (the saver's pick or the smart one at saving time).
   const legs = useLegs(
     stops.map((s, i) => {
       const [a, b] = [i > 0 ? spot(stops[i - 1]) : null, spot(s)];
-      return a && b ? { from: a.at, to: b.at, arriveBy: s.at, mode: modeOf(i) } : null;
+      return a && b ? { from: a.at, to: b.at, arriveBy: s.at, leaveAfter: stops[i - 1].end ?? undefined } : null;
     }),
   );
+  const modeOf = (i: number): Mode => modes[i] ?? stops[i]?.leg?.mode ?? smartMode(legs[i], stops[i]?.at ?? 0, 'walk');
+  const arrived = stops.map((s, i) => (i === 0 ? { at: s.at, late: 0 } : arrival(legs[i]?.[modeOf(i)], s.at, s.kind)));
 
   // `leaving`: the deleted evening turns null a moment before the screen is gone; keep the skeleton instead of "not found".
   if (evening === null && !leaving) {
@@ -207,7 +210,10 @@ export function EveningPage({ token }: { token: string }) {
                     {before && here ? (
                       <LegRow
                         mode={modeOf(i)}
-                        answer={legs[i]}
+                        options={legs[i]}
+                        arriveBy={stop.at}
+                        late={arrived[i].late}
+                        moved={arrived[i].at !== stop.at ? { n: i + 1, at: arrived[i].at } : undefined}
                         estimate={stop.leg}
                         from={before.at}
                         to={here.at}
@@ -216,7 +222,7 @@ export function EveningPage({ token }: { token: string }) {
                       />
                     ) : null}
                     <View style={{ gap: space.xs }}>
-                      <StopLabel n={i + 1} kind={stop.kind} at={stop.at} until={i === last && stops.length > 1 ? (stop.end ?? undefined) : undefined} />
+                      <StopLabel n={i + 1} kind={stop.kind} at={arrived[i].at} until={i === last && stops.length > 1 ? (stop.end ?? undefined) : undefined} />
                       {stop.kind === 'event' && stop.event ? (
                         <EventCard item={stop.event} age={age} />
                       ) : stop.kind === 'place' && stop.place ? (

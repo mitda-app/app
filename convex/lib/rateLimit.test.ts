@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { caller, clientIp, ipHash, step } from './rateLimit.ts';
+import { caller, clientIp, countersOf, ipHash, step } from './rateLimit.ts';
 
 test('fixed window allows `limit` hits, then blocks until the window ends', () => {
   let s = step(null, 0, 2, 1000);
@@ -36,4 +36,14 @@ test('caller is the account when signed in, else the hashed request ip', async (
   assert.equal(a.user, false);
   assert.ok(a.key.startsWith('ip:') && !a.key.includes('1.2.3.4'));
   assert.notEqual(a.key, (await caller(ctx(null, '5.6.7.8'))).key);
+});
+
+test('counters: account alone; a guest by device, then the IP; no token, the IP only', async () => {
+  const guest = { key: 'ip:abc', user: false };
+  assert.deepEqual(await countersOf({ key: 'u1', user: true }, 'plan', 'tok', 20, 20, 1000), [{ key: 'plan:u1', limit: 20 }]);
+  const [device, ip] = await countersOf(guest, 'plan', 'tok', 20, 20, 1000);
+  assert.ok(device.key.startsWith('plan:g:') && !device.key.includes('tok') && device.limit === 20);
+  assert.deepEqual(ip, { key: 'plan:ip:abc', limit: 1000 });
+  assert.notEqual(device.key, (await countersOf(guest, 'plan', 'other', 20, 20, 1000))[0].key);
+  assert.deepEqual(await countersOf(guest, 'plan', undefined, 20, 20, 1000), [{ key: 'plan:ip:abc', limit: 1000 }]);
 });

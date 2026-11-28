@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.1.0",
+    "version": "1.3.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -113,7 +113,8 @@
       ],
       "expo-quick-actions",
       "expo-sqlite",
-      "expo-image"
+      "expo-image",
+      ["@sentry/react-native", { "disableAutoUpload": true }]
     ],
     "experiments": {
       "typedRoutes": true,

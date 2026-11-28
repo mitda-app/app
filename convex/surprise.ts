@@ -43,6 +43,7 @@ export const build = query({
     // Getting home (SURPRISE_ME.md item 5): end the evening by then, the last connection minus the way to it. Only a time: the home stays on the device.
     endBy: v.optional(v.number()),
     startAt: v.optional(v.number()), // "Wann geht's los?"
+    keep: v.optional(v.array(v.string())), // stop ids kept through "Neu mischen" (event or place ids)
   },
   handler: async (ctx, args) => {
     const city = await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', args.citySlug)).unique();
@@ -85,7 +86,7 @@ export const build = query({
       ...[...published.values()].flatMap((p): Candidate[] => {
         const type = placeStopType(p.categories);
         return type
-          ? [{ id: p._id, kind: 'place', type, lat: p.lat, lng: p.lng, start: null, end: null, setting: p.setting, categories: p.categories, price: p.priceLevel, dealAt: dealAt(p._id), open: openOf(p.hours), followed: followed.has(p._id), hype: hypeOf(p, p.tier ?? 'normal') }]
+          ? [{ id: p._id, kind: 'place', venue: p._id, type, lat: p.lat, lng: p.lng, start: null, end: null, setting: p.setting, categories: p.categories, price: p.priceLevel, dealAt: dealAt(p._id), open: openOf(p.hours), followed: followed.has(p._id), hype: hypeOf(p, p.tier ?? 'normal') }]
           : [];
       }),
       ...events
@@ -95,6 +96,7 @@ export const build = query({
           return {
             id: e._id,
             kind: 'event',
+            venue: e.placeId,
             type: 'event',
             lat: p?.lat ?? null,
             lng: p?.lng ?? null,
@@ -123,6 +125,7 @@ export const build = query({
       vibe: args.vibe,
       tour: args.tour,
       startId: args.startPlaceId,
+      keep: args.keep?.slice(0, 4),
       seed: args.seed,
       weather: (from, to, setting) => weatherFactor(classify(rows, from, to, args.now), setting),
     });

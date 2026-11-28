@@ -6,6 +6,7 @@ import { feedWindow, nightDay, nightOffset, wallClock, type FeedRange } from '@c
 import type { Region } from '@/hooks/use-city';
 import { i18n, t } from '@/i18n';
 import { de, type Strings } from '@/i18n/de';
+import { queryClock } from '@/utils/clock';
 
 // The day strip, shared by Entdecken and the map. Windows: convex/lib/time.ts ("week" stays valid there, the strip has no use for it).
 export type Range = Exclude<FeedRange, 'week'>;
@@ -69,7 +70,7 @@ export function timeGroup(range: Range, startsAt: number) {
 // One store for the whole app (same shape as utils/plan-tray): the day, so Entdecken and the map always show the same
 // one, and the filters, so the filter sheet (its own route) can change what the feed shows.
 // `now` is fixed per pick so the subscriptions aren't recreated every render.
-let when: { range: Range; now: number } = { range: 'tonight', now: Date.now() };
+let when: { range: Range; now: number } = { range: 'tonight', now: queryClock() };
 const listeners = new Set<() => void>();
 const subscribe = (l: () => void) => {
   listeners.add(l);
@@ -84,7 +85,7 @@ AppState.addEventListener('change', (state) => {
 });
 /** Returns the new `now`. */
 export function pickRange(range: Range) {
-  when = { range, now: Date.now() };
+  when = { range, now: queryClock() };
   emit();
   return when.now;
 }

@@ -10,12 +10,13 @@ import { t } from '@/i18n';
 
 import { Sent, useContact } from './join';
 import { Page, PageState } from './page';
+import { queryClock } from '@/utils/clock';
 
 /** /manage/claim/[place]: "Das ist mein Place" for a place that has no organizer yet. */
 export function ManageClaim({ placeId }: { placeId: string }) {
   const router = useRouter();
   // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const place = useQuery(api.places.get, { id: placeId, now });
   const state = useQuery(api.requests.claimState, { placeId });
   const submitClaim = useMutation(api.requests.submitClaim);

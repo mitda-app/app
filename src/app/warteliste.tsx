@@ -13,7 +13,7 @@ import { planToken } from '@/utils/app-links';
 import { START_PATH } from '@/utils/start';
 
 export function generateMetadata() {
-  return { title: `${t('site.wait.pageTitle')} – mitda`, robots: 'noindex' };
+  return { title: `${t('site.wait.pageTitle')} · mitda`, robots: 'noindex' };
 }
 
 type Result = 'ok' | 'left' | 'gone';

@@ -3,7 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { HomeAnswer, LatLng } from '@convex/lib/transit';
-import { saveHome, savedHome, type HomeStop } from '@/utils/guest';
+import { guestToken, saveHome, savedHome, type HomeStop } from '@/utils/guest';
 
 // The home stop stays on this device (docs/tech/TRANSIT.md "Privacy"); like useAge, every hook subscribes to one value.
 let device = savedHome();
@@ -54,7 +54,7 @@ export function useWayHome(from: LatLng | undefined, after: number) {
     let request = pending.get(key);
     if (!request) {
       // Only the coordinates: the action's validator rejects extra fields (pages pass whole places).
-      const args = { from: { lat: from!.lat, lng: from!.lng }, home: { lat: home!.lat, lng: home!.lng }, after };
+      const args = { from: { lat: from!.lat, lng: from!.lng }, home: { lat: home!.lat, lng: home!.lng }, after, guestToken: guestToken() };
       request = Promise.race([
         ask(args),
         new Promise<HomeAnswer>((resolve) => setTimeout(() => resolve({ kind: 'unknown' }), GIVE_UP_MS)),

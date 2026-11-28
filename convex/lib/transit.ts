@@ -92,10 +92,11 @@ export function toSpots(hits: GeoHit[], max = 8): Spot[] {
     if (seen.has(key)) continue;
     seen.add(key);
     out.push({ kind, name: h.name, area: kind === 'stop' || h.name.startsWith(area) ? '' : area, ...p });
-    if (out.length === max) break;
   }
-  return out;
+  // People look for where they live: addresses first, then stops, then towns (a stable sort keeps the geocoder's order within each).
+  return out.sort((a, b) => SPOT_RANK[a.kind] - SPOT_RANK[b.kind]).slice(0, max);
 }
+const SPOT_RANK = { address: 0, stop: 1, place: 2 } as const;
 
 export function planUrl(base: string, from: LatLng, to: LatLng, after: number, tz: string) {
   // Until a few hours into the morning; at least that long when the night is already over.
@@ -150,50 +151,66 @@ export function pickHome(itineraries: Itinerary[], after: number, tz: string): H
 export type Mode = 'walk' | 'transit' | 'car';
 export type LegAnswer =
   // `departs`: when the first vehicle leaves (transit), else = `leaves`.
-  | { kind: 'ok'; mode: Mode; minutes: number; leaves: number; departs: number; arrives: number; lines: string[]; stop: string | null; walkMin: number; live: boolean }
+  // `meters`: the street distance of a walk or drive, when MOTIS gives it (newer backends only).
+  | { kind: 'ok'; mode: Mode; minutes: number; leaves: number; departs: number; arrives: number; lines: string[]; stop: string | null; walkMin: number; live: boolean; meters?: number }
   | { kind: 'none' } // no connection in that mode in time (e.g. no tram running)
   | { kind: 'unknown' }; // no data / MOTIS down / rate limited
 /** The part of a v5 /plan answer `pickLeg` reads: `direct` = street-only trips (no timetable), `itineraries` = transit. */
-export type PlanAnswer = { direct?: { duration: number }[]; itineraries?: Itinerary[] };
+export type PlanAnswer = { direct?: { duration: number; legs?: { distance?: number }[] }[]; itineraries?: Itinerary[] };
 
 const MAX_DIRECT_S: Record<Mode, number> = { walk: 90 * 60, car: 2 * 3600, transit: 30 * 60 };
 
-/** v5 /plan arriving by `arriveBy`. walk/car: direct only (empty transitModes); transit: walking at the ends, plus the direct walk. */
-export function legUrl(base: string, from: LatLng, to: LatLng, arriveBy: number, mode: Mode) {
+/**
+ * v5 /plan arriving by `arriveBy`. walk/car: direct only (empty transitModes); transit: walking at the ends, plus the direct walk.
+ * `leaveAfter` (the stop before ends then): transit departs from then on instead, over the time up to `arriveBy` and a bit
+ * beyond, so a ride that would mean leaving early is never offered and a late one is still found.
+ */
+export function legUrl(base: string, from: LatLng, to: LatLng, arriveBy: number, mode: Mode, leaveAfter?: number) {
+  const after = leaveAfter != null && mode === 'transit';
   const q = new URLSearchParams({
     fromPlace: `${from.lat},${from.lng}`,
     toPlace: `${to.lat},${to.lng}`,
-    time: new Date(arriveBy).toISOString(),
-    arriveBy: 'true',
+    time: new Date(after ? leaveAfter : arriveBy).toISOString(),
+    arriveBy: after ? 'false' : 'true',
     directModes: mode === 'car' ? 'CAR' : 'WALK',
     maxDirectTime: String(MAX_DIRECT_S[mode]),
   });
   // MOTIS: "send an empty transitModes parameter" for street-only answers.
   if (mode !== 'transit') q.set('transitModes', '');
   else {
-    q.set('searchWindow', '3600'); // arriveBy: departures from an hour before on
-    q.set('numItineraries', '3');
+    // arriveBy: departures from an hour before on; leaveAfter: until 30 min past the arrival time.
+    q.set('searchWindow', String(after ? Math.min(3 * 3600, Math.max(1800, Math.round((arriveBy - leaveAfter!) / 1000) + 1800)) : 3600));
+    q.set('numItineraries', after ? '5' : '3');
   }
   return `${base.replace(/\/$/, '')}/api/v5/plan?${q}`;
 }
 
-const direct = (mode: Mode, seconds: number, arriveBy: number): LegAnswer => {
-  const minutes = Math.ceil(seconds / 60);
-  return { kind: 'ok', mode, minutes, leaves: arriveBy - minutes * MIN, departs: arriveBy - minutes * MIN, arrives: arriveBy, lines: [], stop: null, walkMin: mode === 'walk' ? minutes : 0, live: false };
+/** A street-only trip, leaving as late as arriving by `arriveBy` allows, but not before `leaveAfter` (then it is late). */
+const direct = (mode: Mode, trip: NonNullable<PlanAnswer['direct']>[number], arriveBy: number, leaveAfter?: number): LegAnswer => {
+  const minutes = Math.ceil(trip.duration / 60);
+  const leaves = Math.max(arriveBy - minutes * MIN, leaveAfter ?? -Infinity);
+  const meters = trip.legs?.reduce((s, l) => s + (l.distance ?? 0), 0);
+  return {
+    kind: 'ok', mode, minutes, leaves, departs: leaves, arrives: leaves + minutes * MIN, lines: [], stop: null, walkMin: mode === 'walk' ? minutes : 0, live: false,
+    ...(meters ? { meters: Math.round(meters) } : {}),
+  };
 };
 
 /**
  * The answer for one leg. Transit: the ride arriving latest but by `arriveBy`; MOTIS skips transit when walking takes
  * under 5 min or beats it, so then the direct walk is the honest answer (mode 'walk').
+ * With `leaveAfter`: only rides leaving from then on; of those on time the one leaving latest, else the first to arrive (late).
  */
-export function pickLeg(res: PlanAnswer, arriveBy: number, mode: Mode): LegAnswer {
+export function pickLeg(res: PlanAnswer, arriveBy: number, mode: Mode, leaveAfter?: number): LegAnswer {
   const walk = res.direct?.[0];
-  if (mode !== 'transit') return walk ? direct(mode, walk.duration, arriveBy) : { kind: 'none' };
-  const best = (res.itineraries ?? [])
-    .filter((it) => Date.parse(it.endTime) <= arriveBy && it.legs.some((l) => l.mode !== 'WALK'))
-    .sort((a, b) => Date.parse(b.endTime) - Date.parse(a.endTime) || Date.parse(b.startTime) - Date.parse(a.startTime))[0];
+  if (mode !== 'transit') return walk ? direct(mode, walk, arriveBy, leaveAfter) : { kind: 'none' };
+  const rides = (res.itineraries ?? []).filter((it) => it.legs.some((l) => l.mode !== 'WALK') && (leaveAfter == null || Date.parse(it.startTime) >= leaveAfter));
+  const end = (it: Itinerary) => Date.parse(it.endTime);
+  const start = (it: Itinerary) => Date.parse(it.startTime);
+  const onTime = rides.filter((it) => end(it) <= arriveBy).sort((a, b) => end(b) - end(a) || start(b) - start(a));
+  const best = onTime[0] ?? (leaveAfter != null ? [...rides].sort((a, b) => end(a) - end(b))[0] : undefined);
   const c = best && connection(best);
-  if (!c) return walk ? direct('walk', walk.duration, arriveBy) : { kind: 'none' };
+  if (!c) return walk ? direct('walk', walk, arriveBy, leaveAfter) : { kind: 'none' };
   const leaves = Date.parse(best.startTime);
   return { kind: 'ok', mode, minutes: Math.ceil((c.arrives - leaves) / MIN), leaves, departs: c.departs, arrives: c.arrives, lines: c.lines, stop: c.stop, walkMin: c.walkMin, live: c.live };
 }

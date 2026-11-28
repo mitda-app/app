@@ -15,6 +15,7 @@ import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { PageSkeleton } from '@/screens/manage/page';
+import { queryClock } from '@/utils/clock';
 import { savePendingInvite, takePendingInvite } from '@/utils/guest';
 
 
@@ -40,7 +41,7 @@ export function InvitePage({ token }: { token: string }) {
   const router = useRouter();
   const { isLoading, isAuthenticated } = useConvexAuth();
   // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const invite = useQuery(api.team.invite, { token, now });
   const accept = useMutation(api.team.acceptInvite);
   const { run, busy, error } = useRun();

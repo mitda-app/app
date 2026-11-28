@@ -20,6 +20,9 @@ const euroFmt = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency
 const euroWholeFmt = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
 /** Cents as euros, without ",00" on whole amounts ("6 €", "6,50 €"). */
 const euro = (cents: number) => (cents % 100 === 0 ? euroWholeFmt : euroFmt).format(cents / 100);
+const kmFmt = new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 });
+/** A street distance: "350 m" (to 10 m), "1,2 km". */
+export const formatDistance = (meters: number) => (meters < 1000 ? `${Math.max(10, Math.round(meters / 10) * 10)} m` : `${kmFmt.format(meters / 1000)} km`);
 // 2024-01-01 was a Monday → index 0..6 = Mon..Sun
 const weekdayNames = Array.from({ length: 7 }, (_, i) =>
   new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + i)),

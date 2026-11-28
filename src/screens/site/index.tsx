@@ -11,6 +11,7 @@ import { useAge } from '@/hooks/use-age';
 import { DEFAULT_CITY } from '@/hooks/use-city';
 import { t } from '@/i18n';
 import { launched } from '@/utils/app-links';
+import { queryClock } from '@/utils/clock';
 import { track } from '@/utils/funnel';
 
 import { Board } from './board';
@@ -39,7 +40,7 @@ const CITY = DEFAULT_CITY;
 export function Start() {
   const router = useRouter();
   const { age } = useAge();
-  const [now] = useState(Date.now);
+  const [now] = useState(() => queryClock());
   const week = useQuery(api.feed.list, launched ? { citySlug: CITY, range: 'week', now } : 'skip');
   useEffect(() => track('start'), []);
   const go = () => {

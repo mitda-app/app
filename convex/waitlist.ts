@@ -19,7 +19,8 @@ export const join = mutation({
     if (!isEmail(email)) throw new ConvexError('bad email');
     if (isDisposable(email)) throw new ConvexError('disposable email');
     const who = await caller(ctx);
-    await hit(ctx, `waitlist:${who.key}`, 5, 3_600_000);
+    // Per IP: a crowd on one Wi-Fi signs up together. The mails per address below keep it from spamming anyone.
+    await hit(ctx, `waitlist:${who.key}`, who.user ? 5 : 50, 3_600_000);
     // The address is anyone's: at most 2 confirmation mails a day to it, whoever asks.
     const value = await emailValue(email);
     await hit(ctx, `waitlist-mail:${value}`, 2, 86_400_000);

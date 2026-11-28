@@ -97,6 +97,7 @@ final class TipAnchorView: ExpoView {
     let controller = TipUIPopoverViewController(tip, sourceItem: self)
     if let pc = controller.popoverPresentationController {
       pc.permittedArrowDirections = arrowDirections()
+      pc.popoverLayoutMargins = chromeMargins(host)
       let delegate = PopoverDelegate(inner: pc.delegate) { [weak self] in self?.userDidDismiss() }
       pc.delegate = delegate
       popoverDelegate = delegate
@@ -144,6 +145,22 @@ final class TipAnchorView: ExpoView {
       responder = r.next
     }
     return nil
+  }
+
+  /// Keeps the popover off the tab bar (and the nav bar): the system only avoids the window's safe area.
+  private func chromeMargins(_ host: UIViewController) -> UIEdgeInsets {
+    let gap: CGFloat = 8
+    var top = host.view.safeAreaInsets.top
+    var bottom = host.view.safeAreaInsets.bottom
+    if let window {
+      top = max(top, window.safeAreaInsets.top)
+      bottom = max(bottom, window.safeAreaInsets.bottom)
+      // iOS 26 floats the tab bar, and a react-native-screens child may not count it in its safe area.
+      if let bar = host.tabBarController?.tabBar, !bar.isHidden, bar.window != nil {
+        bottom = max(bottom, window.bounds.maxY - bar.convert(bar.bounds, to: window).minY)
+      }
+    }
+    return UIEdgeInsets(top: top + gap, left: gap, bottom: bottom + gap, right: gap)
   }
 
   private func arrowDirections() -> UIPopoverArrowDirection {

@@ -5,6 +5,9 @@ const TZ = 'Europe/Berlin';
 /** `path` on the public site. Behind the proxy the request's own URL carries the internal host, so the origin comes from the env. */
 export const siteUrl = (path: string, request?: { url: string }) => (WEB ? WEB + path : request ? new URL(path, request.url).href : path);
 
+/** Search snippets stay whole on a phone at 140 characters: longer is cut at a word, with an ellipsis. */
+export const clip = (s: string, max = 140) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[\s,.;:·]+$/, '')}…`);
+
 const when = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ });
 const euro = (cents: number) => `${(cents / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} €`;
 
@@ -56,6 +59,18 @@ export function eventLd(e: EventLike) {
         availability: 'https://schema.org/InStock',
       },
     }),
+  };
+}
+
+/** schema.org WebSite and Organization, in every page's server HTML (src/app/+html.tsx): the site's name and logo for search. */
+export function siteLd() {
+  const url = siteUrl('/');
+  return {
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'Organization', '@id': `${url}#org`, name: 'mitda', url, logo: siteUrl('/apple-touch-icon.png') },
+      { '@type': 'WebSite', name: 'mitda', url, inLanguage: 'de-DE', publisher: { '@id': `${url}#org` } },
+    ],
   };
 }
 

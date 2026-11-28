@@ -31,6 +31,7 @@ import { useSeen } from '@/hooks/use-seen';
 import { busyLabel } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { de, type Strings } from '@/i18n/de';
+import { queryClock } from '@/utils/clock';
 import { formatDate, formatDay, formatDayOfMonth, formatPrice, formatRun, formatShort, formatTime } from '@/utils/format';
 import { CrewSignal, FollowButton, useSignals } from '@/screens/crew';
 import { categoryWords, entranceName, ShareButton, useRoute } from '@/screens/event';
@@ -52,7 +53,7 @@ function EntranceRow({ place, name, at }: { place: string; name: string; at: { l
 export function PlaceDetail({ id }: { id: string }) {
   const router = useRouter();
   // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const place = useQuery(api.places.get, { id, now });
   const claim = useQuery(api.requests.claimState, { placeId: id });
   // Asked with the page, not a round trip after it: `LinkRail` and `FollowButton` share these subscriptions and have

@@ -4,12 +4,12 @@
 export const de = {
   nav: { venues: 'Für Places', about: 'Über uns', app: 'App holen' },
   meta: {
-    startTitle: 'mitda – Was geht heute in Chemnitz?',
-    startBody: 'Events, Orte und Gruppen-Deals für heute Abend und das Wochenende. Abstimmen per Link, heimkommen mit der letzten Bahn. Kostenlos, ohne Abo.',
-    aboutTitle: 'Über uns – mitda',
-    aboutBody: 'Warum es mitda gibt, wer dahintersteckt und wie wir Geld verdienen. Kurz: Chemnitz ist nicht tot. Man kriegt es nur nicht mit.',
-    venuesTitle: 'Für Places – mitda',
-    venuesBody: 'mitda bringt Gruppen in Chemnitzer Bars, Clubs und Cafés, an den Abenden, an denen Platz ist. Zurzeit kostenlos, jederzeit pausierbar.',
+    startTitle: 'mitda · Was geht heute in Chemnitz?',
+    startBody: 'Events, Orte und Gruppen-Deals in Chemnitz, heute und am Wochenende. Per Link mit Freunden abstimmen, mit der letzten Bahn heim. Kostenlos.',
+    aboutTitle: 'Über uns · mitda',
+    aboutBody: 'Wer hinter mitda steckt, warum es die App gibt und womit wir Geld verdienen. Chemnitz ist nicht tot, man kriegt nur nicht mit, was los ist.',
+    venuesTitle: 'Für Places · mitda',
+    venuesBody: 'mitda bringt Gruppen in Chemnitzer Bars, Clubs und Cafés, an Abenden, an denen Sie Platz haben. Zurzeit kostenlos und jederzeit pausierbar.',
   },
   hero: {
     // The objections the hero runs through, each proven by a real event beside it (src/screens/site/hero.tsx). An
@@ -236,12 +236,12 @@ export const de = {
 export const en: typeof de = {
   nav: { venues: 'For Places', about: 'About us', app: 'Get the app' },
   meta: {
-    startTitle: 'mitda – What’s on in Chemnitz tonight?',
-    startBody: 'Events, places and group deals for tonight and the weekend. Vote by link, get home on the last train. Free, no subscription.',
-    aboutTitle: 'About us – mitda',
-    aboutBody: 'Why mitda exists, who is behind it and how we earn money. In short: Chemnitz isn’t dead. You just don’t hear about it.',
-    venuesTitle: 'For Places – mitda',
-    venuesBody: 'mitda brings groups into bars, clubs and cafés in Chemnitz on the nights they have room. Free for now, pause any time.',
+    startTitle: 'mitda · What’s on in Chemnitz tonight?',
+    startBody: 'Events, places and group deals in Chemnitz for tonight and the weekend. Vote with friends by link, get home on the last train. Free.',
+    aboutTitle: 'About us · mitda',
+    aboutBody: 'Who is behind mitda, why it exists and how we make money. Chemnitz isn’t dead, you just don’t hear about what’s on.',
+    venuesTitle: 'For Places · mitda',
+    venuesBody: 'mitda brings groups to bars, clubs and cafés in Chemnitz on the nights you have room. Free for now, and you can pause any time.',
   },
   hero: {
     asks: {

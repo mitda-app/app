@@ -674,6 +674,8 @@ export const icons = {
   chevronDown: icon('chevron.down', 'keyboard_arrow_down'),
   check: icon('checkmark', 'check'),
   shuffle: icon('shuffle', 'shuffle'),
+  keep: icon('pin', 'keep'), // "Behalten": a stop stays through "Neu mischen"
+  kept: icon('pin.fill', 'keep'),
   // Social (docs/tech/SOCIAL.md).
   save: icon('bookmark', 'bookmark_add'),
   saved: icon('bookmark.fill', 'bookmark_added'),

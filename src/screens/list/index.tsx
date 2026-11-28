@@ -33,6 +33,7 @@ import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { shareLink } from '@/utils/share';
@@ -263,7 +264,7 @@ export function ListPage({ token }: { token: string }) {
   const { age } = useAge();
   const { isAuthenticated, isLoading } = useConvexAuth();
   // Fixed per mount: a moving clock would resubscribe the query on every render.
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const list = useQuery(api.lists.get, { token, now });
   const rename = useMutation(api.lists.rename);
   const remove = useMutation(api.lists.remove);

@@ -14,7 +14,8 @@ export const count = internalMutation({
   args: { step: v.string(), ipHash: v.string() },
   handler: async (ctx, { step, ipHash }) => {
     // The picks count in their own window, so a feed session never uses up the vote page's counts on the same IP.
-    await hit(ctx, `${step.startsWith('pick_') ? 'picks' : 'funnel'}:${ipHash}`, 60, 10 * 60 * 1000);
+    // Per IP: big enough for a group voting from one Wi-Fi; only counts are at stake.
+    await hit(ctx, `${step.startsWith('pick_') ? 'picks' : 'funnel'}:${ipHash}`, 600, 10 * 60 * 1000);
     const day = dayOf(Date.now());
     const row = await ctx.db
       .query('funnel')

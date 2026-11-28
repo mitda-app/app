@@ -1,6 +1,7 @@
-const { getDefaultConfig } = require('expo/metro-config');
+const { getSentryExpoConfig } = require('@sentry/react-native/metro');
 
-const config = getDefaultConfig(__dirname);
+// Expo's config plus debug ids in the bundles, so GlitchTip can match source maps (docs/tech/ERRORS.md).
+const config = getSentryExpoConfig(__dirname);
 
 // With a warm cache Metro reads every module's cache file at once, with no limit, and
 // Windows gives a process about 8k file handles: the dev server died with EMFILE.

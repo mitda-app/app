@@ -1,4 +1,5 @@
 import { GlassView } from 'expo-glass-effect';
+import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
@@ -25,6 +26,8 @@ export function useTitleInset(scrolls = true) {
  * to the side it glides in from, for a title that names a place on a line (a day).
  */
 export function ScreenTitle({ children, accessory, lines = 1, from }: { children: string; accessory?: ReactNode; lines?: number; from?: number }) {
+  // The tabs stay mounted under every other page (the stack's anchor): only the screen in front holds the page's h1.
+  const focused = useIsFocused();
   return (
     <View
       style={{
@@ -34,7 +37,7 @@ export function ScreenTitle({ children, accessory, lines = 1, from }: { children
         minHeight: touchTarget,
       }}>
       <Swap id={children} dx={from} style={{ flex: 1 }}>
-        <ThemedText variant="display" accessibilityRole="header" numberOfLines={lines} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <ThemedText variant="display" accessibilityRole="header" aria-level={focused ? 1 : 2} numberOfLines={lines} adjustsFontSizeToFit minimumFontScale={0.7}>
           {children}
         </ThemedText>
       </Swap>

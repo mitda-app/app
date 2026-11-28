@@ -13,8 +13,8 @@ export async function generateMetadata(request: { url: string } | undefined, par
   const next = place.events.length ? ` ${place.events.length === 1 ? 'Ein Event' : `${place.events.length} Events`} in den nächsten zwei Wochen.` : '';
   return pageMeta({
     path: `/p/${id}`,
-    title: `${place.name}, ${place.town || 'Chemnitz'} – mitda`,
-    description: `${place.address}.${next} Öffnungszeiten, Deals und was heute los ist: auf mitda.`,
+    title: `${place.name}, ${place.town || 'Chemnitz'} · mitda`,
+    description: `${place.address}.${next} Öffnungszeiten und Deals auf mitda.`,
     image: ogImage('p', id),
     index: indexLive,
     request,

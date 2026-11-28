@@ -3,7 +3,7 @@ import type { FunctionReference, FunctionReturnType } from 'convex/server';
 import type { Metadata } from 'expo-server';
 
 import { iosAppId, launched, storeUrls } from '@/utils/app-links';
-import { siteUrl } from '@/utils/structured-data';
+import { clip, siteUrl } from '@/utils/structured-data';
 
 export { siteUrl };
 
@@ -17,7 +17,8 @@ export const ogImage = (kind: 'e' | 'p' | 's', id: string) => `${HTTP}/og?k=${ki
 /** Title, description, canonical, Open Graph, Twitter and the Safari app banner for one public page. */
 export function pageMeta(o: { path: string; title: string; description: string; image?: string; index?: boolean; request?: { url: string } }): Metadata {
   const url = siteUrl(o.path, o.request);
-  const { title, description, image } = o;
+  const { title, image } = o;
+  const description = clip(o.description);
   const appId = iosAppId(storeUrls.ios);
   return {
     title,

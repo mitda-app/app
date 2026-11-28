@@ -82,3 +82,15 @@ Owner review: the times read random ("ab 20:15 …, ab 21:55 …": stop 1 was al
 **Saving and sharing** (`convex/evenings.ts`, table `evenings`): "Merken" and "Teilen" under the timeline (not on "wenig los" picks). An evening is stored as references with the engine's times and the chosen leg modes, owned by the account or the device (`creatorGuest`, handed to the account on sign-in like plans). `/a/<token>` is public like a vote link: title with the saver's name, the timeline with live legs, share, "Gemerkt" for visitors (opening it remembers it on the device, like the vote page), mode switch and delete for the owner. Saved upcoming evenings are a rail "Eure Abende" in the Pläne tab. Deleted a day after the last stop (daily cron).
 
 Known limits: live legs can say to leave before the previous stop ends (only the estimate is guaranteed to fit); no OG image for `/a` yet; the walk matrix refresh is one action for all cities (fine up to a few hundred places).
+
+## v3 (2026-11-28)
+
+Owner review of v2: the leg looked like plain text, the mode was not the smart one, the same venue came twice, the setup card was a form.
+
+- **Setup as pills.** The evening is the screen: title "Euer Abend" (Kneipentour: its own title), under it a sticky row of `MenuPill`s (Leute, € pro Kopf, Jetzt / ab …, Lust auf incl. Kneipentour). A change swaps the cards in place.
+- **One venue, one stop.** Candidates carry `venue` (a place's id, an event's place); the engine never takes it twice (no "Indie Disko at FPM-Club, then FPM-Club").
+- **Behalten.** A pin on each stop label. Kept ids go to `surprise.build` (`keep`) with the next "Neu mischen" only (a tap never rebuilds under the thumb); the engine weights them over everything (`KEPT`), lets budget and vibe pass for them, and keeps only evenings that hold them; if none combine, it lets them go. Kept seats stay on the table while the rest is shuffled (`Dealt held`).
+- **Legs on a rail.** `transit.legOptions` answers walk, ÖPNV and car in one call (one rate-limit hit), leaving after the stop before ends (`leaveAfter`: transit departs from then; on time = the one leaving latest, else the first late one) and with the street distance of walks and drives. The row: the mode as a node on a rail, "4 Min. zu Fuß · 300 m" / "Linie 4 ab Zentralhaltestelle · 12 Min.", then "los 22:41 → an 22:45 · 10 Min. Puffer", and a segmented control with each mode's minutes. `transit.leg` stays for older builds.
+- **Smart mode** (`src/screens/surprise/legs.ts`, tested): walk up to 12 min; else walk vs ride by who is on time, walk when at most 5 min slower; walks over 30 min only alone; car when nothing else works. The guest's pick wins.
+- **Re-timing:** a leg arriving after the next stop's time moves a place to the arrival (next 5 min, "Stopp 3 dann ab 22:05", the stop label follows); an event keeps its start and the leg turns red ("12 Min. zu spät", warning node). Display only: the saved evening keeps the engine's times and re-times itself the same way on `/a`.
+

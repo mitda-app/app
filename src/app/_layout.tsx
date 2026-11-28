@@ -6,6 +6,7 @@ import { Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded/800ExtraBol
 import { ConvexReactClient } from 'convex/react';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider, type ErrorBoundaryProps } from 'expo-router';
 import * as SecureStore from 'expo-secure-store';
+import { useEffect } from 'react';
 import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { api } from '@convex/_generated/api';
@@ -21,6 +22,7 @@ import { t } from '@/i18n';
 import { ResumeInvite } from '@/screens/invite';
 import { ScreenMessage } from '@/components/screen-state';
 import { Lost } from '@/screens/site/lost';
+import { reportError, withErrorReports } from '@/utils/error-reports';
 import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
 import { QuickActionRoutes } from '@/utils/quick-actions';
@@ -49,12 +51,15 @@ const fonts = process.env.EXPO_OS === 'web' ? { Unbounded_800ExtraBold, DMSans_4
  * Anything that throws and no route catches: the site's error page on the web (docs/tech/SITE.md "Error pages"), a retry
  * in the app. Renders outside this layout's providers, so neither may need Convex.
  */
-export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  useEffect(() => void reportError(error), [error]); // caught here, so the reporter never sees it on its own
   if (process.env.EXPO_OS === 'web') return <Lost kind="broken" retry={retry} />;
   return <ScreenMessage icon="offline" title={t('site.lost.broken.title')} body={t('site.lost.broken.body')} action={{ label: t('site.lost.retry'), onPress: retry }} />;
 }
 
-export default function RootLayout() {
+export default withErrorReports(RootLayout);
+
+function RootLayout() {
   const colorScheme = useColorScheme();
   const [fontsLoaded] = useFonts(fonts);
   const stackScreenOptions = useStackScreenOptions();

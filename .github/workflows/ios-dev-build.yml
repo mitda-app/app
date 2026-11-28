@@ -23,6 +23,8 @@ jobs:
       EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
       EXPO_PUBLIC_IOS_STORE_URL: ${{ vars.EXPO_PUBLIC_IOS_STORE_URL }}
       EXPO_PUBLIC_ANDROID_STORE_URL: ${{ vars.EXPO_PUBLIC_ANDROID_STORE_URL }}
+      EXPO_PUBLIC_SENTRY_DSN: ${{ vars.EXPO_PUBLIC_SENTRY_DSN }}
+      EXPO_PUBLIC_SENTRY_ENVIRONMENT: sideload
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1

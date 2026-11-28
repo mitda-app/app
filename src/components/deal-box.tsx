@@ -22,6 +22,7 @@ import { useNudge } from '@/hooks/use-nudge';
 import { dealState } from '@/hooks/use-tonight';
 import { i18n, t } from '@/i18n';
 import { dealTerms, setOffer, startsInMin, validNow } from '@/screens/redeem/offer';
+import { queryClock } from '@/utils/clock';
 import { formatWeekdays } from '@/utils/format';
 import { formatEuro } from '@/utils/money';
 import { learn } from '@/utils/tips';
@@ -55,7 +56,7 @@ export function DealBox({ deal }: { deal: Deal }) {
   const shown = dealFor(deal, age);
   const locked = age === undefined && deal.ageMin != null;
   const open = !!shown && !locked;
-  const standing = useKept(useQuery(api.redemptions.forDeal, open ? { dealId: deal._id, now } : 'skip'), `${deal._id}${isAuthenticated}`);
+  const standing = useKept(useQuery(api.redemptions.forDeal, open ? { dealId: deal._id, now: queryClock(now) } : 'skip'), `${deal._id}${isAuthenticated}`);
   // A moment after the deal is on screen, so it's seen before the sheet asks.
   useEffect(() => {
     if (!open) return;

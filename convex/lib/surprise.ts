@@ -14,6 +14,8 @@ export type Why = 'deal' | 'followed' | 'hype' | 'near';
 export type Candidate = {
   id: string;
   kind: 'event' | 'place';
+  /** The place it happens at (a place's own id, an event's place): one venue is never two stops. */
+  venue?: string;
   type: StopType;
   lat: number | null;
   lng: number | null;
@@ -43,6 +45,7 @@ export type Options = {
   startAt?: number; // "Wann geht's los?" (ms); the evening starts at max(now, startAt)
   midnight: number; // local midnight of the evening's day; type windows are wall-clock minutes since it
   walk?: (a: string, b: string) => number | undefined; // routed walking minutes between two place ids
+  keep?: string[]; // candidate ids the guest kept through "Neu mischen": every evening holds them when it can
 };
 
 /** Estimate from the previous stop to this one. */
@@ -69,6 +72,7 @@ const JITTER = 0.3; // only breaks near-ties
 const LEG_COST = 0.04; // per leg minute
 const TRANSIT_COST = 0.1; // flat extra per transit leg (changing, waiting)
 const SAMENESS = 0.5; // per pair of stops with the same categories (not in a Kneipentour)
+const KEPT = 100; // a kept stop outweighs anything else
 
 // Wall-clock windows in minutes since midnight.
 const BAR_FROM = 17 * 60; // bars and beer gardens fill from the evening on
@@ -148,6 +152,15 @@ type Placed = { c: Candidate; at: number; end: number; leg?: Leg };
  * null = nothing at all tonight.
  */
 export function buildEvening(candidates: Candidate[], o: Options): Evening | null {
+  if (o.keep?.length) {
+    // Kept stops that no longer combine (gone, closed, cut for the way home) are let go rather than leaving the table empty.
+    const kept = pick(candidates, o);
+    return kept && !kept.single ? kept : pick(candidates, { ...o, keep: undefined });
+  }
+  return pick(candidates, o);
+}
+
+function pick(candidates: Candidate[], o: Options): Evening | null {
   const known = candidates.filter((c) => c.kind === 'event' || c.open || c.id === o.startId);
   if (known.length < candidates.length) {
     const strict = build(known, o);
@@ -159,6 +172,13 @@ export function buildEvening(candidates: Candidate[], o: Options): Evening | nul
 function build(candidates: Candidate[], o: Options): Evening | null {
   const rand = random(o.seed);
   const jitter = new Map(candidates.map((c) => [c.id, rand() * JITTER]));
+  const keep = new Set(o.keep);
+  // Taken: candidate ids and their venues (an event at a club and the club itself are one place).
+  const take = (used: Set<string>, c: Candidate) => {
+    used.add(c.id);
+    if (c.venue) used.add(c.venue);
+  };
+  const free = (used: Set<string>, c: Candidate) => !used.has(c.id) && !(c.venue && used.has(c.venue));
   const begin = Math.max(o.now, o.startAt ?? 0);
   const first = quarter(begin);
   const stages: Relax[][] = [[], ['distance'], ['distance', 'budget'], ['distance', 'budget', 'vibe']];
@@ -182,7 +202,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
   const value = (p: Placed) =>
     (1 + (p.c.kind === 'event' ? 0.5 : 0) + (o.vibe && vibeMatch(p.c) ? 1 : 0) + (deal(p) ? 2 : 0) +
       (p.c.followed ? 0.75 : 0) + (p.c.hype ?? 0) * 0.75 + jitter.get(p.c.id)!) *
-    o.weather(p.at, p.end, p.c.setting);
+    o.weather(p.at, p.end, p.c.setting) + (keep.has(p.c.id) ? KEPT : 0);
   const worth = (ps: Placed[]) =>
     ps.reduce((s, p) => s + value(p) - (p.leg ? p.leg.minutes * LEG_COST + (p.leg.mode === 'transit' ? TRANSIT_COST : 0) : 0), 0);
   const key = (c: Candidate) => [...c.categories].sort().join();
@@ -218,8 +238,9 @@ function build(candidates: Candidate[], o: Options): Evening | null {
   for (const relaxed of stages) {
     const pool = candidates.filter(
       (c) =>
-        (relaxed.includes('budget') || c.price <= o.budget) &&
-        (relaxed.includes('vibe') || vibeMatch(c)) &&
+        // A kept stop was liked as it is: budget and vibe don't drop it.
+        (keep.has(c.id) || relaxed.includes('budget') || c.price <= o.budget) &&
+        (keep.has(c.id) || relaxed.includes('vibe') || vibeMatch(c)) &&
         (!o.tour || c.type === 'bar') &&
         (c.kind === 'place' || (c.start! >= begin && c.start! + 60 * MIN <= o.windowEnd)),
     );
@@ -227,7 +248,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
       const leg = legBetween(a, b, o.walk);
       return leg.mode === 'walk' || leg.minutes <= (relaxed.includes('distance') ? MAX_TRANSIT_RELAXED : MAX_TRANSIT) ? leg : null;
     };
-    const places = (type: StopType, used: Set<string>) => pool.filter((c) => c.type === type && c.kind === 'place' && !used.has(c.id));
+    const places = (type: StopType, used: Set<string>) => pool.filter((c) => c.type === type && c.kind === 'place' && free(used, c));
 
     // The place before an event: leaves so the group is there 15 min early, stays up to its max (starts later if the gap is longer).
     const before = (next: Placed, type: StopType, used: Set<string>) =>
@@ -271,20 +292,21 @@ function build(candidates: Candidate[], o: Options): Evening | null {
       for (const anchor of anchors) {
         const stops: (Placed | null)[] = template.map(() => null);
         stops[k] = anchor;
-        const used = new Set([anchor.c.id]);
+        const used = new Set<string>();
+        take(used, anchor.c);
         for (let i = k - 1; i >= 0 && stops[i + 1]; i--) {
           const r = before(stops[i + 1]!, template[i], used);
           if (!r) break;
           [stops[i], stops[i + 1]] = r;
-          used.add(r[0].c.id);
+          take(used, r[0].c);
         }
         for (let i = k + 1; i < template.length && stops[i - 1]; i++) {
           const r = after(stops[i - 1]!, template[i], used, i === 1);
           if (!r) break;
           [stops[i - 1], stops[i]] = r;
-          used.add(r[1].c.id);
+          take(used, r[1].c);
         }
-        if (stops.every(Boolean)) {
+        if (stops.every(Boolean) && [...keep].every((id) => stops.some((s) => s!.c.id === id))) {
           const full = stops as Placed[];
           const score = worth(full) - sameness(full);
           if (!found || score > found.score) found = { stops: full, score };

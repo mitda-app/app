@@ -3,7 +3,7 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { action, internalMutation, type ActionCtx } from './_generated/server';
 import { env } from './lib/env';
-import { caller, tryHit } from './lib/rateLimit';
+import { caller, countersOf, tryHits } from './lib/rateLimit';
 import {
   inArea,
   legUrl,
@@ -18,6 +18,7 @@ import {
   type Itinerary,
   type LatLng,
   type LegAnswer,
+  type Mode,
   type PlanAnswer,
   type Spot,
 } from './lib/transit';
@@ -38,14 +39,14 @@ const WINDOW_MS = 10 * 60_000;
 
 /** Actions can't write: the counter behind `allowed`. */
 export const limit = internalMutation({
-  args: { key: v.string(), limit: v.number(), windowMs: v.number() },
-  handler: (ctx, a) => tryHit(ctx, a.key, a.limit, a.windowMs),
+  args: { counters: v.array(v.object({ key: v.string(), limit: v.number() })), windowMs: v.number() },
+  handler: (ctx, a) => tryHits(ctx, a.counters, a.windowMs),
 });
 
-/** False once the caller used up `name` (per account, else the bigger per-IP limit: a café's Wi-Fi is one IP). */
-export async function allowed(ctx: ActionCtx, name: string, perUser: number, perIp: number, windowMs = WINDOW_MS): Promise<boolean> {
-  const who = await caller(ctx);
-  return ctx.runMutation(internal.transit.limit, { key: `${name}:${who.key}`, limit: who.user ? perUser : perIp, windowMs });
+/** False once the caller used up `name`: per account, else per device (as many as an account) and per IP (lib/rateLimit.ts countersOf). */
+export async function allowed(ctx: ActionCtx, name: string, guestToken: string | undefined, perUser: number, perIp: number, windowMs = WINDOW_MS): Promise<boolean> {
+  const counters = await countersOf(await caller(ctx), name, guestToken, perUser, perUser, perIp);
+  return ctx.runMutation(internal.transit.limit, { counters, windowMs });
 }
 
 /** GET from MOTIS; null when it's off, down, slow or answers an error. Logs reasons, never the URL. */
@@ -102,18 +103,18 @@ export async function homeAnswer(from: LatLng, home: LatLng, after: number): Pro
 
 /** Last connection from a venue to the home stop, leaving no earlier than `after` (the event's end, or now). */
 export const home = action({
-  args: { from: latLng, home: latLng, after: v.number() },
+  args: { from: latLng, home: latLng, after: v.number(), guestToken: v.optional(v.string()) },
   // A page asks once per 5 minutes (src/hooks/use-home.ts): 100 is a lot of pages.
-  handler: async (ctx, { from, home, after }): Promise<HomeAnswer> =>
-    (await allowed(ctx, 'transitHome', 100, 300)) ? homeAnswer(from, home, after) : { kind: 'unknown' },
+  handler: async (ctx, { from, home, after, guestToken }): Promise<HomeAnswer> =>
+    (await allowed(ctx, 'transitHome', guestToken, 100, 1500)) ? homeAnswer(from, home, after) : { kind: 'unknown' },
 });
 
 /** Home picker search: addresses, stops and places. Name, town and position only, never MOTIS ids (they change per import). */
 export const search = action({
-  args: { text: v.string() },
-  handler: async (ctx, { text }): Promise<Spot[]> => {
+  args: { text: v.string(), guestToken: v.optional(v.string()) },
+  handler: async (ctx, { text, guestToken }): Promise<Spot[]> => {
     const q = text.trim();
-    if (q.length < 2 || q.length > 80 || !(await allowed(ctx, 'transitGeo', 60, 200))) return [];
+    if (q.length < 2 || q.length > 80 || !(await allowed(ctx, 'transitGeo', guestToken, 60, 1000))) return [];
     const res = await motis<GeoHit[]>(`/api/v1/geocode?${new URLSearchParams({ text: q, language: 'de' })}`);
     return toSpots(res ?? []);
   },
@@ -121,9 +122,9 @@ export const search = action({
 
 /** "Mein Standort verwenden": the nearest address to a position, to name it. The position itself isn't stored or logged. */
 export const here = action({
-  args: { at: latLng },
-  handler: async (ctx, { at }): Promise<Spot | null> => {
-    if (!inArea(at) || !(await allowed(ctx, 'transitGeo', 60, 200))) return null;
+  args: { at: latLng, guestToken: v.optional(v.string()) },
+  handler: async (ctx, { at, guestToken }): Promise<Spot | null> => {
+    if (!inArea(at) || !(await allowed(ctx, 'transitGeo', guestToken, 60, 1000))) return null;
     const res = await motis<GeoHit[]>(`/api/v1/reverse-geocode?${new URLSearchParams({ place: `${at.lat},${at.lng}`, type: 'ADDRESS' })}`);
     const spot = toSpots(res ?? [], 1)[0];
     // Name from the address, position from the phone: the person is exactly where they are.
@@ -135,15 +136,42 @@ const mode = v.union(v.literal('walk'), v.literal('transit'), v.literal('car'));
 
 /** One leg of an evening: from the previous stop to the next, arriving by `arriveBy`. Positions are venues, never logged. */
 export const leg = action({
-  args: { from: latLng, to: latLng, arriveBy: v.number(), mode },
+  args: { from: latLng, to: latLng, arriveBy: v.number(), mode, guestToken: v.optional(v.string()) },
   // An evening has up to 3 legs, re-asked every 5 minutes and on each mode switch (src/hooks/use-legs.ts).
-  handler: async (ctx, { from, to, arriveBy, mode }): Promise<LegAnswer> => {
+  handler: async (ctx, { from, to, arriveBy, mode, guestToken }): Promise<LegAnswer> => {
     const now = Date.now();
     if (!inArea(from) || !inArea(to) || !Number.isFinite(arriveBy) || arriveBy < now - 3_600_000 || arriveBy > now + 400 * 86_400_000) {
       return { kind: 'unknown' };
     }
-    if (!(await allowed(ctx, 'transitLeg', 150, 450))) return { kind: 'unknown' };
+    if (!(await allowed(ctx, 'transitLeg', guestToken, 150, 2000))) return { kind: 'unknown' };
     const res = await motis<PlanAnswer>(legUrl('', from, to, arriveBy, mode));
     return res ? pickLeg(res, arriveBy, mode) : { kind: 'unknown' };
+  },
+});
+
+/**
+ * Every way between two stops at once (walk, transit, car), for the leg's mode switch: one rate-limit hit, three plans.
+ * `leaveAfter`: the stop before ends then, so no answer leaves earlier; one that can't make `arriveBy` arrives late.
+ * A transit answer that is a walk (MOTIS: walking is as quick) comes back as 'none': the walk is its own option.
+ * Replaces `leg` for new builds; `leg` stays for older ones (docs/tech/RELEASE.md).
+ */
+export const legOptions = action({
+  args: { from: latLng, to: latLng, arriveBy: v.number(), leaveAfter: v.optional(v.number()), guestToken: v.optional(v.string()) },
+  handler: async (ctx, { from, to, arriveBy, leaveAfter, guestToken }): Promise<Record<Mode, LegAnswer>> => {
+    const unknown = { walk: { kind: 'unknown' }, transit: { kind: 'unknown' }, car: { kind: 'unknown' } } as const;
+    const now = Date.now();
+    const after = leaveAfter != null && Number.isFinite(leaveAfter) && leaveAfter <= arriveBy + 3_600_000 ? leaveAfter : undefined;
+    if (!inArea(from) || !inArea(to) || !Number.isFinite(arriveBy) || arriveBy < now - 3_600_000 || arriveBy > now + 400 * 86_400_000) return unknown;
+    // Three plans per ask, so the same budget as `leg` in calls (an evening: up to 3 legs, re-asked every 5 minutes).
+    if (!(await allowed(ctx, 'transitLeg', guestToken, 150, 2000))) return unknown;
+    const modes = ['walk', 'transit', 'car'] as const;
+    const answers = await Promise.all(
+      modes.map(async (mode): Promise<LegAnswer> => {
+        const res = await motis<PlanAnswer>(legUrl('', from, to, arriveBy, mode, after));
+        const a = res ? pickLeg(res, arriveBy, mode, after) : ({ kind: 'unknown' } as const);
+        return a.kind === 'ok' && a.mode !== mode ? { kind: 'none' } : a;
+      }),
+    );
+    return { walk: answers[0], transit: answers[1], car: answers[2] };
   },
 });

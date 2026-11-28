@@ -29,6 +29,26 @@ export async function hit(ctx: MutationCtx, key: string, limit: number, windowMs
   if (!(await tryHit(ctx, key, limit, windowMs))) throw new ConvexError('rate limited');
 }
 
+export type Counter = { key: string; limit: number };
+
+/**
+ * The counters a call counts against: the account when signed in; a guest by its device (`guestToken`, hashed like the
+ * IP: the token owns plans) and by its IP with a much bigger cap. A crowd behind one IP (festival Wi-Fi, eduroam, a
+ * mobile carrier's NAT) then doesn't share one small limit, and a script minting device tokens still meets the IP cap.
+ * Without a token (builds from before they sent one) only the IP cap counts.
+ */
+export async function countersOf(who: { key: string; user: boolean }, name: string, guestToken: string | undefined, perUser: number, perDevice: number, perIp: number): Promise<Counter[]> {
+  if (who.user) return [{ key: `${name}:${who.key}`, limit: perUser }];
+  const ip = { key: `${name}:${who.key}`, limit: perIp };
+  return guestToken ? [{ key: `${name}:g:${await ipHash(guestToken.slice(0, 200), env.IP_HASH_SALT)}`, limit: perDevice }, ip] : [ip];
+}
+
+/** tryHit on each counter in order; false (and the rest not counted) at the first one used up. */
+export async function tryHits(ctx: MutationCtx, counters: Counter[], windowMs: number) {
+  for (const c of counters) if (!(await tryHit(ctx, c.key, c.limit, windowMs))) return false;
+  return true;
+}
+
 /** Salted SHA-256 of the client IP, so counters never hold a raw IP (GDPR). */
 export async function ipHash(ip: string, salt: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${ip}`));

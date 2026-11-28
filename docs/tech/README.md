@@ -23,6 +23,8 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [VISITS.md](VISITS.md) | "Wie war's?": the morning-after question, the hints that someone was there, what an answer does to ranking, hype and the crew line | PRODUCT §4, §7.2 |
 | [RELEASE.md](RELEASE.md) | Releasing without breaking older app builds: deploy order, compatible backend changes, minimum version and update screen, EAS Update, the API check | — |
 | [DEVICE_TESTING.md](DEVICE_TESTING.md) | Dev-client builds on real phones without developer accounts: local Android APK, iOS IPA via GitHub Actions + Feather | — |
+| [ERRORS.md](ERRORS.md) | Crash and error reports to our self-hosted GlitchTip: setup, what a report may hold, source maps | — |
+| [SIMULATED_USERS.md](SIMULATED_USERS.md) | AI personas (Sonnet agents) driving the web app as guests, and the load test against a local backend | §5 |
 | [HYPE.md](HYPE.md) | Social proof: which entries are "Beliebt" / "Gerade angesagt", the signals, open tracking, admin override | PRODUCT §4 |
 | [RANKING.md](RANKING.md) | What gets to whom: editorial tier, interests, age fit; picks rail, compact rows, "Für dich" | PRODUCT §3 P4, §7 |
 | [LINKS.md](LINKS.md) | Presse & Posts: articles and Instagram/TikTok posts on pages and in Entdecken, previews read without an API key | PRODUCT §3 P4, §7 |

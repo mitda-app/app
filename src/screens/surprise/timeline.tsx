@@ -3,13 +3,15 @@ import { View } from 'react-native';
 import type { Mode, Why } from '@convex/lib/surprise';
 import type { LegAnswer } from '@convex/lib/transit';
 import { Icon } from '@/components/icon';
-import { MenuPill } from '@/components/menu-pill';
+import { IconButton } from '@/components/icon-button';
 import { Swap } from '@/components/motion';
+import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, space, touchTarget } from '@/constants/theme';
+import { colors, radius, space, touchTarget } from '@/constants/theme';
+import type { LegOptions } from '@/hooks/use-legs';
 import { t } from '@/i18n';
-import { formatTime } from '@/utils/format';
+import { formatDistance, formatTime } from '@/utils/format';
 import { openRoute } from '@/utils/share';
 
 type LatLng = { lat: number; lng: number };
@@ -17,8 +19,7 @@ type LatLng = { lat: number; lng: number };
 type Estimate = { mode: Mode; minutes: number | null };
 
 export const MODES: Mode[] = ['walk', 'transit', 'car'];
-// shortcut: no walk/car icons in the theme's map yet (src/constants/theme.ts `icons`); add `walk` (figure.walk / directions_walk) and use it here.
-const MODE_ICON = { walk: 'solo', transit: 'transit', car: 'taxi' } as const;
+const MODE_ICON = { walk: 'walk', transit: 'transit', car: 'car' } as const;
 
 /** Where a stop is and what it is called: the place, or the event's place (events without one have no spot). */
 export function spotOf(stop: { kind: 'place'; place: LatLng & { name: string } } | { kind: 'event'; event: { title: string; place: (LatLng & { name: string }) | null } }) {
@@ -39,6 +40,7 @@ export function StopLabel({
   until,
   why,
   dealUntil,
+  keep,
 }: {
   n: number;
   kind: 'place' | 'event';
@@ -46,52 +48,74 @@ export function StopLabel({
   until?: number;
   why?: Why | null;
   dealUntil?: number | null;
+  /** "Behalten": this stop stays through "Neu mischen". */
+  keep?: { on: boolean; onPress: () => void };
 }) {
   const reason = why === 'deal' ? (dealUntil != null ? t('surprise.why.deal', { time: formatTime(dealUntil) }) : null) : why ? t(`surprise.why.${why}`) : null;
+  const label = t(kind === 'event' ? 'surprise.stopAt' : 'surprise.stopFrom', { n, time: formatTime(at) }) +
+    (until != null ? ` · ${t('evening.until', { time: formatTime(until) })}` : '');
   return (
-    <View>
-      <ThemedText variant="label" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-        {t(kind === 'event' ? 'surprise.stopAt' : 'surprise.stopFrom', { n, time: formatTime(at) })}
-        {until != null ? ` · ${t('evening.until', { time: formatTime(until) })}` : null}
-      </ThemedText>
-      {reason ? (
-        <ThemedText variant="caption" tone="secondaryLabel">
-          {reason}
-        </ThemedText>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+      <View style={{ flex: 1 }}>
+        {/* A re-timed stop (./legs.ts `arrival`) cross-fades its time. */}
+        <Swap id={label}>
+          <ThemedText variant="label" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
+            {label}
+          </ThemedText>
+        </Swap>
+        {reason ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {reason}
+          </ThemedText>
+        ) : null}
+      </View>
+      {keep ? (
+        <IconButton
+          icon={keep.on ? 'kept' : 'keep'}
+          variant={keep.on ? 'fill' : 'plain'}
+          size="sm"
+          color={keep.on ? colors.label : colors.secondaryLabel}
+          label={t('surprise.keep', { n })}
+          accessibilityState={{ checked: keep.on }}
+          onPress={keep.onPress}
+        />
       ) : null}
     </View>
   );
 }
 
-/** The leg's text: the live answer, else the engine's estimate (only in its own mode, with minutes), else the mode's name. */
+/** The leg's first line: how and how long. The engine's estimate while nothing is known, else the mode's name. */
 function legText(mode: Mode, answer: LegAnswer | undefined, estimate: Estimate | null | undefined) {
   if (answer?.kind === 'ok') {
-    const time = formatTime(answer.leaves);
     const min = answer.minutes;
-    if (mode === 'walk') return t('surprise.leg.walk', { min, time });
-    if (mode === 'car') return t('surprise.leg.car', { min });
+    const far = answer.meters ? ` · ${formatDistance(answer.meters)}` : '';
+    if (mode === 'walk') return min <= 1 ? t('surprise.leg.near') : t('surprise.leg.walk', { min }) + far;
+    if (mode === 'car') return t('surprise.leg.car', { min }) + far;
     const line = answer.lines.join(', ');
-    if (!line) return t('surprise.leg.transitPlain', { time, min });
-    return answer.stop ? t('surprise.leg.transit', { line, stop: answer.stop, time, min }) : t('surprise.leg.transitNoStop', { line, time, min });
+    if (!line) return t('surprise.leg.transitPlain', { min });
+    return answer.stop ? t('surprise.leg.transit', { line, stop: answer.stop, min }) : t('surprise.leg.transitNoStop', { line, min });
   }
-  if (answer?.kind === 'none') return t('surprise.leg.none', { other: t(`surprise.legOther.${otherMode(mode)}`) });
+  if (answer?.kind === 'none') return t('surprise.leg.none');
   return estimate && estimate.mode === mode && estimate.minutes != null
     ? t(`surprise.legAbout.${mode}`, { min: Math.round(estimate.minutes) })
     : t(`surprise.legMode.${mode}`);
 }
 
-/** What to try when a mode has no connection: walking, or from walking the tram. */
-const otherMode = (mode: Mode): Mode => (mode === 'walk' ? 'transit' : 'walk');
+const NODE = touchTarget - space.md; // the rail's node; the line runs through its middle
+const railLine = { width: 2, flex: 1, minHeight: space.sm, backgroundColor: colors.separator } as const;
 
 /**
- * Between two stop cards: how to get from the one to the next. Mode icon + the live answer (`useLegs`, undefined while
- * it loads) or the engine's `estimate`; tapping it opens the route in the maps app. "Keine Verbindung" makes the tap
- * switch to another mode instead. `onMode` set = a pill to switch walk / ÖPNV / Auto (omit it on a read-only page).
- * A new text swaps in place, the row keeps its place.
+ * Between two stop cards: how to get from the one to the next, as a stop on a rail (the mode's icon in the node).
+ * First line how and how long, second line leave → arrive with the buffer, or how late an event is reached, or that the
+ * next place moves to the arrival (`moved`, see ./legs.ts `arrival`). Tapping the text opens the route in the maps app.
+ * `onMode` set = segmented walk / ÖPNV / Auto with each one's minutes (omit it on a read-only page).
  */
 export function LegRow({
   mode,
-  answer,
+  options,
+  arriveBy,
+  late,
+  moved,
   estimate,
   from,
   to,
@@ -99,44 +123,74 @@ export function LegRow({
   onMode,
 }: {
   mode: Mode;
-  answer: LegAnswer | undefined;
+  options: LegOptions | undefined;
+  /** The next stop's planned time. */
+  arriveBy: number;
+  /** Minutes an event is reached late on this mode (0 = on time). */
+  late: number;
+  /** The next place's new start when this leg arrives after its planned time. */
+  moved?: { n: number; at: number };
   estimate?: Estimate | null;
   from: LatLng | null;
   to: LatLng | null;
   toName: string;
   onMode?: (mode: Mode) => void;
 }) {
+  const answer = options?.[mode];
   const text = legText(mode, answer, estimate);
-  const none = answer?.kind === 'none' && !!onMode;
+  const ok = answer?.kind === 'ok' ? answer : null;
+  const buffer = ok ? Math.floor((arriveBy - ok.arrives) / 60_000) : 0;
+  const status = !ok
+    ? null
+    : late > 0
+      ? t('surprise.leg.late', { min: late })
+      : moved
+        ? t('surprise.leg.moved', { n: moved.n, time: formatTime(moved.at) })
+        : buffer >= 5
+          ? t('surprise.leg.buffer', { min: buffer })
+          : null;
+  const times = ok ? [t('surprise.leg.times', { leave: formatTime(ok.leaves), arrive: formatTime(ok.arrives) }), status].filter(Boolean).join(' · ') : null;
   const route = from && to ? () => openRoute(from, to, mode, toName) : undefined;
-  const press = none ? () => onMode(otherMode(mode)) : route;
+  const choices = MODES.map((m) => {
+    const a = options?.[m];
+    const label = t(`surprise.legMode.${m}`);
+    return { value: m, label: a?.kind === 'ok' ? t('surprise.leg.option', { mode: label, min: a.minutes }) : a?.kind === 'none' ? `${label} –` : label };
+  });
+  const warn = late > 0;
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget }}>
-      <Touchable
-        row
-        disabled={!press}
-        onPress={press}
-        accessibilityRole={none ? 'button' : 'link'}
-        accessibilityLabel={none ? text : `${text}. ${t('surprise.leg.route')}`}
-        style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm, minHeight: touchTarget }}>
-        <Swap id={mode}>
-          <Icon name={MODE_ICON[mode]} size="inline" color={colors.secondaryLabel} />
-        </Swap>
-        <Swap id={text} style={{ flex: 1 }}>
-          <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-            {text}
-          </ThemedText>
-        </Swap>
-      </Touchable>
-      {onMode ? (
-        <MenuPill
-          label={t(`surprise.legMode.${mode}`)}
-          active={false}
-          sections={[{ title: t('surprise.leg.how'), options: MODES.map((m) => ({ value: m, label: t(`surprise.legMode.${m}`) })) }]}
-          selected={[mode]}
-          onSelect={(m) => m !== mode && onMode(m as Mode)}
-        />
-      ) : null}
+    <View style={{ flexDirection: 'row', gap: space.md }}>
+      {/* The rail: a line through the node, from the card above to the card below. */}
+      <View style={{ width: NODE, alignItems: 'center' }}>
+        <View style={railLine} />
+        <View style={{ width: NODE, height: NODE, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.fill }}>
+          <Swap id={warn ? 'warning' : mode}>
+            <Icon name={warn ? 'warning' : MODE_ICON[mode]} size="inline" color={warn ? colors.destructive : colors.label} />
+          </Swap>
+        </View>
+        <View style={railLine} />
+      </View>
+      <View style={{ flex: 1, gap: space.sm, paddingVertical: space.sm, justifyContent: 'center' }}>
+        <Touchable
+          disabled={!route}
+          onPress={route}
+          accessibilityRole="link"
+          accessibilityLabel={[text, times, t('surprise.leg.route')].filter(Boolean).join('. ')}
+          style={{ minHeight: touchTarget, justifyContent: 'center' }}>
+          <Swap id={text}>
+            <ThemedText variant="subhead" style={{ fontVariant: ['tabular-nums'] }}>
+              {text}
+            </ThemedText>
+          </Swap>
+          {times ? (
+            <Swap id={times}>
+              <ThemedText variant="caption" tone="secondaryLabel" style={[{ fontVariant: ['tabular-nums'] }, warn ? { color: colors.destructive } : null]}>
+                {times}
+              </ThemedText>
+            </Swap>
+          ) : null}
+        </Touchable>
+        {onMode ? <Segmented options={choices} value={mode} onChange={(m) => m !== mode && onMode(m)} /> : null}
+      </View>
     </View>
   );
 }

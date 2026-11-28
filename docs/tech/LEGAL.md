@@ -57,6 +57,7 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 - [ ] Waitlist: the form links the privacy text now (2026-11-28). Still open: it runs on consent (lit. a), against the "nothing relies on consent" rule above (Art. 8 DSGVO under 16). Fix: a 16+ note at the form, or ask the lawyer for another basis (the launch mail is advertising under § 7 UWG, which needs consent anyway).
 - [x] Redemptions keep `userId` and `deviceKey` only 90 days (or while an 'ever' limit runs); privacy text § 9 (2026-11-28).
 - [x] Site copy no longer promises "kostenlos und bleibt es" / "Nie." (2026-11-28).
+- [ ] Error reports ([ERRORS.md](ERRORS.md)): privacy text § 2 got a paragraph (2026-11-28): self-hosted GlitchTip, no IP or account, tokens stripped from URLs, lit. f, 90 days. Before the first DSN goes live: GlitchTip runs on our Hetzner server (else name its host), `GLITCHTIP_MAX_EVENT_LIFE_DAYS=90` is set, and its own request logs keep to the 7 days of § 2.
 - [ ] Ask the lawyer: OSM-derived opening hours in our database and ODbL share-alike (derivative vs. collective database).
 - [ ] Device id (`src/utils/device.ts`): ANDROID_ID and a keychain id that outlives uninstalling are read without consent, on § 25 Abs. 2 Nr. 2 TDDDG (needed so deal limits can't be dodged by reinstalling). Privacy § 2 and § 3 say so; ask the lawyer whether fraud prevention counts as strictly necessary there.
 - [ ] Lawyer review of all four texts.

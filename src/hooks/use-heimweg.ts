@@ -7,7 +7,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import { toHeimwegState } from '@convex/lib/reminder';
 import type { HomeAnswer, LatLng } from '@convex/lib/transit';
 import { activeHeimweg, endHeimweg, heimwegSupported, onHeimwegPushToken, startHeimweg } from '@/live/heimweg';
-import { store } from '@/utils/guest';
+import { guestToken, store } from '@/utils/guest';
 import { devicePushToken } from '@/utils/push';
 
 // "Heimweg begleiten" (docs/tech/TRANSIT.md "Night reminder"): the server reminder plus the Live Activity / Live Update.
@@ -87,6 +87,7 @@ export function useHeimweg(o: { from: LatLng; after: number; title: string; targ
     if (!token) return false;
     const platform = process.env.EXPO_OS === 'ios' ? 'ios' : 'android';
     const { id } = await startReminder({
+      guestToken: guestToken(),
       from: { lat: o.from.lat, lng: o.from.lng },
       home: { lat: o.home.lat, lng: o.home.lng },
       after: o.after,

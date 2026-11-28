@@ -38,6 +38,13 @@ export const STEPS: Step[] = ['afternoon', 'm60', 'm30', 'm10', 'end'];
 export const lastOf = (a: HomeAnswer): Connection | null => (a.kind === 'last' ? a.last : null);
 export const leaveAt = (c: Connection) => c.departs - c.walkMin * MIN;
 
+/** When the "time to go" push comes (m30, or m10 once m30 is past, see `decide`); null when none will. */
+export function remindAt(answer: HomeAnswer, now = Date.now()): number | null {
+  const c = lastOf(answer);
+  if (!c) return null;
+  return [30, 10].map((m) => leaveAt(c) - m * MIN).find((at) => at > now) ?? null;
+}
+
 /** All steps for an answer, in time order. Without a last connection the event's end stands in for "leave". */
 export function stepTimes(answer: HomeAnswer, after: number, tz: string): { step: Step; at: number }[] {
   const c = lastOf(answer);

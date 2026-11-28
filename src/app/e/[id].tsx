@@ -12,8 +12,8 @@ export async function generateMetadata(request: { url: string } | undefined, par
   if (!event) return { title: 'mitda', robots: 'noindex' };
   return pageMeta({
     path: `/e/${id}`,
-    title: `${event.title} – mitda`,
-    description: `${eventLine(event)}. Mit Freunden abstimmen und heimkommen mit der letzten Bahn: auf mitda.`,
+    title: `${event.title} · mitda`,
+    description: `${eventLine(event)}. Auf mitda mit Freunden abstimmen und mit der letzten Bahn heim.`,
     image: ogImage('e', id),
     index: indexLive && !event.cancelled,
     request,

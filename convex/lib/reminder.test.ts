@@ -12,6 +12,7 @@ import {
   liveActivityPayload,
   nextStep,
   reminderCopy,
+  remindAt,
   stepTimes,
   toHeimwegState,
 } from './reminder.ts';
@@ -34,6 +35,14 @@ const conn = (dep: string, o: Partial<Connection> = {}): Connection => ({
 });
 const last = (dep: string, o: Partial<Connection> = {}): HomeAnswer => ({ kind: 'last', last: conn(dep, o) });
 const gone: HomeAnswer = { kind: 'gone', first: conn('28T05:12:00', { stop: 'Zentralhaltestelle', walkMin: 3 }) };
+
+test('remindAt: 30 min before leaving, then 10, then none; only for a last connection', () => {
+  const a = last('27T23:35:00'); // leave 23:21
+  assert.equal(remindAt(a, at('27T22:00:00')), at('27T22:51:00'));
+  assert.equal(remindAt(a, at('27T23:00:00')), at('27T23:11:00'));
+  assert.equal(remindAt(a, at('27T23:15:00')), null);
+  assert.equal(remindAt(gone, at('27T22:00:00')), null);
+});
 
 test('stepTimes: afternoon, then 60/30/10 min before leaving (departure minus walk), end after departure', () => {
   const steps = stepTimes(last('27T23:35:00'), AFTER, TZ); // leave 23:21

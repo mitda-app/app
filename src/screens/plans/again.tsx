@@ -16,6 +16,7 @@ import { useSharePlan } from '@/hooks/use-share-plan';
 import { i18n, t } from '@/i18n';
 
 import type { Visit } from './visit-card';
+import { queryClock } from '@/utils/clock';
 
 // "Di., 8.12., 20:00": with the date, since the next date of a series may be weeks off. One city for now (as src/utils/format.ts).
 const whenFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -31,7 +32,7 @@ export function Again({ visit, done }: { visit: Visit; done: () => void }) {
   const toast = useToast();
   const { shareOffer, busy, error } = useSharePlan();
   // Fixed per card: the query is live, so what is cancelled or taken down meanwhile drops out by itself.
-  const [now] = useState(Date.now);
+  const [now] = useState(() => queryClock());
   const options = useKept(useQuery(api.again.offer, { eventId: visit.eventId ?? undefined, placeId: visit.placeId ?? undefined, day: visit.day, age, now }));
 
   const none = options?.length === 0;

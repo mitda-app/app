@@ -10,7 +10,7 @@ import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
 import { checkName, checkToken, leading, MAX_VOTE_ROWS, MAX_VOTERS, newShareToken, optionOf, saneAt, tally } from './lib/plan';
-import { caller, hit, tryHit } from './lib/rateLimit';
+import { caller, countersOf, tryHit, tryHits } from './lib/rateLimit';
 import { firstName } from './lib/social';
 import { wallClock } from './lib/time';
 
@@ -42,10 +42,9 @@ export const create = mutation({
   },
   handler: async (ctx, { eventIds, age, guestToken, name, ...args }) => {
     if (age !== undefined && !(Number.isInteger(age) && age >= 0 && age <= 120)) throw new ConvexError('bad age');
-    // No account needed, so a script could mint plans (crew pushes, `changes.audience`). Per account, else per IP hash,
-    // where a group on one café Wi-Fi shares the bigger limit.
-    const who = await caller(ctx);
-    await hit(ctx, `plan:${who.key}`, who.user ? 20 : 60, 60 * 60 * 1000);
+    // No account needed, so a script could mint plans (crew pushes, `changes.audience`): per account, else per device
+    // with a big cap per IP hash (lib/rateLimit.ts countersOf).
+    if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'plan', guestToken, 20, 20, 1000), 60 * 60 * 1000))) throw new ConvexError('rate limited');
     const ids = [...new Set(eventIds)];
     const placeIds = [...new Set(args.placeIds)];
     const count = ids.length + placeIds.length;
@@ -347,7 +346,9 @@ export const vote = internalMutation({
   handler: async (ctx, rawArgs) => {
     // A banned account votes as a guest (lib/access.ts authUserId).
     const args = { ...rawArgs, userId: rawArgs.userId && !(await ctx.db.get(rawArgs.userId))?.bannedAt ? rawArgs.userId : undefined };
-    await hit(ctx, `vote:${args.ipHash}:${args.token}`, 20, 10 * 60 * 1000);
+    // Per device and plan; the IP cap is for a whole group voting from one Wi-Fi (MAX_VOTERS, each changing their mind).
+    const counters = await countersOf({ key: `ip:${args.ipHash}`, user: false }, `vote:${args.token}`, args.guestToken, 0, 20, 200);
+    if (!(await tryHits(ctx, counters, 10 * 60 * 1000))) throw new ConvexError('rate limited');
     const guestToken = checkToken(args.guestToken);
     const displayName = checkName(args.displayName);
     const plan = await byToken(ctx, args.token);

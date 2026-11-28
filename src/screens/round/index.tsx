@@ -18,6 +18,7 @@ import { useToast } from '@/components/toast';
 import { space, type, useBrand } from '@/constants/theme';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 
 import { useRoundAction } from './action';
@@ -154,7 +155,7 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
   const router = useRouter();
   const gate = useGate();
   const toast = useToast();
-  const [now] = useState(() => Date.now());
+  const [now] = useState(() => queryClock());
   const over = startsAt < now - 2 * HOUR;
   const data = useQuery(api.rounds.forEvent, over ? 'skip' : { eventId, now });
   const { run, busy, error } = useRoundAction();

@@ -32,11 +32,16 @@ cmake.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk\\cmake\\4.1.2
 
 `android/` is generated and gitignored, so re-add this line after `prebuild --clean`. A drive mapping (`subst`) or a junction to a short path doesn't work: `subst` breaks Expo autolinking, and Node resolves junctions back to the long path.
 
+## Android: GitHub Actions
+
+- `.github/workflows/android-build.yml` (Actions → Android build → Run workflow) builds an arm64 APK on an Ubuntu runner, Debug (dev client, JS from Metro) or Release (JS embedded, reads the same repo Variables as the iOS build). Download the `mitda-<config>-apk` artifact and open it on the phone, or `adb install -r` it.
+- Release is signed with the prebuild template's debug keystore: fine for sideloading, not for Play. Play Integrity never passes on it (see `SECURITY.md`).
+
 ## iOS: GitHub Actions + Feather
 
 - `.github/workflows/ios-dev-build.yml` builds an **unsigned** Debug dev-client IPA on a macOS runner. Run it manually from GitHub, under Actions → iOS dev build → Run workflow.
 - Download the `mitda-dev-ipa` artifact and install it with Feather, which re-signs it with the sideloading certificate.
-- A private repo gets about 200 free macOS minutes a month, enough for roughly 6–10 builds, so run it only after native changes.
+- The repo is public, so GitHub-hosted runners (macOS included) cost nothing and have no minute cap. If it ever goes private, the free plan's 2,000 minutes bill macOS at 10×, about 200 macOS minutes or 6–10 builds a month.
 - Entitlements that the signing certificate doesn't cover won't work, for example push notifications and `applinks:mitda.de`. Test those once a paid Apple account exists.
 
 ## Checking the standalone (Release) app without a phone

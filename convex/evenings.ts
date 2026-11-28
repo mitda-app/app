@@ -11,7 +11,7 @@ import { activeDeal, dealValidAt } from './lib/deals';
 import { checkStops } from './lib/evening';
 import { imageFor } from './lib/images';
 import { checkName, checkToken, newShareToken } from './lib/plan';
-import { caller, hit } from './lib/rateLimit';
+import { caller, countersOf, tryHits } from './lib/rateLimit';
 import { firstName } from './lib/social';
 import { legBetween, walkMinutes, type Candidate, type Mode } from './lib/surprise';
 import { walksOf } from './walks';
@@ -65,9 +65,8 @@ export const create = mutation({
     name: v.optional(v.string()),
   },
   handler: async (ctx, { citySlug, guestToken, name, ...args }) => {
-    // No account needed, so a script could mint links: per account, else per IP hash, as plans.create.
-    const who = await caller(ctx);
-    await hit(ctx, `evening:${who.key}`, who.user ? 20 : 60, 60 * 60 * 1000);
+    // No account needed, so a script could mint links: per account, else per device and IP, as plans.create.
+    if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'evening', guestToken, 20, 20, 1000), 60 * 60 * 1000))) throw new ConvexError('rate limited');
     const city = await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', citySlug)).unique();
     if (!city) throw new ConvexError('unknown city');
     const { stops, endsAt } = checkStops(args.stops, Date.now());

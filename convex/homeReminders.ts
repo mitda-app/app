@@ -46,6 +46,7 @@ export const start = action({
     target: v.string(),
     pushToken: v.string(),
     platform: v.union(v.literal('ios'), v.literal('android')),
+    guestToken: v.optional(v.string()),
   },
   handler: async (ctx, a): Promise<{ id: Id<'homeReminders'>; answer: HomeAnswer }> => {
     const now = Date.now();
@@ -56,7 +57,7 @@ export const start = action({
     if (!/^\/(e|p)\/[A-Za-z0-9_-]+$/.test(a.target)) throw new ConvexError('bad target');
     if (!/^Expo(nent)?PushToken\[[^\]]{1,200}\]$/.test(a.pushToken)) throw new ConvexError('bad token');
     // Push tokens are made up as easily as ids: the cap per device (MAX_PER_DEVICE) needs a cap per caller behind it.
-    if (!(await allowed(ctx, 'homeReminder', 20, 60, DAY))) throw new ConvexError('rate limited');
+    if (!(await allowed(ctx, 'homeReminder', a.guestToken, 20, 300, DAY))) throw new ConvexError('rate limited');
     const home = { lat: round3(a.home.lat), lng: round3(a.home.lng) };
     // From the rounded home, so the start and every re-check ask the same question.
     const answer = await homeAnswer(a.from, home, a.after);

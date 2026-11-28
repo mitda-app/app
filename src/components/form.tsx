@@ -102,7 +102,7 @@ export function Field({
         keyboardType={keyboardType}
         autoCapitalize={autoCapitalize}
         autoComplete={autoComplete}
-        autoCorrect={autoComplete === 'email' ? false : undefined}
+        autoCorrect={autoComplete === 'email' || autoComplete === 'street-address' ? false : undefined}
         maxLength={maxLength}
         style={[
           type.body,
@@ -198,6 +198,7 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
  * `meta`: a quiet line above the title (time · place). `badges`: several tags in a row. `trailing` sits before the
  * chevron (a switch, a button, a price). `selected`: the row of a list-detail layout that is open.
  * `accessory`: the glyph at the end of a pressable row that does something other than open a page (add, external).
+ * `longPress`: a second, rarer action (the way home in Google Maps on iOS); screen readers get it as a named action.
  */
 export function ListRow({
   title,
@@ -214,6 +215,7 @@ export function ListRow({
   accessibilityRole = 'button',
   accessibilityLabel,
   above,
+  longPress,
 }: {
   title: string;
   subtitle?: string;
@@ -230,6 +232,7 @@ export function ListRow({
   accessibilityLabel?: string;
   /** A block on its own line over the title, e.g. the way home's departure tile. */
   above?: ReactNode;
+  longPress?: { label: string; onPress: () => void };
 }) {
   const tags = badges ?? (badge ? [badge] : []);
   const content = (
@@ -276,7 +279,16 @@ export function ListRow({
   );
   const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }] as const;
   return onPress ? (
-    <Touchable row accessibilityRole={accessibilityRole} accessibilityLabel={accessibilityLabel} accessibilityState={selected === undefined ? undefined : { selected }} onPress={onPress} style={style}>
+    <Touchable
+      row
+      accessibilityRole={accessibilityRole}
+      accessibilityLabel={accessibilityLabel}
+      accessibilityState={selected === undefined ? undefined : { selected }}
+      onPress={onPress}
+      onLongPress={longPress?.onPress}
+      accessibilityActions={longPress ? [{ name: 'longPress', label: longPress.label }] : undefined}
+      onAccessibilityAction={longPress ? (e) => e.nativeEvent.actionName === 'longPress' && longPress.onPress() : undefined}
+      style={style}>
       {content}
     </Touchable>
   ) : (

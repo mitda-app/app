@@ -168,3 +168,14 @@ test('price levels', () => {
   assert.equal(eventPriceLevel(false, 4000), 3);
   assert.equal(placeStopType(['market']), null);
 });
+
+test('one venue is never two stops: no club night at the club the event was in', () => {
+  const night = build([event('e1', 240, 0, { venue: 'c1' }), place('c1', 'club', 0, { venue: 'c1' }), place('c2', 'club', 3, { venue: 'c2' })]);
+  assert.ok(night.stops.every((s) => s.id !== 'c1'), JSON.stringify(night.stops));
+});
+
+test('kept stops stay through a reshuffle, budget and vibe aside; unworkable ones are let go', () => {
+  const cands = [place('b1', 'bar', 0), event('e1', 180, 1), place('b2', 'bar', 2), place('b3', 'bar', 3, { price: 3 })];
+  for (const seed of [1, 2, 3, 4, 5]) assert.ok(build(cands, { seed, keep: ['b3'] }).stops.some((s) => s.id === 'b3'));
+  assert.ok(build(cands, { keep: ['gone'] }).stops.length > 1);
+});

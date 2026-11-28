@@ -112,30 +112,33 @@ export function Deck({ phase, cards, top }: { phase: Phase; cards: number; top: 
  * A real card on the table. In 'deck' it flies to the deck (shrunk to card-back size, tilted) and hides under it; in
  * 'table' it is dealt back to its own place. Must be a direct child of the table: the flight is measured from its own
  * layout to `deckTop` (the deck's y in table coordinates, live, so the card stays under the deck while the page scrolls).
- * `count` = cards on the table, for the gather order (last card first).
+ * `count` = cards on the table, for the gather order (last card first). `held`: a kept stop's seat, it stays on the table.
  */
 export function Dealt({
   phase,
   index,
   count,
   deckTop,
+  held = false,
   children,
 }: {
   phase: Phase;
   index: number;
   count: number;
   deckTop: SharedValue<number>;
+  held?: boolean;
   children: ReactNode;
 }) {
   const reduce = useReducedMotion();
-  const p = useSharedValue(phase === 'table' ? 1 : 0);
+  const out = phase === 'deck' && !held;
+  const p = useSharedValue(out ? 0 : 1);
   const y = useSharedValue(0);
   const width = useSharedValue(0);
   useEffect(() => {
-    if (reduce) p.set(withTiming(phase === 'table' ? 1 : 0, { duration: duration.small, easing: ease.out }));
-    else if (phase === 'table') p.set(withDelay(index * shuffle.dealStagger, withSpring(1, spring.expressive)));
+    if (reduce) p.set(withTiming(out ? 0 : 1, { duration: duration.small, easing: ease.out }));
+    else if (!out) p.set(withDelay(held ? 0 : index * shuffle.dealStagger, withSpring(1, spring.expressive)));
     else p.set(withDelay((count - 1 - index) * shuffle.gatherStagger, withSpring(0, spring.default)));
-  }, [phase, reduce, index, count, p]);
+  }, [out, held, reduce, index, count, p]);
   const tilt = (index % 2 ? 1 : -1) * deck.tilt;
   const style = useAnimatedStyle(() => {
     const v = p.get();
@@ -151,7 +154,7 @@ export function Dealt({
   });
   return (
     <Animated.View
-      pointerEvents={phase === 'table' ? 'auto' : 'none'}
+      pointerEvents={out ? 'none' : 'auto'}
       onLayout={(e) => {
         y.set(e.nativeEvent.layout.y);
         width.set(e.nativeEvent.layout.width);

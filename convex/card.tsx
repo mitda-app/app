@@ -9,8 +9,10 @@ import satori from 'satori';
 import { api } from './_generated/api';
 import { internalAction } from './_generated/server';
 import { DM_SANS_600, UNBOUNDED_800 } from './lib/cardFonts.generated';
+import { WORDMARK, WORDMARK_RATIO } from './lib/wordmark.generated';
 
-// Share card (docs/design/BRAND.md "Reference look"): flamingo → plum, Unbounded headline, DM Sans body.
+// Share card (docs/design/BRAND.md "Reference look"): flamingo → plum, Unbounded headline, DM Sans body, the real wordmark
+// (an image, never set in the font: docs/design/logo/README.md).
 // The rasterizer loads from node_modules (convex.json externalPackages); fonts are embedded (lib/cardFonts.generated.ts).
 const require = createRequire(import.meta.url);
 const ready = (async () => {
@@ -25,7 +27,6 @@ const ready = (async () => {
 })();
 
 const INK = '#2A0A1E';
-const BLUE = '#004AFD';
 const PLUM = '#A5467C';
 const time = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
 const euro = (cents: number) => `${(cents / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} €`;
@@ -52,29 +53,7 @@ export const render = internalAction({
           backgroundImage: `radial-gradient(120% 90% at 100% 100%, ${PLUM} 0%, #D98BB5 35%, #FAC7E1 70%)`,
           position: 'relative',
         }}>
-        <div
-          style={{
-            position: 'absolute',
-            right: -80,
-            top: -120,
-            width: 420,
-            height: 420,
-            borderRadius: 999,
-            backgroundImage: `radial-gradient(circle at 35% 35%, #ffd9ec, ${PLUM} 60%, #5a1d42)`,
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            right: 300,
-            bottom: 110,
-            width: 120,
-            height: 120,
-            borderRadius: 999,
-            backgroundImage: `radial-gradient(circle at 35% 35%, #9fb6ff, ${BLUE} 65%, #00238a)`,
-          }}
-        />
-        <div style={{ fontFamily: 'Unbounded', fontSize: 30, marginBottom: 28 }}>mitda</div>
+        <img src={WORDMARK} width={148} height={148 / WORDMARK_RATIO} style={{ marginBottom: 28 }} />
         <div style={{ fontFamily: 'Unbounded', fontSize: 64, lineHeight: 1.02, marginBottom: 32 }}>Wer ist mitda?</div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 820 }}>
           {options.map((o, i) => {
@@ -119,13 +98,13 @@ const day = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric',
 
 /** The site pages' cards, by path. Fixed copy: a request can never put its own words on our card. */
 const PAGES: Record<string, { kicker: string; title: string; line: string }> = {
-  '/hallo': { kicker: 'Chemnitz', title: 'Was geht heute?', line: 'Events, Orte und Gruppen-Deals. Kostenlos, ohne Abo.' },
+  '/hallo': { kicker: 'Chemnitz', title: 'Was geht heute?', line: 'Events, Orte und Gruppen-Deals, kostenlos und ohne Abo.' },
   '/about': { kicker: 'Über uns', title: 'Chemnitz ist nicht tot.', line: 'Man kriegt es nur nicht mit.' },
   '/for-places': { kicker: 'Für Places', title: 'Ihr Dienstag ist leer.', line: 'mitda bringt Gruppen an den Abenden, an denen Platz ist.' },
   '/get': { kicker: 'Die App', title: 'Hol dir mitda.', line: 'Was heute in Chemnitz geht, auf deinem Handy.' },
 };
 
-/** Our own storage copy of the picture as a data URI (satori draws JPEG and PNG), or null: then the card has blobs instead. */
+/** Our own storage copy of the picture as a data URI (satori draws JPEG and PNG), or null: then the card is type only. */
 async function photo(url: string | null) {
   if (!url) return null;
   try {
@@ -137,15 +116,6 @@ async function photo(url: string | null) {
   } catch {
     return null;
   }
-}
-
-function Blobs() {
-  return (
-    <>
-      <div style={{ position: 'absolute', right: -80, top: -120, width: 460, height: 460, borderRadius: 999, backgroundImage: `radial-gradient(circle at 35% 35%, #ffd9ec, ${PLUM} 60%, #5a1d42)` }} />
-      <div style={{ position: 'absolute', right: 260, bottom: 90, width: 130, height: 130, borderRadius: 999, backgroundImage: `radial-gradient(circle at 35% 35%, #9fb6ff, ${BLUE} 65%, #00238a)` }} />
-    </>
-  );
 }
 
 /** One card: kicker pill, headline, a line, the wordmark; the photo tilted on the right when there is one. */
@@ -163,12 +133,10 @@ function Poster({ kicker, title, line, image }: { kicker: string; title: string;
         backgroundImage: `radial-gradient(120% 90% at 100% 100%, ${PLUM} 0%, #D98BB5 35%, #FAC7E1 70%)`,
         position: 'relative',
       }}>
-      {image ? (
+      {image && (
         <div style={{ position: 'absolute', left: 716, top: 64, width: 400, height: 502, display: 'flex', borderRadius: 40, overflow: 'hidden', transform: 'rotate(3deg)', border: `8px solid ${INK}` }}>
           <img src={image} width={400} height={502} style={{ objectFit: 'cover', width: '100%', height: '100%' }} />
         </div>
-      ) : (
-        <Blobs />
       )}
       <div style={{ display: 'flex', flexDirection: 'column', width: image ? 600 : 860 }}>
         <div style={{ display: 'flex' }}>
@@ -177,8 +145,8 @@ function Poster({ kicker, title, line, image }: { kicker: string; title: string;
         <div style={{ fontFamily: 'Unbounded', fontSize: size, lineHeight: 1.05, marginTop: 32, display: 'block', lineClamp: 3 }}>{title}</div>
         <div style={{ fontSize: 30, marginTop: 24, opacity: 0.8, display: 'block', lineClamp: 2 }}>{line}</div>
       </div>
-      <div style={{ position: 'absolute', left: 64, top: 520, display: 'flex', alignItems: 'baseline', gap: 18 }}>
-        <div style={{ fontFamily: 'Unbounded', fontSize: 40 }}>mitda</div>
+      <div style={{ position: 'absolute', left: 64, top: 512, display: 'flex', alignItems: 'flex-end', gap: 18 }}>
+        <img src={WORDMARK} width={192} height={192 / WORDMARK_RATIO} />
         <div style={{ fontSize: 26, opacity: 0.7 }}>mitda.de</div>
       </div>
     </div>

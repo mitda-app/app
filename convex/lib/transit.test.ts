@@ -91,7 +91,7 @@ test('planUrl searches until the morning and inArea rejects nonsense', () => {
   assert.ok(!inArea({ lat: NaN, lng: 12 }));
 });
 
-test('toSpots: kinds, town names, no repeats, nothing outside the area', () => {
+test('toSpots: kinds, town names, no repeats, nothing outside the area, addresses first', () => {
   const area = (name: string) => [{ name: 'Sachsen' }, { name, default: true }];
   const spots = toSpots([
     { type: 'ADDRESS', name: 'Reichenhainer Straße 70', lat: 50.81, lon: 12.93, areas: area('Chemnitz') },
@@ -102,8 +102,8 @@ test('toSpots: kinds, town names, no repeats, nothing outside the area', () => {
   ]);
   assert.deepEqual(spots.map((s) => [s.kind, s.name, s.area]), [
     ['address', 'Reichenhainer Straße 70', 'Chemnitz'],
-    ['stop', 'Zwickau, Zentrum', ''],
     ['address', 'Bahnhofstraße', 'Glauchau'],
+    ['stop', 'Zwickau, Zentrum', ''],
   ]);
 });
 
@@ -158,4 +158,27 @@ test('pickLeg transit: latest arrival by the time, else the walk, else none', ()
   const w = pickLeg({ direct: [{ duration: 240 }], itineraries: [] }, AFTER, 'transit');
   assert.ok(w.kind === 'ok' && w.mode === 'walk' && w.minutes === 4);
   assert.deepEqual(pickLeg({ itineraries: [tooLate] }, AFTER, 'transit'), { kind: 'none' });
+});
+
+test('legUrl with leaveAfter: transit departs from then on, walk and car keep arriving by', () => {
+  const p = { lat: 50.83, lng: 12.92 };
+  const t = new URL(legUrl('http://m', p, p, AFTER, 'transit', AFTER - 40 * 60_000));
+  assert.equal(t.searchParams.get('arriveBy'), 'false');
+  assert.equal(t.searchParams.get('time'), new Date(AFTER - 40 * 60_000).toISOString());
+  assert.equal(t.searchParams.get('searchWindow'), String(40 * 60 + 1800));
+  assert.equal(new URL(legUrl('http://m', p, p, AFTER, 'walk', AFTER - 40 * 60_000)).searchParams.get('arriveBy'), 'true');
+});
+
+test('pickLeg with leaveAfter: never before it, latest on-time ride, else the first late one; walks get late too', () => {
+  const early = ride('27T21:20:00', '27T21:35:00', ['4']);
+  const late = ride('27T21:40:00', '27T21:55:00', ['C13']);
+  const tooLate = ride('27T21:50:00', '27T22:05:00', ['5']);
+  const after = at('2026-11-27T21:30:00+01:00');
+  const r = pickLeg({ itineraries: [early, late, tooLate] }, AFTER, 'transit', after);
+  assert.ok(r.kind === 'ok' && r.lines[0] === 'C13');
+  const missed = pickLeg({ itineraries: [early, tooLate] }, AFTER, 'transit', after);
+  assert.ok(missed.kind === 'ok' && missed.lines[0] === '5' && missed.arrives > AFTER);
+  // 20 min walk, but the stop before ends 10 min before: leaves then, 10 min late; distance passed on.
+  const w = pickLeg({ direct: [{ duration: 1200, legs: [{ distance: 1503.4 }] }] }, AFTER, 'walk', AFTER - 10 * 60_000);
+  assert.ok(w.kind === 'ok' && w.leaves === AFTER - 10 * 60_000 && w.arrives === AFTER + 10 * 60_000 && w.meters === 1503);
 });
