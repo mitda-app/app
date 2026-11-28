@@ -38,3 +38,16 @@ cmake.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk\\cmake\\4.1.2
 - Download the `mitda-dev-ipa` artifact and install it with Feather, which re-signs it with the sideloading certificate.
 - A private repo gets about 200 free macOS minutes a month, enough for roughly 6–10 builds, so run it only after native changes.
 - Entitlements that the signing certificate doesn't cover won't work, for example push notifications and `applinks:mitda.de`. Test those once a paid Apple account exists.
+
+## Checking the standalone (Release) app without a phone
+
+- **iOS:** `.github/workflows/ios-sim-check.yml` (Actions → iOS simulator check) builds the Release app for the iOS Simulator, launches it and uploads screenshots after 5, 20 and 45 s, the app log and any crash report (artifact `ios-sim-check`). It fails if the app isn't running after 45 s. Costs about 20–25 free macOS minutes.
+- **Android emulator on Windows** (free, unlimited). One-time: `sdkmanager "emulator" "system-images;android-35;google_apis;x86_64"`, then `avdmanager create avd -n mitda -k "system-images;android-35;google_apis;x86_64" -d pixel_7`. Run:
+
+  ```powershell
+  & "$env:LOCALAPPDATA\Android\Sdk\emulator\emulator.exe" -avd mitda -no-snapshot -gpu host
+  cd android; .\gradlew.bat assembleRelease -PreactNativeArchitectures=x86_64
+  adb install -r app\build\outputs\apk\release\app-release.apk
+  ```
+
+  The Release bundle takes `EXPO_PUBLIC_*` from `.env.local`. Use `-gpu host`, because `swiftshader_indirect` crashed the emulator. If the app shows only skeletons, the emulator has no network (`Unable to resolve host` in `adb logcat -s ReactNativeJS`): run `adb shell svc wifi enable` and `adb shell svc data enable`.

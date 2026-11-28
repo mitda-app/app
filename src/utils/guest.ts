@@ -8,9 +8,25 @@ import { parseBirth, serializeBirth, type Birth } from './age';
 const memory: Record<string, string> = {};
 const web = process.env.EXPO_OS === 'web';
 const hasLocalStorage = typeof localStorage !== 'undefined';
+// A keychain error (locked phone on a background launch, missing entitlement) must not crash startup: fall back to memory.
+const secure = {
+  get: (k: string) => {
+    try {
+      return SecureStore.getItem(k);
+    } catch {
+      return memory[k] ?? null;
+    }
+  },
+  set: (k: string, v: string) => {
+    memory[k] = v;
+    try {
+      SecureStore.setItem(k, v);
+    } catch {}
+  },
+};
 export const store = {
-  get: (k: string) => (web ? (hasLocalStorage ? localStorage.getItem(k) : (memory[k] ?? null)) : SecureStore.getItem(k)),
-  set: (k: string, v: string) => (web ? (hasLocalStorage ? localStorage.setItem(k, v) : (memory[k] = v)) : SecureStore.setItem(k, v)),
+  get: (k: string) => (web ? (hasLocalStorage ? localStorage.getItem(k) : (memory[k] ?? null)) : secure.get(k)),
+  set: (k: string, v: string) => (web ? (hasLocalStorage ? localStorage.setItem(k, v) : (memory[k] = v)) : secure.set(k, v)),
 };
 
 export function guestToken() {

@@ -25,11 +25,12 @@ jobs:
       - run: test -n "$EXPO_PUBLIC_CONVEX_URL" || { echo "Set repo variable EXPO_PUBLIC_CONVEX_URL"; exit 1; }
       - run: npm ci
       - run: npx expo prebuild --platform ios --clean
+      # Ad-hoc signed (no Apple account): an unsigned app has no keychain entitlement, unlike the Feather-signed IPA.
       - name: Build for simulator (Release)
         run: |
           xcodebuild -workspace ios/mitda.xcworkspace -scheme mitda \
             -configuration Release -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
-            -derivedDataPath build CODE_SIGNING_ALLOWED=NO | tail -50
+            -derivedDataPath build CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= | tail -50
           test "${PIPESTATUS[0]}" -eq 0
       - name: Launch and capture
         run: |
