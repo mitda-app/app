@@ -212,10 +212,9 @@ export const deliver = internalAction({
         subject: n.title,
         ...render({
           preheader: n.body,
-          title: n.title,
+          title: /[.!?]$/.test(n.title) ? n.title : `${n.title}.`,
           lines: [n.body],
           cta: { label: 'Zum Dashboard ›', url: `${env.SITE_URL}${n.url}` },
-          after: ['Fragen dazu? Antworte einfach auf diese Mail, hier liest ein Mensch mit.'],
           footer: 'Du bekommst diese Mail, weil du ein Place bei mitda verwaltest.',
         }),
         attempt: 0,
@@ -234,7 +233,7 @@ export const deliver = internalAction({
  */
 export const pushToUsers = internalAction({
   // `mail`: also one email (its button and extra copy) to each user with an address (a plan's result: the web vote page promises it, and web has no push).
-  args: { userIds: v.array(v.id('users')), title: v.string(), body: v.string(), url: v.string(), mail: v.optional(v.object({ cta: v.string(), lines: v.array(v.string()), footer: v.string() })) },
+  args: { userIds: v.array(v.id('users')), title: v.string(), body: v.string(), url: v.string(), mail: v.optional(v.object({ title: v.string(), lines: v.array(v.string()), cta: v.string(), after: v.array(v.string()), footer: v.string() })) },
   handler: async (ctx, { userIds, title, body, url, mail }): Promise<void> => {
     for (let i = 0; i < userIds.length; i += CHUNK) {
       try {
@@ -248,7 +247,7 @@ export const pushToUsers = internalAction({
             from: env.AUTH_EMAIL_FROM,
             to: [to],
             subject: title,
-            ...render({ preheader: body, title, lines: [body, ...mail.lines], cta: { label: mail.cta, url: `${env.SITE_URL}${url}` }, footer: mail.footer }),
+            ...render({ preheader: body, title: mail.title, lines: mail.lines, cta: { label: mail.cta, url: `${env.SITE_URL}${url}` }, after: mail.after, footer: mail.footer }),
             attempt: 0,
             maxAttempts: 3,
             backoffMs: 2000,

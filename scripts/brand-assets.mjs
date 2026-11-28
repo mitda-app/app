@@ -63,3 +63,16 @@ for (const mark of ['google-g', 'apple']) {
 
 // iOS Icon Composer bundle: flamingo fill, the hand as the one glass layer.
 writeFileSync('assets/expo.icon/Assets/mitda-symbol.svg', src('mitda-symbol'));
+
+// Mail (convex/lib/mail.ts): Gmail and Outlook drop SVG, so the header wordmark is a PNG served from the site.
+mkdirSync('public/mail', { recursive: true });
+png(src('mitda-wordmark'), 'public/mail/wordmark.png', 360);
+// BIMI (docs/tech/MAIL.md): the square icon as SVG Tiny PS, the profile inbox logos must use (no width/height, x/y, role or aria).
+writeFileSync(
+  'public/bimi.svg',
+  src('mitda-icon')
+    .replace(/<svg[^>]*>/, '<svg xmlns="http://www.w3.org/2000/svg" version="1.2" baseProfile="tiny-ps" viewBox="0 0 1024 1024">')
+    .replace(/<title[^>]*>[\s\S]*?<\/title>/, '<title>mitda</title>')
+    .replace(' rx="0"', ''),
+);
+console.log('wrote public/bimi.svg');

@@ -48,12 +48,12 @@ export const join = mutation({
         preheader: 'Bestätig kurz, dann schreiben wir dir genau eine Mail: wenn die App da ist.',
         title: 'Ein Klick noch.',
         lines: [
-          'Bestätig kurz deine Adresse. Sobald mitda im App Store und bei Google Play ist, schreiben wir dir genau eine Mail. Danach löschen wir deine Adresse. Kein Newsletter, versprochen.',
+          'Sobald mitda im App Store und bei Google Play ist, schreiben wir dir genau eine Mail. Danach ist deine Adresse weg. Kein Newsletter, versprochen.',
         ],
         cta: { label: 'Ja, sag mir Bescheid ›', url: link },
         after: [
-          `Du kennst einen Laden, der rein sollte? Schick ihm ${env.SITE_URL}/fuer-laeden. Je mehr Places dabei sind, desto mehr ist los, wenn's losgeht.`,
-          `Doch nicht? Hier löschst du deine Adresse sofort: ${link}&stop=1`,
+          { text: 'Du kennst einen Laden, der rein sollte? Je mehr Places dabei sind, desto mehr ist los, wenn’s losgeht.', link: { label: 'Schick ihm diese Seite', url: `${env.SITE_URL}/fuer-laeden` } },
+          { text: 'Doch nicht?', link: { label: 'Adresse sofort löschen', url: `${link}&stop=1` } },
         ],
         footer: 'Du hast dich nicht eingetragen? Dann ignorier die Mail. Ohne Klick ist die Adresse in 48 Stunden gelöscht.',
       }),

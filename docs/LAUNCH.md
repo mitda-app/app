@@ -127,6 +127,7 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - Serve it as a static site in Coolify with HTTPS.
   - `apple-app-site-association` must be served as `application/json` without a redirect ([SHARING.md](tech/SHARING.md#deep-links-mitdade)).
 - [ ] **DNS:** `mitda.de` (web), the backend hostnames, and the mail records (MX from the mail host, SPF/DKIM from Resend).
+- [ ] **Mail logo (BIMI):** DMARC at enforcement and the `default._bimi` record pointing at `https://mitda.de/bimi.svg` (Yahoo, AOL, Fastmail); Branded Mail in Apple Business Connect (Apple Mail). Gmail needs a CMC/VMC later. Steps: [tech/MAIL.md](tech/MAIL.md#the-logo).
 - [ ] **Logs at most 7 days:** set log rotation for the reverse proxy (Traefik/Caddy in Coolify) and the Docker containers, e.g. Docker `max-size` / `max-file`.
 - [ ] **Backups:** turn on Hetzner backups, plus a regular `npx convex export` to somewhere off the server. **Try one restore.**
 - [ ] **Transit:** MOTIS imports a new timetable at 02 UTC each night. Check after a few days that it actually did, either in the container logs ("new timetable imported" / "feed unchanged") or via `timetable_metrics.json`.

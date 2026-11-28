@@ -57,7 +57,6 @@ export const send = internalMutation({
             `Deine Meldung zu „${target.title}“ liegt jetzt bei uns. Ein Mensch schaut sie sich an, nichts wird automatisch entschieden.`,
             'Was wir entschieden haben, schreiben wir dir an diese Adresse.',
           ],
-          after: ['Dir ist noch was eingefallen? Antworte einfach auf diese Mail.'],
           footer: 'Du hast nichts gemeldet? Dann ignorier die Mail einfach. Jemand hat deine Adresse ins Meldeformular getippt.',
         }),
         attempt: 0,

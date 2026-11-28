@@ -273,8 +273,10 @@ export const lock = mutation({
     // A place that won is the title itself: just the time then.
     // The mail goes to web voters, who have no push: it says it's the only one, so it never reads as the start of a newsletter.
     await pushTo(ctx, [...told], `Steht fest: ${winner.title}`, [when, winner.placeName].filter(Boolean).join(' · '), `/v/${token}`, {
+      title: 'Steht fest.',
+      lines: [[winner.title, when, winner.placeName].filter(Boolean).join(' · '), 'Jetzt nur noch hingehen.'],
       cta: 'Zum Plan ›',
-      lines: ['Wer noch kommt und wo genau es ist, steht im Plan. Jetzt nur noch hingehen.'],
+      after: ['Wer noch kommt und wo genau es ist, steht im Plan.'],
       footer: 'Du hast bei diesem Plan abgestimmt, darum sagen wir dir, wie er ausgeht. Mehr Mails dazu kommen nicht.',
     });
   },

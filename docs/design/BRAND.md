@@ -97,7 +97,7 @@ Inspiration: a fintech landing page with the same three colours (flamingo surfac
 
 ## Mail (2026-11-28)
 
-Every mail goes through `render()` in `convex/lib/mail.ts`: a flamingo header with the plum corner, the wordmark and an Unbounded headline, ink text on white, **one** blue pill, small print in a muted ink, "Bist du mitda?" at the foot, and a plain-text part with the same words. Fonts fall back to Arial Black / Helvetica where clients don't load them. Copy rules: the preview line says what the mail is for; limits and the second way (the code) sit right under the button; the footer says why the mail came and what to do if it shouldn't have; replies reach a person (hallo@mitda.de). Mails today: login code, venue activity, a plan's result (web voters), report receipt, waitlist opt-in.
+Every mail is the login mail's shape (`render()` in `convex/lib/mail.ts`, details in [MAIL.md](../tech/MAIL.md)): the wordmark (a PNG, Gmail drops SVG) and a short Unbounded headline with a full stop on the flamingo poster with the plum corner; one line in ink; **one** blue pill with "Button klappt nicht? Öffne <link>" under it; small print in a muted ink (limits, the second way, what happens next); then a quiet footer: "Bist du mitda?", why the mail came, "Fragen? Antworte einfach …" and Impressum · Datenschutz · Nutzungsbedingungen. Fonts fall back to Arial Black / Helvetica where clients don't load them.
 
 ## Full-screen brand moments (2026-11-26)
 

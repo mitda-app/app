@@ -93,8 +93,8 @@ export function copyOf(n: { kind: string; title?: string; detail?: string }, lan
     : { title: 'Neues in deinem Dashboard', body: clean(n.detail) ?? 'Schau kurz rein.' };
 }
 
-/** The email beside a push: its button and what it adds to the push text (convex/lib/mail.ts). */
-export type MailExtra = { cta: string; lines: string[]; footer: string };
+/** The email beside a push, in its own words (convex/lib/mail.ts): the push title stays the subject. */
+export type MailExtra = { title: string; lines: string[]; cta: string; after: string[]; footer: string };
 
 const pushToUsers = makeFunctionReference<'action', { userIds: Id<'users'>[]; title: string; body: string; url: string; mail?: MailExtra }>('notify:pushToUsers');
 

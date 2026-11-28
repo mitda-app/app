@@ -53,6 +53,7 @@ import type * as lib_images from "../lib/images.js";
 import type * as lib_links from "../lib/links.js";
 import type * as lib_live from "../lib/live.js";
 import type * as lib_loginCode from "../lib/loginCode.js";
+import type * as lib_mail from "../lib/mail.js";
 import type * as lib_manage from "../lib/manage.js";
 import type * as lib_notify from "../lib/notify.js";
 import type * as lib_osmHours from "../lib/osmHours.js";
@@ -156,6 +157,7 @@ declare const fullApi: ApiFromModules<{
   "lib/links": typeof lib_links;
   "lib/live": typeof lib_live;
   "lib/loginCode": typeof lib_loginCode;
+  "lib/mail": typeof lib_mail;
   "lib/manage": typeof lib_manage;
   "lib/notify": typeof lib_notify;
   "lib/osmHours": typeof lib_osmHours;

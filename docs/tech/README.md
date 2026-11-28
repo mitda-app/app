@@ -10,6 +10,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [AUTH.md](AUTH.md) | Accounts: email link, Apple, Google; guest-vote claiming; deletion | PRODUCT §3 P2 |
 | [SECURITY.md](SECURITY.md) | Fraud and abuse: devices, attestation, bans, fake-location checks, rate limits, admin alerts, server hardening | PRODUCT §9 |
 | [SHARING.md](SHARING.md) | Vote link (A), share card + text (B), guest voting, deep links | PRODUCT §3 P2 |
+| [MAIL.md](MAIL.md) | Every mail we send: one template, the logo in the mail and in the inbox (BIMI) | — |
 | [SITE.md](SITE.md) | The public site: start page (`/hallo`), `/ueber`, `/fuer-laeden`; what `mitda.de/` shows to whom | PRODUCT §5, §13 |
 | [CONVERSION.md](CONVERSION.md) | After the vote: account, then app; store links, `/get`, link preview, funnel counts | PRODUCT §3 P2 |
 | [TRANSIT.md](TRANSIT.md) | "Wie komm ich heim?": last connection home, automated | PRODUCT §3 P3 |
