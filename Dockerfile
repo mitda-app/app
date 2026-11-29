@@ -24,6 +24,7 @@ ENV EXPO_PUBLIC_CONVEX_URL=$EXPO_PUBLIC_CONVEX_URL EXPO_PUBLIC_CONVEX_SITE_URL=$
 COPY --from=build /app/node_modules/expo-server node_modules/expo-server
 COPY --from=build /app/dist dist
 COPY scripts/web-server.mjs scripts/
+COPY scripts/lib/serve.mjs scripts/lib/
 USER node
 EXPOSE 3000
 CMD ["node", "scripts/web-server.mjs", "dist"]
