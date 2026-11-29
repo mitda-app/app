@@ -58,13 +58,13 @@ These are free, so don't buy them:
   - **Recommended:** organization for both stores.
   - **Google, important:** a *personal* account must run a closed test with at least 12 testers for 14 days before it may publish. An organization account doesn't have to.
 - [ ] **Apple, after enrolling:**
-  - [ ] Identifiers: App ID `de.mitda.app` with the capabilities Push Notifications, Sign in with Apple, Associated Domains, and App Groups (`group.de.mitda.app`).
+  - [ ] Identifiers: App ID `de.mitda.app` with the capabilities Push Notifications, Sign in with Apple, Associated Domains, App Attest, and App Groups (`group.de.mitda.app`); App ID `de.mitda.app.ExpoWidgetsTarget` (the widget) with App Groups (`group.de.mitda.app`). Build with `EXPO_NO_CAPABILITY_SYNC=1`: EAS can't set App Attest through Apple's API, and it would turn Sign in with Apple off, because sign-in runs on the web and the app has no entitlement for it, but the Services ID needs it on.
   - [ ] Services ID `de.mitda.web` (Sign in with Apple on the web). Return URL: `<CONVEX_SITE_ORIGIN>/oauth/apple/callback` ([AUTH.md](tech/AUTH.md)).
   - [ ] Keys:
     - one key with **Sign in with Apple**, which gives `AUTH_APPLE_KEY_ID` and `AUTH_APPLE_PRIVATE_KEY`;
     - one with **Apple Push Notifications service**, which gives `APNS_KEY_ID` and `APNS_KEY_P8`.
     - Each .p8 file downloads only once; keep it in a password manager.
-  - [ ] Note the **Team ID** (Membership). It's needed for `AUTH_APPLE_TEAM_ID`, `APNS_TEAM_ID` and the universal-link file.
+  - [x] Note the **Team ID** (Membership): `BBXW459564`. It's needed for `AUTH_APPLE_TEAM_ID`, `APNS_TEAM_ID` and the universal-link file.
   - [ ] App Store Connect: create the app. Declare your EU **trader status** (DSA); the GbR's address, phone and email then appear publicly in the store.
   - [ ] Push for Expo: on the first `eas build`, let EAS create the push key, or upload the APNs key under `eas credentials`.
 - [ ] **Google:**
@@ -143,7 +143,7 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - `EXPO_PUBLIC_CONVEX_HTTP_URL` only if a proxy serves HTTP actions under a path.
   - Reference this environment in `eas.json` → `build.production`.
 - [ ] **`app.json`:** `android.googleServicesFile: "./google-services.json"` (from Firebase, §2). Bump `version` per release; build numbers auto-increment (`appVersionSource: remote`).
-- [ ] **Universal links:** set `APPLE_TEAM_ID` and `ANDROID_CERT_SHA256` as build variables of the web app in Coolify (the `Dockerfile` runs `scripts/well-known.mjs`), redeploy, then check both `/.well-known/` files return 200. Take the SHA-256 from Play Console → App integrity → **App signing key**, not the upload key. Today (2026-11-29) both files are 404 on mitda.de, so every link opens the site, also with the app installed: sign-in links fail ("open on the device you asked on") and vote links skip the app. iOS can take up to a day to fetch the Apple file; already installed builds may need an update or reinstall.
+- [ ] **Universal links:** `APPLE_TEAM_ID` defaults to `BBXW459564` in `scripts/well-known.mjs`; set `ANDROID_CERT_SHA256` as a build variable of the web app in Coolify (the `Dockerfile` runs `scripts/well-known.mjs`), redeploy, then check both `/.well-known/` files return 200. Take the SHA-256 from Play Console → App integrity → **App signing key**, not the upload key. Today (2026-11-29) both files are 404 on mitda.de, so every link opens the site, also with the app installed: sign-in links fail ("open on the device you asked on") and vote links skip the app. iOS can take up to a day to fetch the Apple file; already installed builds may need an update or reinstall.
 - [ ] **Releases:** follow [tech/RELEASE.md](tech/RELEASE.md): backend first, EAS Update for JS (`--environment production`), `npm run api:save` after each release.
 - [ ] **Builds:**
   - `eas build --profile production --platform all`, then `eas submit`;

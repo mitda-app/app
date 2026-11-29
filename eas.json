@@ -13,12 +13,22 @@
       "distribution": "internal",
       "channel": "preview"
     },
+    "testflight": {
+      "autoIncrement": true,
+      "environment": "preview",
+      "channel": "preview"
+    },
     "production": {
       "autoIncrement": true,
       "channel": "production"
     }
   },
   "submit": {
-    "production": {}
+    "testflight": {
+      "ios": { "ascAppId": "6840725383", "appleTeamId": "BBXW459564" }
+    },
+    "production": {
+      "ios": { "ascAppId": "6840725383", "appleTeamId": "BBXW459564" }
+    }
   }
 }
