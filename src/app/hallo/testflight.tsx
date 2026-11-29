@@ -1,9 +1,10 @@
+import { t } from '@/i18n';
 import { TestFlight } from '@/screens/site/testflight';
 import { appMeta } from '@/utils/seo';
 
-/** Handed out to beta testers only: linked from nowhere, not in the sitemap, never indexed. */
+/** Sent to beta testers only: linked from nowhere, not in the sitemap, never indexed. */
 export function generateMetadata() {
-  return appMeta('iPhone beta');
+  return appMeta(t('site.beta.pageTitle'));
 }
 
 export default TestFlight;
