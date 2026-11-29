@@ -1,0 +1,304 @@
+// The admin inbox (docs/tech/ADMIN.md "Inbox"): one stream of everything that needs a decision, who has which card open,
+// and the `look` lane's decisions. Urgency and keys: lib/inbox.ts. The other decisions live where they did:
+// admin.reviewItem / approveRequest / rejectRequest / approveAllFrom, awareness.review, reports.resolve, threads, inbound.
+import { ConvexError, v } from 'convex/values';
+
+import type { Doc, Id } from './_generated/dataModel';
+import { mutation, query } from './_generated/server';
+import { dealOut, eventOut, hideItem, pendingChanges, pendingQueue, placeChangeOut, placesByCity, requestOut, seriesOut } from './admin';
+import { awarenessQueue } from './awareness';
+import { openReports, reportOut } from './reports';
+import { audit, demote, requireAdmin } from './lib/access';
+import { cached } from './lib/cache';
+import { CLAIM_MS, claimKey, clearClaim, isClaimKey, LANES, urgency, type Lane } from './lib/inbox';
+import { checkReason } from './lib/manage';
+import { addDays, occurrences, startMs } from './lib/series';
+import { post, threadFor } from './lib/thread';
+import { CITY_TZ, localDate } from './lib/time';
+import { trustOf } from './lib/trust';
+
+const N = 100; // per source; the inbox is a working list, not an archive
+const PREVIEW = 140;
+
+const lane = v.union(...LANES.map((l) => v.literal(l)));
+const lookKind = v.union(v.literal('event'), v.literal('deal'), v.literal('series'));
+type LookKind = 'event' | 'deal' | 'series';
+
+/** Every entry of every lane, most urgent first, with who has it open. `lane` narrows the entries; `counts` are always all. */
+export const list = query({
+  args: { now: v.number(), lane: v.optional(lane) },
+  handler: async (ctx, { now, lane: only }) => {
+    const me = await requireAdmin(ctx);
+    const get = cached(ctx);
+    const placesOf = placesByCity(ctx);
+    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims] = await Promise.all([
+      pendingQueue(ctx, N),
+      pendingChanges(ctx, N),
+      awarenessQueue(ctx),
+      openReports(ctx),
+      ctx.db
+        .query('threads')
+        .withIndex('by_admin_unread', (q) => q.gt('adminUnread', 0))
+        .take(N),
+      ctx.db
+        .query('inboundMail')
+        .withIndex('by_status', (q) => q.eq('status', 'unmatched'))
+        .take(N),
+      Promise.all([
+        ctx.db
+          .query('events')
+          .withIndex('by_unseen', (q) => q.eq('unseen', true))
+          .take(N),
+        ctx.db
+          .query('deals')
+          .withIndex('by_unseen', (q) => q.eq('unseen', true))
+          .take(N),
+        ctx.db
+          .query('eventSeries')
+          .withIndex('by_unseen', (q) => q.eq('unseen', true))
+          .take(N),
+      ]),
+      // shortcut: a claim lives 10 minutes and there are a handful of admins, so the whole table is small; index by user past 500
+      ctx.db.query('adminClaims').take(500),
+    ]);
+
+    const venue = async (id: Id<'organizers'> | null | undefined) => {
+      const o = await get(id);
+      return o && { id: o._id, name: o.name, trust: trustOf(o) };
+    };
+    const held = new Map(claims.filter((c) => c.until > now).map((c) => [c.key, c]));
+    const claimOf = async (key: string) => {
+      const c = held.get(key);
+      return c ? { userId: c.userId, name: (await get(c.userId))?.name ?? null, until: c.until, mine: c.userId === me._id } : null;
+    };
+    // The next date of a series, for "starts within 48 hours".
+    const nextDate = async (s: Doc<'eventSeries'>) => {
+      const tz = (await get(s.cityId))?.timezone ?? CITY_TZ;
+      const today = localDate(now, tz);
+      const date = occurrences(s, today, addDays(today, 3)).find((d) => startMs(d, s.startTime, tz) >= now);
+      return date ? startMs(date, s.startTime, tz) : null;
+    };
+    // A deal matters from when it is valid: already valid = now; over = no date.
+    const dealDue = (d: Doc<'deals'>) => (d.validFromDate === undefined || (d.validToDate !== undefined && d.validToDate < now) ? null : Math.max(d.validFromDate, now));
+
+    const entry = async <K extends string, C>(
+      l: Lane,
+      kind: K,
+      id: string,
+      e: { waitingSince: number; title: string; venue: Awaited<ReturnType<typeof venue>>; card: C; nudged?: boolean; due?: number | null },
+    ) => {
+      const key = claimKey(l, id, kind);
+      return {
+        key,
+        lane: l,
+        kind,
+        id,
+        urgency: urgency({ lane: l, waitingSince: e.waitingSince, nudged: e.nudged, due: e.due }, now),
+        waitingSince: e.waitingSince,
+        due: e.due ?? null,
+        title: e.title,
+        venue: e.venue,
+        claim: await claimOf(key),
+        card: e.card,
+      };
+    };
+
+    const lanes = await Promise.all([
+      // report
+      Promise.all(
+        reports.map(async (r) => {
+          const card = await reportOut(ctx, r);
+          return entry('report', 'report', r._id, { waitingSince: r._creationTime, title: card.title ?? 'Meldung', venue: await venue(card.organizerId), card });
+        }),
+      ),
+      // message: the venue wrote last; waiting since its first message we have not read
+      Promise.all(
+        threads.map(async (t) => {
+          const recent = await ctx.db
+            .query('messages')
+            .withIndex('by_thread', (q) => q.eq('threadId', t._id))
+            .order('desc')
+            .take(Math.min(t.adminUnread, 50));
+          const theirs = recent.filter((m) => m.from === 'venue');
+          const request = await get(t.requestId);
+          const v = await venue(t.organizerId);
+          const last = theirs[0];
+          return entry('message', 'thread', t._id, {
+            waitingSince: theirs.at(-1)?._creationTime ?? t.lastAt,
+            title: v?.name ?? request?.venueName ?? t.email ?? 'Nachricht',
+            venue: v,
+            card: {
+              threadId: t._id,
+              organizerId: t.organizerId ?? null,
+              requestId: t.requestId ?? null,
+              email: t.email ?? null, // someone who wrote to our contact address
+              unread: t.adminUnread,
+              lastAt: t.lastAt,
+              preview: last ? last.body.slice(0, PREVIEW) : null,
+              via: last?.via ?? null,
+              about: last?.about ?? null,
+            },
+          });
+        }),
+      ),
+      // request
+      Promise.all(
+        requests.map(async (r) =>
+          entry('request', r.kind, r._id, { waitingSince: r._creationTime, nudged: !!r.nudgedAt, title: r.venueName, venue: null, card: await requestOut(get, r, placesOf) }),
+        ),
+      ),
+      // review: items of venues at level `new`, name/address changes, awareness claims
+      Promise.all(
+        events.map(async (e) =>
+          entry('review', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card: await eventOut(ctx, get, e) }),
+        ),
+      ),
+      Promise.all(
+        deals.map(async (d) => {
+          const card = await dealOut(get, d);
+          return entry('review', 'deal', d._id, { waitingSince: d._creationTime, due: dealDue(d), title: d.title, venue: await venue(card.organizerId), card });
+        }),
+      ),
+      Promise.all(
+        activeSeries
+          .filter((s) => s.review === 'pending')
+          .map(async (s) =>
+            entry('review', 'series', s._id, { waitingSince: s._creationTime, due: await nextDate(s), title: s.title, venue: await venue(s.organizerId), card: await seriesOut(get, s) }),
+          ),
+      ),
+      Promise.all(
+        changes.map(async (p) =>
+          entry('review', 'placeChange', p._id, { waitingSince: p.verifiedAt, title: p.name, venue: await venue(p.organizerId), card: await placeChangeOut(ctx, get, p) }),
+        ),
+      ),
+      Promise.all(
+        awareness.map(async (a) => {
+          const doc = await get(ctx.db.normalizeId('events', a._id) ?? ctx.db.normalizeId('places', a._id));
+          return entry('review', 'awareness', a._id, {
+            waitingSince: doc?.verifiedAt ?? doc?._creationTime ?? now,
+            due: a.startsAt,
+            title: a.title,
+            venue: await venue(a.organizerId),
+            card: a,
+          });
+        }),
+      ),
+      // look: live already (level `trusted`), not looked at yet
+      Promise.all(
+        unseen[0]
+          .filter((e) => e.status === 'published' && !e.review)
+          .map(async (e) =>
+            entry('look', 'event', e._id, { waitingSince: e.verifiedAt ?? e._creationTime, due: e.startsAt, title: e.title, venue: await venue(e.organizerId), card: await eventOut(ctx, get, e) }),
+          ),
+      ),
+      Promise.all(
+        unseen[1]
+          .filter((d) => d.status === 'active' && !d.review)
+          .map(async (d) => {
+            const card = await dealOut(get, d);
+            return entry('look', 'deal', d._id, { waitingSince: d._creationTime, title: d.title, venue: await venue(card.organizerId), card });
+          }),
+      ),
+      Promise.all(
+        unseen[2]
+          .filter((s) => s.status === 'active' && !s.review)
+          .map(async (s) => entry('look', 'series', s._id, { waitingSince: s._creationTime, title: s.title, venue: await venue(s.organizerId), card: await seriesOut(get, s) })),
+      ),
+      // mail we could not put into a conversation
+      Promise.all(
+        mails.map((m) =>
+          entry('mail', 'mail', m._id, {
+            waitingSince: m._creationTime,
+            title: m.subject ?? m.from,
+            venue: null,
+            card: { emailId: m.emailId, from: m.from, to: m.to, subject: m.subject ?? null, text: m.text ?? null, reason: m.reason ?? null },
+          }),
+        ),
+      ),
+    ]);
+
+    const all = lanes.flat().sort((a, b) => b.urgency - a.urgency);
+    const counts = Object.fromEntries(LANES.map((l) => [l, all.filter((e) => e.lane === l).length])) as Record<Lane, number>;
+    return {
+      entries: only ? all.filter((e) => e.lane === only) : all,
+      counts,
+      clear: LANES.every((l) => l === 'look' || counts[l] === 0), // "alles erledigt": `look` never blocks it
+    };
+  },
+});
+
+/**
+ * Opening a card claims it for 10 minutes; the open card calls this again to renew. Another admin's live claim is taken
+ * over only with `takeOver` (the UI asks first); otherwise `ok: false` says who has it. Expired claims are simply replaced.
+ */
+export const claim = mutation({
+  args: { key: v.string(), takeOver: v.optional(v.boolean()) },
+  handler: async (ctx, { key, takeOver }) => {
+    const me = await requireAdmin(ctx);
+    if (!isClaimKey(key)) throw new ConvexError('bad key');
+    const now = Date.now();
+    const rows = await ctx.db
+      .query('adminClaims')
+      .withIndex('by_key', (q) => q.eq('key', key))
+      .take(10);
+    const other = rows.find((r) => r.until > now && r.userId !== me._id);
+    if (other && !takeOver) return { ok: false as const, userId: other.userId, name: (await ctx.db.get(other.userId))?.name ?? null, until: other.until };
+    const mine = rows.find((r) => r.userId === me._id);
+    await Promise.all(rows.filter((r) => r !== mine).map((r) => ctx.db.delete(r._id)));
+    const until = now + CLAIM_MS;
+    if (mine) await ctx.db.patch(mine._id, { until });
+    else await ctx.db.insert('adminClaims', { key, userId: me._id, until });
+    return { ok: true as const, userId: me._id, name: me.name ?? null, until };
+  },
+});
+
+/** The card was closed without a decision: let go of it (only one's own claim; expired ones go too). */
+export const release = mutation({
+  args: { key: v.string() },
+  handler: async (ctx, { key }) => {
+    const me = await requireAdmin(ctx);
+    const now = Date.now();
+    const rows = await ctx.db
+      .query('adminClaims')
+      .withIndex('by_key', (q) => q.eq('key', key))
+      .take(10);
+    await Promise.all(rows.filter((r) => r.userId === me._id || r.until <= now).map((r) => ctx.db.delete(r._id)));
+  },
+});
+
+async function lookItem(ctx: Parameters<typeof clearClaim>[0], kind: LookKind, id: string) {
+  const table = kind === 'event' ? 'events' : kind === 'deal' ? 'deals' : 'eventSeries';
+  const docId = ctx.db.normalizeId(table, id);
+  const doc = docId ? await ctx.db.get(docId) : null;
+  if (!doc) throw new ConvexError('not found');
+  return doc;
+}
+
+/** "Gesehen": a live item of a trusted venue leaves the `look` lane. */
+export const seen = mutation({
+  args: { kind: lookKind, id: v.string() },
+  handler: async (ctx, { kind, id }) => {
+    const user = await requireAdmin(ctx);
+    const doc = await lookItem(ctx, kind, id);
+    await ctx.db.patch(doc._id, { unseen: undefined });
+    await clearClaim(ctx, claimKey('look', id));
+    const organizerId = 'organizerId' in doc ? doc.organizerId : (await ctx.db.get((doc as Doc<'deals'>).placeId))?.organizerId;
+    await audit(ctx, { user }, `admin.${kind}.seen`, { organizerId, target: id });
+  },
+});
+
+/**
+ * "Rausnehmen": the item is taken out of the feed (as admin.hide), leaves the `look` lane, the venue drops a trust level and
+ * gets `reason` as a message about the item (that message is its notice).
+ */
+export const pull = mutation({
+  args: { kind: lookKind, id: v.string(), reason: v.string() },
+  handler: async (ctx, { kind, id, reason }) => {
+    const user = await requireAdmin(ctx);
+    const body = checkReason(reason);
+    if (!body) throw new ConvexError('bad reason');
+    const { organizerId, title } = await hideItem(ctx, user, kind, id, body);
+    if (organizerId) await post(ctx, await threadFor(ctx, { organizerId }), { from: 'admin', userId: user._id, body, about: { kind, id, title } });
+    await demote(ctx, user, organizerId, `${kind}.pull ${id}`);
+  },
+});

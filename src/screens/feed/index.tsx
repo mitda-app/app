@@ -39,7 +39,7 @@ import { pull } from '@/utils/pull';
 
 import { AgeCard } from './age-card';
 import { FeedRow, FeedSkeleton, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
-import { FLAGS, RANGES, filterLabels, heroTitle, pickRange, placeIn, placeLabel, resetAll, timeGroup } from './filters';
+import { FLAGS, RANGES, filterLabels, heroTitle, isEvening, pickRange, placeIn, placeLabel, resetAll, timeGroup } from './filters';
 import { PlanBar } from './plan-bar';
 import { WelcomeCard } from './welcome-card';
 import { DayBar } from './day-bar';
@@ -196,6 +196,7 @@ export function Feed() {
   const hasDrop = !!drop;
   const rainPlan = weather?.kind === 'bad';
   const dealsOnly = !!filters.flags.deals;
+  const evening = isEvening(now);
   const rows = useMemo<Row[]>(() => {
     if (loading) return [];
     const e = events ?? [];
@@ -246,7 +247,7 @@ export function Feed() {
     if (e.length > 0) {
       list.push({
         type: 'header',
-        title: t(`feed.timeline.${range === 'tonight' || range === 'weekend' ? range : 'day'}`),
+        title: t(`feed.timeline.${range === 'weekend' || (range === 'tonight' && evening) ? range : 'day'}`),
       });
       let group = '';
       for (const event of e) {
@@ -265,7 +266,7 @@ export function Feed() {
       for (const place of p) list.push({ type: 'row', item: place });
     } else if (p.length > 0) list.push({ type: 'places', items: p.slice(0, RAIL_MAX) });
     return list;
-  }, [knowsTaste, loading, events, places, next, kind, range, age, askAge, hasDrop, rainPlan, dealsOnly, scores, from, links]);
+  }, [knowsTaste, loading, events, places, next, kind, range, age, askAge, hasDrop, rainPlan, dealsOnly, scores, from, links, evening]);
   // Another day or filter is a fade-through (MOTION.md §3 "Reload"): the last page fades out with the keys it had (so
   // its rows don't remount and arrive again on their way out), the next one arrives once it is there. No skeleton when
   // the answer is fast.

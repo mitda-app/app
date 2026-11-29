@@ -20,7 +20,8 @@ import { removeUserVisits } from './visits';
 const vMethod = v.object({ name: v.string(), profile: v.any() });
 
 /** The ban values of an Apple/Google sign-in: its account and its verified email. The magic link's profile is empty. */
-async function signInValues({ name, profile }: { name: string; profile: any }) {
+async function signInValues({ name: method, profile }: { name: string; profile: any }) {
+  const name = method === 'appleNative' ? 'apple' : method; // the same Apple account, either way in
   return [
     ...(typeof profile?.id === 'string' ? [{ kind: 'identity' as const, value: await identityValue(name, profile.id) }] : []),
     ...(profile?.emailVerified && typeof profile.email === 'string' ? [{ kind: 'email' as const, value: await emailValue(profile.email) }] : []),

@@ -25,7 +25,7 @@ Admins keep them under *Admin → Funde → Quellen* (`sources` table, `finds.sa
 | Kind | What | Read |
 |---|---|---|
 | `web` | A venue's or the city's programme page, or an iCal link. One address; we tell by the content what it is. | hourly |
-| `osm` | Bars, pubs, clubs, beer gardens, cafés, cinemas, theatres and arts centres with a name within 7 km of the city centre on OpenStreetMap (Overpass, ODbL, no key). One per city. | daily |
+| `osm` | Bars, pubs, clubs, beer gardens, cafés, restaurants and fast food (category `food`), cinemas (`film`), theatres and arts centres with a name within 7 km of the city centre on OpenStreetMap (Overpass, ODbL, no key). One per city. | daily |
 
 Per web source: an optional **place** (a venue's own calendar: every event happens there), picked on the source's page (search, tap to remove). A new source saved without one gets the place it is named after, when exactly one published place fits; after that only the admin's pick counts. Also **categories**, set on each new event. A source without a place names the venue per event; we take it only when exactly one published place fits the name (`placeByName`), else the event comes without a place for an admin to fill in.
 

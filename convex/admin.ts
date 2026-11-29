@@ -5,14 +5,14 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { announce } from './follows';
-import { awarenessQueue } from './awareness';
 import { eventChanged } from './changes';
-import { audit, claimable, countApproval, isTrusted, requireAdmin } from './lib/access';
+import { audit, claimable, countApproval, demote, isTrusted, requireAdmin, tellLevel } from './lib/access';
 import { dealAgeMin } from './lib/age';
 import { cached } from './lib/cache';
 import { cleanImageUrl, imageFor } from './lib/images';
 import { checkCoords, checkPriceLevel, checkReason, checkSite, labels, text } from './lib/manage';
 import { notifyOrganizer, notifyUser } from './lib/notify';
+import { placeGaps } from './lib/placeGaps';
 import { entrance, hypeOverride, setting, tier } from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
@@ -24,6 +24,9 @@ import { FORGET_AFTER } from './requests';
 import { mailTo } from './lib/send';
 import { sameName } from './lib/requests';
 import { DAY } from './lib/time';
+import { claimKey, clearClaim } from './lib/inbox';
+import { post, threadFor, moveTo } from './lib/thread';
+import { trustOf } from './lib/trust';
 
 // The owner invite of a public join request: longer than a team invite (7 days), a venue may read its mail late.
 const OWNER_INVITE_TTL = 14 * DAY;
@@ -196,76 +199,96 @@ export function imageLink(raw: string | undefined) {
 /** A place's name and address, checked; only what was sent. */
 export const placeText = (a: { name?: string; address?: string }) => ({
   ...(a.name !== undefined && { name: text(a.name, 2, 80, 'bad name') }),
-  ...(a.address !== undefined && { address: text(a.address, 5, 200, 'bad address') }),
+  ...(a.address !== undefined && {
+    address: text(a.address, 5, 200, 'bad address'),
+  }),
 });
 
 /** An organizer's name and contact, checked; only what was sent. */
 export const organizerText = (a: { name?: string; contactName?: string; contact?: string }) => ({
   ...(a.name !== undefined && { name: text(a.name, 2, 80, 'bad venue name') }),
-  ...(a.contactName !== undefined && { contactName: text(a.contactName, 2, 80, 'bad contact name') }),
-  ...(a.contact !== undefined && { contact: text(a.contact, 3, 120, 'bad contact') }),
+  ...(a.contactName !== undefined && {
+    contactName: text(a.contactName, 2, 80, 'bad contact name'),
+  }),
+  ...(a.contact !== undefined && {
+    contact: text(a.contact, 3, 120, 'bad contact'),
+  }),
 });
 
-/** Everything that waits for an admin, in one payload. */
-export const queue = query({
-  args: {},
-  handler: async (ctx) => {
-    await requireAdmin(ctx);
-    const get = cached(ctx);
-    const [[requests, events, deals, activeSeries], placeChanges] = await Promise.all([pendingQueue(ctx, 100), pendingChanges(ctx, 100)]);
+/** A waiting join or claim request as the inbox shows it. `placesOf`: the city's places, read once per list. */
+export async function requestOut(get: Get, r: Doc<'requests'>, placesOf: (cityId: Id<'cities'>) => Promise<Doc<'places'>[]>) {
+  const claimed = await get(r.placeId);
+  // The map pin starts at the claimed place, else where the picked address suggestion is, else the city centre.
+  const at = claimed ?? (r.lat !== undefined && r.lng !== undefined ? r : await get(r.cityId));
+  return {
+    _id: r._id,
+    _creationTime: r._creationTime,
+    kind: r.kind,
+    userId: r.userId ?? null,
+    userName: await nameOf(get, r.userId),
+    email: r.email ?? null, // the public form's sender (no account yet)
+    placeId: r.placeId ?? null,
+    placeName: await nameOf(get, r.placeId),
+    lat: at?.lat ?? null,
+    lng: at?.lng ?? null,
+    located: !claimed && r.lat !== undefined, // the pin comes from the request: "gleich veröffentlichen" starts on
+    venueName: r.venueName,
+    address: r.address,
+    contactName: r.contactName,
+    contact: r.contact,
+    message: r.message ?? null,
+    category: r.category ?? null, // the kind of place a join states
+    nudgedAt: r.nudgedAt ?? null, // the sender asked for an answer
+    gaps: claimed ? placeGaps(claimed) : [], // what the claimed listing's profile lacks
     // A join for a place that is already listed (the form doesn't make venues search): offered as "take this one over".
-    const cityPlaces = new Map<string, Promise<Doc<'places'>[]>>();
-    const placesOf = (cityId: Id<'cities'>) => {
-      if (!cityPlaces.has(cityId)) cityPlaces.set(cityId, allPlaces(ctx, [{ _id: cityId }]));
-      return cityPlaces.get(cityId)!;
-    };
+    match: r.kind === 'join' ? (sameName(await placesOf(r.cityId), r.cityId, r.venueName) ?? null) : null,
+  };
+}
 
-    return {
-      requests: await Promise.all(
-        requests.map(async (r) => {
-          const at = (await get(r.placeId)) ?? (await get(r.cityId)); // the map pin starts at the claimed place, else the city centre
-          return {
-            _id: r._id,
-            _creationTime: r._creationTime,
-            kind: r.kind,
-            userId: r.userId,
-            userName: await nameOf(get, r.userId),
-            placeId: r.placeId ?? null,
-            placeName: await nameOf(get, r.placeId),
-            lat: at?.lat ?? null,
-            lng: at?.lng ?? null,
-            venueName: r.venueName,
-            address: r.address,
-            contactName: r.contactName,
-            contact: r.contact,
-            message: r.message ?? null,
-            match: r.kind === 'join' ? (sameName(await placesOf(r.cityId), r.cityId, r.venueName) ?? null) : null,
-          };
-        }),
-      ),
-      events: await Promise.all(events.map((e) => eventOut(ctx, get, e))),
-      deals: await Promise.all(deals.map((d) => dealOut(get, d))),
-      series: await Promise.all(activeSeries.filter((s) => s.review === 'pending').map((s) => seriesOut(get, s))),
-      placeChanges: await Promise.all(
-        placeChanges.map(async (p) => ({
-          _id: p._id,
-          name: p.name,
-          address: p.address,
-          pendingChange: p.pendingChange!,
-          ...(await imageFor(ctx, p)),
-          organizerId: p.organizerId ?? null,
-          organizerName: await nameOf(get, p.organizerId),
-        })),
-      ),
-      awareness: await awarenessQueue(ctx),
-    };
-  },
-});
+/** A place whose name/address change waits, as the inbox shows it. */
+export async function placeChangeOut(ctx: QueryCtx, get: Get, p: Doc<'places'>) {
+  return {
+    _id: p._id,
+    name: p.name,
+    address: p.address,
+    pendingChange: p.pendingChange!,
+    gaps: placeGaps(p),
+    ...(await imageFor(ctx, p)),
+    organizerId: p.organizerId ?? null,
+    organizerName: await nameOf(get, p.organizerId),
+  };
+}
+
+/** The city's places by city, read once per run (`requestOut`'s `match`). */
+export function placesByCity(ctx: QueryCtx) {
+  const cityPlaces = new Map<string, Promise<Doc<'places'>[]>>();
+  return (cityId: Id<'cities'>) => {
+    if (!cityPlaces.has(cityId)) cityPlaces.set(cityId, allPlaces(ctx, [{ _id: cityId }]));
+    return cityPlaces.get(cityId)!;
+  };
+}
+
+/** A conversation that belonged to a request moves to the venue it became; one the venue already has takes its messages. */
+async function moveThread(ctx: MutationCtx, requestId: Id<'requests'>, organizerId: Id<'organizers'>) {
+  const from = await ctx.db
+    .query('threads')
+    .withIndex('by_request', (q) => q.eq('requestId', requestId))
+    .first();
+  if (!from) return;
+  await moveTo(ctx, from, organizerId);
+}
 
 export const approveRequest = mutation({
-  // `placeId`: a join request for a place that is already listed (the queue's `match`) takes that place over, as a claim would.
-  args: { requestId: v.id('requests'), lat: v.optional(v.number()), lng: v.optional(v.number()), placeId: v.optional(v.id('places')) },
-  handler: async (ctx, { requestId, lat, lng, placeId: listed }) => {
+  // `placeId`: a join request for a place that is already listed (the inbox's `match`) takes that place over, as a claim would.
+  // A join's pin: `lat`/`lng`, else the request's picked address, else the city centre. `publish`: the new place goes on the map now.
+  args: {
+    requestId: v.id('requests'),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    placeId: v.optional(v.id('places')),
+    publish: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { requestId, lat, lng, placeId: listed, publish }) => {
     const user = await requireAdmin(ctx);
     checkCoords(lat, lng);
     const request = await ctx.db.get(requestId);
@@ -288,30 +311,44 @@ export const approveRequest = mutation({
       });
     let token: string | null = null;
     const makeOwner = async (organizerId: Id<'organizers'>) => {
-      if (requester) return void (await ctx.db.insert('memberships', { userId: requester._id, organizerId, role: 'owner' }));
+      if (requester)
+        return void (await ctx.db.insert('memberships', {
+          userId: requester._id,
+          organizerId,
+          role: 'owner',
+        }));
       token = newShareToken();
-      await ctx.db.insert('invites', { token, organizerId, role: 'owner', createdBy: user._id, expiresAt: now + OWNER_INVITE_TTL });
+      await ctx.db.insert('invites', {
+        token,
+        organizerId,
+        role: 'owner',
+        createdBy: user._id,
+        expiresAt: now + OWNER_INVITE_TTL,
+      });
     };
 
     let organizerId: Id<'organizers'>;
+    let placeId: Id<'places'>;
+    let published = false;
     if (kind === 'join') {
       const city = await ctx.db.get(request.cityId);
       if (!city) throw new ConvexError('no city');
       organizerId = await newOrganizer();
-      const placeId = await ctx.db.insert('places', {
+      const pin = lat !== undefined && lng !== undefined ? { lat, lng } : request.lat !== undefined && request.lng !== undefined ? { lat: request.lat, lng: request.lng } : city;
+      published = publish === true;
+      placeId = await ctx.db.insert('places', {
         cityId: city._id,
         name: request.venueName,
-        // shortcut: defaults to the city centre; the admin fixes coordinates in updatePlace before publishing. Geocode when join requests pass a few per week.
-        lat: lat ?? city.lat,
-        lng: lng ?? city.lng,
+        lat: pin.lat,
+        lng: pin.lng,
         address: request.address,
         townId: await townIdFor(ctx, city._id, request.address),
-        categories: [],
+        categories: request.category ? [request.category] : [],
         setting: 'indoor',
         priceLevel: 2,
         tags: [],
         verifiedAt: now,
-        status: 'hidden',
+        status: published ? 'published' : 'hidden',
         organizerId,
       });
       await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
@@ -319,6 +356,7 @@ export const approveRequest = mutation({
     } else {
       const place = claimedId ? await ctx.db.get(claimedId) : null;
       if (!place) throw new ConvexError('no place');
+      placeId = place._id;
       if (!(await claimable(ctx, place))) throw new ConvexError('already claimed');
       const house = place.organizerId; // set = the place belongs to the house organizer and moves to the claimant
       const memberships = requester
@@ -337,7 +375,11 @@ export const approveRequest = mutation({
         await makeOwner(organizerId);
       }
       // lat/lng are optional here too: the admin may correct the pin while checking the claim.
-      await ctx.db.patch(place._id, { organizerId, ...(lat !== undefined && { lat }), ...(lng !== undefined && { lng }) });
+      await ctx.db.patch(place._id, {
+        organizerId,
+        ...(lat !== undefined && { lat }),
+        ...(lng !== undefined && { lng }),
+      });
       // Deals hang on the place (no organizerId of their own), so they move with it.
       // shortcut: reads up to 1000 events per status in the city (newest first, so upcoming ones are never cut off) and
       // filters by place; add a by_place index when cities get big
@@ -356,10 +398,33 @@ export const approveRequest = mutation({
         await Promise.all(series.filter((s) => s.placeId === place._id).map((s) => ctx.db.patch(s._id, { organizerId })));
       }
     }
-    await ctx.db.patch(requestId, { status: 'approved', reviewedBy: user._id, reviewedAt: now, ...(listed && { placeId: listed }) });
-    await audit(ctx, { user }, `admin.request.approve.${kind}`, { organizerId, target: requestId });
+    await ctx.db.patch(requestId, {
+      status: 'approved',
+      reviewedBy: user._id,
+      reviewedAt: now,
+      ...(listed && { placeId: listed }),
+    });
+    await moveThread(ctx, requestId, organizerId);
+    await clearClaim(ctx, claimKey('request', requestId));
+    await audit(ctx, { user }, `admin.request.approve.${kind}`, {
+      organizerId,
+      target: requestId,
+      ...(published && { detail: 'published' }),
+    });
+    // The venue's "you are live" moment, as admin.updatePlace sends it when a hidden place goes public.
+    if (published) await notifyOrganizer(ctx, organizerId, { kind: 'place.published', target: placeId, targetKind: 'place', title: request.venueName });
     if (requester) {
-      await notifyUser(ctx, requester._id, { kind: 'request.approved', target: requestId, targetKind: 'request', title: request.venueName }, organizerId);
+      await notifyUser(
+        ctx,
+        requester._id,
+        {
+          kind: 'request.approved',
+          target: requestId,
+          targetKind: 'request',
+          title: request.venueName,
+        },
+        organizerId,
+      );
     } else if (token && request.email) {
       const url = `${env.SITE_URL}/invite/${token}`;
       await mailTo(ctx, request.email, `${request.venueName} ist bei mitda`, {
@@ -373,7 +438,7 @@ export const approveRequest = mutation({
         footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} auf mitda.de angemeldet haben.`,
       });
     }
-    return organizerId;
+    return { organizerId, placeId, published };
   },
 });
 
@@ -384,13 +449,34 @@ export const rejectRequest = mutation({
     const rejectReason = checkReason(reason);
     const request = await ctx.db.get(requestId);
     if (!request || request.status !== 'pending') throw new ConvexError('not pending');
-    await ctx.db.patch(requestId, { status: 'rejected', rejectReason, reviewedBy: user._id, reviewedAt: Date.now() });
-    await audit(ctx, { user }, 'admin.request.reject', { target: requestId, detail: rejectReason });
+    await ctx.db.patch(requestId, {
+      status: 'rejected',
+      rejectReason,
+      reviewedBy: user._id,
+      reviewedAt: Date.now(),
+    });
+    await audit(ctx, { user }, 'admin.request.reject', {
+      target: requestId,
+      detail: rejectReason,
+    });
+    await clearClaim(ctx, claimKey('request', requestId));
+    // The reason is the first message of the exchange: the requester can answer it.
+    if (rejectReason) {
+      await post(ctx, await threadFor(ctx, { requestId }), { from: 'admin', userId: user._id, body: rejectReason, about: { kind: 'request', id: requestId, title: request.venueName } });
+    }
     // The requester may have deleted their account since.
     if (request.userId && (await ctx.db.get(request.userId))) {
-      await notifyUser(ctx, request.userId, { kind: 'request.rejected', target: requestId, targetKind: 'request', title: request.venueName, detail: rejectReason });
+      await notifyUser(ctx, request.userId, {
+        kind: 'request.rejected',
+        target: requestId,
+        targetKind: 'request',
+        title: request.venueName,
+        detail: rejectReason,
+      });
     } else if (!request.userId && request.email) {
-      await ctx.scheduler.runAfter(FORGET_AFTER, internal.requests.forget, { id: requestId });
+      await ctx.scheduler.runAfter(FORGET_AFTER, internal.requests.forget, {
+        id: requestId,
+      });
       await mailTo(ctx, request.email, `Ihre Anfrage für ${request.venueName}`, {
         preheader: 'Diesmal hat es leider nicht gepasst.',
         title: 'Diesmal leider nicht.',
@@ -419,7 +505,10 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
     organizerId = place.organizerId;
     title = place.name;
     await ctx.db.patch(place._id, {
-      ...(approve && { ...place.pendingChange, townId: await townIdFor(ctx, place.cityId, place.pendingChange.address) }),
+      ...(approve && {
+        ...place.pendingChange,
+        townId: await townIdFor(ctx, place.cityId, place.pendingChange.address),
+      }),
       pendingChange: undefined,
       reviewNote,
     });
@@ -432,7 +521,15 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
     title = event.title;
     await ctx.db.patch(
       event._id,
-      approve ? { status: 'published', review: undefined, reviewNote, verifiedAt: Date.now() } : { review: 'rejected', reviewNote },
+      approve
+        ? {
+            status: 'published',
+            review: undefined,
+            reviewNote,
+            unseen: undefined,
+            verifiedAt: Date.now(),
+          }
+        : { review: 'rejected', reviewNote },
     );
     await announce(ctx, 'events', event._id);
     await eventChanged(ctx, event); // a live event that was edited and reviewed is back: people hear what changed
@@ -442,7 +539,7 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
     if (deal?.review !== 'pending') throw new ConvexError('not pending');
     organizerId = (await ctx.db.get(deal.placeId))?.organizerId;
     title = deal.title;
-    await ctx.db.patch(deal._id, approve ? { status: 'active', review: undefined, reviewNote } : { review: 'rejected', reviewNote });
+    await ctx.db.patch(deal._id, approve ? { status: 'active', review: undefined, reviewNote, unseen: undefined } : { review: 'rejected', reviewNote });
     await announce(ctx, 'deals', deal._id);
   } else {
     const seriesId = ctx.db.normalizeId('eventSeries', id);
@@ -450,17 +547,49 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
     if (series?.review !== 'pending') throw new ConvexError('not pending');
     organizerId = series.organizerId;
     title = series.title;
-    await ctx.db.patch(series._id, { review: approve ? undefined : 'rejected', reviewNote });
-    if (approve) await ctx.scheduler.runAfter(0, internal.series.materializeOne, { seriesId: series._id, sync: true });
+    await ctx.db.patch(series._id, {
+      review: approve ? undefined : 'rejected',
+      reviewNote,
+      ...(approve && { unseen: undefined }),
+    });
+    if (approve)
+      await ctx.scheduler.runAfter(0, internal.series.materializeOne, {
+        seriesId: series._id,
+        sync: true,
+      });
   }
 
   if (approve && kind !== 'placeChange' && organizerId) await countApproval(ctx, organizerId);
+  await clearClaim(ctx, claimKey('review', id));
   await audit(ctx, { user }, `admin.${kind}.${approve ? 'approve' : 'reject'}`, { organizerId, target: id, detail: reviewNote });
   if (organizerId) {
     const item = approve ? ('item.approved' as const) : ('item.rejected' as const);
     const change = approve ? ('place.changeApproved' as const) : ('place.changeRejected' as const);
-    await notifyOrganizer(ctx, organizerId, { kind: kind === 'placeChange' ? change : item, target: id, targetKind: kind === 'placeChange' ? 'place' : kind, title, detail: reviewNote });
+    const targetKind = kind === 'placeChange' ? 'place' : kind;
+    await notifyOrganizer(ctx, organizerId, { kind: kind === 'placeChange' ? change : item, target: id, targetKind, title, detail: reviewNote });
+    // "Zurückgeben": the reason (kept as reviewNote) is also a message about the item, so the venue can answer it.
+    if (reviewNote) await post(ctx, await threadFor(ctx, { organizerId }), { from: 'admin', userId: user._id, body: reviewNote, about: { kind: targetKind, id, title } });
   }
+}
+
+/**
+ * An admin saved a waiting item through the venue form ("Anpassen & freigeben", convex/manage.ts and series.ts): that save
+ * published it and is its approval. `changed`: the field names the venue reads in `item.approvedEdited`.
+ */
+export async function approvedEdit(
+  ctx: MutationCtx,
+  user: Doc<'users'>,
+  kind: 'event' | 'deal' | 'series',
+  id: string,
+  organizerId: Id<'organizers'> | undefined,
+  title: string,
+  changed: string[],
+) {
+  const detail = changed.join(', ') || undefined;
+  if (organizerId) await countApproval(ctx, organizerId);
+  await clearClaim(ctx, claimKey('review', id));
+  await audit(ctx, { user, asAdmin: true }, `admin.${kind}.approve`, { organizerId, target: id, detail });
+  if (organizerId) await notifyOrganizer(ctx, organizerId, { kind: detail ? 'item.approvedEdited' : 'item.approved', target: id, targetKind: kind, title, detail });
 }
 
 /** Approve or reject one queued item. `reason` (rejections only) is shown to the venue as `reviewNote`. */
@@ -515,7 +644,11 @@ export const approveAllFrom = mutation({
     for (const kind of ['event', 'deal', 'series'] as const) {
       for (const item of mine[kind]) await decide(ctx, user, kind, item._id, true);
     }
-    return { events: mine.event.length, deals: mine.deal.length, series: mine.series.length };
+    return {
+      events: mine.event.length,
+      deals: mine.deal.length,
+      series: mine.series.length,
+    };
   },
 });
 
@@ -547,6 +680,8 @@ export const organizers = query({
       status: o.status,
       approvedCount: o.approvedCount,
       trusted: isTrusted(o),
+      trust: trustOf(o), // 'new' | 'trusted' | 'partner'
+      trustSet: o.trust ?? null, // what an admin (or a demotion) set; null = automatic
       isHouse: o.isHouse ?? false,
       memberCount: members.get(o._id) ?? 0,
       placeCount: owned.get(o._id) ?? 0,
@@ -555,12 +690,37 @@ export const organizers = query({
 });
 
 export const setOrganizerStatus = mutation({
-  args: { organizerId: v.id('organizers'), status: v.union(v.literal('active'), v.literal('suspended')) },
+  args: {
+    organizerId: v.id('organizers'),
+    status: v.union(v.literal('active'), v.literal('suspended')),
+  },
   handler: async (ctx, { organizerId, status }) => {
     const user = await requireAdmin(ctx);
     if (!(await ctx.db.get(organizerId))) throw new ConvexError('no organizer');
     await ctx.db.patch(organizerId, { status });
-    await audit(ctx, { user }, 'admin.organizer.status', { organizerId, target: organizerId, detail: status });
+    await audit(ctx, { user }, 'admin.organizer.status', {
+      organizerId,
+      target: organizerId,
+      detail: status,
+    });
+  },
+});
+
+/** A venue's trust level by hand; null = automatic again (the approvals rule). The venue hears about a change. */
+export const setTrust = mutation({
+  args: { organizerId: v.id('organizers'), trust: v.union(v.literal('new'), v.literal('trusted'), v.literal('partner'), v.null()) },
+  handler: async (ctx, { organizerId, trust }) => {
+    const user = await requireAdmin(ctx);
+    const organizer = await ctx.db.get(organizerId);
+    if (!organizer) throw new ConvexError('no organizer');
+    if (organizer.isHouse) throw new ConvexError('house'); // always partner
+    // The old boolean goes too: "automatic" means the rule, not a leftover override.
+    const next = { ...organizer, trust: trust ?? undefined, trusted: undefined };
+    await ctx.db.patch(organizerId, { trust: next.trust, trusted: undefined });
+    await audit(ctx, { user }, 'admin.trust.set', { organizerId, target: organizerId, detail: `${trustOf(organizer)}>${trust ?? 'auto'}` });
+    const level = trustOf(next);
+    if (level !== trustOf(organizer)) await tellLevel(ctx, organizerId, level);
+    return level;
   },
 });
 
@@ -600,7 +760,9 @@ export const updatePlace = mutation({
         : checkSite({ lat: lat ?? place.lat, lng: lng ?? place.lng }, radiusM ?? place.radiusM, entrances ?? place.entrances);
     const imageUrl = imageLink(args.imageUrl ?? undefined);
     const identity = placeText(args);
-    const town = identity.address !== undefined && { townId: await townIdFor(ctx, place.cityId, identity.address) };
+    const town = identity.address !== undefined && {
+      townId: await townIdFor(ctx, place.cityId, identity.address),
+    };
     // patch() deletes fields passed as undefined, so only include what was sent
     const patch = {
       ...(lat !== undefined && { lat }),
@@ -610,20 +772,42 @@ export const updatePlace = mutation({
       ...(verified && { verifiedAt: Date.now() }),
       ...identity,
       ...town,
-      ...(Object.keys(identity).length > 0 && { pendingChange: undefined, reviewNote: undefined }),
-      ...(args.categories && { categories: labels(args.categories, 10, 'bad categories') }),
+      ...(Object.keys(identity).length > 0 && {
+        pendingChange: undefined,
+        reviewNote: undefined,
+      }),
+      ...(args.categories && {
+        categories: labels(args.categories, 10, 'bad categories'),
+      }),
       ...(args.setting && { setting: args.setting }),
-      ...(args.priceLevel !== undefined && { priceLevel: checkPriceLevel(args.priceLevel) }),
+      ...(args.priceLevel !== undefined && {
+        priceLevel: checkPriceLevel(args.priceLevel),
+      }),
       ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
       ...(args.imageUrl !== undefined && imageUrl !== place.imageUrl && { imageUrl, imageCopyId: undefined }), // a new link gets a new copy
-      ...(args.imageHidden !== undefined && { imageHidden: args.imageHidden || undefined }),
-      ...(args.tier && { tier: args.tier === 'normal' ? undefined : args.tier }),
-      ...(args.hypeOverride !== undefined && { hypeOverride: args.hypeOverride ?? undefined }),
+      ...(args.imageHidden !== undefined && {
+        imageHidden: args.imageHidden || undefined,
+      }),
+      ...(args.tier && {
+        tier: args.tier === 'normal' ? undefined : args.tier,
+      }),
+      ...(args.hypeOverride !== undefined && {
+        hypeOverride: args.hypeOverride ?? undefined,
+      }),
     };
     await ctx.db.patch(placeId, patch);
     if ('imageCopyId' in patch) {
       if (place.imageCopyId) await ctx.storage.delete(place.imageCopyId);
       await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
+    }
+    // The venue's "you are live" moment: its hidden place goes public. Not for the house organizer's (ours).
+    if (status === 'published' && place.status === 'hidden' && place.organizerId && !(await ctx.db.get(place.organizerId))?.isHouse) {
+      await notifyOrganizer(ctx, place.organizerId, {
+        kind: 'place.published',
+        target: placeId,
+        targetKind: 'place',
+        title: identity.name ?? place.name,
+      });
     }
     await audit(ctx, { user }, 'admin.place.update', {
       organizerId: place.organizerId,
@@ -648,45 +832,105 @@ export const rankEvent = mutation({
     if (!event) throw new ConvexError('no event');
     const ok = (n: number | null) => n === null || (Number.isInteger(n) && n >= 0 && n <= 99);
     if (!ok(fitAgeMin) || !ok(fitAgeMax) || (fitAgeMin !== null && fitAgeMax !== null && fitAgeMax < fitAgeMin)) throw new ConvexError('bad age');
-    await ctx.db.patch(eventId, { tier: tier ?? undefined, fitAgeMin: fitAgeMin ?? undefined, fitAgeMax: fitAgeMax ?? undefined, hypeOverride: forced ?? undefined });
-    await audit(ctx, { user }, 'admin.event.rank', { organizerId: event.organizerId, target: eventId, detail: [tier ?? 'place', fitAgeMin, fitAgeMax, forced ?? 'auto'].join(',') });
+    await ctx.db.patch(eventId, {
+      tier: tier ?? undefined,
+      fitAgeMin: fitAgeMin ?? undefined,
+      fitAgeMax: fitAgeMax ?? undefined,
+      hypeOverride: forced ?? undefined,
+    });
+    await audit(ctx, { user }, 'admin.event.rank', {
+      organizerId: event.organizerId,
+      target: eventId,
+      detail: [tier ?? 'place', fitAgeMin, fitAgeMax, forced ?? 'auto'].join(','),
+    });
   },
 });
 
-/** Take something out of the feed. `reason` goes to the venue (activity row; on events and deals also `reviewNote`). */
+export type HideKind = 'event' | 'deal' | 'series' | 'place';
+
+/**
+ * Takes an item out of the feed and out of the `look` lane: an event or place is hidden, a deal paused + rejected, a series
+ * rejected with its coming dates hidden. `reason` is kept as `reviewNote` (not on places: theirs belongs to name/address
+ * changes). Returns who owns it, for the notice and the demotion. Shared by `hide` and `inbox.pull`.
+ */
+export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideKind, id: string, reviewNote: string | undefined) {
+  let organizerId: Id<'organizers'> | undefined;
+  let title: string;
+  if (kind === 'event') {
+    const eventId = ctx.db.normalizeId('events', id);
+    const event = eventId ? await ctx.db.get(eventId) : null;
+    if (!event) throw new ConvexError('not found');
+    organizerId = event.organizerId;
+    title = event.title;
+    await ctx.db.patch(event._id, { status: 'hidden', reviewNote, unseen: undefined });
+  } else if (kind === 'deal') {
+    const dealId = ctx.db.normalizeId('deals', id);
+    const deal = dealId ? await ctx.db.get(dealId) : null;
+    if (!deal) throw new ConvexError('not found');
+    organizerId = (await ctx.db.get(deal.placeId))?.organizerId;
+    title = deal.title;
+    // 'rejected' keeps the venue's pause switch from putting it straight back (manage.setDealStatus).
+    await ctx.db.patch(deal._id, {
+      status: 'paused',
+      review: 'rejected',
+      reviewNote,
+      unseen: undefined,
+    });
+  } else if (kind === 'series') {
+    const seriesId = ctx.db.normalizeId('eventSeries', id);
+    const series = seriesId ? await ctx.db.get(seriesId) : null;
+    if (!series) throw new ConvexError('not found');
+    organizerId = series.organizerId;
+    title = series.title;
+    // Rejected: no new dates (series.materialize); the venue's next save sends it back to review.
+    await ctx.db.patch(series._id, { review: 'rejected', reviewNote, unseen: undefined });
+    // Hidden rows stay, so the daily job never creates those dates again. shortcut: the next 200 dates (8 weeks is far less).
+    const dates = await ctx.db
+      .query('events')
+      .withIndex('by_series_occurrence', (q) => q.eq('seriesId', series._id))
+      .order('desc')
+      .take(200);
+    const now = Date.now();
+    await Promise.all(dates.filter((e) => e.startsAt > now && !e.detached && e.status === 'published').map((e) => ctx.db.patch(e._id, { status: 'hidden' })));
+  } else {
+    const placeId = ctx.db.normalizeId('places', id);
+    const place = placeId ? await ctx.db.get(placeId) : null;
+    if (!place) throw new ConvexError('not found');
+    organizerId = place.organizerId;
+    title = place.name;
+    // places.reviewNote belongs to name/address changes, so the reason lives in the audit and activity rows only.
+    await ctx.db.patch(place._id, { status: 'hidden' });
+  }
+  await clearClaim(ctx, claimKey('look', id));
+  await audit(ctx, { user }, `admin.${kind}.hide`, {
+    organizerId,
+    target: id,
+    detail: reviewNote,
+  });
+  return { organizerId, title };
+}
+
+/** Take something out of the feed. `reason` goes to the venue (activity row; on events, deals and series also `reviewNote`). The venue drops a trust level. */
 export const hide = mutation({
-  args: { kind: v.union(v.literal('event'), v.literal('deal'), v.literal('place')), id: v.string(), reason: v.optional(v.string()) },
+  args: {
+    kind: v.union(v.literal('event'), v.literal('deal'), v.literal('place'), v.literal('series')),
+    id: v.string(),
+    reason: v.optional(v.string()),
+  },
   handler: async (ctx, { kind, id, reason }) => {
     const user = await requireAdmin(ctx);
     const reviewNote = checkReason(reason);
-    let organizerId: Id<'organizers'> | undefined;
-    let title: string;
-    if (kind === 'event') {
-      const eventId = ctx.db.normalizeId('events', id);
-      const event = eventId ? await ctx.db.get(eventId) : null;
-      if (!event) throw new ConvexError('not found');
-      organizerId = event.organizerId;
-      title = event.title;
-      await ctx.db.patch(event._id, { status: 'hidden', reviewNote });
-    } else if (kind === 'deal') {
-      const dealId = ctx.db.normalizeId('deals', id);
-      const deal = dealId ? await ctx.db.get(dealId) : null;
-      if (!deal) throw new ConvexError('not found');
-      organizerId = (await ctx.db.get(deal.placeId))?.organizerId;
-      title = deal.title;
-      // 'rejected' keeps the venue's pause switch from putting it straight back (manage.setDealStatus).
-      await ctx.db.patch(deal._id, { status: 'paused', review: 'rejected', reviewNote });
-    } else {
-      const placeId = ctx.db.normalizeId('places', id);
-      const place = placeId ? await ctx.db.get(placeId) : null;
-      if (!place) throw new ConvexError('not found');
-      organizerId = place.organizerId;
-      title = place.name;
-      // places.reviewNote belongs to name/address changes, so the reason lives in the audit and activity rows only.
-      await ctx.db.patch(place._id, { status: 'hidden' });
+    const { organizerId, title } = await hideItem(ctx, user, kind, id, reviewNote);
+    if (organizerId) {
+      await notifyOrganizer(ctx, organizerId, {
+        kind: 'item.hidden',
+        target: id,
+        targetKind: kind,
+        title,
+        detail: reviewNote,
+      });
     }
-    await audit(ctx, { user }, `admin.${kind}.hide`, { organizerId, target: id, detail: reviewNote });
-    if (organizerId) await notifyOrganizer(ctx, organizerId, { kind: 'item.hidden', target: id, targetKind: kind, title, detail: reviewNote });
+    await demote(ctx, user, organizerId, `${kind}.hide ${id}`);
   },
 });
 
@@ -712,7 +956,12 @@ export const stale = query({
 /** Newest first. `target` = one item's history; `organizerId` / `actorId` narrow it further. */
 export const auditLog = query({
   // limit: at most 100 rows (the default); a venue's detail asks for a few.
-  args: { organizerId: v.optional(v.id('organizers')), target: v.optional(v.string()), actorId: v.optional(v.id('users')), limit: v.optional(v.number()) },
+  args: {
+    organizerId: v.optional(v.id('organizers')),
+    target: v.optional(v.string()),
+    actorId: v.optional(v.id('users')),
+    limit: v.optional(v.number()),
+  },
   handler: async (ctx, { organizerId, target, actorId, limit = 100 }) => {
     await requireAdmin(ctx);
     // shortcut: one index (target, else organizer), the other filters run over its newest 1000 rows in memory;

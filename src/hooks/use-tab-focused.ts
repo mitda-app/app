@@ -8,11 +8,16 @@ import { useEffect, useRef, useState } from 'react';
  */
 export function useTabFocused() {
   const tab = useNavigation().getParent();
-  const [focused, setFocused] = useState(() => tab?.isFocused() ?? true);
+  // Tabs mount when first selected, so true; the effect corrects it (reading navigation state in render is stale).
+  const [focused, setFocused] = useState(true);
   // The tab bar's selected index while this tab was last on screen.
-  const index = useRef(tab?.isFocused() ? tab.getState().index : undefined);
+  const index = useRef<number | undefined>(undefined);
   useEffect(() => {
     if (!tab) return;
+    // Once, on mount, and a change only for a tab mounted unselected: no cascade.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setFocused(tab.isFocused());
+    if (tab.isFocused()) index.current = tab.getState().index;
     const off = [
       tab.addListener('focus', () => {
         index.current = tab.getState().index;

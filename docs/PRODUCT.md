@@ -217,8 +217,12 @@ Gate for monetisation and city #2 (initial guess, revise with data): consistent 
   - **Several days:** one event from Friday to Sunday, in Entdecken on every day it runs (anything longer than 24 hours). A later day's card shows that day's first act, or "bis So" when it is simply on.
   - Design: [tech/DATA_MODEL.md](tech/DATA_MODEL.md#big-sites), [tech/RANKING.md](tech/RANKING.md#several-days).
 - [x] Regions (decided 2026-11-28): users, places and events come from Chemnitz **and the towns around it** (Flöha, Frankenberg, Limbach-Oberfrohna, …), more cities later. A region (`cities` row) is a city plus its towns (`towns` rows); a place's town comes from its address. Cards name the town only outside the city itself; the filter sheet can narrow to one town. The app takes the region nearest to where you are or live, remembers it, and offers a switch in Konto once there are two. Chemnitz looks exactly as before. See [tech/DATA_MODEL.md](tech/DATA_MODEL.md#regions)
+- [x] Categories v2 (decided and built 2026-11-29): food places under one kind, **Essen** (`food`: restaurants and Imbiss alike, imported from OpenStreetMap), which events can carry too (a tasting, a street-food night); **Comedy** and **Kino** (`film`) split out of Kultur. "Überrasch mich" can now open an evening with dinner. Keys: `src/i18n/de.ts` → `category`
 - [ ] Deal fee model and first 5–10 partner venues
 - [ ] Legal entity before taking money
+
+- [x] Places dashboard (decided 2026-11-29): the application stays short (plus the kind of place) and a guided setup follows after acceptance; a weekday without an answer saves but is flagged to the venue and to us, and guests see no times for it instead of "closed"; the dashboard's home carries the brand (status card, guide), forms stay calm but assisted. Detail: [tech/MANAGE.md](tech/MANAGE.md) "Rework v3".
+- [x] Admin area v3 (decided 2026-11-29): one inbox by urgency instead of a queue per table, for several admins on phone and desk; three trust levels (Neu, Vertraut, Partner) with automatic demotion; real conversations with venues, answered in the app or by replying to the mail; a venue page that mirrors the venue's own journey; a daily digest in the app and as a push, no mail; search everywhere. Detail: [tech/ADMIN.md](tech/ADMIN.md).
 
 ## 15. Research notes (2026-11-25)
 

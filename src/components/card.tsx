@@ -5,17 +5,17 @@ import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useLargeText } from '@/components/card-frame';
 import { Appear, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space } from '@/constants/theme';
+import { colors, liveStyle, radius, space } from '@/constants/theme';
 
 /** The one content surface: cards, grouped rows, info boxes. Spread it where a pressable has to be the surface itself. */
-export const cardSurface = {
+export const cardSurface = liveStyle({
   borderRadius: radius.xl,
   borderCurve: 'continuous',
   overflow: 'hidden',
   get backgroundColor() {
     return colors.surface; // read on use: Android's value follows the scheme
   },
-} as const;
+} as const);
 
 /** A padded surface for a few lines of content (an info box, a prompt, a result). Rows go in a `Section`, not here. */
 export function Card({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<ViewStyle> } & ViewProps) {

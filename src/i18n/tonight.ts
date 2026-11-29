@@ -14,7 +14,7 @@ export const de = {
 };
 
 export const en: typeof de = {
-  busy: 'Busy tonight',
+  busy: 'Busy today',
   round: 'Round looking for %{count} more',
   closes: 'Closes at %{time}',
   soon: 'Starting soon',

@@ -1,0 +1,236 @@
+// The admin inbox (docs/tech/ADMIN.md). Keys: t('manage.inbox.<key>'). German first; `en` has the same shape.
+export const de = {
+  title: 'Was liegt an?',
+  // The status line (convex/digest.ts today)
+  waiting: { zero: 'Gerade wartet nichts auf dich', one: '1 Sache wartet auf dich', other: '%{count} Sachen warten auf dich' },
+  stuck: '%{name} hängt seit %{count} Tagen',
+  thinOne: '%{day} ist dünn',
+  thinMany: '%{count} Tage sind dünn',
+
+  // Lanes and filters
+  all: 'Alle',
+  lane: { report: 'Meldungen', message: 'Nachrichten', request: 'Anfragen', review: 'Prüfen', look: 'Anschauen', mail: 'Mails' },
+  laneEmpty: 'Hier wartet gerade nichts.',
+  laneEmptyBody: 'Schau in den anderen Spuren oder unter „Alle“.',
+  venueChip: 'Nur %{name}',
+  someVenue: 'dieses Venue',
+
+  // A row
+  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Venue', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Name und Adresse', awareness: 'Awareness', mail: 'Mail' },
+  trust: { new: 'neu', trusted: 'vertraut', partner: 'Partner' },
+  venueLine: '%{name} (%{trust})',
+  live: 'schon live',
+  waited: {
+    now: 'gerade reingekommen',
+    minutes: 'wartet seit %{count} Min.',
+    hours: 'wartet seit %{count} Std.',
+    days: { one: 'wartet seit 1 Tag', other: 'wartet seit %{count} Tagen' },
+  },
+  starts: { today: 'startet heute', tomorrow: 'startet morgen', days: 'startet in %{count} Tagen' },
+  valid: { today: 'gilt ab heute', tomorrow: 'gilt ab morgen', days: 'gilt in %{count} Tagen' },
+  heldBy: '%{name} ist dran',
+  someone: 'Jemand',
+  swipeApprove: 'Freigeben',
+  swipeSeen: 'Gesehen',
+
+  // Who has it
+  heldBody: 'Damit ihr nichts doppelt macht: Übernimm erst, dann kannst du entscheiden.',
+  takeOver: 'Übernehmen',
+  toVenue: 'Zum Venue',
+
+  // Review
+  editApprove: 'Anpassen & freigeben',
+  edit: 'Bearbeiten',
+  return: 'Zurückgeben',
+  returnTitle: 'Was soll das Venue ändern?',
+  returnHint: 'Geht als Nachricht an das Venue, mit dem Eintrag dabei. Schreib so, dass es direkt anpassen kann.',
+  returned: 'Zurückgegeben. Das Venue hat deine Nachricht.',
+  message: 'Deine Nachricht',
+  cancel: 'Abbrechen',
+
+  // Look
+  lookLine: 'Schon live: %{venue} ist vertraut. Schau kurz drüber.',
+  seen: 'Gesehen',
+  seenDone: 'Gesehen.',
+  pull: 'Rausnehmen',
+  pullTitle: 'Warum nimmst du es raus?',
+  pullHint: 'Das nimmt es aus dem Feed und stuft %{venue} eine Stufe runter. Der Grund geht als Nachricht an das Venue.',
+  pulled: 'Rausgenommen. %{venue} ist eine Stufe runter.',
+
+  // Report
+  resolve: 'Erledigt',
+  upheld: 'Erledigt, war berechtigt',
+  upheldConfirm: 'War die Meldung berechtigt?',
+  upheldBody: 'Dann rutscht %{venue} eine Stufe runter und sieht neue Einträge wieder erst nach deiner Prüfung live.',
+  upheldDone: 'Erledigt. %{venue} ist eine Stufe runter.',
+  openItem: 'Öffentliche Seite ansehen',
+
+  // Request
+  accept: 'Annehmen',
+  publishNow: 'Gleich veröffentlichen',
+  publishHint: 'An: Der Ort steht sofort auf der Karte. Aus: Er bleibt versteckt, bis du ihn unter Inhalte veröffentlichst.',
+  pinLocated: 'Der Pin steht da, wo die Adresse liegt. Verschieb ihn, wenn er nicht passt.',
+  pinGuessed: 'Die Adresse kam ohne Position, der Pin steht in der Stadtmitte. Setz ihn an die richtige Stelle.',
+  decline: 'Ablehnen',
+  declineTitle: 'Warum lehnst du ab?',
+  declineHint: 'Geht an die Person, die angefragt hat.',
+  declined: 'Abgelehnt.',
+  joinedLive: '%{name} ist drin und live.',
+  joinedHidden: '%{name} ist drin. Der Ort ist noch versteckt.',
+  joinedLine: '%{name} ist jetzt ein Venue.',
+  claimed: 'Angenommen. Der Ort gehört jetzt %{name}.',
+  askFirst: 'Erst nachfragen',
+
+  // Message
+  viaMail: 'per Mail',
+
+  // Mail
+  mailFrom: 'Von %{from}',
+  mailWhy: {
+    'no token': 'Ohne Antwort-Adresse von uns geschrieben.',
+    'unknown token': 'Die Antwort-Adresse kennen wir nicht.',
+    'unknown sender': 'Der Absender gehört zu keinem Team.',
+    'dmarc fail': 'Der Absender ist nicht bestätigt.',
+    'rate limited': 'Zu viele Mails auf einmal in diese Unterhaltung.',
+  },
+  attachTo: 'Zu welchem Venue gehört sie?',
+  attach: 'Zuordnen',
+  attached: 'Zugeordnet. Die Mail steht jetzt in der Unterhaltung.',
+  noText: 'Die Mail hat keinen Text, den wir übernehmen könnten.',
+  dismiss: 'Verwerfen',
+  dismissConfirm: 'Mail verwerfen?',
+  dismissBody: 'Sie verschwindet aus dem Eingang. Niemand bekommt Bescheid.',
+  dismissed: 'Verworfen.',
+
+  // Alles erledigt
+  clearEyebrow: 'Eingang',
+  clearTitle: 'Alles erledigt',
+  clearBody: 'Nichts wartet mehr auf eine Entscheidung. Was neu reinkommt, landet hier.',
+  leftToLook: 'Noch anschauen',
+  leftToLookHint: 'Schon live, von vertrauten Venues. Wenn du kurz Zeit hast.',
+
+  // Keys (wide web)
+  keys: {
+    title: 'Tastenkürzel',
+    next: 'J / K: nächster, vorheriger',
+    approve: 'A: freigeben oder gesehen',
+    return: 'R: zurückgeben',
+    edit: 'E: anpassen',
+    seen: 'S: gesehen',
+    help: '?: diese Liste',
+    hint: { approve: 'A', return: 'R', edit: 'E', seen: 'S' },
+    line: '%{list} · J / K weiter · ? alle Kürzel',
+  },
+};
+
+export const en: typeof de = {
+  title: 'What’s on?',
+  waiting: { zero: 'Nothing waits for you', one: '1 thing waits for you', other: '%{count} things wait for you' },
+  stuck: '%{name} has been stuck for %{count} days',
+  thinOne: '%{day} looks thin',
+  thinMany: '%{count} days look thin',
+
+  all: 'All',
+  lane: { report: 'Reports', message: 'Messages', request: 'Requests', review: 'Review', look: 'Look over', mail: 'Mail' },
+  laneEmpty: 'Nothing waits here right now.',
+  laneEmptyBody: 'Check the other lanes or “All”.',
+  venueChip: 'Only %{name}',
+  someVenue: 'this venue',
+
+  kind: { report: 'Report', thread: 'Message', join: 'New venue', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Name and address', awareness: 'Awareness', mail: 'Mail' },
+  trust: { new: 'new', trusted: 'trusted', partner: 'partner' },
+  venueLine: '%{name} (%{trust})',
+  live: 'already live',
+  waited: {
+    now: 'just came in',
+    minutes: 'waiting %{count} min',
+    hours: 'waiting %{count} h',
+    days: { one: 'waiting 1 day', other: 'waiting %{count} days' },
+  },
+  starts: { today: 'starts today', tomorrow: 'starts tomorrow', days: 'starts in %{count} days' },
+  valid: { today: 'valid from today', tomorrow: 'valid from tomorrow', days: 'valid in %{count} days' },
+  heldBy: '%{name} is on it',
+  someone: 'Someone',
+  swipeApprove: 'Approve',
+  swipeSeen: 'Seen',
+
+  heldBody: 'So nothing gets done twice: take it over first, then you can decide.',
+  takeOver: 'Take over',
+  toVenue: 'Go to venue',
+
+  editApprove: 'Adjust & approve',
+  edit: 'Edit',
+  return: 'Send back',
+  returnTitle: 'What should the venue change?',
+  returnHint: 'Goes to the venue as a message, with the item attached. Write it so they can fix it right away.',
+  returned: 'Sent back. The venue has your message.',
+  message: 'Your message',
+  cancel: 'Cancel',
+
+  lookLine: 'Already live: %{venue} is trusted. Take a quick look.',
+  seen: 'Seen',
+  seenDone: 'Seen.',
+  pull: 'Take down',
+  pullTitle: 'Why are you taking it down?',
+  pullHint: 'This takes it out of the feed and moves %{venue} down one level. The reason goes to the venue as a message.',
+  pulled: 'Taken down. %{venue} is one level down.',
+
+  resolve: 'Done',
+  upheld: 'Done, it was right',
+  upheldConfirm: 'Was the report right?',
+  upheldBody: '%{venue} then moves down one level, and its new items wait for your review again.',
+  upheldDone: 'Done. %{venue} is one level down.',
+  openItem: 'View public page',
+
+  accept: 'Accept',
+  publishNow: 'Publish right away',
+  publishHint: 'On: the place is on the map at once. Off: it stays hidden until you publish it under Content.',
+  pinLocated: 'The pin sits where the address is. Move it if it’s off.',
+  pinGuessed: 'The address came without a position, so the pin is in the city centre. Put it in the right spot.',
+  decline: 'Decline',
+  declineTitle: 'Why are you declining?',
+  declineHint: 'Goes to the person who asked.',
+  declined: 'Declined.',
+  joinedLive: '%{name} is in and live.',
+  joinedHidden: '%{name} is in. The place is still hidden.',
+  joinedLine: '%{name} is a venue now.',
+  claimed: 'Accepted. The place now belongs to %{name}.',
+  askFirst: 'Ask first',
+
+  viaMail: 'by mail',
+
+  mailFrom: 'From %{from}',
+  mailWhy: {
+    'no token': 'Written without one of our reply addresses.',
+    'unknown token': 'We don’t know the reply address.',
+    'unknown sender': 'The sender is on no team.',
+    'dmarc fail': 'The sender is not verified.',
+    'rate limited': 'Too many mails at once into this conversation.',
+  },
+  attachTo: 'Which venue is it from?',
+  attach: 'Assign',
+  attached: 'Assigned. The mail is in the conversation now.',
+  noText: 'The mail has no text we could use.',
+  dismiss: 'Discard',
+  dismissConfirm: 'Discard this mail?',
+  dismissBody: 'It leaves the inbox. Nobody is told.',
+  dismissed: 'Discarded.',
+
+  clearEyebrow: 'Inbox',
+  clearTitle: 'All done',
+  clearBody: 'Nothing waits for a decision. Whatever comes in lands here.',
+  leftToLook: 'Still to look over',
+  leftToLookHint: 'Already live, from trusted venues. When you have a minute.',
+
+  keys: {
+    title: 'Shortcuts',
+    next: 'J / K: next, previous',
+    approve: 'A: approve or seen',
+    return: 'R: send back',
+    edit: 'E: adjust',
+    seen: 'S: seen',
+    help: '?: this list',
+    hint: { approve: 'A', return: 'R', edit: 'E', seen: 'S' },
+    line: '%{list} · J / K move · ? all shortcuts',
+  },
+};

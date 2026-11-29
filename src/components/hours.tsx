@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { clock, hoursState, openFor, weekGroups, type Hours, type Range } from '@convex/lib/hours';
+import { clock, hoursState, isUnset, openFor, weekGroups, type Hours, type Range } from '@convex/lib/hours';
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
 import { CITY_TZ, wallClock } from '@convex/lib/time';
@@ -31,7 +31,10 @@ export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
   const state = hoursState(hours, w);
   // In its last hour a place says when it closes, not that it is open (docs/tech/HYPE.md "Live signals").
   if (state.open) return state.until === null ? t('hours.openAlways') : t(openFor(hours, w, CLOSING_SOON_MIN) ? 'hours.openUntil' : 'tonight.closes', { time: time(state.until) });
-  return state.next?.day === 0 ? t('hours.opens', { time: time(state.next.at) }) : t('hours.closedToday');
+  if (state.next?.day === 0) return t('hours.opens', { time: time(state.next.at) });
+  // Nobody has answered for this weekday: we don't know, so we don't say "closed". A date of its own is an answer.
+  const date = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
+  return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? t('hours.unknown') : t('hours.closedToday');
 }
 
 /** Name of a weekday, 0 = Monday (convex/lib/hours.ts counts from 0). */
@@ -100,7 +103,10 @@ export function HoursSection({ place }: { place: HoursPlace }) {
               <ThemedText tone="secondaryLabel" style={{ flex: 1 }}>
                 {g.from === g.to ? weekday(g.from) : `${weekday(g.from)} – ${weekday(g.to)}`}
               </ThemedText>
-              <ThemedText style={{ flex: 2, fontVariant: ['tabular-nums'] }}>{g.ranges.length ? g.ranges.map(span).join(', ') : t('hours.closed')}</ThemedText>
+              {/* A weekday nobody answered is not "zu". */}
+              <ThemedText tone={g.unset ? 'secondaryLabel' : undefined} style={{ flex: 2, fontVariant: ['tabular-nums'] }}>
+                {g.unset ? t('hours.noAnswer') : g.ranges.length ? g.ranges.map(span).join(', ') : t('hours.closed')}
+              </ThemedText>
             </View>
           ))}
         </View>

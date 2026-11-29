@@ -18,6 +18,7 @@ import { NOTE_MAX, ROUND_REASON_DEFAULT, ROUND_REASONS } from './lib/report';
 import { roundLivePayload, type RoundLiveState } from './lib/roundLive';
 import { expoSend, isExpoToken } from './lib/send';
 import { ageOf, checkMeet, checkRound, checkTags, firstName, isAdult, isSay, meetAtOf, ROUND_MAX_SPOTS, sayOpen, type Say } from './lib/social';
+import { isPub } from './lib/surprise';
 import { CITY_TZ, DAY, deDate, endOf, MIN } from './lib/time';
 import { metersApart } from './lib/town';
 
@@ -379,7 +380,7 @@ export const update = mutation({
   },
 });
 
-/** Pre-drink places for the meeting point: the nearest published places around the event's place. */
+/** Pre-drink places for the meeting point: the nearest published bars (`isPub`) around the event's place. */
 export const meetPlaces = query({
   args: { roundId: v.id('rounds') },
   handler: async (ctx, { roundId }) => {
@@ -395,7 +396,7 @@ export const meetPlaces = query({
       .withIndex('by_city_status', (q) => q.eq('cityId', event.cityId).eq('status', 'published'))
       .take(500);
     return all
-      .filter((p) => p._id !== at._id)
+      .filter((p) => p._id !== at._id && isPub(p.categories))
       .map((p) => ({ _id: p._id, name: p.name, address: p.address, categories: p.categories, m: Math.round(metersApart(at, p)) }))
       .filter((p) => p.m <= MEET_NEAR_M)
       .sort((a, b) => a.m - b.m)

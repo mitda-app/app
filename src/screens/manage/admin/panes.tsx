@@ -1,8 +1,13 @@
+import { useQuery } from 'convex/react';
 import { Stack, useRouter, type Href } from 'expo-router';
-import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
+import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { MIN } from '@convex/lib/time';
+import { Badge } from '@/components/badge';
+import { BrandMark } from '@/components/brand-mark';
 import { SectionHeader } from '@/components/card';
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
@@ -17,23 +22,36 @@ import { Touchable } from '@/components/touchable';
 import { colors, control, manageLayout, MaxWideWidth, radius, space, stagger, type, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { Actions, useWide as useWidePage } from '../page';
+import { Actions, countText, useWide as useWidePage } from '../page';
+import { AdminBar } from './search/bar';
+import { FrameSearch } from './search/frame';
 
 // The row kit lives with the rest of the dashboard's page kit.
 export { ListSkeleton, Submit, Thumb, ThumbIcon } from '../page';
 
 export const SECTIONS = [
-  { key: 'overview', path: '/manage/admin', icon: 'chart' },
-  { key: 'queue', path: '/manage/admin/queue', icon: 'inbox' },
-  { key: 'finds', path: '/manage/admin/finds', icon: 'search' },
-  { key: 'content', path: '/manage/admin/content', icon: 'calendar' },
-  { key: 'organizers', path: '/manage/admin/organizers', icon: 'store' },
-  { key: 'users', path: '/manage/admin/users', icon: 'person' },
-  { key: 'drop', path: '/manage/admin/drop', icon: 'drop' },
-  { key: 'links', path: '/manage/admin/links', icon: 'link' },
-  { key: 'log', path: '/manage/admin/log', icon: 'history' },
-] as const satisfies readonly { key: string; path: string; icon: keyof typeof icons }[];
+  // docs/tech/ADMIN.md "Shape": what needs a decision; who we guide; what is listed; how it goes. The inbox heads the
+  // nav without a group header (it is the landing page); `group` names the quiet header over the others.
+  { key: 'inbox', path: '/manage/admin', icon: 'inbox', group: undefined },
+  { key: 'organizers', path: '/manage/admin/organizers', icon: 'store', group: 'guide' },
+  { key: 'users', path: '/manage/admin/users', icon: 'person', group: 'guide' },
+  { key: 'content', path: '/manage/admin/content', icon: 'calendar', group: 'care' },
+  { key: 'finds', path: '/manage/admin/finds', icon: 'search', group: 'care' },
+  { key: 'drop', path: '/manage/admin/drop', icon: 'drop', group: 'care' },
+  { key: 'links', path: '/manage/admin/links', icon: 'link', group: 'care' },
+  { key: 'numbers', path: '/manage/admin/numbers', icon: 'chart', group: 'review' },
+  { key: 'log', path: '/manage/admin/log', icon: 'history', group: 'review' },
+] as const satisfies readonly { key: string; path: string; icon: keyof typeof icons; group: 'guide' | 'care' | 'review' | undefined }[];
 export type SectionKey = (typeof SECTIONS)[number]['key'];
+
+/**
+ * How many inbox entries wait (the digest's count; `inbox.list` is too heavy for a badge). The clock goes by the
+ * minute, so the screens opened in the same minute share one subscription.
+ */
+export function useWaiting() {
+  const [now] = useState(() => Math.floor(Date.now() / MIN) * MIN);
+  return useQuery(api.digest.today, { now })?.total ?? 0;
+}
 
 /** List + detail side by side. shortcut: web only (a native header would need its own insets per column); add iPad when admins ask for it. */
 export function useWide() {
@@ -65,9 +83,11 @@ export function useSelection(initial: string | undefined, path: (id: string) => 
 const scroll = { padding: pageContent.padding, paddingBottom: pageBottom, gap: pageContent.gap } as const;
 
 /**
- * Frame of every admin screen. Phone: one scrolling column under the native bar. Wide web: section nav on the left,
- * the screen in the middle and, when `detail` is passed (null = nothing picked yet), the detail on the right.
- * `hero`: the overview shows its title in the display font instead of the bar; every other screen keeps the bar title.
+ * Frame of every admin screen. Phone: one scrolling column under the native bar, whose buttons search everything
+ * (`/manage/admin/search`) and switch sections. Wide web: the nav on the left (the brand, search everywhere, the
+ * sections in groups), the screen in the middle and, when `detail` is passed (null = nothing picked yet), the detail on
+ * the right. `section`: the one this screen belongs to (none: the search page).
+ * `hero`: the inbox shows its title in the display font instead of the bar; every other screen keeps the bar title.
  * `accessory`: the screen's own control ("Neu"), next to the hero title or as the first row.
  */
 export function AdminScreen({
@@ -79,14 +99,13 @@ export function AdminScreen({
   children,
 }: {
   title: string;
-  section: SectionKey;
+  section?: SectionKey;
   hero?: boolean;
   accessory?: ReactNode;
   detail?: ReactNode;
   children: ReactNode;
 }) {
   const wide = useWide();
-  const router = useRouter();
   const body = (
     <>
       {hero ? <ScreenTitle accessory={accessory}>{title}</ScreenTitle> : accessory ? <Actions>{accessory}</Actions> : null}
@@ -97,38 +116,24 @@ export function AdminScreen({
     <ThemedView style={{ flex: 1 }}>
       {/* `title` still names the browser tab and the back entry. */}
       <Stack.Screen options={{ title, headerTitle: hero ? '' : title }} />
+      {wide ? null : <AdminBar section={section} search={section !== undefined} />}
       {wide ? (
         <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>
-          <ScrollView style={{ width: manageLayout.nav, flexGrow: 0 }} contentContainerStyle={{ padding: space.lg, gap: space.xs }}>
-            <View accessibilityRole="tablist" style={{ gap: space.xs }}>
-              {SECTIONS.map((s) => {
-                const selected = s.key === section;
-                return (
-                  <Touchable
-                    key={s.key}
-                    row
-                    accessibilityRole="tab"
-                    accessibilityState={{ selected }}
-                    onPress={() => router.navigate(s.path as Href)}
-                    style={{
-                      minHeight: control.md,
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      gap: space.md,
-                      paddingHorizontal: space.md,
-                      borderRadius: radius.md,
-                      borderCurve: 'continuous',
-                      backgroundColor: selected ? colors.fill : 'transparent',
-                    }}>
-                    <Icon name={s.icon} color={selected ? colors.label : colors.secondaryLabel} />
-                    <ThemedText variant={selected ? 'label' : 'subhead'} tone={selected ? 'label' : 'secondaryLabel'} style={{ flex: 1 }}>
-                      {t(`manage.admin.nav.${s.key}`)}
-                    </ThemedText>
-                  </Touchable>
-                );
-              })}
+          {/* Above the columns beside it: the search panel opens over them. */}
+          <View style={{ width: manageLayout.nav, zIndex: 1, paddingTop: space.lg, gap: space.lg }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg + space.md }}>
+              <BrandMark kind="wordmark" />
+              <ThemedText variant="caption" tone="secondaryLabel">
+                {t('manage.admin.title')}
+              </ThemedText>
             </View>
-          </ScrollView>
+            <View style={{ paddingHorizontal: space.lg, zIndex: 1 }}>
+              <FrameSearch />
+            </View>
+            <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: space.lg, paddingBottom: space.lg }}>
+              <Nav section={section} />
+            </ScrollView>
+          </View>
           <ScrollView style={detail === undefined ? { flex: 1 } : { width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={scroll}>
             {body}
           </ScrollView>
@@ -154,18 +159,83 @@ export function AdminScreen({
   );
 }
 
+/** The sections of the wide nav: the inbox with what waits, then the groups, each under a quiet header. */
+function Nav({ section }: { section?: SectionKey }) {
+  const router = useRouter();
+  const waiting = useWaiting();
+  return (
+    <View accessibilityRole="tablist" style={{ gap: space.xs }}>
+      {SECTIONS.map((s, i) => {
+        const selected = s.key === section;
+        return (
+          <View key={s.key} style={{ gap: space.xs }}>
+            {s.group && s.group !== SECTIONS[i - 1]?.group ? (
+              <ThemedText variant="caption" tone="secondaryLabel" accessibilityRole="header" style={{ paddingHorizontal: space.md, paddingTop: space.lg }}>
+                {t(`manage.search.group.${s.group}`)}
+              </ThemedText>
+            ) : null}
+            <Touchable
+              row
+              accessibilityRole="tab"
+              accessibilityState={{ selected }}
+              onPress={() => router.navigate(s.path as Href)}
+              style={{
+                minHeight: control.md,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space.md,
+                paddingHorizontal: space.md,
+                borderRadius: radius.md,
+                borderCurve: 'continuous',
+                backgroundColor: selected ? colors.fill : 'transparent',
+              }}>
+              <Icon name={s.icon} color={selected ? colors.label : colors.secondaryLabel} />
+              <ThemedText variant={selected ? 'label' : 'subhead'} tone={selected ? 'label' : 'secondaryLabel'} style={{ flex: 1 }}>
+                {t(`manage.admin.nav.${s.key}`)}
+              </ThemedText>
+              {s.key === 'inbox' && waiting > 0 ? <Badge label={String(countText(waiting))} /> : null}
+            </Touchable>
+          </View>
+        );
+      })}
+    </View>
+  );
+}
+
 /** The name of what a pane or a pushed detail screen shows (the bar carries the screen's name, "Venue"). */
 export function DetailTitle({ children }: { children: string }) {
   return <SectionHeader title={children} level="editorial" />;
 }
 
 /**
- * Search input. Reports while typing (250 ms after the last key) and at once on Enter.
- * Focused on open where there is a keyboard anyway (wide web).
+ * Search input. Reports while typing (250 ms after the last key) and at once on Enter; Escape clears it, and leaves it
+ * when it is empty. Focused on open where there is a keyboard anyway (wide web), unless `autoFocus` says otherwise.
+ * `initial`: the text it starts with (a link's `?q=`). `onKey`: a key press goes there first (web: arrows, Enter);
+ * true means it was handled.
  */
-export function SearchField({ label, onSearch }: { label: string; onSearch: (text: string) => void }) {
+export function SearchField({
+  label,
+  onSearch,
+  initial = '',
+  autoFocus,
+  inputRef,
+  onKey,
+  onFocus,
+  onBlur,
+}: {
+  label: string;
+  onSearch: (text: string) => void;
+  initial?: string;
+  autoFocus?: boolean;
+  inputRef?: RefObject<ComponentRef<typeof TextInput> | null>;
+  onKey?: (key: string) => boolean;
+  onFocus?: () => void;
+  onBlur?: () => void;
+}) {
   const wide = useWide();
-  const [text, setText] = useState('');
+  const own = useRef<ComponentRef<typeof TextInput>>(null);
+  const ref = inputRef ?? own;
+  const [text, setText] = useState(initial);
   useEffect(() => {
     const timer = setTimeout(() => onSearch(text.trim()), 250);
     return () => clearTimeout(timer);
@@ -183,9 +253,20 @@ export function SearchField({ label, onSearch }: { label: string; onSearch: (tex
       }}>
       <Icon name="search" size="inline" color={colors.secondaryLabel} />
       <TextInput
+        ref={ref}
         value={text}
         onChangeText={setText}
         onSubmitEditing={() => onSearch(text.trim())}
+        onKeyPress={(e) => {
+          const key = e.nativeEvent.key;
+          if (onKey?.(key)) return e.preventDefault();
+          if (key !== 'Escape') return;
+          if (!text) return ref.current?.blur();
+          setText('');
+          onSearch('');
+        }}
+        onFocus={onFocus}
+        onBlur={onBlur}
         placeholder={label}
         placeholderTextColor={colors.tertiaryLabel}
         aria-label={label}
@@ -193,7 +274,7 @@ export function SearchField({ label, onSearch }: { label: string; onSearch: (tex
         returnKeyType="search"
         autoCapitalize="none"
         autoCorrect={false}
-        autoFocus={wide}
+        autoFocus={autoFocus ?? wide}
         clearButtonMode="while-editing"
         style={[type.body, { flex: 1, minHeight: control.md, color: colors.label }]}
       />

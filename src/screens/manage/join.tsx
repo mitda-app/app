@@ -1,23 +1,46 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useRouter } from 'expo-router';
+import type { FunctionReturnType } from 'convex/server';
+import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { Field, ListRow, Section } from '@/components/form';
+import { DAY } from '@convex/lib/time';
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
+import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
 import { LegalNote } from '@/components/legal';
-import { slide, Swap } from '@/components/motion';
+import { Appear, slide, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
+import { StoryCard } from '@/components/story-card';
+import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { VENUE_KINDS } from '@/utils/categories';
+import { confirm } from '@/utils/confirm';
+import { formatDate } from '@/utils/format';
 
-import { ListSkeleton, Page, Submit } from './page';
+import { useRowAction } from './admin/actions';
+import { AddressField } from './address-field';
+import { ago } from './ago';
+import { Actions, Page, PageSkeleton, Submit } from './page';
 
-/** What happens next, shown after a join or claim request went out. */
+type Mine = FunctionReturnType<typeof api.requests.mine>[number];
+
+// The kind of place; "something else" sends nothing (convex/requests.ts `kindOf`).
+const OTHER = 'other';
+const KINDS = [...VENUE_KINDS.map((value) => ({ value, label: t(`category.${value}`) })), { value: OTHER, label: t('manage.requests.venueKindOther') }];
+const STEPS = [
+  { icon: 'mail', text: t('manage.requests.steps.send') },
+  { icon: 'shield', text: t('manage.requests.steps.check') },
+  { icon: 'store', text: t('manage.requests.steps.setup') },
+] as const;
+
+/** What happens next, shown after a claim request went out. */
 export function Sent() {
   const router = useRouter();
   return (
@@ -25,88 +48,257 @@ export function Sent() {
       icon="checked"
       title={t('manage.requests.sentTitle')}
       body={t('manage.requests.sentBody')}
-      action={{ label: t('manage.requests.done'), onPress: () => router.back() }}
+      action={{
+        label: t('manage.requests.done'),
+        onPress: () => router.back(),
+      }}
     />
   );
 }
 
-/** "How do we reach you?": the group the join and the claim form share. `values` are the mutation args. */
-export function useContact() {
-  const [contactName, setContactName] = useState('');
-  const [contact, setContact] = useState('');
-  const [message, setMessage] = useState('');
+/**
+ * "How do we reach you?": the group the join and the claim form share. `values` are the mutation args.
+ * Starts from `initial` (a request being changed), else from the account: its name and its mail address.
+ */
+export function useContact(initial?: { contactName: string; contact: string; message: string | null }) {
+  const me = useQuery(api.requests.prefill);
+  // Unset = untouched: the account's values show as soon as it has loaded, and a typed one wins.
+  const [name, setContactName] = useState(initial?.contactName);
+  const [reach, setContact] = useState(initial?.contact);
+  const [message, setMessage] = useState(initial?.message ?? '');
+  const contactName = name ?? me?.name ?? '';
+  const contact = reach ?? me?.email ?? '';
   return {
     values: { contactName, contact, message },
     section: (
       <Section title={t('manage.requests.contactTitle')}>
-        <Field label={t('manage.requests.contactName')} value={contactName} onChangeText={setContactName} maxLength={80} />
-        <Field label={t('manage.requests.contact')} value={contact} onChangeText={setContact} autoCapitalize="none" maxLength={120} />
-        <Field label={t('manage.requests.message')} value={message} onChangeText={setMessage} multiline maxLength={500} />
+        <Field label={t('manage.requests.contactName')} value={contactName} onChangeText={setContactName} autoComplete="name" maxLength={80} />
+        <Field
+          label={t('manage.requests.contact')}
+          value={contact}
+          onChangeText={setContact}
+          placeholder={t('manage.requests.contactPlaceholder')}
+          hint={t('manage.requests.contactHint')}
+          // Phone or mail: the mail keyboard has the digits and the @.
+          keyboardType="email-address"
+          autoCapitalize="none"
+          maxLength={120}
+        />
+        <Field label={t('manage.requests.message')} value={message} onChangeText={setMessage} placeholder={t('manage.requests.messagePlaceholder')} multiline maxLength={500} />
       </Section>
     ),
   };
 }
 
-/** /manage/join: one short form, then the caller's own requests with their state. */
-export function ManageJoin() {
+/** Where a decided request stands and what happens next, as the row's lines. */
+function stateText(r: Mine) {
+  if (r.status !== 'rejected') return t(`manage.requests.state.${r.status}`);
+  const why = r.rejectReason ? t('manage.requests.reason', { reason: r.rejectReason }) : t('manage.requests.state.rejected');
+  return `${why}\n${t(`manage.requests.rejectedNext.${r.kind}`)}`;
+}
+
+function sentText(then: number, now: number) {
+  const a = ago(then, now);
+  return t('manage.requests.sentAt', {
+    when: a ? t(`manage.shell.ago.${a.key}`, { count: a.count }) : formatDate(then),
+  });
+}
+
+/** A request that waits for us: where it stands, and what its sender can do about it. */
+function PendingCard({ r, now, onEdit }: { r: Mine; now: number; onEdit: () => void }) {
+  const nudge = useMutation(api.requests.nudge);
+  const cancel = useMutation(api.requests.cancel);
+  const act = useRowAction();
+  // The newest message from us, so a question we asked isn't missed.
+  const thread = useQuery(api.threads.forRequest, { requestId: r._id });
+  const fromUs = thread?.messages.filter((m) => m.from !== 'venue').at(-1);
+  // A day after sending, and a day after each ask (convex/requests.ts NUDGE_AFTER).
+  const canNudge = now - (r.nudgedAt ?? r._creationTime) >= DAY;
+  return (
+    <Card>
+      <View style={{ gap: space.xs }}>
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {`${t(`manage.requests.kind.${r.kind}`)} · ${sentText(r._creationTime, now)}`}
+        </ThemedText>
+        <ThemedText variant="headline" accessibilityRole="header" aria-level={2}>
+          {r.venueName}
+        </ThemedText>
+        <ThemedText tone="secondaryLabel">{r.address}</ThemedText>
+        <Swap id={r.nudgedAt ?? 0}>
+          <ThemedText>{t(r.nudgedAt ? 'manage.requests.state.nudged' : canNudge ? 'manage.requests.state.late' : 'manage.requests.state.pending')}</ThemedText>
+        </Swap>
+        {fromUs ? (
+          <Appear>
+            <Swap id={fromUs._id}>
+              <ThemedText numberOfLines={4}>{t('manage.threads.fromUs', { text: fromUs.body })}</ThemedText>
+            </Swap>
+          </Appear>
+        ) : null}
+      </View>
+      <Actions>
+        {canNudge ? (
+          <Button variant="tonal" icon="bell" label={t('manage.requests.nudge')} onPress={() => act(() => nudge({ requestId: r._id }), t('manage.requests.nudged'))} />
+        ) : null}
+        {/* A claim is about a listed place: nothing of it to change, only to take back. */}
+        {r.kind === 'join' ? <Button variant="tonal" icon="edit" label={t('manage.requests.edit')} onPress={onEdit} /> : null}
+        <Button variant="plain" icon="mail" label={t('manage.threads.toUs')} href={`/manage/join/messages?request=${r._id}` as Href} />
+        <Button
+          variant="plain"
+          tone="destructive"
+          label={t('manage.requests.cancel')}
+          onPress={() =>
+            confirm({
+              title: t('manage.requests.cancelTitle', { name: r.venueName }),
+              body: t('manage.requests.cancelBody'),
+              action: t('manage.requests.cancel'),
+              onConfirm: () => void act(() => cancel({ requestId: r._id }), t('manage.requests.cancelled')),
+            })
+          }
+        />
+      </Actions>
+    </Card>
+  );
+}
+
+/** The join form: a new request, or (`request`) one that still waits, to change. Mounted per request, so the fields start from it. */
+function JoinForm({ request, onDone }: { request?: Mine; onDone: () => void }) {
   const submitJoin = useMutation(api.requests.submitJoin);
-  const mine = useQuery(api.requests.mine);
+  const update = useMutation(api.requests.update);
   const { slug } = useCity();
-  const [venueName, setVenueName] = useState('');
-  const [address, setAddress] = useState('');
-  const contact = useContact();
-  const [sent, setSent] = useState(false);
+  const [venueName, setVenueName] = useState(request?.venueName ?? '');
+  const [address, setAddress] = useState(request?.address ?? '');
+  const [kind, setKind] = useState<string | undefined>(request ? (request.category ?? OTHER) : undefined);
+  // Where the picked address suggestion is: the pin we start from when we set the place up. Unset = not picked here.
+  const [spot, setSpot] = useState<{ lat: number; lng: number } | null>(null);
+  const contact = useContact(request);
   const { busy, error, run } = useRun();
 
   const submit = async () => {
-    if (await run(() => submitJoin({ citySlug: slug, venueName, address, ...contact.values }))) setSent(true);
+    const fields = {
+      venueName,
+      address,
+      category: kind === OTHER ? undefined : kind,
+      ...spot,
+      ...contact.values,
+    };
+    const sent = await run(
+      () => (request ? update({ requestId: request._id, ...fields }) : submitJoin({ citySlug: slug, ...fields })),
+      t(request ? 'manage.requests.changed' : 'manage.requests.sentTitle'),
+    );
+    if (sent) onDone();
   };
 
   return (
+    <>
+      <Section title={t('manage.requests.placeTitle')} footer={request ? undefined : t('manage.requests.claimHint')}>
+        <Field
+          label={t('manage.requests.venueName')}
+          value={venueName}
+          onChangeText={setVenueName}
+          placeholder={t('manage.requests.venueNamePlaceholder')}
+          autoComplete="organization"
+          maxLength={80}
+        />
+        <AddressField label={t('manage.requests.address')} value={address} onChangeText={setAddress} onPick={setSpot} placeholder={t('manage.requests.addressPlaceholder')} />
+      </Section>
+      <Section title={t('manage.requests.venueKind')} footer={t('manage.requests.venueKindHint')}>
+        <ChoiceChips single options={KINDS} value={kind === undefined ? [] : [kind]} onChange={([next]) => setKind(next)} />
+      </Section>
+      {contact.section}
+      <Submit
+        label={t(request ? 'manage.shell.save' : 'manage.requests.submit')}
+        busyLabel={request ? undefined : t('manage.requests.sending')}
+        onPress={submit}
+        busy={busy}
+        error={error}
+      >
+        {request ? <Button variant="plain" tone="secondaryLabel" label={t('manage.requests.discard')} onPress={onDone} /> : <LegalNote note="partnerRequest" />}
+      </Submit>
+    </>
+  );
+}
+
+/**
+ * /manage/join. Nothing waiting: what happens next and the form. A request waiting: its card on top (ask for an
+ * answer after a day, change it, take it back), and another place only after asking, so a correction doesn't become a
+ * second request. Decided requests stay listed below.
+ */
+export function ManageJoin() {
+  const mine = useQuery(api.requests.mine);
+  const [now] = useState(() => Date.now());
+  // 'idle', 'new' (another place, asked for), or the id of the waiting request being changed.
+  const [mode, setMode] = useState('idle');
+
+  if (!mine) {
+    return (
+      <Page title={t('manage.requests.joinTitle')}>
+        <PageSkeleton />
+      </Page>
+    );
+  }
+  const pending = mine.filter((r) => r.status === 'pending');
+  const decided = mine.filter((r) => r.status !== 'pending');
+  const editing = pending.find((r) => r._id === mode);
+  const adding = pending.length === 0 || mode === 'new';
+  const back = () => setMode('idle');
+
+  const another = () =>
+    confirm({
+      title: t('manage.requests.anotherTitle', { name: pending[0].venueName }),
+      body: t('manage.requests.anotherBody'),
+      action: t('manage.requests.anotherYes'),
+      destructive: false,
+      onConfirm: () => setMode('new'),
+    });
+
+  return (
     <Page title={t('manage.requests.joinTitle')}>
-      {/* Sent: the form fades where it is, the answer rises into its place, the requests below glide up. */}
-      <Swap id={sent ? 'sent' : 'form'} style={{ gap: pageContent.gap }}>
-        {sent ? (
-          <Sent />
-        ) : (
+      {/* What waits comes first: nobody should have to look for their own request. */}
+      {editing
+        ? null
+        : pending.map((r) => (
+            <Appear key={r._id}>
+              <PendingCard r={r} now={now} onEdit={() => setMode(r._id)} />
+            </Appear>
+          ))}
+
+      {/* The form area changes in place: the old one fades, the new one rises, what is below glides. */}
+      <Swap id={editing ? editing._id : adding ? 'new' : 'idle'} style={{ gap: pageContent.gap }}>
+        {editing ? (
+          <JoinForm key={editing._id} request={editing} onDone={back} />
+        ) : adding ? (
           <>
-            <Section footer={t('manage.requests.claimHint')}>
-              <Field label={t('manage.requests.venueName')} value={venueName} onChangeText={setVenueName} maxLength={80} />
-              <Field label={t('manage.requests.address')} value={address} onChangeText={setAddress} maxLength={200} />
-            </Section>
-            {contact.section}
-            <Submit label={t('manage.requests.submit')} busyLabel={t('manage.requests.sending')} onPress={submit} busy={busy} error={error}>
-              <LegalNote note="partnerRequest" />
-            </Submit>
+            {/* The one moment that explains: what comes after the form, before anyone fills it in. */}
+            <StoryCard crew={['shop']} align="start" eyebrow={t('manage.requests.stepsEyebrow')} title={t('manage.requests.stepsTitle')} rows={STEPS} />
+            <JoinForm key="new" onDone={back} />
           </>
+        ) : (
+          <Section footer={t('manage.requests.anotherHint')}>
+            <ListRow icon="store" title={t('manage.requests.another')} accessory="add" onPress={another} />
+          </Section>
         )}
       </Swap>
 
-      <Animated.View layout={slide}>
-        <Section title={t('manage.requests.mine')}>
-          {!mine ? (
-            <View style={{ padding: space.lg }}>
-              <ListSkeleton rows={2} thumb={false} />
-            </View>
-          ) : mine.length === 0 ? (
-            <Message icon="inbox" title={t('manage.requests.none')} />
-          ) : (
-            mine.map((r) => (
+      {decided.length > 0 ? (
+        <Animated.View layout={slide}>
+          <Section title={t('manage.requests.mine')}>
+            {decided.map((r) => (
               <ListRow
                 key={r._id}
+                meta={`${t(`manage.requests.kind.${r.kind}`)} · ${sentText(r._creationTime, now)}`}
                 title={r.venueName}
-                subtitle={[
-                  `${t(`manage.requests.kind.${r.kind}`)} · ${r.address}`,
-                  r.rejectReason ? t('manage.requests.reason', { reason: r.rejectReason }) : null,
-                ]
-                  .filter(Boolean)
-                  .join('\n')}
-                badge={{ label: t(`manage.requests.status.${r.status}`), tone: r.status === 'pending' ? 'default' : 'muted' }}
+                subtitle={stateText(r)}
+                badge={{
+                  label: t(`manage.requests.status.${r.status}`),
+                  tone: r.status === 'rejected' ? 'muted' : 'default',
+                }}
+                // Approved: the row is the way into the Place.
+                href={r.status === 'approved' ? ('/manage' as Href) : undefined}
               />
-            ))
-          )}
-        </Section>
-      </Animated.View>
+            ))}
+          </Section>
+        </Animated.View>
+      ) : null}
     </Page>
   );
 }

@@ -1,0 +1,84 @@
+/// <reference types="node" />
+// Run: node --test src/screens/manage/admin/inbox/logic.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { dueIn, keyAction, nextKey, step, typing, waited, without } from './logic.ts';
+
+const MIN = 60_000;
+const HOUR = 60 * MIN;
+
+test('a decided entry leaves the list, its lane count drops, and the last real one clears it', () => {
+  const list = {
+    entries: [
+      { key: 'review:a', lane: 'review' },
+      { key: 'look:b', lane: 'look' },
+    ],
+    counts: { report: 0, message: 0, request: 0, review: 1, look: 1, mail: 0 },
+    clear: false,
+  };
+  const next = without(list, (e) => e.key === 'review:a');
+  assert.deepEqual(
+    next.entries.map((e) => e.key),
+    ['look:b'],
+  );
+  assert.equal(next.counts.review, 0);
+  assert.equal(next.counts.look, 1);
+  assert.equal(next.clear, true); // `look` never blocks "alles erledigt"
+  assert.equal(without(list, () => false), list); // nothing gone: the same object, no re-render
+});
+
+test('the next entry is the one after, else the one before, else none', () => {
+  assert.equal(nextKey(['a', 'b', 'c'], 'b'), 'c');
+  assert.equal(nextKey(['a', 'b', 'c'], 'c'), 'b');
+  assert.equal(nextKey(['a'], 'a'), undefined);
+  assert.equal(nextKey(['a', 'b'], 'gone'), 'a');
+});
+
+test('J and K stop at the ends and start at the first', () => {
+  assert.equal(step(['a', 'b'], undefined, 1), 'a');
+  assert.equal(step(['a', 'b'], 'a', 1), 'b');
+  assert.equal(step(['a', 'b'], 'b', 1), 'b');
+  assert.equal(step(['a', 'b'], 'a', -1), 'a');
+  assert.equal(step([], undefined, 1), undefined);
+});
+
+test('keys map to inbox actions, never with a modifier', () => {
+  assert.equal(keyAction({ key: 'j' }), 'next');
+  assert.equal(keyAction({ key: 'K' }), 'prev');
+  assert.equal(keyAction({ key: 'a' }), 'approve');
+  assert.equal(keyAction({ key: 'r' }), 'return');
+  assert.equal(keyAction({ key: 'e' }), 'edit');
+  assert.equal(keyAction({ key: 's' }), 'seen');
+  assert.equal(keyAction({ key: '?' }), 'help');
+  assert.equal(keyAction({ key: 'a', metaKey: true }), null);
+  assert.equal(keyAction({ key: 'r', ctrlKey: true }), null);
+  assert.equal(keyAction({ key: 'x' }), null);
+});
+
+test('shortcuts stay off while a text field has focus', () => {
+  assert.equal(typing({ tagName: 'INPUT' }), true);
+  assert.equal(typing({ tagName: 'TEXTAREA' }), true);
+  assert.equal(typing({ tagName: 'DIV', isContentEditable: true }), true);
+  assert.equal(typing({ tagName: 'DIV' }), false);
+  assert.equal(typing(null), false);
+});
+
+test('waiting time steps from now to days', () => {
+  const now = 1_800_000_000_000;
+  assert.deepEqual(waited(now - 30_000, now), { key: 'now', count: 0 });
+  assert.deepEqual(waited(now - 12 * MIN, now), { key: 'minutes', count: 12 });
+  assert.deepEqual(waited(now - 5 * HOUR, now), { key: 'hours', count: 5 });
+  assert.deepEqual(waited(now - 50 * HOUR, now), { key: 'days', count: 2 });
+  assert.deepEqual(waited(now + MIN, now), { key: 'now', count: 0 });
+});
+
+test('due words count calendar days, not 24-hour blocks', () => {
+  const now = new Date(2026, 10, 29, 22).getTime(); // 22:00
+  assert.deepEqual(dueIn(new Date(2026, 10, 29, 23).getTime(), now), { key: 'today', count: 0 });
+  assert.deepEqual(dueIn(new Date(2026, 10, 30, 1).getTime(), now), { key: 'tomorrow', count: 1 }); // 3 hours away, but tomorrow
+  assert.deepEqual(dueIn(new Date(2026, 11, 2, 20).getTime(), now), { key: 'days', count: 3 });
+  assert.equal(dueIn(new Date(2026, 11, 9, 20).getTime(), now), null);
+  assert.equal(dueIn(now - HOUR, now), null);
+  assert.equal(dueIn(null, now), null);
+});

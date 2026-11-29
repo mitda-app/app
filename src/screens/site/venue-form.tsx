@@ -11,17 +11,22 @@ import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
 import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, sitePicks, space, type } from '@/constants/theme';
 import { DEFAULT_CITY } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
+import { VENUE_KINDS } from '@/utils/categories';
 import { errorCode } from '@/utils/manage-error';
 import { track } from '@/utils/funnel';
 
 type Key = 'venue' | 'address' | 'name' | 'email' | 'phone' | 'message';
 type Form = Record<Key, string>;
 const EMPTY: Form = { venue: '', address: '', name: '', email: '', phone: '', message: '' };
+// "other" sends nothing.
+const KINDS = [...VENUE_KINDS, 'other'] as const;
+type Kind = (typeof KINDS)[number];
 
 // The server's limits (convex/requests.ts `apply`), checked here first so a typo shows at its field.
 const CHECKS: Partial<Record<Key, (v: string) => boolean>> = {
@@ -41,6 +46,7 @@ const SERVER: Record<string, string> = {
 export function VenueForm({ id }: { id?: string }) {
   const apply = useMutation(api.requests.apply);
   const [form, setForm] = useState(EMPTY);
+  const [kind, setKind] = useState<Kind>();
   const [trap, setTrap] = useState('');
   const [shown, setShown] = useState(false); // field errors only after the first try, never while typing the first time
   const [sent, setSent] = useState<string>();
@@ -60,6 +66,7 @@ export function VenueForm({ id }: { id?: string }) {
         citySlug: DEFAULT_CITY,
         venueName: form.venue,
         address: form.address,
+        category: kind === 'other' ? undefined : kind,
         contactName: form.name,
         email: form.email,
         phone: form.phone || undefined,
@@ -101,6 +108,7 @@ export function VenueForm({ id }: { id?: string }) {
           <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel, marginTop: -space.sm }]}>
             {t('site.venues.form.listed')}
           </ThemedText>
+          <Kinds value={kind} onChange={setKind} />
           <Pair>
             {field('name', { autoComplete: 'name' })}
             {field('email', { inputMode: 'email', keyboardType: 'email-address', autoComplete: 'email', autoCapitalize: 'none', autoCorrect: false })}
@@ -139,6 +147,45 @@ function Pair({ children }: { children: ReactNode }) {
         // `rail` wide: two fit side by side in the card on a tablet, a phone stacks them.
         <View style={{ flexGrow: 1, flexBasis: site.rail }}>{child}</View>
       ))}
+    </View>
+  );
+}
+
+/** The kind of place, optional: one of a few pills in the fields' own look (the app's `Chip` wears the app's colours, not the poster's). */
+function Kinds({ value, onChange }: { value: Kind | undefined; onChange: (kind: Kind) => void }) {
+  const label = t('site.venues.form.kind');
+  return (
+    <View style={{ gap: space.xs }}>
+      <ThemedText variant="subhead" style={[brandBodyBold, { color: onPoster.label }]}>
+        {label}
+      </ThemedText>
+      <View accessibilityRole="radiogroup" accessibilityLabel={label} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {KINDS.map((k) => {
+          const on = value === k;
+          return (
+            <Touchable
+              key={k}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: on }}
+              onPress={() => {
+                haptic.select();
+                onChange(k);
+              }}
+              // Picked is ink (BRAND.md rule 7): the field colours, turned around.
+              style={{
+                minHeight: control.md,
+                justifyContent: 'center',
+                paddingHorizontal: space.lg,
+                borderRadius: radius.full,
+                borderWidth: sitePicks.edge,
+                borderColor: on ? onPoster.label : onPoster.secondaryLabel,
+                backgroundColor: on ? onPoster.label : onPoster.fill,
+              }}>
+              <ThemedText style={[brandBody, { color: on ? onPoster.bg : onPoster.label }]}>{k === 'other' ? t('site.venues.form.kindOther') : t(`category.${k}`)}</ThemedText>
+            </Touchable>
+          );
+        })}
+      </View>
     </View>
   );
 }

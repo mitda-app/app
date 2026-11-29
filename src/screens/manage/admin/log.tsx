@@ -92,8 +92,8 @@ export function AdminLog({ target, organizer }: { target?: string; organizer?: s
           {rows.length === 0 ? (
             <Message
               icon="history"
-              title={t('manage.admin.logEmpty')}
-              body={filtered ? t('manage.admin.noResultsFiltered') : undefined}
+              title={t(filtered ? 'manage.admin.noResults' : 'manage.admin.logEmpty')}
+              body={t(filtered ? 'manage.admin.noResultsFiltered' : 'manage.admin.logEmptyBody')}
               action={
                 filtered
                   ? {

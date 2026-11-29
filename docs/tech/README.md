@@ -18,6 +18,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [AGE.md](AGE.md) | One self-declared age for alcohol deals and age-limited events; alcohol-free variants | PRODUCT §5, §10.4 |
 | [WEATHER.md](WEATHER.md) | Weather-aware ranking, automated | PRODUCT §7 |
 | [LEGAL.md](LEGAL.md) | Impressum, privacy, terms, partner terms: decisions and open to-dos | PRODUCT §10.4 |
+| [ADMIN.md](ADMIN.md) | Admin area v3: inbox, trust levels, conversations with reply by mail, venue pages, digest, search | PRODUCT §7 |
 | [MANAGE.md](MANAGE.md) | Venue & admin dashboard: roles, review, join/claim requests, team invites, repeating events | PRODUCT §3 P1/P5, §7 |
 | [SOCIAL.md](SOCIAL.md) | Auch solo, Offene Runde (age pools), Crew, friend signals, Folgen, Listen | PRODUCT §4, §7.2 |
 | [VISITS.md](VISITS.md) | "Wie war's?": the morning-after question, the hints that someone was there, what an answer does to ranking, hype and the crew line | PRODUCT §4, §7.2 |

@@ -129,17 +129,18 @@ function House({ missing }: { missing: boolean }) {
   );
 }
 
-function List({ initial, initialStale }: { initial?: string; initialStale: boolean }) {
+function List({ initial, filter }: { initial?: string; filter?: string }) {
   const router = useRouter();
   const toast = useToast();
   const { wide, selected, open, swap, done } = useSelection(initial, (id) => `/manage/admin/place/${id}`);
   const [now] = useState(() => Date.now());
   const [tab, setTab] = useState<Tab>('places');
   const [search, setSearch] = useState('');
-  const [status, setStatus] = useState<string>();
+  // `?filter=gaps` ("Live-Orte mit unvollständigem Profil") opens with both set.
+  const [status, setStatus] = useState<string | undefined>(filter === 'gaps' ? 'published' : undefined);
   const [organizerId, setOrganizerId] = useState<Id<'organizers'>>();
   const [scope, setScope] = useState<Scope>('upcoming');
-  const [flags, setFlags] = useState({ noImage: false, stale: initialStale, review: false });
+  const [flags, setFlags] = useState({ noImage: false, stale: filter === 'stale', review: false, gaps: filter === 'gaps' });
   const [menu, setMenu] = useState<Row>();
 
   const organizers = useQuery(api.admin.organizers);
@@ -150,7 +151,7 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
   const places = useKept(useQuery(
     api.adminContent.places,
     tab === 'places'
-      ? { search, now, filter: { status: status as 'published' | 'hidden' | undefined, organizerId, noImage: flags.noImage || undefined, stale: flags.stale || undefined, review: flags.review || undefined } }
+      ? { search, now, filter: { status: status as 'published' | 'hidden' | undefined, organizerId, noImage: flags.noImage || undefined, stale: flags.stale || undefined, review: flags.review || undefined }, gaps: flags.gaps || undefined }
       : 'skip',
   ), tab);
   const events = useKept(useQuery(
@@ -174,6 +175,7 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
               p.status === 'hidden' && muted(t('manage.shell.hidden')),
               p.pendingChange && { label: t('manage.shell.changePending'), tone: 'default' as const },
               p.stale && { label: t('manage.admin.staleBadge'), tone: 'default' as const },
+              p.gaps.length > 0 && muted(t('manage.admin.gapsBadge', { count: p.gaps.length })),
               p.isHouse && muted(t('manage.admin.house')),
             ],
             organizerId: p.organizerId,
@@ -224,11 +226,11 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
 
   const venueName = organizers?.find((o) => o._id === organizerId)?.name;
   const newAt = venueName || house ? t('manage.admin.newAt', { name: venueName ?? t('manage.admin.houseName') }) : t('manage.admin.newNeedsHouse');
-  const filtered = !!(search || status || organizerId || flags.noImage || flags.stale || flags.review);
+  const filtered = !!(search || status || organizerId || flags.noImage || flags.stale || flags.review || flags.gaps);
   const reset = () => {
     setStatus(undefined);
     setOrganizerId(undefined);
-    setFlags({ noImage: false, stale: false, review: false });
+    setFlags({ noImage: false, stale: false, review: false, gaps: false });
   };
   // Which flags there are depends on the tab: one that comes or goes fades, the others slide.
   const flag = (key: keyof typeof flags) => (
@@ -260,15 +262,9 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
       />
       <View style={{ gap: space.md }}>
         <SearchField label={t('manage.admin.search.content')} onSearch={setSearch} />
+        {/* The filters an admin reaches for most come first: the time range of events, then the places' checks
+            ("Lange nicht geprüft", "Profil unvollständig"), what waits, and only then status and venue. */}
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
-          <MenuPill
-            label={status ? t(`manage.admin.status.${status}`) : t('manage.admin.filter.status')}
-            active={!!status}
-            sections={[{ options: STATUSES[tab].map((value) => ({ value, label: t(`manage.admin.status.${value}`) })) }]}
-            selected={status ? [status] : []}
-            onSelect={(value) => setStatus(value === status ? undefined : value)}
-          />
-          <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
           {tab === 'events' ? (
             <Appear>
               <MenuPill
@@ -280,9 +276,18 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
               />
             </Appear>
           ) : null}
+          {tab === 'places' ? flag('stale') : null}
+          {tab === 'places' ? flag('gaps') : null}
           {flag('review')}
           {tab === 'places' || tab === 'events' ? flag('noImage') : null}
-          {tab === 'places' ? flag('stale') : null}
+          <MenuPill
+            label={status ? t(`manage.admin.status.${status}`) : t('manage.admin.filter.status')}
+            active={!!status}
+            sections={[{ options: STATUSES[tab].map((value) => ({ value, label: t(`manage.admin.status.${value}`) })) }]}
+            selected={status ? [status] : []}
+            onSelect={(value) => setStatus(value === status ? undefined : value)}
+          />
+          <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
         </ScrollView>
         {tab === 'places' ? null : (
           <Appear>
@@ -363,7 +368,7 @@ export function AdminContent({ selected, filter }: { selected?: string; filter?:
       section="content"
       title={t(selected === 'new' ? 'manage.admin.newPlace' : 'manage.admin.editPlace')}
       pane={PlacePane}
-      list={<List initial={selected} initialStale={filter === 'stale'} />}
+      list={<List initial={selected} filter={filter} />}
     />
   );
 }

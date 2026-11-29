@@ -70,7 +70,9 @@ export function Button({
   return (
     <Touchable
       accessibilityRole={accessibilityRole}
-      accessibilityLabel={accessibilityLabel}
+      // Android: RN only rewrites the content description while it has something to say, so without a label the "busy"
+      // from the last press would stay (A42).
+      accessibilityLabel={accessibilityLabel ?? (process.env.EXPO_OS === 'android' ? label : undefined)}
       // Both always stated: TalkBack keeps the last "busy" it heard when the key is left out (A42).
       accessibilityState={{ ...accessibilityState, disabled: !!(off || accessibilityState?.disabled), busy: !!busy }}
       disabled={off}

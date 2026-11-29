@@ -7,6 +7,7 @@ import { appReturnUrl } from './lib/authReturn';
 import { env } from './lib/env';
 import { FUNNEL_STEPS } from './lib/plan';
 import { clientIp, saltedHash } from './lib/rateLimit';
+import { verifySvix } from './lib/reply';
 
 const http = httpRouter();
 
@@ -115,6 +116,36 @@ http.route({
     const q = new URL(req.url).searchParams;
     // An hour: crawlers fetch it once per share; a changed event shows its new card after that.
     return png(ctx, req, 3600, () => ctx.runAction(internal.card.og, { kind: (q.get('k') ?? '').slice(0, 8), id: (q.get('id') ?? '').slice(0, 64) }));
+  }),
+});
+
+/**
+ * Resend "Receiving" webhook (docs/tech/ADMIN.md "Mail in"): Svix signature over the raw body, so its own route, no CORS.
+ * Answers fast; the body is fetched and filed by inbound.fetch. 503 without a secret (fail closed), 400 for a bad signature.
+ */
+http.route({
+  path: '/resend/inbound',
+  method: 'POST',
+  handler: httpAction(async (ctx, req) => {
+    if (!env.RESEND_WEBHOOK_SECRET) return new Response('not configured', { status: 503 });
+    const body = await req.text();
+    const h = (k: string) => req.headers.get(k) ?? '';
+    const ok = await verifySvix({ secret: env.RESEND_WEBHOOK_SECRET, id: h('svix-id'), timestamp: h('svix-timestamp'), signature: h('svix-signature'), body, now: Date.now() });
+    if (!ok) return new Response('bad signature', { status: 400 });
+    let event: { type?: unknown; data?: Record<string, unknown> };
+    try {
+      event = JSON.parse(body);
+    } catch {
+      return new Response('bad json', { status: 400 });
+    }
+    if (event?.type !== 'email.received') return new Response(null, { status: 200 });
+    const d = event.data ?? {};
+    const str = (x: unknown, max: number) => (typeof x === 'string' ? x.slice(0, max) : '');
+    const list = (x: unknown) => (Array.isArray(x) ? x.filter((s): s is string => typeof s === 'string').map((s) => s.slice(0, 320)) : []);
+    const emailId = str(d.email_id, 200);
+    if (!emailId) return new Response('no email_id', { status: 400 });
+    await ctx.runMutation(internal.inbound.accept, { emailId, from: str(d.from, 320), to: [...list(d.to), ...list(d.received_for)].slice(0, 50), subject: str(d.subject, 500) || undefined });
+    return new Response(null, { status: 200 });
   }),
 });
 

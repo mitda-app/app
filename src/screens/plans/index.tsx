@@ -8,7 +8,7 @@ import { api } from '@convex/_generated/api';
 import { isOver, isTonight, leading, nextUp, planState } from '@convex/lib/plan';
 import { rank } from '@convex/lib/rank';
 import { CLAIM_MS } from '@convex/lib/redeem';
-import { CITY_TZ, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
+import { CITY_TZ, EVENING_H, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
@@ -57,8 +57,6 @@ const STARTER_SHOWN = 3;
 const MOVED_FROM_ACCOUNT = ['saved', 'codes', 'crew', 'people'];
 // Crew plans on Pläne; /crew has them all.
 const CREW_PLANS_SHOWN = 3;
-// When "heute" becomes "heute Abend".
-const EVENING_H = 17;
 // On the `Appear` around a card that grows while it shows (a name, the way home): the card's edge slides with what is below it.
 const cardClip = { borderRadius: cardSurface.borderRadius, borderCurve: cardSurface.borderCurve, overflow: 'hidden' } as const;
 

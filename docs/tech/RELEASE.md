@@ -87,6 +87,7 @@ bundles `convex/` locally, lists every public function with its args and compare
 API of the last release. Breaking changes fail it (exit 1); new functions and optional args are only listed. When
 `MIN_API_LEVEL` was raised above the baseline's, breaking changes are allowed: older builds get the update screen.
 
+- Admin-only modules (`admin`, `adminContent`, `inbox`, `adminSearch`, `digest`, `replies`) may break: only admins call them and admins update. The check lists such changes as "(admin only)". A function anyone else can call never goes into one of these files.
 - `npm run deploy:backend` runs the check before `npx convex deploy`.
 - After each app release (store build or EAS Update to production): `npm run api:save` and commit the baseline. Until
   then the baseline is what the oldest supported build may call.

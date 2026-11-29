@@ -43,6 +43,24 @@ test('validator changes break, except unions only gaining members', () => {
   assert.equal(check(fn({ m: req(u(lit('a'), lit('b'))) }), fn({ m: req(u(lit('a'))) })).breaking.length, 1);
 });
 
+test('an object arg may gain optional fields, also inside a union or an array; anything else in it breaks', () => {
+  const obj = (fields) => ({ type: 'object', value: fields });
+  const hours = (fields) => fn({ hours: opt({ type: 'union', value: [obj(fields), { type: 'null' }] }) });
+  const week = req({ type: 'array', value: obj({ from: req(num) }) });
+  assert.deepEqual(check(hours({ week }), hours({ week, unset: opt(num) })).breaking, []);
+  assert.equal(check(hours({ week }), hours({ week, unset: req(num) })).breaking.length, 1);
+  assert.equal(check(hours({ week, note: opt(str) }), hours({ week })).breaking.length, 1);
+  assert.equal(check(hours({ week, note: opt(str) }), hours({ week, note: req(str) })).breaking.length, 1);
+  assert.deepEqual(check(hours({ week }), hours({ week: req({ type: 'array', value: obj({ from: req(num), to: opt(num) }) }) })).breaking, []);
+});
+
+test('admin-only modules may break: listed, not refused', () => {
+  const r = diffApi({ 'admin:queue': { type: 'query', args: args({}) }, 'adminContent:updateOrganizer': { type: 'mutation', args: args({ trusted: opt(str) }) } }, { 'adminContent:updateOrganizer': { type: 'mutation', args: args({}) } });
+  assert.deepEqual(r.breaking, []);
+  assert.equal(r.info.length, 2);
+  assert.match(r.info[0], /admin only/);
+});
+
 test('removed args break: old clients still send them', () => {
   assert.match(check(fn({ town: opt(str) }), fn({})).breaking[0], /arg "town" removed/);
 });

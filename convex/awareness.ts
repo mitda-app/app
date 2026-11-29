@@ -9,6 +9,7 @@ import { decided, signals } from './lib/awareness';
 import { cached } from './lib/cache';
 import { checkReason } from './lib/manage';
 import { notifyOrganizer } from './lib/notify';
+import { claimKey, clearClaim } from './lib/inbox';
 
 /** Part of the admin queue (admin.queue): every place and event with signals waiting. */
 export async function awarenessQueue(ctx: QueryCtx) {
@@ -54,6 +55,7 @@ export const review = mutation({
     const patch = decided(doc, approve, note);
     if (placeId) await ctx.db.patch(placeId, patch);
     else if (eventId) await ctx.db.patch(eventId, patch);
+    await clearClaim(ctx, claimKey('review', id, 'awareness')); // decided: nobody "has" the inbox card any more
 
     const { organizerId } = doc;
     // Checked once for an event = checked for this venue's next events too (a place's signals belong to that place only).

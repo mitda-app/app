@@ -8,6 +8,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { TIERS } from '@convex/lib/rank';
 import { Field, ListRow, Section, SwitchRow } from '@/components/form';
+import { Appear } from '@/components/motion';
 import type { LatLng } from '@/components/pin-picker';
 import { PlacePreview } from '@/components/preview';
 import { ThemedText } from '@/components/themed-text';
@@ -18,9 +19,10 @@ import { t } from '@/i18n';
 import { formatDate } from '@/utils/format';
 
 import { HypeSection } from '../content/rank';
+import { gapLabel } from '../gaps';
 import { isImageLink } from '../image';
 import { LinksSection } from '../links';
-import { ListSkeleton, NotFound, SegmentedRow } from '../page';
+import { InfoCard, ListSkeleton, NotFound, SegmentedRow } from '../page';
 import { usePlaceFields } from '../place';
 import { useRowAction } from './actions';
 import { Submit, VenueFilter, type PaneProps } from './panes';
@@ -130,6 +132,10 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
   const [hype, setHype] = useState(place.hypeOverride ?? ('auto' as const));
   const [imageHidden, setImageHidden] = useState(place.noImage);
   const { busy, error, run } = useRun();
+  const gaps = place.gaps.map(gapLabel).join(' · ');
+  const venueForm = place.organizerId ? () => router.push(`/manage/${place.organizerId}/place/${place._id}` as Href) : undefined;
+  // A notice, never a block: the admin may publish a thin profile on purpose.
+  const publishing = status === 'published' && place.status === 'hidden';
 
   const submit = async () => {
     const { pin, imageUrl, name, address, ...values } = form.values;
@@ -161,8 +167,25 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
           {t('manage.shell.pendingChange', place.pendingChange)}
         </ThemedText>
       ) : null}
+      {gaps ? (
+        <Appear>
+          <InfoCard
+            icon="warning"
+            title={t('manage.admin.gapsTitle')}
+            body={gaps}
+            hint={venueForm ? t(place.isHouse ? 'manage.admin.gapsHouseHint' : 'manage.admin.gapsVenueHint') : undefined}
+            action={venueForm && { label: t('manage.admin.gapsOpenForm'), onPress: venueForm }}
+          />
+        </Appear>
+      ) : null}
       {form.identity}
-      <Section title={t('manage.admin.filter.status')} footer={t(place.stale ? 'manage.admin.verifiedStale' : 'manage.admin.verifiedAt', { date: formatDate(place.verifiedAt) })}>
+      <Section
+        title={t('manage.admin.filter.status')}
+        footer={
+          publishing && gaps
+            ? t('manage.admin.publishWithGaps', { list: gaps })
+            : t(place.stale ? 'manage.admin.verifiedStale' : 'manage.admin.verifiedAt', { date: formatDate(place.verifiedAt) })
+        }>
         <SegmentedRow options={STATUSES} value={status} onChange={setStatus} />
         <ListRow icon="shield" title={t('manage.admin.stillRight')} onPress={() => act(() => updatePlace({ placeId: place._id, verified: true }), t('manage.admin.verifiedDone'))} />
       </Section>
@@ -178,7 +201,7 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
       <LinksSection placeId={place._id} />
       <Section title={t('manage.admin.moreSection')}>
         {place.organizerId ? (
-          <ListRow icon="store" title={place.organizerName ?? t('manage.admin.venue')} subtitle={t('manage.admin.venueFormHint')} onPress={() => router.push(`/manage/${place.organizerId}/place/${place._id}` as Href)} />
+          <ListRow icon="store" title={place.organizerName ?? t('manage.admin.venue')} subtitle={t('manage.admin.venueFormHint')} onPress={venueForm} />
         ) : null}
         <ListRow icon="external" title={t('manage.admin.openPage')} onPress={() => router.push(`/p/${place._id}` as Href)} />
         <ListRow icon="history" title={t('manage.admin.history')} onPress={() => router.push(`/manage/admin/log?target=${place._id}` as Href)} />

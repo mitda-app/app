@@ -32,6 +32,9 @@ const app = defineApp({
     GEMINI_API_KEY: v.optional(v.string()), // Google AI Studio: reads source pages without structured data (docs/tech/FINDS.md)
     GEMINI_MODEL: v.optional(v.string()), // default gemini-3.5-flash-lite
     ATTEST_ENFORCE: v.optional(v.string()), // '1' = deal claims from the app need an attested device
+    // Mail replies into conversations (docs/tech/ADMIN.md "Setup after deploy"); unset = mails say "answer in the app".
+    RESEND_WEBHOOK_SECRET: v.optional(v.string()), // whsec_… of the Resend webhook for email.received
+    REPLY_DOMAIN: v.optional(v.string()), // receiving domain, e.g. reply.mitda.de
   },
 });
 

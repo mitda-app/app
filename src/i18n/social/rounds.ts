@@ -58,7 +58,7 @@ export const de = {
   whoHeading: 'Wer kommt',
   requestsHeading: 'Anfragen',
   roundHeading: 'Die Runde',
-  spot: { entrance: 'Am Eingang', bar: 'Drinnen an der Bar', place: 'Vorglühen: %{name}', placeNone: 'Vorglühen' },
+  spot: { entrance: 'Am Eingang', bar: 'Drinnen', place: 'Vorglühen: %{name}', placeNone: 'Vorglühen' },
   routeLabel: 'Route zum Treffpunkt',
   // When: minutes before the start (MEET_LEADS).
   leadRow: { l0: 'Pünktlich zum Beginn', l15: '15 Min. vor Beginn', l30: '30 Min. vor Beginn', l60: '1 Std. vor Beginn', l90: '1,5 Std. vor Beginn' },
@@ -187,7 +187,7 @@ export const en: typeof de = {
   whoHeading: 'Who’s coming',
   requestsHeading: 'Requests',
   roundHeading: 'The round',
-  spot: { entrance: 'At the entrance', bar: 'At the bar inside', place: 'Pre-drinks: %{name}', placeNone: 'Pre-drinks' },
+  spot: { entrance: 'At the entrance', bar: 'Inside', place: 'Pre-drinks: %{name}', placeNone: 'Pre-drinks' },
   routeLabel: 'Route to the meeting point',
   leadRow: { l0: 'Right at the start', l15: '15 min before the start', l30: '30 min before the start', l60: '1 hr before the start', l90: '1.5 hrs before the start' },
   leadChip: { l0: 'On time', l15: '15 min before', l30: '30 min before', l60: '1 hr before', l90: '1.5 hrs before' },

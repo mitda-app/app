@@ -13,8 +13,9 @@ import { t } from '@/i18n';
 import { de } from '@/i18n/de';
 import { copyLink } from '@/utils/share';
 
-import { CATEGORIES as ALL_CATEGORIES } from '@/utils/categories';
+import { CATEGORIES as ALL_CATEGORIES, VENUE_KINDS } from '@/utils/categories';
 import { AwarenessSection } from './awareness';
+import { gapHint, gapLabel } from './gaps';
 import { useHours } from './hours';
 import { imageArgs, imageOf, ImageSection, type ImageState } from './image';
 import { LinksSection } from './links';
@@ -23,10 +24,8 @@ import { InfoCard, PageState, SegmentedRow } from './page';
 type Place = NonNullable<FunctionReturnType<typeof api.manage.place>>;
 
 // The lists of both place forms (this one and the admin's, admin/place.tsx), and the event forms' (content/shared.tsx).
-/** The categories only a place has; an event takes the rest of category.*. */
-export const VENUE_KINDS: string[] = ['bar', 'club', 'beergarden', 'cafe'];
 /** A place: its kind first, then what goes on there. */
-const CATEGORIES = [...VENUE_KINDS, ...ALL_CATEGORIES.filter((c) => !VENUE_KINDS.includes(c))];
+const CATEGORIES: string[] = [...VENUE_KINDS, ...ALL_CATEGORIES.filter((c) => !VENUE_KINDS.includes(c))];
 export const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
 const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repeat(Number(value)) }));
 
@@ -137,15 +136,24 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
           <ListRow icon="eyeOff" title={t('manage.shell.notPublic')} subtitle={t('manage.shell.notPublicHint')} />
         </Section>
       )}
+      {/* What the profile lacks, as it was when the form opened; the fields below are where it is filled. */}
+      {place.gaps.length > 0 ? (
+        <Section title={t('manage.shell.profile.title', { count: place.gaps.length })} footer={t('manage.shell.profile.hint')}>
+          {place.gaps.map((g) => (
+            <ListRow key={g.key} icon="unchecked" title={gapLabel(g)} subtitle={gapHint(g)} />
+          ))}
+        </Section>
+      ) : null}
       <Section footer={pending ? `${t('manage.shell.identityHint')} ${t('manage.shell.pendingChange', pending)}` : t('manage.shell.identityHint')}>
         <Field label={t('manage.shell.name')} value={name} onChangeText={setName} maxLength={80} />
         <Field label={t('manage.shell.address')} value={address} onChangeText={setAddress} maxLength={200} />
       </Section>
+      {/* What guests decide by comes first: the kind, when it is open, the picture. */}
       {fields.what}
-      <AwarenessSection value={awareness} onChange={setAwareness} pending={place.awarenessPending} note={place.awarenessNote} />
-      {fields.kind}
       {hours.section}
       <ImageSection org={org} image={image} set={patchImage} />
+      <AwarenessSection value={awareness} onChange={setAwareness} pending={place.awarenessPending} note={place.awarenessNote} />
+      {fields.kind}
       <LinksSection placeId={place._id} />
     </FormScreen>
   );

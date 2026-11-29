@@ -19,7 +19,8 @@ export function SearchField({ value, onChangeText }: { value: string; onChangeTe
   const [focused, setFocused] = useState(false);
   return (
     <View
-      {...({ role: 'search' } as object)}
+      // Not on Android: its native views have no `search` role and log an error for it.
+      {...(os !== 'android' && ({ role: 'search' } as object))}
       style={{
         flexDirection: 'row',
         alignItems: 'center',

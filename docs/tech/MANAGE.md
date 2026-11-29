@@ -17,7 +17,7 @@ Product context: [../PRODUCT.md §3 P1, P5, §6.5, §7](../PRODUCT.md). Decided 
 | Admin (us) | `users.isAdmin` | Everything; passes every role check as owner ("act as venue", logged with `asAdmin`) |
 | Owner | `memberships.role = 'owner'` | Everything for the organizer, incl. team invites |
 | Manager | `'manager'` | Places, events, deals, series |
-| Staff | `'staff'` | Nothing yet; reserved for code redemption (P1) |
+| Staff | `'staff'` | Reads today's redemptions and the sign of the night ("Heute"), nothing else |
 
 Checks live **only on the server**: every manage/admin function starts with `requireRole` / `requireAdmin` from `convex/lib/access.ts`, and every mutation writes an `auditLog` row via `audit` (deleted after 3 years by the daily `plans.cleanup` cron). The UI hides, it never protects.
 
@@ -27,7 +27,7 @@ First admin: `npx convex run users:setAdmin '{"userId":"<id>","isAdmin":true}'`.
 
 - A venue's **first 3 items** (event, deal or series) are saved as `draft` with `review: 'pending'` and go to the admin queue. Approval publishes the item and raises `organizers.approvedCount`. From 3 on (`isTrusted`), items go live at once.
 - **Name and address of a place always go through review** (`places.pendingChange`), also for trusted venues.
-- **Opening hours go live at once**, no review, for every venue: one text field per weekday ("18-3, 11:30-14") plus dated exceptions in the place form (`src/screens/manage/hours.tsx`, [DATA_MODEL.md](DATA_MODEL.md#opening-hours)). Admins edit them in the same form ("act as venue") and can import missing ones from OpenStreetMap under Inhalte → Orte.
+- **Opening hours go live at once**, no review, for every venue: a row per weekday with open / closed and time pickers, plus "Besondere Tage" in the place form (`src/screens/manage/hours.tsx`, see "Rework v3"; [DATA_MODEL.md](DATA_MODEL.md#opening-hours)). Admins edit them in the same form ("act as venue") and can import missing ones from OpenStreetMap under Inhalte → Orte.
 - Admins can hide anything. Items created by an admin acting as a venue skip review.
 - Until a venue is trusted, **editing a live item sends it back to review** (it leaves the feed until approved). An edited series keeps its already approved dates and applies the change on approval.
 - A deal hidden by an admin is `paused` + `review: 'rejected'`; the venue's pause switch then resubmits it instead of reactivating it.
@@ -84,6 +84,59 @@ New tables: `organizers`, `memberships`, `invites`, `requests`, `eventSeries`, `
 - Checking claims by hand is enough for the first ~50 venues.
 - Managers find the dashboard in the account sheet.
 
+> **Admin area:** rebuilt on 2026-11-29, see [ADMIN.md](ADMIN.md) (inbox, three trust levels, conversations with reply by mail, venue pages, digest, search). It wins over the admin parts below.
+>
+> **Venue side since then:** "Nachrichten" (`/manage/[org]/messages`, a conversation with us; also by answering our mail), a requester's conversation on its request card, and trust levels: at level *Vertraut* a new entry is live at once and we look at it afterwards.
+
+## Rework v3: a venue always knows where it stands (decided with the owner on 2026-11-29)
+
+Goal: a venue knows at every moment what is going on and what to do next, enters as much as it can, and the dashboard's home feels like the app. Decided: the application stays short and a guided setup follows after acceptance; a missing weekday saves but is flagged; the home page carries the brand, forms stay calm and native but assisted. This block wins over older text above.
+
+### Where a venue stands
+
+`stageOf` (`src/screens/manage/journey.ts`, pure, tested) names the first thing that is still open: `hidden` (its place is not public yet: we set the pin and publish) → `profile` (gaps) → `first` (nothing posted) → `review` (entries wait for us) → `trust` (not everything goes live at once yet) → `live`.
+
+- **Status card** on "Heute" (`StatusCard` in `home.tsx`): a `StoryCard` with the blob crew that says the stage in the brand's voice and offers the one next step, plus "So funktioniert mitda". It cross-fades when the stage changes and is gone at `live`. While it asks for something, it holds the screen's filled button and "Deal für heute" steps back to tonal. A trusted venue with profile gaps gets it too. Not shown to an admin acting as the venue.
+- **"Dein Start"** (`Journey`): until the venue is trusted, the steps as ticked rows: accepted (with the date, `home.organizer.since`), profile, place visible (ours to do, not tappable), first event, first deal, over the three-approvals bar.
+- **Notices:** `place.published` tells owners and managers when we publish their hidden place (push, mail, activity row); not for the house organizer.
+- **Guide** (`/manage/[org]/guide`, `guide.tsx`, copy `i18n/manage/guide.ts`): how guests find the place, events and series, deals, how a guest redeems, review, team. Static copy; it must stay true to this file. Linked from the status card, "Place & Team", and the deal form.
+
+### Profile gaps
+
+`placeGaps` (`convex/lib/placeGaps.ts`, pure, tested): `hours` (none), `hoursDays` (weekdays nobody answered), `picture` (no own picture; a stock photo does not count, "Kein Bild anzeigen" does), `categories`, `tags`. `GAP_TOTAL` = 4. One list, worded by `gapLabel` (`src/screens/manage/gaps.ts`), shown in:
+
+- the venue's home (status card, "Dein Start", the place row) and the top of its place form (each gap with why it matters);
+- the admin place form (a card, and a notice at the status control when a place with gaps goes public; never a block), the admin place list (badge, filter "Profil unvollständig"), the queue (place changes, claims) and the overview ("Live-Orte mit Lücken im Profil": published, venue-owned).
+
+### Opening hours editor
+
+`useHours` (`src/screens/manage/hours.tsx`, logic in `hours-model.ts`, tested): a row per weekday that opens its controls in place (open / closed, time pickers per span, up to 4 spans, copy to all other days or to the unanswered ones). A weekday is *unanswered*, *closed* or *open*; unanswered days are stored in `hours.unset` ([DATA_MODEL.md](DATA_MODEL.md#opening-hours)), say "Fehlt" in the form and "keine Angabe" to guests, never "zu". "Besondere Tage" replaces the exceptions text field: a date or a span of days (company holidays), closed or other times, stored as one exception per date; past ones are dropped when the form opens. The place form now orders: name and address, kind, hours, picture, awareness, the rest.
+
+### Join
+
+Both join forms take an optional kind of place (`requests.category`: bar, club, beer garden, café; it becomes the new place's first category) and say what happens next in three steps. "Meine Anfragen" says where each request stands; an approved one opens the dashboard. The admin queue shows the kind.
+
+### A request that waits (2026-11-29)
+
+`/manage/join` puts a waiting request first, as a card: where it stands, **Antwort anfordern** from a day after sending and once a day after that (`requests.nudge` sets `nudgedAt`; the admin queue lists asked-about requests first and says so), **Ändern** for a join (`requests.update`; a claim's place is fixed) and **Zurückziehen** (`requests.cancel` deletes the row, after our confirm sheet). With a request waiting the form is not shown: "Weiteren Place eintragen" first asks whether it is a correction or really a second place. The address field offers addresses while typing (`AddressField`, the home picker's geocoder, only inside the timetable's area; outside it is a plain field) and the contact fields start from the account (`requests.prefill`: its name, and its address for a magic-link account). After sending there is no closing page: the toast, then the card.
+
+### Pictures
+
+"Bild hochladen" opens the phone's own photo picker on iOS and Android (`expo-image-picker`, `src/utils/pick-image.ts`; no permission asked, the app only gets the picked photo, handed over as a JPEG), the file dialog on the web. A new native module: it ships with the next store build, not over the air.
+
+### Deal form
+
+On create: a short explainer with a link to the guide. Example chips fill a tier's perk; condition, total cap and fine print have a one-line hint.
+
+### Known limits (v3)
+
+- From the queue there is no direct way to the place a join approval just made; the admin finds it hidden under Inhalte → Orte (its row shows the gaps).
+- The quick "Veröffentlichen" in the place list's ··· sheet shows no gap notice (the row's badge does).
+- Address suggestions fill the text only; the position they come with is not kept, so we still set the pin by hand.
+- The public form on /for-places has neither suggestions nor the request card (no account).
+- Dates of special days read day.month.year in English too.
+- `ExpandRow`'s chevron does not turn when open.
+
 ## Rework v2 (decided with the owner on 2026-11-26)
 
 Goal: the dashboard feels like the app (hero titles, real cards, native chrome) and admins can see, add and change everything. Navigation stays the stack. Every feature works on a phone; wide web (>= 1000 px) gets list + detail side by side.
@@ -114,7 +167,7 @@ It is separate from item review: an untrusted venue's event can wait in both gro
 
 ### Notifications
 
-`convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (Expo push API, `pushTokens`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.changeApproved`, `place.changeRejected`, `awareness.approved`, `awareness.rejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows.
+`convex/lib/notify.ts` `notifyOrganizer` / `notifyUser` write a `notifications` row per owner and manager; `convex/notify.ts` sends the push (Expo push API, `pushTokens`) and the email (Resend, same sender as the magic link). Kinds: `item.approved`, `item.rejected`, `item.hidden`, `place.published`, `place.changeApproved`, `place.changeRejected`, `awareness.approved`, `awareness.rejected`, `request.approved`, `request.rejected`. The activity list in the dashboard reads the same rows.
 
 ### Redemption (claim, then activate in front of staff)
 

@@ -1,6 +1,6 @@
 {
   "name": "mitda",
-  "version": "1.10.1",
+  "version": "1.18.1",
   "main": "expo-router/entry",
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
@@ -14,6 +14,7 @@
     "@sentry/react-native": "~8.28.1",
     "convex": "^1.51.0",
     "expo": "~58.1.0",
+    "expo-apple-authentication": "~58.0.3",
     "expo-application": "~58.1.2",
     "expo-calendar": "~58.0.8",
     "expo-clipboard": "~58.0.4",
@@ -24,6 +25,7 @@
     "expo-glass-effect": "~58.0.6",
     "expo-haptics": "~58.0.8",
     "expo-image": "~58.0.19",
+    "expo-image-picker": "~58.0.10",
     "expo-linking": "~58.0.17",
     "expo-localization": "~58.0.5",
     "expo-location": "~58.0.23",
@@ -81,7 +83,9 @@
   "expo": {
     "autolinking": {
       "android": {
-        "exclude": ["expo-maps"]
+        "exclude": [
+          "expo-maps"
+        ]
       }
     }
   }

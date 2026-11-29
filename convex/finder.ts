@@ -83,7 +83,7 @@ Return every upcoming event the text lists with a date. Rules:
 - ageMin only when stated ("ab 18", "18+"). cancelled = true only when the text says so ("abgesagt", "fällt aus").
 - url: the event's own link if the text shows one.
 - venue: the place where it happens, if named.
-- categories: up to 3 of ${EVENT_CATEGORIES.join(', ')}, only when the text makes plain what kind of event it is (a concert is music, a DJ night is party, a reading, film, play or exhibition is culture, a pub quiz is quiz, a flea market is market). Leave it out when unsure.
+- categories: up to 3 of ${EVENT_CATEGORIES.join(', ')}, only when the text makes plain what kind of event it is (a concert is music, a DJ night is party, a reading, play or exhibition is culture, stand-up is comedy, a screening is film, a tasting or street-food night is food, a pub quiz is quiz, a flea market is market). Leave it out when unsure.
 - setting: "outdoor" only when the text says it is outside (open air, im Hof, Biergarten), else leave it out.
 Skip opening hours, past events, courses that need registration, and anything without a day.`;
 
@@ -150,7 +150,7 @@ async function gemini(text: string, today: string): Promise<Read[]> {
 const OVERPASS = 'https://overpass-api.de/api/interpreter';
 // shortcut: 7 km around the city's centre, so the towns of the region are not covered; add a query per town when they matter.
 const OSM_RADIUS = 7000;
-const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'bar', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', cinema: 'culture', theatre: 'culture', arts_centre: 'culture' };
+const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'bar', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', restaurant: 'food', fast_food: 'food', cinema: 'film', theatre: 'culture', arts_centre: 'culture' };
 
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 

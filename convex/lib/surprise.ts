@@ -1,6 +1,6 @@
 // "Überrasch mich" evening builder (docs/tech/SURPRISE_ME.md). Pure: candidates come scored-ready from convex/surprise.ts.
 // Rule-based greedy search with seeded jitter: the same seed gives the same evening, "Neu mischen" sends a new seed.
-// Smart times: wall-clock windows per type (bars from 17:00, clubs from 22:30, cafés end by 20:00), flexible stays that
+// Smart times: wall-clock windows per type (dinner 17:30–22:30, bars from 17:00, clubs from 22:30, cafés end by 20:00), flexible stays that
 // fill the gaps, places start on the quarter hour, deals pull a start to their first quarter. Each leg is walk or transit;
 // the best route wins (stops minus leg minutes minus sameness), one evening.
 import { metersBetween, walkMinutes as walkMin } from '../../src/utils/near.ts';
@@ -10,7 +10,7 @@ import type { Setting } from './weather.ts';
 
 export type { Mode };
 
-export type StopType = 'event' | 'bar' | 'club';
+export type StopType = 'event' | 'bar' | 'club' | 'food';
 export type Vibe = 'chill' | 'party' | 'kultur' | 'aktiv';
 export type Relax = 'distance' | 'budget' | 'vibe';
 export type Why = 'deal' | 'followed' | 'hype' | 'near';
@@ -81,22 +81,28 @@ const BAR_FROM = 17 * 60; // bars and beer gardens fill from the evening on
 const CLUB_FROM = 22 * 60 + 30; // nobody's in a club before
 const CAFE_UNTIL = 20 * 60; // cafés close early
 const BEERGARDEN_UNTIL = 22 * 60; // quiet hours outside
+const FOOD_FROM = 17 * 60 + 30; // dinner
+const FOOD_UNTIL = 22 * 60 + 30; // kitchens close
 
 // Minutes per place stop; a club stays to the end of the evening.
-const STAY: Record<'bar' | 'club', { min: number; def: number; max: number }> = {
+const STAY: Record<'bar' | 'club' | 'food', { min: number; def: number; max: number }> = {
+  food: { min: 60 * MIN, def: 75 * MIN, max: 120 * MIN },
   bar: { min: 60 * MIN, def: 90 * MIN, max: 150 * MIN },
   club: { min: 60 * MIN, def: Infinity, max: Infinity },
 };
 
 const VIBES: Record<Vibe, string[]> = {
-  chill: ['cafe', 'bar', 'beergarden', 'quiz', 'games', 'culture', 'market'],
+  chill: ['cafe', 'food', 'bar', 'beergarden', 'quiz', 'games', 'culture', 'film', 'market'],
   party: ['party', 'club', 'bar', 'music'],
-  kultur: ['culture', 'music', 'cafe', 'bar'],
+  kultur: ['culture', 'comedy', 'film', 'music', 'cafe', 'food', 'bar'],
   aktiv: ['sport', 'activity', 'games', 'beergarden', 'bar'],
 };
 
-// shortcut: no food category in the data yet, so no "essen → bar" templates; add them with a food/restaurant category.
+// Dinner only ever opens an evening.
 const TEMPLATES: StopType[][] = [
+  ['food', 'event', 'bar'],
+  ['food', 'event'],
+  ['food', 'bar'],
   ['bar', 'event', 'bar'],
   ['bar', 'event'],
   ['event', 'bar'],
@@ -185,7 +191,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
   const windowOf = (c: Candidate): [number, number] => {
     const has = (cat: string) => c.categories.includes(cat);
     const [from, until] =
-      c.type === 'club' ? [CLUB_FROM, Infinity] : has('bar') ? [BAR_FROM, Infinity]
+      c.type === 'club' ? [CLUB_FROM, Infinity] : c.type === 'food' ? [FOOD_FROM, FOOD_UNTIL] : has('bar') ? [BAR_FROM, Infinity]
       : has('beergarden') ? [BAR_FROM, BEERGARDEN_UNTIL] : has('cafe') ? [0, CAFE_UNTIL] : [BAR_FROM, Infinity];
     return [o.midnight + from * MIN, Math.min(o.midnight + until * MIN, o.windowEnd)];
   };
@@ -227,7 +233,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
   // A place from `at` until `end` (default: its usual stay, cut at its window): inside the window, long enough, open throughout.
   const stay = (c: Candidate, at: number, end?: number): Placed | null => {
     const [from, until] = windowOf(c);
-    const s = STAY[c.type as 'bar' | 'club'];
+    const s = STAY[c.type as 'bar' | 'club' | 'food'];
     const to = end ?? Math.min(at + s.def, until);
     if (at < from || to > until || to - at < s.min || to - at > s.max) return null;
     if (c.open && !c.open(at, to)) return c.type === 'club' && end == null && to > at + CLUB_STAY ? stay(c, at, at + CLUB_STAY) : null;
@@ -243,7 +249,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
   // The stop before stays on until `end`; the first stop starts later instead of staying too long.
   const stretch = (p: Placed, end: number, isFirst: boolean) => {
     if (end <= p.end) return p;
-    const max = STAY[p.c.type as 'bar' | 'club'].max;
+    const max = STAY[p.c.type as 'bar' | 'club' | 'food'].max;
     const s = stay(p.c, isFirst && end - p.at > max ? quarter(end - max) : p.at, end);
     return s && { ...s, leg: p.leg };
   };
@@ -254,7 +260,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
         // A kept stop was liked as it is: budget and vibe don't drop it.
         (keep.has(c.id) || relaxed.includes('budget') || c.price <= o.budget) &&
         (keep.has(c.id) || relaxed.includes('vibe') || vibeMatch(c)) &&
-        (!o.tour || c.type === 'bar') &&
+        (!o.tour || isPub(c.categories)) &&
         (c.kind === 'place' || (c.start! >= begin && c.start! + 60 * MIN <= o.windowEnd)),
     );
     const legFor = (a: Candidate, b: Candidate) => {
@@ -270,7 +276,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
           const leg = legFor(c, next.c);
           if (!leg) return [];
           const end = next.at - ARRIVE_EARLY - leg.minutes * MIN;
-          const p = place(c, Math.max(first, end - STAY[type as 'bar' | 'club'].max), end, end);
+          const p = place(c, Math.max(first, end - STAY[type as 'bar' | 'club' | 'food'].max), end, end);
           return p ? [[p, { ...next, leg }]] : [];
         }),
         worth,
@@ -282,7 +288,7 @@ function build(candidates: Candidate[], o: Options): Evening | null {
           const leg = legFor(prev.c, c);
           if (!leg) return [];
           const arrival = prev.end + leg.minutes * MIN;
-          const slack = prev.c.kind === 'event' ? MAX_WAIT : Math.min(prev.at + STAY[prev.c.type as 'bar' | 'club'].max, windowOf(prev.c)[1]) - prev.end;
+          const slack = prev.c.kind === 'event' ? MAX_WAIT : Math.min(prev.at + STAY[prev.c.type as 'bar' | 'club' | 'food'].max, windowOf(prev.c)[1]) - prev.end;
           for (const t of starts(c, arrival, arrival + slack)) {
             const next = stay(c, t);
             const stayed = next && (prev.c.kind === 'event' ? (t - arrival <= MAX_WAIT ? prev : null) : stretch(prev, t - leg.minutes * MIN, isFirst));
@@ -346,10 +352,14 @@ function build(candidates: Candidate[], o: Options): Evening | null {
   }
 }
 
+/** A bar or the like: a stop of a Kneipentour, a place to pre-drink. A café is neither. */
+export const isPub = (categories: readonly string[]) => categories.some((c) => c === 'bar' || c === 'beergarden');
+
 /** Stop type of a place by category; null = not an evening stop. */
 export function placeStopType(categories: string[]): StopType | null {
   if (categories.includes('club')) return 'club';
-  return categories.some((c) => c === 'bar' || c === 'beergarden' || c === 'cafe') ? 'bar' : null;
+  if (categories.some((c) => c === 'bar' || c === 'beergarden' || c === 'cafe')) return 'bar';
+  return categories.includes('food') ? 'food' : null;
 }
 
 /** Budget level of an event: free/≤ 10 € = 1, ≤ 25 € = 2, more = 3 (euro cents in, unknown price = 2). */

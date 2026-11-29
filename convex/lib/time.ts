@@ -8,6 +8,8 @@ export const DAY = 24 * HOUR;
 export const CITY_TZ = 'Europe/Berlin';
 /** A night runs to this hour next morning: 01:30 still belongs to last night. */
 export const NIGHT_CUT_H = 6;
+/** When "heute" becomes "heute Abend". */
+export const EVENING_H = 17;
 /** An event without a known end is assumed to last this long. */
 export const EVENT_MS = 2 * HOUR;
 

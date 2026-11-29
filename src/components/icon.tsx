@@ -38,6 +38,8 @@ export function Icon({
   }
   return (
     <SymbolView
+      // Android: SymbolView loads its font once, on mount, so a switch to the filled style needs a new one (else a missing-glyph box).
+      key={process.env.EXPO_OS === 'android' && filledIcons.has(name) ? 'filled' : 'regular'}
       name={icons[name]}
       size={iconSize[size]}
       weight={filledIcons.has(name) ? filled : undefined}

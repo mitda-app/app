@@ -8,7 +8,7 @@ export const de = {
   signal: {
     awareness_team: {
       label: 'Awareness-Team vor Ort',
-      hint: 'Geschulte Leute, die du den ganzen Abend ansprechen kannst, wenn etwas nicht stimmt.',
+      hint: 'Geschulte Leute, die du jederzeit ansprechen kannst, wenn etwas nicht stimmt.',
     },
     awareness_concept: {
       label: 'Awareness-Konzept',
@@ -20,11 +20,11 @@ export const de = {
     },
     approachable: {
       label: 'Ansprechbar bei Belästigung',
-      hint: 'Das Personal ist geschult: Sag an der Bar Bescheid, dann hilft dir jemand, ohne Aufsehen.',
+      hint: 'Das Personal ist geschult: Sag einfach Bescheid, dann hilft dir jemand, ohne Aufsehen.',
     },
     free_water: {
       label: 'Kostenloses Leitungswasser',
-      hint: 'Leitungswasser bekommst du an der Bar, ohne zu zahlen.',
+      hint: 'Leitungswasser bekommst du beim Personal, ohne zu zahlen.',
     },
     quiet_room: {
       label: 'Rückzugsraum',
@@ -40,7 +40,7 @@ export const en: typeof de = {
   signal: {
     awareness_team: {
       label: 'Awareness team on site',
-      hint: 'Trained people you can turn to all night when something feels wrong.',
+      hint: 'Trained people you can turn to any time when something feels wrong.',
     },
     awareness_concept: {
       label: 'Awareness policy',
@@ -52,11 +52,11 @@ export const en: typeof de = {
     },
     approachable: {
       label: 'Staff help with harassment',
-      hint: 'The staff are trained: tell someone at the bar and you get help, discreetly.',
+      hint: 'The staff are trained: just tell them and you get help, discreetly.',
     },
     free_water: {
       label: 'Free tap water',
-      hint: 'You get tap water at the bar without paying.',
+      hint: 'You get tap water from the staff without paying.',
     },
     quiet_room: {
       label: 'Quiet room',

@@ -25,13 +25,13 @@ export type Fact = {
 };
 
 /** What an event can be. The place kinds (bar, club, …) are for places. */
-export const EVENT_CATEGORIES = ['quiz', 'music', 'party', 'culture', 'sport', 'games', 'activity', 'market'];
+export const EVENT_CATEGORIES = ['quiz', 'music', 'party', 'culture', 'comedy', 'film', 'sport', 'games', 'activity', 'market', 'food'];
 const SETTINGS = ['indoor', 'outdoor', 'mixed'] as const;
 const picture = (s: unknown) => (/^https:\/\/[^\s/]+\.[^\s/]+\/\S*$/.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
 // schema.org's own event types say what it is; plain `Event` says nothing.
 const TYPE_CATEGORY: Record<string, string> = {
   ...{ MusicEvent: 'music', Festival: 'music', DanceEvent: 'party', SportsEvent: 'sport' },
-  ...{ TheaterEvent: 'culture', ScreeningEvent: 'culture', ExhibitionEvent: 'culture', VisualArtsEvent: 'culture', LiteraryEvent: 'culture', ComedyEvent: 'culture' },
+  ...{ TheaterEvent: 'culture', ScreeningEvent: 'film', ExhibitionEvent: 'culture', VisualArtsEvent: 'culture', LiteraryEvent: 'culture', ComedyEvent: 'comedy', FoodEvent: 'food' },
 };
 
 const clean = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '');

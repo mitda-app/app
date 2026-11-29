@@ -50,7 +50,9 @@ type Env = {
   readonly IP_HASH_SALT: string;
   readonly PLAY_CLOUD_PROJECT_NUMBER: string | undefined;
   readonly PLAY_INTEGRITY_SERVICE_ACCOUNT: string | undefined;
+  readonly REPLY_DOMAIN: string | undefined;
   readonly RESEND_API_KEY: string;
+  readonly RESEND_WEBHOOK_SECRET: string | undefined;
   readonly SITE_URL: string;
   readonly TRANSIT_URL: string | undefined;
 };

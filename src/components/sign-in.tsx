@@ -1,12 +1,15 @@
 import { useSignInWithApple } from '@convex-dev/auth/methods/apple/react';
+import { useAuthActions } from '@convex-dev/auth/react';
 import { useSendEmailMagicLink, useSignInWithEmailMagicLink } from '@convex-dev/auth/methods/email-magic-link/react';
 import { useSignInWithGoogle } from '@convex-dev/auth/methods/google/react';
 import { useOauth, type OauthStartResult } from '@convex-dev/auth/methods/oauth/react';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
-import { useMutation } from 'convex/react';
+import { useAction, useMutation } from 'convex/react';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -55,6 +58,39 @@ async function oauth(start: Start, finish: Finish): Promise<boolean> {
   // A banned Apple/Google account (users.createUser): thrown, so the buttons say why.
   if (done.status === 'error' && isBanned(done.userError.cause)) throw done.userError.cause;
   return done.status === 'complete';
+}
+
+// iOS builds: Apple's own sheet, no website. Expo Go's tokens are for Expo's app, which the server refuses: browser there.
+const nativeApple = process.env.EXPO_OS === 'ios' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
+
+/** Sign in with Apple's native sheet: its identity token goes to the server (auth.signInWithAppleNative), which checks it. */
+function useNativeApple() {
+  const signIn = useMutation(api.auth.signInWithAppleNative);
+  const refreshKeys = useAction(api.auth.refreshAppleKeys);
+  const { setSession } = useAuthActions();
+  return async (): Promise<boolean> => {
+    let cred: AppleAuthentication.AppleAuthenticationCredential;
+    try {
+      cred = await AppleAuthentication.signInAsync({
+        requestedScopes: [AppleAuthentication.AppleAuthenticationScope.FULL_NAME, AppleAuthentication.AppleAuthenticationScope.EMAIL],
+      });
+    } catch (e) {
+      if ((e as { code?: string }).code === 'ERR_REQUEST_CANCELED') return true; // closed the sheet: not an error
+      throw e;
+    }
+    if (!cred.identityToken) return false;
+    // Apple gives the name on the first sign-in only.
+    const name = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(' ') || undefined;
+    const args = { identityToken: cred.identityToken, name };
+    let r = await signIn(args);
+    if (r.status === 'error' && r.userError.error === 'KEYS') {
+      await refreshKeys();
+      r = await signIn(args);
+    }
+    if (r.status !== 'complete') return false;
+    await setSession(r.tokens as unknown as Parameters<typeof setSession>[0]);
+    return true;
+  };
 }
 
 const marks = { apple: require('@/assets/images/brand/apple.png'), google: require('@/assets/images/brand/google-g.png') };
@@ -117,10 +153,11 @@ export function ProviderButtons({
   const google = useSignInWithGoogle(api.auth);
   const { flowError } = useOauth();
   const [error, setError] = useState<string>();
-  const run = async (signIn: unknown) => {
+  const appleNative = useNativeApple();
+  const run = async (go: () => Promise<boolean>) => {
     onStart?.();
     setError(undefined);
-    const ok = await oauth(signIn as Start, signIn as unknown as Finish).catch((e: unknown) => e);
+    const ok = await go().catch((e: unknown) => e);
     if (ok !== true) {
       haptic.error();
       setError(isBanned(ok) ? t('auth.errorBanned') : t('auth.errorGeneric'));
@@ -129,8 +166,8 @@ export function ProviderButtons({
   // Web finishes on the page it returns to, so its failure arrives as the flow error.
   const flowText = flowError && (flowError.error === 'OTHER_ERROR' && isBanned(flowError.cause) ? t('auth.errorBanned') : t('auth.errorGeneric'));
   const os = process.env.EXPO_OS;
-  const appleButton = os === 'android' ? null : <ProviderButton key="apple" provider="apple" scheme={scheme} onPress={() => run(apple.signIn)} />;
-  const googleButton = <ProviderButton key="google" provider="google" scheme={scheme} onPress={() => run(google.signIn)} />;
+  const appleButton = os === 'android' ? null : <ProviderButton key="apple" provider="apple" scheme={scheme} onPress={() => run(nativeApple ? appleNative : () => oauth(apple.signIn as Start, apple.signIn as unknown as Finish))} />;
+  const googleButton = <ProviderButton key="google" provider="google" scheme={scheme} onPress={() => run(() => oauth(google.signIn as Start, google.signIn as unknown as Finish))} />;
   return (
     <View style={{ gap: space.md }}>
       <StatusLine text={error ?? flowText ?? undefined} error reserve={reserve} />

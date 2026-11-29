@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.10.1",
+    "version": "1.18.1",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -14,6 +14,7 @@
         "ITSAppUsesNonExemptEncryption": false
       },
       "bundleIdentifier": "de.mitda.app",
+      "usesAppleSignIn": true,
       "associatedDomains": [
         "applinks:mitda.de"
       ],
@@ -105,6 +106,14 @@
         }
       ],
       [
+        "expo-image-picker",
+        {
+          "photosPermission": false,
+          "cameraPermission": false,
+          "microphonePermission": false
+        }
+      ],
+      [
         "expo-location",
         {
           "locationWhenInUsePermission": "Damit du siehst, wie weit es bis zu einem Ort ist, und wir deine Haltestelle für den Heimweg finden. Wir speichern deinen Standort nicht.",
@@ -126,6 +135,7 @@
         }
       ],
       ["expo-localization", { "supportedLocales": ["de", "en"] }],
+      "expo-apple-authentication",
       "expo-secure-store",
       "expo-sharing",
       "expo-maps",

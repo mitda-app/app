@@ -44,7 +44,7 @@ Greedy search over a small candidate set (top ~30 per stop type) is fast enough.
 ## Kneipentour (not a prominent feature)
 
 Product decision: Kneipentour is **the same engine with a preset**, surfaced subtly:
-- a chip "Kneipentour" in Überrasch mich (sets vibe=party, template=bars only, 3–4 stops)
+- a chip "Kneipentour" in Überrasch mich (sets vibe=party, template=bars only, 3–4 stops; a bar here is `isPub`: bar or beer garden, never a café)
 - a link "Mach eine Tour draus" on bar detail pages (starts the preset with this bar as stop 1)
 - no tab, no main-navigation entry, no separate screen
 
@@ -56,7 +56,7 @@ The **Erstiwoche kit** uses this engine with a fixed "city starter" template: cl
 
 `convex/surprise.ts` (`build` query, client sends `seed`; a new seed = "Neu mischen") over the pure engine `convex/lib/surprise.ts` (tests next to it). Screen: `/surprise` (feed button; bar pages link `?tour=1&start=<id>`).
 Known gaps, as shortcuts in the code:
-- No food category in the data, so no `essen → …` templates and no "essen" vibe. Templates: `bar → event → bar`, `bar → event`, `event → bar`, `event → club`, `bar → club`.
+- Templates: `essen → event → bar`, `essen → event`, `essen → bar` (since 2026-11-29: places of the category `food`, dinner 17:30–22:30, 60–120 min, only ever first), `bar → event → bar`, `bar → event`, `event → bar`, `event → club`, `bar → club`. A place that is a bar and food counts as a bar. No "essen" vibe chip: food counts for chill and kultur.
 - Opening hours ([DATA_MODEL.md](DATA_MODEL.md#opening-hours)): a place is only picked when it is open for its whole stop (cut at 02:00, the end of the evening). Places with **unknown hours are left out only when the places with known hours are enough to build a combined evening**; otherwise they count as open, as before. This keeps the feature alive until hours are imported everywhere; known-closed places never come back. The start bar of a tour is the guest's own pick and always stays.
 - Not yet: start location, "new to this user" and editorial bonus, swapping a single stop, "Das machen wir" (a plan can hold places now, [SHARING.md](SHARING.md#places-in-a-plan-2026-11-27), but it is a vote between 2–5 options at one time; an evening is a sequence of stops at different times, so it needs an option that is a whole evening. Until then every stop, place or event, has its + and goes into the tray on its own).
 

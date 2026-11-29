@@ -5,7 +5,7 @@ import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, radius, shadow, space, touchTarget } from '@/constants/theme';
+import { colors, control, liveStyle, radius, shadow, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 
 // OpenFreeMap's required credit (its tiles, the OpenMapTiles schema, OpenStreetMap's data). Names, not translated.
@@ -16,7 +16,14 @@ const CREDITS = [
 ] as const;
 
 /** The raised surface of a control over the map: M3's map FAB (surface container high, floating shadow). */
-const raised: ViewStyle = { backgroundColor: colors.surfaceRaised, borderRadius: radius.full, borderCurve: 'continuous', boxShadow: shadow.floating };
+const raised: ViewStyle = liveStyle({
+  get backgroundColor() {
+    return colors.surfaceRaised; // read on use, not at load: Android's value follows the scheme (A3)
+  },
+  borderRadius: radius.full,
+  borderCurve: 'continuous',
+  boxShadow: shadow.floating,
+});
 
 /** A round control over a MapLibre map (the locate button, zoom), on the raised surface. */
 export function MapControl({ children }: { children: ReactNode }) {

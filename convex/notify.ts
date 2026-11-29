@@ -138,6 +138,20 @@ async function tokensOf(ctx: QueryCtx, userId: Id<'users'>) {
   return rows.map((r) => r.token);
 }
 
+/** Where a notice's push and mail lead. Admin notices carry the venue as `organizerId` or as `target` (docs/tech/ADMIN.md). */
+function urlOf(ctx: QueryCtx, n: { kind: string; organizerId?: Id<'organizers'>; target?: string }) {
+  if (n.kind.startsWith('admin.')) {
+    const venue = n.organizerId ?? (n.target ? ctx.db.normalizeId('organizers', n.target) : null);
+    return venue ? `/manage/admin/organizer/${venue}` : '/manage/admin';
+  }
+  // Without a venue it is a requester's conversation: its request card is on the join page.
+  if (n.kind === 'message.new') return n.organizerId ? `/manage/${n.organizerId}/messages` : '/manage/join';
+  return n.organizerId ? `/manage/${n.organizerId}` : '/manage';
+}
+
+// No plain notice mail: a conversation message is mailed once by threads.deliver (with its reply address); admins get push only.
+const OWN_MAIL = (kind: string) => kind === 'message.new' || kind.startsWith('admin.');
+
 export const load = internalQuery({
   args: { notificationId: v.id('notifications') },
   handler: async (ctx, { notificationId }) => {
@@ -145,10 +159,10 @@ export const load = internalQuery({
     if (!n) return null;
     return {
       ...copyOf(n, 'de'),
-      url: n.organizerId ? `/manage/${n.organizerId}` : '/manage',
+      url: urlOf(ctx, n),
       tokens: await tokensOf(ctx, n.userId),
       // Only magic-link users have a readable address; Apple and Google identities keep none, so they get push only.
-      email: await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: n.userId }),
+      email: OWN_MAIL(n.kind) ? null : await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: n.userId }),
     };
   },
 });

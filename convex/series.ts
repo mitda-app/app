@@ -4,7 +4,9 @@ import { ConvexError, v, type ObjectType } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, gateManager as gate, limitCreates, needsReview } from './lib/access';
+import { approvedEdit } from './admin';
+import { audit, gateManager as gate, limitCreates, marksUnseen, needsReview } from './lib/access';
+import { changedFields } from './lib/inbox';
 import { checkEvent } from './lib/manage';
 import { addDays, isDate, isTime, localDate, occurrences, startMs } from './lib/series';
 import { MIN } from './lib/time';
@@ -24,7 +26,7 @@ type Series = Doc<'eventSeries'>;
 
 // The rule and content fields; the place arrives from the form as a plain string.
 const fields = {
-  ...schema.tables.eventSeries.validator.omit('organizerId', 'cityId', 'placeId', 'skipDates', 'status', 'review', 'reviewNote').fields,
+  ...schema.tables.eventSeries.validator.omit('organizerId', 'cityId', 'placeId', 'skipDates', 'status', 'review', 'reviewNote', 'unseen').fields,
   placeId: v.optional(v.string()),
 };
 type Input = ObjectType<typeof fields>;
@@ -262,6 +264,7 @@ export const create = mutation({
       skipDates: [],
       status: 'active',
       review,
+      ...(!review && marksUnseen(access) && { unseen: true as const }), // its dates inherit nothing: the series is what an admin looks at
     });
     const created = await materialize(ctx, seriesId);
     await audit(ctx, access, 'series.create', { organizerId: access.organizer._id, target: seriesId });
@@ -303,17 +306,19 @@ export const update = mutation({
     const access = await gate(ctx, organizerId);
     const old = await need(ctx, access.organizer._id, seriesId);
     if (old.status !== 'active') throw new ConvexError('series ended');
-    // Admins put a rejected series live. For venues, anything rejected, pending or edited before they are trusted
-    // waits for review; the dates already out stay as approved until then (admin approval syncs them).
-    const review = access.asAdmin
-      ? old.review === 'rejected' ? undefined : old.review
-      : old.review || needsReview(access) ? ('pending' as const) : undefined;
-    const data = { ...(await clean(ctx, old.organizerId, input)), review, reviewNote: undefined };
+    // An admin's save puts the series live: a rejected one, and a waiting one ("Anpassen & freigeben", its approval).
+    // For venues, anything rejected, pending or edited at level `new` waits for review; the dates already out stay as
+    // approved until then (admin approval syncs them).
+    const review = access.asAdmin ? undefined : old.review || needsReview(access) ? ('pending' as const) : undefined;
+    const approving = access.asAdmin && old.review === 'pending';
+    const cleaned = await clean(ctx, old.organizerId, input);
+    const data = { ...cleaned, review, reviewNote: undefined, ...(!review && marksUnseen(access) ? { unseen: true as const } : approving && { unseen: undefined }) };
     await ctx.db.patch(old._id, data);
     const s: Series = { ...old, ...data };
     if (!review) await syncEvents(ctx, s);
     const created = await materialize(ctx, s._id);
     await audit(ctx, access, 'series.update', { organizerId: s.organizerId, target: s._id });
+    if (approving) await approvedEdit(ctx, access.user, 'series', s._id, s.organizerId, s.title, changedFields(old, cleaned));
     return { review: review ?? null, created };
   },
 });

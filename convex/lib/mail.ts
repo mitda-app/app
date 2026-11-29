@@ -61,7 +61,7 @@ export function render(m: Mail, site: string = env.SITE_URL): { html: string; te
 <tr><td bgcolor="${C.flamingo}" style="padding:28px 28px 32px;background:${C.flamingo};background-image:radial-gradient(circle at 100% 100%,${C.plum} 0%,${C.flamingo} 70%)">
 <a href="${esc(safeUrl(site))}" style="text-decoration:none"><img src="${esc(site)}/mail/wordmark.png" width="88" height="24" alt="mitda" style="display:block;border:0;margin:0 0 36px;font:800 20px/24px ${DISPLAY};color:${C.ink}"></a>
 <h1 style="margin:0;font:800 30px/1.15 ${DISPLAY};color:${C.ink}">${esc(m.title)}</h1></td></tr>
-<tr><td style="padding:28px 28px 12px">${m.lines.map((l) => p(esc(l))).join('')}${button}${code}${(m.after ?? []).map(fine).join('')}</td></tr>
+<tr><td style="padding:28px 28px 12px">${m.lines.map((l) => p(esc(l).replace(/\n/g, '<br>'))).join('')}${button}${code}${(m.after ?? []).map(fine).join('')}</td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
 <p style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">Bist du mitda?</p>

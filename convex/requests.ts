@@ -1,21 +1,30 @@
 // "Join mitda" and "Das ist mein Place" requests, venue side (docs/tech/MANAGE.md). Admin side: convex/admin.ts.
 import { ConvexError, v } from 'convex/values';
 
+import { components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { authUserId, claimable, membershipOf, requireUser } from './lib/access';
 import { emailValue, isBanned } from './lib/bans';
 import { requireCity } from './lib/city';
 import { isDisposable } from './lib/disposable';
 import { env } from './lib/env';
 import { isEmail, normalEmail } from './lib/loginCode';
-import { text } from './lib/manage';
+import { checkCoords, text } from './lib/manage';
 import { caller, hit } from './lib/rateLimit';
 import { mailTo } from './lib/send';
 import { DAY, HOUR } from './lib/time';
 
-
 const MAX_PENDING = 3;
+
+/** Where the picked address suggestion is (join only): both or neither, and real coordinates. */
+function spotOf(a: { lat?: number; lng?: number }) {
+  if ((a.lat === undefined) !== (a.lng === undefined)) throw new ConvexError('bad coordinates');
+  checkCoords(a.lat, a.lng);
+  return a.lat === undefined ? {} : { lat: a.lat, lng: a.lng! };
+}
+
+const spotArgs = { lat: v.optional(v.number()), lng: v.optional(v.number()) };
 
 function contactFields(args: { contactName: string; contact: string; message?: string }) {
   // The message keeps its line breaks, so it skips text()'s whitespace collapse.
@@ -26,6 +35,11 @@ function contactFields(args: { contactName: string; contact: string; message?: s
     contact: text(args.contact, 3, 120, 'bad contact'),
     message: message || undefined,
   };
+}
+
+/** The kind of place (bar, club, …) from the join forms: a short label, or nothing ("something else"). */
+function kindOf(category: string | undefined) {
+  return category?.trim() ? { category: text(category, 1, 40, 'bad categories') } : {};
 }
 
 function pendingOf(ctx: QueryCtx, userId: Id<'users'>) {
@@ -44,6 +58,8 @@ export const submitJoin = mutation({
     contactName: v.string(),
     contact: v.string(),
     message: v.optional(v.string()),
+    category: v.optional(v.string()),
+    ...spotArgs,
   },
   handler: async (ctx, args) => {
     const user = await requireUser(ctx);
@@ -51,6 +67,8 @@ export const submitJoin = mutation({
       venueName: text(args.venueName, 2, 80, 'bad venue name'),
       address: text(args.address, 5, 200, 'bad address'),
       ...contactFields(args),
+      ...kindOf(args.category),
+      ...spotOf(args),
     };
     const { cityId, citySlug } = args;
     const city = cityId ? await ctx.db.get(cityId) : citySlug ? await requireCity(ctx, citySlug) : null;
@@ -75,6 +93,8 @@ export const apply = mutation({
     message: v.optional(v.string()),
     website: v.optional(v.string()),
     citySlug: v.optional(v.string()),
+    category: v.optional(v.string()),
+    ...spotArgs,
   },
   handler: async (ctx, args): Promise<'sent'> => {
     const email = normalEmail(args.email);
@@ -85,6 +105,8 @@ export const apply = mutation({
       venueName: text(args.venueName, 2, 80, 'bad venue name'),
       address: text(args.address, 5, 200, 'bad address'),
       ...contactFields({ contactName: args.contactName, contact: phone ? `${email} · ${phone}` : email, message: args.message }),
+      ...kindOf(args.category),
+      ...spotOf(args),
     };
     if (args.website) return 'sent';
     const who = await caller(ctx);
@@ -146,6 +168,79 @@ export const submitClaim = mutation({
   },
 });
 
+/** The caller's own request while it still waits for us; anything else is "no request". */
+async function ownPending(ctx: MutationCtx, requestId: string) {
+  const user = await requireUser(ctx);
+  const id = ctx.db.normalizeId('requests', requestId);
+  const row = id ? await ctx.db.get(id) : null;
+  if (!row || row.userId !== user._id || row.status !== 'pending') throw new ConvexError('no request');
+  return row;
+}
+
+/**
+ * Change a join request that still waits (a claim is about a listed place: only its contact can change). A new picked
+ * position (`lat`/`lng`) replaces the old one; a changed address without one drops it (it was the old address's).
+ */
+export const update = mutation({
+  args: {
+    requestId: v.string(),
+    venueName: v.optional(v.string()),
+    address: v.optional(v.string()),
+    category: v.optional(v.string()),
+    contactName: v.string(),
+    contact: v.string(),
+    message: v.optional(v.string()),
+    ...spotArgs,
+  },
+  handler: async (ctx, args) => {
+    const row = await ownPending(ctx, args.requestId);
+    const spot = spotOf(args);
+    const address = row.kind === 'join' ? text(args.address ?? row.address, 5, 200, 'bad address') : row.address;
+    await ctx.db.patch(row._id, {
+      ...contactFields(args),
+      ...(row.kind === 'join' && {
+        venueName: text(args.venueName ?? row.venueName, 2, 80, 'bad venue name'),
+        address,
+        category: kindOf(args.category).category, // unset = "something else"
+        ...(spot.lat !== undefined ? spot : address !== row.address && { lat: undefined, lng: undefined }),
+      }),
+    });
+  },
+});
+
+/** Take a waiting request back: the row is gone, nothing for us to decide. */
+export const cancel = mutation({
+  args: { requestId: v.string() },
+  handler: async (ctx, { requestId }) => ctx.db.delete((await ownPending(ctx, requestId))._id),
+});
+
+/** How long a request waits before its sender may ask for an answer, and between two asks. */
+export const NUDGE_AFTER = DAY;
+
+/** "Antwort anfordern": puts the request back on top of our queue. */
+export const nudge = mutation({
+  args: { requestId: v.string() },
+  handler: async (ctx, { requestId }) => {
+    const row = await ownPending(ctx, requestId);
+    const now = Date.now();
+    if (now - (row.nudgedAt ?? row._creationTime) < NUDGE_AFTER) throw new ConvexError('too early');
+    await ctx.db.patch(row._id, { nudgedAt: now });
+  },
+});
+
+/** What a request's contact fields start with: the account's name and, for a magic-link account, its address (Apple and Google keep none). */
+export const prefill = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await authUserId(ctx);
+    if (!userId) return null;
+    return {
+      name: (await ctx.db.get(userId))?.name ?? '',
+      email: (await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId })) ?? '',
+    };
+  },
+});
+
 /** The caller's own requests, newest first. */
 export const mine = query({
   args: {},
@@ -166,6 +261,13 @@ export const mine = query({
       address: r.address,
       status: r.status,
       rejectReason: r.rejectReason ?? null,
+      category: r.category ?? null,
+      reviewedAt: r.reviewedAt ?? null,
+      // The sender's own words, so a waiting request can be changed.
+      contactName: r.contactName,
+      contact: r.contact,
+      message: r.message ?? null,
+      nudgedAt: r.nudgedAt ?? null,
     }));
   },
 });

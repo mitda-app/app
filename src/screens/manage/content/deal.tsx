@@ -19,7 +19,7 @@ import { haptic } from '@/utils/haptics';
 import { endOfDay, fromHHMM, isoWeekday, startOfDay, toHHMM } from '@/utils/manage-dates';
 import { errorText } from '@/utils/manage-error';
 
-import { DangerButton, PageState } from '../page';
+import { DangerButton, InfoCard, PageState } from '../page';
 import { guessAgeMin } from './alcohol';
 import { tierProblems } from './program';
 import { Danger, Done, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Outcome, type Places } from './shared';
@@ -36,14 +36,21 @@ const ALCOHOL = ([0, 16, 18] as const).map((value) => ({ value, label: t(`manage
 // Starter templates: the texts live in i18n (`manage.content.preset.<key>`), one perk per group size.
 // `alcohol` unset = the venue answers the question (the keyword guess preselects). `free` = comes with an alcohol-free variant.
 const PRESETS: readonly { key: string; sizes: number[]; alcohol?: Alcohol; weekdays?: number[]; free?: boolean }[] = [
+  // First the two that fit any place, then the ones for bars.
+  { key: 'stairs', sizes: [4, 8] },
+  { key: 'entry', sizes: [4], alcohol: 0 },
   { key: 'shots', sizes: [4], alcohol: 18, free: true },
   { key: 'pitcher', sizes: [6], alcohol: 16 },
   { key: 'tuesday', sizes: [4], weekdays: [2] },
   { key: 'snack', sizes: [5], alcohol: 0 },
-  { key: 'stairs', sizes: [4, 8] },
   { key: 'sekt', sizes: [8], alcohol: 16, free: true },
 ];
 const PRESET_CHIPS = PRESETS.map((p) => ({ value: p.key, label: t(`manage.content.preset.${p.key}.label`) }));
+// Perks to tap instead of typing (a new deal only): the chip's text becomes the perk, and stays editable.
+const PERK_CHIPS = (['percent', 'twoForOne', 'entry', 'drink', 'shots', 'snack'] as const).map((key) => {
+  const label = t(`manage.content.perkExample.${key}`);
+  return { value: label, label };
+});
 const bySize = (a: Tier, b: Tier) => a.size - b.size;
 const RULES: Rule[] = ['perTable', 'notCombinable', 'reservation', 'dineIn'];
 const GUEST_PERIODS = (['day', 'week', 'month', 'ever'] as const).map((value) => ({ value, label: t(`manage.content.guestPeriod.${value}`) }));
@@ -256,6 +263,16 @@ function DealForm({
         </View>
       }>
       <ReviewNotice review={existing?.review} note={existing?.reviewNote} />
+      {/* A new deal only, and there from the first frame: nothing below it moves. */}
+      {existing ? null : (
+        <InfoCard
+          icon="group"
+          title={t('manage.content.dealHowTitle')}
+          body={t('manage.content.dealHow')}
+          hint={t('manage.content.dealHowPreview')}
+          action={{ label: t('manage.content.dealHowMore'), onPress: () => router.push(`/manage/${org}/guide` as Href) }}
+        />
+      )}
       {existing && existing.status !== 'draft' ? (
         <Section>
           <SwitchRow label={t('manage.content.active')} hint={t('manage.content.activeHint')} value={active} onValueChange={toggle} />
@@ -295,11 +312,20 @@ function DealForm({
                   maxLength={120}
                   error={tried && problem === 'perk' ? t('manage.content.perkMissing') : undefined}
                 />
+                {existing ? null : (
+                  <View>
+                    <ThemedText variant="subhead" tone="secondaryLabel" style={{ paddingHorizontal: space.lg, paddingTop: space.md }}>
+                      {t('manage.content.perkExamples')}
+                    </ThemedText>
+                    <PickOne options={PERK_CHIPS} value={PERK_CHIPS.find((c) => c.value === x.perk)?.value} onChange={(perk) => setTier(x.key, { perk: perk ?? '' })} />
+                  </View>
+                )}
                 <Field
                   label={t('manage.content.condition')}
                   value={x.condition}
                   onChangeText={(condition) => setTier(x.key, { condition })}
                   placeholder={t('manage.content.conditionPlaceholder')}
+                  hint={t('manage.content.conditionHint')}
                   maxLength={80}
                 />
                 {alcohol ? (
@@ -401,7 +427,7 @@ function DealForm({
                 }
               />
               <ChoiceChips single options={GUEST_PERIODS} value={[perGuest.period]} onChange={([period]) => setPerGuest((g) => ({ ...g, period }))} />
-              <Field label={t('manage.content.cap')} value={cap} onChangeText={setCap} keyboardType="number-pad" maxLength={5} />
+              <Field label={t('manage.content.cap')} value={cap} onChangeText={setCap} hint={t('manage.content.capHint')} keyboardType="number-pad" maxLength={5} />
               {cap.trim() ? <ChoiceChips single options={CAP_PERIODS} value={[capPeriod]} onChange={([period]) => setCapPeriod(period)} /> : null}
             </Section>
             <Section title={t('manage.content.rules')}>
@@ -413,7 +439,7 @@ function DealForm({
                   onValueChange={(on) => setRules((list) => (on ? [...list, rule] : list.filter((x) => x !== rule)))}
                 />
               ))}
-              <Field label={t('manage.content.finePrint')} value={finePrint} onChangeText={setFinePrint} multiline maxLength={300} />
+              <Field label={t('manage.content.finePrint')} value={finePrint} onChangeText={setFinePrint} hint={t('manage.content.finePrintHint')} multiline maxLength={300} />
             </Section>
           </View>
         </Appear>

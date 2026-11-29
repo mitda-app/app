@@ -42,6 +42,9 @@ crons.daily('delete old visits', { hourUTC: 3, minuteUTC: 50 }, internal.visits.
 crons.hourly('fraud alerts', { minuteUTC: 10 }, internal.alerts.check, {});
 crons.daily('delete old security events', { hourUTC: 3, minuteUTC: 55 }, internal.alerts.cleanup, {});
 
+// Admin area (ADMIN.md "Digest"): venues' journey stages hourly; the admins' digest at 08:00 city time.
+crons.hourly('admin digest', { minuteUTC: 2 }, internal.digest.tick, {});
+
 // Finder (FINDS.md): read every source for new, changed and vanished events; OpenStreetMap for places once a day.
 crons.hourly('read sources', { minuteUTC: 35 }, internal.finder.tick, {});
 

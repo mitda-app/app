@@ -111,7 +111,7 @@ test('budget is a constraint until relaxed', () => {
 });
 
 test('Kneipentour: only bars, starts at the given bar', () => {
-  const cands = [place('b1', 'bar', 0), place('b2', 'bar', 1), place('b3', 'bar', 2), place('b4', 'bar', 3), place('c1', 'club', 4), event('e1', 60, 5)];
+  const cands = [place('b1', 'bar', 0), place('b2', 'bar', 1), place('b3', 'bar', 2), place('b4', 'beergarden', 3), place('c1', 'club', 4), place('k1', 'cafe', 1), event('e1', 60, 5)];
   const top = build(cands, { tour: true, startId: 'b3' });
   assert.equal(top.stops.length, 4);
   assert.equal(top.stops[0].id, 'b3');
@@ -159,6 +159,18 @@ test('a tour keeps its start even with unknown hours', () => {
   const top = build(cands, { tour: true, startId: 'b1' });
   assert.equal(top.stops[0].id, 'b1');
   assert.equal(top.stops.length, 4);
+});
+
+test('dinner opens the evening, never later: food → event → bar', () => {
+  const top = build([place('f1', 'food', 0), event('e1', 150, 1), place('b1', 'bar', 2)]); // event 20:30
+  assert.deepEqual(top.stops.map((s) => s.id), ['f1', 'e1', 'b1']);
+  assert.ok(top.stops[0].at >= at(17, 30));
+  assert.equal(placeStopType(['bar', 'food']), 'bar');
+});
+
+test('no dinner after the kitchens close', () => {
+  const top = build([place('f1', 'food', 0), place('b1', 'bar', 1), place('c1', 'club', 2)], { now: at(22) });
+  assert.ok(top.stops.every((s) => s.id !== 'f1'), JSON.stringify(top.stops));
 });
 
 test('price levels', () => {

@@ -9,7 +9,7 @@ export const de = {
   roleHint: {
     owner: 'Darf alles, auch das Team verwalten.',
     manager: 'Pflegt Events, Deals und Places.',
-    staff: 'Löst bald Deal-Codes ein, sonst nichts.',
+    staff: 'Sieht, was Gäste heute einlösen, und das Zeichen des Abends. Sonst nichts.',
   },
   remove: 'Entfernen',
   removeConfirm: '%{name} aus dem Team entfernen?',
@@ -51,7 +51,7 @@ export const en: typeof de = {
   roleHint: {
     owner: 'Can do everything, including managing the team.',
     manager: 'Looks after events, deals and Places.',
-    staff: 'Will redeem deal codes soon, nothing else.',
+    staff: 'Sees what guests redeem today and the sign of the night. Nothing else.',
   },
   remove: 'Remove',
   removeConfirm: 'Remove %{name} from the team?',

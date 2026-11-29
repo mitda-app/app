@@ -8,6 +8,8 @@ export const de = {
   tooManyRequests: 'Du hast schon einige offene Anfragen. Warte, bis wir sie geprüft haben.',
   alreadyClaimed: 'Dieser Place gehört schon jemandem. Schreib uns, wenn das nicht stimmt.',
   alreadyRequested: 'Deine Anfrage dazu läuft schon.',
+  noRequest: 'Diese Anfrage ist schon entschieden oder zurückgezogen.',
+  tooEarly: 'Wir sind noch dran. Nachfragen kannst du einmal am Tag.',
   noPlace: 'Dazu fehlt noch ein Place.',
   tooManyInvites: 'Zu viele offene Einladungen. Warte, bis welche angenommen oder abgelaufen sind.',
   inviteInvalid: 'Die Einladung ist abgelaufen oder schon benutzt.',
@@ -76,6 +78,11 @@ export const de = {
   badBirth: 'Das Geburtsdatum passt so nicht.',
   // manage-error.ts keeps the hyphen of 'bad alcohol-free'.
   'badAlcohol-free': 'Die alkoholfreie Variante braucht einen Titel und bei mindestens einer Staffel einen Vorteil (je mindestens 2 Zeichen).',
+  // Conversations and saved replies (convex/threads.ts, convex/replies.ts)
+  badBody: 'Die Nachricht ist leer oder zu lang (höchstens 4000 Zeichen).',
+  badAbout: 'Der angehängte Eintrag passt so nicht. Nimm ihn raus und schick die Nachricht nochmal.',
+  badTarget: 'Dieses Gespräch gibt es so nicht.',
+  badInput: 'Titel (bis 80 Zeichen) und Text (bis 4000 Zeichen) dürfen nicht leer sein.',
 };
 
 export const en: typeof de = {
@@ -87,6 +94,8 @@ export const en: typeof de = {
   tooManyRequests: 'You already have several open requests. Wait until we have reviewed them.',
   alreadyClaimed: 'This Place already belongs to someone. Write to us if that’s wrong.',
   alreadyRequested: 'Your request for this is already in.',
+  noRequest: 'This request has already been decided or withdrawn.',
+  tooEarly: 'We are still on it. You can ask once a day.',
   noPlace: 'This needs a Place first.',
   tooManyInvites: 'Too many open invites. Wait until some are accepted or expire.',
   inviteInvalid: 'The invite has expired or was already used.',
@@ -152,4 +161,8 @@ export const en: typeof de = {
   soldOut: 'The deal is gone for today.',
   badBirth: 'That date of birth doesn’t work.',
   'badAlcohol-free': 'The alcohol-free version needs a title and a perk on at least one tier (2 characters or more each).',
+  badBody: 'The message is empty or too long (4000 characters at most).',
+  badAbout: 'The attached entry doesn’t work. Remove it and send the message again.',
+  badTarget: 'This conversation doesn’t exist like that.',
+  badInput: 'Title (up to 80 characters) and text (up to 4000 characters) can’t be empty.',
 };

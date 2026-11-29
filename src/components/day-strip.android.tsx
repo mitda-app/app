@@ -3,18 +3,19 @@ import { FilterChip, Row, Text } from '@expo/ui/jetpack-compose';
 import { onSizeChanged } from '@expo/ui/jetpack-compose/modifiers';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedReaction } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import type { DayStripProps } from '@/components/day-strip';
 import { space } from '@/constants/theme';
-import { edgeFade, ScrollHint, useRevealStrip } from '@/components/scroll-hint';
+import { edgeFade, useRevealStrip } from '@/components/scroll-hint';
 import { haptic } from '@/utils/haptics';
 
 /**
  * Android's uniform for the day strip: a scrolling row of native Material 3 filter chips. The selection animation
  * (container colour, check mark) is the system's; a sliding highlight is the iOS look. Scrolls the pick into view.
  * One Compose host for the whole row (not one per chip), and the scroll view's own fading edge instead of a mask, so
- * scrolling redraws nothing but the row.
+ * scrolling redraws nothing but the row. The fading edge alone says "more this way": no chevron, it sat on the chip text.
  */
 export function DayStrip<T extends string>({ options, value, onChange, label }: DayStripProps<T>) {
   const { more, scroll, place } = useRevealStrip(value);
@@ -31,6 +32,14 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
     });
   });
   useEffect(() => placeAll(), [widths]);
+  // RN draws a fading edge at full strength whatever the scroll position, so each end fades only while it hides more.
+  const [ends, setEnds] = useState({ start: 0, end: 0 });
+  useAnimatedReaction(
+    () => ({ start: more.left.get() > 0 ? edgeFade : 0, end: more.right.get() > 0 ? edgeFade : 0 }),
+    (now, before) => {
+      if (now.start !== before?.start || now.end !== before?.end) scheduleOnRN(setEnds, now);
+    },
+  );
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -38,7 +47,7 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
         {...scroll}
         horizontal
         showsHorizontalScrollIndicator={false}
-        fadingEdgeLength={edgeFade}
+        fadingEdgeLength={ends}
         style={{ flex: 1 }}
         accessibilityLabel={label}>
         <Host matchContents>
@@ -61,8 +70,6 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
           </Row>
         </Host>
       </Animated.ScrollView>
-      <ScrollHint side="left" show={more.left} />
-      <ScrollHint side="right" show={more.right} />
     </View>
   );
 }

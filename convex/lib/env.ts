@@ -24,4 +24,7 @@ export const env = {
   GEMINI_API_KEY: read('GEMINI_API_KEY'), // Google AI Studio
   GEMINI_MODEL: read('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
   ATTEST_ENFORCE: read('ATTEST_ENFORCE'), // '1' = deal claims from the app need an attested device
+  // Mail replies into conversations (docs/tech/ADMIN.md): no secret = /resend/inbound answers 503; no domain = no reply_to.
+  RESEND_WEBHOOK_SECRET: read('RESEND_WEBHOOK_SECRET'),
+  REPLY_DOMAIN: read('REPLY_DOMAIN').toLowerCase(),
 };

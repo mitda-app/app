@@ -39,7 +39,14 @@ export async function expoSend(messages: readonly ({ to: string } & Record<strin
 }
 
 /** One branded mail, delivered after the mutation commits (retried by email.deliver). No key set (dev): nothing is sent. */
-export async function mailTo(ctx: Pick<MutationCtx, 'scheduler'>, to: string, subject: string, mail: Mail, backoffMs = 2000) {
+export async function mailTo(
+  ctx: Pick<MutationCtx, 'scheduler'>,
+  to: string,
+  subject: string,
+  mail: Mail,
+  backoffMs = 2000,
+  extra: { replyTo?: string; headers?: Record<string, string> } = {},
+) {
   if (!env.RESEND_API_KEY) return;
   await ctx.scheduler.runAfter(0, internal.email.deliver, {
     apiKey: env.RESEND_API_KEY,
@@ -47,6 +54,7 @@ export async function mailTo(ctx: Pick<MutationCtx, 'scheduler'>, to: string, su
     to: [to],
     subject,
     ...render(mail),
+    ...extra,
     attempt: 0,
     maxAttempts: 3,
     backoffMs,

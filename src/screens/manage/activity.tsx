@@ -25,16 +25,23 @@ import { VenueReports } from './reports';
 type Notice = FunctionReturnType<typeof api.notify.mine>[number];
 
 // Kinds: convex/lib/notify.ts. i18n keys can't hold a dot, so each kind names its own.
-const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: 'item' | 'venue'; reason?: boolean }> = {
+// `reason`: the detail is a reason ("Grund: …"); `detail`: the kind words its detail itself (`notice.<key>.detail`).
+const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: 'item' | 'venue'; reason?: boolean; detail?: boolean }> = {
   'item.approved': { key: 'itemApproved', icon: 'checked', fallback: 'item' },
   'item.rejected': { key: 'itemRejected', icon: 'warning', fallback: 'item', reason: true },
   'item.hidden': { key: 'itemHidden', icon: 'eyeOff', fallback: 'item', reason: true },
+  'place.published': { key: 'placePublished', icon: 'eye', fallback: 'venue' },
   'place.changeApproved': { key: 'placeChangeApproved', icon: 'store', fallback: 'venue' },
   'place.changeRejected': { key: 'placeChangeRejected', icon: 'warning', fallback: 'venue', reason: true },
   'awareness.approved': { key: 'awarenessApproved', icon: 'checked', fallback: 'item' },
   'awareness.rejected': { key: 'awarenessRejected', icon: 'warning', fallback: 'item', reason: true },
   'request.approved': { key: 'requestApproved', icon: 'shield', fallback: 'venue' },
   'request.rejected': { key: 'requestRejected', icon: 'inbox', fallback: 'venue', reason: true },
+  'message.new': { key: 'messageNew', icon: 'mail', fallback: 'venue' },
+  'item.approvedEdited': { key: 'itemApprovedEdited', icon: 'checked', fallback: 'item', detail: true },
+  'trust.changed': { key: 'trustChanged', icon: 'shield', fallback: 'venue' },
+  'admin.message': { key: 'adminMessage', icon: 'mail', fallback: 'venue' },
+  'admin.digest': { key: 'adminDigest', icon: 'inbox', fallback: 'item' },
 };
 // A kind this build doesn't know yet still gets a readable row.
 const OTHER = { key: 'other', icon: 'bell', fallback: 'item' } as const;
@@ -48,7 +55,13 @@ function Row({ n, now, onPress }: { n: Notice; now: number; onPress: () => void 
   const kind = KINDS[n.kind] ?? OTHER;
   const title = t(`manage.shell.notice.${kind.key}.title`, { title: n.title?.trim() || t(`manage.shell.notice.fallback.${kind.fallback}`) });
   const detail = n.detail?.trim();
-  const body = detail ? (kind.reason ? t('manage.shell.notice.reason', { reason: detail }) : detail) : t(`manage.shell.notice.${kind.key}.body`);
+  const body = detail
+    ? kind.reason
+      ? t('manage.shell.notice.reason', { reason: detail })
+      : kind.detail
+        ? t(`manage.shell.notice.${kind.key}.detail`, { detail })
+        : detail
+    : t(`manage.shell.notice.${kind.key}.body`);
   const unread = !n.readAt;
   return (
     <ListRow
@@ -92,7 +105,14 @@ export function ManageActivity({ org }: { org: string }) {
   const open = (n: Notice) => {
     const venue = n.organizerId ?? (all ? undefined : org);
     let path = venue ? `/manage/${venue}` : '/manage';
-    if (n.kind.startsWith('request.')) {
+    if (n.kind.startsWith('admin.')) {
+      // A venue's message carries the venue as `target`, a requester's the request (`targetKind`): that one waits in the inbox.
+      const of = n.organizerId ?? (n.targetKind === 'request' ? undefined : n.target);
+      path = n.kind === 'admin.message' && of ? `/manage/admin/organizer/${of}` : '/manage/admin';
+    } else if (n.kind === 'message.new') {
+      // No venue yet: the conversation of the request, on the join page's card.
+      path = venue ? `/manage/${venue}/messages` : '/manage/join';
+    } else if (n.kind.startsWith('request.')) {
       if (n.kind !== 'request.approved' || !venue) path = '/manage/join';
     } else if (venue && n.target) {
       if (n.kind.startsWith('place.') || n.targetKind === 'place') path += `/place/${n.target}`;

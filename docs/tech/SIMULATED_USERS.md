@@ -70,7 +70,7 @@ export CONVEX_SELF_HOSTED_ADMIN_KEY="$(docker compose -p mitda-load exec backend
 npx convex env list    # must say "No environment variables set" on a fresh one: else you are on the dev backend
 for k in RESEND_API_KEY AUTH_APPLE_CLIENT_ID AUTH_APPLE_TEAM_ID AUTH_APPLE_KEY_ID AUTH_APPLE_PRIVATE_KEY AUTH_GOOGLE_CLIENT_ID AUTH_GOOGLE_CLIENT_SECRET; do npx convex env set $k not-configured; done
 npx convex env set SITE_URL http://localhost:3000 && npx convex env set IP_HASH_SALT load-test-salt
-npx convex deploy -y && npx convex run seed:run
+npx convex deploy -y
 # done: docker compose -p mitda-load down -v
 ```
 

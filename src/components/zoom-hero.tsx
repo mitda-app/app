@@ -12,9 +12,11 @@ const zoom = { max: 3, rubber: 0.25 } as const;
 
 // Module-level worklet: nested inside `onActivate` the React Compiler hoisted it out as a plain JS `_temp`, which the UI
 // thread can't call ("Tried to synchronously call a Remote Function").
+// Only the curve goes into the worklet: `ease` as a whole holds CSS easing objects the UI thread can't copy.
+const easeOut = ease.out;
 function fade(to: number, ms: number) {
   'worklet';
-  return withTiming(to, { duration: ms, easing: ease.out, reduceMotion: ReduceMotion.Never });
+  return withTiming(to, { duration: ms, easing: easeOut, reduceMotion: ReduceMotion.Never });
 }
 
 /**

@@ -3,7 +3,8 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, gateManager as gate, isTrusted, limitCreates, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
+import { approvedEdit } from './admin';
+import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
 import { claim, formState } from './lib/awareness';
 import { publicDeal } from './lib/deals';
 import { cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
@@ -16,6 +17,9 @@ import { deleteLinksOf } from './links';
 import { townIdFor } from './cities';
 import { checkDeal, checkEvent, checkPriceLevel, checkReason, labels, publishState, text } from './lib/manage';
 import { validHours } from './lib/hours';
+import { changedFields } from './lib/inbox';
+import { trustOf } from './lib/trust';
+import { placeGaps } from './lib/placeGaps';
 import { hit } from './lib/rateLimit';
 import { CITY_TZ, DAY, fromWallClock, HOUR, nightOf } from './lib/time';
 import schema, { hours as hoursValidator, imageFields, setting, slot } from './schema';
@@ -30,6 +34,9 @@ function need<T>(doc: T | null, code = 'not found') {
 }
 
 const who = (access: Access) => ({ asAdmin: access.asAdmin, needsReview: needsReview(access) });
+
+/** A save that leaves the item live, by a venue at level `trusted`: an admin looks at it afterwards (the `look` lane). */
+const unseen = (access: Access, live: boolean) => (live && marksUnseen(access) ? { unseen: true as const } : {});
 
 function placesOf(ctx: QueryCtx, organizerId: Id<'organizers'>) {
   return ctx.db
@@ -213,13 +220,15 @@ export const home = query({
       organizer: {
         _id: organizer._id,
         name: organizer.name,
+        since: organizer._creationTime, // when we accepted the venue
         trusted: isTrusted(organizer),
+        trust: trustOf(organizer), // 'new' | 'trusted' | 'partner' (docs/tech/ADMIN.md)
         approvedCount: organizer.approvedCount,
         trustAfter: TRUST_AFTER,
         role: access.role,
         asAdmin: access.asAdmin,
       },
-      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null })),
+      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null, gaps: placeGaps(p) })),
       events: events.map((e) => eventOut(e, placeNames)),
       deals: deals.flat(),
     };
@@ -272,6 +281,7 @@ export const place = query({
       pendingChange: p.pendingChange ?? null,
       reviewNote: p.reviewNote ?? null,
       hours: p.hours ?? null,
+      gaps: placeGaps(p),
       ...formState(p),
       ...(await imageOut(ctx, p)),
     };
@@ -314,7 +324,7 @@ export const updatePlace = mutation({
       ...(args.awareness && claim(args.awareness, [p.awareness], access.asAdmin)),
       ...(await imageDoc(ctx, args, p)),
       // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.
-      ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
+      ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.unset?.length && { unset: args.hours.unset }), ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
       verifiedAt: Date.now(),
       ...identity,
     });
@@ -400,6 +410,7 @@ export const createEvent = mutation({
       ...(await imageDoc(ctx, args)),
       ...(await eventAwareness(ctx, access, args)),
       ...state,
+      ...unseen(access, state.status === 'published'),
       cityId: access.organizer.cityId,
       organizerId: access.organizer._id,
       source: 'organizer',
@@ -424,19 +435,25 @@ export const updateEvent = mutation({
     // item, or a claim, would let it rewrite live content unseen).
     const publish = e.status === 'draft' ? !(args.draft && !e.review) : e.status === 'published' && needsReview(access);
     const state = publish ? publishState(who(access), e.review, 'published') : { status: e.status, review: e.review };
+    // An admin saving a waiting event ("Anpassen & freigeben") approves it.
+    const approving = access.asAdmin && e.review === 'pending';
+    const doc = { ...(await eventDoc(ctx, access, args)), ...(await imageDoc(ctx, args, e)) };
     await ctx.db.patch(e._id, {
-      ...(await eventDoc(ctx, access, args)),
-      ...(await imageDoc(ctx, args, e)),
+      ...doc,
       ...(await eventAwareness(ctx, access, args, e)),
       ...state,
       ...(publish && { reviewNote: undefined }), // resubmitted: the rejection reason is done
       ...(e.seriesId && { detached: true }), // "only this date": series edits no longer touch it
+      ...unseen(access, state.status === 'published'),
+      ...(approving && { unseen: undefined }),
       verifiedAt: Date.now(),
     });
     await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
     await announce(ctx, 'events', e._id);
     await eventChanged(ctx, e);
     await audit(ctx, access, 'event.update', { organizerId: access.organizer._id, target: e._id });
+    // The finder's events are not the venue's submission (as in admin.ts decide): no trust point, no notice.
+    if (approving) await approvedEdit(ctx, access.user, 'event', e._id, e.source === 'organizer' ? e.organizerId : undefined, doc.title, changedFields(e, doc));
     return { status: state.status, review: state.review ?? null };
   },
 });
@@ -453,7 +470,11 @@ export const setEventStatus = mutation({
     // Un-cancelling goes through the same gate as publishing: a cancelled event can be edited without review.
     else if (status === 'published' && (e.status === 'cancelled' || e.status === 'draft')) state = publishState(who(access), e.review, 'published');
     else throw new ConvexError('bad status'); // hidden by an admin, or cancelling a draft
-    await ctx.db.patch(e._id, { ...state, ...(e.status !== status && { reviewNote: undefined, cancelReason: status === 'cancelled' ? checkReason(reason) : undefined }) });
+    await ctx.db.patch(e._id, {
+      ...state,
+      ...(e.status !== status && { reviewNote: undefined, cancelReason: status === 'cancelled' ? checkReason(reason) : undefined }),
+      ...unseen(access, e.status === 'draft' && state.status === 'published'),
+    });
     await announce(ctx, 'events', e._id);
     await eventChanged(ctx, e);
     await audit(ctx, access, 'event.status', { organizerId: access.organizer._id, target: e._id, detail: state.status });
@@ -480,7 +501,7 @@ export const deleteEvent = mutation({
 // --- Deals ---
 
 const dealFields = {
-  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'review', 'reviewNote', 'announcedAt').fields,
+  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'review', 'reviewNote', 'announcedAt', 'unseen').fields,
   placeId: v.string(),
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
@@ -507,7 +528,7 @@ export const createDeal = mutation({
     const access = await gate(ctx, args.organizerId);
     await limitCreates(ctx, access);
     const state = args.draft ? { status: 'draft' as const, review: undefined } : publishState(who(access), undefined, 'active');
-    const dealId = await ctx.db.insert('deals', { ...(await dealDoc(ctx, access, args)), ...state });
+    const dealId = await ctx.db.insert('deals', { ...(await dealDoc(ctx, access, args)), ...state, ...unseen(access, state.status === 'active') });
     await announce(ctx, 'deals', dealId);
     await audit(ctx, access, 'deal.create', { organizerId: access.organizer._id, target: dealId });
     return { dealId, status: state.status, review: state.review ?? null };
@@ -521,9 +542,12 @@ export const updateDeal = mutation({
     const d = need(await findDeal(ctx, access, args.dealId));
     const publish = d.status === 'draft' ? !(args.draft && !d.review) : needsReview(access); // same rule as updateEvent
     const state = publish ? publishState(who(access), d.review, 'active') : { status: d.status, review: d.review };
-    await ctx.db.patch(d._id, { ...(await dealDoc(ctx, access, args)), ...state, ...clearNote(state) });
+    const approving = access.asAdmin && d.review === 'pending'; // "Anpassen & freigeben", as in updateEvent
+    const doc = await dealDoc(ctx, access, args);
+    await ctx.db.patch(d._id, { ...doc, ...state, ...clearNote(state), ...unseen(access, state.status === 'active'), ...(approving && { unseen: undefined }) });
     await announce(ctx, 'deals', d._id);
     await audit(ctx, access, 'deal.update', { organizerId: access.organizer._id, target: d._id });
+    if (approving) await approvedEdit(ctx, access.user, 'deal', d._id, access.organizer._id, doc.title, changedFields(d, doc));
     return { status: state.status, review: state.review ?? null };
   },
 });
@@ -541,7 +565,7 @@ export const setDealStatus = mutation({
       state = publishState(who(access), d.review, 'active');
     } else if (status === 'active' && d.review) state = publishState(who(access), d.review, 'active'); // hidden by an admin: back to review
     else state = { status, review: d.review }; // the pause switch
-    await ctx.db.patch(d._id, { ...state, ...clearNote(state) });
+    await ctx.db.patch(d._id, { ...state, ...clearNote(state), ...unseen(access, d.status === 'draft' && state.status === 'active') });
     await announce(ctx, 'deals', d._id);
     await audit(ctx, access, 'deal.status', { organizerId: access.organizer._id, target: d._id, detail: state.status });
     return { status: state.status, review: state.review ?? null };

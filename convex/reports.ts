@@ -5,7 +5,8 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, requireAdmin, requireRole } from './lib/access';
+import { audit, demote, requireAdmin, requireRole } from './lib/access';
+import { claimKey, clearClaim } from './lib/inbox';
 import { normalEmail } from './lib/loginCode';
 import { hit, saltedHash, tryHit } from './lib/rateLimit';
 import { checkReport, NO_HOURS, venueSees } from './lib/report';
@@ -40,7 +41,8 @@ async function roundReport(ctx: QueryCtx, r: Doc<'reports'>) {
   };
 }
 
-const openReports = (ctx: QueryCtx) =>
+/** The newest 200 open reports (the inbox's `report` lane). */
+export const openReports = (ctx: QueryCtx) =>
   ctx.db
     .query('reports')
     .withIndex('by_status', (q) => q.eq('status', 'open'))
@@ -83,25 +85,30 @@ export const send = internalMutation({
   },
 });
 
+/** One open report as admins see it (the `open` list and the inbox card). */
+export async function reportOut(ctx: QueryCtx, r: Doc<'reports'>) {
+  const target = await targetOf(ctx, r);
+  return {
+    _id: r._id,
+    _creationTime: r._creationTime,
+    kind: r.kind,
+    targetId: r.targetId,
+    title: target?.title ?? null,
+    organizerId: target?.organizerId ?? null, // whose item it is now
+    reason: r.reason,
+    note: r.note ?? null,
+    email: r.email ?? null,
+    // 'round' (convex/rounds.ts report): who it is about, who reported, and whether the round still exists.
+    round: r.kind === 'round' ? await roundReport(ctx, r) : null,
+  };
+}
+
 /** Admin queue: every open report, newest first. */
 export const open = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    return Promise.all(
-      (await openReports(ctx)).map(async (r) => ({
-        _id: r._id,
-        _creationTime: r._creationTime,
-        kind: r.kind,
-        targetId: r.targetId,
-        title: (await targetOf(ctx, r))?.title ?? null,
-        reason: r.reason,
-        note: r.note ?? null,
-        email: r.email ?? null,
-        // 'round' (convex/rounds.ts report): who it is about, who reported, and whether the round still exists.
-        round: r.kind === 'round' ? await roundReport(ctx, r) : null,
-      })),
-    );
+    return Promise.all((await openReports(ctx)).map((r) => reportOut(ctx, r)));
   },
 });
 
@@ -124,16 +131,21 @@ export const forOrganizer = query({
   },
 });
 
-/** "Erledigt": closes the report and drops the email (it was only there for the confirmation and the answer). */
+/**
+ * "Erledigt": closes the report and drops the email (it was only there for the confirmation and the answer).
+ * `upheld`: the report was right; the venue whose item it is drops a trust level (docs/tech/ADMIN.md).
+ */
 export const resolve = mutation({
-  args: { id: v.id('reports') },
-  handler: async (ctx, { id }) => {
+  args: { id: v.id('reports'), upheld: v.optional(v.boolean()) },
+  handler: async (ctx, { id, upheld }) => {
     const user = await requireAdmin(ctx);
     const report = await ctx.db.get(id);
     if (!report) throw new ConvexError('not found');
     if (report.status !== 'open') throw new ConvexError('not pending');
     await ctx.db.patch(id, { status: 'done', resolvedBy: user._id, resolvedAt: Date.now(), email: undefined });
-    await audit(ctx, { user }, 'admin.report.resolve', { target: report.targetId, detail: report.reason });
+    await clearClaim(ctx, claimKey('report', id));
+    await audit(ctx, { user }, 'admin.report.resolve', { target: report.targetId, detail: upheld ? `${report.reason}; upheld` : report.reason });
+    if (upheld) await demote(ctx, user, (await targetOf(ctx, report))?.organizerId, `report ${id}: ${report.reason}`);
   },
 });
 

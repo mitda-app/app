@@ -3,9 +3,14 @@ import * as admin from './admin';
 import * as awareness from './awareness';
 import * as content from './content';
 import * as error from './error';
+import * as guide from './guide';
+import * as inbox from './inbox';
 import * as requests from './requests';
+import * as search from './search';
 import * as shell from './shell';
 import * as team from './team';
+import * as threads from './threads';
+import * as venues from './venues';
 
-export const de = { shell: shell.de, error: error.de, requests: requests.de, admin: admin.de, content: content.de, team: team.de, awareness: awareness.de };
-export const en: typeof de = { shell: shell.en, error: error.en, requests: requests.en, admin: admin.en, content: content.en, team: team.en, awareness: awareness.en };
+export const de = { shell: shell.de, error: error.de, requests: requests.de, admin: admin.de, content: content.de, team: team.de, awareness: awareness.de, guide: guide.de, inbox: inbox.de, venues: venues.de, threads: threads.de, search: search.de };
+export const en: typeof de = { shell: shell.en, error: error.en, requests: requests.en, admin: admin.en, content: content.en, team: team.en, awareness: awareness.en, guide: guide.en, inbox: inbox.en, venues: venues.en, threads: threads.en, search: search.en };

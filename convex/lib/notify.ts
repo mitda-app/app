@@ -8,9 +8,16 @@ export type NotifyKind =
   | 'item.approved' // event, deal or series went live
   | 'item.rejected' // detail = reason
   | 'item.hidden' // an admin took it out of the feed; detail = reason
+  | 'place.published' // we put a venue's hidden place on the map: guests see it from now on
   | 'place.changeApproved'
   | 'place.changeRejected'
   | 'request.approved'
+  // Admin area v3 (docs/tech/ADMIN.md)
+  | 'message.new' // to the venue: we wrote in its conversation; detail = the message's start
+  | 'item.approvedEdited' // approved after an admin changed it; detail = the changed fields
+  | 'trust.changed' // detail = the new level
+  | 'admin.message' // to admins: a venue wrote; title = the venue
+  | 'admin.digest' // to admins, daily; detail = the digest line
   | 'request.rejected'
   | 'awareness.approved' // awareness signals of a place or event (convex/awareness.ts)
   | 'awareness.rejected' // detail = reason
@@ -54,6 +61,10 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       title: `${t ?? 'Dein Eintrag'} ist nicht mehr im Feed`,
       body: d ?? 'Wir haben es rausgenommen. Meld dich bei uns, wenn du Fragen hast.',
     }),
+    'place.published': (t) => ({
+      title: t ? `${t} ist jetzt sichtbar` : 'Dein Ort ist jetzt sichtbar',
+      body: 'Gäste finden dich ab sofort in mitda. Teil deinen Link.',
+    }),
     'place.changeApproved': (t) => ({
       title: t ? `Deine Änderung an ${t} ist live` : 'Deine Änderung ist live',
       body: 'Name und Adresse sind aktualisiert.',
@@ -70,6 +81,14 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       title: t ? `Awareness-Angaben für ${t} nicht übernommen` : 'Awareness-Angaben nicht übernommen',
       body: d ?? 'Schau im Dashboard nach, woran es lag.',
     }),
+    'message.new': (t, d) => ({ title: 'Neue Nachricht von mitda', body: d ?? 'Schau in Mein Place nach.' }),
+    'item.approvedEdited': (t, d) => ({
+      title: `${t ?? 'Dein Eintrag'} ist live`,
+      body: d ? `Wir haben vorher angepasst: ${d}.` : 'Wir haben vorher eine Kleinigkeit angepasst.',
+    }),
+    'trust.changed': (t, d) => ({ title: 'Neuer Stand bei mitda', body: d ?? 'Schau in Mein Place nach.' }),
+    'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Venue', body: d ?? 'Schau in den Eingang.' }),
+    'admin.digest': (t, d) => ({ title: 'mitda heute', body: d ?? 'Im Eingang wartet etwas.' }),
     'request.approved': (t) => ({
       title: `${t ?? 'Dein Place'} ist dabei`,
       body: 'Du kannst jetzt Events und Deals anlegen.',

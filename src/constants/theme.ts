@@ -75,6 +75,13 @@ export const colors: SemanticColors = android
     )
   : (semantic as SemanticColors);
 
+/**
+ * A style object whose colour getters stay getters. React Native (dev builds) freezes every style it is handed and swaps
+ * each getter for the value it had then, so a shared style would keep the first scheme's colours. A frozen object is
+ * left alone.
+ */
+export const liveStyle = <T extends object>(style: T): T => Object.freeze(style);
+
 /** On the web a palette is its CSS variables (global.css "Brand palette"), so the server's HTML is already right in dark mode. */
 const cssVars = <T extends object>(prefix: string, palette: T) =>
   Object.fromEntries(Object.keys(palette).map((key) => [key, `var(--${prefix}-${key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)})`])) as {
@@ -177,6 +184,8 @@ const categoryFamily: Record<string, CategoryFamily> = {
   club: 'pink',
   music: 'blue',
   culture: 'violet',
+  comedy: 'violet',
+  film: 'violet',
   quiz: 'yellow',
   games: 'yellow',
   activity: 'yellow',
@@ -185,6 +194,7 @@ const categoryFamily: Record<string, CategoryFamily> = {
   beergarden: 'green',
   bar: 'orange',
   cafe: 'orange',
+  food: 'orange',
 };
 /** The colours of the first known category; pink (the brand colour) when there is none. */
 export function categoryColor(categories: readonly string[]) {
@@ -621,11 +631,11 @@ const stackScreenOptions = {
   headerShadowVisible: false,
   headerLargeTitleShadowVisible: false,
   headerLargeStyle: { backgroundColor: 'transparent' },
-  contentStyle: {
+  contentStyle: liveStyle({
     get backgroundColor() {
       return colors.background; // read on use: Android's value follows the scheme
     },
-  },
+  }),
 } as const;
 
 /** Reduce Motion (MOTION.md §6): pushes and modals cross-fade instead of sliding. Every Stack takes its options from here. */
@@ -650,7 +660,14 @@ export const sheetScreenOptions = {
   sheetGrabberVisible: true,
   animation: 'default',
   ...((glassSheet || process.env.EXPO_OS === 'web') && { contentStyle: { backgroundColor: 'transparent' } }),
-  ...(process.env.EXPO_OS === 'android' && { sheetCornerRadius: radius.xxl, contentStyle: { backgroundColor: colors.groupedBackground } }),
+  ...(process.env.EXPO_OS === 'android' && {
+    sheetCornerRadius: radius.xxl,
+    contentStyle: liveStyle({
+      get backgroundColor() {
+        return colors.groupedBackground; // read on use, not at load: Android's value follows the scheme (A3)
+      },
+    }),
+  }),
 } as const;
 
 /**
@@ -826,10 +843,13 @@ export const icons = {
   catMusic: icon('music.note', 'music_note'),
   catParty: icon('party.popper.fill', 'celebration'),
   catCulture: icon('theatermasks.fill', 'theater_comedy'),
+  catComedy: icon('face.smiling.inverse', 'sentiment_very_satisfied'),
+  catFilm: icon('film.fill', 'movie'),
   catSport: icon('figure.run', 'sports_soccer'),
   catGames: icon('gamecontroller.fill', 'sports_esports'),
   catActivity: icon('sparkles', 'local_activity'),
   catMarket: icon('basket.fill', 'shopping_basket'),
+  catFood: icon('fork.knife', 'restaurant'),
   catBar: icon('wineglass.fill', 'local_bar'),
   catClub: icon('music.mic', 'nightlife'),
   catBeergarden: icon('mug.fill', 'sports_bar'),

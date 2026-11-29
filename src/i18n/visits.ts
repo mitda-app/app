@@ -37,7 +37,7 @@ export const de = {
 };
 
 export const en: typeof de = {
-  title: 'How was last night?',
+  title: 'How was yesterday?',
   titleOlder: 'How was it?',
   yesterday: 'Yesterday',
   answer: {

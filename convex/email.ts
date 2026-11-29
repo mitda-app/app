@@ -105,16 +105,18 @@ export const deliver = internalAction({
     subject: v.string(),
     text: v.string(),
     html: v.optional(v.string()),
+    replyTo: v.optional(v.string()), // conversations: t-<token>@REPLY_DOMAIN (docs/tech/ADMIN.md)
+    headers: v.optional(v.record(v.string(), v.string())),
     attempt: v.number(),
     maxAttempts: v.number(),
     backoffMs: v.number(),
   },
   handler: async (ctx, args) => {
-    const { apiKey, attempt, maxAttempts, backoffMs, ...mail } = args;
+    const { apiKey, attempt, maxAttempts, backoffMs, replyTo, ...mail } = args;
     const res = await fetch('https://api.resend.com/emails', {
       method: 'POST',
       headers: { Authorization: `Bearer ${apiKey}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify(mail),
+      body: JSON.stringify({ ...mail, ...(replyTo ? { reply_to: replyTo } : {}) }),
       signal: AbortSignal.timeout(10_000),
     }).catch((e: Error) => ({ ok: false, status: 0, text: async () => e.message }));
     if (res.ok) return;

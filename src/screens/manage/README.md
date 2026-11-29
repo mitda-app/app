@@ -6,12 +6,14 @@ Spec: `docs/tech/MANAGE.md`. Read this instead of the shell's code.
 | Route | Screen |
 |---|---|
 | `/manage` | `index.tsx`: venue list / redirect / empty state, activity row (unread count), Admin row, "Meine Anfragen" |
-| `/manage/[org]` | `home.tsx`: "Heute" (hero + status line, setup checklist, rejected / waiting items, tonight, week, deal switches, redemptions live, numbers, quick actions, places, team). Staff: redemptions only |
+| `/manage/[org]` | `home.tsx`: "Heute" (hero + status line, the status card and "Dein Start" (`journey.ts`, MANAGE.md "Rework v3"), rejected / waiting items, tonight, week, deal switches, redemptions live, numbers, quick actions, places, team). Staff: redemptions only |
 | `/manage/[org]/activity` | `activity.tsx`: notifications, newest first; a tap opens the item and marks it read. `org` = `all` (linked from `/manage`) lists every venue |
 | `/manage/[org]/redemptions` | `redemptions.tsx`: numbers, today's full list, each deal's last 30 days. Staff may open it |
 | `/manage/[org]/place/[id]` | `place.tsx`: edit form, rejected change with its reason, public page / share / copy link |
-| `/manage/join` | join form + the user's requests |
-| `/manage/admin/**` | admin area (incl. `/manage/admin/links`: Presse & Posts, [LINKS.md](../../../docs/tech/LINKS.md)) |
+| `/manage/join` | `join.tsx`: a waiting request as a card on top (ask for an answer, change, withdraw), else "So geht's weiter" + the join form (`AddressField`, contact from the account); decided requests below |
+| `/manage/[org]/guide` | `guide.tsx`: "So funktioniert mitda", static copy (`i18n/manage/guide.ts`) |
+| `/manage/[org]/messages`, `/manage/join/messages` | `messages.tsx`: the conversation with us (shared bubbles and composer: `thread/view.tsx`) |
+| `/manage/admin/**` | admin area v3, spec [ADMIN.md](../../../docs/tech/ADMIN.md): Eingang (`admin/index.tsx`, `admin/inbox/`), Venues (`admin/organizers.tsx`, `admin/venues/`), Zahlen, search in the frame (`admin/panes.tsx`, `admin/search/`). Formerly: admin area (incl. `/manage/admin/links`: Presse & Posts, [LINKS.md](../../../docs/tech/LINKS.md)) |
 | `/manage/[org]/event/new`, `event/[id]`, `events`, `series` | events and series (`content/`) |
 | `/manage/[org]/deal/new` (`?preset=tonight`), `deal/[id]` | deals (`content/`) |
 | `/manage/[org]/team` | members and invites |
@@ -62,6 +64,7 @@ Every piece pads itself and belongs inside a `Section`; wrap anything else in `<
 - `ListRow({ title, subtitle?, meta?, badge?, badges?, icon?, leading?, onPress?, trailing?, selected? })`: `badge` is `BadgeSpec = { label, tone: 'default' | 'muted' }`, `icon` a key of `icons` in the theme
 - `ChoiceChips<T extends string | number>({ options: { value: T; label }[], value: T[], onChange, single? })`
 - `DateTimeField({ label, value, onChange, mode: 'date' | 'time' | 'datetime', error? })`: epoch ms in device-local time; `value` may be `undefined`, `onChange` always gets a number (`'date'` = local midnight). No clear action: put an optional date behind a `SwitchRow`.
+- Opening hours of the place form (`./hours`): `const hours = useHours(place.hours)` gives `section`, `value` (mutation arg; undefined = untouched) and `bad` (don't send). Profile gaps in words: `gapLabel` / `gapHint` (`./gaps`)
 - Picture group for a place / event form (`./image`): `<ImageSection org image set />` with state from `imageOf(source)` and mutation args from `imageArgs(image)`; block the submit while `image.uploading`
 - `reviewBadge(review, status)` → `BadgeSpec | undefined` for pending, rejected, draft, paused, cancelled, hidden
 - `useLeaveGuard(dirty)`: asks before a form with unsaved changes is left

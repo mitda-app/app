@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatExceptions, formatRanges, hoursState, openAt, openFor, parseExceptions, parseRanges, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
+import { formatRanges, hoursState, isUnset, openAt, openFor, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
 import { wallClock } from './time.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -60,18 +60,18 @@ test('week in groups', () => {
   assert.deepEqual(weekGroups(bar).map((g) => [g.from, g.to]), [[0, 3], [4, 4], [5, 5], [6, 6]]);
 });
 
-test('text form round-trips; unreadable text is null', () => {
-  assert.deepEqual(parseRanges('18-3, 11:30–14'), [{ from: 1080, to: 180 }, { from: 690, to: 840 }]);
-  assert.deepEqual(parseRanges('0-24'), [{ from: 0, to: 0 }]);
-  assert.deepEqual(parseRanges(' '), []);
-  assert.equal(parseRanges('abends'), null);
-  assert.equal(parseRanges('18'), null);
-  assert.equal(parseRanges('18-25'), null);
-  assert.deepEqual(parseRanges(formatRanges(bar.week[4])), bar.week[4]);
-  const ex = parseExceptions('24.12.2026: zu\n\n31.12.2026 18-5');
-  assert.deepEqual(ex, [{ date: '2026-12-24', ranges: [] }, { date: '2026-12-31', ranges: [{ from: 1080, to: 300 }] }]);
-  assert.deepEqual(parseExceptions(formatExceptions(ex!)), ex);
-  assert.equal(parseExceptions('Heiligabend zu'), null);
+test('ranges as text', () => {
+  assert.equal(formatRanges(bar.week[4]), '11:00-14:00, 18:00-03:00');
+  assert.equal(formatRanges([]), '');
+});
+
+test('an unanswered weekday is its own group and must have no times', () => {
+  const half: Hours = { ...bar, unset: [6] };
+  assert.equal(isUnset(half, 6), true);
+  assert.equal(isUnset(half, 5), false);
+  assert.deepEqual(weekGroups({ week: [[], [], [], [], [], [], []], unset: [1, 2] }).map((g) => [g.from, g.to, g.unset]), [[0, 0, false], [1, 2, true], [3, 6, false]]);
+  assert.equal(validHours(half), true);
+  assert.equal(validHours({ ...bar, unset: [0] }), false);
 });
 
 test('validHours', () => {

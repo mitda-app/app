@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import type { Id } from '@convex/_generated/dataModel';
-import { CITY_TZ as TZ, NIGHT_CUT_H, nightDay, nightOffset, wallClock, type FeedRange } from '@convex/lib/time';
+import { CITY_TZ as TZ, EVENING_H, NIGHT_CUT_H, nightDay, nightOffset, wallClock, type FeedRange } from '@convex/lib/time';
 import { metersApart, metersToRegion } from '@convex/lib/town';
 import type { Region } from '@/hooks/use-city';
 import { i18n, t } from '@/i18n';
@@ -25,11 +25,13 @@ const dayOf = (range: Range, now: number) => {
 };
 /** Before 06:00 "tonight" is the rest of last night, so the names shift by one: Heute Nacht · Heute · Morgen (= day2). */
 const lateNight = (now: number) => wallClock(now, TZ).h < NIGHT_CUT_H;
-type Name = 'lateNight' | 'tonight' | 'tomorrow' | 'weekend';
+type Name = 'lateNight' | 'today' | 'tonight' | 'tomorrow' | 'weekend';
 const LATE_NAMES: Partial<Record<Range, Name>> = { tonight: 'lateNight', tomorrow: 'tonight', day2: 'tomorrow', weekend: 'weekend' };
+/** Today is "Heute" until the evening, then "Heute Abend". */
+export const isEvening = (now: number) => wallClock(now, TZ).h >= EVENING_H;
 /** The range's own name, or null when it is called by its weekday. */
 const nameOf = (range: Range, now: number): Name | null =>
-  lateNight(now) ? (LATE_NAMES[range] ?? null) : range.startsWith('day') ? null : (range as Name);
+  lateNight(now) ? (LATE_NAMES[range] ?? null) : range.startsWith('day') ? null : range === 'tonight' && !isEvening(now) ? 'today' : (range as Name);
 
 /** The strip's entries: Heute · Morgen · Wochenende · Mi · Do … */
 export const dayOptions = (now: number) =>

@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { usePlanCount } from '@/utils/plan-tray';
 
 // The app opens on Entdecken, not whichever tab the navigator would pick.
-export const unstable_settings = { initialRouteName: '(feed)' };
+export const unstable_settings = { anchor: '(feed)' };
 
 export default function TabsLayout() {
   const brand = useBrand();
@@ -41,7 +41,8 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="(plans)">
         <NativeTabs.Trigger.Icon sf={{ default: 'hand.wave', selected: 'hand.wave.fill' }} md="waving_hand" />
         <NativeTabs.Trigger.Label>{t('plans.title')}</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Badge hidden={!planCount}>{String(planCount)}</NativeTabs.Trigger.Badge>
+        {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
+        <NativeTabs.Trigger.Badge hidden={!planCount}>{planCount ? String(planCount) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(account)">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />

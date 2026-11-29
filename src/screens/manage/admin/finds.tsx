@@ -25,7 +25,7 @@ import { formatDate, formatLong, formatPrice, formatShort } from '@/utils/format
 import { Actions, DangerButton, Submit } from '../page';
 import { useRowAction } from './actions';
 import { AdminScreen, dots, ListSkeleton, type Line } from './panes';
-import { Decide, Group } from './queue';
+import { Decide, Group } from './inbox/legacy';
 
 type Row = FunctionReturnType<typeof api.finds.queue>[number];
 type Source = FunctionReturnType<typeof api.finds.sources>[number];

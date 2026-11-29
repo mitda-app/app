@@ -54,6 +54,7 @@ export const role = v.union(v.literal('owner'), v.literal('manager'), v.literal(
 const hourRanges = v.array(v.object({ from: v.number(), to: v.number() }));
 export const hours = v.object({
   week: v.array(hourRanges), // Mon … Sun
+  unset: v.optional(v.array(v.number())), // weekdays (0 = Mon) nobody has answered: not "closed", missing
   exceptions: v.optional(v.array(v.object({ date: v.string(), ranges: hourRanges }))), // 'YYYY-MM-DD', [] = closed
   source: v.optional(v.literal('osm')), // imported from OpenStreetMap and not edited since (credit on the place page)
 });
@@ -189,7 +190,9 @@ export default defineSchema({
     cancelReason: v.optional(v.string()), // the venue's optional reason, shown with "abgesagt"
     changeKnown: v.optional(v.object({ startsAt: v.number(), placeId: v.optional(v.id('places')), cancelled: v.boolean() })), // what people last knew; set while a notice is due
     changed: v.optional(v.object({ at: v.number(), time: v.boolean(), place: v.boolean() })), // the last announced move, for the vote page
+    unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
   })
+    .index('by_unseen', ['unseen'])
     .index('by_city_status_start', ['cityId', 'status', 'startsAt'])
     .index('by_organizer_start', ['organizerId', 'startsAt'])
     .index('by_place_start', ['placeId', 'startsAt'])
@@ -232,7 +235,9 @@ export default defineSchema({
     review,
     reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
     announcedAt: v.optional(v.number()), // followers of the place were told once (convex/follows.ts)
+    unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
   })
+    .index('by_unseen', ['unseen'])
     .index('by_place_status', ['placeId', 'status'])
     .index('by_status', ['status'])
     .index('by_review', ['review']),
@@ -398,7 +403,10 @@ export default defineSchema({
     approvedCount: v.number(),
     status: v.union(v.literal('active'), v.literal('suspended')),
     isHouse: v.optional(v.boolean()), // "mitda Redaktion": owns curated content; its places stay claimable
-    trusted: v.optional(v.boolean()), // admin override of the approvedCount rule (true or false)
+    trusted: v.optional(v.boolean()), // before trust levels: read by lib/trust.ts for old rows (true = trusted, false = new)
+    trust: v.optional(v.union(v.literal('new'), v.literal('trusted'), v.literal('partner'))), // docs/tech/ADMIN.md "Trust"; unset = the approvedCount rule
+    stage: v.optional(v.string()), // its journey stage (lib/journey.ts) as the digest job last saw it
+    stageAt: v.optional(v.number()), // … and since when: "stuck longest" in the admin's venue list
     note: v.optional(v.string()), // admins only
     awarenessApproved: v.optional(v.array(v.string())), // signals an admin approved on one of its events: later events need no new check
   }).index('by_city', ['cityId']),
@@ -432,6 +440,10 @@ export default defineSchema({
     contactName: v.string(),
     contact: v.string(),
     message: v.optional(v.string()),
+    category: v.optional(v.string()), // join only: the kind of place (bar, club, …), becomes the new place's first category
+    lat: v.optional(v.number()), // join only: where the picked address suggestion is, so the pin starts there
+    lng: v.optional(v.number()),
+    nudgedAt: v.optional(v.number()), // the requester asked for an answer (at most once a day): back to the top of the queue
     status: v.union(v.literal('pending'), v.literal('approved'), v.literal('rejected')),
     reviewedBy: v.optional(v.id('users')),
     reviewedAt: v.optional(v.number()),
@@ -467,7 +479,9 @@ export default defineSchema({
     status: v.union(v.literal('active'), v.literal('ended')),
     review,
     reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
+    unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
   })
+    .index('by_unseen', ['unseen'])
     .index('by_organizer', ['organizerId'])
     .index('by_status', ['status']),
 
@@ -794,4 +808,60 @@ export default defineSchema({
     .index('by_event', ['eventId'])
     .index('by_place', ['placeId'])
     .index('by_auto', ['autoAt']),
+  // Apple's public sign-in keys (one row), so the native Apple sign-in mutation can check tokens without fetching (convex/auth.ts).
+  appleKeys: defineTable({ keys: v.array(v.any()), fetchedAt: v.number() }),
+
+  // --- Admin area v3 (docs/tech/ADMIN.md) ---
+
+  // "Wer hat's gerade": an admin has an inbox card open. key = '<lane>:<id>'; over once `until` has passed.
+  adminClaims: defineTable({ key: v.string(), userId: v.id('users'), until: v.number() }).index('by_key', ['key']),
+
+  // One conversation per venue; a requester who is not a venue yet has one per request (it moves to the venue on approval);
+  // anyone else who mails us has one per address.
+  threads: defineTable({
+    organizerId: v.optional(v.id('organizers')),
+    requestId: v.optional(v.id('requests')),
+    email: v.optional(v.string()), // neither venue nor requester: someone who wrote to our contact address (lowercase)
+    token: v.string(), // the reply address: t-<token>@REPLY_DOMAIN
+    lastAt: v.number(),
+    lastFrom: v.union(v.literal('admin'), v.literal('venue'), v.literal('system')),
+    adminUnread: v.number(), // messages from the venue no admin has opened; > 0 = the inbox's `message` lane
+    venueUnread: v.number(),
+  })
+    .index('by_organizer', ['organizerId'])
+    .index('by_request', ['requestId'])
+    .index('by_email', ['email'])
+    .index('by_token', ['token'])
+    .index('by_admin_unread', ['adminUnread', 'lastAt']),
+
+  messages: defineTable({
+    threadId: v.id('threads'),
+    from: v.union(v.literal('admin'), v.literal('venue'), v.literal('system')), // system: "Trust level changed", "Request approved"
+    userId: v.optional(v.id('users')), // the author; unset for system lines and for mail from an unknown address
+    via: v.union(v.literal('app'), v.literal('mail')),
+    body: v.string(), // what is shown; for mail: the reply without its quoted text
+    raw: v.optional(v.string()), // mail only: the whole text, in case the cut was wrong
+    // Mail only: its attachments, copied into our storage (convex/inbound.ts `attachments`).
+    attachments: v.optional(v.array(v.object({ storageId: v.id('_storage'), name: v.string(), type: v.string(), size: v.number() }))),
+    // The item a message is about (returned with a reason, asked about): opens its form.
+    about: v.optional(v.object({ kind: v.string(), id: v.string(), title: v.string() })),
+  }).index('by_thread', ['threadId']),
+
+  // Mail that reached REPLY_DOMAIN. `emailId` (Resend's) is the dedupe key. 'new' = body not fetched yet; 'posted' = in its
+  // thread; 'skipped' = auto-reply or bounce; 'unmatched' = no thread or an unknown sender: the inbox's `mail` lane.
+  inboundMail: defineTable({
+    emailId: v.string(),
+    status: v.union(v.literal('new'), v.literal('posted'), v.literal('skipped'), v.literal('unmatched'), v.literal('dismissed')),
+    from: v.string(),
+    to: v.array(v.string()),
+    subject: v.optional(v.string()),
+    threadId: v.optional(v.id('threads')),
+    reason: v.optional(v.string()),
+    text: v.optional(v.string()), // unmatched only: the cut text, so an admin can file it
+  })
+    .index('by_email', ['emailId'])
+    .index('by_status', ['status']),
+
+  // An admin's canned texts. `return`: reasons for "Zurückgeben"; `message`: anything else. Placeholders {venue}, {title}.
+  savedReplies: defineTable({ title: v.string(), body: v.string(), kind: v.union(v.literal('return'), v.literal('message')) }),
 });

@@ -46,7 +46,7 @@ Current dev backend (since 2026-11-25): a remote self-hosted test instance. Its 
 1. Start Docker Desktop, then `docker compose up -d` (official self-hosted compose file, backend on :3210, dashboard on :6791).
 2. `docker compose exec backend ./generate_admin_key.sh` → copy `.env.example` to `.env.local` and paste the key.
 3. `npx convex dev` (pushes functions, regenerates `convex/_generated`).
-4. `npx convex run seed:run` loads real Chemnitz venues scraped from OpenStreetMap (`node scripts/scrape-places.mjs` refreshes the data file).
+4. The app starts empty: venues add their own places and events (or the finder does). `npx convex run seed:clear` wipes leftovers from older seeds.
 5. `npx expo start`. After changing `.env.local`, or if the web app shows outdated code, restart with `npx expo start --clear` (env is read at start; split route bundles can go stale).
 
 Tests: `node --test convex/lib/*.test.ts src/utils/*.test.ts`.

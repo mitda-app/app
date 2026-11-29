@@ -2,6 +2,7 @@
 // person in a round (docs/tech/SOCIAL.md), which goes to rounds.report instead of the HTTP endpoint.
 import { useAuthToken } from '@convex-dev/auth/react';
 import { useMutation } from 'convex/react';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState } from 'react';
 import { KeyboardAvoidingView } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -28,6 +29,8 @@ import { postReport } from '@/utils/site';
 export function ReportSheet(props: { kind: ReportKind; id: string } | { kind: 'round'; id: string; about?: string; name: string }) {
   const { kind, id } = props;
   const back = useGoBack();
+  // Android: the view measures from below the header, so the keyboard's overlap is short by the header's height.
+  const headerHeight = useHeaderHeight();
   const accessToken = useAuthToken();
   const reportRound = useMutation(api.rounds.report);
   const { busy, error, run, fail } = useRun();
@@ -81,7 +84,7 @@ export function ReportSheet(props: { kind: ReportKind; id: string } | { kind: 'r
   );
   // Android draws edge to edge, so the window no longer shrinks for the keyboard (iOS insets the scroll view itself).
   return process.env.EXPO_OS === 'android' ? (
-    <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+    <KeyboardAvoidingView behavior="padding" keyboardVerticalOffset={headerHeight} style={{ flex: 1 }}>
       {form}
     </KeyboardAvoidingView>
   ) : (

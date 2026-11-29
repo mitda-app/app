@@ -23,7 +23,7 @@ import {
 import { townIdFor } from './cities';
 import { flagDuplicate, openFinds } from './finds';
 import { awarenessQueue } from './awareness';
-import { audit, ensureHouse as ensureHouseOf, houseOf, isTrusted, requireAdmin } from './lib/access';
+import { audit, ensureHouse as ensureHouseOf, houseOf, requireAdmin } from './lib/access';
 import { banUser as ban, unbanUser as unban } from './lib/bans';
 import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
@@ -32,7 +32,12 @@ import { activated } from './lib/redeem';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { newShareToken } from './lib/plan';
 import { INVITE_TTL } from './lib/team';
-import { DAY, fromWallClock, localDate, wallClock } from './lib/time';
+import { placeGaps } from './lib/placeGaps';
+import { daysSince, stuckFirst } from './lib/digest';
+import { stageOf, waitingOn, type Stage } from './lib/journey';
+import { matches as matchesAll } from './lib/search';
+import { trustOf, TRUST_AFTER } from './lib/trust';
+import { CITY_TZ, DAY, endOf, fromWallClock, localDate, nightOf, wallClock } from './lib/time';
 import { mirrorImages } from './mirror';
 import { entrance, setting } from './schema';
 import { findStockPhoto } from './stock';
@@ -114,6 +119,31 @@ export const adoptCurated = mutation({
 
 // --- Overview ---
 
+/** A venue's own place (not the editorial's) whose profile still lacks something: the venue is the one to fill it. */
+const venueGaps = async (get: ReturnType<typeof cached>, p: Doc<'places'>) =>
+  placeGaps(p).length > 0 && !!p.organizerId && !(await get(p.organizerId))?.isHouse;
+
+/** Published events per city-local calendar day, today and the 6 days after ("Zahlen" and the digest's thin days). */
+export async function coverageOf(ctx: QueryCtx, city: Doc<'cities'>, now: number) {
+  const w = wallClock(now, city.timezone);
+  const starts = Array.from({ length: 8 }, (_, i) => fromWallClock(w.y, w.m, w.d + i, 0, city.timezone));
+  // The week's own range: a city with more than 2000 events in total still counts its next 7 days right.
+  const week = await ctx.db
+    .query('events')
+    .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', starts[0]).lt('startsAt', starts[7]))
+    .take(2000);
+  return {
+    cityId: city._id,
+    cityName: city.name,
+    citySlug: city.slug,
+    days: starts.slice(0, 7).map((from, i) => ({
+      date: localDate(from, city.timezone),
+      from,
+      count: week.filter((e) => e.startsAt >= from && e.startsAt < starts[i + 1]).length,
+    })),
+  };
+}
+
 /** "Übersicht": open work, feed coverage of the next 7 days, raw numbers. `now` comes from the client (cacheable). */
 export const overview = query({
   args: { now: v.number() },
@@ -144,35 +174,19 @@ export const overview = query({
         .take(1000),
     ]);
 
-    let publishedEvents = 0;
-    const coverage = await Promise.all(
-      cities.map(async (city) => {
-        const w = wallClock(now, city.timezone);
-        // City-local calendar days: today 00:00 up to 7 days later.
-        const starts = Array.from({ length: 8 }, (_, i) => fromWallClock(w.y, w.m, w.d + i, 0, city.timezone));
-        const published = (lo?: number, hi?: number) =>
+    const get = cached(ctx);
+    const [coverage, published] = await Promise.all([
+      Promise.all(cities.map((city) => coverageOf(ctx, city, now))),
+      Promise.all(
+        cities.map((city) =>
           ctx.db
             .query('events')
-            .withIndex('by_city_status_start', (q) => {
-              const all = q.eq('cityId', city._id).eq('status', 'published');
-              return lo === undefined || hi === undefined ? all : all.gte('startsAt', lo).lt('startsAt', hi);
-            })
-            .take(2000);
-        // The week's own range: a city with more than 2000 events in total still counts its next 7 days right.
-        const [all, week] = await Promise.all([published(), published(starts[0], starts[7])]);
-        publishedEvents += all.length;
-        return {
-          cityId: city._id,
-          cityName: city.name,
-          citySlug: city.slug,
-          days: starts.slice(0, 7).map((from, i) => ({
-            date: localDate(from, city.timezone),
-            from,
-            count: week.filter((e) => e.startsAt >= from && e.startsAt < starts[i + 1]).length,
-          })),
-        };
-      }),
-    );
+            .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published'))
+            .take(2000),
+        ),
+      ),
+    ]);
+    const publishedEvents = published.reduce((n, list) => n + list.length, 0);
 
     return {
       open: {
@@ -183,6 +197,7 @@ export const overview = query({
         placeChanges: placeChanges.length,
         awareness: awareness.length,
         stalePlaces: stale.length,
+        gapPlaces: (await Promise.all(places.map((p) => p.status === 'published' && venueGaps(get, p)))).filter(Boolean).length,
         finds: await openFinds(ctx),
       },
       coverage,
@@ -229,6 +244,7 @@ async function placeRow(ctx: QueryCtx, p: Doc<'places'>, stale: boolean, get: Re
     stale,
     pendingChange: p.pendingChange ?? null,
     reviewNote: p.reviewNote ?? null,
+    gaps: placeGaps(p),
     ...(await imageFor(ctx, p)),
     imageUrl: p.imageUrl ?? null,
     organizerId: p.organizerId ?? null,
@@ -245,8 +261,11 @@ export const places = query({
       review: v.optional(v.boolean()), // true = a name/address change waits
     }),
     now: v.optional(v.number()),
+    // true = a venue's own place whose profile lacks something (`venueGaps`). Beside `filter`, not in it: the API check
+    // reads a changed object validator as breaking, a new optional arg not.
+    gaps: v.optional(v.boolean()),
   },
-  handler: async (ctx, { search, filter = {}, now }) => {
+  handler: async (ctx, { search, filter = {}, now, gaps }) => {
     await requireAdmin(ctx);
     const organizerId = filter.organizerId;
     const all = organizerId
@@ -260,8 +279,10 @@ export const places = query({
           ? await stalePlaces(ctx, now, 1000)
           : await allPlaces(ctx);
     const get = cached(ctx);
+    const withGaps = gaps ? await Promise.all(all.map((p) => venueGaps(get, p))) : null;
     return Promise.all(
       all
+        .filter((_, i) => !withGaps || withGaps[i])
         .filter(
           (p) =>
             matches(search, p.name, p.address) &&
@@ -455,25 +476,111 @@ export const createPlace = mutation({
   },
 });
 
-// --- Organizers ("Venues") ---
+// --- Venues v3 (docs/tech/ADMIN.md "Venues"): journey stage, stuck longest ---
 
-export const organizer = query({
-  args: { organizerId: v.string() }, // from the URL: an unknown or malformed id gives null
+/**
+ * A venue's journey stage, from the same facts the venue home (manage.home + manage.checklist) gives `stageOf`: its places
+ * with gaps, content = an event in "Heute"'s 8 nights or any upcoming one, or any deal; waiting = those events and its
+ * deals in review plus its places' pending name/address changes.
+ */
+export async function venueStage(ctx: QueryCtx, o: Doc<'organizers'>, now: number) {
+  const tz = (await ctx.db.get(o.cityId))?.timezone ?? CITY_TZ;
+  const [y, m, d] = nightOf(now, tz).split('-').map(Number);
+  const [from, to] = [fromWallClock(y, m, d, 0, tz), fromWallClock(y, m, d + 8, 0, tz)];
+  const [places, week, next] = await Promise.all([
+    ctx.db
+      .query('places')
+      .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
+      .take(50),
+    ctx.db
+      .query('events')
+      .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', from).lt('startsAt', to))
+      .take(200),
+    ctx.db
+      .query('events')
+      .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', now))
+      .first(),
+  ]);
+  const deals = (await Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).take(50)))).flat();
+  const rows = places.map((p) => ({ status: p.status, gaps: placeGaps(p) }));
+  const waiting = week.filter((e) => e.review === 'pending').length + deals.filter((x) => x.review === 'pending').length + places.filter((p) => p.pendingChange).length;
+  const stage = stageOf({ trusted: trustOf(o) !== 'new', places: rows, hasContent: !!next || week.length > 0 || deals.length > 0, waiting });
+  return { stage, places, deals, waiting };
+}
+
+/** Since when the venue is at its stage: the digest job's mark, else since it joined (old venues read as stuck since then). */
+const stageAtOf = (o: Doc<'organizers'>) => o.stageAt ?? o._creationTime;
+
+/** Per venue: its items that wait for a decision (review, name/address change, awareness claim) and its unread messages. */
+async function waitingByVenue(ctx: QueryCtx) {
+  // shortcut: the queues' first 200 rows each (500 active series); a venue behind that window counts too few. Count per
+  // venue on the rows when the queues pass that.
+  const [[, events, deals, series], changes, awareness, threads] = await Promise.all([
+    pendingQueue(ctx, 200),
+    pendingChanges(ctx, 200),
+    awarenessQueue(ctx),
+    ctx.db
+      .query('threads')
+      .withIndex('by_admin_unread', (q) => q.gt('adminUnread', 0))
+      .take(200),
+  ]);
+  const get = cached(ctx);
+  const waiting = new Map<string, number>();
+  const add = (id: Id<'organizers'> | null | undefined) => id && waiting.set(id, (waiting.get(id) ?? 0) + 1);
+  events.forEach((e) => add(e.organizerId));
+  series.filter((s) => s.review === 'pending').forEach((s) => add(s.organizerId));
+  changes.forEach((p) => add(p.organizerId));
+  awareness.forEach((a) => add(a.organizerId as Id<'organizers'> | null));
+  for (const d of deals) add((await get(d.placeId))?.organizerId);
+  const unread = new Map(threads.filter((t) => t.organizerId).map((t) => [t.organizerId as string, t.adminUnread]));
+  return { waiting, unread };
+}
+
+/** "Venues": every venue but the house ones, stuck longest first, then the rest by name. */
+export const venues = query({
+  args: { citySlug: v.optional(v.string()), text: v.optional(v.string()), now: v.number() },
+  handler: async (ctx, { citySlug, text, now }) => {
+    await requireAdmin(ctx);
+    const city = citySlug ? await cityBySlug(ctx, citySlug) : null;
+    if (citySlug && !city) throw new ConvexError('no city');
+    // shortcut: up to 1000 venues, filtered in memory (no index on isHouse or the name). Page it past that.
+    const all = await (city ? ctx.db.query('organizers').withIndex('by_city', (q) => q.eq('cityId', city._id)) : ctx.db.query('organizers')).take(1000);
+    const list = all.filter((o) => !o.isHouse && (!text || matchesAll(text, [o.name, o.contactName, o.contact])));
+    const { waiting, unread } = await waitingByVenue(ctx);
+    const rows = await Promise.all(
+      list.map(async (o) => {
+        // One indexed read per venue (its places, for the gaps). The stage is the digest job's (at most an hour old);
+        // only a venue it has not seen yet is computed here.
+        const places = o.stage ? await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).take(50) : null;
+        const live = places ? null : await venueStage(ctx, o, now);
+        const stage = (o.stage as Stage | undefined) ?? live!.stage;
+        const gaps = (places ?? live!.places).reduce((n, p) => n + placeGaps(p).length, 0);
+        const w = waiting.get(o._id) ?? 0;
+        const u = unread.get(o._id) ?? 0;
+        const at = stageAtOf(o);
+        return { _id: o._id, name: o.name, status: o.status, trust: trustOf(o), stage, stageAt: at, stuckDays: daysSince(now, at), waitingOn: waitingOn(stage, w, u), gaps, waiting: w, unread: u, at };
+      }),
+    );
+    return stuckFirst(rows).map(({ at: _, ...row }) => row);
+  },
+});
+
+/** A venue's page: who it is, its journey with dates, its places and team, and everything of it that waits. Null for an unknown id. */
+export const venue = query({
+  args: { organizerId: v.string(), now: v.number() }, // from the URL: an unknown or malformed id gives null
   handler: async (ctx, args) => {
     await requireAdmin(ctx);
-    const organizerId = ctx.db.normalizeId('organizers', args.organizerId);
-    const o = organizerId ? await ctx.db.get(organizerId) : null;
+    const id = ctx.db.normalizeId('organizers', args.organizerId);
+    const o = id ? await ctx.db.get(id) : null;
     if (!o) return null;
-    // shortcut: 200 members, 100 places, counts stop at 1000 events / 50 deals per place / 200 series
-    const [members, ownPlaces, ownEvents, ownSeries] = await Promise.all([
+    const { now } = args;
+    // shortcut: 200 members, 1000 events, 50 deals per place, 200 series; older rows beyond that are not seen.
+    const [{ stage, places, deals, waiting }, members, events, series, thread] = await Promise.all([
+      venueStage(ctx, o, now),
       ctx.db
         .query('memberships')
         .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
         .take(200),
-      ctx.db
-        .query('places')
-        .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
-        .take(100),
       ctx.db
         .query('events')
         .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id))
@@ -482,42 +589,67 @@ export const organizer = query({
         .query('eventSeries')
         .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
         .take(200),
+      ctx.db
+        .query('threads')
+        .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
+        .first(),
     ]);
-    const dealCounts = await Promise.all(
-      ownPlaces.map(
-        async (p) =>
-          (
-            await ctx.db
-              .query('deals')
-              .withIndex('by_place_status', (q) => q.eq('placeId', p._id))
-              .take(50)
-          ).length,
-      ),
-    );
+    const first = (rows: { _creationTime: number }[]) => (rows.length > 0 ? Math.min(...rows.map((r) => r._creationTime)) : undefined);
+    const published = places.filter((p) => p.status === 'published');
+    const trust = trustOf(o);
+    const unread = thread?.adminUnread ?? 0;
+    const ids = <T extends { _id: string }>(rows: T[], keep: (r: T) => boolean) => rows.filter(keep).map((r) => r._id as T['_id']);
+    const at = stageAtOf(o);
     return {
       _id: o._id,
       cityId: o.cityId,
       name: o.name,
       contactName: o.contactName,
       contact: o.contact,
-      status: o.status,
-      isHouse: o.isHouse ?? false,
       note: o.note ?? null,
+      status: o.status,
+      trust,
+      trustSet: o.trust !== undefined || o.trusted !== undefined, // false = by the approvals rule (TRUST_AFTER)
       approvedCount: o.approvedCount,
-      trusted: isTrusted(o), // what applies
-      trustedOverride: o.trusted ?? null, // what the admin set; null = the 3-approvals rule
+      trustAfter: TRUST_AFTER,
+      since: o._creationTime,
+      stage,
+      stageAt: at,
+      stuckDays: daysSince(now, at),
+      waitingOn: waitingOn(stage, waiting, unread),
+      // The journey as the venue sees it (src/screens/manage/home.tsx Journey), with a date where one can be told.
+      timeline: [
+        { key: 'accepted', done: true, at: o._creationTime },
+        { key: 'profile', done: places.length > 0 && places.every((p) => placeGaps(p).length === 0) },
+        { key: 'visible', done: published.length > 0, at: first(published) },
+        { key: 'event', done: events.length > 0, at: first(events) },
+        { key: 'deal', done: deals.length > 0, at: first(deals) },
+        { key: 'trusted', done: trust !== 'new' },
+      ] as { key: 'accepted' | 'profile' | 'visible' | 'event' | 'deal' | 'trusted'; done: boolean; at?: number }[],
+      places: places.map((p) => ({ _id: p._id, name: p.name, address: p.address, status: p.status, pendingChange: p.pendingChange ?? null, gaps: placeGaps(p) })),
       members: await Promise.all(
         members.map(async (m) => ({
           membershipId: m._id,
           userId: m.userId,
           name: (await ctx.db.get(m.userId))?.name ?? null,
           role: m.role,
+          // Only magic-link accounts have an address we can mail; Apple and Google ones get push only.
+          hasEmail: !!(await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: m.userId })),
         })),
       ),
-      places: ownPlaces.map((p) => ({ _id: p._id, name: p.name, address: p.address, status: p.status })),
-      eventCount: ownEvents.length,
-      dealCount: dealCounts.reduce((a, b) => a + b, 0),
-      seriesCount: ownSeries.length,
+      liveEvents: events.filter((e) => e.status === 'published' && !e.review && endOf(e) >= now).length,
+      activeDeals: deals.filter((d) => d.status === 'active' && !d.review).length,
+      threadId: thread?._id ?? null,
+      unread,
+      // What waits, as ids: the UI shows them with the inbox's cards.
+      waitingItems: {
+        events: ids(events, (e) => e.review === 'pending'),
+        deals: ids(deals, (d) => d.review === 'pending'),
+        series: ids(series, (s) => s.review === 'pending'),
+        placeChanges: ids(places, (p) => !!p.pendingChange),
+        awareness: [...ids(places, (p) => !!p.awarenessPending), ...ids(events, (e) => !!e.awarenessPending)] as string[],
+        unseen: { events: ids(events, (e) => !!e.unseen), deals: ids(deals, (d) => !!d.unseen), series: ids(series, (s) => !!s.unseen) },
+      },
     };
   },
 });
@@ -549,7 +681,6 @@ export const updateOrganizer = mutation({
     contactName: v.optional(v.string()),
     contact: v.optional(v.string()),
     note: v.optional(v.string()), // '' removes it
-    trusted: v.optional(v.union(v.boolean(), v.null())), // null = back to the 3-approvals rule
   },
   handler: async (ctx, { organizerId, ...args }) => {
     const user = await requireAdmin(ctx);
@@ -560,13 +691,12 @@ export const updateOrganizer = mutation({
     const patch = {
       ...organizerText(args),
       ...(note !== undefined && { note: note || undefined }),
-      ...(args.trusted !== undefined && { trusted: args.trusted ?? undefined }),
     };
     await ctx.db.patch(organizerId, patch);
     await audit(ctx, { user }, 'admin.organizer.update', {
       organizerId,
       target: organizerId,
-      detail: Object.keys(patch).join(',') + (args.trusted !== undefined ? `; trusted=${args.trusted}` : ''),
+      detail: Object.keys(patch).join(','),
     });
   },
 });

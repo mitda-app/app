@@ -88,6 +88,7 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
   - the age pools in rounds ([SOCIAL.md](tech/SOCIAL.md)).
 - [ ] Sign the processing agreements (Art. 28 DSGVO) the privacy text claims:
   - Hetzner: AVV in the console.
+  - Cloudflare: DPA (with SCCs) in its self-serve terms; check it covers the account.
   - Resend: DPA.
   - Expo: DPA (push).
   - Apple and Google: covered by their developer agreements. Check that the privacy text names APNs and FCM; § 10 currently names Expo, Apple and Google.

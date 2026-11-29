@@ -1,5 +1,5 @@
 import { useMutation, useQuery } from 'convex/react';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -18,12 +18,16 @@ import { AdminScreen, ListSkeleton, SearchField, StaggerRow, ThumbIcon } from '.
 
 const BAN_REASONS = (['spam', 'fakeVotes', 'dealAbuse', 'harassment'] as const).map((k) => t(`manage.admin.banReasons.${k}`));
 
-/** /manage/admin/users: find an account, see its venues, give or take the admin flag, ban or delete it. A tap on a row opens its actions. */
+/**
+ * /manage/admin/users: find an account, see its venues, give or take the admin flag, ban or delete it. A tap on a row
+ * opens its actions. `?q=` starts the search, `?user=<id>` opens that row (search everywhere links here with both).
+ */
 export function AdminUsers() {
   const router = useRouter();
   const run = useRowAction();
-  const [search, setSearch] = useState('');
-  const [openId, setOpenId] = useState<string>();
+  const { q, user } = useLocalSearchParams<{ q?: string; user?: string }>();
+  const [search, setSearch] = useState(q ?? '');
+  const [openId, setOpenId] = useState(user);
   // A new search keeps the rows on screen until the new ones are in, so the list doesn't blink back to its skeleton.
   const users = useKept(useQuery(api.adminContent.users, { search }));
   const setAdmin = useMutation(api.adminContent.setAdmin);
@@ -34,7 +38,7 @@ export function AdminUsers() {
 
   return (
     <AdminScreen title={t('manage.admin.nav.users')} section="users">
-      <SearchField label={t('manage.admin.search.users')} onSearch={setSearch} />
+      <SearchField label={t('manage.admin.search.users')} onSearch={setSearch} initial={q} />
       {!users ? (
         <ListSkeleton />
       ) : (
@@ -70,6 +74,23 @@ export function AdminUsers() {
                     />
                     {open ? (
                       <Tray>
+                        {/* A banned account: lifting the ban is what an admin came for. */}
+                        {u.bannedAt ? (
+                          <Button
+                            variant="tonal"
+                            icon="person"
+                            label={t('manage.admin.unban')}
+                            onPress={() =>
+                              confirm({
+                                title: t('manage.admin.unbanConfirm', { name }),
+                                body: t('manage.admin.unbanBody'),
+                                action: t('manage.admin.unban'),
+                                destructive: false,
+                                onConfirm: () => run(() => unbanUser({ userId: u._id }), t('manage.admin.unbannedDone')),
+                              })
+                            }
+                          />
+                        ) : null}
                         {u.memberships.map((m) => (
                           <Button
                             key={m.organizerId}
@@ -102,22 +123,6 @@ export function AdminUsers() {
                             <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.banFull')} onPress={() => setBanning({ _id: u._id, name, full: true })} />
                           </>
                         )}
-                        {u.bannedAt ? (
-                          <Button
-                            variant="tonal"
-                            icon="person"
-                            label={t('manage.admin.unban')}
-                            onPress={() =>
-                              confirm({
-                                title: t('manage.admin.unbanConfirm', { name }),
-                                body: t('manage.admin.unbanBody'),
-                                action: t('manage.admin.unban'),
-                                destructive: false,
-                                onConfirm: () => run(() => unbanUser({ userId: u._id }), t('manage.admin.unbannedDone')),
-                              })
-                            }
-                          />
-                        ) : null}
                         <Button
                           variant="plain"
                           tone="destructive"

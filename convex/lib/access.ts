@@ -5,18 +5,21 @@ import { ConvexError } from 'convex/values';
 
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { notifyOrganizer } from './notify.ts';
 import { hit } from './rateLimit.ts';
-import { HOUR } from './time.ts';
-
 import { roleCovers, type Role } from './roles.ts';
+import { post, threadFor } from './thread.ts';
+import { HOUR } from './time.ts';
+import { demotion, LEVEL_LINE, promotion, trustOf, type Trust } from './trust.ts';
 
 export { roleCovers, ROLES, type Role } from './roles.ts';
+export { TRUST_AFTER } from './trust.ts';
 
-/** Items of a new venue are reviewed until this many were approved. */
-export const TRUST_AFTER = 3;
-/** `trusted` is the admin's override, in both directions; unset = the approvedCount rule. */
-export function isTrusted(organizer: Pick<Doc<'organizers'>, 'approvedCount' | 'trusted'>) {
-  return organizer.trusted ?? organizer.approvedCount >= TRUST_AFTER;
+type Leveled = Parameters<typeof trustOf>[0];
+
+/** Publishes without review: any level above `new` (lib/trust.ts). */
+export function isTrusted(organizer: Leveled) {
+  return trustOf(organizer) !== 'new';
 }
 
 /** Pure: a place without an organizer, or of the house organizer ("mitda Redaktion"), can be claimed. */
@@ -128,15 +131,42 @@ export function audit(
 }
 
 /**
- * Review rule for a new event/deal/series: trusted venues and admins publish at once, others wait.
+ * Review rule for a new or edited event/deal/series: venues at level `new` wait, everyone else publishes at once.
  * True = save the item as draft with review 'pending'.
  */
-export function needsReview(access: { organizer: Doc<'organizers'>; asAdmin: boolean }) {
-  return !access.asAdmin && !isTrusted(access.organizer);
+export function needsReview(access: { organizer: Leveled; asAdmin: boolean }) {
+  return !access.asAdmin && trustOf(access.organizer) === 'new';
 }
 
-/** An admin approved one item of this venue: count it toward trust. */
+/** A save that goes live at once but lands in the inbox's `look` lane: level `trusted`, not an admin. */
+export function marksUnseen(access: { organizer: Leveled; asAdmin: boolean }) {
+  return !access.asAdmin && trustOf(access.organizer) === 'trusted';
+}
+
+/** The venue hears about its new level: a system line in its conversation (quiet: the notice is the ping) and a notice. */
+export async function tellLevel(ctx: MutationCtx, organizerId: Id<'organizers'>, level: Trust) {
+  await post(ctx, await threadFor(ctx, { organizerId }), { from: 'system', body: LEVEL_LINE[level] }, true);
+  await notifyOrganizer(ctx, organizerId, { kind: 'trust.changed', detail: LEVEL_LINE[level] });
+}
+
+/** An admin approved one item of this venue: count it toward trust; the approval that reaches the rule is told. */
 export async function countApproval(ctx: MutationCtx, organizerId: Id<'organizers'>) {
   const organizer = await ctx.db.get(organizerId);
-  if (organizer) await ctx.db.patch(organizerId, { approvedCount: organizer.approvedCount + 1 });
+  if (!organizer) return;
+  await ctx.db.patch(organizerId, { approvedCount: organizer.approvedCount + 1 });
+  const next = promotion(organizer); // the rule decides: `trust` stays unset
+  if (next) await tellLevel(ctx, organizerId, next);
+}
+
+/**
+ * One level down after an admin hid an item, took one out of the `look` lane or upheld a report (docs/tech/ADMIN.md).
+ * Live items stay; only what comes next changes. Never the house organizer; `new` stays `new`.
+ */
+export async function demote(ctx: MutationCtx, user: Doc<'users'>, organizerId: Id<'organizers'> | undefined, why: string) {
+  const organizer = organizerId && (await ctx.db.get(organizerId));
+  const next = organizer && demotion(organizer);
+  if (!organizer || !next) return;
+  await ctx.db.patch(organizer._id, { trust: next });
+  await audit(ctx, { user }, 'admin.trust.demote', { organizerId: organizer._id, target: organizer._id, detail: `${trustOf(organizer)}>${next}; ${why}` });
+  await tellLevel(ctx, organizer._id, next);
 }

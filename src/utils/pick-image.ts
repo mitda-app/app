@@ -1,4 +1,5 @@
 import { File } from 'expo-file-system';
+import * as ImagePicker from 'expo-image-picker';
 
 import type { Id } from '@convex/_generated/dataModel';
 
@@ -12,7 +13,8 @@ function storageId(status: number, body: string) {
 }
 
 /**
- * One file from the system picker (native) or the browser's file dialog; null when cancelled.
+ * One picture from the phone's photo picker (native; it needs no permission and shows only what is picked) or the
+ * browser's file dialog; null when cancelled.
  * `uri` shows it at once, `upload` POSTs it to a URL from `api.manage.generateImageUploadUrl`.
  */
 export async function pickImage() {
@@ -36,13 +38,16 @@ export async function pickImage() {
       },
     };
   }
-  const { result: file } = await File.pickFileAsync({ mimeTypes: ['image/*'] });
-  if (!file) return null;
-  const type = file.type;
+  // Below full quality the picker hands over a JPEG: no HEIC the server would refuse, and a phone photo stays under the limit.
+  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 });
+  const asset = picked.canceled ? undefined : picked.assets[0];
+  if (!asset) return null;
+  const file = new File(asset.uri);
+  const type = asset.mimeType ?? file.type;
   return {
-    uri: file.uri,
+    uri: asset.uri,
     type,
-    size: file.size,
+    size: asset.fileSize ?? file.size,
     upload: async (url: string) => {
       const res = await file.upload(url, { headers: { 'Content-Type': type } });
       return storageId(res.status, res.body);

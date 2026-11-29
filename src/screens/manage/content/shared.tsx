@@ -15,9 +15,9 @@ import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatWeekdays } from '@/utils/format';
 
-import { CATEGORIES as ALL_CATEGORIES } from '@/utils/categories';
+import { EVENT_CATEGORIES } from '@/utils/categories';
 import { DangerButton, InfoCard, Page, SegmentedRow } from '../page';
-import { options, SETTINGS, VENUE_KINDS } from '../place';
+import { options, SETTINGS } from '../place';
 
 /** The organizer's places for the place chips; undefined while loading. */
 export const usePlaces = (org: string) => useQuery(api.manage.places, { organizerId: org });
@@ -184,8 +184,7 @@ export const badAges = (d: Details) => d.ageMin !== undefined && d.ageMax !== un
 
 export const detailArgs = (d: Details) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined });
 
-// What an event can be: every category but the venue kinds.
-const CATEGORIES = ALL_CATEGORIES.filter((c) => !VENUE_KINDS.includes(c));
+const CATEGORIES = EVENT_CATEGORIES;
 const AGES = [16, 18, 21];
 const MAX_AGES = [15, 17, 20];
 

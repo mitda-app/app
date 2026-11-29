@@ -22,6 +22,10 @@ const BLOBS = {
   cheeky: { source: require('@/assets/images/illustrations/cheeky-blob.png'), inset: 0.06 },
   bush: { source: require('@/assets/images/illustrations/bush-buddy.png'), inset: 0.219 },
   mushroom: { source: require('@/assets/images/illustrations/mushroom-buddy.png'), inset: 0.094 },
+  // Objects for the venue dashboard's cards (owner, 2026-11-29): a place, its sign switched on, something to read.
+  shop: { source: require('@/assets/images/illustrations/brick-shop.png'), inset: 0.044 },
+  neon: { source: require('@/assets/images/illustrations/cocktail-sign.png'), inset: 0.145 },
+  books: { source: require('@/assets/images/illustrations/book-stack.png'), inset: 0 },
 } as const;
 export type BlobName = keyof typeof BLOBS;
 

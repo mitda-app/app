@@ -24,7 +24,7 @@ export const de = {
     meetIn: 'Treffen in',
     meetNow: 'Treffpunkt jetzt',
     entrance: 'Am Eingang',
-    bar: 'Drinnen an der Bar',
+    bar: 'Drinnen',
     preDrink: 'Vorglühen',
     // "3 von 5 da"
     hereOf: '%{n} von %{total} da',
@@ -60,7 +60,7 @@ export const en: typeof de = {
     meetIn: 'Meet in',
     meetNow: 'Meet now',
     entrance: 'At the entrance',
-    bar: 'Inside at the bar',
+    bar: 'Inside',
     preDrink: 'Pre-drinks',
     hereOf: '%{n} of %{total} here',
     onWay: '%{name} is on the way',
