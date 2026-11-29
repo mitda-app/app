@@ -3,30 +3,27 @@
 // The first objection and its "Doch." are the server's HTML (the page's h1); the run is client state after hydration.
 // Motion is CSS on data attributes like the rest of the site (motion.tsx), so native stands still: there the hero
 // is the first objection with its proof.
-import { Image } from 'expo-image';
 import { Link } from 'expo-router';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { feedWindow } from '@convex/lib/time';
-import { Button } from '@/components/button';
+import { CITY_TZ, feedWindow } from '@convex/lib/time';
 import { Media } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { Icon } from '@/components/icon';
-import { brandBody, brandBodyBold, categoryColors, control, icons, onPoster, radius, shadow, site, siteHero as sh, siteMotion as sm, sitePhone, siteType, space, stickerTilt, type CategoryFamily } from '@/constants/theme';
+import { brandBody, brandBodyBold, categoryColors, control, icons, onPoster, radius, shadow, site, siteHero as sh, siteMotion as sm, sitePhone, sitePicks, siteType, space, stickerTilt, type CategoryFamily } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { FeedItem } from '@/screens/feed/event-card';
 import { formatDay, formatTime } from '@/utils/format';
 
 import { ASKS, heroProofs, type Proof } from './hero-proofs';
+import { SiteImg } from './img';
 import { Css, m } from './motion';
-import { Band, SiteLink, SiteNav } from './shell';
+import { Band, Cta, SiteLink, SiteNav } from './shell';
 import { Waitlist } from './waitlist';
 
 const web = process.env.EXPO_OS === 'web';
-// shortcut: one city, like the feed's formatters (src/utils/format.ts).
-const TZ = 'Europe/Berlin';
 
 /** Like `m`, for the hero's own names, with the state its stylesheet reads beside the name. */
 const hm = (name: string, state?: Record<string, string | number | boolean>) => (web ? ({ dataSet: { m: `hero-${name}`, ...state } } as object) : null);
@@ -147,13 +144,17 @@ function ProofCard({ proof: { ask, item, week }, i, on }: { proof: Proof<FeedIte
 
 // Before launch the proof is the app itself: a screenshot in a phone, with what it does stuck around it.
 const SHOT = require('@/assets/images/site-hero-shot.png');
+// Over the screenshot's art and lower rows, never its title, day row or the card's text (they drift as the page scrolls).
 const TAGS: { key: 'deal' | 'home' | 'free'; icon: keyof typeof icons; family: CategoryFamily; at: object }[] = [
-  { key: 'deal', icon: 'deal', family: 'yellow', at: { top: '14%', left: -space.xxl } },
+  { key: 'deal', icon: 'deal', family: 'yellow', at: { top: '36%', left: -space.xxl } },
   { key: 'home', icon: 'transit', family: 'green', at: { top: '48%', right: -space.xxl } },
   { key: 'free', icon: 'check', family: 'blue', at: { bottom: '10%', left: -space.xl } },
 ];
 
-/** The app in a phone, before launch: the picture is a stand-in until the real screenshot is in `site-hero-shot.png`. */
+/**
+ * The app in a phone, before launch. `site-hero-shot.png` is an interim shot of the web feed (`site-shot.mjs --w 393
+ * --h 852 --scale 3`) until the owner drops in a real iPhone screenshot.
+ */
 export function Shot() {
   return (
     <View {...hm('proof')} style={{ width: '100%', alignItems: 'center', paddingVertical: space.xl }}>
@@ -168,12 +169,7 @@ export function Shot() {
             backgroundColor: categoryColors.on,
             boxShadow: sitePhone.shadow,
           }}>
-          <Image
-            source={SHOT}
-            accessibilityLabel={t('site.hero.shot')}
-            contentFit="cover"
-            style={{ width: '100%', aspectRatio: 1179 / 2556, borderRadius: sitePhone.radius - sitePhone.bezel }}
-          />
+          <SiteImg source={SHOT} alt={t('site.hero.shot')} size={[1179, 2556]} top style={{ width: '100%', aspectRatio: 1179 / 2556, borderRadius: sitePhone.radius - sitePhone.bezel }} />
         </View>
         {/* What the app does, as stickers: they pop on after the phone and bob. Decorative, the copy says it. */}
         {TAGS.map((tag, i) => (
@@ -188,7 +184,7 @@ export function Shot() {
                   paddingHorizontal: space.md,
                   borderRadius: radius.full,
                   backgroundColor: categoryColors[tag.family].soft,
-                  borderWidth: 2,
+                  borderWidth: sitePicks.edge,
                   borderColor: categoryColors.on,
                   boxShadow: shadow.sticker,
                   transform: [{ rotate: tilt(i) }],
@@ -208,7 +204,7 @@ export function Shot() {
 
 /** The start page's hero: the poster band with the nav, the objections with "Doch.", a real event as proof, the one action. */
 export function Hero({ week, now, onGo }: { /** The week from `now`, in time order; undefined while loading. */ week: readonly FeedItem[] | undefined; now: number; /** Into the feed; none before launch: the waitlist instead. */ onGo?: () => void }) {
-  const proofs = useMemo(() => (week ? heroProofs(week, feedWindow('tonight', now, TZ)[1]) : []), [week, now]);
+  const proofs = useMemo(() => (week ? heroProofs(week, feedWindow('tonight', now, CITY_TZ)[1]) : []), [week, now]);
   // Native stands still: the first objection and its proof.
   const shown = web ? proofs : proofs.slice(0, 1);
   const [picked, setPicked] = useState(0);
@@ -341,16 +337,15 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
           <ThemedText {...m('in', 3)} style={[brandBody, siteType.lead, { maxWidth: site.measure }]}>
             {t('site.hero.body')}
           </ThemedText>
-          <View {...m('in', 4)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.xs }}>
-            {onGo ? (
-              <>
-                <Button accessibilityRole="link" label={t('site.hero.cta')} onPress={onGo} style={{ flexGrow: 1, maxWidth: site.wide, minHeight: control.lg }} />
-                <SiteLink href="/get" label={t('site.nav.app')} chevron />
-              </>
-            ) : (
+          {onGo ? (
+            <Cta enter={4} label={t('site.hero.cta')} onPress={onGo}>
+              <SiteLink href="/get" label={t('site.nav.app')} chevron />
+            </Cta>
+          ) : (
+            <View {...m('in', 4)}>
               <Waitlist id="join-top" />
-            )}
-          </View>
+            </View>
+          )}
           {shot ? null : (
             <ThemedText {...m('in', 5)} variant="caption" tone="secondaryLabel" style={brandBody}>
               {t('site.hero.fine')}

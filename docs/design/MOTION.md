@@ -103,22 +103,22 @@ Never `ease-in` on UI. Exits are faster than entries (they fade on `spring.effec
 | Moment | iOS | Android | Rule |
 |---|---|---|---|
 | Feed → event/place detail | Native push with **zoom** from the card image (`Link.AppleZoom` → `Link.AppleZoomTarget` on the hero) | Native push (M3 default) | Never a JS transition |
-| Back | Edge swipe, interactive | **Predictive back** (shows destination while dragging) | Must work on every screen |
-| Sheets (compose, deal code, age) | `sheetScreenOptions`: `formSheet`, fit-to-content (system spring); glass on iOS 26+ | M3 bottom sheet (system) | The OS owns the sheet transition. Never animate a sheet by hand; motion happens inside it, from the vocabulary |
+| Back | Edge swipe, interactive | System back gesture (predictive back is off, PLATFORMS.md) | Must work on every screen |
+| Sheets (compose, deal code, age) | `sheetScreenOptions`: `formSheet`, fit-to-content (system spring); glass on iOS 26+ | M3 bottom sheet in our own frame (web: a modal `<dialog>` card that springs in on `spring.default`, no exit animation) | The OS owns the sheet transition on iOS. Never animate a sheet by hand; motion happens inside it, from the vocabulary |
 | Tab switch | none | none | Tabs never slide. The tab's content may arrive (see "Arriving content") |
 | Scrolling a tab | Tab bar minimises (`minimizeBehavior="onScrollDown"`) | none | System animation |
-| Long-press | `Link.Preview` peek + `Link.Menu` | `Link.Menu` | System animation |
+| Long-press | `Link.Preview` peek + `Link.Menu` | our `Dropdown` at the finger (`card-menu.tsx`) | System animation on iOS |
 | Loading → content | The skeleton fades out on `spring.effects` over what arrives (`skeletonOut` from `motion.tsx`), in the shape of the content so nothing shifts | same | Never a spinner blink |
 | Reload (another day, filter, segment) | A fade-through (`useFadeThrough`): the last page fades out at once (`spring.effects`, with the keys it had so its rows don't remount), and the next one arrives as soon as it is there and the old one is out of sight. The skeleton fades in (`spring.default`) only if the answer still isn't there by then, and turns back if it comes a moment later | same | Never a blink to empty, never a skeleton for a fast answer. Interruptible: picking the old day again mid-fade brings its page back |
 | Filter change | Filter capsule animates selection (`duration.small`); results arrive as below | same | |
-| **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`); on another day or filter the pins that are in both sets stay and only the new ones pop in | same | Purpose: *continuity*. Standard spring, never expressive. Only the front page's head blocks (context line, lead, rails), never timeline rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
+| **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`, also on the web map); the camera fits the day's pins over `mapCamera.fit` (no animation under Reduce Motion); on another day or filter the pins that are in both sets stay and only the new ones pop in | same | Purpose: *continuity*. Standard spring, never expressive. Only the front page's head blocks (context line, lead, rails), never timeline rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
 | Reduce Motion on | Stack `animation: 'fade'` via `useStackScreenOptions()` | same | Every Stack takes its options from the hook. See §6 |
 
 ## 4. Press & gesture feedback
 
 - **iOS custom pressables** (cards, capsules): `scale: 0.97` on press-in over `duration.press` with `ease.out`, via a Reanimated CSS transition. Full-width rows get a background highlight instead of scale.
-- **Android custom pressables:** M3 state layer, `android_ripple={{ color: colors.fill, foreground: true }}`, no scale. Ripple is the Material uniform; scale is iOS.
-- **Web custom pressables:** opacity 0.7 while pressed.
+- **Android custom pressables:** M3 state layer, `android_ripple={{ color: ripple ?? colors.label, alpha: stateLayer, foreground: true }}`: the content colour at `stateLayer` opacity, no scale. Ripple is the Material uniform; scale is iOS.
+- **Web custom pressables:** dim while pressed, a hover layer under a mouse and the focus ring (`src/global.css` "Focus and hover").
 - All three live in `Touchable` (`src/components/touchable.tsx`), which also owns the one disabled look (`unfitOpacity`). Never write press feedback in a screen.
 - Native components (`@expo/ui`, stack, tabs) bring their own feedback. Don't add any.
 - Feedback starts on **press-in**, commits on press-out. Set `pressRetentionOffset`.
@@ -142,6 +142,7 @@ Which outcome gets which haptic is one map: [COMPONENTS.md](COMPONENTS.md#feedba
 | `haptic.wave()` | End of setup, once | `impactAsync(Soft)` ×2, then `notificationAsync(Success)` | `Segment_Frequent_Tick` ×2, then `Confirm` |
 | not implemented | Drag commits / item snaps into place | `impactAsync(Light)` | `AndroidHaptics.Gesture_End` |
 
+- Android picks the constant by API level (`src/utils/haptics-android.ts`: the crispest one each level has, e.g. `segment-tick` from API 34, `clock-tick` below), because expo-haptics throws below the level a constant was added in. The table above lists the newest.
 - Android always uses `Haptics.performAndroidHapticsAsync(AndroidHaptics.*)` (system haptic constants: crisp, no VIBRATE permission). Never `impactAsync`/`notificationAsync` on Android (Vibrator-simulated, buzzy), never `Vibration`. **No haptic beats a buzzy one.** Wrap both platforms in one `haptic.success()` / `haptic.select()` … helper.
 - On the brand screens (sign-in, setup) every press gets `haptic.tap()`. **`haptic.wave()`** (three soft pulses on the hand's wave beat) is reserved for the one signature moment: the end of setup ("Lena ist mitda.").
 - **One haptic per user action, in the same frame as the visual, never the only feedback.** Never on scroll, per frame, or on animations the user didn't cause.
@@ -207,6 +208,7 @@ Reduce Motion means **fewer and gentler, not zero**:
 - Animate only `transform` and `opacity` (exception: absolute, childless elements such as a progress fill).
 - Everything runs on the UI thread (Reanimated 4 worklets). `.get()`/`.set()` on shared values, never read them during render.
 - Never animate blur intensity, glass opacity or Android elevation. Crossfade a static layer instead.
+- **Web: never `.withInitialValues()` or `Keyframe` for `entering`.** Reanimated 4.7 leaves the element `position: absolute` afterwards, which scrambles the page. Use a plain preset (`fadeIn`), and `useHydrated()` (`motion.tsx`) to keep `entering` out of the server HTML.
 - No `entering` animations on virtualized list rows. `StaggerIn` animates only the first `stagger.max` rows, which a `FlatList` keeps mounted.
 - 120 Hz on ProMotion: ensure `ios.infoPlist.CADisableMinimumFrameDurationOnPhone: true` in `app.json`.
 - **Feel is judged in a release build on the slowest supported Android device**, not in Expo Go or the simulator.

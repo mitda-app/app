@@ -12,11 +12,12 @@
 // prints what the app shared or copied.
 // Every command except close ends with a look. Origin: UX_ORIGIN, default http://localhost:3000 (the exported build:
 // Metro's dev server breaks when several Chromes load it at once, see scripts/site-shot.mjs).
-import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+
+import { connect, launchChrome } from './lib/chrome.mjs';
 
 const [session, cmd, ...rest] = process.argv.slice(2);
 const arg = rest.join(' ');
@@ -25,7 +26,6 @@ if (!session || !cmd) {
   process.exit(2);
 }
 const origin = process.env.UX_ORIGIN ?? 'http://localhost:3000';
-const chrome = process.env.CHROME ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe';
 const dir = join(tmpdir(), `mitda-ux-${session.replace(/\W/g, '_')}`);
 const stateFile = join(dir, 'state.json');
 // Screenshots outlive `close` (it deletes the profile): they are the evidence in a persona's report.
@@ -57,35 +57,15 @@ if (!state) {
   mkdirSync(dir, { recursive: true });
   const profile = join(dir, 'profile');
   rmSync(join(profile, 'DevToolsActivePort'), { force: true });
-  const proc = spawn(chrome, ['--headless=new', '--disable-gpu', '--hide-scrollbars', '--lang=de-DE', '--remote-debugging-port=0', `--user-data-dir=${profile}`, 'about:blank'], {
-    stdio: 'ignore',
-    detached: true,
-  });
+  const { proc, port } = await launchChrome(profile, ['--lang=de-DE'], { stdio: 'ignore', detached: true });
   proc.unref();
-  const portFile = join(profile, 'DevToolsActivePort');
-  for (let i = 0; !existsSync(portFile); i++) {
-    if (i > 100) throw new Error('Chrome did not start');
-    await sleep(100);
-  }
   await sleep(200);
-  state = { pid: proc.pid, port: readFileSync(portFile, 'utf8').split('\n')[0], shots: 0 };
+  state = { pid: proc.pid, port, shots: 0 };
 }
 
 const tabs = await (await fetch(`http://127.0.0.1:${state.port}/json`)).json();
 const tab = tabs.find((t) => t.type === 'page') ?? (await (await fetch(`http://127.0.0.1:${state.port}/json/new?about:blank`, { method: 'PUT' })).json());
-const ws = new WebSocket(tab.webSocketDebuggerUrl);
-await new Promise((ok, fail) => ((ws.onopen = ok), (ws.onerror = fail)));
-let id = 0;
-const waiting = new Map();
-ws.onmessage = (e) => {
-  const msg = JSON.parse(e.data);
-  waiting.get(msg.id)?.(msg);
-};
-const send = (method, params = {}) =>
-  new Promise((ok, fail) => {
-    waiting.set(++id, (msg) => (msg.error ? fail(new Error(`${method}: ${msg.error.message}`)) : ok(msg.result)));
-    ws.send(JSON.stringify({ id, method, params }));
-  });
+const { ws, send } = await connect(tab.webSocketDebuggerUrl);
 const evaluate = async (expression) => (await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })).result.value;
 
 // Emulation lasts only while a DevTools client is attached, so every call sets the phone up again.

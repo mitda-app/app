@@ -8,7 +8,9 @@ import Animated, { useReducedMotion } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
 import { tickSlot } from '@convex/lib/sign';
+import { CITY_TZ, MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { HoldToConfirm } from '@/components/hold-to-confirm';
@@ -16,13 +18,14 @@ import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { Appear, Pop, slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { useCloseSheet } from '@/components/sheet';
+import { useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { brandSurface, MaxContentWidth, radius, signColors, space, useBrand } from '@/constants/theme';
+import { brandSurface, MaxContentWidth, posterMaxScale, radius, signColors, space, useBrand } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { i18n, t } from '@/i18n';
 import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
@@ -35,7 +38,7 @@ const FRESH_MS = 5000;
 const SIGN = 72;
 const PULSE_MS = 1000;
 
-const clockFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const clockFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, hour: '2-digit', minute: '2-digit', second: '2-digit' });
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -58,6 +61,35 @@ function LiveDot({ color }: { color: string }) {
             },
       ]}
     />
+  );
+}
+
+/** A countdown to `until`, "4:59": the one part of the claim screen that ticks every second. */
+function Countdown({ until }: { until: number }) {
+  const now = useNow(1000);
+  return (
+    <ThemedText variant="title" style={{ fontVariant: ['tabular-nums'] }}>
+      {t('redeem.claimed.left', { time: mmss(until - now) })}
+    </ThemedText>
+  );
+}
+
+/** The live screen's ticking foot: the clock, and the code that changes every 30 s with its countdown. */
+function LiveClock({ id, showUntil, on, muted }: { id: Id<'redemptions'>; showUntil: number; on: string; muted: string }) {
+  const now = useNow(1000);
+  const code = useKept(useQuery(api.redemptions.code, { redemptionId: id, slot: tickSlot(now) }), id);
+  return (
+    <View style={{ alignItems: 'center', gap: space.xs }}>
+      <ThemedText variant="display" style={{ color: on, fontVariant: ['tabular-nums'] }}>
+        {clockFmt.format(now)}
+      </ThemedText>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <LiveDot color={brandSurface.flamingo} />
+        <ThemedText variant="headline" style={{ flexShrink: 1, color: muted, fontVariant: ['tabular-nums'], textAlign: 'center' }}>
+          {t('redeem.live.code', { code: code ?? '··', time: mmss(showUntil - now) })}
+        </ThemedText>
+      </View>
+    </View>
   );
 }
 
@@ -100,37 +132,29 @@ function Calm({ children, center = true }: { children: ReactNode; center?: boole
 export function RedeemLive({ id }: { id: string }) {
   const brand = useBrand();
   const insets = useSafeAreaInsets();
-  const close = useCloseSheet();
+  const close = useGoBack();
   const { isLoading, isAuthenticated } = useConvexAuth();
   // shortcut: the phone's clock against the server's deadlines; a wrong phone clock shifts the countdown, not the redemption.
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, []);
-  // The query's clock moves each minute and at each deadline (below), not every second: no resubscribing per tick.
-  const [at, setAt] = useState(Date.now);
-  useEffect(() => {
-    const timer = setInterval(() => setAt(Date.now()), 60_000);
-    return () => clearInterval(timer);
-  }, []);
+  // The screen's clock moves each minute and at each deadline (below); only the countdowns tick every second.
+  const minute = useNow(MIN);
+  const [edgeAt, setEdgeAt] = useState(0);
+  const at = Math.max(minute, edgeAt);
   // Not before the session is known: a signed-out answer would flash "not found".
   const r = useKept(useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id, now: at }), id);
   const edge = r?.state === 'claimed' ? r.claimedUntil : r?.state === 'live' ? r.showUntil : null;
   useEffect(() => {
     if (!edge) return;
-    const timer = setTimeout(() => setAt(Date.now()), Math.max(0, edge - Date.now()) + 1000);
+    const timer = setTimeout(() => setEdgeAt(Date.now()), Math.max(0, edge - Date.now()) + 1000);
     return () => clearTimeout(timer);
   }, [edge]);
   // Past a deadline the screen moves on at once; the server's answer follows a moment later.
   const state = !r
     ? null
-    : r.state === 'live' && now >= r.showUntil
+    : r.state === 'live' && at >= r.showUntil
       ? 'done'
-      : r.state === 'claimed' && now >= (r.claimedUntil ?? 0)
+      : r.state === 'claimed' && at >= (r.claimedUntil ?? 0)
         ? 'expired'
         : r.state;
-  const code = useKept(useQuery(api.redemptions.code, r && state === 'live' ? { redemptionId: r._id, slot: tickSlot(now) } : 'skip'), r?._id);
 
   const activate = useMutation(api.redemptions.activate);
   const cancel = useMutation(api.redemptions.cancel);
@@ -188,13 +212,15 @@ export function RedeemLive({ id }: { id: string }) {
       let spot: Location.LocationObject;
       try {
         // Asked only now, at the bar: the one moment the position is needed (the web gets the browser's prompt).
-        const { granted } = await Location.requestForegroundPermissionsAsync();
-        if (!granted) throw new Error('denied');
+        const { granted, android } = await Location.requestForegroundPermissionsAsync();
+        if (!granted) throw new Error('location denied');
+        // Android's "approximate" is kilometres off: the distance check would fail without saying why.
+        if (android?.accuracy === 'coarse') throw new Error('location coarse');
         spot = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      } catch {
+      } catch (e) {
         haptic.error();
         setDenied(true);
-        setError(redeemError('location denied'));
+        setError(redeemError(e instanceof Error && e.message === 'location coarse' ? 'location coarse' : 'location denied'));
         return setBusy(false);
       }
       try {
@@ -251,9 +277,7 @@ export function RedeemLive({ id }: { id: string }) {
               </ThemedText>
             ) : null}
           </View>
-          <ThemedText variant="title" style={{ fontVariant: ['tabular-nums'] }}>
-            {t('redeem.claimed.left', { time: mmss((r.claimedUntil ?? 0) - now) })}
-          </ThemedText>
+          <Countdown until={r.claimedUntil ?? 0} />
           <View style={{ flex: 1 }} />
           {/* An error makes room at the bottom: this line and the block glide up, the buttons glide down inside the block
               by as much, so they stay under the thumb. On a screen too small for a spacer only the buttons glide down. */}
@@ -313,9 +337,9 @@ export function RedeemLive({ id }: { id: string }) {
   }
 
   // Live: full-screen plum (plum = deal, BRAND.md), the same in light and dark like a poster.
-  const fresh = now - r.time < FRESH_MS;
+  const fresh = at - r.time < FRESH_MS;
   const on = brand.onDeal;
-  const muted = on + 'CC'; // 80 %
+  const muted = brandSurface.onDealMuted;
   // RN renders CSS gradients natively; the type still lacks them (same as Poster).
   const bg = { backgroundColor: brand.deal, backgroundImage: brandSurface.dealGradient } as ViewStyle;
   const sign = r.sign && `${t(`sign.${r.sign.color}`)} ${r.sign.word}`;
@@ -342,7 +366,7 @@ export function RedeemLive({ id }: { id: string }) {
                 {[t('redeem.live.heading'), r.placeName].filter(Boolean).join(' · ')}
               </ThemedText>
             </View>
-            <IconButton icon="close" label={t('sheet.close')} onPress={close} color={on} background={on + '33'} />
+            <IconButton icon="close" label={t('sheet.close')} onPress={close} color={on} background={brandSurface.onDealFill} />
           </View>
 
           {/* One fixed sentence for the screen reader; the ticking parts below are for eyes only, so nothing is announced every second. */}
@@ -351,7 +375,7 @@ export function RedeemLive({ id }: { id: string }) {
             accessibilityLabel={[t('redeem.live.a11y', { at: when, sign: sign ?? '', until: formatTime(r.showUntil) }), r.perk, details].join(' ')}
             style={{ flex: 1, gap: space.xl }}>
             {r.sign ? (
-              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, backgroundColor: on + '33' }}>
+              <Card style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, backgroundColor: brandSurface.onDealFill }}>
                 {/* The sign's colour is never the only signal: the word and the colour's name stand next to it. */}
                 <View style={{ width: SIGN, height: SIGN, borderRadius: radius.lg, borderCurve: 'continuous', backgroundColor: signColors[r.sign.color] }} />
                 <View style={{ flex: 1, gap: space.xxs }}>
@@ -370,7 +394,7 @@ export function RedeemLive({ id }: { id: string }) {
 
             <View style={{ gap: space.sm }}>
               <Pop play={fresh} style={{ transformOrigin: 'left center' }}>
-                <ThemedText variant="poster" accessibilityRole="header" maxFontSizeMultiplier={1.6} style={{ color: on }}>
+                <ThemedText variant="poster" accessibilityRole="header" aria-level={2} maxFontSizeMultiplier={posterMaxScale} style={{ color: on }}>
                   {r.perk}
                 </ThemedText>
               </Pop>
@@ -395,17 +419,7 @@ export function RedeemLive({ id }: { id: string }) {
 
             <View style={{ flex: 1 }} />
 
-            <View style={{ alignItems: 'center', gap: space.xs }}>
-              <ThemedText variant="display" style={{ color: on, fontVariant: ['tabular-nums'] }}>
-                {clockFmt.format(now)}
-              </ThemedText>
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                <LiveDot color={brandSurface.flamingo} />
-                <ThemedText variant="headline" style={{ flexShrink: 1, color: muted, fontVariant: ['tabular-nums'], textAlign: 'center' }}>
-                  {t('redeem.live.code', { code: code ?? '··', time: mmss(r.showUntil - now) })}
-                </ThemedText>
-              </View>
-            </View>
+            <LiveClock id={r._id} showUntil={r.showUntil} on={on} muted={muted} />
           </View>
         </ScrollView>
       </View>

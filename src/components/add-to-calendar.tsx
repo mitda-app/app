@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import { DEFAULT_EVENT_MS } from '@convex/lib/weather';
+import { endOf } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { useToast } from '@/components/toast';
 import { useVisitHint } from '@/hooks/use-visit-hint';
@@ -30,7 +30,7 @@ export function useAddToCalendar({ id, title, startsAt, endsAt, location, path =
   const hint = useVisitHint();
   // Fixed per mount: render stays pure.
   const [now] = useState(() => Date.now());
-  const end = endsAt ?? startsAt + DEFAULT_EVENT_MS;
+  const end = endOf({ startsAt, endsAt });
   if (end <= now) return undefined;
   return () => {
     // A sign they mean to go: "Wie war's?" asks the morning after (docs/tech/VISITS.md). Signed in only; other ids than an event's are ignored.

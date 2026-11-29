@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 
 import { dealFor } from '@convex/lib/age';
 import { EventMap } from '@/components/event-map';
+import { MapControl } from '@/components/map-chrome';
 import { Appear, Swap } from '@/components/motion';
 import { LocateButton, NearHint } from '@/components/near';
 import { Floating, TitledScreen } from '@/components/screen-title';
@@ -10,7 +11,7 @@ import { space } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
 import { DayBar } from '@/screens/feed/day-bar';
-import { filterLabels } from '@/screens/feed/filters';
+import { filterLabels, placeCentre, placeIn } from '@/screens/feed/filters';
 import { useFeed } from '@/screens/feed/use-feed';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
@@ -19,6 +20,8 @@ import { useNear } from '@/hooks/use-near';
 import { useTabFocused } from '@/hooks/use-tab-focused';
 import { pinsOf } from '@/utils/map-pins';
 import type { LatLng } from '@/utils/near';
+
+const inRow = process.env.EXPO_OS === 'ios';
 
 /**
  * Every place with events on the chosen day, one pin each; with "Orte" picked in the filters, the places themselves.
@@ -58,9 +61,18 @@ export function MapScreen() {
   );
   const router = useRouter();
   const tabFocused = useTabFocused();
-  const filtered = filterLabels(filters, region).length > 0;
-  const { pos: me } = useNear();
+  const { pos: me, from } = useNear();
   const [centre, setCentre] = useState<LatLng>();
+  // Another place picked (the pin on the bar): the camera flies there, like the locate button (set during render, as below).
+  const place = placeIn(filters, slug);
+  const placeKey = JSON.stringify([slug, place]);
+  const [placed, setPlaced] = useState(placeKey);
+  if (placed !== placeKey && region.city) {
+    setPlaced(placeKey);
+    const at = placeCentre(place, region.city, from);
+    if (at) setCentre(at);
+  }
+  const filtered = filterLabels(filters).length > 0 || !!place;
   const target = useLocalSearchParams<{ focus?: string; lat?: string; lng?: string; name?: string; radius?: string }>();
   const spot = useMemo(
     () =>
@@ -86,14 +98,17 @@ export function MapScreen() {
     [dayPins, spot],
   );
 
+  // Asks for the location on its first tap, never before (docs/tech/ARCHITECTURE.md "Location").
+  const locate = <LocateButton onLocated={(pos) => setCentre({ ...pos })} />;
+
   return (
     // No title (owner, 2026-11-27: the tab bar already says "Karte", and the map keeps the room): Entdecken's control
-    // row, pinned, with the locate button at its end, and a hint under it when there is one.
+    // row, pinned, and a hint under it when there is one. The locate button: at the row's end in its glass on iOS; on
+    // Android and web a raised button over the map, bottom right (as in Google Maps), so the row keeps its room for the days.
     <TitledScreen
       below={
         <>
-          {/* Asks for the location on its first tap, never before (docs/tech/ARCHITECTURE.md "Location"). */}
-          <DayBar trailing={<LocateButton onLocated={(pos) => setCentre({ ...pos })} />} />
+          <DayBar trailing={inRow ? locate : undefined} />
           <NearHint floating />
           {/* Comes and goes with the day and the filters: it fades, and its words cross-fade from one day to the next. */}
           {kept && dayPins.length === 0 ? (
@@ -115,7 +130,20 @@ export function MapScreen() {
         </>
       }>
       {/* The map fills the screen under the title; its own controls start below it. */}
-      {(inset) => <EventMap key={slug} style={{ flex: 1 }} topInset={inset.top} pins={pins} play={tabFocused} me={me} centre={centre} focus={spot?.id} onPinPress={(id) => router.push({ pathname: '/p/[id]', params: { id } })} />}
+      {(inset) => (
+        <EventMap
+          key={slug}
+          style={{ flex: 1 }}
+          topInset={inset.top}
+          controls={inRow ? undefined : <MapControl>{locate}</MapControl>}
+          pins={pins}
+          play={tabFocused}
+          me={me}
+          centre={centre}
+          focus={spot?.id}
+          onPinPress={(id) => router.push({ pathname: '/p/[id]', params: { id } })}
+        />
+      )}
     </TitledScreen>
   );
 }

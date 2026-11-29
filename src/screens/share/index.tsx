@@ -5,26 +5,25 @@ import { File, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { atOn, daysAhead } from '@convex/lib/plan';
-import { wallClock } from '@convex/lib/time';
+import { CITY_TZ as TZ, wallClock } from '@convex/lib/time';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { DayStrip } from '@/components/day-strip';
 import { DateTimeField, Field, Section } from '@/components/form';
 import { Appear, slide } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
-import { duration, space } from '@/constants/theme';
+import { duration, markSize, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { CrewNotifyButton } from '@/screens/crew';
-import { TZ } from '@/screens/plans/cards';
 import { optionPrice } from '@/screens/vote/options';
 import { formatDay, formatShort } from '@/utils/format';
 import { guestToken, saveName } from '@/utils/guest';
@@ -34,9 +33,11 @@ import { syncPushToken } from '@/utils/push';
 import { cardUrl } from '@/utils/site';
 
 type Plan = NonNullable<FunctionReturnType<typeof api.plans.get>>;
+// Plans whose "Wann?" was already lined up with their first event this session (ShareSheet).
+const aligned = new Set<string>();
 
 /** Option B text (SHARING.md): short option lines that fit WhatsApp poll options, link at the end. */
-export function planText(plan: Plan, link: string, age: number | undefined) {
+function planText(plan: Plan, link: string, age: number | undefined) {
   const lines = plan.options.map((o, i) => {
     const deal = o.deal && dealFor(o.deal, age)?.deal;
     const detail = [formatShort(o.startsAt), optionPrice(o), deal ? t('feed.deal', { count: deal.minGroupSize, perk: deal.perk }) : null]
@@ -110,8 +111,12 @@ function When({ plan, onPick }: { plan: Plan & { at: number }; onPick: (at: numb
   }));
   // The planner decides: a place that is closed then stays in the plan, we only say what its opening hours say.
   const closed = plan.options.filter((o) => o.closed).map((o) => o.title);
+  const footer = [
+    plan.options.some((o) => o.kind === 'event') ? t('planPlace.forPlaces') : null,
+    closed.length > 0 ? t('planPlace.closedAt', { places: closed.join(', ') }) : null,
+  ].filter(Boolean).join(' ');
   return (
-    <Section title={t('planPlace.when')} footer={closed.length > 0 ? t('planPlace.closedAt', { places: closed.join(', ') }) : undefined}>
+    <Section title={t('planPlace.when')} footer={footer || undefined}>
       {/* The strip pads its days itself; this is the row's inset from the card's edge. */}
       <View style={{ padding: space.sm }}>
         <DayStrip options={days} value={String(day)} onChange={(d) => onPick(atOn(now, TZ, Number(d), clock.h, clock.min))} label={t('planPlace.day')} />
@@ -159,6 +164,24 @@ export function ShareSheet({ token }: { token: string }) {
       setNote({ text: t('planPlace.whenError'), error: true });
     });
   };
+  // A new plan's places start tonight (`useSharePlan`: the tray has no times), which reads wrong beside a fixed event on
+  // another day (W17): the first time it is seen here, untouched and still today, they move to the first event's time.
+  // shortcut: "first time" is once per token per app session; a later reopen of a plan still set to today checks again.
+  const align = useEffectEvent(() => {
+    if (!plan?.mine || plan.at === null || plan.status !== 'open' || plan.answered > 0 || aligned.has(token)) return;
+    const now = Date.now();
+    const first = plan.options.filter((o) => o.kind === 'event' && o.startsAt > now).sort((a, b) => a.startsAt - b.startsAt)[0];
+    if (!first) return;
+    aligned.add(token);
+    // The query brings the new time; a refusal leaves tonight, which "Wann?" still changes.
+    if (daysAhead(plan.at, now, TZ) === 0 && daysAhead(first.startsAt, now, TZ) > 0) setPlanAt({ token, guestToken: device, at: first.startsAt }).catch(() => {});
+  });
+  const loaded = plan !== undefined;
+  useEffect(() => {
+    if (loaded) align();
+  }, [loaded]);
+  // What the plan holds, in the sheet's one line: the group votes on these. Events with their time; places get "Wann?".
+  const holds = plan?.options.map((o) => (o.kind === 'event' ? `${o.title} · ${formatShort(o.startsAt)}` : o.title)).join('\n');
   const path = `/v/${token}`;
   const { age } = useAge();
   const latestNudge = useNudge();
@@ -169,6 +192,21 @@ export function ShareSheet({ token }: { token: string }) {
   // The plan is saved: once this sheet is closed, offer an account (not on top of the share sheet).
   useEffect(() => () => void setTimeout(() => nudge.current('plan'), duration.small), []);
 
+  // Copied instead (desktop web): the note says so, like option B's. Busy while the share sheet or the copy runs, and a
+  // failed copy says so: the button never stays silently idle (W18).
+  const [sharing, setSharing] = useState(false);
+  const shareA = async () => {
+    setNote(undefined);
+    setSharing(true);
+    try {
+      if ((await shareLink(path, t('vote.shareTitle'))) === 'copied') setNote({ text: t('action.copied') });
+    } catch {
+      haptic.error();
+      setNote({ text: t('share.error'), error: true });
+    } finally {
+      setSharing(false);
+    }
+  };
   const shareB = async () => {
     if (!plan) return;
     try {
@@ -187,14 +225,15 @@ export function ShareSheet({ token }: { token: string }) {
     // The rare brand moment: the plan exists.
     <Sheet
       kind="moment"
-      hero={<BrandMark kind="symbol" size={56} />}
+      hero={<BrandMark kind="symbol" size={markSize.sm} />}
       title={t('share.headline')}
+      body={holds}
       // A note, not a toast: the sheet stays open and would cover one.
       status={note ?? {}}
       actions={
         <>
           {/* The link is the one filled action (PRODUCT §3 P2); the rest sits below as the quiet alternatives. */}
-          <Button icon="share" label={t('share.a')} onPress={() => shareLink(path, t('vote.shareTitle'))} />
+          <Button icon="share" label={t('share.a')} busy={sharing} onPress={shareA} />
           <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
           {/* Only with a crew: one push with the vote link to the people you usually plan with (docs/tech/SOCIAL.md). */}
           <CrewNotifyButton token={token} />

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import type { Href } from 'expo-router';
 import type { StyleProp, ViewStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withTiming } from 'react-native-reanimated';
 
@@ -17,6 +18,7 @@ export function Button({
   icon,
   variant = 'filled',
   onPress,
+  href,
   style,
   accessibilityRole = 'button',
   accessibilityState,
@@ -26,11 +28,14 @@ export function Button({
   busy,
   accessibilityLabel,
   wiggle,
+  truncate,
 }: {
   label: string;
   icon?: keyof typeof icons;
   variant?: 'filled' | 'tonal' | 'plain';
-  onPress: () => void;
+  /** Either: what it does, or where it leads (`href`: a real link on the web, see `Touchable`). */
+  onPress?: () => void;
+  href?: Href;
   style?: StyleProp<ViewStyle>;
   accessibilityRole?: 'button' | 'link';
   accessibilityState?: { checked?: boolean; disabled?: boolean; expanded?: boolean };
@@ -44,6 +49,8 @@ export function Button({
   accessibilityLabel?: string;
   /** The icon rings once, on the hand's wave beat, when it changes (the bell when you follow). Rare moments only. */
   wiggle?: boolean;
+  /** One line, cut with an ellipsis: a name in a tight spot (the home by a section header). */
+  truncate?: boolean;
 }) {
   const brand = useBrand();
   const reduce = useReducedMotion();
@@ -56,14 +63,20 @@ export function Button({
   }, [icon, wiggle, reduce, tilt]);
   const ring = useAnimatedStyle(() => ({ transform: [{ rotate: `${tilt.get()}deg` }] }));
   const off = disabled || busy;
-  const fg = color ?? (tone ? colors[tone] : variant === 'filled' ? brand.onAccent : variant === 'plain' ? brand.accent : colors.label);
+  // Disabled (not busy) off iOS, a filled button drops the accent for the tonal fill, as M3 does: half an accent with white
+  // text on it was too faint to read (web W35). iOS keeps its look.
+  const look = disabled && !busy && variant === 'filled' && process.env.EXPO_OS !== 'ios' ? 'tonal' : variant;
+  const fg = color ?? (tone ? colors[tone] : look === 'filled' ? brand.onAccent : look === 'plain' ? brand.accent : colors.label);
   return (
     <Touchable
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={{ ...accessibilityState, ...(off && { disabled: true }), ...(busy && { busy: true }) }}
+      // Both always stated: TalkBack keeps the last "busy" it heard when the key is left out (A42).
+      accessibilityState={{ ...accessibilityState, disabled: !!(off || accessibilityState?.disabled), busy: !!busy }}
       disabled={off}
       onPress={onPress}
+      href={href}
+      ripple={fg}
       style={[
         {
           minHeight: control.md,
@@ -73,7 +86,7 @@ export function Button({
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: radius.full,
-          backgroundColor: variant === 'filled' ? brand.accent : variant === 'tonal' ? colors.fill : 'transparent',
+          backgroundColor: look === 'filled' ? brand.accent : look === 'tonal' ? colors.fill : 'transparent',
         },
         style,
       ]}>
@@ -83,8 +96,8 @@ export function Button({
         </Animated.View>
       ) : null}
       {/* A label that changes ("23 Sachen zeigen" → "8 Sachen zeigen") cross-fades. */}
-      <Swap id={label}>
-        <ThemedText variant="label" style={{ color: fg }}>
+      <Swap id={label} style={truncate ? { flexShrink: 1 } : undefined}>
+        <ThemedText variant="label" numberOfLines={truncate ? 1 : undefined} style={{ color: fg }}>
           {label}
         </ThemedText>
       </Swap>

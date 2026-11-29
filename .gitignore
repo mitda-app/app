@@ -42,8 +42,9 @@ example
 /ios
 /android
 
-# Copied from maplibre-gl by postinstall (web map worker)
+# Copied from maplibre-gl by postinstall (web map worker and stylesheet)
 public/maplibre-gl-worker.mjs
+public/maplibre-gl.css
 
 # Gradle output of local native modules
 modules/*/android/build/

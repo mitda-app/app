@@ -1,23 +1,17 @@
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
 import { mirrorImages } from './mirror';
 import { fromCommons, pickStock, searchUrl, termFor } from './lib/stock';
+import { imageFields } from './schema';
 
 // Free Wikimedia Commons photos for entries without a picture (docs/tech/DATA_MODEL.md#images). Searched once, when the
 // entry is created; nothing is generated, and a venue's own picture always wins.
 const BATCH = 200;
 const table = v.union(v.literal('places'), v.literal('events'));
-const stockValidator = v.object({
-  url: v.string(),
-  title: v.string(),
-  creator: v.string(),
-  license: v.string(),
-  licenseUrl: v.string(),
-  pageUrl: v.string(),
-});
+const stockValidator = v.object(imageFields.stockImage.fields);
 
 type Bare = { imageId?: unknown; imageUrl?: string; imageHidden?: boolean; stockImage?: unknown };
 const bare = (d: Bare) => !d.imageId && !d.imageUrl && !d.imageHidden && !d.stockImage;
@@ -28,43 +22,49 @@ export async function findStockPhoto(ctx: MutationCtx, items: { table: 'places' 
   if (items.length) await ctx.scheduler.runAfter(0, internal.stock.fill, { items });
 }
 
+function placeTodo(p: Doc<'places'>): Todo | null {
+  return bare(p) ? { table: 'places', id: p._id, seed: p._id, term: termFor(p.categories, 'place') } : null;
+}
+
+async function eventTodo(ctx: QueryCtx, e: Doc<'events'>): Promise<Todo | null> {
+  if (!bare(e)) return null;
+  const place = e.placeId ? await ctx.db.get(e.placeId) : null;
+  if (place && !place.imageHidden && (place.imageId || place.imageUrl)) return null; // the venue's real photo shows
+  // Every date of a series gets the same photo.
+  return { table: 'events', id: e._id, seed: e.seriesId ?? e._id, term: termFor(e.categories, 'event') };
+}
+
 async function todoFor(ctx: QueryCtx, t: 'places' | 'events', id: string): Promise<Todo | null> {
   if (t === 'places') {
     const placeId = ctx.db.normalizeId('places', id);
     const p = placeId && (await ctx.db.get(placeId));
-    return p && bare(p) ? { table: t, id, seed: p._id, term: termFor(p.categories, 'place') } : null;
+    return p ? placeTodo(p) : null;
   }
   const eventId = ctx.db.normalizeId('events', id);
   const e = eventId && (await ctx.db.get(eventId));
-  if (!e || !bare(e)) return null;
-  const place = e.placeId ? await ctx.db.get(e.placeId) : null;
-  if (place && !place.imageHidden && (place.imageId || place.imageUrl)) return null; // the venue's real photo shows
-  // Every date of a series gets the same photo.
-  return { table: t, id, seed: e.seriesId ?? e._id, term: termFor(e.categories, 'event') };
+  return e ? eventTodo(ctx, e) : null;
 }
 
 /** The given entries that still need a photo; without `items`, every bare place and upcoming event (backfill). */
 export const todo = internalQuery({
   args: { items: v.optional(v.array(v.object({ table, id: v.string() }))), now: v.number() },
   handler: async (ctx, { items, now }) => {
-    if (!items) {
-      items = [];
-      for (const city of await ctx.db.query('cities').collect()) {
-        for (const p of await ctx.db.query('places').withIndex('by_city', (q) => q.eq('cityId', city._id)).collect()) {
-          items.push({ table: 'places', id: p._id });
-        }
-        const events = await ctx.db
-          .query('events')
-          .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', now))
-          .take(BATCH * 5);
-        for (const e of events) items.push({ table: 'events', id: e._id });
-      }
-    }
     const out: Todo[] = [];
-    for (const i of items) {
-      const t = await todoFor(ctx, i.table, i.id);
+    const add = (t: Todo | null) => {
       if (t) out.push(t);
-      if (out.length >= BATCH) break;
+      return out.length >= BATCH; // full
+    };
+    if (items) {
+      for (const i of items) if (add(await todoFor(ctx, i.table, i.id))) break;
+      return out;
+    }
+    // Backfill: streams the docs and stops at a full batch (run it again for the next one).
+    for (const city of await ctx.db.query('cities').take(100)) {
+      for await (const p of ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id))) if (add(placeTodo(p))) return out;
+      const events = ctx.db
+        .query('events')
+        .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', now));
+      for await (const e of events) if (add(await eventTodo(ctx, e))) return out;
     }
     return out;
   },

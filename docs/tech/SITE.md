@@ -17,12 +17,12 @@ Most visitors never see the start page: vote links, share cards and event pages 
 | `/hallo` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`); before launch the waitlist |
 | `/about` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed; before launch the waitlist |
 | `/for-places` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Place eintragen" → the join form at the bottom (`venue-form.tsx`, no account; docs/tech/MANAGE.md "Public join form") |
-| `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores; before launch the app in a phone and the waitlist |
-| `/legal/*` | existing | Linked from every footer | |
+| `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
+| `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
 | any unknown path | `Lost` (`lost.tsx`, `src/app/+not-found.tsx`) | **Error pages**: the 404 (one-way sign, "Hier geht's nicht weiter.") and, from the root `ErrorBoundary` in `_layout.tsx`, the crash page (traffic cone, retry). Need no backend; native gets a plain `ScreenMessage` | "Zur Startseite" / "Noch mal versuchen" |
 | `/warteliste` | `src/app/warteliste.tsx` | The waitlist mail's confirm and leave link | |
 
-Shared blocks: `src/screens/site/shell.tsx` (`SitePage`, `Band`, `SiteNav`, `SiteLink`, `Pitch`, `P`, `Steps`, `Answers`, `Cta`, `Closing`). Copy: `src/i18n/site.ts` (DE and EN). The pages are ordinary routes of the one Expo app, so they also open in the native apps as pushed pages.
+Shared blocks: `src/screens/site/shell.tsx` (`SitePage`, `Band`, `SiteNav`, `SiteHero`, `SiteLink`, `Pitch`, `P`, `Steps`, `Faq`, `Cta`, `Closing`). `SiteImg` (`src/screens/site/img.tsx`) draws a site picture as a plain `<img>` with size and alt on the web (via `expo-asset`, so it is in the server's HTML) and `expo-image` on native. Copy: `src/i18n/site.ts` (DE and EN). "Place eintragen" is the one term for joining as a venue, everywhere. The pages are ordinary routes of the one Expo app, so they also open in the native apps as pushed pages.
 
 ## Before launch
 
@@ -108,7 +108,7 @@ CSS in `src/screens/site/motion.tsx` plus one `<Css>` stylesheet per block, serv
 
 ## Counting
 
-Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (the start page shown), `startGo` (its button, hero or closing), `venueJoin` ("Laden eintragen" on the venue page). `start → startGo` is the page doing its job.
+Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (the start page shown), `startGo` (its button, hero or closing), `venueJoin` ("Place eintragen" on the venue page). `start → startGo` is the page doing its job.
 
 ## Shortcuts and open points
 

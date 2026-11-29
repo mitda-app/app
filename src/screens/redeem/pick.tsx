@@ -1,5 +1,5 @@
 import { useMutation } from 'convex/react';
-import { useRouter, type Href } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
@@ -25,13 +25,24 @@ import { currentOffer, redeemCode, redeemError } from './offer';
  */
 export function RedeemSheet() {
   const [offer] = useState(currentOffer);
+  const { at } = useLocalSearchParams<{ at?: string }>();
   const router = useRouter();
   const claim = useMutation(api.redemptions.claim);
   const [size, setSize] = useState(offer?.tiers[0]?.minGroupSize ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
 
-  if (!offer) return <Sheet title={t('redeem.action')} body={t('redeem.gone')} />;
+  if (!offer) {
+    // Only an event's or a place's own page, never any path a link could carry.
+    const back = at && /^\/[ep]\/[\w-]+$/.test(at) ? at : null;
+    return (
+      <Sheet
+        title={t('redeem.action')}
+        body={t('redeem.gone')}
+        actions={<Button label={t(back ? 'redeem.goneBack' : 'redeem.goneFeed')} icon="deal" onPress={() => router.replace((back ?? '/') as Href)} />}
+      />
+    );
+  }
 
   const tier = pickTier(offer.tiers, size);
   const next = offer.tiers.find((x) => x.minGroupSize > size);
@@ -48,7 +59,7 @@ export function RedeemSheet() {
       const code = redeemCode(e);
       // Both have their own sheet that fixes it; the guest comes back through the deal.
       if (code === 'age needed') return router.replace('/age?from=deal' as Href);
-      if (code === 'not signed in') return router.replace((process.env.EXPO_OS === 'web' ? '/welcome' : '/nudge?from=deal') as Href);
+      if (code === 'not signed in') return router.replace((process.env.EXPO_OS === 'web' ? '/welcome?from=deal' : '/nudge?from=deal') as Href);
       haptic.error();
       setError(redeemError(code));
       setBusy(false);

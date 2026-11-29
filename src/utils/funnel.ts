@@ -1,10 +1,9 @@
 import { pickStep } from '@convex/lib/picks';
 import type { FUNNEL_STEPS } from '@convex/lib/plan';
+import { CONVEX_HTTP as SITE } from '@/utils/origins';
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
 
-// Same base as src/utils/site.ts (which throws when it is missing; counting never does).
-const SITE = (process.env.EXPO_PUBLIC_CONVEX_HTTP_URL || process.env.EXPO_PUBLIC_CONVEX_SITE_URL)?.replace(/\/$/, '');
 
 /**
  * One anonymous count for a step of the vote page's funnel (docs/tech/CONVERSION.md). Fire and forget: never throws,

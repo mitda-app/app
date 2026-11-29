@@ -2,7 +2,6 @@
 // account. The account comes on approval, through an invite link we mail. Sits on the closing poster band.
 import { isEmail } from '@convex/lib/waitlist';
 import { useMutation } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { Link } from 'expo-router';
 import { Children, useState, type ReactNode } from 'react';
 import { TextInput, View, type TextInputProps } from 'react-native';
@@ -12,10 +11,12 @@ import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, space, type } from '@/constants/theme';
+import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, sitePicks, space, type } from '@/constants/theme';
 import { DEFAULT_CITY } from '@/hooks/use-city';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
+import { errorCode } from '@/utils/manage-error';
 import { track } from '@/utils/funnel';
 
 type Key = 'venue' | 'address' | 'name' | 'email' | 'phone' | 'message';
@@ -42,9 +43,8 @@ export function VenueForm({ id }: { id?: string }) {
   const [form, setForm] = useState(EMPTY);
   const [trap, setTrap] = useState('');
   const [shown, setShown] = useState(false); // field errors only after the first try, never while typing the first time
-  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState<string>();
-  const [error, setError] = useState<string>();
+  const { busy, error, run } = useRun((e) => t(SERVER[errorCode(e)] ?? 'site.venues.form.error'));
 
   const bad = (k: Key) => shown && CHECKS[k] && !CHECKS[k](form[k]);
   const set = (k: Key) => (v: string) => setForm((f) => ({ ...f, [k]: v }));
@@ -54,10 +54,8 @@ export function VenueForm({ id }: { id?: string }) {
     setShown(true);
     if ((Object.keys(CHECKS) as Key[]).some((k) => !CHECKS[k]!(form[k]))) return haptic.error();
     haptic.tap();
-    setBusy(true);
-    setError(undefined);
-    try {
-      await apply({
+    const ok = await run(() =>
+      apply({
         // The site is Chemnitz's.
         citySlug: DEFAULT_CITY,
         venueName: form.venue,
@@ -67,16 +65,11 @@ export function VenueForm({ id }: { id?: string }) {
         phone: form.phone || undefined,
         message: form.message || undefined,
         website: trap || undefined,
-      });
-      track('venueJoin');
-      haptic.success();
-      setSent(form.email.trim());
-    } catch (e) {
-      haptic.error();
-      setError(t(SERVER[e instanceof ConvexError ? String(e.data) : ''] ?? 'site.venues.form.error'));
-    } finally {
-      setBusy(false);
-    }
+      }),
+    );
+    if (!ok) return;
+    track('venueJoin');
+    setSent(form.email.trim());
   };
 
   const field = (k: Key, props: TextInputProps = {}) => (
@@ -164,7 +157,7 @@ function Field({ label, error, style, ...input }: TextInputProps & { label: stri
         style={[
           type.body,
           brandBody,
-          { minHeight: control.lg, paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.lg, backgroundColor: onPoster.fill, color: onPoster.label },
+          { minHeight: control.lg, paddingHorizontal: space.lg, paddingVertical: space.sm, borderRadius: radius.lg, borderWidth: sitePicks.edge, borderColor: onPoster.secondaryLabel, backgroundColor: onPoster.fill, color: onPoster.label },
           style,
         ]}
       />

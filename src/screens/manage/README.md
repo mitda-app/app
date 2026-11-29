@@ -40,8 +40,10 @@ Titles: the native bar title only. The three overview pages (`/manage`, `/manage
 - `Hero({ title, line?, children? })`: display title of an overview page, one status line, then a row of controls.
 - `Block({ title, hint?, children })`: a titled part of an overview page (`SectionHeader` editorial). Rows, settings and forms use `Section` (group level).
 - `Actions({ children })`: a wrapping row of buttons.
+- `Submit({ error?, busyLabel?, children?, ...button })`: the error line + the one action of a form without `FormScreen` (a pane, a section's own button). `DangerButton({ icon?, label, onPress })`: a destructive action set apart in its row. `SegmentedRow(props)`: `Segmented` as a padded `Section` row. `countText(n)`: an unread count, "99+" past 99.
+- Admin lists (`./admin/panes`): `ListOrDetail` is the route of a list with a detail (pushed on the phone, beside the list on wide web), `StaggerRow` staggers only the first rows of a long list, `VenueFilter` is the one venue pill, `dots(...)` joins a row's facts.
 - Rows are `ListRow`. `StubRow({ time, day?, title, subtitle?, badge?, marked?, onPress? })` puts the feed's ticket stub in front; `Thumb` / `ThumbIcon` are the one thumbnail; `ExpandRow({ open, onToggle, ...row })` + `Tray` is the one expander (`chevronDown`, never the navigation chevron).
-- `StatTile({ value, label, onPress? })` in `StatTiles`: the one number tile (rolls). `InfoCard({ icon, title, body?, hint?, alert?, action? })`: the one info card; `alert` is "rejected, here is why".
+- `StatTile({ value, label, onPress? })` in `StatTiles` (`@/components/stat-tile`): the one number tile (rolls). `InfoCard({ icon, title, body?, hint?, alert?, action? })`: the one info card; `alert` is "rejected, here is why".
 - `Columns({ left, right })` and `useWide()`: the wide pattern. From `WideBreakpoint` on, `left` and `right` sit side by side (3:2); on a phone `left` comes first, then `right`, so order the blocks for the phone and every feature is on both.
 
 Motion (COMPONENTS.md "Motion vocabulary"): `StaggerIn` on the first rows of a list page, `Appear` for trays, reveals and rows that come and go, `RollingNumber` via `StatTile`, `Swap` for text and blocks that change in place (`Hero` line, `Block` hint, the program's week and day). `PageSkeleton`/`ListSkeleton` fade out over the content (`skeletonOut`); a search or filter keeps its rows with `useKept` instead of going back to the skeleton. `Pop` only at: the closing page of a published create, a redemption arriving, the admin queue cleared.
@@ -50,7 +52,7 @@ No layout shift (MOTION.md "Like a set of gears"): a `Block` glides by itself wh
 
 ## Form kit (`@/components/form`)
 
-Every piece pads itself and belongs inside a `Section`; wrap anything else (e.g. `Segmented`) in `<View style={{ padding: space.lg }}>`.
+Every piece pads itself and belongs inside a `Section`; wrap anything else in `<View style={{ padding: space.lg }}>` (`Segmented`: `SegmentedRow`).
 
 - `FormScreen({ title, children, submitLabel, onSubmit, busy?, disabled?, error?, secondary?, aside?, asideTitle? })`
 - `Section({ title?, footer?, children })`: one grouped surface, hairlines between children

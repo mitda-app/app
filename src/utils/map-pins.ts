@@ -36,12 +36,28 @@ export function pinsOf(items: { place: FeedItem['place']; deal: unknown; categor
 }
 
 const EARTH_M = 6_371_000;
+const metresToLat = (m: number) => (m / EARTH_M) * (180 / Math.PI);
+
+/** The smallest box (metres a side) the camera fits: one pin, or a few close together, still show their streets. */
+export const FIT_MIN_M = 800;
+/** The box around the pins as MapLibre's [west, south, east, north], at least `minM` a side; none without pins. */
+export function pinBounds(pins: readonly LatLng[], minM = FIT_MIN_M): [number, number, number, number] | undefined {
+  if (!pins.length) return undefined;
+  const lats = pins.map((p) => p.lat);
+  const lngs = pins.map((p) => p.lng);
+  const [s, n, w, e] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
+  const halfLat = Math.max((n - s) / 2, metresToLat(minM / 2));
+  const halfLng = Math.max((e - w) / 2, metresToLat(minM / 2) / Math.cos((((s + n) / 2) * Math.PI) / 180));
+  const [lat, lng] = [(s + n) / 2, (w + e) / 2];
+  return [lng - halfLng, lat - halfLat, lng + halfLng, lat + halfLat];
+}
+
 /**
  * The outline of a site's area as a closed [lng, lat] ring, for the maps that only draw shapes (MapLibre; Apple Maps
  * has circles of its own). Flat-earth maths: fine for a few kilometres.
  */
 export function circleRing(centre: { lat: number; lng: number }, radiusM: number, steps = 48): [number, number][] {
-  const dLat = (radiusM / EARTH_M) * (180 / Math.PI);
+  const dLat = metresToLat(radiusM);
   const dLng = dLat / Math.cos((centre.lat * Math.PI) / 180);
   return Array.from({ length: steps + 1 }, (_, i) => {
     const a = (2 * Math.PI * (i % steps)) / steps;

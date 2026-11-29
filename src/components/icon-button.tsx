@@ -1,8 +1,8 @@
-import type { ColorValue, StyleProp, ViewStyle } from 'react-native';
+import { View, type ColorValue, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Touchable } from '@/components/touchable';
-import { colors, control, radius, type iconSize, type icons } from '@/constants/theme';
+import { colors, control, radius, touchTarget, type iconSize, type icons } from '@/constants/theme';
 
 /**
  * Round icon-only button, always a full touch target (`sm` through hitSlop). `fill` sits on a grey disc (close, stepper), `plain` has none (row
@@ -35,7 +35,7 @@ export function IconButton({
   accessibilityState?: { checked?: boolean; selected?: boolean; expanded?: boolean };
   style?: StyleProp<ViewStyle>;
 }) {
-  return (
+  const button = (
     <Touchable
       accessibilityRole="button"
       accessibilityLabel={label}
@@ -43,12 +43,16 @@ export function IconButton({
       disabled={disabled}
       hitSlop={size === 'sm' ? control.slop : undefined}
       onPress={onPress}
+      ripple={color}
       style={[
-        { width: control[size], height: control[size], alignItems: 'center', justifyContent: 'center', borderRadius: radius.full },
+        // min, not fixed: the glyph grows with the font scale on Android.
+        { minWidth: control[size], minHeight: control[size], alignItems: 'center', justifyContent: 'center', borderRadius: radius.full },
         variant === 'fill' ? { backgroundColor: background } : null,
         style,
       ]}>
       <Icon name={icon} size={glyph} color={disabled ? colors.tertiaryLabel : color} />
     </Touchable>
   );
+  // Android takes no touch outside the parent, so the hitSlop of a small one needs a parent of the full target (48 dp).
+  return size === 'sm' && process.env.EXPO_OS === 'android' ? <View style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}>{button}</View> : button;
 }

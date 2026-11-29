@@ -1,13 +1,15 @@
 import * as SecureStore from 'expo-secure-store';
 
+import { HOUR } from '@convex/lib/time';
+
 import { appStore } from './app-store';
 import { parseBirth, serializeBirth, type Birth } from './age';
 
 // Guest identity for voting without an account (docs/tech/SHARING.md#guest-voting).
-// Web: localStorage (memory during server rendering). Native: the keychain / keystore via expo-secure-store.
+// Native: identity (below) in the keychain / keystore via expo-secure-store, everything else (settings, tips, saves) in
+// appStore (src/utils/app-store.ts). Web: both are localStorage (app-store.web.ts).
 const memory: Record<string, string> = {};
-const web = process.env.EXPO_OS === 'web';
-const hasLocalStorage = typeof localStorage !== 'undefined';
+const native = process.env.EXPO_OS !== 'web';
 // A keychain error (locked phone on a background launch, missing entitlement) must not crash startup: fall back to memory.
 const secure = {
   get: (k: string) => {
@@ -24,9 +26,40 @@ const secure = {
     } catch {}
   },
 };
+/** Who this device is: stays in the keychain. Every other key is UI state for appStore. */
+const IDENTITY = new Set(['mitda.guest', 'mitda.name', 'mitda.device', 'mitda.invite', 'mitda.plans', 'mitda.evenings', 'mitda.birth', 'mitda.home']);
+const inKeychain = (k: string) => IDENTITY.has(k) || k.startsWith('mitda.attest.');
+// UI keys lived in the keychain before: the first read of each per session moves an old value over, once.
+const moved = new Set<string>();
+function uiGet(k: string) {
+  const v = appStore.get(k);
+  if (v !== null || moved.has(k)) return v;
+  moved.add(k);
+  const old = secure.get(k);
+  if (old === null) return null;
+  appStore.set(k, old);
+  SecureStore.deleteItemAsync(k).catch(() => {});
+  return old;
+}
+
 export const store = {
-  get: (k: string) => (web ? (hasLocalStorage ? localStorage.getItem(k) : (memory[k] ?? null)) : secure.get(k)),
-  set: (k: string, v: string) => (web ? (hasLocalStorage ? localStorage.setItem(k, v) : (memory[k] = v)) : secure.set(k, v)),
+  get: (k: string) => (!native ? appStore.get(k) : inKeychain(k) ? secure.get(k) : uiGet(k)),
+  set: (k: string, v: string) => {
+    if (native && inKeychain(k)) secure.set(k, v);
+    else {
+      moved.add(k);
+      appStore.set(k, v);
+    }
+  },
+  /** A JSON value, or `fallback` when missing, empty or corrupt. Callers still check its shape. */
+  json<T>(k: string, fallback: T): T {
+    try {
+      const v = store.get(k);
+      return v ? JSON.parse(v) : fallback;
+    } catch {
+      return fallback;
+    }
+  },
 };
 
 export function guestToken() {
@@ -43,7 +76,7 @@ export const savedName = () => store.get('mitda.name') ?? '';
 export const saveName = (name: string) => store.set('mitda.name', name);
 
 // Invite page a signed-out visitor was on, kept for an hour so sign-in can lead back to it (src/screens/invite).
-export const savePendingInvite = (path: string) => store.set('mitda.invite', `${Date.now() + 3600_000} ${path}`);
+export const savePendingInvite = (path: string) => store.set('mitda.invite', `${Date.now() + HOUR} ${path}`);
 export function takePendingInvite() {
   const [until, path] = (store.get('mitda.invite') ?? '').split(' ');
   if (path) store.set('mitda.invite', '');
@@ -51,36 +84,18 @@ export function takePendingInvite() {
 }
 
 // Sign-in nudge snoozes (src/utils/nudge.ts).
-export function nudgeState() {
-  try {
-    return JSON.parse(store.get('mitda.nudge') ?? '{}');
-  } catch {
-    return {};
-  }
-}
+export const nudgeState = () => store.json('mitda.nudge', {});
 export const saveNudgeState = (state: object) => store.set('mitda.nudge', JSON.stringify(state));
 
 // Plans this device made or opened, newest first, so the Pläne tab works without an account (convex/plans.ts `mine`).
-export function rememberedPlans(): string[] {
-  try {
-    return JSON.parse(store.get('mitda.plans') ?? '[]');
-  } catch {
-    return [];
-  }
-}
+export const rememberedPlans = () => store.json<string[]>('mitda.plans', []);
 export const forgetPlan = (token: string) => store.set('mitda.plans', JSON.stringify(rememberedPlans().filter((x) => x !== token)));
 /** Keeps its place when already known: opening an old plan again doesn't push the newer ones out. */
 export const rememberPlan = (token: string) =>
   rememberedPlans().includes(token) || store.set('mitda.plans', JSON.stringify([token, ...rememberedPlans()].slice(0, 20)));
 
 // Evenings this device saved or opened (Überrasch mich, convex/evenings.ts `mine`), newest first, like the plans above.
-export function rememberedEvenings(): string[] {
-  try {
-    return JSON.parse(store.get('mitda.evenings') ?? '[]');
-  } catch {
-    return [];
-  }
-}
+export const rememberedEvenings = () => store.json<string[]>('mitda.evenings', []);
 export const forgetEvening = (token: string) => store.set('mitda.evenings', JSON.stringify(rememberedEvenings().filter((x) => x !== token)));
 export const rememberEvening = (token: string) =>
   rememberedEvenings().includes(token) || store.set('mitda.evenings', JSON.stringify([token, ...rememberedEvenings()].slice(0, 20)));
@@ -89,19 +104,17 @@ export const rememberEvening = (token: string) =>
 export const savedBirth = () => parseBirth(store.get('mitda.birth'));
 export const saveBirth = (birth: Birth | null) => store.set('mitda.birth', birth ? serializeBirth(birth) : '');
 /** Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md): name + position, never an address, never a MOTIS id. */
-export type HomeStop = { name: string; lat: number; lng: number };
+/** `short`: the header button's label (street and number, or the stop without its town); older saves have none. */
+/** `stop`: a transit stop (else an address or a located spot), so distances say "from your stop". */
+export type HomeStop = { name: string; short?: string; lat: number; lng: number; stop?: boolean };
 export function savedHome(): HomeStop | undefined {
-  try {
-    const h = JSON.parse(store.get('mitda.home') ?? 'null');
-    return h && typeof h.name === 'string' && Number.isFinite(h.lat) && Number.isFinite(h.lng) ? h : undefined;
-  } catch {
-    return undefined;
-  }
+  const h = store.json<HomeStop | null>('mitda.home', null);
+  return h && typeof h.name === 'string' && Number.isFinite(h.lat) && Number.isFinite(h.lng) ? h : undefined;
 }
 export const saveHome = (home: HomeStop | null) => store.set('mitda.home', home ? JSON.stringify(home) : '');
 export const ageCardDismissed = () => appStore.get('mitda.ageCard') === '1';
 export const dismissAgeCard = () => appStore.set('mitda.ageCard', '1');
 
-/** Places this device already sent a missing-hours notice for, so a second look-up sends nothing. The newest 40 (SecureStore wants values under 2 KB). */
-export const notifiedNoHours = (): string[] => JSON.parse(store.get('mitda.noHours') || '[]');
+/** Places this device already sent a missing-hours notice for, so a second look-up sends nothing. The newest 40. */
+export const notifiedNoHours = () => store.json<string[]>('mitda.noHours', []);
 export const saveNotifiedNoHours = (id: string) => store.set('mitda.noHours', JSON.stringify([id, ...notifiedNoHours()].slice(0, 40)));

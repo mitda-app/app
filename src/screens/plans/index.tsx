@@ -8,43 +8,45 @@ import { api } from '@convex/_generated/api';
 import { isOver, isTonight, leading, nextUp, planState } from '@convex/lib/plan';
 import { rank } from '@convex/lib/rank';
 import { CLAIM_MS } from '@convex/lib/redeem';
-import { wallClock } from '@convex/lib/time';
-import { AvatarStack } from '@/components/avatar-stack';
+import { CITY_TZ, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
-import { Appear, skeletonOut, slide, Spotlight } from '@/components/motion';
+import { Appear, skeletonOut, Spotlight } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { StoryCard } from '@/components/story-card';
-import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { colors, control, duration, planCard, space, type, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useMe } from '@/hooks/use-me';
+import { useNow } from '@/hooks/use-now';
+import { useGate } from '@/hooks/use-nudge';
 import { useSharePlan } from '@/hooks/use-share-plan';
 import { useTabFocused } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
-import { optionPath } from '@/screens/vote/options';
+import { CrewTonight, tonightOf, useCrewTonight } from '@/screens/crew/tonight';
+import { queryClock } from '@/utils/clock';
+import { roundHref } from '@/utils/entry';
 import { formatDay, formatShort, formatTime } from '@/utils/format';
 import { guestToken, rememberedEvenings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
-import { PLAN_MIN, usePlanTray } from '@/utils/plan-tray';
+import { usePlanCount } from '@/utils/plan-tray';
 
 import { useKept } from '@/hooks/use-kept';
-import { NextCard, RailPoster, TZ, VoteCard, type Fixed, type PosterItem } from './cards';
+import { fixedPath, NextCard, RailPoster, VoteCard, type Fixed, type PosterItem } from './cards';
 import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
 import { EveningCard } from './evening-card';
+import { TrayRows } from './tray';
 import { VisitCards } from './visit-card';
 
-const HOUR = 3_600_000;
 // A two-line row, for the skeleton.
 const ROW = control.lg + space.lg;
 // The tab is not a history: the newest few codes are enough to reopen tonight's.
@@ -52,11 +54,14 @@ const CODES_SHOWN = 5;
 const SAVED_SHOWN = 8;
 const STARTER_SHOWN = 3;
 /** The groups that lived on Konto before Pläne v2; Konto's nudge sends people here (`?focus=people`). */
-const MOVED_FROM_ACCOUNT = ['saved', 'codes', 'people'];
+const MOVED_FROM_ACCOUNT = ['saved', 'codes', 'crew', 'people'];
+// Crew plans on Pläne; /crew has them all.
+const CREW_PLANS_SHOWN = 3;
+// When "heute" becomes "heute Abend".
+const EVENING_H = 17;
 // On the `Appear` around a card that grows while it shows (a name, the way home): the card's edge slides with what is below it.
 const cardClip = { borderRadius: cardSurface.borderRadius, borderCurve: cardSurface.borderCurve, overflow: 'hidden' } as const;
 
-const eventHref = (id: string) => ({ pathname: '/e/[id]', params: { id } }) as const;
 const voteHref = (token: string) => ({ pathname: '/v/[token]', params: { token } }) as const;
 const when = (startsAt: number, placeName: string | null) => [formatShort(startsAt), placeName].filter(Boolean).join(' · ');
 
@@ -94,33 +99,28 @@ export function PlansScreen() {
   const poster = usePoster();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const focused = useTabFocused();
-  const tray = usePlanTray();
+  const trayCount = usePlanCount();
   const draft = useSharePlan();
   const me = useMe();
+  const gate = useGate();
   const { age } = useAge();
 
   // Tabs stay mounted: on focus re-read the device's plans (one may have been made in the feed) and the clock.
   const [tokens, setTokens] = useState(rememberedPlans);
   // Saved and opened "Überrasch mich" evenings (src/screens/evening), kept the same way.
   const [eveningTokens, setEveningTokens] = useState(rememberedEvenings);
-  const [now, setNow] = useState(Date.now);
+  // "in 3 Std" counts down while the tab is on screen; back on it, the clock catches up at once.
+  const now = useNow(60_000, focused);
   useFocusEffect(
     useCallback(() => {
       const next = rememberedPlans();
       setTokens((prev) => (prev.join() === next.join() ? prev : next));
       const nextEvenings = rememberedEvenings();
       setEveningTokens((prev) => (prev.join() === nextEvenings.join() ? prev : nextEvenings));
-      setNow(Date.now());
     }, []),
   );
-  // "in 3 Std" counts down while the tab is on screen.
-  useEffect(() => {
-    if (!focused) return;
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, [focused]);
   // Queries take the hour, not the minute: they stay cached and don't resubscribe with every tick.
-  const hour = Math.floor(now / HOUR) * HOUR;
+  const hour = queryClock(now, HOUR);
 
   const account = isAuthenticated ? {} : 'skip';
   const [device] = useState(guestToken);
@@ -133,6 +133,8 @@ export function PlansScreen() {
   const codes = useKept(useQuery(api.redemptions.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const crew = useQuery(api.crew.list, account);
   const follows = useQuery(api.follows.mine, account);
+  const hasCrew = !!crew?.members.length;
+  const crewNow = useCrewTonight(hour, hasCrew);
   const actions = usePlanActions();
   const [pastOpen, setPastOpen] = useState(false);
   // `?focus=people` (Konto's "Du suchst deine Crew?"): scroll to what moved here from Konto and light it up once.
@@ -143,9 +145,10 @@ export function PlansScreen() {
   const [spot, setSpot] = useState(0);
   const { height } = useWindowDimensions();
 
-  const ready = plans !== undefined && evenings !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined));
+  const ready = plans !== undefined && evenings !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
 
-  // Every plan in its state, and every round by what it asks of me.
+  // Every plan in its state, and every round by what it asks of me. The compiler keeps each filter until `plans` or the
+  // minute changes; a shared array or a helper's result it takes as mutable and skips the whole tab (`landed` below).
   const byState = (state: ReturnType<typeof planState>) => (plans ?? []).filter((p) => planState(p, now) === state);
   const voting = byState('voting');
   const past = byState('over');
@@ -168,15 +171,16 @@ export function PlansScreen() {
     ...(rounds ?? []).flatMap((r) => (r.my === 'pending' ? [] : [{ ...r, key: r._id, kind: 'event' as const, _id: r.eventId, deal: null, my: r.my }])),
   ].sort((a, b) => a.startsAt - b.startsAt);
   const next = nextUp(fixed, now);
+  // For "Ich bin heute unterwegs": the crew then knows where.
+  const tonightEvent = tonightOf(fixed, now);
   const later = fixed.filter((x) => x !== next);
   const asking = (rounds ?? []).filter((r) => r.requests > 0);
   const waiting = (rounds ?? []).filter((r) => r.my === 'pending');
   const savedCount = (lists ?? []).reduce((n, l) => n + l.count, 0);
   const saved: PosterItem[] = [...new Map((lists ?? []).flatMap((l) => l.preview).map((x) => [x._id, x])).values()].filter((x) => x.startsAt == null || !isOver(x.startsAt, now)).slice(0, SAVED_SHOWN);
-  const names = crew?.members.map((m) => m.name) ?? [];
 
   // Nothing planned, collected or saved: the tab offers a start instead (PRODUCT: useful to one person alone).
-  const starter = ready && fixed.length + asking.length + waiting.length + voting.length + tray.length + savedCount + (evenings?.length ?? 0) === 0;
+  const starter = ready && fixed.length + asking.length + waiting.length + voting.length + trayCount + savedCount + (evenings?.length ?? 0) === 0;
   const { slug } = useCity();
   const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), starter);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
@@ -198,9 +202,7 @@ export function PlansScreen() {
   // The vote result lands: a plan seen open is fixed now. Once per plan, and only while the tab is on screen,
   // so the haptic always has its visual: the card arriving under "Als Nächstes" (with a pop when it is the hero).
   const openTokens = voting.map((p) => p.token).join();
-  const fixedTokens = byState('fixed')
-    .map((p) => p.token)
-    .join();
+  const fixedTokens = byState('fixed').map((p) => p.token).join();
   const landed = useMemo(() => (ready && focused && fixedTokens ? landedOf(fixedTokens.split(',')) : []), [ready, focused, fixedTokens]);
   useEffect(() => {
     if (landed.length > 0) haptic.success();
@@ -213,13 +215,13 @@ export function PlansScreen() {
   const title = !ready
     ? t('plans.title')
     : next
-      ? isTonight(next.startsAt, now, TZ)
-        ? // An evening starts at 17:00 (and runs past midnight).
-          t(wallClock(next.startsAt, TZ).h >= 17 || wallClock(next.startsAt, TZ).h < 6 ? 'plans.hero.tonight' : 'plans.hero.today')
+      ? isTonight(next.startsAt, now, CITY_TZ)
+        ? // An evening starts at 17:00 and runs to the night's end next morning.
+          t(wallClock(next.startsAt, CITY_TZ).h >= EVENING_H || wallClock(next.startsAt, CITY_TZ).h < NIGHT_CUT_H ? 'plans.hero.tonight' : 'plans.hero.today')
         : t('plans.hero.day', { day: formatDay(next.startsAt) })
       : voting.length > 0
         ? t('plans.hero.voting')
-        : tray.length > 0
+        : trayCount > 0
           ? t('plans.hero.draft')
           : t('plans.hero.none');
 
@@ -239,7 +241,7 @@ export function PlansScreen() {
               }
             : undefined
       }
-      onPress={() => router.push(optionPath(x) as Href)}
+      onPress={() => router.push(fixedPath(x) as Href)}
     />
   );
 
@@ -275,36 +277,38 @@ export function PlansScreen() {
     </View>
   ));
 
-  group('needs', asking.length + tray.length > 0, () => (
+  // Who of the crew is out tonight and what they have planned, with my own switch. Only with a crew: alone it says nothing.
+  group('crew', hasCrew && !!crewNow.out && !!crewNow.upcoming, () => (
     <View style={{ gap: space.sm }}>
-      <SectionHeader title={t('plans.needs')} />
-      <StatusLine text={draft.error ? t(draft.error) : undefined} error />
-      {/* The error line pushes the rows: they slide. */}
-      <Animated.View layout={slide}>
-        <Section>
-          {asking.map((r) => (
-            <ListRow
-              key={r._id}
-              accessibilityRole="link"
-              meta={when(r.startsAt, r.placeName)}
-              title={r.title}
-              // The one filled badge of the tab: someone is waiting for your answer.
-              badge={{
-                label: t('social.rounds.requests', { count: r.requests }),
-                tone: 'default',
-              }}
-              onPress={() => router.push(eventHref(r.eventId))}
-            />
-          ))}
-          {tray.length >= PLAN_MIN ? (
-            <ListRow icon="addToPlan" title={t('plans.draft', { count: tray.length })} subtitle={t('plans.draftReady')} trailing={<Button label={t('plan.ask')} busy={draft.busy} onPress={draft.share} />} />
-          ) : tray.length > 0 ? (
-            <ListRow icon="addToPlan" title={t('plans.draft', { count: tray.length })} subtitle={t('plans.draftMore')} onPress={() => router.navigate('/')} />
-          ) : null}
-        </Section>
-      </Animated.View>
+      <SectionHeader title={t('plans.crew')} accessory={<Button variant="plain" label={t('plans.crewAll')} accessibilityLabel={t('social.crew.title')} onPress={() => router.push('/crew' as Href)} />} />
+      <CrewTonight out={crewNow.out!} upcoming={crewNow.upcoming!} tonight={tonightEvent} max={CREW_PLANS_SHOWN} />
     </View>
   ));
+
+  group('needs', asking.length > 0, () => (
+    <View style={{ gap: space.sm }}>
+      <SectionHeader title={t('plans.needs')} />
+      <Section>
+        {asking.map((r) => (
+          <ListRow
+            key={r._id}
+            accessibilityRole="link"
+            meta={when(r.startsAt, r.placeName)}
+            title={r.title}
+            // The one filled badge of the tab: someone is waiting for your answer.
+            badge={{
+              label: t('social.rounds.requests', { count: r.requests }),
+              tone: 'default',
+            }}
+            onPress={() => router.push(roundHref(r._id))}
+          />
+        ))}
+      </Section>
+    </View>
+  ));
+
+  // What is collected for the next vote, item by item (W17), with "Wer ist mitda?" under it.
+  group('tray', trayCount > 0, () => <TrayRows draft={draft} hour={hour} />);
 
   group('running', voting.length + waiting.length > 0, () => (
     <View style={{ gap: space.sm }}>
@@ -332,7 +336,7 @@ export function PlansScreen() {
                   label: t(r.cancelled ? 'event.cancelled' : 'social.rounds.pending'),
                   tone: 'muted',
                 }}
-                onPress={() => router.push(eventHref(r.eventId))}
+                onPress={() => router.push(roundHref(r._id))}
               />
             ))}
           </Section>
@@ -355,7 +359,7 @@ export function PlansScreen() {
       ) : (
         // Saved things, but none to picture (all over or taken down): still one tap to the lists.
         <Section title={t('plans.saved')}>
-          <ListRow icon="saved" accessibilityRole="link" title={t('plans.savedCount', { count: savedCount })} onPress={() => router.push('/saved' as Href)} />
+          <ListRow icon="saved" title={t('plans.savedCount', { count: savedCount })} href={'/saved' as Href} />
         </Section>
       )}
     </View>
@@ -408,23 +412,25 @@ export function PlansScreen() {
     </Section>
   ));
 
-  // Quiet doors at the bottom. Signed in only: the crew and following need an account.
-  group('people', !!crew && !!follows, () => (
+  // Quiet doors at the bottom. Signed out they show too, and a tap opens the sign-in nudge: both need an account.
+  group('people', !isAuthenticated || (!!crew && !!follows), () => (
     <Section>
-      <ListRow
-        accessibilityRole="link"
-        icon="crew"
-        leading={names.length > 0 ? <AvatarStack names={names} /> : undefined}
-        title={t('social.crew.strip')}
-        subtitle={names.length > 0 ? people(names) : t('plans.crewHint')}
-        onPress={() => router.push('/crew' as Href)}
-      />
+      {/* With a crew its group above has the way in ("Alle"). */}
+      {hasCrew ? null : (
+        <ListRow
+          accessibilityRole="link"
+          icon="crew"
+          title={t('social.crew.strip')}
+          subtitle={t('plans.crewHint')}
+          onPress={() => gate('crew') && router.push('/crew' as Href)}
+        />
+      )}
       <ListRow
         accessibilityRole="link"
         icon="following"
         title={t('social.crew.following')}
-        subtitle={follows!.length > 0 ? people(follows!.map((p) => p.name)) : t('plans.followingHint')}
-        onPress={() => router.push('/following' as Href)}
+        subtitle={follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint')}
+        onPress={() => gate('follow') && router.push('/following' as Href)}
       />
     </Section>
   ));
@@ -492,6 +498,8 @@ export function PlansScreen() {
         <Animated.ScrollView
           ref={scroll}
           onScroll={onScroll}
+          // Android: no overscroll stretch, which would pull the content away from the title drawn over it.
+          overScrollMode="never"
           scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="automatic"
           contentContainerStyle={{

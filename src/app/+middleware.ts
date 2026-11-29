@@ -1,6 +1,8 @@
 import type { MiddlewareFunction, MiddlewareSettings } from 'expo-server';
 
 import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
+import { queryClock } from '@/utils/clock';
 import { indexLive, quick, siteUrl } from '@/utils/seo';
 import { robotsTxt, sitemapXml, STATIC_PATHS } from '@/utils/sitemap';
 import { startRedirect } from '@/utils/start';
@@ -12,7 +14,7 @@ const MOVED: Record<string, string> = { '/fuer-laeden': '/for-places', '/ueber':
 
 /** sitemap.xml: the site pages, and once the app is out every published event and place (docs/tech/SEO.md). */
 async function sitemap(origin: string) {
-  const live = indexLive ? await quick(api.seo.sitemap, { now: Math.floor(Date.now() / 3_600_000) * 3_600_000 }) : null;
+  const live = indexLive ? await quick(api.seo.sitemap, { now: queryClock(Date.now(), HOUR) }) : null;
   const entries = [
     ...STATIC_PATHS.map((path) => ({ path })),
     ...(live?.places ?? []).map((p) => ({ path: `/p/${p.id}`, at: p.at })),

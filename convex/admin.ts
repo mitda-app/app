@@ -9,188 +9,255 @@ import { awarenessQueue } from './awareness';
 import { eventChanged } from './changes';
 import { audit, claimable, countApproval, isTrusted, requireAdmin } from './lib/access';
 import { dealAgeMin } from './lib/age';
+import { cached } from './lib/cache';
 import { cleanImageUrl, imageFor } from './lib/images';
 import { checkCoords, checkPriceLevel, checkReason, checkSite, labels, text } from './lib/manage';
 import { notifyOrganizer, notifyUser } from './lib/notify';
-import { entrance, hypeOverride, tier } from './schema';
+import { entrance, hypeOverride, setting, tier } from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { townIdFor } from './cities';
 import { dealCap } from './lib/redeem';
 import { env } from './lib/env';
 import { newShareToken } from './lib/plan';
-import { FORGET_AFTER, mailTo } from './requests';
+import { FORGET_AFTER } from './requests';
+import { mailTo } from './lib/send';
 import { sameName } from './lib/requests';
+import { DAY } from './lib/time';
 
 // The owner invite of a public join request: longer than a team invite (7 days), a venue may read its mail late.
-const OWNER_INVITE_TTL = 14 * 86_400_000;
+const OWNER_INVITE_TTL = 14 * DAY;
 
 // Exported helpers are shared with convex/adminContent.ts.
-export const STALE_AFTER = 30 * 86_400_000;
+export const STALE_AFTER = 30 * DAY;
 export const EVENT_STATUSES = ['draft', 'published', 'cancelled', 'hidden'] as const;
-const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
+type Get = ReturnType<typeof cached>;
 
-async function nameOf(ctx: QueryCtx, id: Id<'organizers'> | Id<'places'> | Id<'users'> | undefined) {
-  return id ? ((await ctx.db.get(id))?.name ?? null) : null;
-}
-
-// shortcut: reads up to 1000 places per city (no index on pendingChange / verifiedAt); add indexes past ~1000 places per city
-export async function allPlaces(ctx: QueryCtx) {
-  const cities = await ctx.db.query('cities').collect(); // a handful of regions
+// shortcut: reads up to 1000 places per city; only for lists that need every place (by name), the queues use indexes
+export async function allPlaces(ctx: QueryCtx, cities?: Pick<Doc<'cities'>, '_id'>[]) {
   const perCity = await Promise.all(
-    cities.map((city) =>
+    (cities ?? (await ctx.db.query('cities').collect())).map((city) =>
       ctx.db
         .query('places')
-        .withIndex('by_city', (q) => q.eq('cityId', city._id))
+        .withIndex('by_city_status', (q) => q.eq('cityId', city._id))
         .take(1000),
     ),
   );
   return perCity.flat();
 }
 
-async function pinOf(ctx: QueryCtx, r: Doc<'requests'>) {
-  const at = (r.placeId && (await ctx.db.get(r.placeId))) || (await ctx.db.get(r.cityId));
-  return { lat: at?.lat ?? null, lng: at?.lng ?? null };
+/** The city's events of every status, `n` per status (no index spans statuses). */
+export async function cityEvents(ctx: QueryCtx, cityId: Id<'cities'>, n: number, order: 'asc' | 'desc' = 'asc') {
+  const lists = await Promise.all(
+    EVENT_STATUSES.map((status) =>
+      ctx.db
+        .query('events')
+        .withIndex('by_city_status_start', (q) => q.eq('cityId', cityId).eq('status', status))
+        .order(order)
+        .take(n),
+    ),
+  );
+  return lists.flat();
 }
+
+/** Places whose name/address change waits for an admin. */
+export const pendingChanges = (ctx: QueryCtx, n: number) =>
+  ctx.db
+    .query('places')
+    .withIndex('by_pending_change', (q) => q.gt('pendingChange', undefined))
+    .take(n);
+
+/** Published places nobody checked for STALE_AFTER, oldest first. */
+export const stalePlaces = (ctx: QueryCtx, now: number, n: number) =>
+  ctx.db
+    .query('places')
+    .withIndex('by_status_verified', (q) => q.eq('status', 'published').lt('verifiedAt', now - STALE_AFTER))
+    .take(n);
+
+/** What waits for review: join requests, events, deals and the active series (filter `review` yourself: no index). */
+export const pendingQueue = (ctx: QueryCtx, n: number) =>
+  Promise.all([
+    ctx.db
+      .query('requests')
+      .withIndex('by_status', (q) => q.eq('status', 'pending'))
+      .take(n),
+    ctx.db
+      .query('events')
+      .withIndex('by_review', (q) => q.eq('review', 'pending'))
+      .take(n),
+    ctx.db
+      .query('deals')
+      .withIndex('by_review', (q) => q.eq('review', 'pending'))
+      .take(n),
+    // shortcut: scans up to 500 active series (no by_review index); add one when series pass a few hundred
+    ctx.db
+      .query('eventSeries')
+      .withIndex('by_status', (q) => q.eq('status', 'active'))
+      .take(500),
+  ]);
+
+const nameOf = async (get: Get, id: Id<'organizers'> | Id<'places'> | Id<'users'> | undefined) => (await get(id))?.name ?? null;
+
+// Row shapes shared by the queue and the admin lists (convex/adminContent.ts).
+export async function eventOut(ctx: QueryCtx, get: Get, e: Doc<'events'>) {
+  const place = await get(e.placeId);
+  return {
+    _id: e._id,
+    cityId: e.cityId,
+    title: e.title,
+    startsAt: e.startsAt,
+    endsAt: e.endsAt ?? null,
+    categories: e.categories,
+    setting: e.setting,
+    ...(await imageFor(ctx, e, place)), // image / noImage as in the feed
+    isFree: e.isFree,
+    priceMin: e.priceMin ?? null,
+    priceMax: e.priceMax ?? null,
+    ageMin: e.ageMin ?? null,
+    ageMax: e.ageMax ?? null,
+    ticketUrl: e.ticketUrl ?? null,
+    source: e.source,
+    sourceUrl: e.sourceUrl ?? null, // where the finder read it (docs/tech/FINDS.md)
+    status: e.status,
+    review: e.review ?? null,
+    reviewNote: e.reviewNote ?? null,
+    seriesId: e.seriesId ?? null,
+    placeId: e.placeId ?? null,
+    placeName: place?.name ?? null,
+    organizerId: e.organizerId ?? null,
+    organizerName: await nameOf(get, e.organizerId),
+  };
+}
+
+export async function dealOut(get: Get, d: Doc<'deals'>) {
+  const place = await get(d.placeId);
+  return {
+    _id: d._id,
+    title: d.title,
+    description: d.description ?? null,
+    validWeekdays: d.validWeekdays,
+    validFromTime: d.validFromTime ?? null,
+    validToTime: d.validToTime ?? null,
+    validFromDate: d.validFromDate ?? null,
+    validToDate: d.validToDate ?? null,
+    ageMin: dealAgeMin(d) ?? null,
+    titleAlcoholFree: d.titleAlcoholFree ?? null,
+    cap: dealCap(d) ?? null,
+    perGuest: d.perGuest ?? null,
+    rules: d.rules ?? [],
+    finePrint: d.finePrint ?? null, // venue text: admins review it like the perks
+    tiers: d.tiers,
+    status: d.status,
+    review: d.review ?? null,
+    reviewNote: d.reviewNote ?? null,
+    placeId: d.placeId,
+    placeName: place?.name ?? null,
+    organizerId: place?.organizerId ?? null,
+    organizerName: await nameOf(get, place?.organizerId),
+  };
+}
+
+export async function seriesOut(get: Get, s: Doc<'eventSeries'>) {
+  return {
+    _id: s._id,
+    cityId: s.cityId,
+    title: s.title,
+    categories: s.categories,
+    setting: s.setting,
+    isFree: s.isFree,
+    priceMin: s.priceMin ?? null,
+    priceMax: s.priceMax ?? null,
+    ageMin: s.ageMin ?? null,
+    ageMax: s.ageMax ?? null,
+    startTime: s.startTime,
+    durationMin: s.durationMin ?? null,
+    freq: s.freq,
+    weekday: s.weekday,
+    nth: s.nth ?? null,
+    startsOn: s.startsOn,
+    endsOn: s.endsOn ?? null,
+    status: s.status,
+    review: s.review ?? null,
+    reviewNote: s.reviewNote ?? null,
+    placeId: s.placeId ?? null,
+    placeName: await nameOf(get, s.placeId),
+    organizerId: s.organizerId,
+    organizerName: await nameOf(get, s.organizerId),
+  };
+}
+
+/** A pasted picture link, cleaned; throws 'bad image' for one we can't use. */
+export function imageLink(raw: string | undefined) {
+  const imageUrl = cleanImageUrl(raw);
+  if (raw?.trim() && !imageUrl) throw new ConvexError('bad image');
+  return imageUrl;
+}
+
+/** A place's name and address, checked; only what was sent. */
+export const placeText = (a: { name?: string; address?: string }) => ({
+  ...(a.name !== undefined && { name: text(a.name, 2, 80, 'bad name') }),
+  ...(a.address !== undefined && { address: text(a.address, 5, 200, 'bad address') }),
+});
+
+/** An organizer's name and contact, checked; only what was sent. */
+export const organizerText = (a: { name?: string; contactName?: string; contact?: string }) => ({
+  ...(a.name !== undefined && { name: text(a.name, 2, 80, 'bad venue name') }),
+  ...(a.contactName !== undefined && { contactName: text(a.contactName, 2, 80, 'bad contact name') }),
+  ...(a.contact !== undefined && { contact: text(a.contact, 3, 120, 'bad contact') }),
+});
 
 /** Everything that waits for an admin, in one payload. */
 export const queue = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    const [requests, events, deals, activeSeries, places] = await Promise.all([
-      ctx.db
-        .query('requests')
-        .withIndex('by_status', (q) => q.eq('status', 'pending'))
-        .take(100),
-      ctx.db
-        .query('events')
-        .withIndex('by_review', (q) => q.eq('review', 'pending'))
-        .take(100),
-      ctx.db
-        .query('deals')
-        .withIndex('by_review', (q) => q.eq('review', 'pending'))
-        .take(100),
-      // shortcut: scans up to 500 active series (no by_review index); add one when series pass a few hundred
-      ctx.db
-        .query('eventSeries')
-        .withIndex('by_status', (q) => q.eq('status', 'active'))
-        .take(500),
-      allPlaces(ctx),
-    ]);
+    const get = cached(ctx);
+    const [[requests, events, deals, activeSeries], placeChanges] = await Promise.all([pendingQueue(ctx, 100), pendingChanges(ctx, 100)]);
+    // A join for a place that is already listed (the form doesn't make venues search): offered as "take this one over".
+    const cityPlaces = new Map<string, Promise<Doc<'places'>[]>>();
+    const placesOf = (cityId: Id<'cities'>) => {
+      if (!cityPlaces.has(cityId)) cityPlaces.set(cityId, allPlaces(ctx, [{ _id: cityId }]));
+      return cityPlaces.get(cityId)!;
+    };
 
     return {
       requests: await Promise.all(
-        requests.map(async (r) => ({
-          _id: r._id,
-          _creationTime: r._creationTime,
-          kind: r.kind,
-          userId: r.userId,
-          userName: await nameOf(ctx, r.userId),
-          placeId: r.placeId ?? null,
-          placeName: await nameOf(ctx, r.placeId),
-          // Where the map pin starts: the claimed place, else the city centre.
-          ...(await pinOf(ctx, r)),
-          venueName: r.venueName,
-          address: r.address,
-          contactName: r.contactName,
-          contact: r.contact,
-          message: r.message ?? null,
-          // A join for a place that is already listed (the form doesn't make venues search): offered as "take this one over".
-          match: r.kind === 'join' ? (sameName(places, r.cityId, r.venueName) ?? null) : null,
+        requests.map(async (r) => {
+          const at = (await get(r.placeId)) ?? (await get(r.cityId)); // the map pin starts at the claimed place, else the city centre
+          return {
+            _id: r._id,
+            _creationTime: r._creationTime,
+            kind: r.kind,
+            userId: r.userId,
+            userName: await nameOf(get, r.userId),
+            placeId: r.placeId ?? null,
+            placeName: await nameOf(get, r.placeId),
+            lat: at?.lat ?? null,
+            lng: at?.lng ?? null,
+            venueName: r.venueName,
+            address: r.address,
+            contactName: r.contactName,
+            contact: r.contact,
+            message: r.message ?? null,
+            match: r.kind === 'join' ? (sameName(await placesOf(r.cityId), r.cityId, r.venueName) ?? null) : null,
+          };
+        }),
+      ),
+      events: await Promise.all(events.map((e) => eventOut(ctx, get, e))),
+      deals: await Promise.all(deals.map((d) => dealOut(get, d))),
+      series: await Promise.all(activeSeries.filter((s) => s.review === 'pending').map((s) => seriesOut(get, s))),
+      placeChanges: await Promise.all(
+        placeChanges.map(async (p) => ({
+          _id: p._id,
+          name: p.name,
+          address: p.address,
+          pendingChange: p.pendingChange!,
+          ...(await imageFor(ctx, p)),
+          organizerId: p.organizerId ?? null,
+          organizerName: await nameOf(get, p.organizerId),
         })),
       ),
-      events: await Promise.all(
-        events.map(async (e) => {
-          const place = e.placeId ? await ctx.db.get(e.placeId) : null;
-          return {
-            _id: e._id,
-            title: e.title,
-            startsAt: e.startsAt,
-            endsAt: e.endsAt ?? null,
-            categories: e.categories,
-            setting: e.setting,
-            ...(await imageFor(ctx, e, place)), // image / noImage as in the feed
-            isFree: e.isFree,
-            priceMin: e.priceMin ?? null,
-            priceMax: e.priceMax ?? null,
-            ageMin: e.ageMin ?? null,
-            ageMax: e.ageMax ?? null,
-            ticketUrl: e.ticketUrl ?? null,
-            seriesId: e.seriesId ?? null,
-            placeId: e.placeId ?? null,
-            placeName: place?.name ?? null,
-            organizerId: e.organizerId ?? null,
-            organizerName: await nameOf(ctx, e.organizerId),
-          };
-        }),
-      ),
-      deals: await Promise.all(
-        deals.map(async (d) => {
-          const place = await ctx.db.get(d.placeId);
-          return {
-            _id: d._id,
-            title: d.title,
-            description: d.description ?? null,
-            validWeekdays: d.validWeekdays,
-            validFromTime: d.validFromTime ?? null,
-            validToTime: d.validToTime ?? null,
-            validFromDate: d.validFromDate ?? null,
-            validToDate: d.validToDate ?? null,
-            ageMin: dealAgeMin(d) ?? null,
-            titleAlcoholFree: d.titleAlcoholFree ?? null,
-            cap: dealCap(d) ?? null,
-            perGuest: d.perGuest ?? null,
-            rules: d.rules ?? [],
-            finePrint: d.finePrint ?? null, // venue text: admins review it like the perks
-            tiers: d.tiers,
-            placeId: d.placeId,
-            placeName: place?.name ?? null,
-            organizerId: place?.organizerId ?? null,
-            organizerName: await nameOf(ctx, place?.organizerId),
-          };
-        }),
-      ),
-      series: await Promise.all(
-        activeSeries
-          .filter((s) => s.review === 'pending')
-          .map(async (s) => ({
-            _id: s._id,
-            title: s.title,
-            categories: s.categories,
-            setting: s.setting,
-            isFree: s.isFree,
-            priceMin: s.priceMin ?? null,
-            priceMax: s.priceMax ?? null,
-            ageMin: s.ageMin ?? null,
-            ageMax: s.ageMax ?? null,
-            startTime: s.startTime,
-            durationMin: s.durationMin ?? null,
-            freq: s.freq,
-            weekday: s.weekday,
-            nth: s.nth ?? null,
-            startsOn: s.startsOn,
-            endsOn: s.endsOn ?? null,
-            placeId: s.placeId ?? null,
-            placeName: await nameOf(ctx, s.placeId),
-            organizerId: s.organizerId,
-            organizerName: await nameOf(ctx, s.organizerId),
-          })),
-      ),
-      placeChanges: await Promise.all(
-        places
-          .filter((p) => p.pendingChange)
-          .map(async (p) => ({
-            _id: p._id,
-            name: p.name,
-            address: p.address,
-            pendingChange: p.pendingChange!,
-            ...(await imageFor(ctx, p)),
-            organizerId: p.organizerId ?? null,
-            organizerName: await nameOf(ctx, p.organizerId),
-          })),
-      ),
-      awareness: await awarenessQueue(ctx, places),
+      awareness: await awarenessQueue(ctx),
     };
   },
 });
@@ -272,19 +339,14 @@ export const approveRequest = mutation({
       // lat/lng are optional here too: the admin may correct the pin while checking the claim.
       await ctx.db.patch(place._id, { organizerId, ...(lat !== undefined && { lat }), ...(lng !== undefined && { lng }) });
       // Deals hang on the place (no organizerId of their own), so they move with it.
-      // shortcut: reads up to 1000 events per status in the city and filters by place; add a by_place index when cities get big
-      for (const status of EVENT_STATUSES) {
-        const events = await ctx.db
-          .query('events')
-          .withIndex('by_city_status_start', (q) => q.eq('cityId', place.cityId).eq('status', status))
-          .order('desc') // newest first, so upcoming events are never the ones cut off
-          .take(1000);
-        await Promise.all(
-          events
-            .filter((e) => e.placeId === place._id && (!e.organizerId || e.organizerId === house))
-            .map((e) => ctx.db.patch(e._id, { organizerId })),
-        );
-      }
+      // shortcut: reads up to 1000 events per status in the city (newest first, so upcoming ones are never cut off) and
+      // filters by place; add a by_place index when cities get big
+      const events = await cityEvents(ctx, place.cityId, 1000, 'desc');
+      await Promise.all(
+        events
+          .filter((e) => e.placeId === place._id && (!e.organizerId || e.organizerId === house))
+          .map((e) => ctx.db.patch(e._id, { organizerId })),
+      );
       if (house) {
         // shortcut: reads up to 500 series of the house organizer; add a by_place index past that
         const series = await ctx.db
@@ -297,7 +359,7 @@ export const approveRequest = mutation({
     await ctx.db.patch(requestId, { status: 'approved', reviewedBy: user._id, reviewedAt: now, ...(listed && { placeId: listed }) });
     await audit(ctx, { user }, `admin.request.approve.${kind}`, { organizerId, target: requestId });
     if (requester) {
-      await notifyUser(ctx, requester._id, { kind: 'request.approved', target: requestId, title: request.venueName }, organizerId);
+      await notifyUser(ctx, requester._id, { kind: 'request.approved', target: requestId, targetKind: 'request', title: request.venueName }, organizerId);
     } else if (token && request.email) {
       const url = `${env.SITE_URL}/invite/${token}`;
       await mailTo(ctx, request.email, `${request.venueName} ist bei mitda`, {
@@ -326,7 +388,7 @@ export const rejectRequest = mutation({
     await audit(ctx, { user }, 'admin.request.reject', { target: requestId, detail: rejectReason });
     // The requester may have deleted their account since.
     if (request.userId && (await ctx.db.get(request.userId))) {
-      await notifyUser(ctx, request.userId, { kind: 'request.rejected', target: requestId, title: request.venueName, detail: rejectReason });
+      await notifyUser(ctx, request.userId, { kind: 'request.rejected', target: requestId, targetKind: 'request', title: request.venueName, detail: rejectReason });
     } else if (!request.userId && request.email) {
       await ctx.scheduler.runAfter(FORGET_AFTER, internal.requests.forget, { id: requestId });
       await mailTo(ctx, request.email, `Ihre Anfrage für ${request.venueName}`, {
@@ -357,7 +419,7 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
     organizerId = place.organizerId;
     title = place.name;
     await ctx.db.patch(place._id, {
-      ...(approve && place.pendingChange && { ...place.pendingChange, townId: await townIdFor(ctx, place.cityId, place.pendingChange.address) }),
+      ...(approve && { ...place.pendingChange, townId: await townIdFor(ctx, place.cityId, place.pendingChange.address) }),
       pendingChange: undefined,
       reviewNote,
     });
@@ -365,7 +427,8 @@ async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id
     const eventId = ctx.db.normalizeId('events', id);
     const event = eventId ? await ctx.db.get(eventId) : null;
     if (event?.review !== 'pending') throw new ConvexError('not pending');
-    organizerId = event.organizerId;
+    // An event the finder brought in (docs/tech/FINDS.md) is not the venue's submission: no trust point, no "approved" notice.
+    organizerId = event.source === 'organizer' ? event.organizerId : undefined;
     title = event.title;
     await ctx.db.patch(
       event._id,
@@ -419,17 +482,14 @@ export const approveAllFrom = mutation({
   args: { organizerId: v.id('organizers') },
   handler: async (ctx, { organizerId }) => {
     const user = await requireAdmin(ctx);
-    // shortcut: looks at the first 200 pending events and deals overall, and 100 places / 200 series of the venue;
-    // the call can simply be repeated when a venue ever has more waiting.
-    const [events, deals, series, places] = await Promise.all([
+    // shortcut: looks at the venue's newest 1000 events, 100 places (50 deals each) and 200 series; the call can simply
+    // be repeated when a venue ever has more waiting.
+    const [events, series, places] = await Promise.all([
       ctx.db
         .query('events')
-        .withIndex('by_review', (q) => q.eq('review', 'pending'))
-        .take(200),
-      ctx.db
-        .query('deals')
-        .withIndex('by_review', (q) => q.eq('review', 'pending'))
-        .take(200),
+        .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizerId))
+        .order('desc')
+        .take(1000),
       ctx.db
         .query('eventSeries')
         .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
@@ -439,10 +499,17 @@ export const approveAllFrom = mutation({
         .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
         .take(100),
     ]);
-    const placeIds = new Set<string>(places.map((p) => p._id));
+    const deals = await Promise.all(
+      places.map((p) =>
+        ctx.db
+          .query('deals')
+          .withIndex('by_place_status', (q) => q.eq('placeId', p._id))
+          .take(50),
+      ),
+    );
     const mine = {
-      event: events.filter((e) => e.organizerId === organizerId),
-      deal: deals.filter((d) => placeIds.has(d.placeId)),
+      event: events.filter((e) => e.review === 'pending'),
+      deal: deals.flat().filter((d) => d.review === 'pending'),
       series: series.filter((s) => s.review === 'pending'),
     };
     for (const kind of ['event', 'deal', 'series'] as const) {
@@ -456,34 +523,34 @@ export const organizers = query({
   args: {},
   handler: async (ctx) => {
     await requireAdmin(ctx);
-    // shortcut: first 200 organizers, counts capped at 100; paginate when there are more venues than that
-    const rows = await ctx.db.query('organizers').order('desc').take(200);
-    return Promise.all(
-      rows.map(async (o) => {
-        const [members, places] = await Promise.all([
-          ctx.db
-            .query('memberships')
-            .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
-            .take(100),
-          ctx.db
-            .query('places')
-            .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
-            .take(100),
-        ]);
-        return {
-          _id: o._id,
-          name: o.name,
-          contactName: o.contactName,
-          contact: o.contact,
-          status: o.status,
-          approvedCount: o.approvedCount,
-          trusted: isTrusted(o),
-          isHouse: o.isHouse ?? false,
-          memberCount: members.length,
-          placeCount: places.length,
-        };
-      }),
-    );
+    // shortcut: the first 200 organizers; counts from one read of up to 5000 memberships and 5000 venue places instead of
+    // two queries per venue. Keep counters on the organizer past that.
+    const [rows, memberships, places] = await Promise.all([
+      ctx.db.query('organizers').order('desc').take(200),
+      ctx.db.query('memberships').take(5000),
+      ctx.db
+        .query('places')
+        .withIndex('by_organizer', (q) => q.gt('organizerId', undefined))
+        .take(5000),
+    ]);
+    const countBy = (list: { organizerId?: Id<'organizers'> }[]) => {
+      const n = new Map<string, number>();
+      for (const x of list) if (x.organizerId) n.set(x.organizerId, (n.get(x.organizerId) ?? 0) + 1);
+      return n;
+    };
+    const [members, owned] = [countBy(memberships), countBy(places)];
+    return rows.map((o) => ({
+      _id: o._id,
+      name: o.name,
+      contactName: o.contactName,
+      contact: o.contact,
+      status: o.status,
+      approvedCount: o.approvedCount,
+      trusted: isTrusted(o),
+      isHouse: o.isHouse ?? false,
+      memberCount: members.get(o._id) ?? 0,
+      placeCount: owned.get(o._id) ?? 0,
+    }));
   },
 });
 
@@ -531,12 +598,8 @@ export const updatePlace = mutation({
       radiusM === undefined && entrances === undefined
         ? null
         : checkSite({ lat: lat ?? place.lat, lng: lng ?? place.lng }, radiusM ?? place.radiusM, entrances ?? place.entrances);
-    const imageUrl = cleanImageUrl(args.imageUrl ?? undefined);
-    if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
-    const identity = {
-      ...(args.name !== undefined && { name: text(args.name, 2, 80, 'bad name') }),
-      ...(args.address !== undefined && { address: text(args.address, 5, 200, 'bad address') }),
-    };
+    const imageUrl = imageLink(args.imageUrl ?? undefined);
+    const identity = placeText(args);
     const town = identity.address !== undefined && { townId: await townIdFor(ctx, place.cityId, identity.address) };
     // patch() deletes fields passed as undefined, so only include what was sent
     const patch = {
@@ -632,28 +695,25 @@ export const stale = query({
   args: { now: v.number() },
   handler: async (ctx, { now }) => {
     await requireAdmin(ctx);
-    const places = await allPlaces(ctx);
+    const get = cached(ctx);
     return Promise.all(
-      places
-        .filter((p) => p.status === 'published' && p.verifiedAt < now - STALE_AFTER)
-        .sort((a, b) => a.verifiedAt - b.verifiedAt)
-        .slice(0, 100)
-        .map(async (p) => ({
-          _id: p._id,
-          name: p.name,
-          address: p.address,
-          verifiedAt: p.verifiedAt,
-          organizerId: p.organizerId ?? null,
-          organizerName: await nameOf(ctx, p.organizerId),
-        })),
+      (await stalePlaces(ctx, now, 100)).map(async (p) => ({
+        _id: p._id,
+        name: p.name,
+        address: p.address,
+        verifiedAt: p.verifiedAt,
+        organizerId: p.organizerId ?? null,
+        organizerName: await nameOf(get, p.organizerId),
+      })),
     );
   },
 });
 
 /** Newest first. `target` = one item's history; `organizerId` / `actorId` narrow it further. */
 export const auditLog = query({
-  args: { organizerId: v.optional(v.id('organizers')), target: v.optional(v.string()), actorId: v.optional(v.id('users')) },
-  handler: async (ctx, { organizerId, target, actorId }) => {
+  // limit: at most 100 rows (the default); a venue's detail asks for a few.
+  args: { organizerId: v.optional(v.id('organizers')), target: v.optional(v.string()), actorId: v.optional(v.id('users')), limit: v.optional(v.number()) },
+  handler: async (ctx, { organizerId, target, actorId, limit = 100 }) => {
     await requireAdmin(ctx);
     // shortcut: one index (target, else organizer), the other filters run over its newest 1000 rows in memory;
     // add a by_actor index when the log is long enough for an admin's rows to fall out of that window
@@ -667,13 +727,14 @@ export const auditLog = query({
       .take(1000);
     const rows = scanned
       .filter((row) => (!organizerId || row.organizerId === organizerId) && (!actorId || row.actorId === actorId))
-      .slice(0, 100);
+      .slice(0, Math.max(1, Math.min(limit, 100)));
+    const get = cached(ctx);
     return Promise.all(
       rows.map(async (row) => ({
         _id: row._id,
         _creationTime: row._creationTime,
         actorId: row.actorId,
-        actorName: await nameOf(ctx, row.actorId),
+        actorName: await nameOf(get, row.actorId),
         asAdmin: row.asAdmin,
         organizerId: row.organizerId ?? null,
         action: row.action,

@@ -10,7 +10,7 @@ import { Floating } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
 import { radius, space } from '@/constants/theme';
 import { useCities } from '@/hooks/use-city';
-import { useNear, useNearText } from '@/hooks/use-near';
+import { useNear } from '@/hooks/use-near';
 import { t } from '@/i18n';
 import { FALLBACK_CENTER } from '@/utils/map-pins';
 import { metersBetween, type LatLng } from '@/utils/near';
@@ -18,16 +18,6 @@ import { metersBetween, type LatLng } from '@/utils/near';
 const web = process.env.EXPO_OS === 'web';
 // Soft geofence: further than this from where our pins are, we say we're not there yet (it never blocks anything).
 const AREA_M = 25_000;
-
-/** "12 Min. zu Fuß" / "4,5 km" from where the viewer is (or from home) to a place; nothing while neither is known. */
-export function Distance({ lat, lng }: { lat?: number; lng?: number }) {
-  const text = useNearText({ lat, lng });
-  return text ? (
-    <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-      {text}
-    </ThemedText>
-  ) : null;
-}
 
 /**
  * Said no to the location question just now: one line saying what it is for, with the way into the system settings.

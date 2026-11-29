@@ -9,6 +9,8 @@ export const de = {
   closedAt: 'Laut Öffnungszeiten dann geschlossen: %{places}',
   closedThen: 'Dann geschlossen',
   gone: 'Nicht mehr verfügbar',
+  // Under "Wann?" in a plan that also has events: the time is only the places'.
+  forPlaces: 'Gilt für die Orte. Events bleiben bei ihrer eigenen Zeit.',
 };
 
 export const en: typeof de = {
@@ -19,4 +21,5 @@ export const en: typeof de = {
   closedAt: 'Closed then, going by the opening hours: %{places}',
   closedThen: 'Closed then',
   gone: 'No longer available',
+  forPlaces: 'This is for the places. Events keep their own time.',
 };

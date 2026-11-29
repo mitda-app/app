@@ -1,0 +1,152 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/extract.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { backed, icalEvents, isIcal, jsonLdEvents, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+
+const TZ = 'Europe/Berlin';
+const at = (iso: string) => Date.parse(iso);
+
+test('parseWhen: instants, the city wall clock, days alone, iCal shapes', () => {
+  assert.equal(parseWhen('2026-12-05T22:00:00+01:00', TZ)?.at, at('2026-12-05T21:00:00Z'));
+  assert.equal(parseWhen('2026-12-05T21:00:00Z', TZ)?.at, at('2026-12-05T21:00:00Z'));
+  assert.equal(parseWhen('2026-12-05T22:00', TZ)?.at, at('2026-12-05T21:00:00Z')); // winter: UTC+1
+  assert.equal(parseWhen('2026-07-04T22:00', TZ)?.at, at('2026-07-04T20:00:00Z')); // summer: UTC+2
+  assert.equal(parseWhen('20261205T220000', TZ)?.at, at('2026-12-05T21:00:00Z'));
+  assert.equal(parseWhen('20261205T210000Z', TZ)?.at, at('2026-12-05T21:00:00Z'));
+  assert.deepEqual(parseWhen('2026-12-05', TZ), { at: at('2026-12-04T23:00:00Z'), noTime: true });
+  assert.equal(parseWhen('next friday', TZ), null);
+  assert.equal(parseWhen('2026-13-05', TZ), null);
+});
+
+test('pageText drops scripts and tags and decodes entities', () => {
+  assert.equal(pageText('<h1>Caf&eacute; &amp; B&auml;r</h1><script>var x = "<p>no</p>"</script><p>Sa&nbsp;22&#58;00</p>'), 'Café & Bär Sa 22:00');
+});
+
+test('jsonLdEvents reads events from blocks, @graph and lists', () => {
+  const html = `
+    <script type="application/ld+json">{"@context":"https://schema.org","@graph":[
+      {"@type":"WebSite","name":"Club"},
+      {"@type":"MusicEvent","name":"Techno &amp; Friends","startDate":"2026-12-05T23:00:00+01:00","endDate":"2026-12-06T06:00:00+01:00",
+       "url":"https://club.example/e/1","location":{"@type":"Place","name":"Club X"},
+       "image":{"@type":"ImageObject","url":"https://club.example/img/1.jpg","creditText":"Max Muster"},
+       "offers":[{"price":"8.00"},{"price":"12"}],"typicalAgeRange":"18-","eventStatus":"https://schema.org/EventScheduled"}]}</script>
+    <script type="application/ld+json">{broken</script>
+    <script type='application/ld+json'>[{"@type":"Event","name":"Flohmarkt","startDate":"2026-12-06","isAccessibleForFree":true,
+       "eventStatus":"https://schema.org/EventCancelled"}]</script>`;
+  const [a, b] = jsonLdEvents(html, TZ);
+  assert.deepEqual(a, {
+    key: 'https://club.example/e/1',
+    title: 'Techno & Friends',
+    startsAt: at('2026-12-05T22:00:00Z'),
+    endsAt: at('2026-12-06T05:00:00Z'),
+    venue: 'Club X',
+    url: 'https://club.example/e/1',
+    isFree: false,
+    priceMin: 800,
+    priceMax: 1200,
+    ageMin: 18,
+    categories: ['music'],
+    image: 'https://club.example/img/1.jpg',
+    imageCredit: 'Max Muster',
+  });
+  assert.deepEqual(b, { key: 'flohmarkt|2026-12-06', title: 'Flohmarkt', startsAt: at('2026-12-05T23:00:00Z'), noTime: true, isFree: true, cancelled: true });
+});
+
+test('icalEvents reads folded lines, escapes, time zones and cancellations', () => {
+  const ics = [
+    'BEGIN:VCALENDAR',
+    'BEGIN:VEVENT',
+    'UID:abc-1',
+    'SUMMARY:Karaoke\\, die',
+    '  Dritte',
+    'DTSTART;TZID=Europe/Berlin:20261205T200000',
+    'DTEND;TZID=Europe/Berlin:20261205T230000',
+    'LOCATION:Weltecho\\, Annaberger Str. 24',
+    'URL:https://weltecho.example/karaoke',
+    'END:VEVENT',
+    'BEGIN:VEVENT',
+    'SUMMARY:Sommerfest',
+    'DTSTART;VALUE=DATE:20260704',
+    'STATUS:CANCELLED',
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ].join('\r\n');
+  assert.equal(isIcal(ics), true);
+  assert.equal(isIcal('<html>'), false);
+  const [a, b] = icalEvents(ics, TZ);
+  assert.deepEqual(a, {
+    key: 'abc-1',
+    title: 'Karaoke, die Dritte',
+    startsAt: at('2026-12-05T19:00:00Z'),
+    endsAt: at('2026-12-05T22:00:00Z'),
+    venue: 'Weltecho, Annaberger Str. 24',
+    url: 'https://weltecho.example/karaoke',
+  });
+  assert.deepEqual(b, { key: 'sommerfest|2026-07-04', title: 'Sommerfest', startsAt: at('2026-07-03T22:00:00Z'), noTime: true, cancelled: true });
+});
+
+const PAGE = 'Programm Dezember Sa 05.12. 22 Uhr Techno Keller Eintritt 8 € Fr 11. 20:30 Lesung mit Musik frei';
+
+test('backed: only what the page says in its own words', () => {
+  const ok = { title: 'Techno Keller', date: '2026-12-05', time: '22:00', quote: 'Sa 05.12. 22 Uhr Techno Keller' };
+  assert.equal(backed(ok, PAGE), true);
+  assert.equal(backed({ ...ok, quote: 'Sa 05.12. 23 Uhr Techno Keller' }, PAGE), false); // quote not on the page
+  assert.equal(backed({ ...ok, title: 'Techno Bunker' }, PAGE), false); // title not on the page
+  assert.equal(backed({ ...ok, date: '2026-12-06' }, PAGE), false); // the quote names another day
+  assert.equal(backed({ ...ok, time: '23:00' }, PAGE), false); // the quote names another hour
+  assert.equal(backed({ ...ok, date: '2026-11-05' }, PAGE), false); // no November anywhere
+  // the month stands in a heading, not in the line itself
+  assert.equal(backed({ title: 'Lesung mit Musik', date: '2026-12-11', time: '20:30', quote: 'Fr 11. 20:30 Lesung mit Musik' }, PAGE), true);
+});
+
+test('readFacts: backed events become facts, the rest is dropped', () => {
+  const facts = readFacts(
+    [
+      { title: 'Techno Keller', date: '2026-12-05', time: '22:00', endTime: '05:00', priceMin: 8, url: '/e/techno', quote: 'Sa 05.12. 22 Uhr Techno Keller' },
+      { title: 'Erfunden', date: '2026-12-07', time: '20:00', quote: 'Mo 07.12. 20 Uhr Erfunden' },
+      { title: 'Lesung mit Musik', date: '2026-12-11', time: '20:30', free: true, quote: 'Fr 11. 20:30 Lesung mit Musik' },
+    ],
+    PAGE,
+    TZ,
+    'https://club.example/programm',
+  );
+  assert.deepEqual(facts, [
+    {
+      key: 'https://club.example/e/techno',
+      title: 'Techno Keller',
+      startsAt: at('2026-12-05T21:00:00Z'),
+      endsAt: at('2026-12-06T04:00:00Z'),
+      url: 'https://club.example/e/techno',
+      isFree: false,
+      priceMin: 800,
+      priceMax: 800,
+    },
+    { key: 'lesungmitmusik|2026-12-11', title: 'Lesung mit Musik', startsAt: at('2026-12-11T19:30:00Z'), isFree: true },
+  ]);
+});
+
+test('uniqueFacts keeps the first of each key, soonest first', () => {
+  const f = (key: string, startsAt: number) => ({ key, title: key, startsAt });
+  assert.deepEqual(
+    uniqueFacts([f('b', 2), f('a', 1), f('b', 3)]).map((x) => [x.key, x.startsAt]),
+    [
+      ['a', 1],
+      ['b', 2],
+    ],
+  );
+});
+
+test('readFacts: an extra the page does not say is dropped, the event stays', () => {
+  const read = { title: 'Techno Keller', date: '2026-12-05', time: '22:00', quote: 'Sa 05.12. 22 Uhr Techno Keller' };
+  const one = (over: object) => readFacts([{ ...read, ...over }], PAGE, TZ, 'https://club.example/programm')[0];
+  assert.equal(one({ priceMin: 8 }).priceMin, 800); // "Eintritt 8 €" is on the page
+  assert.equal(one({ priceMin: 15 }).priceMin, undefined); // no 15 anywhere
+  assert.equal(one({ priceMin: 15 }).isFree, undefined);
+  assert.equal(one({ ageMin: 18 }).ageMin, undefined); // no 18 anywhere
+  assert.equal(one({ free: true }).isFree, true); // "frei" is on the page
+  assert.equal(one({ cancelled: true }).cancelled, undefined); // nothing says so
+  assert.deepEqual(one({ categories: ['party', 'rave', 'music'] }).categories, ['party', 'music']); // only ours
+  assert.equal(one({ setting: 'outdoor' }).setting, undefined); // the page says nothing about outside
+});

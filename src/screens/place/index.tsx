@@ -11,20 +11,21 @@ import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { DealBox } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
-import { DecisionLine, DetailEyebrow, DetailFooter, DetailPage, DetailSkeleton } from '@/components/detail';
+import { DecisionLine, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
 import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
 import { hoursLabel, HoursLookUpRow, HoursSection } from '@/components/hours';
 import { reportItem } from '@/components/legal';
 import { LinkRail } from '@/components/link-card';
-import { DealSticker, Media, PhotoCredit, ProofSticker } from '@/components/media';
+import { PhotoCredit } from '@/components/media';
 import { Appear, slide, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
-import { DetailState, Message } from '@/components/screen-state';
+import { Message } from '@/components/screen-state';
+import { ShareButton } from '@/components/share-button';
 import { StaggerIn } from '@/components/stagger-in';
 import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, detailArt, detailHero, space, unfitOpacity, useBrand } from '@/constants/theme';
+import { categoryColor, space, unfitOpacity, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNearText } from '@/hooks/use-near';
 import { useSeen } from '@/hooks/use-seen';
@@ -34,12 +35,14 @@ import { de, type Strings } from '@/i18n/de';
 import { queryClock } from '@/utils/clock';
 import { formatDate, formatDay, formatDayOfMonth, formatPrice, formatRun, formatShort, formatTime } from '@/utils/format';
 import { CrewSignal, FollowButton, useSignals } from '@/screens/crew';
-import { categoryWords, entranceName, ShareButton, useRoute } from '@/screens/event';
-import { addToPlan } from '@/screens/feed/event-card';
 import { openWhy } from '@/screens/feed/why-sheet';
 import { WayHome } from '@/screens/home';
 import { SaveButton, useSave } from '@/screens/list';
-import { usePlanTray } from '@/utils/plan-tray';
+import { useAddToPlan } from '@/utils/add-to-plan';
+import { categoryWords } from '@/utils/categories';
+import { firstTier } from '@/utils/entry';
+import { entranceName, useRoute } from '@/utils/place-route';
+import { useInPlan } from '@/utils/plan-tray';
 import { placeLd } from '@/utils/structured-data';
 import { learn } from '@/utils/tips';
 import { openInMaps, showOnMap } from '@/utils/share';
@@ -64,8 +67,9 @@ export function PlaceDetail({ id }: { id: string }) {
   const signals = useSignals();
   const near = useNearText(place);
   const route = useRoute(place);
-  const save = useSave({ kind: 'place', id: place?._id ?? id });
-  const inPlan = usePlanTray().includes(place?._id ?? id);
+  const save = useSave({ kind: 'place', id: place?._id ?? id, name: place?.name });
+  const inPlan = useInPlan(place?._id ?? id);
+  const addToPlan = useAddToPlan();
   const brand = useBrand();
   useSeen(place?._id);
   // The skeleton fades into the page, never a blink (MOTION.md §3).
@@ -75,7 +79,7 @@ export function PlaceDetail({ id }: { id: string }) {
         {place === undefined ? (
           <DetailSkeleton />
         ) : (
-          <DetailState loading={false} notFound={{ title: t('common.notFound'), back: t('common.back'), onBack: () => router.replace('/') }} />
+          <DetailMissing />
         )}
       </Swap>
     );
@@ -83,7 +87,7 @@ export function PlaceDetail({ id }: { id: string }) {
 
   // The sticker follows what the deal box shows this viewer (docs/tech/AGE.md).
   const deal = place.deal ? dealFor(place.deal, age)?.deal : undefined;
-  const tier = deal ? [...deal.tiers].sort((x, y) => x.minGroupSize - y.minGroupSize)[0] : undefined;
+  const tier = deal ? firstTier(deal) : undefined;
   // Only tags we have copy for; unknown tags stay internal.
   const tags = place.tags.filter((tag): tag is keyof Strings['tag'] => tag in de.tag);
   // Unknown hours never lead the page: then what is on next decides (events come sorted by start).
@@ -102,24 +106,8 @@ export function PlaceDetail({ id }: { id: string }) {
       <Swap id="place" style={{ flex: 1 }}>
         <DetailPage
           title={place.name}
-          hero={
-            place.noImage ? undefined : place.image ? (
-              <Media image={place.image} credit={place.credit} kind="place" seed={place._id} categories={place.categories} aspect={detailHero} />
-            ) : (
-              // No photo: a short band of the category's brand art, so the title is on the first screen.
-              <Media image={null} kind="place" seed={place._id} categories={place.categories} aspect={detailArt} dot={false} popMark />
-            )
-          }
-          // A stock photo stays still: the moving layer would crop its credit tag (same shortcut as `LeadCard`).
-          still={!!place.image && !!place.credit}
-          sticker={
-            proof || tier ? (
-              <>
-                {proof ? <ProofSticker label={proof} /> : null}
-                {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
-              </>
-            ) : null
-          }
+          {...heroOf('place', place)}
+          sticker={detailStickers(proof, tier)}
           // Double tap only ever saves; on a saved entry it just pops the mark.
           onDoubleTap={() => {
             learn('doubleTap');
@@ -132,13 +120,14 @@ export function PlaceDetail({ id }: { id: string }) {
               {/* A place can be an option of a plan, like an event (docs/tech/SHARING.md "Places in a plan"). */}
               <IconButton
                 icon={inPlan ? 'inPlan' : 'addToPlan'}
-                label={inPlan ? t('plan.remove') : t('plan.add')}
+                // As the event page's button says it: the state, with `checked`.
+                label={inPlan ? t('plan.inPlan') : t('plan.add')}
                 iconSize="body"
                 color={inPlan ? brand.selected : undefined}
                 accessibilityState={{ checked: inPlan }}
                 onPress={() => addToPlan(place._id, 'place')}
               />
-              <SaveButton kind="place" id={place._id} />
+              <SaveButton kind="place" id={place._id} name={place.name} />
               <ShareButton compact path={`/p/${place._id}`} title={place.name} />
             </>
           }
@@ -215,7 +204,7 @@ export function PlaceDetail({ id }: { id: string }) {
                 })}
               </Section>
             )}
-            <FollowButton placeId={place._id} style={{ alignSelf: 'flex-start' }} />
+            <FollowButton placeId={place._id} gateName={place.name} style={{ alignSelf: 'flex-start' }} />
           </Animated.View>
 
           {/* The facts, each a row with its own action. The distance is in the deciding line, not repeated here. */}
@@ -224,7 +213,7 @@ export function PlaceDetail({ id }: { id: string }) {
             {place.hours ? null : <HoursLookUpRow place={place} />}
             {/* Kneipentour stays subtle (PRODUCT §7): a plain row on bar pages, no own entry anywhere else. */}
             {place.categories.includes('bar') ? (
-              <ListRow accessibilityRole="link" icon="drop" title={t('surprise.makeTour')} onPress={() => router.push(`/surprise?tour=1&start=${place._id}` as Href)} />
+              <ListRow icon="drop" title={t('surprise.makeTour')} href={`/surprise?tour=1&start=${place._id}` as Href} />
             ) : null}
           </Section>
 

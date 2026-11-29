@@ -2,7 +2,7 @@ import { requireNativeView, requireOptionalNativeModule } from 'expo';
 import { createElement, type ComponentType, type JSX } from 'react';
 import { View, type ViewProps } from 'react-native';
 
-export type TipSpec = { id: string; title: string; message: string; /** SF Symbol (iOS) */ symbol: string };
+type TipSpec = { id: string; title: string; message: string; /** SF Symbol (iOS) */ symbol: string };
 export type TipAnchorProps = ViewProps & {
   tip: TipSpec;
   /** Present while true; JS decides when (one at a time). */

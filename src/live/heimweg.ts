@@ -13,8 +13,6 @@ export async function startHeimweg(_attrs: HeimwegAttributes, _state: HeimwegSta
   throw new Error('Heimweg is not available on the web');
 }
 
-export async function updateHeimweg(_state: HeimwegState): Promise<void> {}
-
 export async function endHeimweg(): Promise<void> {}
 
 export function activeHeimweg(): { id: string; state: HeimwegState } | null {
@@ -24,14 +22,4 @@ export function activeHeimweg(): { id: string; state: HeimwegState } | null {
 /** iOS: the activity's APNs update token; it can arrive or rotate after the start. */
 export function onHeimwegPushToken(_cb: (token: string) => void): () => void {
   return () => {};
-}
-
-/** iOS 17.2+: the app-wide push-to-start token (additive to the contract). No-op elsewhere. */
-export function onHeimwegPushToStartToken(_cb: (token: string) => void): () => void {
-  return () => {};
-}
-
-/** Android 16+: shown as a Live Update (additive to the contract). False elsewhere. */
-export function heimwegPromoted(): boolean {
-  return false;
 }

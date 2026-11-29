@@ -3,7 +3,7 @@ import { View } from 'react-native';
 import Animated, { FadeInDown, FadeInUp, FadeOutDown, FadeOutUp, LayoutAnimationConfig, useReducedMotion } from 'react-native-reanimated';
 
 import { ThemedText, type ThemedTextProps } from '@/components/themed-text';
-import { fadeIn, fadeOut, sprung } from '@/components/motion';
+import { fadeIn, fadeOut, sprung, useHydrated } from '@/components/motion';
 import { spring } from '@/constants/theme';
 
 // Quick, because every tick of a wheel or stepper fires it.
@@ -21,6 +21,7 @@ const ROLL = {
  */
 export function RollingNumber({ value, children, ...text }: { value: number | undefined; children: string } & Omit<ThemedTextProps, 'children'>) {
   const reduce = useReducedMotion();
+  const hydrated = useHydrated();
   const [shown, setShown] = useState({ value, dir: 'up' as 'up' | 'down' });
   if (shown.value !== value) setShown({ value, dir: value !== undefined && shown.value !== undefined && value < shown.value ? 'down' : 'up' });
   const anim = ROLL[reduce ? 'fade' : shown.dir];
@@ -29,7 +30,7 @@ export function RollingNumber({ value, children, ...text }: { value: number | un
     // Nothing on the first frame: a count that is simply there doesn't roll.
     <View style={{ overflow: 'hidden' }}>
       <LayoutAnimationConfig skipEntering skipExiting>
-        <Animated.View key={value ?? 'none'} entering={anim.entering} exiting={anim.exiting}>
+        <Animated.View key={value ?? 'none'} entering={hydrated ? anim.entering : undefined} exiting={anim.exiting}>
           <ThemedText {...text} style={[{ fontVariant: ['tabular-nums'] }, text.style]}>
             {children}
           </ThemedText>

@@ -9,9 +9,16 @@ import { en } from './en';
 export const i18n = new I18n({ de, en });
 i18n.defaultLocale = 'de';
 i18n.enableFallback = true;
+
+/**
+ * Web: the server always renders German (it renders in Node, and one page serves every visitor). The browser's
+ * language is decided before any script runs, by the inline script in src/app/+html.tsx (`pageLanguage`), which sets
+ * `<html lang>` and skips hydration when it is not German. Reading it back here keeps one rule for both.
+ */
+const web = process.env.EXPO_OS === 'web';
 const chosen = savedLanguage();
-// Web pages are pre-rendered in Node, whose navigator.language is the build machine's (en-US): render German there, the default.
-const rendering = process.env.EXPO_OS === 'web' && typeof window === 'undefined';
-i18n.locale = chosen !== 'system' ? chosen : !rendering && getLocales()[0]?.languageCode === 'en' ? 'en' : 'de';
+i18n.locale = web
+  ? typeof document !== 'undefined' && document.documentElement.lang === 'en' ? 'en' : 'de'
+  : chosen !== 'system' ? chosen : getLocales()[0]?.languageCode === 'en' ? 'en' : 'de';
 
 export const t = i18n.t.bind(i18n);

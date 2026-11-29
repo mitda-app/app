@@ -1,5 +1,5 @@
 // "Wie komm ich heim?" (docs/tech/TRANSIT.md): pure logic over MOTIS v5 /plan answers, tested in transit.test.ts.
-import { fromWallClock, wallClock } from './time.ts';
+import { fromWallClock, HOUR, MIN, wallClock } from './time.ts';
 
 export type LatLng = { lat: number; lng: number };
 
@@ -31,14 +31,13 @@ export type HomeAnswer =
   | { kind: 'unpublished'; until: number } // beyond the published timetable: "Fahrplan ab <until> noch nicht veröffentlicht"
   | { kind: 'unknown' }; // no data (no timetable for that day, or the planner is down): UI shows only the VMS/DB link
 
-const MIN = 60_000;
 /** Departures before 03:00 still count as "tonight"; from then on it's the morning service. */
 export const NIGHT_END_HOUR = 3;
 /** A trip home longer than this is no real option (TRANSIT.md: max total duration). */
 export const MAX_TRIP_MS = 150 * MIN;
 const MAX_WALK_S = 30 * 60;
 /** Search this long after the night ends, so the first morning connection is found too. */
-const MORNING_MS = 4 * 60 * MIN;
+const MORNING_MS = 4 * HOUR;
 // Cut generously around Saxony: rejects nonsense input; the timetable itself only covers trips touching Saxony.
 const BOX = { lat: [49.5, 52.5], lng: [10.5, 16] } as const;
 
@@ -97,6 +96,13 @@ export function toSpots(hits: GeoHit[], max = 8): Spot[] {
   return out.sort((a, b) => SPOT_RANK[a.kind] - SPOT_RANK[b.kind]).slice(0, max);
 }
 const SPOT_RANK = { address: 0, stop: 1, place: 2 } as const;
+
+/** The geocoder's question. `near` leans the ranking toward a spot (the event, or the city); it never hides a far match. */
+export function geocodeUrl(text: string, near?: LatLng) {
+  const q = new URLSearchParams({ text, language: 'de' });
+  if (near) q.set('place', `${near.lat},${near.lng}`);
+  return `/api/v1/geocode?${q}`;
+}
 
 export function planUrl(base: string, from: LatLng, to: LatLng, after: number, tz: string) {
   // Until a few hours into the morning; at least that long when the night is already over.

@@ -1,10 +1,10 @@
 // Live signals: what the system can say about tonight by itself, with no work for venues (docs/tech/HYPE.md "Live signals").
 // Pure: no server imports. Every statement is true or absent, and none is a count of people.
-import { DEFAULT_EVENT_MS } from './weather.ts';
+import { endOf, HOUR } from './time.ts';
 
 export const TONIGHT_MIN = 3; // separate people or groups committed to tonight before "Heute was los": one group is not a crowd
 export const CLOSING_SOON_MIN = 60; // a place that closes within this many minutes says when ("Schließt um 23")
-export const STARTING_SOON = 60 * 60_000; // an event this close to its start is "Gleich los"
+export const STARTING_SOON = HOUR; // an event this close to its start is "Gleich los"
 export const ALMOST_GONE_SHARE = 0.25; // "Fast weg": at most this share of a deal's limit is left …
 export const ALMOST_GONE_MAX = 3; // … and never more than this many
 
@@ -36,8 +36,8 @@ export const almostGone = (cap: number, left: number) => left > 0 && left < cap 
 export const dealLeft = (cap: number | undefined, left: number | null | undefined): 'none' | 'few' | 'some' =>
   cap === undefined || left == null ? 'some' : left <= 0 ? 'none' : almostGone(cap, left) ? 'few' : 'some';
 
-/** Where an event stands: about to start, running (without a known end it counts as DEFAULT_EVENT_MS long), or neither. */
+/** Where an event stands: about to start, running (without a known end it counts as EVENT_MS long, lib/time), or neither. */
 export function eventPhase(e: { startsAt: number; endsAt?: number | null }, now: number): 'soon' | 'running' | null {
   if (now < e.startsAt) return e.startsAt - now <= STARTING_SOON ? 'soon' : null;
-  return now < (e.endsAt ?? e.startsAt + DEFAULT_EVENT_MS) ? 'running' : null;
+  return now < endOf(e) ? 'running' : null;
 }

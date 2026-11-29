@@ -1,7 +1,6 @@
 // Hourly fraud/abuse check: pushes admins (users.isAdmin), never venue staff. Rules and thresholds: convex/lib/alerts.ts,
 // docs/tech/SECURITY.md. Internal only.
-import { makeFunctionReference } from 'convex/server';
-
+import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { internalMutation } from './_generated/server';
@@ -23,18 +22,12 @@ import {
 } from './lib/alerts';
 import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
+import { DAY, HOUR } from './lib/time';
 
-const HOUR = 3600_000;
-const WEEK = 7 * 24 * HOUR;
-const KEEP_EVENTS = 90 * 24 * HOUR;
+const WEEK = 7 * DAY;
+const KEEP_EVENTS = 90 * DAY;
 // shortcut: one page per source; a run that hits a cap misses the rest, page through when traffic gets there.
 const CAP = 5000;
-
-// By name, so this module needs no entry in the generated api before the next codegen.
-const self = {
-  check: makeFunctionReference<'mutation'>('alerts:check'),
-  cleanup: makeFunctionReference<'mutation'>('alerts:cleanup'),
-};
 
 /** Activations with activatedAt in (from, to]. */
 async function activations(ctx: MutationCtx, from: number, to: number): Promise<Activation[]> {
@@ -67,10 +60,11 @@ export const check = internalMutation({
       const weeks = await Promise.all(
         Array.from({ length: SPIKE_WEEKS }, (_, i) => activations(ctx, now - (i + 1) * WEEK - HOUR, now - (i + 1) * WEEK).then(perPlace)),
       );
-      for (const [placeId, n] of candidates) {
-        const a = spike(placeId, await placeName(ctx, placeId), n, weeks.map((w) => w.get(placeId) ?? 0));
+      const names = await Promise.all(candidates.map(([placeId]) => placeName(ctx, placeId)));
+      candidates.forEach(([placeId, n], i) => {
+        const a = spike(placeId, names[i], n, weeks.map((w) => w.get(placeId) ?? 0));
         if (a) alerts.push(a);
-      }
+      });
     }
 
     // Shared devices: a new (key, user) pair is a new row, so only keys that got one since the last run need a look.
@@ -78,22 +72,27 @@ export const check = internalMutation({
       .query('devices')
       .withIndex('by_creation_time', (q) => q.gt('_creationTime', now - HOUR))
       .take(CAP);
-    for (const key of new Set(fresh.map((d) => d.key))) {
-      const rows = await ctx.db
-        .query('devices')
-        .withIndex('by_key', (q) => q.eq('key', key))
-        .take(100);
-      const a = sharedDevice(key, new Set(rows.filter((d) => now - d.lastSeen <= DEVICE_MS).map((d) => d.userId)).size);
+    const keys = [...new Set(fresh.map((d) => d.key))];
+    const perKey = await Promise.all(
+      keys.map((key) =>
+        ctx.db
+          .query('devices')
+          .withIndex('by_key_user', (q) => q.eq('key', key))
+          .take(100),
+      ),
+    );
+    keys.forEach((key, i) => {
+      const a = sharedDevice(key, new Set(perKey[i].filter((d) => now - d.lastSeen <= DEVICE_MS).map((d) => d.userId)).size);
       if (a) alerts.push(a);
-    }
+    });
 
     // Location, attestation and ban evasion.
     const events = await ctx.db
       .query('securityEvents')
       .withIndex('by_at', (q) => q.gt('at', now - LOCATION_MS))
       .take(CAP);
-    const names: Record<string, string> = {};
-    for (const id of new Set(events.flatMap((e) => (e.placeId ? [e.placeId] : [])))) names[id] = await placeName(ctx, id);
+    const ids = [...new Set(events.flatMap((e) => (e.placeId ? [e.placeId] : [])))];
+    const names = Object.fromEntries(await Promise.all(ids.map(async (id) => [id, await placeName(ctx, id)] as const)));
     alerts.push(...eventAlerts(events, now, names));
 
     // Rate-limit pressure: a throwing hit() rolls back, so read the counters instead (rows of the last hour).
@@ -132,6 +131,6 @@ export const cleanup = internalMutation({
       .withIndex('by_at', (q) => q.lt('at', Date.now() - KEEP_EVENTS))
       .take(500);
     await Promise.all(old.map((e) => ctx.db.delete(e._id)));
-    if (old.length === 500) await ctx.scheduler.runAfter(0, self.cleanup, {});
+    if (old.length === 500) await ctx.scheduler.runAfter(0, internal.alerts.cleanup, {});
   },
 });

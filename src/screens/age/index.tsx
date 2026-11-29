@@ -7,11 +7,11 @@ import { Button } from '@/components/button';
 import { Swap } from '@/components/motion';
 import { PosterCard } from '@/components/poster';
 import { RollingNumber } from '@/components/rolling-number';
-import { Sheet, useCloseSheet } from '@/components/sheet';
+import { Sheet, useGoBack } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { WavingHand } from '@/components/waving-hand';
-import { space, usePoster } from '@/constants/theme';
+import { colors, markSize, radius, space, touchTarget, type, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { t } from '@/i18n';
 import { birthYears } from '@/utils/age';
@@ -37,6 +37,45 @@ const withHint = (items: Item[], hint: string, wheelAt: number): Item[] => {
   return [...items.slice(0, at), { label: hint, value: 0 }, ...items.slice(at)];
 };
 
+/** Native: the system's wheel (iOS) or M3 menu (Android). Web: a <select> dressed like our text fields (the @expo/ui one has fixed colours of its own). */
+function Menu({ label, items, value, onChange }: { label: string; items: Item[]; value: number; onChange: (value: number) => void }) {
+  if (process.env.EXPO_OS === 'web') {
+    return (
+      <select
+        aria-label={label}
+        value={value}
+        onChange={(e) => onChange(Number(e.target.value))}
+        style={{
+          flex: 1,
+          minWidth: 0,
+          minHeight: touchTarget,
+          padding: `0 ${space.md}px`,
+          border: 'none',
+          borderRadius: radius.md,
+          backgroundColor: colors.fill as string,
+          color: colors.label as string,
+          fontFamily: 'inherit',
+          fontSize: type.body.fontSize,
+        }}>
+        {items.map((item) => (
+          <option key={item.value} value={item.value}>
+            {item.label}
+          </option>
+        ))}
+      </select>
+    );
+  }
+  return (
+    <Host matchContents={{ vertical: true }} style={{ flex: 1 }}>
+      <Picker appearance="wheel" selectedValue={value} onValueChange={onChange} accessibilityLabel={label}>
+        {items.map((item) => (
+          <Picker.Item key={item.value} label={item.label} value={item.value} />
+        ))}
+      </Picker>
+    </Host>
+  );
+}
+
 /**
  * The age question (/age?from=…, docs/tech/AGE.md): birth month + year in a native sheet. Opened by deals
  * (from=deal), rounds (from=round), the feed card and the account row (general). Closing it any other way than "Passt" stores nothing.
@@ -59,7 +98,7 @@ export function AgeSheet({ from }: { from: AgeFrom }) {
   // The hand waves whenever the answer lands in another bracket: the reveal is the fun part.
   const [wave, setWave] = useState({ line, n: 0 });
   if (wave.line !== line) setWave({ line, n: line === 'pick' ? wave.n : wave.n + 1 });
-  const close = useCloseSheet();
+  const close = useGoBack();
 
   return (
     <Sheet
@@ -94,26 +133,14 @@ export function AgeSheet({ from }: { from: AgeFrom }) {
       }
       footnote={t('age.private')}>
       <View style={{ flexDirection: 'row', gap: space.md }}>
-        <Host matchContents={{ vertical: true }} style={{ flex: 1 }}>
-          <Picker appearance="wheel" selectedValue={month} onValueChange={setMonth} accessibilityLabel={t('age.month')}>
-            {months.map((m) => (
-              <Picker.Item key={m.value} label={m.label} value={m.value} />
-            ))}
-          </Picker>
-        </Host>
-        <Host matchContents={{ vertical: true }} style={{ flex: 1 }}>
-          <Picker appearance="wheel" selectedValue={year} onValueChange={setYear} accessibilityLabel={t('age.year')}>
-            {years.map((y) => (
-              <Picker.Item key={y.value} label={y.label} value={y.value} />
-            ))}
-          </Picker>
-        </Host>
+        <Menu label={t('age.month')} items={months} value={month} onChange={setMonth} />
+        <Menu label={t('age.year')} items={years} value={year} onChange={setYear} />
       </View>
 
       {/* The reveal: brand content, read out as one sentence. */}
       <PosterCard>
         <View accessible accessibilityLiveRegion="polite" style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
-          <WavingHand size={56} wave={wave.n} />
+          <WavingHand size={markSize.sm} wave={wave.n} />
           <View style={{ flex: 1, gap: space.xxs }}>
             {/* Older comes in from below, younger from above. */}
             <RollingNumber value={age} variant="poster" style={{ color: poster.fg }}>

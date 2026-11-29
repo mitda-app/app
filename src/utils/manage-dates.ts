@@ -1,5 +1,8 @@
 // Date maths for the dashboard forms, in device-local time.
 // shortcut: venue timezone = device timezone (same as DateTimeField), upgrade when a second city in another timezone exists.
+import { DAY, endOf, HOUR } from '../../convex/lib/time.ts';
+
+export { DAY, HOUR };
 const two = (n: number) => String(n).padStart(2, '0');
 
 /** Same weekday and wall-clock time as `ms`, on the first such day after today ("Duplizieren"). */
@@ -44,8 +47,6 @@ export function fromYmd(date: string): number {
 
 // --- An event's programme (its acts) ---
 
-export const HOUR = 3_600_000;
-export const DAY = 24 * HOUR;
 type Slot = { startsAt: number; endsAt?: number };
 
 /** Every act moved by `by` ms, so the programme keeps its place in an event whose start moves. */
@@ -60,9 +61,9 @@ export function nextSlotStart(slots: readonly Slot[], eventStart: number): numbe
 
 /**
  * Whether the server takes an act's times (convex/lib/manage.ts checkProgram): it starts while the event runs
- * (an event without an end: within a day of its start) and ends after its own start, at most a day later.
+ * (`endOf`: an event without an end lasts EVENT_MS) and ends after its own start, at most a day later.
  */
 export function slotFits(s: Slot, event: Slot): boolean {
-  const starts = s.startsAt >= event.startsAt && s.startsAt < (event.endsAt ?? event.startsAt + DAY);
+  const starts = s.startsAt >= event.startsAt && s.startsAt < endOf(event);
   return starts && (s.endsAt === undefined || (s.endsAt > s.startsAt && s.endsAt <= s.startsAt + DAY));
 }

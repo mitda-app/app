@@ -40,7 +40,7 @@ export type Counter = { key: string; limit: number };
 export async function countersOf(who: { key: string; user: boolean }, name: string, guestToken: string | undefined, perUser: number, perDevice: number, perIp: number): Promise<Counter[]> {
   if (who.user) return [{ key: `${name}:${who.key}`, limit: perUser }];
   const ip = { key: `${name}:${who.key}`, limit: perIp };
-  return guestToken ? [{ key: `${name}:g:${await ipHash(guestToken.slice(0, 200), env.IP_HASH_SALT)}`, limit: perDevice }, ip] : [ip];
+  return guestToken ? [{ key: `${name}:g:${await saltedHash(guestToken.slice(0, 200))}`, limit: perDevice }, ip] : [ip];
 }
 
 /** tryHit on each counter in order; false (and the rest not counted) at the first one used up. */
@@ -54,6 +54,9 @@ export async function ipHash(ip: string, salt: string) {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`${salt}:${ip}`));
   return btoa(String.fromCharCode(...new Uint8Array(digest))).slice(0, 22);
 }
+
+/** `ipHash` with our salt: the one way to store an IP, install id, email or identity without the raw value. */
+export const saltedHash = (s: string) => ipHash(s, env.IP_HASH_SALT);
 
 /**
  * Client IP as our reverse proxy saw it: the rightmost X-Forwarded-For entry is the hop the proxy appended
@@ -73,5 +76,5 @@ export async function caller(ctx: { auth: Auth; meta: { getRequestMetadata(): Pr
   const identity = await ctx.auth.getUserIdentity();
   if (identity) return { key: identity.subject.split('|')[0], user: true }; // Convex Auth: `<userId>|<sessionId>`
   const { ip } = await ctx.meta.getRequestMetadata();
-  return { key: `ip:${await ipHash(ip ?? 'unknown', env.IP_HASH_SALT)}`, user: false };
+  return { key: `ip:${await saltedHash(ip ?? 'unknown')}`, user: false };
 }

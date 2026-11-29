@@ -7,7 +7,7 @@ import { Message } from '@/components/screen-state';
 import { StaggerIn } from '@/components/stagger-in';
 import { t } from '@/i18n';
 
-import { Block, Hero, Page, PageSkeleton } from './page';
+import { Block, countText, Hero, Page, PageSkeleton } from './page';
 
 /** /manage: pick a venue (or go straight to the only one), start a join request, enter the admin area. */
 export function ManageIndex() {
@@ -55,10 +55,10 @@ export function ManageIndex() {
         <ListRow
           icon="bell"
           title={t('manage.shell.activity')}
-          badge={unread > 0 ? { label: t('manage.shell.unreadCount', { n: unread > 99 ? '99+' : unread }), tone: 'default' } : undefined}
+          badge={unread > 0 ? { label: t('manage.shell.unreadCount', { n: countText(unread) }), tone: 'default' } : undefined}
           onPress={() => router.push('/manage/all/activity' as Href)}
         />
-        {isAdmin ? <ListRow icon="admin" title={t('manage.shell.admin')} onPress={() => router.push('/manage/admin' as Href)} /> : null}
+        {isAdmin ? <ListRow icon="admin" title={t('manage.shell.admin')} href={'/manage/admin' as Href} /> : null}
         <ListRow icon="inbox" title={t('manage.shell.myRequests')} onPress={join} />
       </Section>
     </Page>

@@ -1,4 +1,5 @@
 // The departures board's rules (src/screens/site/board.tsx), free of React Native so they run under node --test.
+import { EVENT_MS, HOUR, MIN } from '../../../convex/lib/time.ts';
 
 /** Rows on the board at a time, and how many pages it turns through before it loops. */
 export const PER_PAGE = 5;
@@ -6,10 +7,8 @@ const MAX_PAGES = 4;
 /** `feed.list` stops at this many events (convex/feed.ts SAMPLE_CAP): at the cap the real number is unknown. */
 export const WEEK_CAP = 1000;
 
-const MINUTE = 60_000;
-// shortcut: a feed row has no `endsAt`, so an event counts as running for the feed's default length
-// (convex/lib/weather.ts DEFAULT_EVENT_MS); read the real end once `eventRow` returns it.
-const RUNS_FOR = 180 * MINUTE;
+// shortcut: a feed row has no `endsAt`, so an event counts as running for the default length (EVENT_MS); read the
+// real end once `eventRow` returns it.
 
 /**
  * What the board lists, from the week in time order: tonight (everything before `tonightEnd`) while at least three
@@ -32,8 +31,8 @@ export function pageOf<T>(items: readonly T[], page: number) {
 /** A row's status, only when it is true: running since its start, or starting within the hour (`min` minutes, rounded up). */
 export function statusOf(startsAt: number, now: number): { running: true } | { running: false; min: number } | null {
   const wait = startsAt - now;
-  if (wait <= 0) return -wait < RUNS_FOR ? { running: true } : null;
-  return wait <= 60 * MINUTE ? { running: false, min: Math.ceil(wait / MINUTE) } : null;
+  if (wait <= 0) return -wait < EVENT_MS ? { running: true } : null;
+  return wait <= HOUR ? { running: false, min: Math.ceil(wait / MIN) } : null;
 }
 
 /**

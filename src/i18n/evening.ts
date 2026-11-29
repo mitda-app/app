@@ -13,7 +13,7 @@ export const de = {
   stay: 'Bis zum Schluss bleiben',
   stayHint: 'Ohne Rücksicht auf die letzte Bahn planen',
   // No home on this device yet.
-  ask: 'Wo wohnst du?',
+  ask: 'Wo musst du hin?',
   askHint: 'Dann endet der Abend vor deiner letzten Bahn.',
 };
 
@@ -27,6 +27,6 @@ export const en: typeof de = {
   fitHint: 'Replan the evening to end by %{time}',
   stay: 'Stay till the end',
   stayHint: 'Plan without the last ride',
-  ask: 'Where do you live?',
+  ask: 'Where are you headed?',
   askHint: 'Then the evening ends before your last ride.',
 };

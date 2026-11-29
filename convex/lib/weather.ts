@@ -1,5 +1,5 @@
 // Weather-aware ranking (docs/tech/WEATHER.md). Pure: rows come from the weatherForecast table.
-import { fromWallClock, wallClock } from './time.ts';
+import { fromWallClock, HOUR, NIGHT_CUT_H, wallClock } from './time.ts';
 
 export type WeatherClass = 'bad' | 'cold' | 'good' | 'neutral';
 export type Setting = 'indoor' | 'outdoor' | 'mixed';
@@ -7,10 +7,26 @@ export type Setting = 'indoor' | 'outdoor' | 'mixed';
 export type WeatherBadge = 'rain' | 'sun' | 'cold' | null;
 export type ForecastRow = { hour: number; temp: number; precipProbability: number | null; gust: number | null; alert: boolean; fetchedAt: number };
 
-const HOUR = 3_600_000;
 const STALE_AFTER = 6 * HOUR;
-/** An event without an end is assumed to last this long. */
-export const DEFAULT_EVENT_MS = 3 * HOUR;
+/** An unchanged stored hour is rewritten only after this, so it never goes stale while syncs succeed. */
+const REWRITE_AFTER = STALE_AFTER / 2;
+
+type Stored = ForecastRow & { condition: string | null };
+/**
+ * What the hourly sync writes: new hours, changed hours, unchanged hours fetched long ago; hours no longer in the
+ * forecast go. Unchanged rows stay untouched, so the queries reading them keep their cache.
+ */
+export function forecastWrites<T extends Stored>(old: T[], rows: Omit<Stored, 'fetchedAt'>[], fetchedAt: number) {
+  const byHour = new Map(old.map((r) => [r.hour, r]));
+  const same = (a: Omit<Stored, 'fetchedAt'>, b: Stored) =>
+    a.temp === b.temp && a.precipProbability === b.precipProbability && a.gust === b.gust && a.condition === b.condition && a.alert === b.alert;
+  const write = rows.filter((r) => {
+    const o = byHour.get(r.hour);
+    return !o || !same(r, o) || o.fetchedAt < fetchedAt - REWRITE_AFTER;
+  });
+  const hours = new Set(rows.map((r) => r.hour));
+  return { write: write.map((r) => ({ row: { ...r, fetchedAt }, old: byHour.get(r.hour) })), drop: old.filter((r) => !hours.has(r.hour)) };
+}
 
 /** Class for [from, to). null = no usable data (missing or older than 6 h): skip every adjustment and badge. */
 export function classify(rows: ForecastRow[], from: number, to: number, now: number): WeatherClass | null {
@@ -47,6 +63,6 @@ export function meanTemp(rows: ForecastRow[], from: number, to: number) {
 /** "Tonight" for places: 18:00–24:00 city time, or the next 3 h when it is already later. */
 export function tonightWindow(now: number, tz: string): [number, number] {
   const w = wallClock(now, tz);
-  if (w.h < 6) return [now, now + DEFAULT_EVENT_MS];
+  if (w.h < NIGHT_CUT_H) return [now, now + 3 * HOUR];
   return [Math.max(now, fromWallClock(w.y, w.m, w.d, 18, tz)), fromWallClock(w.y, w.m, w.d + 1, 0, tz)];
 }

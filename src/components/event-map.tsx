@@ -1,5 +1,5 @@
 import { AppleMaps } from 'expo-maps';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
 import { categoryColor, icons, mapArea, useBrand } from '@/constants/theme';
@@ -10,14 +10,17 @@ import type { LatLng } from '@/utils/near';
 
 /**
  * `play` false clears the pins (tab in the background), so they pop in again on the next visit.
- * `topInset`: height of a title pinned over the map; Android and web move their attribution below it (Apple Maps keeps its own at the bottom).
+ * `topInset`: height of a title pinned over the map; Android and web keep the fitted pins below it.
  * `me`: the viewer's position is known (the locate button, src/components/near.tsx), so the map shows it with its own
  * user-location display. `centre`: where the button last sent the camera; a new object moves it again.
  * `focus`: the place id "Auf Karte zeigen" came for; its pin is drawn bigger in the `selected` colour.
  * A pin with `radiusM` (a big site) gets its area under it: a soft fill in the pin's colour with a thin outline, not tappable.
+ * `controls`: round buttons over the map, bottom right (`MapChrome`, Android and web; iOS keeps its locate button in the pinned row).
+ * Android and web fit the camera to the pins whenever the set of places changes, unless a `focus` came in.
  */
 export type EventMapProps = {
   pins: Pin[];
+  controls?: ReactNode;
   play?: boolean;
   onPinPress?: (placeId: string) => void;
   topInset?: number;

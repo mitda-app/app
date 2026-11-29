@@ -9,14 +9,15 @@ let shownThisSession = false;
 /**
  * For an action that needs an account (join a round, save, follow; docs/tech/SOCIAL.md). Returns `gate(trigger)`:
  * true when signed in; otherwise it opens the sign-in sheet with that action's copy and returns false.
- * Unlike the passive nudge it is never snoozed: the person asked for something. Web has no sheets: the welcome page.
+ * Unlike the passive nudge it is never snoozed: the person asked for something. Web has no sheets: the welcome page,
+ * which names the action and `name` (what was tapped: the place followed, the event saved) in its reason line.
  */
 export function useGate() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const router = useRouter();
-  return (trigger: NudgeTrigger) => {
+  return (trigger: NudgeTrigger, name?: string) => {
     if (isAuthenticated) return true;
-    if (!isLoading) router.push((process.env.EXPO_OS === 'web' ? '/welcome' : `/nudge?from=${trigger}`) as Href);
+    if (!isLoading) router.push(process.env.EXPO_OS === 'web' ? { pathname: '/welcome', params: { from: trigger, ...(name && { name }) } } : (`/nudge?from=${trigger}` as Href));
     return false;
   };
 }

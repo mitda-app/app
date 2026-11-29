@@ -1,6 +1,8 @@
 // "Stimmt was nicht?" (docs/tech/LEGAL.md#reports): pure rules, shared by server and client.
 import { ConvexError } from 'convex/values';
 
+import { isEmail } from './loginCode.ts';
+
 export type ReportKind = 'event' | 'place';
 
 /** 'illegal' is the DSA Art. 16 notice: it needs a written reason and may carry an email for the confirmation. */
@@ -12,9 +14,14 @@ export const NO_HOURS = 'noHours';
 export const NOT_HELD = 'notHeld';
 const ONLY: Partial<Record<Reason, ReportKind>> = { cancelled: 'event', time: 'event', hours: 'place', noHours: 'place' };
 
+/** "Melden" on a round, about one person in it (docs/tech/SOCIAL.md). Keys: t('report.round.<key>'). */
+export const ROUND_REASONS = ['harass', 'fake', 'age', 'unsafe', 'other'] as const;
+/** What builds from before round reports had reasons send (rounds.report without `reason`). */
+export const ROUND_REASON_DEFAULT = 'other';
+
 export const NOTE_MAX = 500;
 export const EMAIL_MAX = 254;
-export const isEmail = (s: string) => s.length <= EMAIL_MAX && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(s);
+export { isEmail };
 
 export const reasonsFor = (kind: ReportKind) => REASONS.filter((r) => !ONLY[r] || ONLY[r] === kind);
 /** Venues see reports about their own items, but never a DSA notice. */

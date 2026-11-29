@@ -1,0 +1,17 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "entry": [
+    "src/app/**/*.{ts,tsx}",
+    "src/**/*.{ios,android,web}.{ts,tsx}",
+    "src/**/*-activity.tsx",
+    "convex/**/*.{ts,tsx}",
+    "scripts/**/*.mjs",
+    "**/*.test.{ts,mjs}"
+  ],
+  "project": [
+    "src/**/*.{ts,tsx}",
+    "convex/**/*.{ts,tsx}",
+    "modules/**/*.ts",
+    "scripts/**/*.mjs"
+  ]
+}

@@ -7,10 +7,11 @@ type WithImage = {
   imageId?: Id<'_storage'>;
   imageCopyId?: Id<'_storage'>;
   imageHidden?: boolean;
+  imageCredit?: { creator: string; pageUrl: string };
   stockImage?: Stock & { storageId?: Id<'_storage'> };
 };
 
-// Also in src/utils/pick-image.ts. No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
+// The client's picker takes these too (src/utils/pick-image.ts re-exports them). No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
@@ -66,8 +67,12 @@ async function own(ctx: QueryCtx, doc: WithImage) {
 export async function imageFor(ctx: QueryCtx, doc: WithImage, parent?: WithImage | null) {
   if (doc.imageHidden) return { image: null, noImage: true, credit: null };
   const p = parent && !parent.imageHidden ? parent : null;
-  const mine = (await own(ctx, doc)) ?? (p ? await own(ctx, p) : null);
-  if (mine) return { image: mine, noImage: false, credit: null };
+  // A picture the finder took from a source's page carries that source as its credit (an upload replaces both).
+  const creditOf = (d: WithImage) => (d.imageCredit && !d.imageId ? { title: '', creator: d.imageCredit.creator, license: '', licenseUrl: d.imageCredit.pageUrl, pageUrl: d.imageCredit.pageUrl } : null);
+  const mine = await own(ctx, doc);
+  if (mine) return { image: mine, noImage: false, credit: creditOf(doc) };
+  const parents = p ? await own(ctx, p) : null;
+  if (parents) return { image: parents, noImage: false, credit: creditOf(p!) };
   const stock = doc.stockImage ?? p?.stockImage;
   if (!stock) return { image: null, noImage: false, credit: null };
   const { url: _url, storageId, ...credit } = stock;

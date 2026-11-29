@@ -20,7 +20,10 @@ export function Segmented<T extends string>({ options, value, onChange }: Segmen
               onChange(o.value);
             }}>
             <SegmentedButton.Label>
-              <Text>{o.label}</Text>
+              {/* One line, as M3 segments are: at large text a long label ellipsizes instead of breaking mid-word ("Everythi / ng"). */}
+              <Text maxLines={1} overflow="ellipsis">
+                {o.label}
+              </Text>
             </SegmentedButton.Label>
           </SegmentedButton>
         ))}

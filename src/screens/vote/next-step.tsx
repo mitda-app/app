@@ -4,29 +4,28 @@ import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
-import { leading } from '@convex/lib/plan';
 import { AddToCalendar } from '@/components/add-to-calendar';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Field } from '@/components/form';
-import { IconButton } from '@/components/icon-button';
 import { LegalNote } from '@/components/legal';
 import { Appear, slide, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
 import { ProviderButtons } from '@/components/sign-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { brandSurface, colors, MaxContentWidth, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { hasStore, visitorPlatform } from '@/utils/app-links';
 import { track } from '@/utils/funnel';
 import { store } from '@/utils/guest';
+import { magicLinkError } from '@/utils/magic-link';
+import { people } from '@/utils/people';
 import { publicUrl } from '@/utils/share';
 
-import { body, bold, optionPath, optionWhere, web, type PlanView, type useVote } from './options';
+import { body, bold, leaders, optionPath, optionWhere, web, type PlanView, type useVote } from './options';
 
 // Holds this page's path while the sign-in offer shows: the emailed link comes back here (src/app/auth/link.tsx), and a sign-in that comes back (OAuth reloads the page) counts once as 'account'.
 export const ASKED = 'mitda.next.asked';
@@ -35,24 +34,23 @@ type Props = { plan: PlanView; vote: ReturnType<typeof useVote> };
 
 /**
  * The sign-in offer itself: what this plan gives you with an account (its deal first, else the result), where the vote
- * stands right now, and the shortest way in: one email field, with Apple / Google beside it (`pinned`: behind one tap,
- * so the bar stays small).
+ * stands right now, and the shortest way in: one email field, with Google / Apple under it.
  */
-function Offer({ plan, vote, pinned, onClose }: Props & { pinned?: boolean; onClose?: () => void }) {
+function Offer({ plan, vote }: Props) {
   const { sendMagicLink, pending } = useSendEmailMagicLink(api.auth);
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState<string>();
   const [error, setError] = useState<string>();
-  const [providers, setProviders] = useState(!pinned);
 
   const winner = plan.options.find((o) => o._id === plan.winnerId);
   // The deal of what you picked (fixed: of what it became) is the one thing only an account can do: redeem it.
   const deal = (winner ? [winner] : plan.options.filter((o) => vote.picks.includes(o._id))).find((o) => o.deal && !o.cancelled)?.deal;
   const title = deal ? t('next.dealTitle', { perk: deal.perk }) : winner ? t('next.keepTitle') : vote.out ? t('next.outTitle') : t('next.resultTitle');
   const text = deal ? t('next.dealBody') : winner ? t('next.keepBody') : t('next.resultBody');
-  // Live, like the options above: the query moves it.
-  const lead = plan.status === 'open' && plan.voters > 0 ? leading(plan.options) : null;
-  const standing = lead ? t('next.standing', { title: lead.title, count: lead.votes }) : null;
+  // Live, like the options above: the query moves it. In words, no count (PRODUCT §4), and a tie says so.
+  const front = leaders(plan);
+  const standing =
+    front.length === 1 ? t('next.standingLead', { title: front[0].title }) : front.length > 1 ? t('next.standingTie', { titles: people(front.map((o) => o.title)) }) : null;
 
   const send = async () => {
     if (!email.trim() || pending) return;
@@ -62,21 +60,17 @@ function Offer({ plan, vote, pinned, onClose }: Props & { pinned?: boolean; onCl
       track('signin');
       return setSentTo(email.trim());
     }
-    const code = r.userError.error;
-    setError(code === 'RATE_LIMITED' ? t('auth.errorTooMany') : code === 'OTHER_ERROR' ? t('auth.errorGeneric') : t('auth.errorEmail'));
+    setError(magicLinkError(r.userError));
   };
 
   return (
     <>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
-        {/* The offer follows the answer (a pick with a deal, "can't come"): it cross-fades. */}
-        <Swap id={title} style={{ flex: 1 }}>
-          <ThemedText variant="headline" accessibilityRole="header" style={bold}>
-            {title}
-          </ThemedText>
-        </Swap>
-        {onClose ? <IconButton icon="close" label={t('next.close')} variant="plain" size="sm" onPress={onClose} /> : null}
-      </View>
+      {/* The offer follows the answer (a pick with a deal, "can't come"): it cross-fades. */}
+      <Swap id={title}>
+        <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={bold}>
+          {title}
+        </ThemedText>
+      </Swap>
       <View style={{ gap: space.xxs }}>
         <Swap id={text}>
           <ThemedText variant="subhead" tone="secondaryLabel" style={body}>
@@ -104,7 +98,7 @@ function Offer({ plan, vote, pinned, onClose }: Props & { pinned?: boolean; onCl
           </View>
         </Appear>
       ) : (
-        // The gap of the card and the bar around it.
+        // The gap of the card around it.
         <Appear key="form" style={{ gap: space.md }}>
           <StatusLine text={error} error />
           {/* Email first: the web's one channel for the result (no push), and the only way in that stays on this page.
@@ -125,16 +119,10 @@ function Offer({ plan, vote, pinned, onClose }: Props & { pinned?: boolean; onCl
             </View>
             <Button label={t('next.send')} busy={pending} disabled={!email.trim()} onPress={send} />
           </Animated.View>
-          {providers ? (
-            // Carries the sign-in legal note itself.
-            <Appear key="providers">
-              <ProviderButtons onStart={() => track('signin')} />
-            </Appear>
-          ) : (
-            <Appear key="more">
-              <Button variant="plain" tone="secondaryLabel" label={t('next.providers')} accessibilityState={{ expanded: false }} style={{ alignSelf: 'center' }} onPress={() => setProviders(true)} />
-            </Appear>
-          )}
+          {/* Carries the sign-in legal note itself. The poster is always flamingo: the light buttons. */}
+          <Animated.View layout={slide}>
+            <ProviderButtons scheme="light" onStart={() => track('signin')} />
+          </Animated.View>
         </Appear>
       )}
       <Animated.View layout={slide}>
@@ -142,11 +130,11 @@ function Offer({ plan, vote, pinned, onClose }: Props & { pinned?: boolean; onCl
           {t('next.trust')}
         </ThemedText>
       </Animated.View>
-      {providers && !sentTo ? null : (
+      {sentTo ? (
         <Appear>
           <LegalNote note="signIn" style={body} />
         </Appear>
-      )}
+      ) : null}
     </>
   );
 }
@@ -210,7 +198,7 @@ export function NextStep({ plan, vote }: Props) {
   return (
     <Appear>
       <Card>
-        <ThemedText variant="headline" accessibilityRole="header" style={bold}>
+        <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={bold}>
           {t('next.appTitle')}
         </ThemedText>
         <ThemedText variant="subhead" tone="secondaryLabel" style={body}>
@@ -224,23 +212,6 @@ export function NextStep({ plan, vote }: Props) {
         )}
         {calendar}
       </Card>
-    </Appear>
-  );
-}
-
-/**
- * The same offer at the moment the answer lands, pinned to the bottom where the name bar just was: that is where the
- * eyes and the thumb are, and the card further down is rarely scrolled to. Closing it leaves the card (`NextStep`).
- */
-export function NextStepBar({ plan, vote, onClose }: Props & { onClose: () => void }) {
-  const insets = useSafeAreaInsets();
-  // The card is not mounted while the bar shows: the bar counts the offer instead.
-  useSaid(plan, vote);
-  return (
-    <Appear style={{ borderTopWidth: 1, borderTopColor: colors.separator, backgroundColor: brandSurface.flamingo }}>
-      <View style={{ width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center', padding: space.lg, paddingBottom: Math.max(insets.bottom, space.lg), gap: space.md }}>
-        <Offer plan={plan} vote={vote} pinned onClose={onClose} />
-      </View>
     </Appear>
   );
 }

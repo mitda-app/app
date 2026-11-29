@@ -4,26 +4,28 @@
  */
 import { Host, Switch } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
-import { Stack, usePreventRemove } from 'expo-router';
+import { Stack, usePreventRemove, type Href } from 'expo-router';
 import { Children, isValidElement, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { HOUR } from '@convex/lib/time';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Icon } from '@/components/icon';
-import { Appear, fadeIn, fadeOut, slide, Swap } from '@/components/motion';
+import { Appear, fadeIn, fadeOut, slide, Swap, useHydrated } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, duration, ease, MaxWideWidth, radius, space, touchTarget, type, type icons, WideBreakpoint } from '@/constants/theme';
+import { colors, control, MaxWideWidth, radius, selectFade, space, touchTarget, type, type icons, useBrand, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { toHHMM, toYmd } from '@/utils/manage-dates';
 import { formatEuro, parseEuro } from '@/utils/money';
 
 const os = process.env.EXPO_OS;
@@ -84,8 +86,9 @@ export function Field({
   /** Inside a surface that pads itself (a card): no padding of its own. */
   flush?: boolean;
 }) {
-  return (
-    <View style={[flush ? null : pad, { gap: space.xs }]}>
+  const brand = useBrand();
+  const field = (
+    <>
       <ThemedText variant="subhead" tone="secondaryLabel">
         {label}
       </ThemedText>
@@ -104,6 +107,8 @@ export function Field({
         autoComplete={autoComplete}
         autoCorrect={autoComplete === 'email' || autoComplete === 'street-address' ? false : undefined}
         maxLength={maxLength}
+        // Android: the brand's cursor and handles, not the system theme's teal. iOS keeps its own.
+        {...(os === 'android' && { cursorColor: brand.accent, selectionHandleColor: brand.accent })}
         style={[
           type.body,
           {
@@ -118,6 +123,12 @@ export function Field({
           },
         ]}
       />
+    </>
+  );
+  return (
+    <View style={[flush ? null : pad, { gap: space.xs }]}>
+      {/* Web: a real <label> around the field, so a click on the label focuses it. */}
+      {os === 'web' ? <View {...({ role: 'label' } as object)} style={{ gap: space.xs }}>{field}</View> : field}
       <Caption error={error} hint={hint} />
     </View>
   );
@@ -144,11 +155,34 @@ export function MoneyField({ label, cents, onChange }: { label: string; cents: n
 }
 
 /** Native switch (SwiftUI Toggle / M3 Switch) with its label; the whole row toggles. */
-export function SwitchRow({ label, hint, value, onValueChange }: { label: string; hint?: string; value: boolean; onValueChange: (value: boolean) => void }) {
+// The native switch has no accessibilityLabel prop: a modifier per platform, required there only (each loads its native module).
+/* eslint-disable @typescript-eslint/no-require-imports -- loaded only on their platform */
+const switchLabel = (label: string) =>
+  os === 'ios'
+    ? [(require('@expo/ui/swift-ui/modifiers') as typeof import('@expo/ui/swift-ui/modifiers')).accessibilityLabel(label)]
+    : os === 'android'
+      ? [(require('@expo/ui/jetpack-compose/modifiers') as typeof import('@expo/ui/jetpack-compose/modifiers')).semantics({ contentDescription: label })]
+      : undefined;
+/* eslint-enable @typescript-eslint/no-require-imports */
+
+/** `accessibilityLabel` = what the switch turns on, when the visible label alone doesn't say (e.g. one per deal). */
+export function SwitchRow({
+  label,
+  hint,
+  value,
+  onValueChange,
+  accessibilityLabel,
+}: {
+  label: string;
+  hint?: string;
+  value: boolean;
+  onValueChange: (value: boolean) => void;
+  accessibilityLabel?: string;
+}) {
   return (
     <View style={[pad, { gap: space.xs }]}>
       <Host matchContents={{ vertical: true }} ignoreSafeArea="all" style={{ width: '100%' }}>
-        <Switch label={label} value={value} onValueChange={onValueChange} />
+        <Switch label={label} value={value} onValueChange={onValueChange} modifiers={accessibilityLabel ? switchLabel(accessibilityLabel) : undefined} />
       </Host>
       <Caption hint={hint} />
     </View>
@@ -157,6 +191,8 @@ export function SwitchRow({ label, hint, value, onValueChange }: { label: string
 
 /** Grouped form section: one surface, hairline between its children. Wrap anything that isn't a kit piece in a padded View. */
 export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
+  // Web: no `entering` in the server's HTML (it would hide the rows until hydration; `useHydrated`).
+  const hydrated = useHydrated();
   return (
     <LayoutAnimationConfig skipEntering>
       {/* The whole section glides when something above it comes, goes or grows. */}
@@ -168,7 +204,7 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
           {Children.toArray(children).map((child, i) => (
             <Animated.View
               key={isValidElement(child) && child.key != null ? child.key : i}
-              entering={fadeIn}
+              entering={hydrated ? fadeIn : undefined}
               exiting={fadeOut}
               layout={slide}>
               {/* A hairline of its own, inset from the edge like a native list. A border on this animated view came out
@@ -209,10 +245,11 @@ export function ListRow({
   icon,
   leading,
   onPress,
+  href,
   trailing,
   accessory = 'chevron',
   selected,
-  accessibilityRole = 'button',
+  accessibilityRole = href ? 'link' : 'button',
   accessibilityLabel,
   above,
   longPress,
@@ -225,6 +262,8 @@ export function ListRow({
   icon?: keyof typeof icons;
   leading?: ReactNode;
   onPress?: () => void;
+  /** Where the row leads: a real link on the web (new tab, copy link), opened on press on native (`Touchable` `href`). */
+  href?: Href;
   trailing?: ReactNode;
   accessory?: keyof typeof icons;
   selected?: boolean;
@@ -241,7 +280,7 @@ export function ListRow({
       {selected === undefined ? null : (
         <Animated.View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { backgroundColor: colors.fill, opacity: selected ? 1 : 0, transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut }]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: colors.fill, opacity: selected ? 1 : 0 }, selectFade]}
         />
       )}
       {leading ?? (icon ? <Icon name={icon} color={colors.secondaryLabel} /> : null)}
@@ -274,13 +313,14 @@ export function ListRow({
         ) : null}
       </View>
       {trailing}
-      {onPress ? <Icon name={accessory} size="inline" color={colors.tertiaryLabel} /> : null}
+      {onPress || href ? <Icon name={accessory} size="inline" color={colors.tertiaryLabel} /> : null}
     </>
   );
   const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }] as const;
-  return onPress ? (
+  return onPress || href ? (
     <Touchable
       row
+      href={href}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
       accessibilityState={selected === undefined ? undefined : { selected }}
@@ -326,13 +366,17 @@ export function ChoiceChips<T extends string | number>({
 }
 
 type Mode = 'date' | 'time' | 'datetime';
-const two = (n: number) => String(n).padStart(2, '0');
 /** Device-local "YYYY-MM-DDTHH:mm", the value format of <input type="datetime-local">. */
-const localIso = (d: Date) => `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}T${two(d.getHours())}:${two(d.getMinutes())}`;
+const localIso = (d: Date) => `${toYmd(d.getTime())}T${toHHMM(d.getTime())}`;
 const dateOpts = { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' } as const;
 const timeOpts = { hour: '2-digit', minute: '2-digit' } as const;
-const showLocal = (ms: number, mode: Mode) =>
-  new Intl.DateTimeFormat(i18n.locale, { ...(mode !== 'time' && dateOpts), ...(mode !== 'date' && timeOpts) }).format(ms);
+// Built once per mode (device time, as the pickers are).
+const showFmts = new Map<Mode, Intl.DateTimeFormat>();
+const showLocal = (ms: number, mode: Mode) => {
+  let f = showFmts.get(mode);
+  if (!f) showFmts.set(mode, (f = new Intl.DateTimeFormat(i18n.locale, { ...(mode !== 'time' && dateOpts), ...(mode !== 'date' && timeOpts) })));
+  return f.format(ms);
+};
 
 /**
  * Date and/or time as epoch ms. iOS: compact SwiftUI DatePicker; Android: M3 dialogs; web: the browser's input.
@@ -354,7 +398,7 @@ export function DateTimeField({
   // shortcut: device-local time (venue timezone = device timezone), upgrade when a second city in another timezone exists.
   const [step, setStep] = useState<'date' | 'time'>(); // Android: which dialog is open
   // Unset: the pickers open at the next full hour (fixed per mount).
-  const [fallback] = useState(() => Math.ceil(Date.now() / 3_600_000) * 3_600_000);
+  const [fallback] = useState(() => Math.ceil(Date.now() / HOUR) * HOUR);
   const date = new Date(value ?? fallback);
   const set = (d: Date) => onChange(mode === 'date' ? new Date(d).setHours(0, 0, 0, 0) : d.getTime());
 
@@ -476,6 +520,11 @@ export function FormScreen({
 }) {
   const insets = useSafeAreaInsets();
   const wide = useWindowDimensions().width >= WideBreakpoint && !!aside;
+  // Android draws edge to edge, so the window no longer shrinks for the keyboard: the bar rises with it, and the form
+  // above (a flex child) shrinks, which scrolls the focused field into view. iOS insets the scroll view itself.
+  const keyboard = useAnimatedKeyboard();
+  const bottom = Math.max(insets.bottom, space.md);
+  const lift = useAnimatedStyle(() => (os === 'android' ? { paddingBottom: Math.max(0, keyboard.height.value - bottom) } : {}));
   const [folded, setFolded] = useState(false);
   const fold = (
     <Button
@@ -508,7 +557,7 @@ export function FormScreen({
       </ScrollView>
       {/* An error makes the bar taller: its top edge glides up over the form while the buttons glide down inside it by
           as much, so they stay where they are. The border stays on a plain view (its platform colour, as in `Section`). */}
-      <Animated.View layout={slide}>
+      <Animated.View layout={slide} style={lift}>
         <View
           style={{
             borderTopWidth: 1,
@@ -516,7 +565,7 @@ export function FormScreen({
             backgroundColor: colors.background,
             paddingHorizontal: pageContent.padding,
             paddingTop: space.md,
-            paddingBottom: Math.max(insets.bottom, space.md),
+            paddingBottom: bottom,
           }}>
           <View style={{ gap: space.sm, maxWidth: pageContent.maxWidth, width: '100%', alignSelf: 'center' }}>
             <StatusLine text={error} error />

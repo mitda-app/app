@@ -3,7 +3,7 @@ import Animated from 'react-native-reanimated';
 
 import { Touchable } from '@/components/touchable';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, categoryColors, colors, control, duration, ease, radius, space, useBrand } from '@/constants/theme';
+import { categoryColor, categoryColors, colors, control, radius, selectFade as fade, space, useBrand } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 export type ChipProps = {
@@ -13,8 +13,6 @@ export type ChipProps = {
   /** A category chip wears its category colour when picked (iOS/web; Android keeps Material You). */
   category?: string;
 };
-
-const fade = { transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut } as const;
 
 /**
  * iOS/web filter toggle: content-layer capsule (iOS has no chip control). Android: chip.android.tsx (M3 FilterChip).

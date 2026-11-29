@@ -1,0 +1,54 @@
+// Delivery plumbing shared by every push and mail sender: one Expo push loop, one mail scheduler.
+import { internal } from '../_generated/api';
+import type { MutationCtx } from '../_generated/server';
+import { env } from './env';
+import { render, type Mail } from './mail';
+
+export const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
+const CHUNK = 100; // Expo's limit per request
+/** An Expo push token as the app registers it. */
+export const isExpoToken = (token: string) => /^Expo(nent)?PushToken\[[^\]]{1,200}\]$/.test(token);
+
+type Ticket = { status: string; message?: string; details?: { error?: string } };
+
+/** Sends Expo push messages in chunks. Never throws. Returns the tokens Expo says are gone (DeviceNotRegistered). */
+export async function expoSend(messages: readonly ({ to: string } & Record<string, unknown>)[]): Promise<string[]> {
+  const dead: string[] = [];
+  for (let i = 0; i < messages.length; i += CHUNK) {
+    const chunk = messages.slice(i, i + CHUNK);
+    try {
+      const res = await fetch(EXPO_PUSH_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(chunk),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) {
+        console.error(`Expo push failed (${res.status}): ${await res.text()}`);
+        continue;
+      }
+      const { data } = (await res.json()) as { data?: Ticket[] }; // tickets come back in request order
+      chunk.forEach((m, j) => data?.[j]?.details?.error === 'DeviceNotRegistered' && dead.push(m.to));
+      const failed = data?.filter((t) => t.status !== 'ok' && t.details?.error !== 'DeviceNotRegistered') ?? [];
+      if (failed.length) console.error(`Expo push: ${failed.length} tickets failed, first: ${failed[0].message}`);
+    } catch (e) {
+      console.error('Expo push failed', (e as Error).message);
+    }
+  }
+  return dead;
+}
+
+/** One branded mail, delivered after the mutation commits (retried by email.deliver). No key set (dev): nothing is sent. */
+export async function mailTo(ctx: Pick<MutationCtx, 'scheduler'>, to: string, subject: string, mail: Mail, backoffMs = 2000) {
+  if (!env.RESEND_API_KEY) return;
+  await ctx.scheduler.runAfter(0, internal.email.deliver, {
+    apiKey: env.RESEND_API_KEY,
+    from: env.AUTH_EMAIL_FROM,
+    to: [to],
+    subject,
+    ...render(mail),
+    attempt: 0,
+    maxAttempts: 3,
+    backoffMs,
+  });
+}

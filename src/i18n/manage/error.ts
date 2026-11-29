@@ -50,6 +50,8 @@ export const de = {
   badEntrance: 'Ein Eingang liegt zu weit vom Gelände weg, oder sein Name ist zu lang (höchstens 40 Zeichen, 12 Eingänge).',
   badProgram: 'Im Programm stimmt etwas nicht: Jeder Act braucht einen Namen und beginnt, während das Event läuft.',
   notPending: 'Das wurde schon bearbeitet.',
+  exists: 'Diese Quelle gibt es schon.',
+  twoVenues: 'Zwei Venues verwalten diese Orte. Bitte erst klären.',
   // Admin and drop
   noCity: 'Es ist noch keine Stadt angelegt.',
   noOrganizer: 'Diesen Place gibt es nicht (mehr).',
@@ -127,6 +129,8 @@ export const en: typeof de = {
   badEntrance: 'An entrance is too far from the site, or its name is too long (40 characters, 12 entrances at most).',
   badProgram: 'Something is off in the programme: every act needs a name and starts while the event is on.',
   notPending: 'This has already been handled.',
+  exists: 'This source already exists.',
+  twoVenues: 'Two venues manage these places. Please sort that out first.',
   noCity: 'No city has been set up yet.',
   noOrganizer: 'This Place doesn’t exist (any more).',
   noUser: 'This account doesn’t exist (any more).',

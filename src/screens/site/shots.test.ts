@@ -8,8 +8,8 @@ import { dry, realShots } from './shots.ts';
 const e = (id: string, ...categories: string[]) => ({ id, categories });
 const ids = (list: readonly { id: string }[]) => list.map((x) => x.id);
 
-test('real events: the first ones in order, never one that is only a bar or a club', () => {
-  assert.deepEqual(ids(realShots([e('a', 'club'), e('b', 'quiz'), e('c', 'bar', 'music'), e('d'), e('e', 'music')], 3)), ['b', 'c', 'd']);
+test('real events: the first ones in order, never one with a bar or club category', () => {
+  assert.deepEqual(ids(realShots([e('a', 'club'), e('b', 'quiz'), e('c', 'bar', 'music'), e('d'), e('e', 'music')], 3)), ['b', 'd', 'e']);
 });
 
 test('fewer than two events to show: none, so stand-ins take the whole screen', () => {

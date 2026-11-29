@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { classify, meanTemp, tonightWindow, weatherBadge, weatherFactor, type ForecastRow } from './weather.ts';
+import { classify, forecastWrites, meanTemp, tonightWindow, weatherBadge, weatherFactor, type ForecastRow } from './weather.ts';
 
 const H = 3_600_000;
 const NOW = Date.UTC(2026, 6, 10, 16); // 18:00 in Berlin
@@ -56,4 +56,19 @@ test('tonight window is 18–24 city time, or the next 3 h after midnight', () =
   assert.equal(to, Date.UTC(2026, 6, 10, 22));
   const late = Date.UTC(2026, 6, 10, 23); // 01:00 Berlin
   assert.deepEqual(tonightWindow(late, 'Europe/Berlin'), [late, late + 3 * H]);
+});
+
+test('forecastWrites: only new, changed or long-unwritten hours are written; hours gone from the forecast drop', () => {
+  const H = 3_600_000;
+  const row = (hour: number, temp: number) => ({ hour, temp, precipProbability: 10, gust: 20, condition: 'dry', alert: false });
+  const old = [
+    { ...row(0, 10), fetchedAt: 0, _id: 'a' },
+    { ...row(H, 10), fetchedAt: 0, _id: 'b' },
+    { ...row(2 * H, 10), fetchedAt: 0, _id: 'c' },
+  ];
+  const { write, drop } = forecastWrites(old, [row(H, 10), row(2 * H, 12), row(3 * H, 9)], H);
+  assert.deepEqual(write.map((w) => [w.row.hour, w.old?._id]), [[2 * H, 'c'], [3 * H, undefined]]);
+  assert.deepEqual(drop.map((r) => r._id), ['a']);
+  // Unchanged for over 3 h: rewritten, so the data never looks stale.
+  assert.deepEqual(forecastWrites(old, [row(H, 10)], 3 * H + 1).write.map((w) => w.old?._id), ['b']);
 });

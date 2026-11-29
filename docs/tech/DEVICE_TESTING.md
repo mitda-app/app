@@ -30,7 +30,16 @@ cd android
 cmake.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk\\cmake\\4.1.2
 ```
 
-`android/` is generated and gitignored, so re-add this line after `prebuild --clean`. A drive mapping (`subst`) or a junction to a short path doesn't work: `subst` breaks Expo autolinking, and Node resolves junctions back to the long path.
+CMake 4 also needs `CMAKE_POLICY_VERSION_MINIMUM=3.5` in the environment, or expo-updates' `CMakeLists.txt` fails to configure. `android/` is generated and gitignored, so re-add the `cmake.dir` line after `prebuild --clean`. A drive mapping (`subst`) or a junction to a short path doesn't work: `subst` breaks Expo autolinking, and Node resolves junctions back to the long path.
+
+**Gradle memory.** The checked-in 512 MB Metaspace cap kills the Gradle daemon. Build with:
+
+```powershell
+.\gradlew.bat --stop
+.\gradlew.bat assembleDebug -PreactNativeArchitectures=x86_64 --max-workers=3 "-Dorg.gradle.jvmargs=-Xmx3g -XX:MaxMetaspaceSize=1536m" "-Pkotlin.compiler.execution.strategy=in-process"
+```
+
+Run `gradlew --stop` before starting the emulator: Gradle, the emulator and Metro together exhaust 16 GB. Metro runs out of heap with many web clients open: set `NODE_OPTIONS=--max-old-space-size=8192`.
 
 ## Android: GitHub Actions
 
@@ -56,3 +65,12 @@ cmake.dir=C:\\Users\\<you>\\AppData\\Local\\Android\\Sdk\\cmake\\4.1.2
   ```
 
   The Release bundle takes `EXPO_PUBLIC_*` from `.env.local`. Use `-gpu host`, because `swiftshader_indirect` crashed the emulator. If the app shows only skeletons, the emulator has no network (`Unable to resolve host` in `adb logcat -s ReactNativeJS`): run `adb shell svc wifi enable` and `adb shell svc data enable`.
+
+**Emulator with the debug dev client.** Start the emulator with `Start-Process` so it outlives the session. A crashed emulator leaves `*.lock` files in `~/.android/avd/mitda.avd`: delete them before the next start. Install the `assembleDebug` APK (x86_64, see above), then:
+
+```powershell
+adb reverse tcp:8081 tcp:8081
+adb shell am start -a android.intent.action.VIEW -d "mitda://expo-development-client/?url=http%3A%2F%2Flocalhost%3A8081" de.mitda.app
+```
+
+A hung adb: stop all adb processes, run `adb start-server`, then `adb reverse` again. `uiautomator dump` hangs on screens with an endless animation. To check that an idle screen is not redrawing, run `adb shell dumpsys gfxinfo de.mitda.app reset`, wait, then read "Total frames rendered" from `dumpsys gfxinfo de.mitda.app`.

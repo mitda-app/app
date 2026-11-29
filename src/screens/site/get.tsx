@@ -9,13 +9,14 @@ import { QrCode } from '@/components/qr-code';
 import { ThemedText } from '@/components/themed-text';
 import { brandBodyBold, control, onPoster, radius, shadow, site, siteShell, space } from '@/constants/theme';
 import { t } from '@/i18n';
-import { planToken, storeUrlFor, storeUrls, visitorPlatform, type StorePlatform } from '@/utils/app-links';
+import { launched, planToken, storeUrlFor, storeUrls, visitorPlatform, type StorePlatform } from '@/utils/app-links';
+import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { track } from '@/utils/funnel';
 import { publicUrl } from '@/utils/share';
 
 import { Shot } from './hero';
 import { m } from './motion';
-import { Band, P, SiteLink, SiteNav, SitePage } from './shell';
+import { P, SiteHero, SiteLink, SitePage } from './shell';
 import { Waitlist } from './waitlist';
 
 /**
@@ -49,46 +50,35 @@ export function Get() {
   };
   return (
     <SitePage>
-      <Band tone="poster" size="loose" style={{ paddingTop: space.lg, gap: space.xxl }}>
-        <SiteNav />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xxl }}>
-          <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: site.wide, gap: space.lg }}>
-            <ThemedText {...m('in')} variant="label" style={[brandBodyBold, { color: onPoster.secondaryLabel }]}>
-              {t('get.eyebrow', { city: 'Chemnitz' })}
-            </ThemedText>
-            <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
-              {t('get.title')}
-            </ThemedText>
-            <P lead enter={2}>
-              {t(listed.length ? 'get.body' : 'get.soonLead', { city: 'Chemnitz' })}
-            </P>
-            {listed.length ? (
-              <View {...m('in', 3)} style={{ gap: space.md }}>
-                {/* Known only after hydration: the code fades in instead of popping. */}
-                {desktop ? (
-                  <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, alignSelf: 'flex-start', padding: space.lg, borderRadius: radius.xxl, backgroundColor: onPoster.card, boxShadow: shadow.floating }}>
-                    <QrCode value={publicUrl(token ? `/get?t=${token}` : '/get')} label={t('get.qr')} />
-                    <ThemedText style={[brandBodyBold, { color: onPoster.label, maxWidth: site.rail }]}>{t('get.scan')}</ThemedText>
-                  </Appear>
-                ) : null}
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-                  {listed.map((p) => (
-                    <Button key={p} accessibilityRole="link" icon="external" label={t(`get.${p}`)} onPress={() => open(p)} style={{ minHeight: control.lg }} />
-                  ))}
-                </View>
-              </View>
-            ) : (
-              <View {...m('in', 3)}>
-                <Waitlist />
-              </View>
-            )}
-            <SiteLink href="/" label={t('get.toWeb')} chevron />
+      <SiteHero tone="poster" size="loose" eyebrow={t('get.eyebrow', { city: DEFAULT_CITY_NAME })} art={<Shot />}>
+        <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
+          {t('get.title')}
+        </ThemedText>
+        <P lead enter={2}>
+          {t(listed.length ? 'get.body' : 'get.soonLead', { city: DEFAULT_CITY_NAME })}
+        </P>
+        {listed.length ? (
+          <View {...m('in', 3)} style={{ gap: space.md }}>
+            {/* Known only after hydration: the code fades in instead of popping. */}
+            {desktop ? (
+              <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, alignSelf: 'flex-start', padding: space.lg, borderRadius: radius.xxl, backgroundColor: onPoster.card, boxShadow: shadow.floating }}>
+                <QrCode value={publicUrl(token ? `/get?t=${token}` : '/get')} label={t('get.qr')} />
+                <ThemedText style={[brandBodyBold, { color: onPoster.label, maxWidth: site.rail }]}>{t('get.scan')}</ThemedText>
+              </Appear>
+            ) : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {listed.map((p) => (
+                <Button key={p} accessibilityRole="link" icon="external" label={t(`get.${p}`)} onPress={() => open(p)} style={{ minHeight: control.lg }} />
+              ))}
+            </View>
           </View>
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column }}>
-            <Shot />
+        ) : (
+          <View {...m('in', 3)}>
+            <Waitlist />
           </View>
-        </View>
-      </Band>
+        )}
+        {launched ? <SiteLink href="/" label={t('get.toWeb')} chevron /> : null}
+      </SiteHero>
     </SitePage>
   );
 }

@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { DAY, EVENT_MS, HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { DateTimeField, Field, FormScreen, ListRow, Section, SwitchRow, useLeaveGuard } from '@/components/form';
 import { Appear } from '@/components/motion';
@@ -16,7 +17,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatLong } from '@/utils/format';
-import { DAY, fromHHMM, fromYmd, HOUR, nextWeekSameTime, shiftSlots, slotFits } from '@/utils/manage-dates';
+import { fromHHMM, fromYmd, nextWeekSameTime, shiftSlots, slotFits } from '@/utils/manage-dates';
 
 import { AwarenessSection } from '../awareness';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
@@ -239,7 +240,7 @@ function EventForm({
         <SwitchRow
           label={t('manage.content.hasEnd')}
           value={endsAt !== undefined}
-          onValueChange={(on) => setEndsAt(on ? base + 3 * HOUR : undefined)}
+          onValueChange={(on) => setEndsAt(on ? base + EVENT_MS : undefined)}
         />
         {endsAt === undefined ? null : <DateTimeField label={t('manage.content.end')} mode="datetime" value={endsAt} onChange={setEndsAt} />}
       </Section>
@@ -274,7 +275,7 @@ function EventForm({
       {existing ? <LinksSection eventId={existing._id} /> : null}
       {existing ? (
         <Section>
-          <ListRow icon="copy" title={t('manage.content.duplicate')} onPress={() => router.push(`/manage/${org}/event/new?from=${existing._id}` as Href)} />
+          <ListRow icon="copy" title={t('manage.content.duplicate')} href={`/manage/${org}/event/new?from=${existing._id}` as Href} />
           {existing.status === 'cancelled' ? (
             <ListRow
               title={t('manage.content.uncancel')}

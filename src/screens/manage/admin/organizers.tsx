@@ -9,25 +9,23 @@ import { api } from '@convex/_generated/api';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
-import { skeletonOut, slide, Swap } from '@/components/motion';
+import { skeletonOut, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { Segmented } from '@/components/segmented';
 import { Skeleton } from '@/components/skeleton';
-import { StaggerIn } from '@/components/stagger-in';
-import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { space, touchTarget } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
+import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { copyLink, publicUrl, shareLink } from '@/utils/share';
+import { copyLink, publicUrl } from '@/utils/share';
 
-import { Actions, NotFound } from '../page';
+import { Actions, NotFound, SegmentedRow } from '../page';
 import { useRowAction } from './actions';
 import { logRows } from './log';
-import { AdminScreen, DetailTitle, ItemRow, ListSkeleton, SearchField, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, DetailTitle, ItemRow, ListOrDetail, ListSkeleton, SearchField, StaggerRow, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
 
 type Organizer = NonNullable<FunctionReturnType<typeof api.adminContent.organizer>>;
 type Trust = 'rule' | 'always' | 'never';
@@ -38,6 +36,7 @@ const padded = { padding: space.lg } as const;
 /** "Neues Venue": the form, then the owner invite link to hand over on the spot. */
 function Create({ swap }: Pick<PaneProps, 'swap'>) {
   const toast = useToast();
+  const shareLink = useShareLink();
   const createOrganizer = useMutation(api.adminContent.createOrganizer);
   const { slug } = useCity();
   const [name, setName] = useState('');
@@ -65,9 +64,7 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
               icon="share"
               label={t('manage.admin.share')}
               style={{ flexGrow: 1 }}
-              onPress={async () => {
-                if ((await shareLink(path, t('manage.admin.inviteShare', { name }))) === 'copied') toast.show(t('manage.admin.copied'));
-              }}
+              onPress={() => shareLink(path, t('manage.admin.inviteShare', { name }), t('manage.admin.copied'))}
             />
             <Button
               variant="tonal"
@@ -104,8 +101,9 @@ function Detail({ o }: { o: Organizer }) {
   const [now] = useState(() => Date.now());
   const update = useMutation(api.adminContent.updateOrganizer);
   const setStatus = useMutation(api.admin.setOrganizerStatus);
-  const stats = useQuery(api.redemptions.adminStats, { now });
-  const log = useQuery(api.admin.auditLog, { organizerId: o._id });
+  const stats = useQuery(api.redemptions.adminStats, { now, organizerId: o._id });
+  // One more than the rows shown, to know whether "show all" is needed.
+  const log = useQuery(api.admin.auditLog, { organizerId: o._id, limit: 9 });
   const [name, setName] = useState(o.name);
   const [contactName, setContactName] = useState(o.contactName);
   const [contact, setContact] = useState(o.contact);
@@ -154,29 +152,24 @@ function Detail({ o }: { o: Organizer }) {
         <Field label={t('manage.admin.contact')} value={contact} onChangeText={setContact} autoCapitalize="none" maxLength={120} />
         <Field label={t('manage.admin.note')} hint={t('manage.admin.noteHint')} value={note} onChangeText={setNote} multiline maxLength={1000} />
         {dirty ? (
-          <View style={[padded, { gap: space.sm }]}>
-            <StatusLine text={save.error} error />
-            {/* An error line makes room above: the button glides down instead of jumping. */}
-            <Animated.View layout={slide}>
-              <Button
-                variant="tonal"
-                label={t('manage.shell.save')}
-                busy={save.busy}
-                onPress={() => save.run(() => update({ organizerId: o._id, name, contactName, contact, note }), t('manage.admin.saved'))}
-              />
-            </Animated.View>
+          <View style={padded}>
+            <Submit
+              variant="tonal"
+              label={t('manage.shell.save')}
+              busy={save.busy}
+              error={save.error}
+              onPress={() => save.run(() => update({ organizerId: o._id, name, contactName, contact, note }), t('manage.admin.saved'))}
+            />
           </View>
         ) : null}
       </Section>
 
       <Section title={t('manage.admin.trustSection')} footer={t('manage.admin.trustHint', { count: o.approvedCount })}>
-        <View style={padded}>
-          <Segmented
-            options={TRUST}
-            value={trust}
-            onChange={(next) => run(() => update({ organizerId: o._id, trusted: next === 'rule' ? null : next === 'always' }), t('manage.admin.saved'))}
-          />
-        </View>
+        <SegmentedRow
+          options={TRUST}
+          value={trust}
+          onChange={(next) => run(() => update({ organizerId: o._id, trusted: next === 'rule' ? null : next === 'always' }), t('manage.admin.saved'))}
+        />
       </Section>
 
       <Section title={t('manage.admin.numbers')}>
@@ -227,7 +220,7 @@ function Detail({ o }: { o: Organizer }) {
   );
 }
 
-export function OrganizerPane({ id, swap, done }: PaneProps) {
+function OrganizerPane({ id, swap, done }: PaneProps) {
   const organizer = useQuery(api.adminContent.organizer, id === 'new' ? 'skip' : { organizerId: id });
   if (id === 'new') return <Create swap={swap} />;
   if (organizer === undefined) return <ListSkeleton rows={4} thumb={false} />;
@@ -265,7 +258,7 @@ function List({ initial }: { initial?: string }) {
           ) : (
             <Section>
               {shown.map((o, i) => (
-                <StaggerIn key={o._id} index={i}>
+                <StaggerRow key={o._id} index={i}>
                   <ItemRow
                     thumb={<ThumbIcon icon="store" />}
                     title={o.name}
@@ -278,7 +271,7 @@ function List({ initial }: { initial?: string }) {
                     selected={wide && o._id === selected}
                     onPress={() => open(o._id)}
                   />
-                </StaggerIn>
+                </StaggerRow>
               ))}
             </Section>
           )}
@@ -290,14 +283,14 @@ function List({ initial }: { initial?: string }) {
 
 /** /manage/admin/organizers (+ /manage/admin/organizer/<id|new>): every venue; detail with contact, trust, team, places and history. */
 export function AdminOrganizers({ selected }: { selected?: string }) {
-  const { wide, swap, done } = useSelection(selected, (id) => `/manage/admin/organizer/${id}`);
-  // Phone: the detail is its own pushed screen.
-  if (selected && !wide) {
-    return (
-      <AdminScreen title={t(selected === 'new' ? 'manage.admin.newVenue' : 'manage.admin.venue')} section="organizers">
-        <OrganizerPane id={selected} swap={swap} done={done} />
-      </AdminScreen>
-    );
-  }
-  return <List initial={selected} />;
+  return (
+    <ListOrDetail
+      selected={selected}
+      path={(id) => `/manage/admin/organizer/${id}`}
+      section="organizers"
+      title={t(selected === 'new' ? 'manage.admin.newVenue' : 'manage.admin.venue')}
+      pane={OrganizerPane}
+      list={<List initial={selected} />}
+    />
+  );
 }

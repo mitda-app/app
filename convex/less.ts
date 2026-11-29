@@ -4,7 +4,7 @@
 import { v } from 'convex/values';
 
 import { mutation, query } from './_generated/server';
-import { authUserId, requireUser } from './lib/access';
+import { optionalUser, requireUser } from './lib/access';
 import { labels } from './lib/manage';
 
 // A full list drops its oldest entry: nobody mutes this much on purpose, and an error would help no one.
@@ -61,8 +61,7 @@ export const remove = mutation({
 export const mine = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await authUserId(ctx);
-    const less = (userId && (await ctx.db.get(userId))?.less) || NONE;
+    const less = (await optionalUser(ctx))?.less ?? NONE;
     const [places, series] = await Promise.all([Promise.all(less.places.map((id) => ctx.db.get(id))), Promise.all(less.series.map((id) => ctx.db.get(id)))]);
     return {
       categories: less.categories,

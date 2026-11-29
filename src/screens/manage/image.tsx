@@ -2,20 +2,18 @@
 import { useMutation } from 'convex/react';
 import { Image } from 'expo-image';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { Button } from '@/components/button';
 import { Field, Section, SwitchRow } from '@/components/form';
-import { slide } from '@/components/motion';
-import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { errorText } from '@/utils/manage-error';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
+
+import { DangerButton, Submit } from './page';
 
 export type ImageState = {
   imageUrl: string;
@@ -76,15 +74,12 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
           />
         </View>
       ) : null}
-      <View style={{ padding: space.lg, gap: space.xs }}>
-        <StatusLine text={error} error />
-        {/* An error line makes room above: the button and its hint glide down instead of jumping. */}
-        <Animated.View layout={slide} style={{ gap: space.xs }}>
-          <Button variant="tonal" icon="image" label={t(image.uploading ? 'manage.shell.image.uploading' : 'manage.shell.image.upload')} onPress={upload} busy={image.uploading} />
+      <View style={{ padding: space.lg }}>
+        <Submit variant="tonal" icon="image" label={t('manage.shell.image.upload')} busyLabel={t('manage.shell.image.uploading')} onPress={upload} busy={image.uploading} error={error}>
           <ThemedText variant="caption" tone="secondaryLabel">
             {t('manage.shell.image.uploadHint')}
           </ThemedText>
-        </Animated.View>
+        </Submit>
       </View>
       <Field
         label={t('manage.shell.image.link')}
@@ -98,9 +93,7 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
         hint={t('manage.shell.image.linkHint')}
       />
       {image.imageId || link ? (
-        <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
-          <Button variant="plain" tone="destructive" icon="trash" label={t('manage.shell.image.remove')} onPress={() => set({ imageUrl: '', imageId: undefined, preview: null })} />
-        </View>
+        <DangerButton label={t('manage.shell.image.remove')} onPress={() => set({ imageUrl: '', imageId: undefined, preview: null })} />
       ) : null}
       <SwitchRow
         label={t('manage.shell.image.hidden')}

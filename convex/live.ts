@@ -2,19 +2,17 @@
 // with the feed rows (`tonightUntil`, written hourly by convex/hype.ts). The rules are pure and tested in convex/lib/live.ts.
 import { v } from 'convex/values';
 
-import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
-import { authUserId } from './lib/access';
+import { optionalUser } from './lib/access';
 import { dealLeft } from './lib/live';
 import { activated, dealCap, periodStart } from './lib/redeem';
-import { ageOf, isAdult } from './lib/social';
+import { ageOf, blocked, isAdult } from './lib/social';
+import { DAY, HOUR } from './lib/time';
+import { membersOf } from './rounds';
 
-const HOUR = 3_600_000;
-// shortcut: reads up to CAP rounds / deals in one go; fine for one small city, index deals by status past that.
+// shortcut: reads up to CAP rounds / active deals in one go; fine for one small city, add a city to the index past that.
 const CAP = 500;
-
-// The rule of convex/rounds.ts: taking someone out of your crew hides you from each other, rounds included.
-const blocked = (a: Doc<'users'>, b: Doc<'users'>) => !!a.crewRemoved?.includes(b._id) || !!b.crewRemoved?.includes(a._id);
+const AHEAD = 8 * DAY; // the feed's longest range is a week from tonight
 
 /**
  * "Runde sucht noch 2" on event cards: the most free seats of a round at each event, by event id. Viewer-specific on
@@ -25,21 +23,29 @@ export const rounds = query({
   args: { now: v.number() }, // the client's clock, by the hour
   handler: async (ctx, { now }) => {
     const out: Record<string, number> = {};
-    const userId = await authUserId(ctx);
-    const me = userId ? await ctx.db.get(userId) : null;
+    const me = await optionalUser(ctx);
     const age = me ? ageOf(me, Date.now()) : undefined; // the server's clock: a caller's `now` must not pick the age pool
     if (!me || age === undefined) return out;
     // An hour back at most: the event page stops showing rounds two hours after the start, and `now` is up to an hour old.
-    const open = await ctx.db.query('rounds').withIndex('by_start', (q) => q.gte('startsAt', now - HOUR)).take(CAP);
-    for (const r of open) {
-      if (r.adult !== isAdult(age) || r.hostId === me._id) continue;
-      const host = await ctx.db.get(r.hostId);
-      if (!host || blocked(me, host)) continue;
-      const members = await ctx.db.query('roundMembers').withIndex('by_round', (q) => q.eq('roundId', r._id)).take(50);
-      if (members.some((m) => m.userId === me._id)) continue;
-      const left = r.spots - members.filter((m) => m.status === 'accepted').length;
-      if (left > (out[r.eventId] ?? 0)) out[r.eventId] = left;
-    }
+    const open = await ctx.db
+      .query('rounds')
+      .withIndex('by_start', (q) => q.gte('startsAt', now - HOUR).lt('startsAt', now + AHEAD))
+      .take(CAP);
+    // Crew-only rounds look for nobody outside the crew: no label on cards.
+    const candidates = open.filter((r) => r.adult === isAdult(age) && r.hostId !== me._id && !r.crewOnly);
+    const seats = await Promise.all(
+      candidates.map(async (r) => {
+        const [host, members] = await Promise.all([
+          ctx.db.get(r.hostId),
+          membersOf(ctx, r._id),
+        ]);
+        if (!host || blocked(me, host) || members.some((m) => m.userId === me._id)) return 0;
+        return r.spots - members.filter((m) => m.status === 'accepted').length;
+      }),
+    );
+    candidates.forEach((r, i) => {
+      if (seats[i] > (out[r.eventId] ?? 0)) out[r.eventId] = seats[i];
+    });
     return out;
   },
 });
@@ -54,21 +60,27 @@ export const deals = query({
   handler: async (ctx, { night }) => {
     const out: Record<string, 'none' | 'few'> = {};
     if (!/^\d{4}-\d{2}-\d{2}$/.test(night)) return out;
+    const active = await ctx.db
+      .query('deals')
+      .withIndex('by_status', (q) => q.eq('status', 'active'))
+      .take(CAP);
+    // The deal a card shows: the place's first active one (`activeDeal`, also oldest first).
     const seen = new Set<string>();
-    for (const d of await ctx.db.query('deals').take(CAP)) {
-      // The deal a card shows: the place's first active one (`activeDeal`).
-      if (d.status !== 'active' || seen.has(d.placeId)) continue;
-      seen.add(d.placeId);
-      const cap = dealCap(d);
-      if (!cap) continue;
-      const taken = await ctx.db
-        .query('redemptions')
-        .withIndex('by_deal_day', (q) => q.eq('dealId', d._id).gte('day', periodStart(cap.period, night)))
-        .take(CAP);
-      // Only activations count: a claim can still run out, an activation can't, so "at most this many left" is certain.
-      const left = dealLeft(cap.count, cap.count - taken.filter(activated).length);
-      if (left !== 'some') out[d.placeId] = left;
-    }
+    const shown = active.filter((d) => !seen.has(d.placeId) && !!seen.add(d.placeId) && dealCap(d));
+    const left = await Promise.all(
+      shown.map(async (d) => {
+        const cap = dealCap(d)!;
+        const taken = await ctx.db
+          .query('redemptions')
+          .withIndex('by_deal_day', (q) => q.eq('dealId', d._id).gte('day', periodStart(cap.period, night)))
+          .take(CAP);
+        // Only activations count: a claim can still run out, an activation can't, so "at most this many left" is certain.
+        return dealLeft(cap.count, cap.count - taken.filter(activated).length);
+      }),
+    );
+    shown.forEach((d, i) => {
+      if (left[i] !== 'some') out[d.placeId] = left[i];
+    });
     return out;
   },
 });

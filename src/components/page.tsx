@@ -1,23 +1,53 @@
 import { Stack, type ErrorBoundaryProps } from 'expo-router';
+import { HeaderBackButton, type HeaderBackButtonProps } from 'expo-router/react-navigation';
 import type { ReactNode } from 'react';
-import { ScrollView, View, type ScrollViewProps, type StyleProp, type TextStyle } from 'react-native';
+import { ScrollView, useWindowDimensions, View, type ScrollViewProps, type StyleProp, type TextStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { WithAppBanner } from '@/components/app-banner';
 import { Swap } from '@/components/motion';
 import { ScreenMessage } from '@/components/screen-state';
+import { titleBreak } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, space, tabBarInset } from '@/constants/theme';
+import { MaxContentWidth, noBarTitle, space, tabBarInset } from '@/constants/theme';
 import { t } from '@/i18n';
+
+const os = process.env.EXPO_OS;
 
 /** Room at the end of every page: past the last row, the home indicator, a toast and (web) the tab pill. */
 export const pageBottom = space.xxxl + tabBarInset;
 
 /** The content column of every page: same side padding, same gap between sections, same width, same room at the end. */
-export const pageContent = { padding: space.lg, paddingBottom: pageBottom, gap: space.xl, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' } as const;
+export const pageContent = {
+  padding: space.lg,
+  paddingBottom: pageBottom,
+  gap: space.xl,
+  width: '100%',
+  maxWidth: MaxContentWidth,
+  alignSelf: 'center',
+} as const;
+
+/**
+ * Web: a pushed page's header keeps to the content column (wide windows centre the page, so the arrow does too), and
+ * its back button says "Zurück" instead of the previous route's name ("(tabs), back"). Native bars are the system's.
+ */
+export function useColumnHeader(): object {
+  const { width } = useWindowDimensions();
+  if (os !== 'web') return {};
+  const side = { paddingHorizontal: Math.max(0, (width - MaxContentWidth) / 2) };
+  // Options of the web stack's JS header, which the native stack's types leave out.
+  return {
+    headerLeftContainerStyle: side,
+    headerRightContainerStyle: side,
+    headerLeft: ({ canGoBack, ...props }: HeaderBackButtonProps & { canGoBack?: boolean }) =>
+      canGoBack ? <HeaderBackButton {...props} accessibilityLabel={t('common.goBack')} /> : null,
+  };
+}
 
 /**
  * A pushed page's title (owner, 2026-11-26): the display font in the content, under a native bar that only carries the
- * back button. `eyebrow` is a short kind label above it, `subtitle` one quiet line below.
+ * back button. `eyebrow` is a short kind label above it, `subtitle` one quiet line below. It is the page's h1.
  */
 export function PageTitle({
   title,
@@ -33,12 +63,13 @@ export function PageTitle({
   /** A state of the thing itself, e.g. struck through when cancelled. Not for restyling. */
   titleStyle?: StyleProp<TextStyle>;
 }) {
+  const breaks = titleBreak();
   return (
     <View style={{ gap: space.sm }}>
       {eyebrow}
       {/* Renamed or re-counted while open: the words cross-fade in place. */}
       <Swap id={title}>
-        <ThemedText variant="display" accessibilityRole="header" style={titleStyle}>
+        <ThemedText variant="display" accessibilityRole="header" aria-level={1} {...breaks} style={[breaks.style, titleStyle]}>
           {title}
         </ThemedText>
       </Swap>
@@ -64,20 +95,28 @@ export function Page({
   children,
   ...scroll
 }: { title?: string; eyebrow?: ReactNode; subtitle?: string; children: ReactNode } & Omit<ScrollViewProps, 'children' | 'contentContainerStyle'>) {
+  const header = useColumnHeader();
+  // iOS adds the home indicator itself (`automatic`); Android draws edge to edge, so the end clears the navigation bar here.
+  const insets = useSafeAreaInsets();
+  const bottom = os === 'ios' ? 0 : insets.bottom;
   return (
     <ThemedView style={{ flex: 1 }}>
-      {title ? <Stack.Screen options={{ title, headerTitle: '' }} /> : null}
-      <ScrollView contentInsetAdjustmentBehavior="automatic" keyboardShouldPersistTaps="handled" {...scroll} contentContainerStyle={pageContent}>
-        {title ? <PageTitle title={title} eyebrow={eyebrow} subtitle={subtitle} /> : null}
-        {children}
-      </ScrollView>
+      {title || os === 'web' ? <Stack.Screen options={{ ...(title && { title, headerTitle: noBarTitle }), ...header }} /> : null}
+      <WithAppBanner>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          {...scroll}
+          contentContainerStyle={[pageContent, { paddingBottom: pageBottom + bottom }]}>
+          {title ? <PageTitle title={title} eyebrow={eyebrow} subtitle={subtitle} /> : null}
+          {children}
+        </ScrollView>
+      </WithAppBanner>
     </ThemedView>
   );
 }
 
 /** What a route's `ErrorBoundary` renders when its query throws (offline, bad id): one message, one retry. */
 export function RouteError({ retry, body }: Pick<ErrorBoundaryProps, 'retry'> & { body: string }) {
-  return (
-    <ScreenMessage icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('feed.retry'), onPress: retry }} />
-  );
+  return <ScreenMessage icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('feed.retry'), onPress: retry }} />;
 }

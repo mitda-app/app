@@ -1,8 +1,9 @@
 import { nightOf } from '@convex/lib/redeem';
+import { CITY_TZ as TZ, DAY } from '@convex/lib/time';
 import { i18n, t } from '@/i18n';
+import { kmText } from '@/utils/near';
 
 // All times are shown in the city's timezone, not the device's.
-const TZ = 'Europe/Berlin';
 
 const shortFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, weekday: 'short', hour: '2-digit', minute: '2-digit' });
 const timeFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
@@ -18,15 +19,16 @@ const longFmt = new Intl.DateTimeFormat(i18n.locale, {
 const dateFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, day: 'numeric', month: 'numeric', year: 'numeric' });
 const euroFmt = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'EUR' });
 const euroWholeFmt = new Intl.NumberFormat(i18n.locale, { style: 'currency', currency: 'EUR', minimumFractionDigits: 0, maximumFractionDigits: 0 });
-/** Cents as euros, without ",00" on whole amounts ("6 €", "6,50 €"). */
-const euro = (cents: number) => (cents % 100 === 0 ? euroWholeFmt : euroFmt).format(cents / 100);
-const kmFmt = new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 1 });
+/** Cents as euros on screen, without ",00" on whole amounts ("6 €", "6,50 €"; "€6.50" in English). Inputs use utils/money. */
+export const formatCents = (cents: number) => (cents % 100 === 0 ? euroWholeFmt : euroFmt).format(cents / 100);
 /** A street distance: "350 m" (to 10 m), "1,2 km". */
-export const formatDistance = (meters: number) => (meters < 1000 ? `${Math.max(10, Math.round(meters / 10) * 10)} m` : `${kmFmt.format(meters / 1000)} km`);
+export const formatDistance = (meters: number) => (meters < 1000 ? `${Math.max(10, Math.round(meters / 10) * 10)} m` : `${kmText(meters, i18n.locale)} km`);
 // 2024-01-01 was a Monday → index 0..6 = Mon..Sun
-const weekdayNames = Array.from({ length: 7 }, (_, i) =>
-  new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + i)),
+const weekdayNames = (['short', 'long'] as const).map((weekday) =>
+  Array.from({ length: 7 }, (_, i) => new Intl.DateTimeFormat(i18n.locale, { weekday, timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + i))),
 );
+/** ISO weekday 1..7 (Mon..Sun) → "Mo." / "Montag", built once. */
+export const weekdayName = (isoDay: number, style: 'short' | 'long' = 'short') => weekdayNames[style === 'short' ? 0 : 1][isoDay - 1];
 /** "Januar" … "Dezember", index 0..11 (the age sheet and the account row). */
 export const monthNames = Array.from({ length: 12 }, (_, i) =>
   new Intl.DateTimeFormat(i18n.locale, { month: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, i, 1)),
@@ -49,7 +51,7 @@ export const nightKey = (ms: number) => nightOf(ms, TZ);
  * Null for a row with a real start time.
  */
 export const formatRun = (row: { startsAt: number; runsUntil?: number | null }) =>
-  row.runsUntil == null ? null : t('feed.until', { when: row.runsUntil - row.startsAt <= 86_400_000 ? formatTime(row.runsUntil) : formatDay(row.runsUntil).replace(/\.$/, '') });
+  row.runsUntil == null ? null : t('feed.until', { when: row.runsUntil - row.startsAt <= DAY ? formatTime(row.runsUntil) : formatDay(row.runsUntil).replace(/\.$/, '') });
 export const formatLong = (ms: number) => longFmt.format(ms);
 export const formatDate = (ms: number) => dateFmt.format(ms);
 
@@ -58,13 +60,13 @@ export function formatPrice(p: { isFree: boolean; priceMin: number | null; price
   if (p.isFree) return t('feed.free');
   if (p.priceMin == null) return null;
   if (p.priceMax != null && p.priceMax !== p.priceMin) {
-    return `${euro(p.priceMin)} – ${euro(p.priceMax)}`;
+    return `${formatCents(p.priceMin)} – ${formatCents(p.priceMax)}`;
   }
-  return euro(p.priceMin);
+  return formatCents(p.priceMin);
 }
 
 /** Weekdays 1..7 (Mon..Sun) → "täglich" | "Di, Mi". */
 export function formatWeekdays(days: number[]) {
   if (days.length === 0 || days.length === 7) return t('deal.daily');
-  return [...days].sort().map((d) => weekdayNames[d - 1]).join(', ');
+  return [...days].sort().map((d) => weekdayName(d)).join(', ');
 }

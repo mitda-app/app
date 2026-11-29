@@ -1,23 +1,21 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useState } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { OVERRIDES, type Hype, type HypeOverride } from '@convex/lib/hype';
 import { TIERS, type Tier } from '@convex/lib/rank';
-import { Button } from '@/components/button';
 import { Field, Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
-import { slide } from '@/components/motion';
-import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
+import { Submit } from '../page';
+
 const OPTIONS = [{ options: (['place', ...TIERS] as const).map((value) => ({ value, label: t(`manage.admin.tier.${value}`) })) }];
-export const HYPE_OPTIONS = [{ options: (['auto', ...OVERRIDES] as const).map((value) => ({ value, label: t(`manage.admin.hype.${value}`) })) }];
+const HYPE_OPTIONS = [{ options: (['auto', ...OVERRIDES] as const).map((value) => ({ value, label: t(`manage.admin.hype.${value}`) })) }];
 const age = (text: string) => (text.trim() === '' ? null : Number(text));
 
 /**
@@ -59,13 +57,7 @@ export function RankSection({
         <Field label={t('manage.admin.tier.fitAgeMax')} value={to} onChangeText={edit(setTo)} keyboardType="number-pad" maxLength={2} />
       </Section>
       <HypeSection computed={event.hype} value={hype} onChange={setHype} />
-      <View style={{ gap: space.sm }}>
-        <StatusLine text={error} error />
-        {/* An error line makes room above: the button glides down instead of jumping. */}
-        <Animated.View layout={slide}>
-          <Button variant="tonal" label={t('manage.admin.tier.save')} onPress={save} busy={busy} />
-        </Animated.View>
-      </View>
+      <Submit variant="tonal" label={t('manage.admin.tier.save')} onPress={save} busy={busy} error={error} />
     </>
   );
 }

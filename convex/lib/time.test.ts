@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { feedWindow, fromWallClock, nightDay } from './time.ts';
+import { deDate, deTime, deWhen, endOf, EVENT_MS, feedWindow, fromWallClock, hhmm, localDate, nightDay, nightOf } from './time.ts';
 
 const TZ = 'Europe/Berlin';
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -59,4 +59,22 @@ test('nightDay names the day a night starts on', () => {
   assert.equal(iso(nightDay(3, wed20, TZ)), '2026-11-28T11:00:00.000Z'); // Saturday
   const thu02 = Date.parse('2026-11-26T01:00:00Z'); // after midnight it is still Wednesday's night
   assert.equal(nightDay(0, thu02, TZ), nightDay(0, wed20, TZ));
+});
+
+test('nightOf: before 06:00 is last night, also on DST nights', () => {
+  assert.equal(nightOf(Date.parse('2026-11-26T01:00:00Z'), TZ), '2026-11-25'); // Thu 02:00 → Wed's night
+  assert.equal(nightOf(Date.parse('2026-11-26T05:00:00Z'), TZ), '2026-11-26'); // Thu 06:00 → Thu
+  assert.equal(nightOf(Date.parse('2026-03-29T03:30:00Z'), TZ), '2026-03-28'); // 05:30 CEST on the switch night
+  assert.equal(nightOf(Date.parse('2026-10-25T04:30:00Z'), TZ), '2026-10-24'); // 05:30 CET after the fall-back hour
+  assert.equal(localDate(Date.parse('2026-11-25T23:30:00Z'), TZ), '2026-11-26');
+});
+
+test('endOf, hhmm and the German formatters', () => {
+  assert.equal(endOf({ startsAt: 1000 }), 1000 + EVENT_MS);
+  assert.equal(endOf({ startsAt: 1000, endsAt: 5000 }), 5000);
+  assert.equal(hhmm(9 * 60 + 5), '09:05');
+  const sat20 = Date.parse('2026-12-05T19:00:00Z');
+  assert.equal(deTime(sat20, TZ), '20:00');
+  assert.equal(deDate(sat20, TZ), 'Sa., 05.12.');
+  assert.equal(deWhen(sat20, TZ), 'Sa., 20:00');
 });

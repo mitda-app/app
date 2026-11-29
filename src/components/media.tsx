@@ -1,5 +1,6 @@
 import { Image } from 'expo-image';
 import { openBrowserAsync } from 'expo-web-browser';
+import type { Href } from 'expo-router';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -7,9 +8,10 @@ import { Icon } from '@/components/icon';
 import { Pop } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { brandArt, brandArtFor, colors, duration, type icons, radius, shadow, space } from '@/constants/theme';
+import { brandArt, brandArtFor, colors, duration, type icons, radius, shadow, space, stickerTilt } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
+import { hashString } from '@/utils/hash';
 
 export type Kind = 'event' | 'place';
 /** Credit of a free stock photo (convex/lib/stock.ts). Required by CC BY, so it is shown wherever the photo is. */
@@ -31,9 +33,6 @@ export const categoryIcons: Record<keyof Strings['category'], keyof typeof icons
   cafe: 'catCafe',
 };
 
-/** Stable small number from an id, so an entry always gets the same art. */
-const hash = (s: string) => [...s].reduce((n, ch) => (n * 31 + ch.charCodeAt(0)) >>> 0, 7);
-
 /**
  * The picture of a card or page: the entry's photo, or brand art (two circles and the category mark in the
  * brand colours) when there is none. Children are laid over it (kind pill, deal sticker).
@@ -48,9 +47,12 @@ export function Media({
   credit,
   dot = true,
   popMark,
+  alt,
   children,
 }: {
   image: string | null;
+  /** What the photo shows, for screen readers and the web's `alt` (the page's title). Unset: decorative, as on a card next to its title. */
+  alt?: string;
   /** Set for stock photos: a small credit tag in the corner. The full, linked credit is PhotoCredit. */
   credit?: Credit | null;
   kind: Kind;
@@ -67,7 +69,7 @@ export function Media({
   popMark?: boolean;
   children?: ReactNode;
 }) {
-  const n = hash(seed);
+  const n = hashString(seed);
   const art = brandArtFor(kind, categories);
   const known = categories.find((c): c is keyof Strings['category'] => c in categoryIcons);
   const mark = known ? categoryIcons[known] : kind === 'event' ? 'calendar' : 'store';
@@ -81,7 +83,7 @@ export function Media({
         rounded ? { borderRadius: radius.xl, borderCurve: 'continuous' } : null,
       ]}>
       {image ? (
-        <Image source={image} style={{ flex: 1 }} contentFit="cover" transition={duration.image} accessibilityIgnoresInvertColors />
+        <Image source={image} alt={alt ?? ''} style={{ flex: 1 }} contentFit="cover" transition={duration.image} accessibilityIgnoresInvertColors />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View
@@ -175,12 +177,12 @@ function Sticker({ tone, tilt, icon, label }: { tone: { bg: string; fg: string; 
 
 /** The deal marker: a plum sticker, tilted right. One per card or page. */
 export function DealSticker({ minGroupSize }: { minGroupSize: number }) {
-  return <Sticker tone={brandArt.sticker} tilt="4deg" icon="deal" label={t('feed.dealSticker', { count: minGroupSize })} />;
+  return <Sticker tone={brandArt.sticker} tilt={stickerTilt[3]} icon="deal" label={t('feed.dealSticker', { count: minGroupSize })} />;
 }
 
 /** Social proof on a detail page's picture ("Neu", "Geheimtipp"): flamingo, tilted left, so next to a deal the two sit crooked. */
 export function ProofSticker({ label }: { label: string }) {
-  return <Sticker tone={brandArt.proofSticker} tilt="-3deg" label={label} />;
+  return <Sticker tone={brandArt.proofSticker} tilt={stickerTilt[0]} label={label} />;
 }
 
 /** Full credit of a stock photo for detail pages: the work links to its page, the licence to its text. */
@@ -189,12 +191,12 @@ export function PhotoCredit({ credit }: { credit: Credit }) {
   const work = title && creator ? t('event.photoWork', { title, creator }) : title || creator || credit.pageUrl;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xs }}>
-      <Touchable accessibilityRole="link" onPress={() => openBrowserAsync(credit.pageUrl)} hitSlop={space.md}>
+      <Touchable accessibilityRole="link" href={credit.pageUrl as Href} onPress={() => openBrowserAsync(credit.pageUrl)} hitSlop={space.md}>
         <ThemedText variant="caption" tone="secondaryLabel" style={{ textDecorationLine: 'underline' }}>
           {t('event.photo', { credit: work })}
         </ThemedText>
       </Touchable>
-      <Touchable accessibilityRole="link" onPress={() => openBrowserAsync(credit.licenseUrl)} hitSlop={space.md}>
+      <Touchable accessibilityRole="link" href={credit.licenseUrl as Href} onPress={() => openBrowserAsync(credit.licenseUrl)} hitSlop={space.md}>
         <ThemedText variant="caption" tone="secondaryLabel" style={{ textDecorationLine: 'underline' }}>
           {credit.license}
         </ThemedText>

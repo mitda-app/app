@@ -1,28 +1,50 @@
 import { useRouter } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { BottomSheet } from '@expo/ui';
-import { useWindowDimensions, View } from 'react-native';
+import { Keyboard, ScrollView, useWindowDimensions, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
 import { Swap } from '@/components/motion';
+import { SheetModal } from '@/components/sheet-modal';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { colors, glassSheet, MaxContentWidth, space } from '@/constants/theme';
+import { colors, glassSheet, MaxContentWidth, radius, sheetFrame, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
-/** Closes a sheet route. Opened directly on web there is nothing to go back to. */
-export function useCloseSheet() {
+const os = process.env.EXPO_OS;
+
+/** Back, or home when there is nothing to go back to (a page opened directly on web, a deep link). */
+export function useGoBack() {
   const router = useRouter();
-  return () => (router.canGoBack() ? router.back() : router.replace('/'));
+  // Stable, so an effect may depend on it (auth/app.tsx steps back once on mount).
+  return useCallback(() => (router.canGoBack() ? router.back() : router.replace('/')), [router]);
+}
+
+/** Android: how much of the screen the keyboard takes (0 while it is closed); 0 elsewhere. */
+function useKeyboardHeight(on: boolean) {
+  const [height, setHeight] = useState(0);
+  useEffect(() => {
+    if (!on) return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => setHeight(e.endCoordinates.height));
+    const hide = Keyboard.addListener('keyboardDidHide', () => setHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [on]);
+  return height;
 }
 
 /**
- * The body of every sheet (COMPONENTS.md "Sheet"), in a `formSheet` route (`sheetScreenOptions`) or an `@expo/ui` BottomSheet.
+ * The body of every sheet (COMPONENTS.md "Sheet"), in a sheet route (`sheetScreenOptions`) or an `@expo/ui` BottomSheet.
  * Slots, always in this order: hero → title + one line → the one main thing (children) → status → actions → fine print.
  * `ask` (default): we need something from you. Left-aligned, no hero.
  * `moment`: something just happened. Centred, hero on top.
  * No Cancel button: swiping down is cancel. Web has no swipe, so it gets the close button.
- * No ScrollView: it would collapse the measured height of a fit-to-content sheet.
+ * iOS: no ScrollView, it would collapse the measured height of a fit-to-content sheet. Android and web routes: the sheet
+ * draws its own frame (M3 handle, system bar insets; web: scrim and card), never grows past the screen and the keyboard,
+ * and scrolls everything above the actions, so the main button stays in reach at any text size.
  */
 export function Sheet({
   kind = 'ask',
@@ -49,29 +71,24 @@ export function Sheet({
   /** Inside a BottomSheet (not a route): what the web close button does. Routes close themselves. */
   onClose?: () => void;
 }) {
-  const back = useCloseSheet();
+  const back = useGoBack();
   const close = onClose ?? back;
   const centred = kind === 'moment';
-  return (
-    <View
-      style={{
-        padding: space.xl,
-        paddingTop: space.xxl,
-        gap: space.lg,
-        width: '100%',
-        maxWidth: MaxContentWidth,
-        alignSelf: 'center',
-        // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
-        backgroundColor: glassSheet ? undefined : colors.background,
-      }}>
-      {process.env.EXPO_OS === 'web' ? (
-        <IconButton icon="close" label={t('sheet.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} />
-      ) : null}
+  // A route on Android or web (not inside a BottomSheet, which brings its own frame).
+  const framed = os !== 'ios' && !onClose;
+  const insets = useSafeAreaInsets();
+  const { height } = useWindowDimensions();
+  const keyboard = useKeyboardHeight(framed && os === 'android');
+
+  const closeButton =
+    os === 'web' ? <IconButton icon="close" label={t('sheet.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
+  const top = (
+    <>
       {centred && hero ? <View style={{ alignItems: 'center' }}>{hero}</View> : null}
-      <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && process.env.EXPO_OS === 'web' ? space.xxxl : 0 }}>
+      <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && os === 'web' ? space.xxxl : 0 }}>
         {/* A sheet that moves on a step (asked → done) cross-fades its words in place. */}
         <Swap id={title}>
-          <ThemedText variant={centred ? 'displaySmall' : 'display'} accessibilityRole="header" style={{ textAlign: centred ? 'center' : 'left' }}>
+          <ThemedText variant={centred ? 'displaySmall' : 'display'} accessibilityRole="header" aria-level={2} style={{ textAlign: centred ? 'center' : 'left' }}>
             {title}
           </ThemedText>
         </Swap>
@@ -84,6 +101,10 @@ export function Sheet({
         ) : null}
       </View>
       {children}
+    </>
+  );
+  const bottom = (
+    <>
       {actions || status ? (
         <View style={{ gap: space.sm }}>
           {status ? <StatusLine text={status.text} error={status.error} align={centred ? 'center' : 'left'} reserve /> : null}
@@ -95,7 +116,54 @@ export function Sheet({
           {footnote}
         </ThemedText>
       ) : null}
-    </View>
+    </>
+  );
+  const column = { gap: space.lg, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' } as const;
+
+  if (!framed) {
+    return (
+      <View
+        style={{
+          ...column,
+          padding: space.xl,
+          paddingTop: space.xxl,
+          // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
+          backgroundColor: glassSheet ? undefined : colors.background,
+        }}>
+        {closeButton}
+        {top}
+        {bottom}
+      </View>
+    );
+  }
+  return (
+    <SheetModal label={title} onClose={close}>
+      {/* No background: the sheet's own surface shows (Android: the rounded native sheet; web: the card). */}
+      <View
+        style={{
+          ...column,
+          maxHeight: height - insets.top - sheetFrame.gap - keyboard,
+          paddingTop: os === 'android' ? space.lg : space.xxl,
+          // Clear of the navigation bar; with the keyboard up the sheet sits on the keyboard instead.
+          paddingBottom: space.xl + (keyboard ? 0 : insets.bottom),
+        }}>
+        {os === 'android' ? (
+          <View style={{ alignSelf: 'center', ...sheetFrame.handle, borderRadius: radius.full, backgroundColor: colors.secondaryLabel }} />
+        ) : (
+          closeButton
+        )}
+        <ScrollView
+          style={{ flexGrow: 0 }}
+          contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.xl }}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="on-drag"
+          // Android: the content scrolls before the sheet starts to follow the finger.
+          nestedScrollEnabled>
+          {top}
+        </ScrollView>
+        {actions || status || footnote ? <View style={{ gap: space.lg, paddingHorizontal: space.xl }}>{bottom}</View> : null}
+      </View>
+    </SheetModal>
   );
 }
 

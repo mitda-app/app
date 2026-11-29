@@ -7,7 +7,6 @@ import { Button } from '@/components/button';
 import { Section } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { StaggerIn } from '@/components/stagger-in';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -15,7 +14,7 @@ import { formatDate } from '@/utils/format';
 
 import { ExpandRow, Tray } from '../page';
 import { ReasonSheet, useRowAction } from './actions';
-import { AdminScreen, ListSkeleton, SearchField, ThumbIcon } from './panes';
+import { AdminScreen, ListSkeleton, SearchField, StaggerRow, ThumbIcon } from './panes';
 
 const BAN_REASONS = (['spam', 'fakeVotes', 'dealAbuse', 'harassment'] as const).map((k) => t(`manage.admin.banReasons.${k}`));
 
@@ -49,7 +48,7 @@ export function AdminUsers() {
                 const name: string = u.name ?? t('manage.admin.noName');
                 const open = u._id === openId;
                 return (
-                  <StaggerIn key={u._id} index={i}>
+                  <StaggerRow key={u._id} index={i}>
                     <ExpandRow
                       leading={<ThumbIcon icon={u.isAdmin ? 'admin' : 'person'} />}
                       title={name}
@@ -135,7 +134,7 @@ export function AdminUsers() {
                         />
                       </Tray>
                     ) : null}
-                  </StaggerIn>
+                  </StaggerRow>
                 );
               })}
             </Section>

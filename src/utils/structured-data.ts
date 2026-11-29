@@ -1,6 +1,7 @@
 // schema.org data and preview lines for event and place pages (docs/tech/SEO.md). Pure: tested in structured-data.test.ts.
-const WEB = process.env.EXPO_PUBLIC_WEB_URL?.replace(/\/$/, '');
-const TZ = 'Europe/Berlin';
+import { euroText } from '../../convex/lib/euro.ts';
+import { CITY_TZ } from '../../convex/lib/time.ts';
+import { WEB_ORIGIN as WEB } from './origins.ts';
 
 /** `path` on the public site. Behind the proxy the request's own URL carries the internal host, so the origin comes from the env. */
 export const siteUrl = (path: string, request?: { url: string }) => (WEB ? WEB + path : request ? new URL(path, request.url).href : path);
@@ -8,8 +9,7 @@ export const siteUrl = (path: string, request?: { url: string }) => (WEB ? WEB +
 /** Search snippets stay whole on a phone at 140 characters: longer is cut at a word, with an ellipsis. */
 export const clip = (s: string, max = 140) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[\s,.;:·]+$/, '')}…`);
 
-const when = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: TZ });
-const euro = (cents: number) => `${(cents / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} €`;
+const when = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CITY_TZ });
 
 type EventLike = {
   _id: string;
@@ -27,7 +27,7 @@ type EventLike = {
 };
 type PlaceLike = { _id: string; name: string; address: string; lat: number; lng: number; image: string | null; priceLevel?: number | null; town?: string | null };
 
-export const priceText = (e: Pick<EventLike, 'isFree' | 'priceMin'>) => (e.isFree ? 'kostenlos' : e.priceMin != null ? `ab ${euro(e.priceMin)}` : null);
+const priceText = (e: Pick<EventLike, 'isFree' | 'priceMin'>) => (e.isFree ? 'kostenlos' : e.priceMin != null ? `ab ${euroText(e.priceMin)}` : null);
 
 /** "Fr., 29. Nov., 20:00 · Atomino · kostenlos", the line under an event's title in a preview. */
 export const eventLine = (e: EventLike) => [when.format(e.startsAt), e.place?.name, priceText(e)].filter(Boolean).join(' · ');

@@ -1,0 +1,398 @@
+// "Funde" (docs/tech/FINDS.md): what the sources ask an admin, the sources themselves, and what went live unseen.
+// New events a source found are not here: they wait as pending events in the queue.
+import { useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
+
+import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { HOUR } from '@convex/lib/time';
+import { Button } from '@/components/button';
+import { ChoiceChips, Field, ListRow, Section, SwitchRow, type BadgeSpec } from '@/components/form';
+import { openLink } from '@/components/link-card';
+import { Appear } from '@/components/motion';
+import { EventPreview } from '@/components/preview';
+import { Message } from '@/components/screen-state';
+import { space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
+import { useRun } from '@/hooks/use-run';
+import { t } from '@/i18n';
+import { CATEGORIES } from '@/utils/categories';
+import { confirm } from '@/utils/confirm';
+import { formatDate, formatLong, formatPrice, formatShort } from '@/utils/format';
+
+import { Actions, DangerButton, Submit } from '../page';
+import { useRowAction } from './actions';
+import { AdminScreen, dots, ListSkeleton, type Line } from './panes';
+import { Decide, Group } from './queue';
+
+type Row = FunctionReturnType<typeof api.finds.queue>[number];
+type Source = FunctionReturnType<typeof api.finds.sources>[number];
+type Found = FunctionReturnType<typeof api.finds.newEvents>[number];
+
+const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
+const category = (c: string) => t(`category.${c}`, { defaultValue: c });
+const field = (k: string) => f(`field.${k}`, { defaultValue: k });
+const grow = { flexGrow: 1 } as const;
+const saved = () => t('manage.admin.saved');
+const web = (url: string) => () => openLink({ url, platform: 'web' });
+const editPath = (e: { _id: string; organizerId: string | null }) => (e.organizerId ? `/manage/${e.organizerId}/event/${e._id}` : undefined);
+
+/** 'change': one line per field, "ours → the source's". */
+function changes({ event: e, fact, fields }: Row) {
+  if (!e || !fact) return [];
+  const state = (off: boolean) => f(off ? 'cancelled' : 'takesPlace');
+  const age = (a: number | null | undefined) => a != null && t('feed.age', { age: a });
+  const pairs: Record<Row['fields'][number], [Line, Line]> = {
+    title: [e.title, fact.title],
+    startsAt: [formatLong(e.startsAt), formatLong(fact.startsAt)],
+    endsAt: [e.endsAt != null && formatLong(e.endsAt), fact.endsAt != null && formatLong(fact.endsAt)],
+    price: [formatPrice(e), formatPrice({ isFree: fact.isFree ?? false, priceMin: fact.priceMin ?? null, priceMax: fact.priceMax })],
+    ageMin: [age(e.ageMin), age(fact.ageMin)],
+    ticketUrl: [null, fact.url], // the queue's brief of our event has no ticket link
+    cancelled: [state(e.status === 'cancelled'), state(!!fact.cancelled)],
+  };
+  return fields.map((k) => `${field(k)}: ${pairs[k][0] || '–'} → ${pairs[k][1] || '–'}`);
+}
+
+/** The two sides of a "Doppelt?": the source's fact or spot (or our newer entry) over the entry it looks like. */
+function sides(r: Row) {
+  const event = (e: NonNullable<Row['event']>) => ({ title: e.title, line: dots(formatLong(e.startsAt), e.placeName) });
+  const place = (p: NonNullable<Row['place']>) => ({ title: p.name, line: p.address });
+  const fact = r.fact && { title: r.fact.title, line: dots(r.fact.noTime ? formatDate(r.fact.startsAt) : formatLong(r.fact.startsAt), r.fact.venue) };
+  const spot = r.spot && { title: r.spot.name, line: dots(r.spot.address, r.spot.category && category(r.spot.category)) };
+  const a = (r.event && event(r.event)) ?? (r.place && place(r.place)) ?? fact ?? spot;
+  const b = (r.other && event(r.other)) ?? (r.otherPlace && place(r.otherPlace));
+  return [a, b].filter((x) => !!x);
+}
+
+/** One question: what it is about, both sides where two things are compared, and the answers. */
+function FindCard({ r }: { r: Row }) {
+  const router = useRouter();
+  const run = useRowAction();
+  const decide = useMutation(api.finds.decide).withOptimisticUpdate((store, { findId }) => {
+    const q = store.getQuery(api.finds.queue, {});
+    if (q) store.setQuery(api.finds.queue, {}, q.filter((x) => x._id !== findId));
+  });
+  const answer = (yes: boolean, keepThis?: boolean) => () => run(() => decide({ findId: r._id, yes, keepThis }), saved());
+  const name = r.event?.title ?? r.place?.name ?? r.spot?.name ?? r.fact?.title ?? '';
+  const edit = r.event ? editPath(r.event) : r.place ? `/manage/admin/place/${r.place._id}` : undefined;
+  const no = (key: string) => <Button variant="plain" label={f(key)} style={grow} onPress={answer(false)} />;
+  const yes = (key: string, keepThis?: boolean) => <Button variant="tonal" icon="check" label={f(key)} style={grow} onPress={answer(true, keepThis)} />;
+
+  const [title, lines]: [string, Line[]] =
+    r.ask === 'change'
+      ? [f('change', { name }), [...changes(r), f('changeHint')]]
+      : r.ask === 'gone'
+        ? [f('gone', { name }), [r.source && f('goneAt', { source: r.source.name })]]
+        : r.ask === 'new'
+          ? [f('newPlace', { name }), [r.spot?.address, r.spot?.category && category(r.spot.category)]]
+          : [f('duplicate'), [!r.source && f('ours')]];
+
+  return (
+    <Section>
+      {/* Urgent: an icon and a word, never colour alone. */}
+      <ListRow
+        icon={r.urgent ? 'warning' : undefined}
+        title={title}
+        subtitle={lines.filter(Boolean).join('\n') || undefined}
+        badge={r.urgent ? { label: f('urgent'), tone: 'default' } : undefined}
+      />
+      {r.ask === 'duplicate' ? sides(r).map((side, i) => <ListRow key={i} title={side.title} subtitle={side.line || undefined} />) : null}
+      {r.source ? <ListRow icon="link" title={r.source.name} accessory="external" accessibilityRole="link" onPress={r.source.url ? web(r.source.url) : undefined} /> : null}
+      <Actions style={{ padding: space.lg }}>
+        {r.ask === 'change' ? (
+          <>
+            {yes('apply')}
+            {no('keep')}
+          </>
+        ) : r.ask === 'new' ? (
+          <>
+            {yes('add')}
+            {no('skip')}
+          </>
+        ) : r.ask === 'duplicate' ? (
+          <>
+            {/* Two entries of ours are merged: the admin says which one stays. */}
+            {r.source ? yes('same') : yes('keepOlder')}
+            {r.source ? null : yes('keepNewer', true)}
+            {no('notSame')}
+          </>
+        ) : r.kind === 'place' ? (
+          <>
+            {yes('hide')}
+            {no('stays')}
+          </>
+        ) : (
+          <>
+            <Button variant="tonal" label={f('stays')} style={grow} onPress={answer(false)} />
+            <Button
+              variant="plain"
+              tone="destructive"
+              label={f('cancel')}
+              style={grow}
+              onPress={() => confirm({ title: f('cancelAsk', { name }), body: f('changeHint'), action: f('cancel'), onConfirm: answer(true) })}
+            />
+          </>
+        )}
+        {edit ? <Button variant="plain" icon="edit" label={t('manage.admin.edit')} style={grow} onPress={() => router.push(edit as Href)} /> : null}
+      </Actions>
+    </Section>
+  );
+}
+
+/** A new event a source found: the same decision as in the queue, with how it was read and what is still missing. */
+function FoundEvent({ e }: { e: Found }) {
+  const review = useMutation(api.admin.reviewItem).withOptimisticUpdate((store, { id }) => {
+    const q = store.getQuery(api.finds.newEvents, {});
+    if (q) store.setQuery(api.finds.newEvents, {}, q.filter((x) => x._id !== id));
+  });
+  return (
+    <Decide
+      approve={() => review({ kind: 'event', id: e._id, approve: true })}
+      reject={(reason) => review({ kind: 'event', id: e._id, approve: false, reason })}
+      edit={editPath(e)}
+      facts={[
+        dots(formatLong(e.startsAt), e.placeName),
+        dots(f('foundAt', { source: e.source }), e.reader && f(`reader.${e.reader}`, { defaultValue: e.reader })),
+        e.missing.length > 0 && f('missing', { fields: e.missing.map((m) => f(`missingField.${m}`)).join(', ') }),
+      ]}
+      more={e.sourceUrl ? <Button variant="tonal" icon="external" label={f('openSource')} style={grow} onPress={web(e.sourceUrl)} /> : null}>
+      <EventPreview {...e} />
+    </Decide>
+  );
+}
+
+/** "12 Events · gelesen vor 20 Min. · iCal", and under it why the last read failed. */
+function sourceLine(s: Source, now: number) {
+  if (s.checkedAt == null) return s.active ? f('reading') : undefined;
+  const hours = (now - s.checkedAt) / HOUR;
+  const ago = hours < 1 ? f('ago.min', { count: Math.max(1, Math.round(hours * 60)) }) : hours < 48 ? f('ago.hours', { count: Math.round(hours) }) : f('ago.days', { count: Math.round(hours / 24) });
+  const read = dots(s.count != null && f(s.kind === 'osm' ? 'places' : 'events', { count: s.count }), f('read', { ago }), s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }));
+  return [read, problem(s)].filter(Boolean).join('\n');
+}
+
+const PROBLEMS: Record<string, string> = { unreachable: 'unreachable', 'no key': 'noKey', 'no events': 'noEvents', 'no places': 'noPlaces' };
+
+/** What went wrong with a source, in words; undefined when all is well. The backend sends codes (convex/finder.ts). */
+function problem(s: Source) {
+  if (s.fails === 0) {
+    if (s.okAt != null && s.count === 0) return f('problem.nothing');
+    return s.dropped > 0 ? f('problem.dropped', { count: s.dropped }) : undefined;
+  }
+  const [kind, code = ''] = (s.error ?? '').split(' ');
+  const http = code === '401' || code === '403' ? 'blocked' : code === '404' || code === '410' ? 'missing' : 'http';
+  const key = kind === 'http' ? http : kind === 'gemini' ? (code === '429' ? 'limit' : 'gemini') : kind === 'overpass' ? 'osm' : PROBLEMS[s.error ?? ''];
+  return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.fails > 1 && f('problem.since', { count: s.fails }));
+}
+
+/** /manage/admin/source/<id | new>: add or edit a source. A page, not a sheet: the form is long and must scroll. */
+export function AdminSource({ id }: { id: string }) {
+  const router = useRouter();
+  const sources = useQuery(api.finds.sources, {});
+  const { city } = useCity(); // the admin's current region (Account): where a new source reads
+  const source = sources?.find((s) => s._id === id);
+  const cityId = source?.cityId ?? city?._id;
+  const title = source?.name ?? f('addSource');
+  return (
+    <AdminScreen title={title} section="finds">
+      {sources && cityId && (source || id === 'new') ? <SourceForm key={id} source={source} cityId={cityId} onClose={() => router.back()} /> : <ListSkeleton />}
+    </AdminScreen>
+  );
+}
+
+function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'cities'>; onClose: () => void }) {
+  const save = useMutation(api.finds.saveSource);
+  const setAuto = useMutation(api.finds.setAuto);
+  const checkNow = useMutation(api.finds.checkNow);
+  const remove = useMutation(api.finds.removeSource);
+  const { busy, error, run } = useRun();
+  const act = useRowAction();
+  const [kind, setKind] = useState<Source['kind']>(source?.kind ?? 'web');
+  const [name, setName] = useState(source?.name ?? '');
+  const [url, setUrl] = useState(source?.url ?? '');
+  const [categories, setCategories] = useState(source?.categories ?? []);
+  const [active, setActive] = useState(source?.active ?? true);
+  // The place every event of this source happens at. undefined = untouched (a new source gets the place it is named after).
+  const [place, setPlace] = useState<{ _id: Id<'places'>; name: string } | null | undefined>(source?.placeId ? { _id: source.placeId, name: source.placeName ?? '' } : undefined);
+  const [search, setSearch] = useState('');
+  const hits = useQuery(api.adminContent.places, search.trim().length >= 2 ? { search: search.trim() } : 'skip');
+  const submit = async () => {
+    const args = { sourceId: source?._id, cityId, kind, name, url: kind === 'web' ? url : undefined, placeId: place === undefined ? (source ? null : undefined) : (place?._id ?? null), categories, active };
+    if (await run(() => save(args), saved())) onClose();
+  };
+  const removeAll = async (sourceId: Id<'sources'>) => {
+    // Each call forgets up to 2000 finds; the cap only guards against a server that never finishes.
+    for (let i = 0; i < 50 && (await remove({ sourceId })).more; i++);
+    onClose();
+  };
+
+  return (
+    <>
+      {source && problem(source) ? (
+        <Section>
+          <ListRow icon="warning" title={problem(source)!} />
+        </Section>
+      ) : null}
+      <Section>
+        {source ? null : (
+          <ChoiceChips
+            single
+            options={(['web', 'osm'] as const).map((value) => ({ value, label: f(`kind.${value}`) }))}
+            value={[kind]}
+            onChange={([next]) => {
+              setKind(next);
+              if (next === 'osm' && !name.trim()) setName(f('reader.osm'));
+            }}
+          />
+        )}
+        <Field label={f('name')} value={name} onChangeText={setName} maxLength={60} />
+        {kind === 'web' ? <Field label={f('url')} value={url} onChangeText={setUrl} placeholder={t('links.edit.urlPlaceholder')} keyboardType="url" autoCapitalize="none" maxLength={500} /> : null}
+      </Section>
+      {kind === 'web' ? (
+        <Section title={f('placeTitle')} footer={f('placeHint')}>
+          {place ? (
+            <ListRow icon="place" title={place.name} subtitle={f('placeClear')} onPress={() => setPlace(null)} />
+          ) : (
+            <>
+              <Field label={f('placeSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={60} />
+              {(hits ?? [])
+                .filter((p) => p.cityId === cityId)
+                .slice(0, 5)
+                .map((p) => (
+                  <ListRow
+                    key={p._id}
+                    icon="place"
+                    title={p.name}
+                    subtitle={p.address}
+                    onPress={() => {
+                      setPlace({ _id: p._id, name: p.name });
+                      setSearch('');
+                    }}
+                  />
+                ))}
+            </>
+          )}
+        </Section>
+      ) : null}
+      {kind === 'web' ? (
+        <Section title={f('categories')}>
+          <ChoiceChips options={CATEGORIES.map((value) => ({ value: value as string, label: category(value) }))} value={categories} onChange={setCategories} />
+        </Section>
+      ) : null}
+      <Section>
+        <SwitchRow label={f('active')} value={active} onValueChange={setActive} />
+        {source?.kind === 'web' ? (
+          <SwitchRow
+            label={f('autoSwitch')}
+            hint={f('autoHint')}
+            value={source.auto}
+            // Turning it on asks first; off is immediate.
+            onValueChange={(auto) =>
+              auto
+                ? confirm({
+                    title: f('autoSwitch'),
+                    body: f('autoHint'),
+                    action: f('autoOn'),
+                    destructive: false,
+                    onConfirm: () => act(() => setAuto({ sourceId: source._id, auto: true }), saved()),
+                  })
+                : act(() => setAuto({ sourceId: source._id, auto: false }), saved())
+            }
+          />
+        ) : null}
+      </Section>
+      <Submit label={t('manage.shell.save')} busy={busy} error={error} disabled={!name.trim() || (kind === 'web' && !url.trim())} onPress={submit}>
+        {source ? <Button variant="tonal" label={f('checkNow')} onPress={() => act(() => checkNow({ sourceId: source._id }), f('reading'))} /> : null}
+      </Submit>
+      {source ? (
+        <DangerButton
+          label={f('remove')}
+          onPress={() => confirm({ title: f('removeAsk', { name: source.name }), body: f('removeBody'), action: f('remove'), onConfirm: () => act(() => removeAll(source._id), f('removed')) })}
+        />
+      ) : null}
+    </>
+  );
+}
+
+export function AdminFinds() {
+  const router = useRouter();
+  const queue = useQuery(api.finds.queue, {});
+  const sources = useQuery(api.finds.sources, {});
+  const log = useQuery(api.finds.autoLog, {});
+  const found = useQuery(api.finds.newEvents, {});
+  // shortcut: "vor 20 Min." counts from when the screen opened; tick it when admins keep this screen open for hours.
+  const [now] = useState(() => Date.now());
+  const title = t('manage.admin.nav.finds');
+
+  if (!queue || !sources) {
+    return (
+      <AdminScreen title={title} section="finds">
+        <ListSkeleton />
+      </AdminScreen>
+    );
+  }
+  const open = (id: string) => () => router.push(`/manage/admin/source/${id}` as Href);
+  const troubled = sources.filter((s) => s.active && problem(s));
+
+  return (
+    <AdminScreen title={title} section="finds">
+      {queue.length === 0 && !found?.length ? (
+        <Appear>
+          <Message icon="checked" title={f('emptyTitle')} body={f('empty')} />
+        </Appear>
+      ) : null}
+      <Group title={f('decide')}>
+        {queue.map((r) => (
+          <FindCard key={r._id} r={r} />
+        ))}
+      </Group>
+
+      <Group title={f('newEvents')}>
+        {(found ?? []).map((e) => (
+          <FoundEvent key={e._id} e={e} />
+        ))}
+      </Group>
+
+      {troubled.length > 0 ? (
+        <Section title={f('problems')}>
+          {troubled.map((s) => (
+            <ListRow key={s._id} icon="warning" title={s.name} subtitle={problem(s)} onPress={open(s._id)} />
+          ))}
+        </Section>
+      ) : null}
+
+      <Section title={f('sources')}>
+        {sources.map((s) => (
+          <ListRow
+            key={s._id}
+            icon={problem(s) ? 'warning' : s.kind === 'osm' ? 'place' : 'link'}
+            title={s.name}
+            subtitle={sourceLine(s, now) || undefined}
+            badges={[s.auto && { label: f('auto'), tone: 'default' }, !s.active && { label: t('manage.shell.paused'), tone: 'muted' }].filter((b): b is BadgeSpec => !!b)}
+            onPress={open(s._id)}
+          />
+        ))}
+        <ListRow key="new" title={f('addSource')} accessory="add" onPress={open('new')} />
+      </Section>
+
+      {log?.length ? (
+        <Section title={f('autoLog')} footer={f('autoLogHint')}>
+          {log.map((x) => {
+            const edit = editPath(x.event);
+            return (
+              <ListRow
+                key={x._id}
+                title={x.event.title}
+                subtitle={dots(x.sourceName, formatShort(x.at), x.what === 'new' ? f('new') : f('fixed', { fields: x.what.split(',').map(field).join(', ') }))}
+                onPress={edit ? () => router.push(edit as Href) : undefined}
+              />
+            );
+          })}
+        </Section>
+      ) : null}
+
+    </AdminScreen>
+  );
+}

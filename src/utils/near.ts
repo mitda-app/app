@@ -37,11 +37,20 @@ const WALK_MAX_M = 2000;
 // shortcut: no routing. Streets are about 1.3 × the straight line, walked at 5 km/h; ask MOTIS if minutes ever have to be exact.
 const DETOUR = 1.3;
 const WALK_M_PER_MIN = 5000 / 60;
+/** Walking minutes for a straight-line distance (at least 1): the one estimate the app and the evening planner share. */
+export const walkMinutes = (meters: number) => Math.max(1, Math.round((meters * DETOUR) / WALK_M_PER_MIN));
+
+const kmFmts = new Map<string, Intl.NumberFormat>();
+/** "4,5" in the locale's number format (one formatter per locale). */
+export function kmText(meters: number, locale: string) {
+  let f = kmFmts.get(locale);
+  if (!f) kmFmts.set(locale, (f = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 })));
+  return f.format(meters / 1000);
+}
 
 /** Up to 2 km: walking minutes (at least 1). Beyond: straight-line kilometres in the locale's number format ("4,5"). */
 export function near(meters: number, locale: string): { walkMin: number } | { km: string } {
-  if (meters <= WALK_MAX_M) return { walkMin: Math.max(1, Math.round((meters * DETOUR) / WALK_M_PER_MIN)) };
-  return { km: new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(meters / 1000) };
+  return meters <= WALK_MAX_M ? { walkMin: walkMinutes(meters) } : { km: kmText(meters, locale) };
 }
 
 /** Nearest first; entries without a position keep their order at the end. Without `from` the list is returned as it is. */

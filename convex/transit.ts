@@ -3,8 +3,11 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { action, internalMutation, type ActionCtx } from './_generated/server';
 import { env } from './lib/env';
+import { CITY_TZ, DAY, HOUR, MIN } from './lib/time';
+import { travelMode as mode } from './schema';
 import { caller, countersOf, tryHits } from './lib/rateLimit';
 import {
+  geocodeUrl,
   inArea,
   legUrl,
   pickHome,
@@ -31,11 +34,11 @@ export type { LegAnswer, Mode } from './lib/transit';
 // per IP hash (`allowed`); a limited call gets the same answer as an unreachable MOTIS.
 
 // The timetable only covers Saxony, so its local time is Berlin time.
-export const TZ = 'Europe/Berlin';
+export const TZ = CITY_TZ;
 const TIMEOUT_MS = 3_000; // slower than this: "no connection found", the maps apps stay one tap away
 const latLng = v.object({ lat: v.number(), lng: v.number() });
 
-const WINDOW_MS = 10 * 60_000;
+const WINDOW_MS = 10 * MIN;
 
 /** Actions can't write: the counter behind `allowed`. */
 export const limit = internalMutation({
@@ -71,7 +74,7 @@ export async function motis<T>(path: string): Promise<T | null> {
 // day at most, so each warm isolate keeps it for a while; a failed read is retried sooner and never blocks an answer.
 let published: { until: number | null; at: number } | undefined;
 async function publishedEnd(now: number) {
-  if (!published || now - published.at > (published.until === null ? 60_000 : 10 * 60_000)) {
+  if (!published || now - published.at > (published.until === null ? MIN : 10 * MIN)) {
     published = { until: publishedUntil(await motis<unknown>('/timetable_metrics.json'), TZ), at: now };
   }
   return published.until;
@@ -84,8 +87,8 @@ async function publishedEnd(now: number) {
 export async function homeAnswer(from: LatLng, home: LatLng, after: number): Promise<HomeAnswer> {
   const now = Date.now();
   if (!inArea(from) || !inArea(home) || !Number.isFinite(after)) return { kind: 'unknown' };
-  const start = Math.max(after, now - 5 * 60_000);
-  if (start > now + 400 * 86_400_000) return { kind: 'unknown' };
+  const start = Math.max(after, now - 5 * MIN);
+  if (start > now + 400 * DAY) return { kind: 'unknown' };
   try {
     // In parallel: the metrics are usually cached, and the plan answer is wasted only beyond the published range.
     const [until, res] = await Promise.all([
@@ -111,11 +114,12 @@ export const home = action({
 
 /** Home picker search: addresses, stops and places. Name, town and position only, never MOTIS ids (they change per import). */
 export const search = action({
-  args: { text: v.string(), guestToken: v.optional(v.string()) },
-  handler: async (ctx, { text, guestToken }): Promise<Spot[]> => {
+  // `near`: the event or place the sheet was opened from, else the city (older builds send none: no lean).
+  args: { text: v.string(), near: v.optional(latLng), guestToken: v.optional(v.string()) },
+  handler: async (ctx, { text, near, guestToken }): Promise<Spot[]> => {
     const q = text.trim();
     if (q.length < 2 || q.length > 80 || !(await allowed(ctx, 'transitGeo', guestToken, 60, 1000))) return [];
-    const res = await motis<GeoHit[]>(`/api/v1/geocode?${new URLSearchParams({ text: q, language: 'de' })}`);
+    const res = await motis<GeoHit[]>(geocodeUrl(q, near && inArea(near) ? near : undefined));
     return toSpots(res ?? []);
   },
 });
@@ -132,7 +136,9 @@ export const here = action({
   },
 });
 
-const mode = v.union(v.literal('walk'), v.literal('transit'), v.literal('car'));
+/** A leg worth asking MOTIS about: both ends in the timetable's area, arriving from an hour ago to 400 days ahead. */
+const legArgsOk = (from: LatLng, to: LatLng, arriveBy: number, now: number) =>
+  inArea(from) && inArea(to) && Number.isFinite(arriveBy) && arriveBy >= now - HOUR && arriveBy <= now + 400 * DAY;
 
 /** One leg of an evening: from the previous stop to the next, arriving by `arriveBy`. Positions are venues, never logged. */
 export const leg = action({
@@ -140,9 +146,7 @@ export const leg = action({
   // An evening has up to 3 legs, re-asked every 5 minutes and on each mode switch (src/hooks/use-legs.ts).
   handler: async (ctx, { from, to, arriveBy, mode, guestToken }): Promise<LegAnswer> => {
     const now = Date.now();
-    if (!inArea(from) || !inArea(to) || !Number.isFinite(arriveBy) || arriveBy < now - 3_600_000 || arriveBy > now + 400 * 86_400_000) {
-      return { kind: 'unknown' };
-    }
+    if (!legArgsOk(from, to, arriveBy, now)) return { kind: 'unknown' };
     if (!(await allowed(ctx, 'transitLeg', guestToken, 150, 2000))) return { kind: 'unknown' };
     const res = await motis<PlanAnswer>(legUrl('', from, to, arriveBy, mode));
     return res ? pickLeg(res, arriveBy, mode) : { kind: 'unknown' };
@@ -160,8 +164,8 @@ export const legOptions = action({
   handler: async (ctx, { from, to, arriveBy, leaveAfter, guestToken }): Promise<Record<Mode, LegAnswer>> => {
     const unknown = { walk: { kind: 'unknown' }, transit: { kind: 'unknown' }, car: { kind: 'unknown' } } as const;
     const now = Date.now();
-    const after = leaveAfter != null && Number.isFinite(leaveAfter) && leaveAfter <= arriveBy + 3_600_000 ? leaveAfter : undefined;
-    if (!inArea(from) || !inArea(to) || !Number.isFinite(arriveBy) || arriveBy < now - 3_600_000 || arriveBy > now + 400 * 86_400_000) return unknown;
+    const after = leaveAfter != null && Number.isFinite(leaveAfter) && leaveAfter <= arriveBy + HOUR ? leaveAfter : undefined;
+    if (!legArgsOk(from, to, arriveBy, now)) return unknown;
     // Three plans per ask, so the same budget as `leg` in calls (an evening: up to 3 legs, re-asked every 5 minutes).
     if (!(await allowed(ctx, 'transitLeg', guestToken, 150, 2000))) return unknown;
     const modes = ['walk', 'transit', 'car'] as const;

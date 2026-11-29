@@ -7,8 +7,8 @@
 
 | What | Check |
 |---|---|
-| Tab root header (`TitledScreen`, 2026-11-27) | iOS 26: the title scrolling away and fading, the pinned glass capsules (`DayBar`, the map's locate button and hint pills), content passing behind the status bar once the title is gone, scroll-linked lag on fast flings. Older iOS: the solid capsules. Android: the solid bar and status bar. Web: the frosted bar and the CSS edge mask. Suche: the empty native bar above the title. Plans' scroll-to-focus still landing right. Feed pull-to-refresh spinner under the title. Content start under the title on feed, plans, account, search. |
-| Map under the title | Attribution and controls on Android and web (`EventMap topInset`), Apple Maps compass and camera centre on iOS. |
+| Tab root header (`TitledScreen`, 2026-11-27) | iOS 26: the title scrolling away and fading, the pinned glass capsules (`DayBar`, the map's locate button and hint pills), content passing behind the status bar once the title is gone, scroll-linked lag on fast flings. Older iOS: the solid capsules. Android and web: the solid bar and status bar, its step up a tone under scrolled content. iOS Suche: the empty native bar above the title. Plans' scroll-to-focus still landing right. Feed pull-to-refresh spinner under the title. Content start under the title on feed, plans, account, search. |
+| Map under the title | Credit and controls (`MapChrome`) on Android and web (`EventMap topInset`), Apple Maps compass and camera centre on iOS. |
 | Glass sheets (iOS 26+) | All nine sheets on glass: text contrast, the age poster card, native wheels, `Section` surfaces. iOS below 26 must show the normal opaque sheet. |
 | `Appear` inside fit-to-content sheets | Interests chips, redeem tier / warning / hold bar: the sheet height should follow without a jump. |
 | Feed → detail zoom (`Link.AppleZoom`) | Card layout unchanged by the wrapper; 2:1 card to 16:9 hero; together with `Link.Preview`; swipe-down dismiss against the detail scroll; iOS below 18. |
@@ -21,7 +21,7 @@
 
 ## Look or behaviour that changed as a side effect (decide: keep or restore)
 
-- Rows that were links are now `ListRow` with `router.push`: on web, place rows, plan rows, `CompactRow` and `MyRounds` are no longer `<a>` elements (no open-in-new-tab, weaker SEO on shared pages).
+- Rows that were links and still use `ListRow` with `router.push` are not `<a>` elements on web (no open-in-new-tab, weaker SEO on shared pages); give them `href`.
 - Row titles are no longer clamped to one or two lines (`CompactRow`, plans, `MyRounds`).
 - The "closed" badge on plans and the status badge on round rows sit under the title, not trailing.
 - Unfit-age rows dim as a whole, not only their text.
@@ -37,11 +37,11 @@
 
 | Component | Missing | Workaround in place |
 |---|---|---|
-| `ListRow` | `href` (real link on web), `numberOfLines`, checkbox mode, an expand chevron, a dimmed state, a read/unread weight | `router.push`; save-sheet check rows and `ExpandRow` (dashboard) are still hand-built |
+| `ListRow` | `numberOfLines`, checkbox mode, an expand chevron, a dimmed state, a read/unread weight | `router.push`; save-sheet check rows and `ExpandRow` (dashboard) are still hand-built |
 | `IconButton` | `onLongPress`, hint, accessibility actions, a selected-state transition | `SaveButton` is still its own pressable; the plan "+" snaps |
 | `Button` / `Icon` | A transition when icon or label changes (save, follow) | Snaps |
 | `useRun` | Custom error mapper, intercepting an error before the haptic, error-as-toast mode | `useListRun` (list), `useRowAction` (dashboard, should move to `src/hooks`), `round/action.ts` and `redeem/pick.tsx` keep their own |
-| `Field` | `ref`, `autoComplete`, `returnKeyType`, `style` | See vote name field above |
+| `Field` | `ref`, `returnKeyType`, `style` | See vote name field above |
 | `SwitchRow` | `disabled`, badge | — |
 | `Message` | A compact variant for use inside a `Section` | Tall empty states on place and home |
 | `Page` | A slot above the title (media hero, web wordmark), a scroll ref | Event, place, list and surprise compose `pageContent` + `PageTitle` by hand |
@@ -52,14 +52,13 @@
 
 ## Tokens still missing
 
-Brand mark and hand sizes (28, 40, 56, 64, 72, 88, 112, 160); skeleton line and block heights; a dashboard thumbnail size; a hairline width (`borderWidth: 1` inline); alpha tints (`+ '33'`, `+ 'CC'`); the hold veil opacity; redeem live's `DISC` / `ORBIT_MS` / `WAVE_MS` / `FRESH_MS`; the deck riffle factors; press values in `touchable.tsx` (0.97, 0.7, 16). Unused and removable: `spring.slow`, `spring.effects`, `colors.groupedBackground`, icons `qr`, `pause`, `list`, the two large-title keys in `stackScreenOptions`, i18n keys `account.deleting`, `redeem.busy`, `auth.sending`, `manage.team.accepting`, `manage.shell.saving`.
+Brand mark and hand sizes (28, 40, 56, 64, 72, 88, 112, 160); skeleton line and block heights; a dashboard thumbnail size; a hairline width (`borderWidth: 1` inline); the hold veil opacity; redeem live's `DISC` / `ORBIT_MS` / `WAVE_MS` / `FRESH_MS`; the deck riffle factors; press values in `touchable.tsx` (0.97, 0.7, 16). Unused and removable: `spring.slow`, `spring.effects`, `colors.groupedBackground`, icons `qr`, `pause`, `list`, the two large-title keys in `stackScreenOptions`, i18n keys `account.deleting`, `redeem.busy`, `auth.sending`, `manage.team.accepting`, `manage.shell.saving`.
 
 ## Spec still ahead of the code
 
-- Skeleton → content crossfade (MOTION §3).
 - iOS SF Symbol effects on save / copy (MOTION "Symbol effects").
-- `FloatingControl`, `Stack.SearchBar`, the deal burst shape (marked "not built yet" in the docs).
-- The toast uses `shadow.floating` on Android (M3 rule 2 says tonal elevation) and reads its undo label from `manage.shell.undo`.
+- `FloatingControl` and the deal burst shape (marked "not built yet" in the docs).
+- The toast reads its undo label from `manage.shell.undo`.
 - Two link-validation rules for image links (`manage/image.tsx` regex vs `manage/admin/place.tsx` `startsWith`): needs a decision.
 - `e/[id]` and `p/[id]` have no route error boundary.
 - "First event published" cannot be detected without a new query, so the dashboard `Pop` plays on every published create.

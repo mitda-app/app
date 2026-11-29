@@ -18,7 +18,7 @@
 
 1. **Native chrome, brand in content.** System fonts, controls, bars, sheets and menus stay 100% native: Liquid Glass on iOS, Material 3 on Android. The brand shows up only in the content layer: a small brand palette with fixed roles ([BRAND.md](BRAND.md)), an expressive display font for hero titles, playful shapes/stickers and editorial voice.
 2. **Android color: dynamic chrome + fixed brand accent.** Surfaces, bars and controls use the user's wallpaper palette (Material You, Android 12+). Deals, the primary CTA and brand moments keep the fixed brand accent.
-3. **MVP system integrations:** baseline (share sheet, calendar, maps, haptics, context menus/previews, notifications, predictive back, themed icon) **+ Live Activities + home-screen widgets.** App Clip / Instant App is post-MVP.
+3. **MVP system integrations:** baseline (share sheet, calendar, maps, haptics, context menus/previews, notifications, themed icon) **+ Live Activities + home-screen widgets.** App Clip / Instant App is post-MVP.
 4. **Stack stays Expo / React Native.** It renders real native UI (UIKit/SwiftUI, Compose) instead of imitating it, which is what makes points 1–3 possible.
 
 ## Owner decisions (2026-11-26)
@@ -81,7 +81,7 @@ Take screenshots on **iOS and Android, light and dark**, and run through:
 - [ ] Largest text size: nothing clipped, primary action reachable (rule 6)
 - [ ] Nothing rebuilt that COMPONENTS.md already has (rows, cards, sheet body, stepper, confirm, error line)
 - [ ] Reduce Motion on: no translation/scale/overshoot, state changes still visible (rule 7)
-- [ ] Back works everywhere: iOS edge swipe, Android predictive back, web browser back
+- [ ] Back works everywhere: iOS edge swipe, Android system back, web browser back
 - [ ] Hierarchy: the one most important thing on screen is obvious within 1 second
 - [ ] Long German strings (e.g. "Veranstaltungsort", compound words) and EN both fit
 - [ ] Loading / error / empty / content states all designed (rule 12)

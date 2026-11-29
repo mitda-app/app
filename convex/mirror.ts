@@ -3,7 +3,8 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, type ActionCtx, type MutationCtx } from './_generated/server';
-import { fetchableUrl, imageType, MAX_IMAGE_BYTES } from './lib/images';
+import { fetchChecked } from './lib/fetchChecked';
+import { imageType, MAX_IMAGE_BYTES } from './lib/images';
 
 // Pasted image links and stock photos are copied into our own storage once, so no client ever loads a picture from a
 // third-party host (it would see the user's IP; docs/tech/DATA_MODEL.md#images). Until the copy exists clients get no
@@ -73,28 +74,12 @@ export async function readCapped(res: Response, max: number, cut = false) {
 
 /** Fetches one picture server-side and stores it; null if the host, a redirect, the type or the size is not allowed. */
 async function copy(ctx: ActionCtx, url: string): Promise<Id<'_storage'> | null> {
-  let at = url;
-  for (let hop = 0; hop < 4; hop++) {
-    if (!fetchableUrl(at)) return null;
-    // Redirects by hand, so every hop's host is checked before we connect to it.
-    const res = await fetch(at, {
-      redirect: 'manual',
-      headers: { 'User-Agent': 'image-mirror/1.0', Accept: 'image/*' },
-      signal: AbortSignal.timeout(15_000),
-    }).catch(() => null);
-    if (!res) return null;
-    const next = res.headers.get('location');
-    if (res.status >= 300 && res.status < 400 && next) {
-      at = new URL(next, at).toString();
-      continue;
-    }
-    if (res.url && !fetchableUrl(res.url)) return null; // in case the runtime followed a redirect itself
-    const type = imageType(res.headers.get('content-type'));
-    if (!res.ok || !type) return null;
-    const parts = await readCapped(res, MAX_IMAGE_BYTES).catch(() => null);
-    return parts?.length ? await ctx.storage.store(new Blob(parts as BlobPart[], { type })) : null;
-  }
-  return null;
+  const got = await fetchChecked(url, { 'User-Agent': 'image-mirror/1.0', Accept: 'image/*' });
+  if (!got) return null;
+  const type = imageType(got.res.headers.get('content-type'));
+  if (!got.res.ok || !type) return null;
+  const parts = await readCapped(got.res, MAX_IMAGE_BYTES).catch(() => null);
+  return parts?.length ? await ctx.storage.store(new Blob(parts as BlobPart[], { type })) : null;
 }
 
 async function mirror(ctx: ActionCtx, items: Item[]) {

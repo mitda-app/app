@@ -1,8 +1,7 @@
 import { ConvexError } from 'convex/values';
 
-// Convex HTTP actions (convex/http.ts). `npx convex dev` rewrites EXPO_PUBLIC_CONVEX_SITE_URL from what the backend
-// reports, so a proxy that serves them elsewhere (e.g. https://backend/http) sets EXPO_PUBLIC_CONVEX_HTTP_URL instead.
-const SITE = (process.env.EXPO_PUBLIC_CONVEX_HTTP_URL || process.env.EXPO_PUBLIC_CONVEX_SITE_URL)?.replace(/\/$/, '');
+import { CONVEX_HTTP as SITE } from '@/utils/origins';
+
 if (!SITE) throw new Error('EXPO_PUBLIC_CONVEX_SITE_URL is not set (see .env.example)');
 
 /** Native OAuth return (convex/http.ts /auth/app), which forwards to mitda://auth/app. */

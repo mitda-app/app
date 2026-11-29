@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
 import { brandSurface, colors, radius, signColors, siteShell, space, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
-import { StatTile, StatTiles } from '@/screens/manage/page';
+import { StatTile, StatTiles } from '@/components/stat-tile';
 
 import { m } from './motion';
 
@@ -102,7 +102,7 @@ export function DealScreen() {
 export function LiveScreen() {
   const brand = useBrand();
   const on = brand.onDeal;
-  const muted = on + 'CC';
+  const muted = brandSurface.onDealMuted;
   return (
     <View style={[{ flex: 1, padding: space.lg, paddingTop: space.xl, gap: space.xl, backgroundColor: brand.deal }, { backgroundImage: brandSurface.dealGradient } as ViewStyle]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
@@ -112,9 +112,9 @@ export function LiveScreen() {
             {t('redeem.live.heading')}
           </ThemedText>
         </View>
-        <Tag color={on} edge={on + '66'} />
+        <Tag color={on} edge={brandSurface.onDealEdge} />
       </View>
-      <View {...m('phone-pop', 1)} style={[cardSurface, { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, backgroundColor: on + '33' }]}>
+      <View {...m('phone-pop', 1)} style={[cardSurface, { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, backgroundColor: brandSurface.onDealFill }]}>
         <Sign color={on} hint={t('manage.shell.redemptions.sign')} />
       </View>
       <View {...m('phone-in', 3)} style={{ gap: space.sm }}>

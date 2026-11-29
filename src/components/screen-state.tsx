@@ -1,6 +1,7 @@
+import { useConvexConnectionState } from 'convex/react';
 import { Image } from 'expo-image';
 import { Stack } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,7 +12,8 @@ import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { iconSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
+import { iconSize, markSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
+import { t } from '@/i18n';
 
 /** CC0 illustrations from Kitbitz (kitbitz.art): always big and alone, never in place of a small icon. Friendly states only, never errors. */
 // The files are cropped to their visible pixels; `ar` (width / height) is the file's, so each one can get the same area.
@@ -26,6 +28,7 @@ const illustrations = {
   'heart-stool': { src: require('@/assets/images/illustrations/heart-stool.png'), ar: 386 / 384 },
   'desert-cacti': { src: require('@/assets/images/illustrations/desert-cacti.png'), ar: 461 / 396 },
   'one-way-sign': { src: require('@/assets/images/illustrations/one-way-sign.png'), ar: 280 / 684 },
+  'shovel-sand': { src: require('@/assets/images/illustrations/shovel-sand.png'), ar: 464 / 744 },
 };
 
 export type IllustrationName = keyof typeof illustrations;
@@ -57,7 +60,7 @@ export function Message({
   return (
     <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxxl, paddingHorizontal: space.xl }}>
       {icon === 'hand' ? (
-        <BrandMark kind="symbol" size={72} />
+        <BrandMark kind="symbol" size={markSize.lg} />
       ) : icon in illustrations ? (
         <Illustration name={icon as IllustrationName} />
       ) : (
@@ -76,6 +79,34 @@ export function Message({
   );
 }
 
+/** How long a load may wait without a connection before its skeleton gives way to the error (golden rule 12). */
+const OFFLINE_AFTER = 8000;
+
+/**
+ * The error state of a loading screen: true once `loading` has waited `OFFLINE_AFTER` without a connection to the
+ * backend, so the screen shows `OfflineMessage` instead of its skeleton. Convex reconnects by itself: the moment the
+ * connection or the data is back this turns false and the screen recovers without a tap. `retry` starts the wait over.
+ */
+export function useOffline(loading: boolean) {
+  const { isWebSocketConnected } = useConvexConnectionState();
+  const stuck = loading && !isWebSocketConnected;
+  const [late, setLate] = useState(false);
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    if (!stuck) return;
+    const id = setTimeout(() => setLate(true), OFFLINE_AFTER);
+    return () => {
+      clearTimeout(id);
+      setLate(false);
+    };
+  }, [stuck, round]);
+  return { offline: stuck && late, retry: () => setRound((r) => r + 1) };
+}
+
+/** The error of `useOffline`, with its retry. */
+export function OfflineMessage({ onRetry }: { onRetry: () => void }) {
+  return <Message icon="offline" title={t('feed.errorTitle')} body={t('common.offline')} action={{ label: t('feed.retry'), onPress: onRetry }} />;
+}
 
 /**
  * Centres its child in what the eye sees, not in the screen: from where it starts down to the tab bar, or to the
@@ -111,12 +142,15 @@ export function ScreenMessage(props: Parameters<typeof Message>[0]) {
   );
 }
 
-/** Detail-screen skeleton while loading (undefined), or a not-found message (null). */
+/** Detail-screen skeleton while loading (undefined), the error when that takes too long offline, or a not-found message (null). */
 export function DetailState({ loading, notFound }: { loading: boolean; notFound: { title: string; back: string; onBack: () => void } }) {
+  const { offline, retry } = useOffline(loading);
   return (
-    <ThemedView style={{ flex: 1, justifyContent: loading ? undefined : 'center' }}>
+    <ThemedView style={{ flex: 1, justifyContent: loading && !offline ? undefined : 'center' }}>
       <Stack.Screen options={{ title: '' }} />
-      {loading ? (
+      {offline ? (
+        <OfflineMessage onRetry={retry} />
+      ) : loading ? (
         <View style={{ padding: space.lg, gap: space.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
           <Skeleton width="40%" height={16} />
           <Skeleton width="80%" height={36} />

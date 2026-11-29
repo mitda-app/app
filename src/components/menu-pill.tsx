@@ -1,4 +1,4 @@
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -6,7 +6,8 @@ import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, duration, ease, radius, shadow, space, touchTarget, useBrand } from '@/constants/theme';
+import { colors, control, radius, selectFade as fade, shadow, space, touchTarget, useBrand } from '@/constants/theme';
+import { arrowFocus, type KeyEvent } from '@/utils/arrow-keys';
 import { haptic } from '@/utils/haptics';
 
 export type MenuPillProps = {
@@ -21,8 +22,8 @@ export type MenuPillProps = {
   keepOpen?: boolean;
 };
 
-const MENU_WIDTH = 240;
-const fade = { transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut } as const;
+export const MENU_WIDTH = 240;
+const web = process.env.EXPO_OS === 'web';
 const face = { flexDirection: 'row', alignItems: 'center', gap: space.xs } as const;
 
 /**
@@ -32,7 +33,7 @@ const face = { flexDirection: 'row', alignItems: 'center', gap: space.xs } as co
 export function MenuPill({ label, active, sections, selected, onSelect, keepOpen }: MenuPillProps) {
   const brand = useBrand();
   const anchorRef = useRef<ComponentRef<typeof View>>(null);
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const close = () => setAnchor(null);
   const content = (color: ColorValue) => (
     <>
@@ -44,13 +45,15 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
   );
 
   return (
-    <View ref={anchorRef} collapsable={false}>
+    // Android takes no touch outside the parent, so the pill's hitSlop needs a parent of the full target (48 dp).
+    <View ref={anchorRef} collapsable={false} style={process.env.EXPO_OS === 'android' ? { minHeight: touchTarget, justifyContent: 'center' } : undefined}>
       <Touchable
         accessibilityRole="button"
         accessibilityLabel={label}
         accessibilityState={{ expanded: !!anchor }}
         hitSlop={{ top: control.slop, bottom: control.slop }}
-        onPress={() => anchorRef.current?.measureInWindow((x, y, _w, h) => setAnchor({ x, y: y + h + space.xs }))}
+        ripple={active ? brand.onSelected : colors.label}
+        onPress={() => anchorRef.current?.measureInWindow((x, y, _w, h) => setAnchor(below(x, y, h)))}
         style={{
           minHeight: control.sm,
           paddingLeft: space.lg,
@@ -83,6 +86,8 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
                   key={o.value}
                   row
                   accessibilityRole="menuitem"
+                  // Web: a ticked item is a checkbox (multi-select) or a radio (one choice) of the menu.
+                  {...(web ? ({ role: keepOpen ? 'menuitemcheckbox' : 'menuitemradio' } as object) : null)}
                   accessibilityState={{ checked: on }}
                   onPress={() => {
                     haptic.select();
@@ -105,23 +110,46 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
   );
 }
 
+/** Where a menu opens for a trigger measured in the window: under it (`y`), or over it (`top`, from `below`) when there is no room below. */
+export type MenuAnchor = { x: number; y: number; top?: number };
+export const below = (x: number, y: number, h: number): MenuAnchor => ({ x, y: y + h + space.xs, top: y - space.xs });
+
 /**
  * The JS menu panel under an anchor point (Android and web; iOS uses the native menu): a dimless modal that a tap
- * outside closes. Shared by `MenuPill` and the page menu (`page-menu.tsx`).
+ * outside closes. Shared by `MenuPill` and the page menu (`page-menu.tsx`). It opens upward when there is no room
+ * below and always stays inside the window. Web: the first item takes the focus, arrow keys move it, Escape closes
+ * and the focus goes back to the trigger (the modal's own focus trap).
  */
-export function Dropdown({ anchor, onClose, children }: { anchor: { x: number; y: number } | null; onClose: () => void; children: ReactNode }) {
+export function Dropdown({ anchor, onClose, children }: { anchor: MenuAnchor | null; onClose: () => void; children: ReactNode }) {
   const window = useWindowDimensions();
+  // Measured per opening: a menu that opens again is placed anew.
+  const [measured, setMeasured] = useState<{ anchor: MenuAnchor; height: number }>();
+  const height = anchor && measured?.anchor === anchor ? measured.height : undefined;
+  const menu = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!web || height === undefined) return;
+    const el = menu.current as unknown as HTMLElement | null;
+    // The ticked item if there is one, else the first.
+    (el?.querySelector<HTMLElement>('[role^=menuitem][aria-checked=true]') ?? el?.querySelector<HTMLElement>('[role^=menuitem]'))?.focus();
+  }, [height]);
+  const room = window.height - space.lg;
+  const top = !anchor || height === undefined ? 0 : anchor.y + height <= room ? anchor.y : anchor.top !== undefined && anchor.top - height >= space.lg ? anchor.top - height : Math.max(space.lg, room - height);
   return (
     <Modal transparent visible={!!anchor} animationType="fade" onRequestClose={onClose}>
-      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityElementsHidden importantForAccessibility="no" />
+      <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityElementsHidden importantForAccessibility="no" {...(web ? ({ 'aria-hidden': true, tabIndex: -1 } as object) : null)} />
       {anchor ? (
         <View
+          ref={menu}
           accessibilityRole="menu"
+          onLayout={(e) => setMeasured({ anchor, height: e.nativeEvent.layout.height })}
+          {...(web ? ({ onKeyDown: (e: KeyEvent) => arrowFocus(e, '[role^=menuitem]', 'y') } as object) : null)}
           style={{
             position: 'absolute',
-            top: anchor.y,
+            top,
             left: Math.max(space.lg, Math.min(anchor.x, window.width - MENU_WIDTH - space.lg)),
             width: MENU_WIDTH,
+            // Placed once measured, so it never shows a frame in the wrong spot.
+            opacity: height === undefined ? 0 : 1,
             paddingVertical: space.sm,
             borderRadius: radius.lg,
             borderCurve: 'continuous',

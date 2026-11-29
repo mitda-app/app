@@ -6,19 +6,42 @@ import { useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { t } from '@/i18n';
 
 // Push (docs/design/SYSTEM_INTEGRATION.md, convex/notify.ts). Native only: on web every function here does nothing.
 const os = process.env.EXPO_OS;
 
 type Platform = 'ios' | 'android';
+
+// A push that arrives while the app is open still shows as a banner (data-only pushes, like Heimweg's, carry no text and stay silent).
+// Android shows no heads-up banner without `shouldPlaySound`.
+if (os === 'ios' || os === 'android') {
+  Notifications.setNotificationHandler({
+    handleNotification: async ({ request: { content } }) => {
+      const show = !!(content.title || content.body);
+      return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show && os === 'android', shouldSetBadge: false };
+    },
+  });
+}
+
+/**
+ * Android channels, one per kind of push (SYSTEM_INTEGRATION.md), made when <Push /> mounts so they exist before the
+ * permission prompt on Android 13+. The server sends without a channel id, so `default` stays for today's pushes;
+ * the others wait for the server to name them (needs a backward-compatible `channelId` in convex/notify.ts sendPush).
+ */
+async function ensureChannels() {
+  if (os !== 'android') return;
+  const make = (id: string, key: string) =>
+    Notifications.setNotificationChannelAsync(id, { name: t(`push.${key}.name`), description: t(`push.${key}.hint`), importance: AndroidImportance.DEFAULT });
+  await Promise.all([make('default', 'default'), make('drop', 'drop'), make('plans', 'plans'), make('places', 'places')]).catch(() => {});
+}
 // Set by <Push /> while someone is signed in, so the plain functions below work from any screen.
 let register: ((args: { token: string; platform: Platform }) => Promise<null>) | undefined;
 let remove: ((args: { token: string }) => Promise<null>) | undefined;
 let token: string | undefined;
 
 async function expoToken() {
-  // The server sends without a channel id, so Android needs the default channel to exist.
-  if (os === 'android') await Notifications.setNotificationChannelAsync('default', { name: 'mitda', importance: AndroidImportance.DEFAULT });
+  await ensureChannels();
   const projectId: string | undefined = Constants.expoConfig?.extra?.eas?.projectId ?? Constants.easConfig?.projectId;
   token = (await Notifications.getExpoPushTokenAsync({ projectId })).data;
   return token;
@@ -34,6 +57,13 @@ export async function devicePushToken(): Promise<string | undefined> {
   const next = await expoToken();
   register?.({ token: next, platform: os }).catch(() => {});
   return next;
+}
+
+/** This phone's Expo push token, only when notifications are already allowed (never asks). Throws when it can't be fetched. */
+export async function grantedPushToken(): Promise<string | undefined> {
+  if (os !== 'ios' && os !== 'android') return;
+  if (!(await Notifications.getPermissionsAsync()).granted) return;
+  return token ?? expoToken();
 }
 
 /**
@@ -58,7 +88,7 @@ export async function forgetPushToken() {
 }
 
 /** Only paths inside the app: "/drop", never "//other.site" or "https://…". */
-export const pushPath = (url: unknown) => (typeof url === 'string' && /^\/(?![/\\])/.test(url) ? url : undefined);
+const pushPath = (url: unknown) => (typeof url === 'string' && /^\/(?![/\\])/.test(url) ? url : undefined);
 
 /**
  * Mounted once in the root layout (native only): keeps the token registered while signed in and opens `data.url`
@@ -70,6 +100,10 @@ export function Push() {
   const removeToken = useMutation(api.notify.removePushToken);
   const router = useRouter();
   const response = Notifications.useLastNotificationResponse();
+
+  useEffect(() => {
+    ensureChannels();
+  }, []);
 
   useEffect(() => {
     register = isAuthenticated ? registerToken : undefined;

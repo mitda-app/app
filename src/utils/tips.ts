@@ -1,74 +1,68 @@
 import { useSyncExternalStore } from 'react';
 
+import { deviceValue } from './device-value';
 import { store } from './guest';
 
 /**
  * Teach at the point of use (docs/design/COMPONENTS.md "Tips"). A tip shows until its thing is done once or it is
  * dismissed, then never again on this device. `seen(tip)` counts showings for the ones that go after a few.
  */
-export const TIPS = ['intro', 'vote', 'deal', 'swipe', 'doubleTap', 'peek'] as const;
+const TIPS = ['intro', 'vote', 'deal', 'swipe', 'doubleTap', 'peek'] as const;
 export type Tip = (typeof TIPS)[number];
 
-const key = (tip: Tip) => `mitda.tip.${tip}`;
-const listeners = new Set<() => void>();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
+// Read once per tip, written through: every card asks on each render.
+const values = new Map<Tip, string | null>();
+const read = (tip: Tip) => {
+  if (!values.has(tip)) values.set(tip, store.get(`mitda.tip.${tip}`));
+  return values.get(tip);
 };
+const write = (tip: Tip, v: string) => {
+  values.set(tip, v);
+  store.set(`mitda.tip.${tip}`, v);
+};
+// Bumped when a tip is learned or reset; apart from the one on-screen slot, so claiming re-checks no useTip.
+const version = deviceValue(0);
 
 /** How often it was counted; `Infinity` once learned. */
 export const count = (tip: Tip) => {
-  const v = store.get(key(tip));
+  const v = read(tip);
   return v === 'done' ? Infinity : Number(v) || 0;
 };
-export const learned = (tip: Tip) => count(tip) === Infinity;
-
-const emit = () => listeners.forEach((l) => l());
+const learned = (tip: Tip) => count(tip) === Infinity;
 
 export function learn(tip: Tip) {
   release(tip);
   if (learned(tip)) return;
-  store.set(key(tip), 'done');
-  emit();
+  write(tip, 'done');
+  version.set(version.get() + 1);
 }
 
 /** Einstellungen → "Tipps wieder zeigen": every tip and the welcome card come back, as on a new phone. */
 export function resetTips() {
-  for (const tip of TIPS) store.set(key(tip), '0');
-  active = null;
-  emit();
+  for (const tip of TIPS) write(tip, '0');
+  active.set(null);
+  version.set(version.get() + 1);
 }
 
 // One tip on screen at a time: the first that may show takes the slot until it is learned or unmounts.
-let active: Tip | null = null;
+const active = deviceValue<Tip | null>(null);
 export function claim(tip: Tip) {
-  if (active) return;
-  active = tip;
-  emit();
+  if (!active.get()) active.set(tip);
 }
 export function release(tip: Tip) {
-  if (active !== tip) return;
-  active = null;
-  emit();
+  if (active.get() === tip) active.set(null);
 }
-export const useActiveTip = () =>
-  useSyncExternalStore(
-    subscribe,
-    () => active,
-    () => active,
-  );
+export const useActiveTip = () => useSyncExternalStore(active.subscribe, active.get, active.get);
 
 /** Counts one more; returns the new count. A no-op (Infinity) once learned. */
 export function bump(tip: Tip) {
   const n = count(tip) + 1;
-  if (n !== Infinity) store.set(key(tip), String(n));
+  if (n !== Infinity) write(tip, String(n));
   return n;
 }
 
 /** Whether to show the tip: re-renders when it is learned anywhere in the app. */
-export const useTip = (tip: Tip) =>
-  !useSyncExternalStore(
-    subscribe,
-    () => learned(tip),
-    () => learned(tip),
-  );
+export function useTip(tip: Tip) {
+  const get = () => learned(tip);
+  return !useSyncExternalStore(version.subscribe, get, get);
+}

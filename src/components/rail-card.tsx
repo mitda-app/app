@@ -1,0 +1,92 @@
+import { Link, type Href } from 'expo-router';
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { cardSurface } from '@/components/card';
+import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
+import { useLargeText } from '@/components/card-frame';
+import { CrewSignal } from '@/components/crew-signal';
+import { DealSticker, Media, type Credit, type Kind } from '@/components/media';
+import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
+import { planCard, railCard, space, unfitOpacity } from '@/constants/theme';
+
+/**
+ * The small poster of a `Rail` (`railCard` wide): picture, why, title, one line. The feed's picks and the plans' rails.
+ * iOS: the picture zooms into the detail page, long-press peeks it with its `actions` as a menu; Android opens them on a
+ * long-press (`useCardMenu`). `dimmed`: outside the
+ * viewer's age. `grow`: as tall as its neighbours, for a card wrapped in a `StaggerIn`.
+ */
+export function RailCard({
+  href,
+  kind,
+  id,
+  title,
+  image,
+  credit,
+  noImage,
+  categories,
+  line,
+  reason,
+  tier,
+  signal,
+  dimmed,
+  label,
+  grow,
+  onOpen,
+  actions,
+}: {
+  href: Href;
+  kind: Kind;
+  id: string;
+  title: string;
+  image: string | null;
+  credit?: Credit | null;
+  noImage: boolean;
+  categories: string[];
+  line: string;
+  reason?: ReactNode;
+  tier?: { minGroupSize: number } | null;
+  signal?: string[];
+  dimmed?: boolean;
+  /** What a screen reader hears instead of the card's text (the greyed card says why). */
+  label?: string;
+  grow?: boolean;
+  onOpen?: () => void;
+  actions?: readonly CardAction[];
+}) {
+  const dim = dimmed ? { opacity: unfitOpacity } : undefined;
+  const large = useLargeText();
+  const { onLongPress, menu: longPressMenu } = useCardMenu(actions ?? []);
+  return (
+    <>
+      <Link href={href} onPress={onOpen} asChild>
+        <Link.Trigger>
+          <Touchable accessibilityRole="link" onLongPress={onLongPress} style={{ ...cardSurface, width: railCard, ...(grow && { flexGrow: 1 }) }} accessibilityLabel={label}>
+            <Link.AppleZoom>
+              <View style={dim}>
+                <Media image={noImage ? null : image} credit={credit} kind={kind} seed={id} categories={categories} aspect={planCard.poster}>
+                  {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
+                </Media>
+              </View>
+            </Link.AppleZoom>
+            <View style={[{ padding: space.md, gap: space.xxs }, dim]}>
+              {reason}
+              <ThemedText variant="headline" numberOfLines={2}>
+                {title}
+              </ThemedText>
+              {/* Large text: the line wraps once instead of losing its end. */}
+              <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
+                {line}
+              </ThemedText>
+              <CrewSignal names={signal} compact />
+            </View>
+          </Touchable>
+        </Link.Trigger>
+        <Link.Preview />
+        {actions ? linkMenu(actions) : null}
+      </Link>
+      {longPressMenu}
+    </>
+  );
+}

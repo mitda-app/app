@@ -12,6 +12,8 @@ const now = at('2026-11-28T09:00:00Z');
 const viewer = { now, tz: TZ };
 const quiz: Liked = { kind: 'event', eventId: 'quiz1', placeId: 'bar', seriesId: 'quiz', category: 'quiz', at: at('2026-11-27T19:00:00Z') };
 const event = (_id: string, iso: string, more: Partial<Candidate> = {}): Candidate => ({ _id, title: _id, startsAt: at(iso), status: 'published', categories: ['quiz'], tier: 'normal', proof: null, ...more });
+// Open every evening 18:00–01:00.
+const evenings = { week: [1, 2, 3, 4, 5, 6, 7].map(() => [{ from: 18 * 60, to: 60 }]) };
 const ids = (liked: Liked, events: Candidate[], ...rest: [place?: Parameters<typeof again>[2], v?: Parameters<typeof again>[3]]) =>
   again(liked, events, rest[0] ?? null, rest[1] ?? viewer).map((o) => o.id);
 
@@ -39,7 +41,7 @@ test('without a later date, something at the same place that shares the main cat
 
 test('a place is offered itself, on the same weekday next week at 20:00', () => {
   const bar: Liked = { kind: 'place', placeId: 'bar', category: 'bar', at: at('2026-11-27T19:00:00Z') };
-  const place = { _id: 'bar', name: 'Bar X', status: 'published' };
+  const place = { _id: 'bar', name: 'Bar X', status: 'published', hours: evenings };
   const events = [event('tasting', '2026-12-05T19:00:00Z', { categories: ['bar'] }), event('quiz', '2026-12-04T19:00:00Z')];
   assert.deepEqual(again(bar, events, place, viewer), [
     { kind: 'place', id: 'bar', title: 'Bar X', startsAt: at('2026-12-04T19:00:00Z') },
@@ -53,15 +55,15 @@ test('a place closed at that time moves to the next evening it is open, within a
   const friday = at('2026-11-27T19:00:00Z');
   const evening = [{ from: 18 * 60, to: 60 }];
   const week = (open: number[]) => ({ week: [1, 2, 3, 4, 5, 6, 7].map((day) => (open.includes(day) ? evening : [])) });
-  assert.equal(placeAt(friday, undefined, now, TZ), at('2026-12-04T19:00:00Z')); // unknown hours make no claim
+  assert.equal(placeAt(friday, undefined, now, TZ), null); // unknown hours count as closed
   assert.equal(placeAt(friday, week([5]), now, TZ), at('2026-12-04T19:00:00Z'));
   assert.equal(placeAt(friday, week([2]), now, TZ), at('2026-12-08T19:00:00Z')); // Tuesdays only
   assert.equal(placeAt(friday, week([]), now, TZ), null);
   assert.equal(placeAt(friday, { ...week([5]), exceptions: [{ date: '2026-12-04', ranges: [] }] }, now, TZ), at('2026-12-11T19:00:00Z'));
   // Asked a week late: that evening has begun, so the next one.
-  assert.equal(placeAt(friday, undefined, at('2026-12-04T20:00:00Z'), TZ), at('2026-12-05T19:00:00Z'));
+  assert.equal(placeAt(friday, evenings, at('2026-12-04T20:00:00Z'), TZ), at('2026-12-05T19:00:00Z'));
   // The wall clock stays at 20:00 across the clock change (29 March 2026).
-  assert.equal(placeAt(at('2026-03-27T19:00:00Z'), undefined, at('2026-03-28T09:00:00Z'), TZ), at('2026-04-03T18:00:00Z'));
+  assert.equal(placeAt(at('2026-03-27T19:00:00Z'), evenings, at('2026-03-28T09:00:00Z'), TZ), at('2026-04-03T18:00:00Z'));
 });
 
 test('the rest is the same main category on a similar night, best first, never "listed"', () => {

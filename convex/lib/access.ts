@@ -5,14 +5,12 @@ import { ConvexError } from 'convex/values';
 
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { hit } from './rateLimit.ts';
+import { HOUR } from './time.ts';
 
-export type Role = Doc<'memberships'>['role'];
-const RANK: Record<Role, number> = { staff: 1, manager: 2, owner: 3 };
+import { roleCovers, type Role } from './roles.ts';
 
-/** Pure: does `have` cover `need`? owner > manager > staff. */
-export function roleCovers(have: Role, need: Role) {
-  return RANK[have] >= RANK[need];
-}
+export { roleCovers, ROLES, type Role } from './roles.ts';
 
 /** Items of a new venue are reviewed until this many were approved. */
 export const TRUST_AFTER = 3;
@@ -58,10 +56,24 @@ export async function ensureHouse(ctx: MutationCtx, cityId: Id<'cities'>) {
   );
 }
 
-/** The signed-in user's id, or null when signed out or banned: a banned account is treated as a guest. */
-export async function authUserId(ctx: QueryCtx) {
+/** The signed-in user's document, or null when signed out or banned: a banned account is treated as a guest. */
+export async function optionalUser(ctx: QueryCtx) {
   const userId = await getAuthUserId(ctx);
-  return userId && !(await ctx.db.get(userId))?.bannedAt ? userId : null;
+  const user = userId ? await ctx.db.get(userId) : null;
+  return user && !user.bannedAt ? user : null;
+}
+
+/** The signed-in user's id, or null when signed out or banned. Need the document too? `optionalUser`. */
+export async function authUserId(ctx: QueryCtx) {
+  return (await optionalUser(ctx))?._id ?? null;
+}
+
+/** `userId`'s membership of `organizerId`, or null. */
+export function membershipOf(ctx: QueryCtx, userId: Id<'users'>, organizerId: Id<'organizers'>) {
+  return ctx.db
+    .query('memberships')
+    .withIndex('by_user', (q) => q.eq('userId', userId).eq('organizerId', organizerId))
+    .first();
 }
 
 export async function requireUser(ctx: QueryCtx) {
@@ -86,17 +98,24 @@ export async function requireRole(ctx: QueryCtx, organizerId: Id<'organizers'>, 
   const user = await requireUser(ctx);
   const organizer = await ctx.db.get(organizerId);
   if (!organizer) throw new ConvexError('forbidden');
-  const membership = await ctx.db
-    .query('memberships')
-    .withIndex('by_user', (q) => q.eq('userId', user._id))
-    .filter((q) => q.eq(q.field('organizerId'), organizerId))
-    .first();
+  const membership = await membershipOf(ctx, user._id, organizerId);
   if (membership && roleCovers(membership.role, need) && organizer.status === 'active') {
     return { user, organizer, role: membership.role, asAdmin: false };
   }
   if (user.isAdmin) return { user, organizer, role: 'owner' as Role, asAdmin: true };
   throw new ConvexError('forbidden');
 }
+
+/** Manager access to an organizer whose id arrived from a URL: a malformed id is the same as a foreign one. */
+export async function gateManager(ctx: QueryCtx, organizerId: string) {
+  const id = ctx.db.normalizeId('organizers', organizerId);
+  if (!id) throw new ConvexError('forbidden');
+  return requireRole(ctx, id, 'manager');
+}
+
+/** One venue account must not be able to flood the admin queue: 30 new events, deals or series an hour. */
+export const limitCreates = (ctx: MutationCtx, access: Awaited<ReturnType<typeof requireRole>>) =>
+  access.asAdmin ? undefined : hit(ctx, 'create:' + access.organizer._id, 30, HOUR);
 
 /** One audit row. Call it in every mutation that changes venue or admin data. */
 export function audit(

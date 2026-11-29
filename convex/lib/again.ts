@@ -3,11 +3,10 @@ import { fitsAge } from './age.ts';
 import { openAt, type Hours } from './hours.ts';
 import type { Proof } from './hype.ts';
 import { hypeWeight, tierWeight, type Tier } from './rank.ts';
-import { fromWallClock, wallClock } from './time.ts';
+import { DAY, fromWallClock, NIGHT_CUT_H, wallClock } from './time.ts';
 
-const HOUR = 3_600_000;
 /** How far ahead something similar is looked for. */
-export const AHEAD = 14 * 24 * HOUR;
+export const AHEAD = 14 * DAY;
 /** The lead plus one or two: a quick "again?" between friends, not the full five of a plan. */
 export const MAX = 3;
 
@@ -31,24 +30,28 @@ export type LikedPlace = { _id: string; name: string; status: string; hours?: Ho
 /** One option of the new plan. A place's `startsAt` is the time proposed for it (`plans.at`). */
 export type Option = { kind: 'event' | 'place'; id: string; title: string; startsAt: number };
 
-// A night runs to 06:00, so the clock is read six hours back: 01:00 on Saturday is Friday night, and midnight is no edge.
-const night = (ms: number, tz: string) => wallClock(ms - 6 * HOUR, tz);
+// A night runs to 06:00 (wall clock, DST-safe): 01:00 on Saturday is Friday night, at minute 25 * 60 of it.
+function night(ms: number, tz: string) {
+  const w = wallClock(ms, tz);
+  const early = w.h < NIGHT_CUT_H;
+  return { weekday: early ? ((w.weekday + 5) % 7) + 1 : w.weekday, min: (early ? w.h + 24 : w.h) * 60 + w.min };
+}
 const weekend = (w: { weekday: number }) => w.weekday === 5 || w.weekday === 6;
 /** A similar weekday and time: both on a Friday or Saturday night or both on a weeknight, starting at most 3 h apart. */
 export function similar(a: number, b: number, tz: string) {
   const [x, y] = [night(a, tz), night(b, tz)];
-  return weekend(x) === weekend(y) && Math.abs(x.h * 60 + x.min - (y.h * 60 + y.min)) <= 180;
+  return weekend(x) === weekend(y) && Math.abs(x.min - y.min) <= 180;
 }
 
 /**
- * When to go to the place again: the same weekday next week at the same time. Closed then by its known hours (unknown
- * hours make no claim): the next evening within a week on which it is open. Null: there is none.
+ * When to go to the place again: the same weekday next week at the same time; closed then: the next evening within
+ * a week on which it is open. Unknown hours count as closed (as in the feed). Null: there is none.
  */
 export function placeAt(at: number, hours: Hours | undefined, now: number, tz: string) {
   const w = wallClock(at, tz);
   for (let d = 7; d < 15; d++) {
     const next = fromWallClock(w.y, w.m, w.d + d, w.h, tz, w.min);
-    if (next > now && (!hours || openAt(hours, wallClock(next, tz)))) return next;
+    if (next > now && hours && openAt(hours, wallClock(next, tz))) return next;
   }
   return null;
 }

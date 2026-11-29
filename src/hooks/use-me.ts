@@ -1,7 +1,8 @@
 import { useConvexAuth, useQuery } from 'convex/react';
 
 import { api } from '@convex/_generated/api';
-import { CATEGORIES, type Category } from '@/screens/feed/filters';
+import { firstName as first } from '@convex/lib/social';
+import { CATEGORIES, type Category } from '@/utils/categories';
 
 /** The signed-in user's row (null when signed out, undefined while loading). */
 export function useMe() {
@@ -11,7 +12,7 @@ export function useMe() {
 }
 
 /** "Lena Schmidt" → "Lena": the brand speaks first-name only. */
-export const firstName = (name?: string) => name?.trim().split(/\s+/)[0] || undefined;
+export const firstName = (name?: string) => first(name) || undefined;
 
 /** A person's interests among today's categories. "Everything" follows the list, so new categories are in by themselves. */
 export const interestsOf = (me: { interests?: string[]; allInterests?: boolean }): Category[] =>

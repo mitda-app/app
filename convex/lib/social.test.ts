@@ -3,7 +3,26 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ageOf, checkListTitle, checkRound, firstName, hasItem, isAdult, LIST_MAX_ITEMS, missingFor, samePool, toggleItem } from './social.ts';
+import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, pushTooYoung, samePool, sayOpen, toggleItem } from './social.ts';
+
+test('round v2 presets', () => {
+  assert.deepEqual(checkTags(['dance', 'dance', 'chill']), ['dance', 'chill']);
+  assert.throws(() => checkTags(['dance', 'chill', 'students', 'music']));
+  assert.throws(() => checkTags(['free text']));
+  checkMeet({ meet: 'bar', meetLead: 30, sign: 'yellow', hasPlace: false });
+  checkMeet({ meet: 'place', hasPlace: true });
+  checkMeet({ sign: null, hasPlace: false });
+  assert.throws(() => checkMeet({ meet: 'place', hasPlace: false }));
+  assert.throws(() => checkMeet({ meet: 'bar', hasPlace: true }));
+  assert.throws(() => checkMeet({ meetLead: 20, hasPlace: false }));
+  assert.throws(() => checkMeet({ sign: 'purple', hasPlace: false }));
+  assert.equal(meetAtOf(60 * 60_000, undefined), 45 * 60_000);
+  assert.equal(meetAtOf(60 * 60_000, 0), 60 * 60_000);
+  assert.equal(sayOpen(10 * 3_600_000, 3 * 3_600_000), false);
+  assert.equal(sayOpen(10 * 3_600_000, 9 * 3_600_000), true);
+  assert.equal(isSay('here'), true);
+  assert.equal(isSay('hi'), false);
+});
 
 test('firstName keeps only the first word', () => {
   assert.equal(firstName('  Lena  Schmidt '), 'Lena');
@@ -58,4 +77,18 @@ test('samePool: a set birth date can be fixed, but never across the 18 line', ()
   assert.equal(samePool({ year: 2011, month: 1 }, { year: 1999, month: 1 }, now), false);
   // Growing up moves both: once the locked date turns 18, an adult date is fine.
   assert.equal(samePool({ year: 2008, month: 5 }, { year: 2008, month: 3 }, now), true);
+});
+
+test('pushTooYoung: known under 16 only; unknown age gets the push', () => {
+  const now = Date.UTC(2026, 10, 29);
+  assert.equal(pushTooYoung({ birthYear: 2012, birthMonth: 1 }, now), true);
+  assert.equal(pushTooYoung({ birthYear: 2008, birthMonth: 1 }, now), false);
+  assert.equal(pushTooYoung({}, now), false);
+});
+
+test('blocked: removed from the crew either way round', () => {
+  const a = { _id: 'a', crewRemoved: ['b'] };
+  assert.equal(blocked(a, { _id: 'b' }), true);
+  assert.equal(blocked({ _id: 'b' }, a), true);
+  assert.equal(blocked({ _id: 'b' }, { _id: 'c' }), false);
 });

@@ -1,35 +1,31 @@
 import { Stack, useRouter, type Href } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
-import { ScrollView, TextInput, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import { useEffect, useState, type ComponentType, type ReactNode } from 'react';
+import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
-import { Button } from '@/components/button';
+import type { Id } from '@convex/_generated/dataModel';
 import { SectionHeader } from '@/components/card';
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { slide } from '@/components/motion';
+import { MenuPill } from '@/components/menu-pill';
 import { pageBottom, pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { ScreenTitle } from '@/components/screen-title';
-import { StatusLine } from '@/components/status-line';
+import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, MaxWideWidth, radius, space, type, type icons } from '@/constants/theme';
+import { colors, control, manageLayout, MaxWideWidth, radius, space, stagger, type, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { Actions, useWide as useWidePage } from '../page';
 
 // The row kit lives with the rest of the dashboard's page kit.
-export { ListSkeleton, Thumb, ThumbIcon } from '../page';
-
-// Wide layout columns: section nav, list, the rest is the detail.
-const NAV_WIDTH = 220;
-const LIST_WIDTH = 420;
+export { ListSkeleton, Submit, Thumb, ThumbIcon } from '../page';
 
 export const SECTIONS = [
   { key: 'overview', path: '/manage/admin', icon: 'chart' },
   { key: 'queue', path: '/manage/admin/queue', icon: 'inbox' },
+  { key: 'finds', path: '/manage/admin/finds', icon: 'search' },
   { key: 'content', path: '/manage/admin/content', icon: 'calendar' },
   { key: 'organizers', path: '/manage/admin/organizers', icon: 'store' },
   { key: 'users', path: '/manage/admin/users', icon: 'person' },
@@ -103,7 +99,7 @@ export function AdminScreen({
       <Stack.Screen options={{ title, headerTitle: hero ? '' : title }} />
       {wide ? (
         <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth, alignSelf: 'center' }}>
-          <ScrollView style={{ width: NAV_WIDTH, flexGrow: 0 }} contentContainerStyle={{ padding: space.lg, gap: space.xs }}>
+          <ScrollView style={{ width: manageLayout.nav, flexGrow: 0 }} contentContainerStyle={{ padding: space.lg, gap: space.xs }}>
             <View accessibilityRole="tablist" style={{ gap: space.xs }}>
               {SECTIONS.map((s) => {
                 const selected = s.key === section;
@@ -133,12 +129,12 @@ export function AdminScreen({
               })}
             </View>
           </ScrollView>
-          <ScrollView style={detail === undefined ? { flex: 1 } : { width: LIST_WIDTH, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={scroll}>
+          <ScrollView style={detail === undefined ? { flex: 1 } : { width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={scroll}>
             {body}
           </ScrollView>
           {detail === undefined ? null : (
             <ScrollView
-              style={{ flex: 1, borderLeftWidth: 1, borderLeftColor: colors.separator }}
+              style={{ flex: 1, borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator }}
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={scroll}>
               {detail ?? <Message icon="edit" title={t('manage.admin.pickTitle')} body={t('manage.admin.pick')} />}
@@ -161,19 +157,6 @@ export function AdminScreen({
 /** The name of what a pane or a pushed detail screen shows (the bar carries the screen's name, "Venue"). */
 export function DetailTitle({ children }: { children: string }) {
   return <SectionHeader title={children} level="editorial" />;
-}
-
-/** Error line + the one submit button of a form that lives in a pane (FormScreen brings its own page, panes can't nest one). */
-export function Submit({ label, onPress, busy, error }: { label: string; onPress: () => void; busy?: boolean; error?: string }) {
-  return (
-    <View style={{ gap: space.sm }}>
-      <StatusLine text={error} error />
-      {/* An error line makes room above: the button glides down instead of jumping. */}
-      <Animated.View layout={slide}>
-        <Button label={busy ? t('manage.shell.saving') : label} onPress={onPress} busy={busy} />
-      </Animated.View>
-    </View>
-  );
 }
 
 /**
@@ -250,5 +233,68 @@ export function ItemRow({
   );
 }
 
+export type Line = string | false | null | undefined;
+/** The facts of a row on one line: "Venue · Kontakt", empty parts left out. */
+export const dots = (...parts: Line[]) => parts.filter(Boolean).join(' · ');
+
 /** What a detail (pane on wide, pushed screen on the phone) gets from `useSelection`. `id` may be `'new'`. */
 export type PaneProps = { id: string; swap: (id: string) => void; done: (clear?: boolean) => void };
+
+/**
+ * The route of a list screen with a detail: on the phone a picked entry (`selected`, may be `'new'`) is its own pushed
+ * screen named `title`; otherwise the `list`, which shows the detail beside it on wide web.
+ */
+export function ListOrDetail({
+  selected,
+  path,
+  section,
+  title,
+  pane: Pane,
+  list,
+}: {
+  selected?: string;
+  path: (id: string) => string;
+  section: SectionKey;
+  title: string;
+  pane: ComponentType<PaneProps>;
+  list: ReactNode;
+}) {
+  const { wide, swap, done } = useSelection(selected, path);
+  if (!selected || wide) return list;
+  return (
+    <AdminScreen title={title} section={section}>
+      <Pane id={selected} swap={swap} done={done} />
+    </AdminScreen>
+  );
+}
+
+/**
+ * A row of a long admin list: only the first `stagger.max` arrive (`StaggerIn`); the rest are just there, without a
+ * shared value and an animated style each.
+ */
+export function StaggerRow({ index, children }: { index: number; children: ReactNode }) {
+  return index < stagger.max ? <StaggerIn index={index}>{children}</StaggerIn> : children;
+}
+
+/** The venue pill of the admin lists and the place form. Tapping the picked venue again clears it (`undefined`). */
+export function VenueFilter({
+  organizers,
+  value,
+  active = !!value,
+  onChange,
+}: {
+  organizers: readonly { _id: Id<'organizers'>; name: string }[] | undefined;
+  value: Id<'organizers'> | undefined;
+  active?: boolean;
+  onChange: (value: Id<'organizers'> | undefined) => void;
+}) {
+  return (
+    <MenuPill
+      label={organizers?.find((o) => o._id === value)?.name ?? t('manage.admin.filter.venue')}
+      active={active}
+      sections={[{ options: (organizers ?? []).map((o) => ({ value: o._id, label: o.name })) }]}
+      selected={value ? [value] : []}
+      onSelect={(next) => onChange(next === value ? undefined : (next as Id<'organizers'>))}
+    />
+  );
+}

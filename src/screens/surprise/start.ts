@@ -1,5 +1,5 @@
 // Relative, with the extension, so the test runs under plain node (start.test.ts).
-import { fromWallClock, wallClock } from '../../../convex/lib/time.ts';
+import { fromWallClock, NIGHT_CUT_H, wallClock } from '../../../convex/lib/time.ts';
 
 const FIRST = 18;
 const LAST = 23;
@@ -11,7 +11,7 @@ const DEFAULT = 19;
  */
 export function startHours(now: number, tz: string): { hours: number[]; initial: number | undefined } {
   const w = wallClock(now, tz);
-  if (w.h < 6) return { hours: [], initial: undefined };
+  if (w.h < NIGHT_CUT_H) return { hours: [], initial: undefined };
   const hours: number[] = [];
   for (let h = FIRST; h <= LAST; h++) {
     const ms = fromWallClock(w.y, w.m, w.d, h, tz);

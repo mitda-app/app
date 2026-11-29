@@ -3,12 +3,12 @@ import type { FunctionReference, FunctionReturnType } from 'convex/server';
 import type { Metadata } from 'expo-server';
 
 import { iosAppId, launched, storeUrls } from '@/utils/app-links';
+import { CONVEX_HTTP as HTTP } from '@/utils/origins';
 import { clip, siteUrl } from '@/utils/structured-data';
 
 export { siteUrl };
 
 // Search and link previews (docs/tech/SEO.md). Everything here runs in `generateMetadata` on the server.
-const HTTP = (process.env.EXPO_PUBLIC_CONVEX_HTTP_URL || process.env.EXPO_PUBLIC_CONVEX_SITE_URL)?.replace(/\/$/, '');
 
 /** The branded 1200×630 preview picture (convex/card.tsx `og`): an event, a place, or one of the site pages by its path. */
 export const ogImage = (kind: 'e' | 'p' | 's', id: string) => `${HTTP}/og?k=${kind}&id=${encodeURIComponent(id)}`;
@@ -33,6 +33,12 @@ export function pageMeta(o: { path: string; title: string; description: string; 
 
 /** For a secret link (vote, list, invite, …): never in a search index, whatever its preview says. */
 export const noindex = (): Metadata => ({ robots: 'noindex, nofollow' });
+
+/** A browser tab's title: "<Page> · mitda", or "mitda" alone. Server (`appMeta`) and client (DocumentTitle) agree. */
+export const tabTitle = (title?: string) => (!title || title === 'mitda' || title.endsWith(' · mitda') ? title || 'mitda' : `${title} · mitda`);
+
+/** An app page (feed, map, settings, a sheet …): its title, and kept out of the index, as it is the same for nobody. */
+export const appMeta = (title: string): Metadata => ({ title: tabTitle(title), robots: 'noindex' });
 
 /** Event and place pages go into the index once the app is out (docs/tech/SITE.md "Before launch"); previews work before. */
 export const indexLive = launched;

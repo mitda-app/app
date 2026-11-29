@@ -8,19 +8,17 @@ import Animated from 'react-native-reanimated';
 import { clock, hoursState, openFor, weekGroups, type Hours, type Range } from '@convex/lib/hours';
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
-import { wallClock } from '@convex/lib/time';
+import { CITY_TZ, wallClock } from '@convex/lib/time';
 import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
 import { slide } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
+import { t } from '@/i18n';
+import { weekdayName } from '@/utils/format';
 import { notifiedNoHours, saveNotifiedNoHours } from '@/utils/guest';
 import { openInMaps } from '@/utils/share';
 import { postReport } from '@/utils/site';
-
-// One city for now; every label is in its time, not the device's (same as utils/format.ts).
-const TZ = 'Europe/Berlin';
 
 /** "2" / "2:30" in German lines ("Offen bis 2"), "2:00" in English ones. */
 const time = (min: number) => (min % 60 === 0 ? t('hours.hour', { h: min / 60 }) : clock(min));
@@ -29,17 +27,15 @@ const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.fr
 /** "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Heute geschlossen" · "Zeiten unbekannt", by the clock of the moment it is drawn. */
 export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
   if (!hours) return t('hours.unknown');
-  const w = wallClock(now, TZ);
+  const w = wallClock(now, CITY_TZ);
   const state = hoursState(hours, w);
   // In its last hour a place says when it closes, not that it is open (docs/tech/HYPE.md "Live signals").
   if (state.open) return state.until === null ? t('hours.openAlways') : t(openFor(hours, w, CLOSING_SOON_MIN) ? 'hours.openUntil' : 'tonight.closes', { time: time(state.until) });
   return state.next?.day === 0 ? t('hours.opens', { time: time(state.next.at) }) : t('hours.closedToday');
 }
 
-// 2024-01-01 was a Monday.
-/** Name of a weekday, 0 = Monday. */
-export const weekday = (day: number, style: 'short' | 'long' = 'short') =>
-  new Intl.DateTimeFormat(i18n.locale, { weekday: style, timeZone: 'UTC' }).format(Date.UTC(2024, 0, 1 + day));
+/** Name of a weekday, 0 = Monday (convex/lib/hours.ts counts from 0). */
+export const weekday = (day: number, style: 'short' | 'long' = 'short') => weekdayName(day + 1, style);
 
 type HoursPlace = { _id: string; name: string; address: string; hours: Hours | null };
 

@@ -1,3 +1,5 @@
+import { CITY_TZ } from '@convex/lib/time';
+
 import type { CalendarEntry } from './ics';
 
 /**
@@ -14,6 +16,6 @@ export async function addToCalendar(e: CalendarEntry) {
     endDate: new Date(e.endsAt),
     location: e.location,
     notes: e.url,
-    timeZone: 'Europe/Berlin', // the city's, as in src/utils/format.ts
+    timeZone: CITY_TZ, // the city's, as in src/utils/format.ts
   });
 }

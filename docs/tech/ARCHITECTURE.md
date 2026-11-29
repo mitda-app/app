@@ -53,7 +53,7 @@ Tests: `node --test convex/lib/*.test.ts src/utils/*.test.ts`.
 
 ## Web hosting
 
-The web app (start page, feed, vote and share pages) runs on Coolify from the root `Dockerfile` (base directory `/`, port 3000). The image runs `npx expo export -p web` and then `scripts/web-server.mjs`, which sends files from `dist/client` itself and passes every other request to expo-server. That includes `src/app/+middleware.ts`, which redirects a new visitor's `/` to the start page. A static host can't run that middleware.
+The web app (start page, feed, vote and share pages) runs on Coolify from the root `Dockerfile` (base directory `/`, port 3000). The image runs `npx expo export -p web` and then `scripts/web-server.mjs`, which sends files from `dist/client` itself and passes every other request to expo-server. That includes `src/app/+middleware.ts`, which redirects a new visitor's `/` to the start page. A static host can't run that middleware. The server compresses text files itself (brotli, else gzip, kept in memory), answers with `ETag` / `Last-Modified` and 304, sends hashed assets (`/_expo/static/`, `/assets/`) as `immutable` for a year, and answers an expo-server failure with a static 500 page (rules in `scripts/lib/serve.mjs`).
 
 - Set every `EXPO_PUBLIC_*` from `.env.example` as a **build variable** in Coolify. The browser bundle gets them at build time and server rendering reads them at runtime (a page returns 500 without them). The Dockerfile copies them from build to runtime.
 - `.dockerignore` keeps `.env.local` (which holds the Convex admin key) out of the image.

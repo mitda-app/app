@@ -1,7 +1,8 @@
 import { useAuthActions } from '@convex-dev/auth/react';
-import { useConvexAuth, useQuery } from 'convex/react';
-import { usePathname, useRouter, type Href } from 'expo-router';
-import { useEffect, useRef } from 'react';
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useFocusEffect, usePathname, useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useRef } from 'react';
+import { BackHandler } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { useMe } from '@/hooks/use-me';
@@ -27,11 +28,13 @@ export function SetupGate() {
   const bannedShown = useRef(false);
   const { isAuthenticated } = useConvexAuth();
   const { signOut } = useAuthActions();
-  // A session whose user row is gone (account deleted elsewhere, data reset): sign out, or every screen waits on `me` forever.
+  const forgetOrphan = useMutation(api.users.forgetOrphan);
+  // A session whose user row is gone (data reset): unlink its identities so the next sign-in makes a new user, then sign
+  // out, or every screen waits on `me` forever.
   const orphaned = isAuthenticated && me === null;
   useEffect(() => {
-    if (orphaned) void signOut();
-  }, [orphaned, signOut]);
+    if (orphaned) void forgetOrphan().catch(() => {}).finally(() => signOut());
+  }, [orphaned, forgetOrphan, signOut]);
   useEffect(() => {
     // /auth/app is the Android OAuth return on its way back (src/app/auth/app.tsx); act once it has stepped back.
     if (path === '/auth/app') return;
@@ -65,4 +68,21 @@ export function SetupGate() {
     } else if (!needsSetup && onSignIn) router.back();
   }, [blocked, banned, loaded, needsSetup, path, router]);
   return null;
+}
+
+/**
+ * For the screens the gate holds open (/setup, /blocked): Android back leaves the app like on a tab root, instead of
+ * popping the screen for the gate to push it again. iOS has no back there (`gestureEnabled: false`).
+ */
+export function useHeldOpen() {
+  useFocusEffect(
+    useCallback(() => {
+      if (process.env.EXPO_OS !== 'android') return;
+      const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+        BackHandler.exitApp();
+        return true;
+      });
+      return () => sub.remove();
+    }, []),
+  );
 }

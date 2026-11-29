@@ -5,42 +5,87 @@
 import '@/global.css';
 
 import { isLiquidGlassAvailable } from 'expo-glass-effect';
-import { Color } from 'expo-router';
+import { Color, DarkTheme, DefaultTheme, type AndroidDynamicMaterialColorType, type Theme } from 'expo-router';
 import type { SymbolViewProps } from 'expo-symbols';
-import { DynamicColorIOS, Platform, type ColorValue, type TextStyle } from 'react-native';
+import { Appearance, DynamicColorIOS, Platform, type ColorValue, type TextStyle } from 'react-native';
 import { cubicBezier, Easing, useReducedMotion } from 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 const ios = process.env.EXPO_OS === 'ios';
+const web = process.env.EXPO_OS === 'web';
+const android = process.env.EXPO_OS === 'android';
+
+type Scheme = 'light' | 'dark';
+/** iOS and web colours adapt by themselves; an Android one is read per scheme (see `colors`). */
+type Semantic = ColorValue | ((scheme: Scheme) => ColorValue);
+
+/** Material You needs Android 12; below it Material 3's baseline is purple, so the brand pairs stand in (PLATFORMS.md). */
+const materialYou = android && Number(Platform.Version) >= 31;
 
 /** Native semantic color; web reads the CSS variable (light/dark via media query in global.css). */
-const c = (iosColor: ColorValue, androidColor: ColorValue, webVar: string) =>
-  Platform.select<ColorValue>({ ios: iosColor, android: androidColor, default: `var(--${webVar})` });
+const c = (iosColor: ColorValue, role: keyof AndroidDynamicMaterialColorType, webVar: string): Semantic =>
+  ios ? iosColor : android ? () => Color.android.dynamic[role] : `var(--${webVar})`;
 
 /**
  * The canvas carries a very subtle brand tint on iOS and web (owner, 2026-11-27): warm off-whites with ink text in
- * light, plum-blacks in dark. Android keeps Material You. `hc*`: Increase Contrast, which fixed colours don't get for free.
+ * light, plum-blacks in dark. Android keeps Material You (`role`). `hc*`: Increase Contrast, which fixed colours don't get for free.
  * Web values live in global.css.
  */
-const tint = (light: string, dark: string, androidColor: ColorValue, webVar: string, hcLight = light, hcDark = dark): ColorValue =>
+const tint = (light: string, dark: string, role: keyof AndroidDynamicMaterialColorType, webVar: string, hcLight = light, hcDark = dark): Semantic =>
   ios
     ? DynamicColorIOS({ light, dark, highContrastLight: hcLight, highContrastDark: hcDark })
-    : Platform.select<ColorValue>({ android: androidColor, default: `var(--${webVar})` });
+    : android
+      ? (scheme) => (materialYou ? Color.android.dynamic[role] : scheme === 'dark' ? dark : light)
+      : `var(--${webVar})`;
 
-/** Static-safe semantic colors. They adapt to dark mode, contrast settings and (Android) Material You. */
-export const colors = {
-  background: tint('#FFFCFD', '#0D090B', Color.android.dynamic.surface, 'background'),
-  groupedBackground: tint('#F8F3F5', '#070506', Color.android.dynamic.surfaceContainerLow, 'grouped-background'),
-  surface: tint('#F7F1F4', '#1C1619', Color.android.dynamic.surfaceContainer, 'surface'),
-  surfaceRaised: tint('#FFFFFF', '#2A2227', Color.android.dynamic.surfaceContainerHigh, 'surface-raised'),
-  fill: tint('#EEE6EA', '#382F34', Color.android.dynamic.surfaceContainerHighest, 'fill'),
-  label: tint('#2A0A1E', '#FFF5FA', Color.android.dynamic.onSurface, 'label', '#000000', '#FFFFFF'),
-  secondaryLabel: tint('rgba(42, 10, 30, 0.64)', 'rgba(255, 245, 250, 0.64)', Color.android.dynamic.onSurfaceVariant, 'secondary-label', 'rgba(42, 10, 30, 0.85)', 'rgba(255, 245, 250, 0.85)'),
-  tertiaryLabel: tint('rgba(42, 10, 30, 0.32)', 'rgba(255, 245, 250, 0.32)', Color.android.dynamic.outline, 'tertiary-label', 'rgba(42, 10, 30, 0.6)', 'rgba(255, 245, 250, 0.6)'),
-  separator: tint('#E0D6DB', '#3A3035', Color.android.dynamic.outlineVariant, 'separator', '#8F7F87', '#8A7A82'),
-  destructive: c(Color.ios.systemRed, Color.android.dynamic.error, 'destructive'),
-} as const;
+const semantic = {
+  background: tint('#FFFCFD', '#0D090B', 'surface', 'background'),
+  groupedBackground: tint('#F8F3F5', '#070506', 'surfaceContainerLow', 'grouped-background'),
+  surface: tint('#F7F1F4', '#1C1619', 'surfaceContainer', 'surface'),
+  surfaceRaised: tint('#FFFFFF', '#2A2227', 'surfaceContainerHigh', 'surface-raised'),
+  fill: tint('#EEE6EA', '#382F34', 'surfaceContainerHighest', 'fill'),
+  label: tint('#2A0A1E', '#FFF5FA', 'onSurface', 'label', '#000000', '#FFFFFF'),
+  secondaryLabel: tint('rgba(42, 10, 30, 0.64)', 'rgba(255, 245, 250, 0.64)', 'onSurfaceVariant', 'secondary-label', 'rgba(42, 10, 30, 0.85)', 'rgba(255, 245, 250, 0.85)'),
+  tertiaryLabel: tint('rgba(42, 10, 30, 0.32)', 'rgba(255, 245, 250, 0.32)', 'outline', 'tertiary-label', 'rgba(42, 10, 30, 0.6)', 'rgba(255, 245, 250, 0.6)'),
+  separator: tint('#E0D6DB', '#3A3035', 'outlineVariant', 'separator', '#8F7F87', '#8A7A82'),
+  destructive: c(Color.ios.systemRed, 'error', 'destructive'),
+};
+type SemanticColors = { readonly [K in keyof typeof semantic]: ColorValue };
+
+/** Android: one scheme's values, read from Material You the first time that scheme is shown. */
+const androidSchemes: Partial<Record<Scheme, SemanticColors>> = {};
+function androidColors(): SemanticColors {
+  const scheme: Scheme = Appearance.getColorScheme() === 'dark' ? 'dark' : 'light';
+  return (androidSchemes[scheme] ??= Object.fromEntries(
+    Object.entries(semantic).map(([key, value]) => [key, typeof value === 'function' ? value(scheme) : value]),
+  ) as SemanticColors);
+}
+
+/**
+ * Static-safe semantic colors. They adapt to dark mode, contrast settings and (Android) Material You.
+ * Android has no adaptive colour value (a view keeps the colour it got), so every read returns the current scheme's and
+ * the root layout remounts the screens when the scheme changes. Read them in render, never into a module constant
+ * (a getter there, like `cardSurface`).
+ */
+export const colors: SemanticColors = android
+  ? Object.defineProperties(
+      {} as SemanticColors,
+      Object.fromEntries(Object.keys(semantic).map((key) => [key, { enumerable: true, get: () => androidColors()[key as keyof SemanticColors] }])),
+    )
+  : (semantic as SemanticColors);
+
+/** On the web a palette is its CSS variables (global.css "Brand palette"), so the server's HTML is already right in dark mode. */
+const cssVars = <T extends object>(prefix: string, palette: T) =>
+  Object.fromEntries(Object.keys(palette).map((key) => [key, `var(--${prefix}-${key.replace(/[A-Z]/g, (m) => `-${m.toLowerCase()}`)})`])) as {
+    readonly [K in keyof T]: string;
+  };
+
+/** A palette colour at `alpha` (0–1): a hex gets the alpha suffix; on the web the colour is a CSS variable, so it is mixed. */
+export const withAlpha = (color: string, alpha: number) =>
+  color.startsWith('#')
+    ? color + Math.round(alpha * 255).toString(16).padStart(2, '0')
+    : `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
 
 /** Brand palette: fixed on every platform (does not follow dynamic color). Roles: docs/design/BRAND.md#colour. */
 const brandPalette = {
@@ -49,10 +94,26 @@ const brandPalette = {
   light: { accent: '#004AFD', onAccent: '#FFFFFF', accentContainer: '#FAC7E1', onAccentContainer: '#2A0A1E', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#A5467C', selected: '#2A0A1E', onSelected: '#FAC7E1' },
   dark: { accent: '#3A67FF', onAccent: '#FFFFFF', accentContainer: '#3A1430', onAccentContainer: '#FAC7E1', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#E58BBE', selected: '#FAC7E1', onSelected: '#2A0A1E' },
 } as const;
+const brandWeb = cssVars('brand', brandPalette.light);
 
-/** Hook-only. Also re-renders on scheme change, which Android semantic colors need under React Compiler. */
-export function useBrand() {
+/** The brand accent as plain hex, for native surfaces outside React (Live Activities, Android live notifications). */
+export const accentHex = { light: brandPalette.light.accent, dark: brandPalette.dark.accent } as const;
+
+function useNativeBrand(): typeof brandWeb {
   return brandPalette[useColorScheme() === 'dark' ? 'dark' : 'light'];
+}
+/** Hook-only. Also re-renders on scheme change, which Android semantic colors need under React Compiler. */
+export const useBrand = web ? () => brandWeb : useNativeBrand;
+
+/**
+ * React Navigation's theme: on Android and the web its bars, page and transition backdrop take our canvas, not its own
+ * white and grey. iOS keeps the stock themes (its bars are Liquid Glass).
+ */
+export function navigationTheme(dark: boolean): Theme {
+  const base = dark ? DarkTheme : DefaultTheme;
+  if (ios) return base;
+  const own = { background: colors.background, card: colors.background, text: colors.label, border: colors.separator } as Record<string, string>;
+  return { ...base, colors: { ...base.colors, ...own } };
 }
 
 /** MapLibre paint needs plain hex, not platform colors. Matches the OpenFreeMap positron/dark base styles. */
@@ -67,20 +128,32 @@ export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, dea
  * outline (`line`: its width). `mark`: the numbered dot of an entrance in the pin picker (radius, number size).
  */
 export const mapArea = { fill: 0.16, line: 1.5, mark: 9, markText: 11 } as const;
+/** MapLibre camera: `city` shows the whole city, `pin` is close on a set pin (pin picker). */
+export const mapZoom = { city: 12.5, pin: 15 } as const;
+/** The pin picker's pin (Android): between a deal pin and a focused one. */
+export const mapPickPin = { radius: 10, stroke: 3 } as const;
+/** MapLibre label font: one OpenFreeMap's glyph server has. */
+export const mapFont = ['Noto Sans Bold'];
+/**
+ * Road colours over OpenFreeMap's base style, by its layer ids: its dark style draws streets a hair off the black
+ * ground (#181818 on #0C0C0C), so the street network gets lifted; positron's light roads read as they are.
+ */
+export const mapRoads: Record<'light' | 'dark', Record<string, string>> = {
+  light: {},
+  dark: { highway_path: '#2E2E30', highway_minor: '#3A3A3C', highway_major_inner: '#4E4E50', highway_motorway_inner: '#5C5C5E', railway_transit: '#333335', railway: '#333335' },
+};
+/** MapLibre camera moves (ms): fitting the day's pins. */
+export const mapCamera = { fit: 600 } as const;
 
 /** Bundled in the root layout via useFonts; the key doubles as the family name on every platform. */
-export const DISPLAY_FONT = 'Unbounded_800ExtraBold';
+const DISPLAY_FONT = 'Unbounded_800ExtraBold';
 /** Body font on brand surfaces outside native screens (web vote page, BRAND.md "Type"). Web only. */
-export const BRAND_BODY_FONT = 'DMSans_400Regular';
-export const BRAND_BODY_FONT_BOLD = 'DMSans_700Bold';
+const BRAND_BODY_FONT = 'DMSans_400Regular';
+const BRAND_BODY_FONT_BOLD = 'DMSans_700Bold';
 /** Running text on a brand surface (vote page, the public site): DM Sans on the web, the system font on native. */
 export const brandBody = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BODY_FONT } as const) : undefined;
 export const brandBodyBold = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BODY_FONT_BOLD } as const) : undefined;
 
-/**
- * Brand surface (BRAND.md "Reference look"): full-bleed flamingo with a plum corner, ink text, blue as the only action.
- * Used on the web vote page and share cards only. Fixed colours, same in dark mode, like a poster.
- */
 /**
  * Category colours (BRAND.md "Category colours"): six families for the twelve categories. Poster colours, the same
  * in light and dark. `soft` = a large area (art background, a picked chip or sticker) with `on` (ink) text;
@@ -99,7 +172,7 @@ export const categoryColors = {
 export type CategoryFamily = Exclude<keyof typeof categoryColors, 'on'>;
 /** Text and fills on a fixed soft colour (a detail page's title block): ink in light and dark, like a poster. */
 export const onSoft = { label: '#2A0A1E', secondaryLabel: 'rgba(42, 10, 30, 0.72)', fill: 'rgba(42, 10, 30, 0.08)' } as const;
-export const categoryFamily: Record<string, CategoryFamily> = {
+const categoryFamily: Record<string, CategoryFamily> = {
   party: 'pink',
   club: 'pink',
   music: 'blue',
@@ -174,7 +247,14 @@ export const brandSurface = {
   /** Text on an ink band (the start page's venue teaser): the dark poster's pair. */
   onInk: '#FAC7E1',
   onInkMuted: 'rgba(255, 240, 248, 0.92)',
+  /** White on the deal's plum (`onDeal`) at three strengths: quiet text, an edge, a fill (the site's live-screen mock). */
+  onDealMuted: 'rgba(255, 255, 255, 0.8)',
+  onDealEdge: 'rgba(255, 255, 255, 0.4)',
+  onDealFill: 'rgba(255, 255, 255, 0.2)',
 } as const;
+
+/** Rendered widths of the brand mark and the waving hand, by size step (pt). `wordmark`: the web pages' home link. */
+export const markSize = { xs: 40, sm: 56, md: 64, lg: 72, xl: 88, wordmark: 112, poster: 160 } as const;
 
 /**
  * Full-screen brand poster: sign-in and setup only (BRAND.md "Full-screen brand moments"). No chrome, seen once.
@@ -218,16 +298,25 @@ export const onPoster =
     ? ({ bg: 'var(--site-bg)', glow: 'var(--site-glow)', label: 'var(--site-fg)', secondaryLabel: 'var(--site-muted)', fill: 'var(--site-fill)', card: 'var(--site-card)' } as const)
     : ({ bg: sitePoster.day.bg, glow: undefined, label: sitePoster.day.fg, secondaryLabel: sitePoster.day.muted, fill: sitePoster.day.fill, card: sitePoster.day.card } as const);
 
-/** Hook-only, like useBrand. `on`/`onFg` = a selected sticker chip. */
-export function usePoster() {
+const posterWeb = cssVars('poster', posterPalette.light);
+function useNativePoster(): typeof posterWeb {
   return posterPalette[useColorScheme() === 'dark' ? 'dark' : 'light'];
 }
+/** Hook-only, like useBrand. `on`/`onFg` = a selected sticker chip. */
+export const usePoster = web ? () => posterWeb : useNativePoster;
 
 /** Sign-in buttons follow Apple's and Google's own button rules (colours, logo, wording), so they're not brand colours. */
-export const providerButton = {
+const providerPalette = {
   apple: { light: { bg: '#000000', fg: '#FFFFFF', border: '#000000' }, dark: { bg: '#FFFFFF', fg: '#000000', border: '#FFFFFF' } },
   google: { light: { bg: '#FFFFFF', fg: '#1F1F1F', border: '#747775' }, dark: { bg: '#131314', fg: '#E3E3E3', border: '#8E918F' } },
 } as const;
+type ProviderColors = Record<Scheme, { readonly bg: string; readonly fg: string; readonly border: string }>;
+// Web: light and dark are both the CSS variables, which switch by themselves.
+const providerWeb = (provider: keyof typeof providerPalette): ProviderColors => {
+  const vars = cssVars(provider, providerPalette[provider].light);
+  return { light: vars, dark: vars };
+};
+export const providerButton: Record<keyof typeof providerPalette, ProviderColors> = web ? { apple: providerWeb('apple'), google: providerWeb('google') } : providerPalette;
 
 /** Interest stickers sit slightly crooked; a picked one straightens up. */
 /** Interest stickers on the account card run as a one-line marquee, in points per second. */
@@ -238,13 +327,17 @@ export const stickerTilt = ['-3deg', '2deg', '-1.5deg', '3deg', '-2deg', '1.5deg
  * `off`/`on`: a picked sticker grows ~6 %. Both stay below 1 so the text is only ever scaled down (scaling up blurs it). */
 export const stickerFloat = { rise: 4, sway: 1.5, period: 2600, stagger: 230, cascade: 70, off: 0.93, on: 0.99 } as const;
 
+// Web: a word wider than the line hyphenates in the page's language (`<html lang>`) instead of breaking anywhere
+// (react-native-web wraps text with `overflow-wrap: break-word`). Display text only, and only words of 8+ letters, so a
+// line still breaks between words first ("Raus-gehen.", never "im-mer").
+const hyphenate = (web ? { hyphens: 'auto', hyphenateLimitChars: '8 4 4' } : {}) as TextStyle;
 /** Text roles: iOS = HIG text styles, Android/web = M3 roles. Sizes scale with the user's text size. */
 export const type = {
-  display: { fontFamily: DISPLAY_FONT, fontSize: ios ? 34 : 36, lineHeight: ios ? 41 : 44, letterSpacing: -0.5 },
-  /** The poster headline on sign-in and setup ("Bist du mitda?", "Lena ist mitda."). */
-  poster: { fontFamily: DISPLAY_FONT, fontSize: 44, lineHeight: 50, letterSpacing: -1 },
-  /** Brand display font at a smaller size: deal headline, card hero lines. */
-  displaySmall: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: 28, letterSpacing: -0.3 },
+  display: { fontFamily: DISPLAY_FONT, fontSize: ios ? 34 : 36, lineHeight: ios ? 41 : 44, letterSpacing: -0.5, ...hyphenate },
+  /** The poster headline on sign-in and setup ("Bist du mitda?", "Lena ist mitda."). Android and web: Unbounded's line box is 1.24 em, a tighter one clips descenders there. */
+  poster: { fontFamily: DISPLAY_FONT, fontSize: 44, lineHeight: ios ? 50 : 55, letterSpacing: -1, ...hyphenate },
+  /** Brand display font at a smaller size: deal headline, card hero lines. Line height: as `poster`. */
+  displaySmall: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: ios ? 28 : 30, letterSpacing: -0.3, ...hyphenate },
   /** Brand display font for short numbers: the time on feed cards ("ticket stub"). */
   displayStub: { fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   title: ios ? { fontSize: 22, lineHeight: 28, fontWeight: '700' } : { fontSize: 24, lineHeight: 32, fontWeight: '400' },
@@ -287,13 +380,15 @@ export const siteCity = {
   drift: 56,
 } as const;
 
-export const site = { band: fluid(48, 7, 88, 48), measure: 600, column: 260, wide: 360, rail: 216 } as const;
+/** `cardRadius`: the corner of a card that is a band of its own (the city photo, the welcome card). `stack`: below this window width the waitlist's field and button stack. */
+export const site = { band: fluid(48, 7, 88, 48), measure: 600, column: 260, wide: 360, rail: 216, cardRadius: 42, stack: 359 } as const;
 
 /**
  * The public site's motion (MOTION.md "The public site"), written as CSS so the server's HTML already plays it.
  * `rise` px a block travels in, `enter` ms of an entrance, `beat` ms between the hero's pieces, `float` ms of a sticker's
- * bob (one way) and `bob` px of it, `ticker` ms per event in the live ticker, `lift` px a card rises under the pointer.
+ * bob (one way) and `bob` px of it, `lift` px a card rises under the pointer.
  * `depth`: px of parallax per step of a `para` / `sink` node's depth; `sinkOver`: the px of scrolling the hero's sink runs over.
+ * `bar` / `barFade`: ms the sticky join bar slides and fades in and out.
  */
 export const siteMotion = {
   rise: 28,
@@ -301,10 +396,11 @@ export const siteMotion = {
   beat: 110,
   float: 2600,
   bob: 6,
-  ticker: 4500,
   lift: 6,
   depth: 12,
   sinkOver: 900,
+  bar: 420,
+  barFade: 200,
   out: 'cubic-bezier(0.23, 1, 0.32, 1)',
   pop: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
 } as const;
@@ -395,8 +491,7 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
  * (`site.band`), so the page gets a rhythm. `pitch`: the widest a display headline runs.
  * `reveal`: a block fades in over the first `span` px of its way into the window (`gap` px later per place in a row),
  * rising `rise` px: short, so nothing is half-transparent while it is read. `to` / `step`: the same as a share of the
- * way, for a browser that takes no lengths there. `land`: the answer comes down onto its line from `drop` em above,
- * tilted `tilt`° and at `from` of its size, over `span` px (`to` %).
+ * way, for a browser that takes no lengths there.
  * `hand`: it leans up to `lean`° and `shift` px toward a pointer within `reach` px, catching up over `ms`.
  * `link`: the chevron's nudge in px, the underline's thickness and its opacity under the pointer, both over `ms`.
  * `ring`: the focus ring. `week`: the empty Tuesday (week.tsx): most dots in a column, the dot's widest size, how far
@@ -404,7 +499,7 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
  * evenings' dots and names are, and when the group arrives: once the picture is whole in the window, one every `gap`
  * px of scrolling, each over `span` px (`range`: the same in % of `cover`, for a browser that takes no lengths there).
  * `mock`: the venue page's phone screens (venue-screens.tsx): the side of the sign's colour square.
- * `faq`: the accordion (shell.tsx `Faq`): how long an answer takes to open or close, and the question's type.
+ * `faq`: the accordion (shell.tsx `Faq`): how long an answer takes to open or close, the question's type, and the + ring's width.
  */
 export const siteShell = {
   type: {
@@ -416,7 +511,6 @@ export const siteShell = {
   band: { tight: fluid(32, 4.5, 56, 32), loose: fluid(64, 10, 128, 64) },
   pitch: 760,
   reveal: { span: 120, gap: 16, to: 14, step: 2, rise: 20 },
-  land: { drop: 0.5, tilt: -4, from: 0.92, span: 150, to: 18 },
   hand: { lean: 7, shift: 6, reach: 480, ms: 900 },
   link: { nudge: 4, bar: 2, hover: 0.4, ms: 200 },
   ring: { width: 2, offset: 3 },
@@ -424,7 +518,7 @@ export const siteShell = {
   sofa: 200,
   /** Height of the error pages' street art (screens/site/lost.tsx): the tall sign, the squat cone. */
   lost: { sign: 220, cone: 160 },
-  faq: { ms: 320, q: { fontSize: fluid(18, 1.6, 22, 18), lineHeight: fluid(24, 2.1, 30, 24) } },
+  faq: { ms: 320, q: { fontSize: fluid(18, 1.6, 22, 18), lineHeight: fluid(24, 2.1, 30, 24) }, edge: 1.5 },
   week: { rows: 6, dot: 40, drop: 14, from: 0.9, beat: 140, wait: 600, quiet: 0.35, label: 0.7, gap: 40, span: 80, range: { from: 30, step: 4, span: 8 } },
   mock: { swatch: 64 },
 } as const;
@@ -432,7 +526,7 @@ export const siteShell = {
 /**
  * The departures board of tonight on the start page (src/screens/site/board.tsx).
  * Type: a row's `time` (display font), `title` and `place`; they grow with the window. `pad` = room above and below a row.
- * Columns: `timeColumn` wide on every window; from `columns` px of window width a row is one line, with `dayColumn`
+ * `track`: the letter spacing of the column heads. Columns: `timeColumn` wide on every window; from `columns` px of window width a row is one line, with `dayColumn`
  * for the weekday, `gap` between what and where and `statusColumn` at the end.
  * Colours on ink: `line` = the hairline between rows, `quiet` = the place and the column heads (5.6:1), `lit` = the row
  * under the pointer, the finger or the focus.
@@ -445,6 +539,7 @@ export const siteBoard = {
   title: { fontSize: fluid(17, 1.7, 21, 17), lineHeight: fluid(24, 2.4, 30, 22) },
   place: { fontSize: fluid(15, 1.5, 19, 15), lineHeight: fluid(20, 2.4, 30, 20) },
   pad: fluid(14, 1.5, 20, 14),
+  track: 1,
   timeColumn: fluid(96, 11, 156, 96),
   columns: 720,
   dayColumn: 36,
@@ -469,16 +564,20 @@ export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 999
 export const shadow = { floating: '0 4px 16px rgba(0, 0, 0, 0.12)', sticker: '0 2px 6px rgba(0, 0, 0, 0.18)' } as const;
 /** Events outside the viewer's age (docs/tech/AGE.md): greyed, still tappable, always with the age badge. */
 export const unfitOpacity = 0.5;
-/** Initials bubbles for people (src/components/avatar-stack.tsx). `overlap` is the share of the diameter a bubble covers of its neighbour. */
+/** M3's pressed state layer: the content colour at 10 % (Compose's RippleDefaults, so a custom pressable matches the native chips beside it). */
+export const stateLayer = 0.1;
+/** Picture bubbles for people (src/components/avatar-stack.tsx). `overlap` is the share of the diameter a bubble covers of its neighbour. */
 export const avatar = { size: { sm: 24, md: 32, lg: 44 }, overlap: 0.28, ring: 2 } as const;
 /** Width of a card in the feed's picks rail: one and a half cards show on a phone, so it reads as scrollable. */
 export const railCard = 232;
-/** Max width of the web's "mitda als App" card (src/components/app-banner.tsx). */
-export const appBanner = 480;
 /** The lead card on Entdecken: `aspect` of its picture (width / height). */
 export const leadCard = { aspect: 1.25 } as const;
 /** A row of Entdecken's timeline: least width of the time column (so thumbnails line up) and the square thumbnail's side. */
 export const timelineRow = { time: 60, thumb: 52 } as const;
+/** Dynamic Type cap of a card's display-font time ("20:00"): it scales, but never pushes the title off the card. */
+export const stubMaxScale = 1.4;
+/** Dynamic Type cap of poster-size numbers and headings (the live screen, the stepper): big already, they must still fit the screen. */
+export const posterMaxScale = 1.6;
 /**
  * Scroll-linked parallax (the lead card's picture): the picture is drawn `scale` times too large and moves at
  * `factor` of the scroll, never further than the extra room. Off under Reduce Motion.
@@ -486,6 +585,8 @@ export const timelineRow = { time: 60, thumb: 52 } as const;
 export const parallax = { factor: 0.12, scale: 1.16 } as const;
 /** The edge-to-edge picture of an event or place page (`DetailPage`), width / height. */
 export const detailHero = 4 / 3;
+/** The highest share of the window that picture may take (Android, web), so the title is on the first screen of a short or wide window. */
+export const detailHeroMax = 0.5;
 /** The same spot without a photo: a short brand band, so the page starts with its title instead of a placeholder. */
 export const detailArt = 2;
 /** iOS: side margin of the floating action bar of `DetailPage`, so it is as wide as the system's floating tab bar. */
@@ -496,39 +597,67 @@ export const MaxContentWidth = 720;
 /** Dashboard on wide web: from this window width on, list and detail sit side by side (docs/tech/MANAGE.md). */
 export const WideBreakpoint = 1000;
 export const MaxWideWidth = 1240;
-/** Web only: room for the floating tab pill at the bottom (global.css). Native tab bars inset scroll views themselves. */
+/**
+ * The dashboard (src/screens/manage). `nav` / `list`: the wide layout's section nav and list column. `map`: a pin map's
+ * height in a form. `bar`: the admin overview's coverage bars at their tallest and widest. `skeleton`: the heights of a
+ * loading heading and of a row's two lines.
+ */
+export const manageLayout = { nav: 220, list: 420, map: 260, bar: { height: 96, width: 36 }, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+/** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */
 export const tabBarInset = process.env.EXPO_OS === 'web' ? 72 : 0;
 // shortcut: the native tab bar's height is the platform default (iOS 49 pt, Material 80 dp), not measured; measure it if a tab bar ever changes size.
 export const nativeTabBar = process.env.EXPO_OS === 'ios' ? 49 : process.env.EXPO_OS === 'android' ? 80 : tabBarInset;
 
+/**
+ * `headerTitle` of a bar that carries no title (the page's title is in its content, `PageTitle`). Web: no title element
+ * at all, as the JS header would render an empty `<h1>` beside the page's own.
+ */
+export const noBarTitle = (web ? () => null : '') as string;
+
 /** Native chrome only: no custom bar backgrounds, so iOS draws Liquid Glass + scroll-edge effects. Shared by every Stack. */
-export const stackScreenOptions = {
+const stackScreenOptions = {
   headerBackButtonDisplayMode: 'minimal',
   headerTransparent: ios,
   headerShadowVisible: false,
   headerLargeTitleShadowVisible: false,
   headerLargeStyle: { backgroundColor: 'transparent' },
-  contentStyle: { backgroundColor: colors.background },
+  contentStyle: {
+    get backgroundColor() {
+      return colors.background; // read on use: Android's value follows the scheme
+    },
+  },
 } as const;
 
 /** Reduce Motion (MOTION.md §6): pushes and modals cross-fade instead of sliding. Every Stack takes its options from here. */
+const fadingStackScreenOptions = { ...stackScreenOptions, animation: 'fade' } as const;
 export function useStackScreenOptions() {
-  return useReducedMotion() ? ({ ...stackScreenOptions, animation: 'fade' } as const) : stackScreenOptions;
+  return useReducedMotion() ? fadingStackScreenOptions : stackScreenOptions;
 }
 
 /** iOS 26+: the system draws the sheet as Liquid Glass when our content has no background of its own. */
 export const liquidGlass = ios && isLiquidGlassAvailable();
 export const glassSheet = liquidGlass;
 
-/** Every sheet route (COMPONENTS.md "Sheet"): fits its content, has a grabber, and the OS owns the transition. */
+/**
+ * Every sheet route (COMPONENTS.md "Sheet"): fits its content, has a grabber, and the OS owns the transition.
+ * Android: the M3 bottom sheet's 28 dp corners on surfaceContainerLow; `Sheet` draws the handle (Android has no grabber).
+ * Web: a transparent modal, so the page stays below; `Sheet` draws the scrim and the card.
+ */
 export const sheetScreenOptions = {
   headerShown: false,
-  presentation: 'formSheet',
+  presentation: process.env.EXPO_OS === 'web' ? 'transparentModal' : 'formSheet',
   sheetAllowedDetents: 'fitToContents',
   sheetGrabberVisible: true,
   animation: 'default',
-  ...(glassSheet && { contentStyle: { backgroundColor: 'transparent' } }),
+  ...((glassSheet || process.env.EXPO_OS === 'web') && { contentStyle: { backgroundColor: 'transparent' } }),
+  ...(process.env.EXPO_OS === 'android' && { sheetCornerRadius: radius.xxl, contentStyle: { backgroundColor: colors.groupedBackground } }),
 } as const;
+
+/**
+ * What `Sheet` draws itself around a sheet route on Android and web. `handle`: the M3 drag handle (Android).
+ * `scrim`: the M3 scrim over the page (web). `gap`: room always left above a sheet, so it never reaches the status bar.
+ */
+export const sheetFrame = { handle: { width: 32, height: 4 }, scrim: 'rgba(0, 0, 0, 0.32)', gap: space.xxxl } as const;
 
 /** Minimum touch target: 44pt iOS, 48dp Android. */
 export const touchTarget = ios ? 44 : 48;
@@ -548,8 +677,8 @@ export const shift = { text: 8, title: 24 } as const;
 /** Arrival pop (`Pop`): text and cards grow from `from` to 1 and never past it; brand art (hand, stickers) may overshoot to `art`. */
 export const pop = { from: 0.92, art: 1.06 } as const;
 
-/** Pinned title bar of a tab root (`TitledScreen`). `blur`: the frosted bar on web. `gap`: room between the bar and the first content. */
-export const titleBar = { blur: 16, gap: space.md } as const;
+/** Pinned title bar of a tab root (`TitledScreen`). `gap`: room between the bar and the first content. */
+export const titleBar = { gap: space.md } as const;
 
 /**
  * Arriving content (MOTION.md §3): the first `max` rows come in `gap` ms apart, rising by `rise`.
@@ -595,6 +724,9 @@ export const ease = {
   /** Overshoots by ~10 % and settles: the pop of a picked sticker. */
   cssPop: cubicBezier(0.34, 1.56, 0.64, 1),
 } as const;
+
+/** MOTION.md "Select": a picked fill or label cross-fades in over the plain one (opacity only, so it stays under Reduce Motion). A Reanimated CSS transition. */
+export const selectFade = { transitionProperty: 'opacity', transitionDuration: duration.small, transitionTimingFunction: ease.cssOut } as const;
 
 // Android = official M3 tokens (ratio/stiffness) as damping = ratio·2·√stiffness at mass 1; iOS ≈ SwiftUI presets.
 export const spring = {
@@ -649,6 +781,7 @@ export const icons = {
   eyeOff: icon('eye.slash', 'visibility_off'),
   qr: icon('qrcode', 'qr_code_2'),
   drop: icon('sparkles', 'auto_awesome'),
+  explore: icon('sparkles', 'explore'), // the Entdecken tab: a compass, as the native Android tab
   filter: icon('line.3.horizontal.decrease', 'filter_list'),
   copy: icon('doc.on.doc', 'content_copy'),
   more: icon('ellipsis', 'more_horiz'),
@@ -670,6 +803,7 @@ export const icons = {
   addToPlan: icon('plus.circle', 'add_circle'),
   inPlan: icon('checkmark.circle.fill', 'check_circle'),
   close: icon('xmark', 'close'),
+  info: icon('info.circle', 'info'),
   plans: icon('hand.wave', 'waving_hand'),
   chevronDown: icon('chevron.down', 'keyboard_arrow_down'),
   check: icon('checkmark', 'check'),
@@ -701,5 +835,8 @@ export const icons = {
   catBeergarden: icon('mug.fill', 'sports_bar'),
   catCafe: icon('cup.and.saucer.fill', 'local_cafe'),
 } as const;
+
+/** Icons drawn in Material Symbols' filled style on Android and web (an "on" state whose glyph has no filled name of its own). */
+export const filledIcons: ReadonlySet<keyof typeof icons> = new Set(['kept']);
 
 export const iconSize = { inline: 16, body: 20, button: 24, hero: 28, art: 44, illustration: 120 } as const;

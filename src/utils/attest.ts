@@ -1,11 +1,12 @@
 import * as AppIntegrity from '@expo/app-integrity';
 import { api } from '@convex/_generated/api';
 import type { ConvexReactClient } from 'convex/react';
+import { DAY } from '@convex/lib/time';
 
 import { deviceId } from './device';
 import { store } from './guest';
 
-const REATTEST_MS = 30 * 86_400_000; // matches convex/attest.ts
+const REATTEST_MS = 30 * DAY; // matches convex/attest.ts
 
 /**
  * Proves to the server that this is our genuine app on a real device (App Attest / Play Integrity, flow: convex/attest.ts),

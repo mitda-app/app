@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { inArea, legUrl, nightEnd, pickHome, pickLeg, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
+import { geocodeUrl, inArea, legUrl, nightEnd, pickHome, pickLeg, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (s: string) => Date.parse(s); // ISO with offset
@@ -89,6 +89,11 @@ test('planUrl searches until the morning and inArea rejects nonsense', () => {
   assert.ok(inArea({ lat: 50.83, lng: 12.92 }));
   assert.ok(!inArea({ lat: 48.14, lng: 11.58 }));
   assert.ok(!inArea({ lat: NaN, lng: 12 }));
+});
+
+test('geocodeUrl: the text, and a lean toward a spot only when given', () => {
+  assert.equal(geocodeUrl('eul'), '/api/v1/geocode?text=eul&language=de');
+  assert.equal(geocodeUrl('eul', { lat: 50.83, lng: 12.92 }), '/api/v1/geocode?text=eul&language=de&place=50.83%2C12.92');
 });
 
 test('toSpots: kinds, town names, no repeats, nothing outside the area, addresses first', () => {

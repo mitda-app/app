@@ -1,10 +1,11 @@
 // Picking and timing an evening's legs from the live answers (docs/tech/SURPRISE_ME.md "v3"). Pure, tested in legs.test.ts.
 import type { LegAnswer, Mode } from '@convex/lib/transit';
+// Relative, with the extension, so the test runs under plain node.
+import { MIN } from '../../../convex/lib/time.ts';
 
 type Ok = Extract<LegAnswer, { kind: 'ok' }>;
 type Options = Record<Mode, LegAnswer>;
 
-const MIN = 60_000;
 const SHORT_WALK = 12; // minutes: always walk
 const LONG_WALK = 30; // minutes: never pick a walk longer than this on its own
 const WALK_SLACK = 5; // walking may take this much longer than the ride and still win

@@ -45,6 +45,8 @@ type Env = {
   readonly AUTH_EMAIL_FROM: string | undefined;
   readonly AUTH_GOOGLE_CLIENT_ID: string;
   readonly AUTH_GOOGLE_CLIENT_SECRET: string;
+  readonly GEMINI_API_KEY: string | undefined;
+  readonly GEMINI_MODEL: string | undefined;
   readonly IP_HASH_SALT: string;
   readonly PLAY_CLOUD_PROJECT_NUMBER: string | undefined;
   readonly PLAY_INTEGRITY_SERVICE_ACCOUNT: string | undefined;

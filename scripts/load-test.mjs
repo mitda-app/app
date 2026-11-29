@@ -64,11 +64,17 @@ function subscribe(client, op, ref, args, onEach) {
         if (first) record(op, performance.now() - t);
         else record(`${op} (update)`, 0);
         onEach?.(value);
-        if (first) (first = false), resolve({ value, stop });
+        if (first) {
+          first = false;
+          resolve({ value, stop });
+        }
       },
       (e) => {
         fail(op, e);
-        if (first) (first = false), resolve({ value: undefined, stop });
+        if (first) {
+          first = false;
+          resolve({ value: undefined, stop });
+        }
       },
     );
   });

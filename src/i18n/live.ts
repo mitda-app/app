@@ -1,4 +1,4 @@
-// Heimweg live surface: iOS Live Activity and the Android ongoing notification (src/live/heimweg.*).
+// Live surfaces (Heimweg, and `round` for a round on the night): iOS Live Activity and the Android ongoing notification (src/live/heimweg.*).
 // The Live Activity can't read i18n at runtime, so src/live bakes these strings into its layout on start.
 export const de = {
   name: 'Heimweg',
@@ -17,6 +17,26 @@ export const de = {
   changedTitle: 'Neue Verbindung: %{dep}',
   leaveNowTitle: 'Jetzt los: %{dep}',
   channel: 'Heimweg',
+
+  // A round on the night (src/live/round-*): Live Activity "Runde" and the Android notification.
+  round: {
+    name: 'Runde',
+    meetIn: 'Treffen in',
+    meetNow: 'Treffpunkt jetzt',
+    entrance: 'Am Eingang',
+    bar: 'Drinnen an der Bar',
+    preDrink: 'Vorglühen',
+    // "3 von 5 da"
+    hereOf: '%{n} von %{total} da',
+    onWay: '%{name} ist unterwegs',
+    here: '%{name} ist da',
+    late: '%{name} kommt später',
+    where: '%{name} fragt: Wo seid ihr?',
+    cantMake: '%{name} schafft es nicht',
+    // Android only: "Treffpunkt jetzt · Am Eingang", and the channel in the system settings.
+    meetNowTitle: 'Treffpunkt jetzt · %{spot}',
+    channel: 'Runden',
+  },
 };
 
 export const en: typeof de = {
@@ -34,4 +54,21 @@ export const en: typeof de = {
   changedTitle: 'New connection: %{dep}',
   leaveNowTitle: 'Leave now: %{dep}',
   channel: 'Way home',
+
+  round: {
+    name: 'Round',
+    meetIn: 'Meet in',
+    meetNow: 'Meet now',
+    entrance: 'At the entrance',
+    bar: 'Inside at the bar',
+    preDrink: 'Pre-drinks',
+    hereOf: '%{n} of %{total} here',
+    onWay: '%{name} is on the way',
+    here: '%{name} is here',
+    late: '%{name} is running late',
+    where: '%{name} asks: where are you?',
+    cantMake: '%{name} can’t make it',
+    meetNowTitle: 'Meet now · %{spot}',
+    channel: 'Rounds',
+  },
 };

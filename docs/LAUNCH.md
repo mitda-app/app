@@ -30,7 +30,7 @@ Some steps take days, so start them first.
 
 | What | Where | Cost (check) | Needed for | Status |
 |---|---|---|---|---|
-| **Apple Developer Program** | [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll/) | 99 €/year | The App Store and TestFlight. Without it none of these work on iPhones: push (reminders, drop, plan results), **Sign in with Apple** (app and web), universal links (`mitda.de` links opening the app), Live Activities | [ ] |
+| **Apple Developer Program** | [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll/) | 99 €/year | The App Store and TestFlight. Without it none of these work on iPhones: push (reminders, drop, plan results), **Sign in with Apple** (app and web), universal links (`mitda.de` links opening the app), Live Activities | [x] 2026-11-29 |
 | **Google Play Console** | [play.google.com/console](https://play.google.com/console/) | 25 US$ once | Google Play | [ ] |
 | **Domain `mitda.de`** (if not registered yet) | Any German registrar, e.g. INWX or Hetzner | About 1 €/month | Web app, shared links, email, universal links | [ ] check who owns it |
 | **Mailbox `hallo@mitda.de`** | A mail host, e.g. mailbox.org, or the registrar's mail | About 1–3 €/month | The DSA contact point and report address; it must be read ([LEGAL.md](tech/LEGAL.md)). Resend can only *send* | [ ] |
@@ -118,6 +118,7 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   | `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | From §2 |
   | `IP_HASH_SALT` | **New** random value (not the dev one) |
   | `TRANSIT_URL` | `http://motis:8080` |
+  | `GEMINI_API_KEY` | A Google AI Studio key. The finder reads source pages without structured data with it ([FINDS.md](tech/FINDS.md)). Optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite` |
   | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`, `APNS_BUNDLE_ID=de.mitda.app` | From §2 |
   | `APNS_PRODUCTION` | `1` (store and TestFlight builds use production APNs) |
 
@@ -142,7 +143,7 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - `EXPO_PUBLIC_CONVEX_HTTP_URL` only if a proxy serves HTTP actions under a path.
   - Reference this environment in `eas.json` → `build.production`.
 - [ ] **`app.json`:** `android.googleServicesFile: "./google-services.json"` (from Firebase, §2). Bump `version` per release; build numbers auto-increment (`appVersionSource: remote`).
-- [ ] **Universal links:** run `APPLE_TEAM_ID=… ANDROID_CERT_SHA256=… node scripts/well-known.mjs` before each web export. Take the SHA-256 from Play Console → App integrity → **App signing key**, not the upload key.
+- [ ] **Universal links:** set `APPLE_TEAM_ID` and `ANDROID_CERT_SHA256` as build variables of the web app in Coolify (the `Dockerfile` runs `scripts/well-known.mjs`), redeploy, then check both `/.well-known/` files return 200. Take the SHA-256 from Play Console → App integrity → **App signing key**, not the upload key. Today (2026-11-29) both files are 404 on mitda.de, so every link opens the site, also with the app installed: sign-in links fail ("open on the device you asked on") and vote links skip the app. iOS can take up to a day to fetch the Apple file; already installed builds may need an update or reinstall.
 - [ ] **Releases:** follow [tech/RELEASE.md](tech/RELEASE.md): backend first, EAS Update for JS (`--environment production`), `npm run api:save` after each release.
 - [ ] **Builds:**
   - `eas build --profile production --platform all`, then `eas submit`;
@@ -195,7 +196,8 @@ With store-signed builds (TestFlight and a Play internal test), on one iPhone an
   - the push arrives 30 min before leaving;
   - Live Activity on the Lock Screen and Dynamic Island; Live Update notification on Android;
   - an update from the server; it ends after the departure.
-- [ ] Universal links: a `mitda.de/v/…` and a `/e/…` link from WhatsApp open the app; without the app they open the web page.
+- [ ] Universal links: a `mitda.de/v/…`, a `/e/…`, a `/l/…` and a `/r/…` link from WhatsApp open the app; without the app they open the web page.
+- [ ] Email sign-in: ask for the link in the app, tap it in the mail app (Apple Mail, Gmail) → it signs in inside the app. In Gmail's in-app browser the page shows "In der App öffnen", which finishes it in the app. An `/invite/…` link opens the app on Android too (needs a build from 1.4.0 on).
 - [ ] Share card, vote page on the web, guest vote → sign-in claims it.
 - [ ] Light/dark mode, the largest text size, VoiceOver/TalkBack on the main screens (design checklist, [design/README.md](design/README.md)).
 - [ ] Poor network or flight mode: every screen shows a state, nothing hangs.

@@ -15,11 +15,11 @@
 
 ## Metadata
 
-`pageMeta` (`src/utils/seo.ts`) gives each public page its title, description, canonical URL, Open Graph (`de_DE`), Twitter card and, once the App Store link is set, the Safari app banner. Titles end in ` · mitda`. Descriptions stay at 140 characters or fewer, so a phone shows them whole: `clip` (`src/utils/structured-data.ts`) cuts a longer one, such as an event with a long place name, at a word. URLs come from `EXPO_PUBLIC_WEB_URL`, never from the request: behind the proxy the request carries the internal host. Event and place pages read their data on the server with `quick()` (one Convex query, at most 1.5 s, else a generic page).
+`appMeta(title)` (`src/utils/seo.ts`) titles an app page and marks it `noindex`; `tabTitle` appends ` · mitda`. The browser tab's title follows the front screen through `src/components/document-title.tsx`. `pageMeta` gives each public page its title, description, canonical URL, Open Graph (`de_DE`), Twitter card and, once the App Store link is set, the Safari app banner. Titles end in ` · mitda`. Descriptions stay at 140 characters or fewer, so a phone shows them whole: `clip` (`src/utils/structured-data.ts`) cuts a longer one, such as an event with a long place name, at a word. URLs come from `EXPO_PUBLIC_WEB_URL`, never from the request: behind the proxy the request carries the internal host. Event and place pages read their data on the server with `quick()` (one Convex query, at most 1.5 s, else a generic page).
 
-`src/app/+html.tsx` is Expo's default document with `lang="de"`, plus what every page shares: `theme-color` (flamingo), an SVG favicon, a 32 px PNG one, the `apple-touch-icon` (all in `public/`, rendered from the logo by `scripts/brand-assets.mjs`) and the site's `WebSite` and `Organization` JSON-LD (`siteLd`).
+`src/app/+html.tsx` is Expo's default document with `lang="de"`, plus what every page shares: `theme-color` for light and dark, the web manifest, `@font-face` rules with the display font and the icon font preloaded, an inline script that sets `<html lang>` from the visitor's language choice before first paint, a default `robots: noindex` for every page whose route sets no metadata of its own (an app page), an SVG favicon, a 32 px PNG one, the `apple-touch-icon` (all in `public/`, rendered from the logo by `scripts/brand-assets.mjs`) and the site's `WebSite` and `Organization` JSON-LD (`siteLd`).
 
-One `h1` per page: the tabs stay mounted under every other page (the stack's `anchor`), so `ScreenTitle` is level 1 only while its screen is in front.
+One `h1` per page, from the page's own content (`noBarTitle` keeps the stack's bar title out): the tabs stay mounted under every other page (the stack's `anchor`), so `ScreenTitle` is level 1 only while its screen is in front. The legal pages set their own metadata.
 
 ## Preview pictures
 

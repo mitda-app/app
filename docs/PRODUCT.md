@@ -123,8 +123,8 @@ Owner decision 2026-11-26. Six features, each useful to one person on day one an
 | Feature | In one line |
 |---|---|
 | **Auch solo** | Badge and filter for things you can go to alone. Needs no other users. |
-| **Offene Runde** | A group at an event takes people in ("Wir sind 3, noch 2 Plätze"). The group deal is the hook: "Noch 2 bis zur Freirunde". **Under-18s only meet under-18s, adults only adults.** No chat; the host answers each request. |
-| **Crew** | The people you plan with, found by themselves from vote links. No search, no friend requests. |
+| **Offene Runde** | A group at an event takes people in ("Wir sind 3, noch 2 Plätze"). The group deal is the hook: "Noch 2 bis zur Freirunde". **Under-18s only meet under-18s, adults only adults.** No chat; the host answers each request. Since 2026-11-29 (round v2): its own page with who comes (preset tags), where and when to meet (spot, time, a sign), preset quick messages on the night ("Bin da", "10 Min später") and a live surface on the lock screen. |
+| **Crew** | The people you plan with, found by themselves from vote links, and since 2026-11-29 from rounds: two people who both say "Gerne wieder" the morning after are crew. No search, no friend requests. The crew's home is a group in Pläne: "Ich bin heute unterwegs" / "Bin dabei", the crew's plans of the week, and crew-only rounds. |
 | **Friend signals** | "Lena und Max haben’s auf dem Schirm" on cards, from the crew's saves and votes. Can be switched off. |
 | **Folgen** | Follow a place; one push per new event and deal there. |
 | **Listen** | Save events and places; share a list by link, readable without an account. |
@@ -139,6 +139,7 @@ Validate every idea with real users before building.
 2. Organizer self-service.
 3. Permitted structured feeds (venue iCal/RSS, public city data).
 4. **No blind scraping** of other platforms, because texts/images are copyrighted. Store facts only and link to the source.
+5. **Funde** (owner, 2026-11-29): the backend reads a list of sources every hour (venue and city pages, iCal feeds, OpenStreetMap for places), finds new events, new places, changes and cancellations, and never lists anything twice. Admins decide in a queue; a source publishes on its own only after an admin switched that on for it. Facts only, as in 4, with one exception the owner decided the same day: the event's own picture from the source, always with its credit and a link. Design: [tech/FINDS.md](tech/FINDS.md).
 
 Every event has: source, last-verified timestamp, cancel/hide flag.
 

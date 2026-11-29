@@ -2,7 +2,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { dealAgeMin } from './age.ts';
 import { dealCap, guestLimit } from './redeem.ts';
-import { wallClock } from './time.ts';
+import { hhmm, wallClock } from './time.ts';
 
 export function activeDeal(ctx: QueryCtx, placeId: Id<'places'>) {
   return ctx.db
@@ -11,16 +11,22 @@ export function activeDeal(ctx: QueryCtx, placeId: Id<'places'>) {
     .first();
 }
 
+/** The place's active deal if it is valid at `ms`, else null: what a card at that time shows. */
+export async function dealAt(ctx: QueryCtx, placeId: Id<'places'>, ms: number, tz: string) {
+  const deal = await activeDeal(ctx, placeId);
+  return deal && dealValidAt(deal, ms, tz) ? deal : null;
+}
+
 export function dealValidAt(deal: Doc<'deals'>, ms: number, tz: string) {
   if (deal.validFromDate && ms < deal.validFromDate) return false;
   if (deal.validToDate && ms > deal.validToDate) return false;
   const w = wallClock(ms, tz);
   if (deal.validWeekdays.length && !deal.validWeekdays.includes(w.weekday)) return false;
-  const hhmm = `${String(w.h).padStart(2, '0')}:${String(w.min).padStart(2, '0')}`;
+  const at = hhmm(w.h * 60 + w.min);
   const from = deal.validFromTime ?? '00:00';
   const to = deal.validToTime ?? '23:59';
   // Ranges past midnight ("20:00"–"02:00") wrap around.
-  return from <= to ? hhmm >= from && hhmm <= to : hhmm >= from || hhmm <= to;
+  return from <= to ? at >= from && at <= to : at >= from || at <= to;
 }
 
 /** Client shape: tiers sorted ascending, no internal fields. `alcoholFree` is the variant for viewers under `ageMin`. */

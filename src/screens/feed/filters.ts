@@ -2,10 +2,11 @@ import { useSyncExternalStore } from 'react';
 import { AppState } from 'react-native';
 
 import type { Id } from '@convex/_generated/dataModel';
-import { feedWindow, nightDay, nightOffset, wallClock, type FeedRange } from '@convex/lib/time';
+import { CITY_TZ as TZ, NIGHT_CUT_H, nightDay, nightOffset, wallClock, type FeedRange } from '@convex/lib/time';
+import { metersApart, metersToRegion } from '@convex/lib/town';
 import type { Region } from '@/hooks/use-city';
 import { i18n, t } from '@/i18n';
-import { de, type Strings } from '@/i18n/de';
+import type { Category } from '@/utils/categories';
 import { queryClock } from '@/utils/clock';
 
 // The day strip, shared by Entdecken and the map. Windows: convex/lib/time.ts ("week" stays valid there, the strip has no use for it).
@@ -13,12 +14,9 @@ export type Range = Exclude<FeedRange, 'week'>;
 export const RANGES: Range[] = ['tonight', 'tomorrow', 'weekend', 'day2', 'day3', 'day4', 'day5', 'day6'];
 
 // One city for now; every label is in its time, not the device's (same as utils/format.ts).
-const TZ = 'Europe/Berlin';
-const HOUR = 3600_000;
 const fmt = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, ...options });
 const shortDay = fmt({ weekday: 'short' });
 const longDay = fmt({ weekday: 'long' });
-const dateLine = fmt({ weekday: 'short', day: 'numeric', month: 'short' });
 
 /** Noon of the day a single-night range starts on; null for the weekend. */
 const dayOf = (range: Range, now: number) => {
@@ -26,7 +24,7 @@ const dayOf = (range: Range, now: number) => {
   return n === null ? null : nightDay(n, now, TZ);
 };
 /** Before 06:00 "tonight" is the rest of last night, so the names shift by one: Heute Nacht · Heute · Morgen (= day2). */
-const lateNight = (now: number) => wallClock(now, TZ).h < 6;
+const lateNight = (now: number) => wallClock(now, TZ).h < NIGHT_CUT_H;
 type Name = 'lateNight' | 'tonight' | 'tomorrow' | 'weekend';
 const LATE_NAMES: Partial<Record<Range, Name>> = { tonight: 'lateNight', tomorrow: 'tonight', day2: 'tomorrow', weekend: 'weekend' };
 /** The range's own name, or null when it is called by its weekday. */
@@ -48,23 +46,11 @@ export function heroTitle(range: Range, now: number, name: string | undefined) {
   return t(`feed.${name ? 'heroNamed' : 'hero'}.${own ?? 'day'}`, { name, day: own ? undefined : longDay.format(dayOf(range, now)!) });
 }
 
-/** "Do., 26. Nov." for a single night, "Fr. – So., 29. Nov." for the weekend (from today on once it has begun). */
-export function dateLabel(range: Range, now: number) {
-  // The rest of last night is all on today's date.
-  const day = range === 'tonight' && lateNight(now) ? now : dayOf(range, now);
-  if (day !== null) return dateLine.format(day);
-  const [from, to] = feedWindow('weekend', now, TZ);
-  // A night belongs to the day it starts on; the window ends Monday 06:00.
-  const first = from - 6 * HOUR;
-  const last = to - 12 * HOUR;
-  return shortDay.format(first) === shortDay.format(last) ? dateLine.format(last) : `${shortDay.format(first)} – ${dateLine.format(last)}`;
-}
-
 /** The timeline's group of an event: the time of day within one night, the day when the range spans several. */
 export function timeGroup(range: Range, startsAt: number) {
-  if (range === 'weekend') return longDay.format(startsAt - 6 * HOUR);
+  if (range === 'weekend') return longDay.format(nightDay(0, startsAt, TZ));
   const h = wallClock(startsAt, TZ).h;
-  return t(`feed.group.${h < 6 ? 'late' : h < 18 ? 'day' : h < 21 ? 'evening' : 'night'}`);
+  return t(`feed.group.${h < NIGHT_CUT_H ? 'late' : h < 18 ? 'day' : h < 21 ? 'evening' : 'night'}`);
 }
 
 // One store for the whole app (same shape as utils/plan-tray): the day, so Entdecken and the map always show the same
@@ -98,15 +84,13 @@ export const FACT_FLAGS: Flag[] = ['openNow', 'free', 'deals', 'indoor', 'alcoho
 export const SOCIAL_FLAGS: Flag[] = ['solo', 'following'];
 export const FLAGS: Flag[] = [...FACT_FLAGS, ...SOCIAL_FLAGS];
 export const KINDS: KindFilter[] = ['all', 'events', 'places'];
-/**
- * Every category, for the feed filter, setup and the account card. One source: the label map in i18n/de.ts. A new
- * category is added there (plus its icon in components/media.tsx, which the type demands) and shows up everywhere.
- */
-export type Category = keyof Strings['category'];
-export const CATEGORIES = Object.keys(de.category) as Category[];
 
 /** What the feed is narrowed to. `flags` holds only the ones that are on, so equal filters are equal query arguments. */
-export type Filters = { kind: KindFilter; category?: Category; flags: Partial<Record<Flag, true>>; town?: { slug: string; id: Id<'towns'> | null } };
+export type Filters = { kind: KindFilter; category?: Category; flags: Partial<Record<Flag, true>>; town?: Place };
+/** Where (its own button, `PlaceSheet`): one town of a region (null = its city), or every town within `km` of the viewer. */
+export type Place = { slug: string; id: Id<'towns'> | null } | { slug: string; km: number };
+/** The distance steps the place sheet offers. */
+export const STEPS_KM = [10, 25];
 const NO_FILTERS: Filters = { kind: 'all', flags: {} };
 let filters = NO_FILTERS;
 const getFilters = () => filters;
@@ -122,21 +106,52 @@ export function toggleFlag(flag: Flag) {
   const { [flag]: on, ...rest } = filters.flags;
   setFilters({ ...filters, flags: on ? rest : { ...rest, [flag]: true } });
 }
-/** Picking the chosen place again clears it. A town is the region's: kept with its slug, so another region starts on all. */
-export const toggleTown = (slug: string, id: Id<'towns'> | null) =>
-  setFilters({ ...filters, town: filters.town?.slug === slug && filters.town.id === id ? undefined : { slug, id } });
-/** The town filter for this region: undefined = the whole region, null = the city itself, an id = that town. */
-export const townIn = (f: Filters, slug: string) => (f.town?.slug === slug ? f.town.id : undefined);
-export const resetFilters = () => setFilters(NO_FILTERS);
-
-/** The active filters in words, in the sheet's order: "Events", "Bars", "Flöha", "Kostenlos". Empty when nothing is filtered. */
-export const filterLabels = (f: Filters, { slug, city }: { slug: string; city?: Region }): string[] => {
-  const town = townIn(f, slug);
-  const where: string = (town === null ? city?.name : city?.towns.find((x) => x._id === town)?.name) ?? t('filter.where');
-  return [
-    ...(f.kind === 'all' ? [] : [t(`filter.${f.kind}`)]),
-    ...(f.category ? [t(`category.${f.category}`)] : []),
-    ...(town === undefined ? [] : [where]),
-    ...FLAGS.filter((x) => f.flags[x]).map((x) => t(`filter.${x}`)),
-  ];
+/** A place is the region's: kept with its slug, so another region starts on all. Undefined = the whole region. */
+export const setPlace = (town: Place | undefined) => setFilters({ ...filters, town });
+/** This region's place filter, if any. */
+export const placeIn = (f: Filters, slug: string) => (f.town?.slug === slug ? f.town : undefined);
+/** The town filter for this region: undefined = the whole region (or a distance), null = the city itself, an id = that town. */
+export const townIn = (f: Filters, slug: string) => {
+  const place = placeIn(f, slug);
+  return place && 'id' in place ? place.id : undefined;
 };
+/** The distance step for this region, if one is picked. */
+export const kmIn = (f: Filters, slug: string) => {
+  const place = placeIn(f, slug);
+  return place && 'km' in place ? place.km : undefined;
+};
+/** The filter sheet's reset: the place has its own button, so it stays. */
+export const resetFilters = () => setFilters({ ...NO_FILTERS, town: filters.town });
+/** Everything, the place too (the feed's "nothing found"). */
+export const resetAll = () => setFilters(NO_FILTERS);
+
+/** Where distances are measured from: the viewer when they are in or near the region, else its city centre. */
+export function originOf(region: Region, from: { lat: number; lng: number } | undefined) {
+  // shortcut: town centres stand in for their area, so "bis 10 km" is by town hall; fine for small towns, a big city counts whole
+  return from && metersToRegion(from, region) < NEAR_REGION_M ? from : region;
+}
+const NEAR_REGION_M = 30_000;
+/** The towns (null = the city) within `km` of the origin. */
+export const townsWithin = (region: Region, origin: { lat: number; lng: number }, km: number) =>
+  [{ _id: null, lat: region.lat, lng: region.lng }, ...region.towns].filter((x) => metersApart(origin, x) <= km * 1000).map((x) => x._id);
+
+/** Where the map goes for a place: the town or the distance's origin. None for the whole region: the camera flies in at street level, too close for all of it. */
+export function placeCentre(place: Place | undefined, region: Region, from: { lat: number; lng: number } | undefined) {
+  const at = !place ? undefined : 'km' in place ? originOf(region, from) : place.id === null ? region : region.towns.find((x) => x._id === place.id);
+  return at && { lat: at.lat, lng: at.lng };
+}
+
+/** The place in words, for the button: "Flöha", "Chemnitz", "bis 10 km". Undefined = the whole region. */
+export function placeLabel(f: Filters, { slug, city }: { slug: string; city?: Region }) {
+  const place = placeIn(f, slug);
+  if (!place) return undefined;
+  if ('km' in place) return t('filter.within', { km: place.km });
+  return (place.id === null ? city?.name : city?.towns.find((x) => x._id === place.id)?.name) ?? t('filter.where');
+}
+
+/** The filter sheet's filters in words, in its order: "Events", "Bars", "Kostenlos". Empty when nothing is filtered. The place: `placeLabel`. */
+export const filterLabels = (f: Filters): string[] => [
+  ...(f.kind === 'all' ? [] : [t(`filter.${f.kind}`)]),
+  ...(f.category ? [t(`category.${f.category}`)] : []),
+  ...FLAGS.filter((x) => f.flags[x]).map((x) => t(`filter.${x}`)),
+];

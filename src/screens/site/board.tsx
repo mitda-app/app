@@ -7,7 +7,7 @@ import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { feedWindow, wallClock } from '@convex/lib/time';
+import { CITY_TZ, feedWindow, MIN, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { brandBody, brandBodyBold, brandSurface, duration, radius, siteBoard as b, siteMotion as sm, siteType, space, touchTarget, type } from '@/constants/theme';
@@ -20,8 +20,6 @@ import { Css, LiveDot, m } from './motion';
 import { Band, onInk, Pitch } from './shell';
 
 const web = process.env.EXPO_OS === 'web';
-const TZ = 'Europe/Berlin';
-const MINUTE = 60_000;
 const NBSP = '\u00A0';
 
 const flip = (deg: number) => `transform:perspective(${b.depth}px) rotateX(${deg}deg)`;
@@ -145,7 +143,7 @@ function Row({ item, name, at, now, days, still }: { item: FeedItem | null; name
   );
 }
 
-const head = [brandBodyBold, quiet, { textTransform: 'uppercase', letterSpacing: 1 }] as const;
+const head = [brandBodyBold, quiet, { textTransform: 'uppercase', letterSpacing: b.track }] as const;
 
 /** Tonight as a departures board on ink, full width. Nothing at all when the loaded week is empty; its room is kept while loading. */
 export function Board({ week, now }: { week: readonly FeedItem[] | undefined; now: number }) {
@@ -156,7 +154,7 @@ export function Board({ week, now }: { week: readonly FeedItem[] | undefined; no
   const [seen, setSeen] = useState(false);
   const [page, setPage] = useState({ at: 0, from: -1 });
 
-  const list = week ? boardList(week, feedWindow('tonight', now, TZ)[1]) : null;
+  const list = week ? boardList(week, feedWindow('tonight', now, CITY_TZ)[1]) : null;
   const pages = list ? pageCount(list.items.length) : 0;
   const turns = web && !reduce && pages > 1;
   const empty = !!week && !week.length;
@@ -166,7 +164,7 @@ export function Board({ week, now }: { week: readonly FeedItem[] | undefined; no
     const tick = () => {
       const at = Date.now();
       setClock(at);
-      id = setTimeout(tick, MINUTE - (at % MINUTE));
+      id = setTimeout(tick, MIN - (at % MIN));
     };
     tick();
     return () => clearTimeout(id);
@@ -226,7 +224,7 @@ export function Board({ week, now }: { week: readonly FeedItem[] | undefined; no
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, minHeight: siteType.pitch.lineHeight }}>
               {list ? (
                 <View {...m('board-fade')} style={{ flexShrink: 1 }}>
-                  <Pitch color={onInk.fg}>{list.live ? t(wallClock(now, TZ).h < 6 ? 'feed.hero.lateNight' : 'feed.hero.tonight') : t('site.tonight.week')}</Pitch>
+                  <Pitch color={onInk.fg}>{list.live ? t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.hero.lateNight' : 'feed.hero.tonight') : t('site.tonight.week')}</Pitch>
                 </View>
               ) : null}
               {list?.live ? <LiveDot color={onInk.fg} /> : null}

@@ -1,10 +1,9 @@
 import { useQuery } from 'convex/react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import type { SearchBarCommands } from 'react-native-screens';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
@@ -14,7 +13,7 @@ import { Chip } from '@/components/chip';
 import { Appear, fadeIn, fadeOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message, VisibleCenter } from '@/components/screen-state';
-import { ScreenTitle } from '@/components/screen-title';
+import { ScreenTitle, TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedView } from '@/components/themed-view';
@@ -27,15 +26,22 @@ import { useTabFocused } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { useSignals } from '@/screens/crew';
 import { EventCard, EventCardSkeleton, PlaceCard, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
-import { CATEGORIES, useWhen, type Category } from '@/screens/feed/filters';
+import { useWhen } from '@/screens/feed/filters';
+import { CATEGORIES, type Category } from '@/utils/categories';
+
+import { SearchField } from './field';
 
 type Row = { key: string; event: FeedItem } | { key: string; place: FeedPlace } | { key: 'events' | 'places' };
 
 const TYPING_PAUSE = 250; // ms after the last key before the search runs
+const os = process.env.EXPO_OS;
 
 /**
  * The search tab: a name or a word finds every upcoming event and every place, whatever "Wann" and the
  * filters in Entdecken say. The category chips search on their own or narrow the text.
+ * iOS: the system's search field (`Stack.SearchBar`, in the tab bar on iOS 26) and the title at the top of the list.
+ * Android and web: the same mould as every tab root (`TitledScreen`), the field pinned under the title as its control.
+ * The keyboard waits for a tap there: opening the tab shows the chips and what they find, not a keyboard over them.
  */
 export function Search() {
   const router = useRouter();
@@ -46,19 +52,19 @@ export function Search() {
   const { age } = useAge();
   const signals = useSignals();
   const tabFocused = useTabFocused();
-  const [typed, setTyped] = useState('');
-  // Android: opening the tab puts the cursor in the field, as the iOS search tab does. The tab stays mounted, so
-  // `autoFocus` only covers the first visit; coming back from a page on top (tab still selected) doesn't refocus.
-  const searchBar = useRef<SearchBarCommands>(null);
-  useEffect(() => {
-    if (tabFocused && process.env.EXPO_OS === 'android') searchBar.current?.focus();
-  }, [tabFocused]);
-  const [text, setText] = useState('');
+  const { scrollY, onScroll } = useTitleScroll();
+  // Web: the query is in the address (?q=), so a reload or a shared link keeps it.
+  const { q } = useLocalSearchParams<{ q?: string }>();
+  const [typed, setTyped] = useState(() => (os === 'web' && typeof q === 'string' ? q : ''));
+  const [text, setText] = useState(typed.trim());
   const [category, setCategory] = useState<Category>();
   useEffect(() => {
     const id = setTimeout(() => setText(typed.trim()), TYPING_PAUSE);
     return () => clearTimeout(id);
   }, [typed]);
+  useEffect(() => {
+    if (os === 'web') router.setParams({ q: text || undefined });
+  }, [text, router]);
 
   const active = text.length >= MIN_QUERY || category !== undefined;
   // "Musik" finds music events: the labels are translated here, so the server gets the categories they name.
@@ -83,10 +89,106 @@ export function Search() {
   const [arrived, setArrived] = useState<ReadonlySet<string>>();
   if (!rows.length !== !arrived) setArrived(rows.length ? new Set(rows.map((r) => r.key)) : undefined);
 
-  return (
+  // `pinned`: Android and web, the room the pinned title and field leave (`TitledScreen`).
+  const list = (pinned?: number) => (
+    <Animated.FlatList
+      data={rows}
+      onScroll={pinned === undefined ? undefined : onScroll}
+      // Android: no overscroll stretch, which would pull the content away from the title drawn over it.
+      overScrollMode="never"
+      scrollEventThrottle={16}
+      keyExtractor={(row) => row.key}
+      // Cards that survive the next letter slide to their new place.
+      itemLayoutAnimation={slide}
+      renderItem={({ item, index }) => {
+        const first = !arrived || arrived.has(item.key);
+        // Only the top rows, which the list keeps mounted: nothing fades in while scrolling (MOTION.md §7).
+        const top = index + 1 < stagger.max;
+        return (
+          // A card the next letter adds or drops: a plain crossfade, no stagger per keystroke.
+          <Animated.View entering={first || !top ? undefined : fadeIn} exiting={top ? fadeOut : undefined}>
+            <StaggerIn index={first ? index + 1 : stagger.max} play={tabFocused}>
+              {'event' in item ? (
+                <EventCard item={item.event} age={age} signal={signals.events[item.event._id]} />
+              ) : 'place' in item ? (
+                <PlaceCard item={item.place} age={age} signal={signals.places[item.place._id]} />
+              ) : (
+                <SectionHeader level="editorial" title={t(`filter.${item.key}`)} />
+              )}
+            </StaggerIn>
+          </Animated.View>
+        );
+      }}
+      ListHeaderComponent={
+        <View style={{ gap: space.lg }}>
+          {/* The tab's title, like every tab root (owner, 2026-11-27): simply there, and it scrolls away with the list. */}
+          {pinned === undefined ? <ScreenTitle lines={2}>{t('search.hero')}</ScreenTitle> : null}
+          {/* Opening the tab: the chips arrive first, then what is below them (same move as the cards). */}
+          <StaggerIn index={0} play={tabFocused}>
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              keyboardShouldPersistTaps="handled"
+              accessibilityLabel={t('filter.category')}
+              // Bleed to the screen edge so the chips scroll under it, aligned with the content edge at rest.
+              style={{ marginHorizontal: -space.lg }}
+              contentContainerStyle={{
+                gap: space.sm,
+                paddingHorizontal: space.lg,
+                alignItems: 'center',
+              }}>
+              {CATEGORIES.map((c) => (
+                <Chip key={c} category={c} label={t(`category.${c}`)} selected={category === c} onPress={() => setCategory(category === c ? undefined : c)} />
+              ))}
+            </ScrollView>
+          </StaggerIn>
+        </View>
+      }
+      ListEmptyComponent={
+        // Keyed by state, so one fades out as the next fades in. Centred between the chips and the field on the keyboard.
+        <VisibleCenter aboveKeyboard={touchTarget + space.md}>
+          <StaggerIn index={1} play={tabFocused}>
+            <Appear key={state}>
+              {state === 'idle' ? (
+                <Message icon="search" title={t('search.idleTitle')} body={t('search.idle')} />
+              ) : state === 'loading' ? (
+                <View style={{ gap: space.lg }}>
+                  {/* The heading's room, so the cards don't move down when the results come. */}
+                  <Skeleton width="40%" height={space.xl} />
+                  <EventCardSkeleton />
+                  <EventCardSkeleton />
+                </View>
+              ) : (
+                <Message
+                  icon="kitten-lamp"
+                  title={t('search.emptyTitle')}
+                  body={t('search.empty')}
+                  action={{
+                    label: t('plans.toFeed'),
+                    onPress: () => router.navigate('/'),
+                  }}
+                />
+              )}
+            </Appear>
+          </StaggerIn>
+        </VisibleCenter>
+      }
+      contentInsetAdjustmentBehavior="automatic"
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      // iOS only (`contentInset`): the display title sits where every tab's does (`TitledScreen`).
+      contentInset={{ top: -barHeight }}
+      contentContainerStyle={{
+        ...pageContent,
+        gap: space.lg,
+        paddingTop: pinned ?? space.sm,
+      }}
+    />
+  );
+
+  return os === 'ios' ? (
     <ThemedView style={{ flex: 1 }}>
       <Stack.SearchBar
-        ref={searchBar}
         autoFocus
         placeholder={t('search.placeholder')}
         autoCapitalize="none"
@@ -97,91 +199,11 @@ export function Search() {
         onCancelButtonPress={() => setTyped('')}
         onClose={() => setTyped('')}
       />
-      <Animated.FlatList
-        data={rows}
-        keyExtractor={(row) => row.key}
-        // Cards that survive the next letter slide to their new place.
-        itemLayoutAnimation={slide}
-        renderItem={({ item, index }) => {
-          const first = !arrived || arrived.has(item.key);
-          // Only the top rows, which the list keeps mounted: nothing fades in while scrolling (MOTION.md §7).
-          const top = index + 1 < stagger.max;
-          return (
-            // A card the next letter adds or drops: a plain crossfade, no stagger per keystroke.
-            <Animated.View entering={first || !top ? undefined : fadeIn} exiting={top ? fadeOut : undefined}>
-              <StaggerIn index={first ? index + 1 : stagger.max} play={tabFocused}>
-                {'event' in item ? (
-                  <EventCard item={item.event} age={age} signal={signals.events[item.event._id]} />
-                ) : 'place' in item ? (
-                  <PlaceCard item={item.place} age={age} signal={signals.places[item.place._id]} />
-                ) : (
-                  <SectionHeader level="editorial" title={t(`filter.${item.key}`)} />
-                )}
-              </StaggerIn>
-            </Animated.View>
-          );
-        }}
-        ListHeaderComponent={
-          <View style={{ gap: space.lg }}>
-            {/* The tab's title, like every tab root (owner, 2026-11-27): simply there, and it scrolls away with the list. */}
-            <ScreenTitle lines={2}>{t('search.hero')}</ScreenTitle>
-            {/* Opening the tab: the chips arrive first, then what is below them (same move as the cards). */}
-            <StaggerIn index={0} play={tabFocused}>
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                keyboardShouldPersistTaps="handled"
-                accessibilityLabel={t('filter.category')}
-                // Bleed to the screen edge so the chips scroll under it, aligned with the content edge at rest.
-                style={{ marginHorizontal: -space.lg }}
-                contentContainerStyle={{
-                  gap: space.sm,
-                  paddingHorizontal: space.lg,
-                  alignItems: 'center',
-                }}>
-                {CATEGORIES.map((c) => (
-                  <Chip key={c} category={c} label={t(`category.${c}`)} selected={category === c} onPress={() => setCategory(category === c ? undefined : c)} />
-                ))}
-              </ScrollView>
-            </StaggerIn>
-          </View>
-        }
-        ListEmptyComponent={
-          // Keyed by state, so one fades out as the next fades in. Centred between the chips and the field on the keyboard.
-          <VisibleCenter aboveKeyboard={touchTarget + space.md}>
-            <StaggerIn index={1} play={tabFocused}>
-              <Appear key={state}>
-                {state === 'idle' ? (
-                  <Message icon="search" title={t('search.idleTitle')} body={t('search.idle')} />
-                ) : state === 'loading' ? (
-                  <View style={{ gap: space.lg }}>
-                    {/* The heading's room, so the cards don't move down when the results come. */}
-                    <Skeleton width="40%" height={space.xl} />
-                    <EventCardSkeleton />
-                    <EventCardSkeleton />
-                  </View>
-                ) : (
-                  <Message
-                    icon="kitten-lamp"
-                    title={t('search.emptyTitle')}
-                    body={t('search.empty')}
-                    action={{
-                      label: t('plans.toFeed'),
-                      onPress: () => router.navigate('/'),
-                    }}
-                  />
-                )}
-              </Appear>
-            </StaggerIn>
-          </VisibleCenter>
-        }
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="on-drag"
-        // iOS only (`contentInset`): the display title sits where every tab's does (`TitledScreen`).
-        contentInset={{ top: -barHeight }}
-        contentContainerStyle={{ ...pageContent, gap: space.lg, paddingTop: process.env.EXPO_OS === 'ios' ? space.sm : pageContent.padding }}
-      />
+      {list()}
     </ThemedView>
+  ) : (
+    <TitledScreen title={t('search.hero')} below={<SearchField value={typed} onChangeText={setTyped} />} scrollY={scrollY}>
+      {(inset) => list(inset.scrollTop)}
+    </TitledScreen>
   );
 }

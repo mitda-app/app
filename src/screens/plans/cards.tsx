@@ -6,7 +6,7 @@ import { View, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import type { api } from '@convex/_generated/api';
-import { DEFAULT_EVENT_MS } from '@convex/lib/weather';
+import { CITY_TZ, endOf } from '@convex/lib/time';
 import { isTonight, minutesUntil } from '@convex/lib/plan';
 import { AddToCalendar } from '@/components/add-to-calendar';
 import { AvatarStack } from '@/components/avatar-stack';
@@ -15,25 +15,24 @@ import { Button } from '@/components/button';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { stubLine } from '@/components/card-frame';
 import { Media, type Credit, type Kind } from '@/components/media';
 import { Appear, Pop, slide, Swap } from '@/components/motion';
+import { RailCard } from '@/components/rail-card';
 import { RollingNumber } from '@/components/rolling-number';
 import { StatusLine } from '@/components/status-line';
 import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
-import { useToast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
 import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
-import { brandArt, colors, icons, iconSize, planCard, radius, railCard, space, usePoster } from '@/constants/theme';
+import { useShareLink } from '@/hooks/use-share-link';
+import { brandArt, colors, icons, iconSize, planCard, radius, space, stubMaxScale, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { optionPath, optionWhere, useVote, VoteOptions } from '@/screens/vote/options';
-import { formatDay, formatRun, formatShort, formatTime } from '@/utils/format';
-import { openInMaps, shareLink } from '@/utils/share';
-
-/** The city's timezone, as in src/utils/format.ts. */
-export const TZ = 'Europe/Berlin';
+import { eventHref, mapsQuery, openPlaceInMaps, placeHref } from '@/utils/entry';
+import { formatDay, formatShort, formatTime } from '@/utils/format';
 
 export type Plan = FunctionReturnType<typeof api.plans.mine>[number];
 /** What `Media` needs of an entry, as the queries hand it out. */
@@ -56,17 +55,17 @@ export type Fixed = Picture & {
   names: string[];
   people: number;
   deal: { minGroupSize: number; perk: string } | null;
-  /** Rounds only: how I am in it. */
+  /** Rounds only: how I am in it, and when it meets. */
   my?: 'host' | 'accepted';
+  meetAt?: number;
   /** Plans only: where and until when, for the last connection home. */
   lat?: number | null;
   lng?: number | null;
   endsAt?: number | null;
 };
 
-const eventHref = (id: string) => ({ pathname: '/e/[id]', params: { id } }) as const;
-// shortcut: plan payloads carry no town, so a place outside the city is searched with the region's city name (the pin, where known, keeps it right); add `town` to them once plans span towns.
-const mapsQuery = (place: string, city: string | undefined) => `${place}, ${city ?? 'Chemnitz'}`;
+/** Where a fixed thing opens: a round has its own page (`/r/<roundId>`, its `key`); a plan's winner its event or place. */
+export const fixedPath = (x: Fixed) => (x.my ? `/r/${x.key}` : optionPath(x));
 
 /**
  * "Heute": the pill on the hero's picture while its evening is today. iOS: the symbol pulses (MOTION.md "Symbol
@@ -110,7 +109,7 @@ function StartsIn({ startsAt, now, color }: { startsAt: number; now: number; col
  */
 function useHomeHint(item: Fixed) {
   const from = item.lat != null && item.lng != null ? { lat: item.lat, lng: item.lng } : undefined;
-  const { answer } = useWayHome(item.cancelled ? undefined : from, item.endsAt ?? item.startsAt + DEFAULT_EVENT_MS);
+  const { answer } = useWayHome(item.cancelled ? undefined : from, endOf(item));
   return answer?.kind === 'last' ? t('evening.lastHome', { time: formatTime(answer.last.departs) }) : null;
 }
 
@@ -123,27 +122,26 @@ function useHomeHint(item: Fixed) {
  */
 export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; celebrate: boolean }) {
   const poster = usePoster();
-  const toast = useToast();
-  const tonight = isTonight(item.startsAt, now, TZ);
+  const shareLink = useShareLink();
+  const tonight = isTonight(item.startsAt, now, CITY_TZ);
   const who = item.names.length > 0 ? t('plans.in', { who: people(item.names, item.people), count: item.names.length }) : null;
   const homeHint = useHomeHint(item);
-  const share = async () => {
-    // `shareLink` fires the haptic of a copy itself.
-    if ((await shareLink(optionPath(item), item.title)) === 'copied') toast.show(t('action.copied'));
-  };
+  const share = () => void shareLink(optionPath(item), item.title);
   const where = optionWhere(item);
   const { city } = useCity();
-  const maps = where ? () => openInMaps(mapsQuery(where, city?.name), item.lat != null && item.lng != null ? { lat: item.lat, lng: item.lng } : undefined) : undefined;
+  // shortcut: plan payloads carry no town, so a place outside the city is searched with the region's city name (the pin,
+  // where known, keeps it right); add `town` to them once plans span towns.
+  const maps = where ? () => void openPlaceInMaps(where, null, item.lat != null && item.lng != null ? { lat: item.lat, lng: item.lng } : undefined) : undefined;
 
   return (
     <Pop play={celebrate}>
       {/* As `PosterCard` paints it; that one pads its content, and the picture here runs to the edge. */}
       <View style={[cardSurface, { backgroundColor: poster.bg, backgroundImage: poster.gradient } as ViewStyle]}>
-        <Link href={optionPath(item) as Href} asChild>
+        <Link href={fixedPath(item) as Href} asChild>
           <Link.Trigger>
             <Touchable
               accessibilityRole="link"
-              accessibilityLabel={[tonight ? t('plans.today') : null, item.title, formatShort(item.startsAt), item.placeName, who, homeHint].filter(Boolean).join(', ')}>
+              accessibilityLabel={[tonight ? t('plans.today') : null, item.title, formatShort(item.startsAt), item.placeName, item.meetAt ? t('plans.meet', { time: formatTime(item.meetAt) }) : null, who, homeHint].filter(Boolean).join(', ')}>
               <Link.AppleZoom>
                 <View>
                   <Media image={item.noImage ? null : item.image} credit={item.credit} kind={item.kind} seed={item._id} categories={item.categories} aspect={planCard.hero}>
@@ -154,11 +152,11 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
               <View style={{ padding: space.lg, gap: space.xs }}>
                 {/* The time in the display font, as on the feed's cards: it is what people scan for. */}
                 <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm }}>
-                  <ThemedText variant="displayStub" maxFontSizeMultiplier={1.4} style={{ color: poster.fg, fontVariant: ['tabular-nums'] }}>
+                  <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ color: poster.fg, fontVariant: ['tabular-nums'] }}>
                     {formatTime(item.startsAt)}
                   </ThemedText>
                   <ThemedText variant="subhead" style={{ color: poster.muted, flexShrink: 1 }}>
-                    {[formatDay(item.startsAt), item.placeName].filter(Boolean).join(' · ')}
+                    {[formatDay(item.startsAt), item.placeName, item.meetAt ? t('plans.meet', { time: formatTime(item.meetAt) }) : null].filter(Boolean).join(' · ')}
                   </ThemedText>
                 </View>
                 <ThemedText variant="title" style={{ color: poster.fg }}>
@@ -214,7 +212,7 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
               path={optionPath(item)}
               title={item.title}
               startsAt={item.startsAt}
-              location={where ? mapsQuery(where, city?.name) : undefined}
+              location={where ? mapsQuery(where, null, city?.name) : undefined}
               style={{ flexGrow: 1 }}
             />
           )}
@@ -288,35 +286,23 @@ export function VoteCard({ plan, onFix, onRemove }: { plan: Plan; onFix?: () => 
 /** A small poster for a rail: picture, title, one line. iOS: the picture zooms into the detail page, long-press peeks. */
 export function RailPoster({ item }: { item: PosterItem }) {
   const event = item.kind === 'event';
-  const path = `/${event ? 'e' : 'p'}/${item._id}`;
   const place = event ? item.placeName : item.title;
-  const { city } = useCity();
+  const share = useShareLink();
   return (
-    <Link href={event ? eventHref(item._id) : { pathname: '/p/[id]', params: { id: item._id } }} asChild>
-      <Link.Trigger>
-        <Touchable accessibilityRole="link" style={{ ...cardSurface, width: railCard }}>
-          <Link.AppleZoom>
-            <View>
-              <Media image={item.noImage ? null : item.image} credit={item.credit} kind={item.kind} seed={item._id} categories={item.categories} aspect={planCard.poster} />
-            </View>
-          </Link.AppleZoom>
-          <View style={{ padding: space.md, gap: space.xxs }}>
-            <ThemedText variant="headline" numberOfLines={2}>
-              {item.title}
-            </ThemedText>
-            <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={1}>
-              {item.startsAt != null
-                ? [formatRun({ startsAt: item.startsAt, runsUntil: item.runsUntil }) ?? `${formatDay(item.startsAt)} ${formatTime(item.startsAt)}`, item.placeName].filter(Boolean).join(' · ')
-                : t('kind.place')}
-            </ThemedText>
-          </View>
-        </Touchable>
-      </Link.Trigger>
-      <Link.Preview />
-      <Link.Menu>
-        <Link.MenuAction title={t('action.share')} icon="square.and.arrow.up" onPress={() => shareLink(path, item.title)} />
-        {place ? <Link.MenuAction title={t('action.maps')} icon="map" onPress={() => openInMaps(mapsQuery(place, city?.name))} /> : null}
-      </Link.Menu>
-    </Link>
+    <RailCard
+      href={event ? eventHref(item._id) : placeHref(item._id)}
+      kind={item.kind}
+      id={item._id}
+      title={item.title}
+      image={item.image}
+      credit={item.credit}
+      noImage={item.noImage}
+      categories={item.categories}
+      line={item.startsAt != null ? [stubLine({ startsAt: item.startsAt, runsUntil: item.runsUntil }), item.placeName].filter(Boolean).join(' · ') : t('kind.place')}
+      actions={[
+        { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/${event ? 'e' : 'p'}/${item._id}`, item.title) },
+        ...(place ? [{ title: t('action.maps'), icon: 'map' as const, onPress: () => void openPlaceInMaps(place, null) }] : []),
+      ]}
+    />
   );
 }

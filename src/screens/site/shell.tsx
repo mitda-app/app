@@ -1,4 +1,4 @@
-// The public site's building blocks (docs/tech/SITE.md): bands, the nav, the footer, step tiles, answers, the closing
+// The public site's building blocks (docs/tech/SITE.md): bands, the nav, a page's hero, the footer, step tiles, the closing
 // poster. A brand surface outside the app (BRAND.md rule 5), so it goes big, but with the same tokens and components.
 // Every row here wraps by itself (flex-basis), never by window width: the server renders the same page as the browser.
 import { Link, usePathname, type Href } from 'expo-router';
@@ -114,7 +114,8 @@ export function SitePage({ children, overlay }: { children: ReactNode; overlay?:
   return (
     <ThemedView style={{ flex: 1 }} {...m('site')}>
       <SiteMotion />
-      <ScrollView contentInsetAdjustmentBehavior="automatic">
+      {/* The sticky action floats over the end of the page: leave it room, so the footer is never under it. */}
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={overlay ? { paddingBottom: control.lg + space.xl } : undefined}>
         {children}
         <Footer />
       </ScrollView>
@@ -234,7 +235,7 @@ export function SiteLink({ href, label, color, chevron }: { href: string; label:
 }
 
 /** The top of every site page: the wordmark (home) and the two other pages, in the colours of the band it sits in. */
-export function SiteNav(_: { /** No longer needed: the band says it. */ onBrand?: boolean }) {
+export function SiteNav() {
   return (
     <View
       role="navigation"
@@ -250,6 +251,52 @@ export function SiteNav(_: { /** No longer needed: the band says it. */ onBrand?
         <SiteLink href="/about" label={t('site.nav.about')} />
       </View>
     </View>
+  );
+}
+
+/** The eyebrow over a hero's headline, quiet in its band's colours. */
+function Eyebrow({ children, hero }: { children: string; hero: boolean }) {
+  const on = useOn();
+  return (
+    <ThemedText {...(hero ? m('in') : null)} variant="label" style={[brandBodyBold, { color: on.muted }]}>
+      {children}
+    </ThemedText>
+  );
+}
+
+/**
+ * The top of a site page: the nav, then the eyebrow, the headline and the action (`children`) beside the page's picture
+ * (`art`). `hero` false: the same frame further down a page (the start page's venue band), without the nav, and the
+ * eyebrow arrives with the band. `artFirst`: on a phone the picture stands above the text.
+ */
+export function SiteHero({
+  tone,
+  size,
+  eyebrow,
+  art,
+  artFirst,
+  hero = true,
+  children,
+}: {
+  tone: Tone;
+  size?: keyof typeof rooms;
+  eyebrow: string;
+  art: ReactNode;
+  artFirst?: boolean;
+  hero?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Band tone={tone} size={size} style={hero ? { paddingTop: space.lg, gap: space.xxl } : undefined}>
+      {hero ? <SiteNav /> : null}
+      <View style={{ flexDirection: 'row', flexWrap: artFirst ? 'wrap-reverse' : 'wrap', alignItems: 'center', gap: space.xxl }}>
+        <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: site.wide, gap: space.lg }}>
+          <Eyebrow hero={hero}>{eyebrow}</Eyebrow>
+          {children}
+        </View>
+        <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column }}>{art}</View>
+      </View>
+    </Band>
   );
 }
 
@@ -316,49 +363,6 @@ export function Steps({ steps }: { steps: readonly { title: string; body: string
   );
 }
 
-/**
- * Objection → answer → one line of why, two to a row when there is room. The answer is the star: the quote and the why
- * only fade in, the answer comes down onto its line. `q` is optional (a plain list of statements).
- */
-export function Answers({ rows }: { rows: readonly { q?: string; a: string; d: string }[] }) {
-  const on = useOn();
-  return (
-    <View
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        columnGap: space.xxl,
-        rowGap: space.xxl,
-      }}>
-      {rows.map((r) => (
-        <View
-          key={r.a + r.d}
-          style={{
-            flexGrow: 1,
-            flexShrink: 1,
-            flexBasis: site.wide,
-            gap: space.sm,
-            paddingTop: space.xl,
-            borderTopWidth: StyleSheet.hairlineWidth,
-            borderTopColor: on.line,
-          }}>
-          {r.q ? (
-            <ThemedText {...m('fade')} style={[brandBody, { color: on.muted }]}>
-              {r.q}
-            </ThemedText>
-          ) : null}
-          <ThemedText {...mt('land', 0, 'balance')} variant="display" style={[siteShell.type.answer, { color: on.fg }]}>
-            {r.a}
-          </ThemedText>
-          <ThemedText {...mt('fade', 0, 'pretty')} style={[brandBody, { color: on.muted, maxWidth: site.measure }]}>
-            {r.d}
-          </ThemedText>
-        </View>
-      ))}
-    </View>
-  );
-}
-
 const FAQ_CSS = `
 div[data-m=faq-body]{display:grid;grid-template-rows:0fr;transition:grid-template-rows ${siteShell.faq.ms}ms ${siteMotion.out}}
 div[data-m=faq-body][data-open=true]{grid-template-rows:1fr}
@@ -394,7 +398,7 @@ export function Faq({ rows }: { rows: readonly { q: string; a: string; d: string
               <ThemedText variant="headline" style={[brandBodyBold, siteShell.faq.q, { flex: 1, color: on.fg }]}>
                 {r.q}
               </ThemedText>
-              <View {...(web ? { dataSet: { m: 'faq-icon', open: shown } } : null)} style={{ width: control.md, height: control.md, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: on.fg }}>
+              <View {...(web ? { dataSet: { m: 'faq-icon', open: shown } } : null)} style={{ width: control.md, height: control.md, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', borderWidth: siteShell.faq.edge, borderColor: on.fg }}>
                 <Icon name="add" size="inline" color={on.fg} />
               </View>
             </Touchable>

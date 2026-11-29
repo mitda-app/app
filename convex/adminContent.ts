@@ -1,55 +1,58 @@
 // Admin content tools (docs/tech/MANAGE.md "Rework v2"): overview, lists across all venues, organizers, users, house organizer.
 // The review queue and the single-item actions live in convex/admin.ts.
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, v, type PropertyValidators, type Validator } from 'convex/values';
 
 import { components } from './_generated/api';
-import type { Doc, Id, TableNames } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { allPlaces, EVENT_STATUSES, STALE_AFTER } from './admin';
+import {
+  allPlaces,
+  cityEvents,
+  dealOut,
+  eventOut,
+  EVENT_STATUSES,
+  imageLink,
+  organizerText,
+  pendingChanges,
+  pendingQueue,
+  placeText,
+  seriesOut,
+  STALE_AFTER,
+  stalePlaces,
+} from './admin';
 import { townIdFor } from './cities';
+import { flagDuplicate, openFinds } from './finds';
 import { awarenessQueue } from './awareness';
 import { audit, ensureHouse as ensureHouseOf, houseOf, isTrusted, requireAdmin } from './lib/access';
 import { banUser as ban, unbanUser as unban } from './lib/bans';
-import { dealAgeMin } from './lib/age';
-import { cleanImageUrl, imageFor } from './lib/images';
-import { activated, dealCap } from './lib/redeem';
+import { cached } from './lib/cache';
+import { cityBySlug } from './lib/city';
+import { imageFor } from './lib/images';
+import { activated } from './lib/redeem';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { newShareToken } from './lib/plan';
-import { fromWallClock, wallClock } from './lib/time';
+import { INVITE_TTL } from './lib/team';
+import { DAY, fromWallClock, localDate, wallClock } from './lib/time';
 import { mirrorImages } from './mirror';
-import { entrance } from './schema';
+import { entrance, setting } from './schema';
 import { findStockPhoto } from './stock';
 import { removeUser } from './users';
 
-const DAY = 86_400_000;
 const ROWS = 200; // rows one list returns
-const INVITE_TTL = 7 * DAY; // same as convex/team.ts
-const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
 const reviewState = v.union(v.literal('pending'), v.literal('rejected'));
 const cityArgs = { cityId: v.optional(v.id('cities')), citySlug: v.optional(v.string()) };
 
+/** The args of an "Inhalte" list: a name search and filters by status, venue and more. */
+const listArgs = <S extends Validator<string, 'required', string>, E extends PropertyValidators>(status: S, extra: E) => ({
+  search: v.optional(v.string()),
+  filter: v.optional(v.object({ status: v.optional(status), organizerId: v.optional(v.id('organizers')), ...extra })),
+});
+
 /** The city by id or slug; neither is an error (no silent default region). */
 async function cityOf(ctx: QueryCtx, { cityId, citySlug }: { cityId?: Id<'cities'>; citySlug?: string }) {
-  const city = cityId
-    ? await ctx.db.get(cityId)
-    : citySlug
-      ? await ctx.db
-          .query('cities')
-          .withIndex('by_slug', (q) => q.eq('slug', citySlug))
-          .unique()
-      : null;
+  const city = cityId ? await ctx.db.get(cityId) : citySlug ? await cityBySlug(ctx, citySlug) : null;
   if (!city) throw new ConvexError('no city');
   return city;
-}
-
-/** `get` that reads each document once per function run (rows of one list share places and organizers). */
-function cached(ctx: QueryCtx) {
-  const cache = new Map<string, Promise<unknown>>();
-  return <T extends TableNames>(id: Id<T> | undefined | null) => {
-    if (!id) return Promise.resolve(null);
-    if (!cache.has(id)) cache.set(id, ctx.db.get(id));
-    return cache.get(id) as Promise<Doc<T> | null>;
-  };
 }
 
 /** Case-insensitive "contains" over a row's names; no search = everything matches. */
@@ -96,19 +99,12 @@ export const adoptCurated = mutation({
     const places = (
       await ctx.db
         .query('places')
-        .withIndex('by_city', (q) => q.eq('cityId', city._id))
+        .withIndex('by_city_status', (q) => q.eq('cityId', city._id))
         .take(SCAN)
     ).filter((p) => !p.organizerId);
     // shortcut: looks at the first 1000 places and the 1000 oldest events per status (no index on a missing organizerId);
     // rows behind that window are never seen. Page with a cursor when a city passes 1000 events in one status.
-    const events: Doc<'events'>[] = [];
-    for (const status of EVENT_STATUSES) {
-      const rows = await ctx.db
-        .query('events')
-        .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', status))
-        .take(SCAN);
-      events.push(...rows.filter((e) => !e.organizerId));
-    }
+    const events = (await cityEvents(ctx, city._id, SCAN)).filter((e) => !e.organizerId);
     await Promise.all([...places.slice(0, BATCH), ...events.slice(0, BATCH)].map((doc) => ctx.db.patch(doc._id, { organizerId })));
     const counts = { places: Math.min(places.length, BATCH), events: Math.min(events.length, BATCH) };
     await audit(ctx, { user }, 'admin.house.adopt', { organizerId, detail: `${counts.places} places, ${counts.events} events` });
@@ -125,28 +121,19 @@ export const overview = query({
     await requireAdmin(ctx);
     // shortcut: every number is a bounded read (limits below) and stops growing at its limit; fine for one city and a few
     // thousand rows. Keep counters in a table when a number gets near its limit.
-    const [requests, events, deals, activeSeries, places, cities, users, organizers, allDeals, plans, redemptions] = await Promise.all([
-      ctx.db
-        .query('requests')
-        .withIndex('by_status', (q) => q.eq('status', 'pending'))
-        .take(200),
-      ctx.db
-        .query('events')
-        .withIndex('by_review', (q) => q.eq('review', 'pending'))
-        .take(200),
-      ctx.db
-        .query('deals')
-        .withIndex('by_review', (q) => q.eq('review', 'pending'))
-        .take(200),
-      ctx.db
-        .query('eventSeries')
-        .withIndex('by_status', (q) => q.eq('status', 'active'))
-        .take(500),
-      allPlaces(ctx), // 1000 per city
-      ctx.db.query('cities').collect(),
+    const cities = await ctx.db.query('cities').collect();
+    const [[requests, events, deals, activeSeries], places, placeChanges, stale, awareness, users, organizers, allDeals, plans, redemptions] = await Promise.all([
+      pendingQueue(ctx, 200),
+      allPlaces(ctx, cities), // 1000 per city, for the count
+      pendingChanges(ctx, 200),
+      stalePlaces(ctx, now, 1000),
+      awarenessQueue(ctx),
       ctx.db.query('users').take(2000),
       ctx.db.query('organizers').take(500),
-      ctx.db.query('deals').take(1000),
+      ctx.db
+        .query('deals')
+        .withIndex('by_status', (q) => q.eq('status', 'active'))
+        .take(1000),
       ctx.db
         .query('plans')
         .withIndex('by_creation_time', (q) => q.gte('_creationTime', now - 7 * DAY))
@@ -163,23 +150,26 @@ export const overview = query({
         const w = wallClock(now, city.timezone);
         // City-local calendar days: today 00:00 up to 7 days later.
         const starts = Array.from({ length: 8 }, (_, i) => fromWallClock(w.y, w.m, w.d + i, 0, city.timezone));
-        const published = await ctx.db
-          .query('events')
-          .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published'))
-          .take(2000);
-        publishedEvents += published.length;
+        const published = (lo?: number, hi?: number) =>
+          ctx.db
+            .query('events')
+            .withIndex('by_city_status_start', (q) => {
+              const all = q.eq('cityId', city._id).eq('status', 'published');
+              return lo === undefined || hi === undefined ? all : all.gte('startsAt', lo).lt('startsAt', hi);
+            })
+            .take(2000);
+        // The week's own range: a city with more than 2000 events in total still counts its next 7 days right.
+        const [all, week] = await Promise.all([published(), published(starts[0], starts[7])]);
+        publishedEvents += all.length;
         return {
           cityId: city._id,
           cityName: city.name,
           citySlug: city.slug,
-          days: starts.slice(0, 7).map((from, i) => {
-            const day = wallClock(from, city.timezone);
-            return {
-              date: `${day.y}-${String(day.m).padStart(2, '0')}-${String(day.d).padStart(2, '0')}`,
-              from,
-              count: published.filter((e) => e.startsAt >= from && e.startsAt < starts[i + 1]).length,
-            };
-          }),
+          days: starts.slice(0, 7).map((from, i) => ({
+            date: localDate(from, city.timezone),
+            from,
+            count: week.filter((e) => e.startsAt >= from && e.startsAt < starts[i + 1]).length,
+          })),
         };
       }),
     );
@@ -190,9 +180,10 @@ export const overview = query({
         events: events.length,
         deals: deals.length,
         series: activeSeries.filter((s) => s.review === 'pending').length,
-        placeChanges: places.filter((p) => p.pendingChange).length,
-        awareness: (await awarenessQueue(ctx, places)).length,
-        stalePlaces: places.filter((p) => p.status === 'published' && p.verifiedAt < now - STALE_AFTER).length,
+        placeChanges: placeChanges.length,
+        awareness: awareness.length,
+        stalePlaces: stale.length,
+        finds: await openFinds(ctx),
       },
       coverage,
       numbers: {
@@ -200,7 +191,7 @@ export const overview = query({
         organizers: organizers.length,
         places: places.length,
         publishedEvents, // all published events, past ones included
-        activeDeals: allDeals.filter((d) => d.status === 'active').length,
+        activeDeals: allDeals.length,
         plans7d: plans.length,
         redemptions7d: redemptions.filter(activated).length,
       },
@@ -212,18 +203,47 @@ export const overview = query({
 // shortcut (all four): bounded reads, then name search and filters in memory, 200 rows out. Fine for one city;
 // add search indexes and pagination when a table passes its read limit.
 
+const isStale = (p: Doc<'places'>, now: number | undefined) => now !== undefined && p.status === 'published' && p.verifiedAt < now - STALE_AFTER;
+
+/** A place as the admin lists show it. */
+async function placeRow(ctx: QueryCtx, p: Doc<'places'>, stale: boolean, get: ReturnType<typeof cached>) {
+  const organizer = await get(p.organizerId);
+  return {
+    _id: p._id,
+    cityId: p.cityId,
+    name: p.name,
+    address: p.address,
+    lat: p.lat,
+    lng: p.lng,
+    radiusM: p.radiusM ?? null,
+    entrances: p.entrances ?? [],
+    categories: p.categories,
+    setting: p.setting,
+    priceLevel: p.priceLevel,
+    tags: p.tags,
+    status: p.status,
+    tier: p.tier ?? 'normal',
+    hype: p.hype ?? null,
+    hypeOverride: p.hypeOverride ?? null,
+    verifiedAt: p.verifiedAt,
+    stale,
+    pendingChange: p.pendingChange ?? null,
+    reviewNote: p.reviewNote ?? null,
+    ...(await imageFor(ctx, p)),
+    imageUrl: p.imageUrl ?? null,
+    organizerId: p.organizerId ?? null,
+    organizerName: organizer?.name ?? null,
+    isHouse: organizer?.isHouse ?? false,
+  };
+}
+
 export const places = query({
   args: {
-    search: v.optional(v.string()),
-    filter: v.optional(
-      v.object({
-        status: v.optional(v.union(v.literal('published'), v.literal('hidden'))),
-        organizerId: v.optional(v.id('organizers')),
-        noImage: v.optional(v.boolean()), // true = places without a picture of their own
-        stale: v.optional(v.boolean()), // true = published and not checked for 30 days (needs `now`)
-        review: v.optional(v.boolean()), // true = a name/address change waits
-      }),
-    ),
+    ...listArgs(v.union(v.literal('published'), v.literal('hidden')), {
+      noImage: v.optional(v.boolean()), // true = places without a picture of their own
+      stale: v.optional(v.boolean()), // true = published and not checked for 30 days (needs `now`)
+      review: v.optional(v.boolean()), // true = a name/address change waits
+    }),
     now: v.optional(v.number()),
   },
   handler: async (ctx, { search, filter = {}, now }) => {
@@ -234,8 +254,11 @@ export const places = query({
           .query('places')
           .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
           .take(1000)
-      : await allPlaces(ctx);
-    const isStale = (p: Doc<'places'>) => now !== undefined && p.status === 'published' && p.verifiedAt < now - STALE_AFTER;
+      : filter.review
+        ? await pendingChanges(ctx, 1000)
+        : filter.stale && now !== undefined
+          ? await stalePlaces(ctx, now, 1000)
+          : await allPlaces(ctx);
     const get = cached(ctx);
     return Promise.all(
       all
@@ -244,56 +267,33 @@ export const places = query({
             matches(search, p.name, p.address) &&
             (!filter.status || p.status === filter.status) &&
             (!filter.noImage || !hasOwnImage(p)) &&
-            (!filter.stale || isStale(p)) &&
+            (!filter.stale || isStale(p, now)) &&
             (!filter.review || !!p.pendingChange),
         )
         .sort((a, b) => a.name.localeCompare(b.name))
         .slice(0, ROWS)
-        .map(async (p) => {
-          const organizer = await get(p.organizerId);
-          return {
-            _id: p._id,
-            cityId: p.cityId,
-            name: p.name,
-            address: p.address,
-            lat: p.lat,
-            lng: p.lng,
-            radiusM: p.radiusM ?? null,
-            entrances: p.entrances ?? [],
-            categories: p.categories,
-            setting: p.setting,
-            priceLevel: p.priceLevel,
-            tags: p.tags,
-            status: p.status,
-            tier: p.tier ?? 'normal',
-            hype: p.hype ?? null,
-            hypeOverride: p.hypeOverride ?? null,
-            verifiedAt: p.verifiedAt,
-            stale: isStale(p),
-            pendingChange: p.pendingChange ?? null,
-            reviewNote: p.reviewNote ?? null,
-            ...(await imageFor(ctx, p)),
-            imageUrl: p.imageUrl ?? null,
-            organizerId: p.organizerId ?? null,
-            organizerName: organizer?.name ?? null,
-            isHouse: organizer?.isHouse ?? false,
-          };
-        }),
+        .map((p) => placeRow(ctx, p, isStale(p, now), get)),
     );
+  },
+});
+
+/** One place as a row of `places`, or null; the place editor reads this instead of the list. */
+export const place = query({
+  args: { placeId: v.string(), now: v.optional(v.number()) },
+  handler: async (ctx, { placeId, now }) => {
+    await requireAdmin(ctx);
+    const id = ctx.db.normalizeId('places', placeId);
+    const p = id && (await ctx.db.get(id));
+    return p ? placeRow(ctx, p, isStale(p, now), cached(ctx)) : null;
   },
 });
 
 export const events = query({
   args: {
-    search: v.optional(v.string()),
-    filter: v.optional(
-      v.object({
-        status: v.optional(v.union(v.literal('draft'), v.literal('published'), v.literal('cancelled'), v.literal('hidden'))),
-        organizerId: v.optional(v.id('organizers')),
-        noImage: v.optional(v.boolean()), // true = no picture of its own (it may still inherit its place's)
-        review: v.optional(reviewState),
-      }),
-    ),
+    ...listArgs(v.union(v.literal('draft'), v.literal('published'), v.literal('cancelled'), v.literal('hidden')), {
+      noImage: v.optional(v.boolean()), // true = no picture of its own (it may still inherit its place's)
+      review: v.optional(reviewState),
+    }),
     scope: v.optional(v.union(v.literal('upcoming'), v.literal('past'), v.literal('all'))), // default 'upcoming'
     now: v.number(),
   },
@@ -340,97 +340,49 @@ export const events = query({
         )
         .sort((a, b) => (upcoming ? a.e.startsAt - b.e.startsAt : b.e.startsAt - a.e.startsAt))
         .slice(0, ROWS)
-        .map(async ({ e, place }) => ({
-          _id: e._id,
-          cityId: e.cityId,
-          title: e.title,
-          startsAt: e.startsAt,
-          endsAt: e.endsAt ?? null,
-          categories: e.categories,
-          setting: e.setting,
-          isFree: e.isFree,
-          priceMin: e.priceMin ?? null,
-          priceMax: e.priceMax ?? null,
-          ageMin: e.ageMin ?? null,
-          ageMax: e.ageMax ?? null,
-          ticketUrl: e.ticketUrl ?? null,
-          source: e.source,
-          status: e.status,
-          review: e.review ?? null,
-          reviewNote: e.reviewNote ?? null,
-          seriesId: e.seriesId ?? null,
-          ...(await imageFor(ctx, e, place)),
-          placeId: e.placeId ?? null,
-          placeName: place?.name ?? null,
-          organizerId: e.organizerId ?? null,
-          organizerName: (await get(e.organizerId))?.name ?? null,
-        })),
+        .map(({ e }) => eventOut(ctx, get, e)),
     );
   },
 });
 
 export const deals = query({
-  args: {
-    search: v.optional(v.string()),
-    filter: v.optional(
-      v.object({
-        status: v.optional(v.union(v.literal('draft'), v.literal('active'), v.literal('paused'))),
-        organizerId: v.optional(v.id('organizers')),
-        review: v.optional(reviewState),
-      }),
-    ),
-  },
+  args: listArgs(v.union(v.literal('draft'), v.literal('active'), v.literal('paused')), { review: v.optional(reviewState) }),
   handler: async (ctx, { search, filter = {} }) => {
     await requireAdmin(ctx);
-    const all = await ctx.db.query('deals').order('desc').take(1000); // newest 1000
+    const { organizerId, status } = filter;
+    // A venue's deals hang on its places: all of them, not the venue's share of the newest 1000.
+    const all = organizerId
+      ? (
+          await Promise.all(
+            (
+              await ctx.db
+                .query('places')
+                .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
+                .take(100)
+            ).map((p) =>
+              ctx.db
+                .query('deals')
+                .withIndex('by_place_status', (q) => (status ? q.eq('placeId', p._id).eq('status', status) : q.eq('placeId', p._id)))
+                .take(50),
+            ),
+          )
+        ).flat()
+      : await (status ? ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', status)) : ctx.db.query('deals'))
+          .order('desc')
+          .take(1000); // newest 1000
     const get = cached(ctx);
     const joined = await Promise.all(all.map(async (d) => ({ d, place: await get(d.placeId) })));
     return Promise.all(
       joined
-        .filter(
-          ({ d, place }) =>
-            matches(search, d.title, place?.name) &&
-            (!filter.status || d.status === filter.status) &&
-            (!filter.organizerId || place?.organizerId === filter.organizerId) &&
-            (!filter.review || d.review === filter.review),
-        )
+        .filter(({ d, place }) => matches(search, d.title, place?.name) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
         .slice(0, ROWS)
-        .map(async ({ d, place }) => ({
-          _id: d._id,
-          title: d.title,
-          description: d.description ?? null,
-          validWeekdays: d.validWeekdays,
-          validFromTime: d.validFromTime ?? null,
-          validToTime: d.validToTime ?? null,
-          validFromDate: d.validFromDate ?? null,
-          validToDate: d.validToDate ?? null,
-          cap: dealCap(d) ?? null,
-          ageMin: dealAgeMin(d) ?? null,
-          titleAlcoholFree: d.titleAlcoholFree ?? null,
-          tiers: d.tiers,
-          status: d.status,
-          review: d.review ?? null,
-          reviewNote: d.reviewNote ?? null,
-          placeId: d.placeId,
-          placeName: place?.name ?? null,
-          organizerId: place?.organizerId ?? null,
-          organizerName: (await get(place?.organizerId))?.name ?? null,
-        })),
+        .map(({ d }) => dealOut(get, d)),
     );
   },
 });
 
 export const series = query({
-  args: {
-    search: v.optional(v.string()),
-    filter: v.optional(
-      v.object({
-        status: v.optional(v.union(v.literal('active'), v.literal('ended'))),
-        organizerId: v.optional(v.id('organizers')),
-        review: v.optional(reviewState),
-      }),
-    ),
-  },
+  args: listArgs(v.union(v.literal('active'), v.literal('ended')), { review: v.optional(reviewState) }),
   handler: async (ctx, { search, filter = {} }) => {
     await requireAdmin(ctx);
     const organizerId = filter.organizerId;
@@ -449,32 +401,7 @@ export const series = query({
             matches(search, s.title, place?.name) && (!filter.status || s.status === filter.status) && (!filter.review || s.review === filter.review),
         )
         .slice(0, ROWS)
-        .map(async ({ s, place }) => ({
-          _id: s._id,
-          cityId: s.cityId,
-          title: s.title,
-          categories: s.categories,
-          setting: s.setting,
-          isFree: s.isFree,
-          priceMin: s.priceMin ?? null,
-          priceMax: s.priceMax ?? null,
-          ageMin: s.ageMin ?? null,
-          ageMax: s.ageMax ?? null,
-          startTime: s.startTime,
-          durationMin: s.durationMin ?? null,
-          freq: s.freq,
-          weekday: s.weekday,
-          nth: s.nth ?? null,
-          startsOn: s.startsOn,
-          endsOn: s.endsOn ?? null,
-          status: s.status,
-          review: s.review ?? null,
-          reviewNote: s.reviewNote ?? null,
-          placeId: s.placeId ?? null,
-          placeName: place?.name ?? null,
-          organizerId: s.organizerId,
-          organizerName: (await get(s.organizerId))?.name ?? null,
-        })),
+        .map(({ s }) => seriesOut(get, s)),
     );
   },
 });
@@ -501,13 +428,12 @@ export const createPlace = mutation({
     const organizer = await ctx.db.get(args.organizerId);
     if (!organizer) throw new ConvexError('no organizer');
     checkCoords(args.lat, args.lng);
-    const imageUrl = cleanImageUrl(args.imageUrl);
-    if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
-    const address = text(args.address, 5, 200, 'bad address');
+    const imageUrl = imageLink(args.imageUrl);
+    const { name, address } = placeText(args) as { name: string; address: string }; // both required args
     const placeId = await ctx.db.insert('places', {
       cityId: organizer.cityId,
       organizerId: organizer._id,
-      name: text(args.name, 2, 80, 'bad name'),
+      name,
       address,
       townId: await townIdFor(ctx, organizer.cityId, address),
       lat: args.lat,
@@ -523,6 +449,7 @@ export const createPlace = mutation({
     });
     await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
     await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
+    await flagDuplicate(ctx, 'places', placeId);
     await audit(ctx, { user }, 'admin.place.create', { organizerId: organizer._id, target: placeId });
     return placeId;
   },
@@ -603,9 +530,7 @@ export const createOrganizer = mutation({
     const city = await cityOf(ctx, args);
     const organizerId = await ctx.db.insert('organizers', {
       cityId: city._id,
-      name: text(args.name, 2, 80, 'bad venue name'),
-      contactName: text(args.contactName, 2, 80, 'bad contact name'),
-      contact: text(args.contact, 3, 120, 'bad contact'),
+      ...(organizerText(args) as { name: string; contactName: string; contact: string }), // all three required args
       approvedCount: 0,
       status: 'active',
     });
@@ -633,9 +558,7 @@ export const updateOrganizer = mutation({
     if (note && note.length > 1000) throw new ConvexError('bad note');
     // patch() deletes fields passed as undefined, so only include what was sent
     const patch = {
-      ...(args.name !== undefined && { name: text(args.name, 2, 80, 'bad venue name') }),
-      ...(args.contactName !== undefined && { contactName: text(args.contactName, 2, 80, 'bad contact name') }),
-      ...(args.contact !== undefined && { contact: text(args.contact, 3, 120, 'bad contact') }),
+      ...organizerText(args),
       ...(note !== undefined && { note: note || undefined }),
       ...(args.trusted !== undefined && { trusted: args.trusted ?? undefined }),
     };

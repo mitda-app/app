@@ -8,6 +8,8 @@ import { internalMutation, type MutationCtx, type QueryCtx } from './_generated/
 import { changeOf, DEBOUNCE_MS, whenLabel, type Known } from './lib/changes';
 import { copyOf, pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
+import { membersOf } from './rounds';
+import { CITY_TZ } from './lib/time';
 
 // shortcut: reads the newest 1000 plans and 2000 lists per notice (neither has a by-event index), so a burst of new plans
 // (limited per caller in `plans.create`, but not across many IPs) can push real planners out of the scan; add
@@ -40,33 +42,28 @@ export async function eventChanged(ctx: MutationCtx, before: Doc<'events'>) {
 
 /** Signed-in people involved in the event, each once: saved it, planned or voted with it, or in a round there. */
 async function audience(ctx: QueryCtx, eventId: Id<'events'>) {
-  const ids = new Set<Id<'users'>>();
-  for (const list of await ctx.db.query('lists').order('desc').take(LIST_SCAN)) {
-    if (list.items.some((i) => i.kind === 'event' && i.id === eventId)) ids.add(list.ownerId);
-  }
-  for (const plan of await ctx.db.query('plans').order('desc').take(PLAN_SCAN)) {
-    // An open vote with this option, or a fixed plan that goes there. A fixed plan that goes elsewhere is done with it
-    // (to another event, or to a place: then `winnerPlaceId` is set and `winnerId` is not).
-    if (!plan.eventIds.includes(eventId) || !(plan.status === 'open' || plan.winnerId === eventId)) continue;
-    if (plan.creatorId) ids.add(plan.creatorId);
-    const votes = await ctx.db
-      .query('votes')
-      .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
-      .take(MAX_VOTE_ROWS);
-    for (const vote of votes) if (vote.userId) ids.add(vote.userId);
-  }
-  const rounds = await ctx.db
-    .query('rounds')
-    .withIndex('by_event', (q) => q.eq('eventId', eventId))
-    .take(ROUNDS);
-  for (const round of rounds) {
-    ids.add(round.hostId);
-    const members = await ctx.db
-      .query('roundMembers')
-      .withIndex('by_round', (q) => q.eq('roundId', round._id))
-      .take(ROUNDS);
-    for (const m of members) ids.add(m.userId);
-  }
+  const [lists, plans, rounds] = await Promise.all([
+    ctx.db.query('lists').order('desc').take(LIST_SCAN),
+    ctx.db.query('plans').order('desc').take(PLAN_SCAN),
+    ctx.db
+      .query('rounds')
+      .withIndex('by_event', (q) => q.eq('eventId', eventId))
+      .take(ROUNDS),
+  ]);
+  // An open vote with this option, or a fixed plan that goes there. A fixed plan that goes elsewhere is done with it
+  // (to another event, or to a place: then `winnerPlaceId` is set and `winnerId` is not).
+  const involved = plans.filter((plan) => plan.eventIds.includes(eventId) && (plan.status === 'open' || plan.winnerId === eventId));
+  const [votes, members] = await Promise.all([
+    Promise.all(involved.map((plan) => ctx.db.query('votes').withIndex('by_plan_guest', (q) => q.eq('planId', plan._id)).take(MAX_VOTE_ROWS))),
+    Promise.all(rounds.map((round) => membersOf(ctx, round._id))),
+  ]);
+  const ids = new Set<Id<'users'>>([
+    ...lists.filter((list) => list.items.some((i) => i.kind === 'event' && i.id === eventId)).map((list) => list.ownerId),
+    ...involved.flatMap((plan) => (plan.creatorId ? [plan.creatorId] : [])),
+    ...votes.flat().flatMap((vote) => (vote.userId ? [vote.userId] : [])),
+    ...rounds.map((round) => round.hostId),
+    ...members.flat().map((m) => m.userId),
+  ]);
   return [...ids];
 }
 
@@ -88,7 +85,7 @@ export const flush = internalMutation({
 
     const found = e.placeId ? await ctx.db.get(e.placeId) : null;
     const place = found?.status === 'published' ? found.name : undefined;
-    const tz = (await ctx.db.get(e.cityId))?.timezone ?? 'Europe/Berlin';
+    const tz = (await ctx.db.get(e.cityId))?.timezone ?? CITY_TZ;
     const when = whenLabel(e.startsAt, now, tz);
     const notice =
       change.kind === 'event.cancelled'

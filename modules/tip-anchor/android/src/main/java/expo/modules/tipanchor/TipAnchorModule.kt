@@ -107,9 +107,6 @@ class TipAnchorView(context: Context, appContext: AppContext) : ExpoView(context
     val message = spec.message
 
     val content = ComposeView(context).apply {
-      // A PopupWindow is its own window, so Compose can't find the activity's owners up the tree.
-      (activity as? LifecycleOwner)?.let { setViewTreeLifecycleOwner(it) }
-      (activity as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
       alpha = 0f // hidden until placed above/below, avoids a one-frame jump
       setContent { RichTooltip(title, message) { popup?.dismiss() } }
     }
@@ -134,6 +131,12 @@ class TipAnchorView(context: Context, appContext: AppContext) : ExpoView(context
     })
     popup = window
     window.showAsDropDown(this)
+    // A PopupWindow is its own window: Compose looks the owners up from its root (PopupDecorView), not
+    // from the ComposeView. The root exists once shown; composition starts later, on attach.
+    content.rootView.apply {
+      (activity as? LifecycleOwner)?.let { setViewTreeLifecycleOwner(it) }
+      (activity as? SavedStateRegistryOwner)?.let { setViewTreeSavedStateRegistryOwner(it) }
+    }
   }
 
   /** Above the anchor (M3 default), below when there's no room or arrowEdge = "top"; centered horizontally. */

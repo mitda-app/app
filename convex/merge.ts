@@ -1,0 +1,142 @@
+// Two entries that are one (docs/tech/FINDS.md "Merging"): everything people did with the loser moves to the winner,
+// the winner takes what only the loser knew, and the loser is hidden. Nothing is deleted, so a wrong merge can be
+// looked at and undone by hand.
+import { ConvexError } from 'convex/values';
+
+import type { Doc, Id } from './_generated/dataModel';
+import type { MutationCtx } from './_generated/server';
+import { eventChanged } from './changes';
+import { isClaimable } from './lib/access';
+import { MAX_VOTE_ROWS } from './lib/plan';
+
+// shortcut: saved lists and plans have no index by entry, so only the newest ones are searched (as convex/changes.ts
+// does). Older ones keep pointing at the hidden loser, which still resolves. visits, roundMates, crewOut, redemptions
+// and walks are history or recomputed, and stay as they are.
+const LIST_SCAN = 2000;
+const PLAN_SCAN = 1000;
+const ROWS = 1000;
+
+/** Unset fields of `winner` that `loser` has. */
+function gaps<T extends object, K extends keyof T>(winner: T, loser: T, keys: K[]) {
+  return Object.fromEntries(keys.filter((k) => winner[k] === undefined && loser[k] !== undefined).map((k) => [k, loser[k]])) as Partial<Pick<T, K>>;
+}
+
+async function moveInLists(ctx: MutationCtx, kind: 'event' | 'place', from: string, to: string) {
+  const lists = await ctx.db.query('lists').order('desc').take(LIST_SCAN);
+  for (const list of lists) {
+    if (!list.items.some((i) => i.kind === kind && i.id === from)) continue;
+    const has = list.items.some((i) => i.kind === kind && i.id === to);
+    await ctx.db.patch(list._id, {
+      items: list.items.flatMap((i) => (i.kind === kind && i.id === from ? (has ? [] : [{ kind, id: to }]) : [i])),
+    });
+  }
+}
+
+/** Plans with the loser as an option get the winner instead; a plan that already has both keeps both. */
+async function moveInPlans(ctx: MutationCtx, kind: 'event' | 'place', from: string, to: string) {
+  const plans = await ctx.db.query('plans').order('desc').take(PLAN_SCAN);
+  for (const plan of plans) {
+    const ids: string[] = kind === 'event' ? plan.eventIds : (plan.placeIds ?? []);
+    if (!ids.includes(from) || ids.includes(to)) continue;
+    const swap = <T extends string>(id: T | undefined) => (id === from ? (to as T) : id);
+    await ctx.db.patch(
+      plan._id,
+      kind === 'event'
+        ? { eventIds: plan.eventIds.map((id) => swap(id)!), winnerId: swap(plan.winnerId) }
+        : { placeIds: plan.placeIds!.map((id) => swap(id)!), winnerPlaceId: swap(plan.winnerPlaceId) },
+    );
+    const votes = await ctx.db
+      .query('votes')
+      .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
+      .take(MAX_VOTE_ROWS);
+    for (const vote of votes) {
+      if (kind === 'event' && vote.eventId === from) await ctx.db.patch(vote._id, { eventId: to as Id<'events'> });
+      if (kind === 'place' && vote.placeId === from) await ctx.db.patch(vote._id, { placeId: to as Id<'places'> });
+    }
+  }
+}
+
+/** Finds that stand for the loser now stand for the winner; a "Doppelt?" about the pair itself is done. */
+async function moveFinds(ctx: MutationCtx, kind: 'event' | 'place', from: string, to: string) {
+  const mine =
+    kind === 'event'
+      ? await ctx.db.query('finds').withIndex('by_event', (q) => q.eq('eventId', from as Id<'events'>)).take(ROWS)
+      : await ctx.db.query('finds').withIndex('by_place', (q) => q.eq('placeId', from as Id<'places'>)).take(ROWS);
+  for (const f of mine) {
+    if (!f.sourceId) await ctx.db.delete(f._id); // a hand-made pair: answered
+    else await ctx.db.patch(f._id, kind === 'event' ? { eventId: to as Id<'events'> } : { placeId: to as Id<'places'> });
+  }
+  const open = await ctx.db
+    .query('finds')
+    .withIndex('by_ask', (q) => q.eq('ask', 'duplicate'))
+    .take(ROWS);
+  for (const f of open) {
+    if (f.otherEventId !== from && f.otherPlaceId !== from) continue;
+    if (!f.sourceId) await ctx.db.delete(f._id);
+    else await ctx.db.patch(f._id, kind === 'event' ? { otherEventId: to as Id<'events'> } : { otherPlaceId: to as Id<'places'> });
+  }
+}
+
+export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winnerId: Id<'events'>) {
+  const [loser, winner] = [await ctx.db.get(loserId), await ctx.db.get(winnerId)];
+  if (!loser || !winner || loserId === winnerId) throw new ConvexError('not found');
+  for (const round of await ctx.db.query('rounds').withIndex('by_event', (q) => q.eq('eventId', loserId)).take(ROWS)) {
+    await ctx.db.patch(round._id, { eventId: winnerId, startsAt: winner.startsAt });
+  }
+  for (const link of await ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', loserId)).take(ROWS)) {
+    await ctx.db.patch(link._id, { eventId: winnerId });
+  }
+  await moveInLists(ctx, 'event', loserId, winnerId);
+  await moveInPlans(ctx, 'event', loserId, winnerId);
+  await moveFinds(ctx, 'event', loserId, winnerId);
+  await ctx.db.patch(winnerId, {
+    ...gaps(winner, loser, ['placeId', 'endsAt', 'priceMin', 'priceMax', 'ageMin', 'ageMax', 'ticketUrl', 'program', 'sourceUrl']),
+    ...(winner.categories.length === 0 && { categories: loser.categories }),
+    // The public one stays public: a draft that wins over a live duplicate goes live with it.
+    ...(loser.status === 'published' && winner.status === 'draft' && { status: 'published' as const, review: undefined }),
+  });
+  await ctx.db.patch(loserId, { status: 'hidden', review: undefined, reviewNote: `Doppelt: ${winner.title}` });
+  await eventChanged(ctx, winner);
+}
+
+export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winnerId: Id<'places'>) {
+  const [loser, winner] = [await ctx.db.get(loserId), await ctx.db.get(winnerId)];
+  if (!loser || !winner || loserId === winnerId) throw new ConvexError('not found');
+  const claimable = async (p: Doc<'places'>) => isClaimable(p.organizerId, p.organizerId ? await ctx.db.get(p.organizerId) : null);
+  const [loserFree, winnerFree] = [await claimable(loser), await claimable(winner)];
+  // Two venues each run "their" place: that is a question for the venues, not for a merge.
+  if (!loserFree && !winnerFree && loser.organizerId !== winner.organizerId) throw new ConvexError('two venues');
+
+  for (const e of await ctx.db.query('events').withIndex('by_place_start', (q) => q.eq('placeId', loserId)).take(ROWS)) {
+    await ctx.db.patch(e._id, { placeId: winnerId });
+  }
+  // shortcut: series have no index by place; the active ones are few
+  for (const s of await ctx.db.query('eventSeries').withIndex('by_status', (q) => q.eq('status', 'active')).take(500)) {
+    if (s.placeId === loserId) await ctx.db.patch(s._id, { placeId: winnerId });
+  }
+  for (const d of await ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', loserId)).take(ROWS)) {
+    await ctx.db.patch(d._id, { placeId: winnerId });
+  }
+  for (const follow of await ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', loserId)).take(ROWS)) {
+    const has = await ctx.db
+      .query('follows')
+      .withIndex('by_user', (q) => q.eq('userId', follow.userId).eq('placeId', winnerId))
+      .first();
+    if (has) await ctx.db.delete(follow._id);
+    else await ctx.db.patch(follow._id, { placeId: winnerId });
+  }
+  for (const link of await ctx.db.query('links').withIndex('by_place', (q) => q.eq('placeId', loserId)).take(ROWS)) {
+    await ctx.db.patch(link._id, { placeId: winnerId });
+  }
+  await moveInLists(ctx, 'place', loserId, winnerId);
+  await moveInPlans(ctx, 'place', loserId, winnerId);
+  await moveFinds(ctx, 'place', loserId, winnerId);
+  await ctx.db.patch(winnerId, {
+    ...gaps(winner, loser, ['hours', 'awareness', 'radiusM', 'entrances']),
+    ...(winnerFree && !loserFree && { organizerId: loser.organizerId }), // the venue that runs it keeps running it
+    ...(winner.categories.length === 0 && { categories: loser.categories }),
+    tags: [...new Set([...winner.tags, ...loser.tags])].slice(0, 20),
+    ...(loser.status === 'published' && { status: 'published' as const }),
+  });
+  await ctx.db.patch(loserId, { status: 'hidden', reviewNote: `Doppelt: ${winner.name}` });
+}

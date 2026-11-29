@@ -1,10 +1,16 @@
 import * as Haptics from 'expo-haptics';
+import { Platform } from 'react-native';
 
+import { androidHaptic, type AndroidHaptic } from './haptics-android';
 import { hapticsOn } from './prefs';
 
 // Rules (docs/design/MOTION.md §5): one per user action, same frame as the visual, never the only feedback.
 // Android uses system haptic constants: crisp, no VIBRATE permission. impact/notification would be buzzy there.
+// Which constant exists depends on the API level (haptics-android.ts); a rejection must never reach the caller.
 const os = process.env.EXPO_OS;
+
+const droid = (kind: AndroidHaptic) =>
+  Haptics.performAndroidHapticsAsync(androidHaptic(kind, Number(Platform.Version)) as Haptics.AndroidHaptics).catch(() => {});
 
 const later = (ms: number, fn: () => unknown) => setTimeout(fn, ms);
 
@@ -13,7 +19,7 @@ const all = {
   tap: () =>
     os === 'ios'
       ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-      : os === 'android' && Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Virtual_Key),
+      : os === 'android' && droid('tap'),
   /** Signature of the one big moment ("Lena ist mitda."): three soft pulses timed to the waving hand (WavingHand). */
   wave: () => {
     if (os === 'ios') {
@@ -21,25 +27,25 @@ const all = {
       later(180, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft));
       later(360, () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
     } else if (os === 'android') {
-      Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Frequent_Tick);
-      later(180, () => Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Frequent_Tick));
-      later(360, () => Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm));
+      droid('tick');
+      later(180, () => droid('tick'));
+      later(360, () => droid('success'));
     }
   },
   select: () =>
-    os === 'ios' ? Haptics.selectionAsync() : os === 'android' && Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Segment_Tick),
+    os === 'ios' ? Haptics.selectionAsync() : os === 'android' && droid('select'),
   toggle: (on: boolean) =>
     os === 'ios'
       ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
-      : os === 'android' && Haptics.performAndroidHapticsAsync(on ? Haptics.AndroidHaptics.Toggle_On : Haptics.AndroidHaptics.Toggle_Off),
+      : os === 'android' && droid(on ? 'toggleOn' : 'toggleOff'),
   success: () =>
     os === 'ios'
       ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-      : os === 'android' && Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Confirm),
+      : os === 'android' && droid('success'),
   error: () =>
     os === 'ios'
       ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Error)
-      : os === 'android' && Haptics.performAndroidHapticsAsync(Haptics.AndroidHaptics.Reject),
+      : os === 'android' && droid('error'),
 };
 
 // Einstellungen → Haptik off silences ours; native controls bring their own and follow the system setting.

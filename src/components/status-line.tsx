@@ -1,6 +1,6 @@
 import Animated from 'react-native-reanimated';
 
-import { fadeIn, fadeOut, slide } from '@/components/motion';
+import { fadeIn, fadeOut, slide, useHydrated } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { type } from '@/constants/theme';
 
@@ -11,12 +11,14 @@ import { type } from '@/constants/theme';
  * room when it comes: what follows it must glide there (`layout={slide}`), see MOTION.md "Like a set of gears".
  */
 export function StatusLine({ text, error, align = 'left', reserve }: { text?: string; error?: boolean; align?: 'left' | 'center'; reserve?: boolean }) {
+  // Web: a line in the server's HTML is just there (`entering` would hide it until hydration).
+  const hydrated = useHydrated();
   if (!text && !reserve) return null;
   return (
     // Something above it comes or goes: the line glides along with what follows it. Not in a sheet (`reserve`): the OS moves that.
     <Animated.View layout={reserve ? undefined : slide} style={{ minHeight: reserve ? type.subhead.lineHeight : undefined }}>
       {text ? (
-        <Animated.View key={text} entering={fadeIn} exiting={fadeOut}>
+        <Animated.View key={text} entering={hydrated ? fadeIn : undefined} exiting={fadeOut}>
           <ThemedText variant="subhead" tone={error ? 'destructive' : 'secondaryLabel'} accessibilityLiveRegion="polite" style={{ textAlign: align }}>
             {text}
           </ThemedText>

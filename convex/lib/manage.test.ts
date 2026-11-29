@@ -104,8 +104,9 @@ test('programme: sorted, trimmed, inside the event', () => {
   const ok = checkEvent({ ...fest, program: [{ title: ' Headliner ', startsAt: 121 * H, endsAt: 123 * H, stage: ' Hauptbühne ' }, { title: 'Opener', startsAt: 101 * H }] });
   assert.deepEqual(ok.program, [{ title: 'Opener', startsAt: 101 * H }, { title: 'Headliner', startsAt: 121 * H, endsAt: 123 * H, stage: 'Hauptbühne' }]);
   assert.equal(checkEvent({ ...fest, program: [] }).program, undefined);
-  // Without an end the acts fit into the day after the start.
-  assert.equal(checkEvent({ ...event, startsAt: 100 * H, program: [{ title: 'Late', startsAt: 110 * H }] }).program?.length, 1);
+  // Without an end the acts fit into its assumed length (EVENT_MS, 2 h).
+  assert.equal(checkEvent({ ...event, startsAt: 100 * H, program: [{ title: 'Late', startsAt: 101 * H }] }).program?.length, 1);
+  assert.throws(() => checkEvent({ ...event, startsAt: 100 * H, program: [{ title: 'Too late', startsAt: 102 * H }] }));
   for (const bad of [
     [{ title: '', startsAt: 101 * H }],
     [{ title: 'Early', startsAt: 99 * H }],

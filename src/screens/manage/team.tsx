@@ -1,33 +1,30 @@
 import { useMutation, useQuery } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { ROLES, type Role } from '@convex/lib/roles';
+import { isLastOwner } from '@convex/lib/team';
 import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
-import { Appear, slide } from '@/components/motion';
+import { Appear } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
 import { StaggerIn } from '@/components/stagger-in';
-import { StatusLine } from '@/components/status-line';
 import { useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
+import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
-import { errorText } from '@/utils/manage-error';
-import { shareLink } from '@/utils/share';
 
 import { useRowAction } from './admin/actions';
-import { Actions, ExpandRow, ListSkeleton, Page, Tray } from './page';
+import { Actions, DangerButton, ExpandRow, ListSkeleton, Page, Submit, Tray } from './page';
 
-const ROLES = (['owner', 'manager', 'staff'] as const).map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
-type Role = (typeof ROLES)[number]['value'];
+const ROLE_OPTIONS = ROLES.map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
 
 /** Members for everyone on the team; roles, removal and invite links for owners. */
 export function ManageTeam({ org }: { org: string }) {
@@ -53,6 +50,7 @@ export function ManageTeam({ org }: { org: string }) {
   // The members and invites are rows without a form: their actions answer with a toast. The invite has its own button.
   const act = useRowAction();
   const inviting = useRun();
+  const shareLink = useShareLink();
 
   if (!team) {
     return (
@@ -64,15 +62,13 @@ export function ManageTeam({ org }: { org: string }) {
 
   const me = team.members.find((m) => m.isMe);
   const isOwner = team.myRole === 'owner';
-  const share = async (token: string) => {
-    // Copying fires its own haptic (copyLink).
-    if ((await shareLink(`/invite/${token}`, t('manage.team.shareText'))) === 'copied') toast.show(t('manage.team.copied'));
-  };
+  // Copying fires its own haptic (copyLink).
+  const share = (token: string) => shareLink(`/invite/${token}`, t('manage.team.shareText'), t('manage.team.copied'));
   const leave = (membershipId: Id<'memberships'>) => {
     // Checked here as well, because leaving navigates away before the server answers.
-    if (isOwner && team.members.filter((m) => m.role === 'owner').length === 1) {
+    if (isLastOwner(team.members.map((m) => ({ _id: m.membershipId, role: m.role })), membershipId)) {
       haptic.error();
-      return toast.show(errorText(new ConvexError('last owner')));
+      return toast.show(t('manage.error.lastOwner'));
     }
     confirm({
       title: t('manage.team.leave'),
@@ -107,7 +103,7 @@ export function ManageTeam({ org }: { org: string }) {
               {shown ? (
                 <Tray>
                   <View style={{ width: '100%' }}>
-                    <Segmented options={ROLES} value={m.role} onChange={(role) => act(() => setRole({ organizerId, membershipId: m.membershipId, role }), t('manage.team.roleChanged'))} />
+                    <Segmented options={ROLE_OPTIONS} value={m.role} onChange={(role) => act(() => setRole({ organizerId, membershipId: m.membershipId, role }), t('manage.team.roleChanged'))} />
                   </View>
                   {m.isMe ? null : (
                     <Button
@@ -131,29 +127,23 @@ export function ManageTeam({ org }: { org: string }) {
           );
         })}
         {me ? (
-          <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
-            <Button variant="plain" tone="destructive" icon="signOut" label={t('manage.team.leave')} onPress={() => leave(me.membershipId)} />
-          </View>
+          <DangerButton icon="signOut" label={t('manage.team.leave')} onPress={() => leave(me.membershipId)} />
         ) : null}
       </Section>
 
       {isOwner ? (
         <Section title={t('manage.team.invite')} footer={t('manage.team.inviteHint')}>
           <View style={{ padding: space.lg, gap: space.md }}>
-            <Segmented options={ROLES} value={inviteRole} onChange={setInviteRole} />
-            <View style={{ gap: space.sm }}>
-              <StatusLine text={inviting.error} error />
-              {/* An error line makes room above: the button glides down instead of jumping. */}
-              <Animated.View layout={slide}>
-                <Button
-                  icon="share"
-                  label={t('manage.team.createInvite')}
-                  busy={inviting.busy}
-                  // The new link shows under "open invites" and goes straight to the share sheet.
-                  onPress={() => inviting.run(() => createInvite({ organizerId, role: inviteRole }), ({ token }) => void share(token))}
-                />
-              </Animated.View>
-            </View>
+            <Segmented options={ROLE_OPTIONS} value={inviteRole} onChange={setInviteRole} />
+            <Submit
+              icon="share"
+              label={t('manage.team.createInvite')}
+              busyLabel={t('manage.team.createInvite')}
+              busy={inviting.busy}
+              error={inviting.error}
+              // The new link shows under "open invites" and goes straight to the share sheet.
+              onPress={() => inviting.run(() => createInvite({ organizerId, role: inviteRole }), ({ token }) => void share(token))}
+            />
           </View>
         </Section>
       ) : null}
@@ -187,7 +177,7 @@ export function ManageTeam({ org }: { org: string }) {
       ) : null}
 
       <Section title={t('manage.team.roles')}>
-        {ROLES.map((r) => (
+        {ROLE_OPTIONS.map((r) => (
           <ListRow key={r.value} title={r.label} subtitle={t(`manage.team.roleHint.${r.value}`)} />
         ))}
       </Section>

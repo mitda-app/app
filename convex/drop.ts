@@ -1,20 +1,16 @@
 // Wochenend-Drop (docs/tech/MANAGE.md "Wochenend-Drop", PRODUCT.md P4): admin editor, publish cron, public query.
-import { makeFunctionReference } from 'convex/server';
 import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { eventRow, placeRow } from './feed';
+import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
+import { activeDeals, eventCard, eventsIn, placeRow } from './feed';
 import { audit, requireAdmin } from './lib/access';
-import { ageAt } from './lib/age';
-import { activeDeal, dealValidAt } from './lib/deals';
-import { DROP_TTL_MS, checkDrop, eventOver, nextSlot as nextSlotAt, type DropItem } from './lib/drop';
-
-// By name, so this file compiles whether or not convex/notify.ts already exports it.
-const pushToUsers = makeFunctionReference<
-  'action',
-  { userIds: Id<'users'>[]; title: string; body: string; url: string }
->('notify:pushToUsers');
+import { cityBySlug, requireCity } from './lib/city';
+import { activeDeal } from './lib/deals';
+import { DROP_TTL_MS, checkDrop, eventOver, nextSlot as nextSlotAt } from './lib/drop';
+import { itemDoc, publishedItem } from './lib/items';
+import { pushTo } from './lib/notify';
+import { pushTooYoung } from './lib/social';
 
 // Never names alcohol (docs/tech/AGE.md rule 8): the same text goes to every age.
 const PUSH_BODY = 'Deine Picks fürs Wochenende sind da.';
@@ -23,29 +19,12 @@ const LIST_CAP = 200;
 
 const itemValidator = v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), blurb: v.string() });
 
-async function cityBySlug(ctx: QueryCtx, slug: string) {
-  return ctx.db
-    .query('cities')
-    .withIndex('by_slug', (q) => q.eq('slug', slug))
-    .unique();
-}
-
-async function requireCity(ctx: QueryCtx, slug: string) {
-  const city = await cityBySlug(ctx, slug);
-  if (!city) throw new ConvexError('no city');
-  return city;
-}
-
-/** The event or place behind a pick, or null when the id is no longer (or never was) a document. */
-async function resolve(ctx: QueryCtx, item: DropItem) {
-  if (item.kind === 'event') {
-    const id = ctx.db.normalizeId('events', item.id);
-    const event = id && (await ctx.db.get(id));
-    return event ? { kind: 'event' as const, event } : null;
-  }
-  const id = ctx.db.normalizeId('places', item.id);
-  const place = id && (await ctx.db.get(id));
-  return place ? { kind: 'place' as const, place } : null;
+/** A drop that may still change. Published is final: going back would send the push a second time. */
+async function editableDrop(ctx: MutationCtx, dropId: Id<'drops'>) {
+  const drop = await ctx.db.get(dropId);
+  if (!drop) throw new ConvexError('not found');
+  if (drop.status === 'published') throw new ConvexError('bad status');
+  return drop;
 }
 
 // --- Admin ---
@@ -75,7 +54,7 @@ export const adminGet = query({
     const city = await ctx.db.get(drop.cityId);
     const items = await Promise.all(
       drop.items.map(async (item) => {
-        const r = await resolve(ctx, item);
+        const r = await itemDoc(ctx, item);
         if (r?.kind === 'event') {
           const place = r.event.placeId ? await ctx.db.get(r.event.placeId) : null;
           return {
@@ -118,7 +97,7 @@ export const save = mutation({
     const city = await requireCity(ctx, citySlug);
     const fields = checkDrop(input);
     for (const item of fields.items) {
-      const r = await resolve(ctx, item);
+      const r = await itemDoc(ctx, item);
       const cityId = r?.kind === 'event' ? r.event.cityId : r?.place.cityId;
       if (cityId !== city._id) throw new ConvexError('unknown item');
     }
@@ -141,10 +120,7 @@ export const setStatus = mutation({
   args: { dropId: v.id('drops'), status: v.union(v.literal('draft'), v.literal('scheduled')) },
   handler: async (ctx, { dropId, status }) => {
     const user = await requireAdmin(ctx);
-    const drop = await ctx.db.get(dropId);
-    if (!drop) throw new ConvexError('not found');
-    // Published is final: going back would send the push a second time.
-    if (drop.status === 'published') throw new ConvexError('bad status');
+    await editableDrop(ctx, dropId);
     await ctx.db.patch(dropId, { status });
     await audit(ctx, { user }, 'drop.status', { target: dropId, detail: status });
   },
@@ -154,9 +130,7 @@ export const publishNow = mutation({
   args: { dropId: v.id('drops') },
   handler: async (ctx, { dropId }) => {
     const user = await requireAdmin(ctx);
-    const drop = await ctx.db.get(dropId);
-    if (!drop) throw new ConvexError('not found');
-    if (drop.status === 'published') throw new ConvexError('bad status');
+    const drop = await editableDrop(ctx, dropId);
     const now = Date.now();
     const sentTo = await publish(ctx, { ...drop, publishAt: now }, now);
     await audit(ctx, { user }, 'drop.publish', { target: dropId, detail: `push: ${sentTo}` });
@@ -168,15 +142,13 @@ export const remove = mutation({
   args: { dropId: v.id('drops') },
   handler: async (ctx, { dropId }) => {
     const user = await requireAdmin(ctx);
-    const drop = await ctx.db.get(dropId);
-    if (!drop) throw new ConvexError('not found');
-    if (drop.status === 'published') throw new ConvexError('bad status');
+    const drop = await editableDrop(ctx, dropId);
     await ctx.db.delete(dropId);
     await audit(ctx, { user }, 'drop.remove', { target: dropId, detail: drop.title });
   },
 });
 
-/** Picker rows: published events starting in [from, to) and published places; `search` matches title and place name. */
+/** Picker rows: published events on in [from, to) (a festival still running too) and published places; `search` matches title and place name. */
 export const candidates = query({
   args: { citySlug: v.string(), from: v.number(), to: v.number(), search: v.optional(v.string()) },
   handler: async (ctx, { citySlug, from, to, search }) => {
@@ -186,21 +158,16 @@ export const candidates = query({
     const needle = search?.trim().toLowerCase();
     const hit = (...texts: (string | undefined)[]) => !needle || texts.some((t) => t?.toLowerCase().includes(needle));
 
-    // shortcut: reads up to 200 events and 200 places and filters in memory, fine for one city; add a search index past that
-    const places = (
-      await ctx.db
+    // shortcut: reads up to 200 places and the window's events (eventsIn's cap) and filters in memory, fine for one city; add a search index past that
+    const [places, deals, events] = await Promise.all([
+      ctx.db
         .query('places')
-        .withIndex('by_city', (q) => q.eq('cityId', city._id))
-        .take(LIST_CAP)
-    ).filter((p) => p.status === 'published');
+        .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
+        .take(LIST_CAP),
+      activeDeals(ctx),
+      eventsIn(ctx, city._id, from, to),
+    ]);
     const byId = new Map(places.map((p) => [p._id, p]));
-    const deals = new Map(await Promise.all(places.map(async (p) => [p._id, !!(await activeDeal(ctx, p._id))] as const)));
-    const events = await ctx.db
-      .query('events')
-      .withIndex('by_city_status_start', (q) =>
-        q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', from).lt('startsAt', to),
-      )
-      .take(LIST_CAP);
 
     return [
       ...events
@@ -212,7 +179,7 @@ export const candidates = query({
           title: e.title,
           startsAt: e.startsAt as number | null,
           placeName: place?.name ?? null,
-          hasDeal: !!(e.placeId && deals.get(e.placeId)),
+          hasDeal: !!(e.placeId && deals.has(e.placeId)),
         })),
       ...places
         .filter((p) => hit(p.name))
@@ -223,7 +190,7 @@ export const candidates = query({
           title: p.name,
           startsAt: null as number | null,
           placeName: null as string | null,
-          hasDeal: !!deals.get(p._id),
+          hasDeal: deals.has(p._id),
         })),
     ];
   },
@@ -250,19 +217,8 @@ async function publish(ctx: MutationCtx, drop: Doc<'drops'>, now: number) {
   await ctx.db.patch(drop._id, { status: 'published', publishAt: drop.publishAt });
   // shortcut: scans all users (no index on dropOptIn, no city per user); add `users.by_dropOptIn` past ~10k users
   const users = await ctx.db.query('users').collect();
-  const userIds = users
-    .filter((u) => u.dropOptIn)
-    // Known to be under 16: no marketing push (docs/tech/AGE.md rule 8). Unknown age gets it.
-    .filter((u) => !(u.birthYear && u.birthMonth && ageAt({ year: u.birthYear, month: u.birthMonth }, now) < 16))
-    .map((u) => u._id);
-  for (let i = 0; i < userIds.length; i += PUSH_CHUNK) {
-    await ctx.scheduler.runAfter(0, pushToUsers, {
-      userIds: userIds.slice(i, i + PUSH_CHUNK),
-      title: drop.title,
-      body: PUSH_BODY,
-      url: '/drop',
-    });
-  }
+  const userIds = users.filter((u) => u.dropOptIn && !pushTooYoung(u, now)).map((u) => u._id);
+  for (let i = 0; i < userIds.length; i += PUSH_CHUNK) await pushTo(ctx, userIds.slice(i, i + PUSH_CHUNK), drop.title, PUSH_BODY, '/drop');
   return userIds.length;
 }
 
@@ -306,24 +262,12 @@ export const current = query({
 
     const items = await Promise.all(
       drop.items.map(async ({ kind, blurb, id }) => {
-        const r = await resolve(ctx, { kind, blurb, id });
+        const r = await publishedItem(ctx, { kind, id });
         if (r?.kind === 'event') {
-          const { event } = r;
-          if (event.status !== 'published' || eventOver(event, now)) return null;
-          const place = event.placeId ? await ctx.db.get(event.placeId) : null;
-          const deal = event.placeId ? await activeDeal(ctx, event.placeId) : null;
-          const row = await eventRow(
-            ctx,
-            event,
-            place?.status === 'published' ? place : null,
-            deal && dealValidAt(deal, event.startsAt, city.timezone) ? deal : null,
-          );
-          return { kind: 'event' as const, blurb, event: row };
+          if (eventOver(r.event, now)) return null;
+          return { kind: 'event' as const, blurb, event: await eventCard(ctx, r.event, r.place, city.timezone) };
         }
-        if (r?.kind === 'place' && r.place.status === 'published') {
-          return { kind: 'place' as const, blurb, place: await placeRow(ctx, r.place, await activeDeal(ctx, r.place._id)) };
-        }
-        return null;
+        return r && { kind: 'place' as const, blurb, place: await placeRow(ctx, r.place, await activeDeal(ctx, r.place._id)) };
       }),
     );
     return {

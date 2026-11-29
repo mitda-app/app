@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { View, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import Animated, {
   FadeIn,
@@ -35,10 +35,6 @@ export const sprung = <B extends SpringBuilder<B>>(Preset: new () => B, s: Sprin
 /** Opacity on a spring that keeps playing under Reduce Motion: a fade moves nothing (MOTION.md §6). */
 const soft = { ...spring.effects, reduceMotion: ReduceMotion.Never };
 
-/**
- * The three halves of "sometimes there" (`Appear`, the rows of a `Section`, the rows of a list): it fades in, fades
- * out, and what stays slides to its new place. Springs, never overshooting opacity.
- */
 /** Floating cards (toast, app banner) rise from below on the theme's springs (MOTION.md §2); under Reduce Motion it only fades. */
 export const rise = () => {
   'worklet';
@@ -52,14 +48,25 @@ export const fadeIn = sprung(FadeIn, spring.effects).reduceMotion(ReduceMotion.N
 export const fadeOut = sprung(FadeOut, spring.effects).reduceMotion(ReduceMotion.Never);
 export const slide = sprung(LinearTransition);
 
+const web = process.env.EXPO_OS === 'web';
+const never = () => () => {};
+
+/**
+ * False while the server's HTML hydrates (and on the server), true from then on and always on native. Reanimated web
+ * renders a view with `entering` as `visibility:hidden` until it mounts, so `entering` must stay off the server's HTML:
+ * a page that arrives is simply there, only what comes later animates in.
+ */
+export const useHydrated = () => useSyncExternalStore(never, () => true, () => false);
+
 /**
  * A block that is only sometimes there (an expanded tray, a tier card, a hint): it fades in and out instead of popping,
  * and siblings that are wrapped in `Appear` too slide to their new place on a spring. Purpose: state.
  * Reduce Motion: it still fades, nothing slides. Not for rows of a virtualized list (MOTION.md §7).
  */
 export function Appear({ children, style, onLayout }: { children: ReactNode; style?: StyleProp<ViewStyle>; onLayout?: ViewProps['onLayout'] }) {
+  const hydrated = useHydrated();
   return (
-    <Animated.View entering={fadeIn} exiting={fadeOut} layout={slide} style={style} onLayout={onLayout}>
+    <Animated.View entering={hydrated ? fadeIn : undefined} exiting={fadeOut} layout={slide} style={style} onLayout={onLayout}>
       {children}
     </Animated.View>
   );
@@ -73,16 +80,20 @@ export const skeletonOut = fadeOut;
  * where it is, the new one rises into its place on a spring. `dx`: it glides in from that far to the right instead
  * (negative: from the left), for content that has a place on a line (the title of a day). The leaving one drops out of
  * the layout, so nothing jumps. `id` says when it is new content; pass the text itself for text. Nothing on the first
- * frame: it is simply there. Purpose: state. Reduce Motion: a plain cross-fade.
+ * frame: it is simply there. Purpose: state. Reduce Motion: a plain cross-fade. Web: a plain cross-fade too, as
+ * Reanimated web pins a view that enters from custom start values to `position:absolute` at a stale spot once it ends.
  */
 export function Swap({ id, dx, children, style }: { id: string | number; dx?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion();
+  const hydrated = useHydrated();
   // Read once, when this content mounts: the direction it came from.
-  const entering = reduce
-    ? fadeIn
-    : dx
-      ? sprung(FadeInRight).withInitialValues({ transform: [{ translateX: dx }] })
-      : sprung(FadeInDown).withInitialValues({ transform: [{ translateY: shift.text }] });
+  const entering = !hydrated
+    ? undefined
+    : reduce || web
+      ? fadeIn
+      : dx
+        ? sprung(FadeInRight).withInitialValues({ transform: [{ translateX: dx }] })
+        : sprung(FadeInDown).withInitialValues({ transform: [{ translateY: shift.text }] });
   return (
     // skipExiting: when the whole Swap goes (its row, sheet or screen), no ghost of the old content lingers.
     <LayoutAnimationConfig skipEntering skipExiting>

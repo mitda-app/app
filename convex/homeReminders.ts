@@ -19,49 +19,50 @@ import {
   type HeimwegState,
   type Step,
 } from './lib/reminder';
+import { expoSend, isExpoToken } from './lib/send';
+import { DAY, HOUR, MIN } from './lib/time';
 import { inArea, nightEnd, type HomeAnswer } from './lib/transit';
 import { allowed, homeAnswer, TZ } from './transit';
 
-const EXPO_PUSH_URL = 'https://exp.host/--/api/v2/push/send';
-const CHUNK = 100; // Expo's limit per request
 const MAX_PER_DEVICE = 3;
-const MIN = 60_000;
-const DAY = 24 * 60 * MIN;
 // Far enough for an event in the next two weeks; every reminder keeps rows and jobs until its night is over.
 const MAX_AHEAD = 14 * DAY;
 
 const latLng = v.object({ lat: v.number(), lng: v.number() });
 const stepV = v.union(...STEPS.map((s) => v.literal(s)));
 const round3 = (x: number) => Math.round(x * 1000) / 1000; // ~100 m (TRANSIT.md "Privacy")
+/** What the app sends for a reminder: `start` takes it, `create` stores it. */
+const reminderFields = {
+  from: latLng,
+  home: latLng,
+  after: v.number(),
+  title: v.string(),
+  target: v.string(),
+  pushToken: v.string(),
+  platform: v.union(v.literal('ios'), v.literal('android')),
+};
 
 // --- Public API ---
 
 /** Turn the reminder on. Returns the answer it starts from (same as transit.home). Replaces this device's reminder for the same page. */
 export const start = action({
-  args: {
-    from: latLng,
-    home: latLng,
-    after: v.number(),
-    title: v.string(),
-    target: v.string(),
-    pushToken: v.string(),
-    platform: v.union(v.literal('ios'), v.literal('android')),
-    guestToken: v.optional(v.string()),
-  },
+  args: { ...reminderFields, guestToken: v.optional(v.string()) },
   handler: async (ctx, a): Promise<{ id: Id<'homeReminders'>; answer: HomeAnswer }> => {
     const now = Date.now();
     const title = a.title.trim();
     if (!inArea(a.from) || !inArea(a.home)) throw new ConvexError('outside the area');
-    if (!Number.isFinite(a.after) || a.after < now - 12 * 60 * MIN || a.after > now + MAX_AHEAD) throw new ConvexError('bad time');
+    if (!Number.isFinite(a.after) || a.after < now - 12 * HOUR || a.after > now + MAX_AHEAD) throw new ConvexError('bad time');
     if (!title || title.length > 120) throw new ConvexError('bad title');
     if (!/^\/(e|p)\/[A-Za-z0-9_-]+$/.test(a.target)) throw new ConvexError('bad target');
-    if (!/^Expo(nent)?PushToken\[[^\]]{1,200}\]$/.test(a.pushToken)) throw new ConvexError('bad token');
+    if (!isExpoToken(a.pushToken)) throw new ConvexError('bad token');
     // Push tokens are made up as easily as ids: the cap per device (MAX_PER_DEVICE) needs a cap per caller behind it.
     if (!(await allowed(ctx, 'homeReminder', a.guestToken, 20, 300, DAY))) throw new ConvexError('rate limited');
     const home = { lat: round3(a.home.lat), lng: round3(a.home.lng) };
     // From the rounded home, so the start and every re-check ask the same question.
     const answer = await homeAnswer(a.from, home, a.after);
-    const id: Id<'homeReminders'> = await ctx.runMutation(internal.homeReminders.create, { ...a, title, home, answer });
+    // guestToken is only for the rate limit: `create` stores the rest and rejects extra fields.
+    const { guestToken: _, ...rest } = a;
+    const id: Id<'homeReminders'> = await ctx.runMutation(internal.homeReminders.create, { ...rest, title, home, answer });
     return { id, answer };
   },
 });
@@ -115,21 +116,18 @@ async function scheduleNext(ctx: MutationCtx, id: Id<'homeReminders'>, answer: H
 }
 
 export const create = internalMutation({
-  args: {
-    from: latLng,
-    home: latLng,
-    after: v.number(),
-    title: v.string(),
-    target: v.string(),
-    pushToken: v.string(),
-    platform: v.union(v.literal('ios'), v.literal('android')),
-    answer: v.any(), // HomeAnswer from homeAnswer(), validated by the schema on insert
-  },
+  args: { ...reminderFields, answer: v.any() }, // answer: HomeAnswer from homeAnswer(), validated by the schema on insert
   handler: async (ctx, a) => {
-    const mine = await ctx.db
-      .query('homeReminders')
-      .withIndex('by_token', (q) => q.eq('pushToken', a.pushToken))
-      .take(20);
+    const [mine, device] = await Promise.all([
+      ctx.db
+        .query('homeReminders')
+        .withIndex('by_token', (q) => q.eq('pushToken', a.pushToken))
+        .take(20),
+      ctx.db
+        .query('pushTokens')
+        .withIndex('by_token', (q) => q.eq('token', a.pushToken))
+        .first(),
+    ]);
     // Same page again replaces; beyond 3 per device the oldest goes.
     const keep = [];
     for (const r of mine) if (r.target === a.target) await remove(ctx, r); else keep.push(r);
@@ -139,6 +137,7 @@ export const create = internalMutation({
     const id = await ctx.db.insert('homeReminders', {
       ...a,
       answer,
+      userId: device?.userId, // the device's account, for "Heute was los" (convex/hype.ts)
       checkedAt: now,
       done: [],
       reminded: false,
@@ -218,11 +217,12 @@ export const check = internalAction({
       changed,
     });
     const state = d.live ? toHeimwegState(d.answer, changed) : null;
-    const messages: object[] = [];
+    const messages: ({ to: string } & Record<string, unknown>)[] = [];
     if (d.push) messages.push({ to: r.pushToken, title: d.push.title, body: d.push.body, data: { url: r.target }, sound: 'default', priority: 'high' });
     // Android: a data-only message the app turns into its ongoing "Heimweg" notification.
     if (state && r.platform === 'android') messages.push({ to: r.pushToken, data: { type: 'heimweg', state }, priority: 'high' });
-    if (!(await sendExpo(messages))) {
+    // The device is gone (DeviceNotRegistered): the reminder goes with it.
+    if ((await expoSend(messages)).length) {
       await ctx.runMutation(internal.homeReminders.drop, { id });
       return;
     }
@@ -237,32 +237,4 @@ async function liveIos(ctx: ActionCtx, r: Doc<'homeReminders'>, state: HeimwegSt
     payload: liveActivityPayload(state, event, Date.now(), dismissal),
   });
   if (res === 'gone') await ctx.runMutation(internal.homeReminders.forgetActivity, { id: r._id });
-}
-
-type Ticket = { status: string; message?: string; details?: { error?: string } };
-
-/** Sends via Expo. Never throws. False when the device is gone (DeviceNotRegistered): the caller deletes the reminder. */
-async function sendExpo(messages: object[]) {
-  let alive = true;
-  for (let i = 0; i < messages.length; i += CHUNK) {
-    try {
-      const res = await fetch(EXPO_PUSH_URL, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(messages.slice(i, i + CHUNK)),
-        signal: AbortSignal.timeout(10_000),
-      });
-      if (!res.ok) {
-        console.error(`Expo push failed (${res.status}): ${await res.text()}`);
-        continue;
-      }
-      const { data } = (await res.json()) as { data?: Ticket[] };
-      if (data?.some((t) => t.details?.error === 'DeviceNotRegistered')) alive = false;
-      const failed = data?.filter((t) => t.status !== 'ok' && t.details?.error !== 'DeviceNotRegistered') ?? [];
-      if (failed.length) console.error(`Expo push: ${failed.length} tickets failed, first: ${failed[0].message}`);
-    } catch (e) {
-      console.error('Expo push failed', (e as Error).message);
-    }
-  }
-  return alive;
 }

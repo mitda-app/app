@@ -1,7 +1,9 @@
 import { ConvexError } from 'convex/values';
 
+import { text } from './manage.ts';
 import { PICK_STEPS } from './picks.ts';
-import { fromWallClock, wallClock } from './time.ts';
+import { DAY, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
+import { isToken } from './token.ts';
 
 // shortcut: hard cap instead of the per-IP rate limit from SHARING.md (Convex functions don't see the IP); add an HTTP-action limiter when abuse shows up.
 export const MAX_VOTERS = 50;
@@ -36,34 +38,35 @@ export function tally(votes: readonly { eventId?: string; placeId?: string; gues
     const id = optionOf(v);
     if (!id) out.push(v.displayName);
     else {
-      names.set(id, [...(names.get(id) ?? []), v.displayName]);
+      const list = names.get(id);
+      if (list) list.push(v.displayName);
+      else names.set(id, [v.displayName]);
       coming.add(v.guestToken);
     }
   }
   return { people: coming.size, names, out, answered: new Set(votes.map((v) => v.guestToken)).size };
 }
 
-/** 16 random bytes, base64url (22 chars). Convex seeds crypto per function run, so tokens are not predictable by clients. */
-export function newShareToken() {
-  const bytes = crypto.getRandomValues(new Uint8Array(16));
-  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
+export { newToken as newShareToken } from './token.ts';
 
-export function checkName(raw: string) {
-  const name = raw.trim().replace(/\s+/g, ' ');
-  if (name.length < 1 || name.length > 30) throw new ConvexError('name 1–30 chars');
-  return name;
-}
+export const checkName = (raw: string) => text(raw, 1, 30, 'name 1–30 chars');
 
 export function checkToken(raw: string) {
-  if (!/^[\w-]{16,64}$/.test(raw)) throw new ConvexError('bad guest token');
+  if (!isToken(raw)) throw new ConvexError('bad guest token');
   return raw;
 }
 
+/** Who looks at a plan or evening: the account, and the device (guest token) it was opened on. */
+export type Viewer = { userId: string | null; guestToken?: string };
+/** The planner: the account that made it, or the device that made it. The share token is no proof, every guest has it. */
+export const owns = (doc: { creatorId?: string; creatorGuest?: string }, { userId, guestToken }: Viewer) =>
+  (!!userId && doc.creatorId === userId) || (!!guestToken && doc.creatorGuest === guestToken);
+
 // --- The life of a plan (Pläne tab): collected → voting → fixed → over. Pure, shared by server and client. ---
-const HOUR = 3_600_000;
+// Not the event's end (`endOf`): a plan, list or round stays "on" this long after its start, so a long night still counts.
+const OVER_AFTER_MS = 6 * HOUR;
 /** An evening is over 6 h after it started: the same cut as lists and rounds. */
-export const isOver = (startsAt: number, now: number) => startsAt < now - 6 * HOUR;
+export const isOver = (startsAt: number, now: number) => startsAt < now - OVER_AFTER_MS;
 
 // --- "Wann?": a place has no time of its own, so a plan with a place carries the evening (`plans.at`). ---
 /** Today 20:00 in the city, or the next full hour once that has passed. */
@@ -80,10 +83,10 @@ export function atOn(now: number, tz: string, day: number, h: number, min = 0) {
 /** How many calendar days from today `at` is, in the city (0 = today). */
 export function daysAhead(at: number, now: number, tz: string) {
   const [a, n] = [wallClock(at, tz), wallClock(now, tz)];
-  return Math.round((Date.UTC(a.y, a.m - 1, a.d) - Date.UTC(n.y, n.m - 1, n.d)) / (24 * HOUR));
+  return Math.round((Date.UTC(a.y, a.m - 1, a.d) - Date.UTC(n.y, n.m - 1, n.d)) / DAY);
 }
 /** A time a plan can be made for: its evening is not over, and it is within the 90 days a plan lives. */
-export const saneAt = (at: number, now: number) => Number.isFinite(at) && !isOver(at, now) && at < now + 90 * 24 * HOUR;
+export const saneAt = (at: number, now: number) => Number.isFinite(at) && !isOver(at, now) && at < now + 90 * DAY;
 
 type Option = { _id: string; startsAt: number; votes: number; cancelled?: boolean };
 
@@ -109,13 +112,7 @@ export function nextUp<T extends { startsAt: number; cancelled?: boolean }>(thin
 }
 
 /** Same night out: a night ends at 06:00 the next morning (as in `feedWindow`), so 01:00 still belongs to yesterday's evening. */
-export function isTonight(startsAt: number, now: number, tz: string) {
-  const day = (ms: number) => {
-    const w = wallClock(ms - 6 * HOUR, tz);
-    return `${w.y}-${w.m}-${w.d}`;
-  };
-  return day(startsAt) === day(now);
-}
+export const isTonight = (startsAt: number, now: number, tz: string) => sameNight(startsAt, now, tz);
 
 /** Whole minutes until the start; 0 once it has begun. */
-export const minutesUntil = (startsAt: number, now: number) => Math.max(0, Math.ceil((startsAt - now) / 60_000));
+export const minutesUntil = (startsAt: number, now: number) => Math.max(0, Math.ceil((startsAt - now) / MIN));

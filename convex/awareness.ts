@@ -6,15 +6,24 @@ import type { Doc } from './_generated/dataModel';
 import { mutation, type QueryCtx } from './_generated/server';
 import { audit, requireAdmin } from './lib/access';
 import { decided, signals } from './lib/awareness';
+import { cached } from './lib/cache';
 import { checkReason } from './lib/manage';
 import { notifyOrganizer } from './lib/notify';
 
-/** Part of the admin queue (admin.queue): every place and event with signals waiting. `places` = the list the queue already read. */
-export async function awarenessQueue(ctx: QueryCtx, places: Doc<'places'>[]) {
-  const events = await ctx.db
-    .query('events')
-    .withIndex('by_awareness_pending', (q) => q.gte('awarenessPending', []))
-    .take(100);
+/** Part of the admin queue (admin.queue): every place and event with signals waiting. */
+export async function awarenessQueue(ctx: QueryCtx) {
+  // Unset sorts before every array: gte([]) = "has a claim waiting".
+  const [places, events] = await Promise.all([
+    ctx.db
+      .query('places')
+      .withIndex('by_awareness_pending', (q) => q.gte('awarenessPending', []))
+      .take(100),
+    ctx.db
+      .query('events')
+      .withIndex('by_awareness_pending', (q) => q.gte('awarenessPending', []))
+      .take(100),
+  ]);
+  const get = cached(ctx);
   const row = async (kind: 'place' | 'event', doc: Doc<'places'> | Doc<'events'>, title: string, placeName: string | null, startsAt: number | null) => ({
     _id: doc._id as string,
     kind,
@@ -24,11 +33,11 @@ export async function awarenessQueue(ctx: QueryCtx, places: Doc<'places'>[]) {
     live: signals(doc.awareness),
     pending: signals(doc.awarenessPending),
     organizerId: doc.organizerId ?? null,
-    organizerName: (doc.organizerId && (await ctx.db.get(doc.organizerId))?.name) ?? null,
+    organizerName: (await get(doc.organizerId))?.name ?? null,
   });
   return Promise.all([
-    ...places.filter((p) => p.awarenessPending).map((p) => row('place', p, p.name, null, null)),
-    ...events.map(async (e) => row('event', e, e.title, (e.placeId && (await ctx.db.get(e.placeId))?.name) ?? null, e.startsAt)),
+    ...places.map((p) => row('place', p, p.name, null, null)),
+    ...events.map(async (e) => row('event', e, e.title, (await get(e.placeId))?.name ?? null, e.startsAt)),
   ]);
 }
 

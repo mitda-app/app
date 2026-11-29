@@ -5,20 +5,22 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { brandBodyBold, brandSurface, radius, shadow, siteMotion as sm, space } from '@/constants/theme';
+import { brandBodyBold, brandSurface, radius, shadow, site, siteMotion as sm, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { Css } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
 const CSS = `
-[data-m=join-bar]{transition:transform 420ms ${sm.out},opacity 200ms linear}
+[data-m=join-bar]{transition:transform ${sm.bar}ms ${sm.out},opacity ${sm.barFade}ms linear}
 [data-m=join-bar][data-on=false]{transform:translate(-50%,calc(100% + ${space.xl}px));opacity:0;pointer-events:none}
-@media (prefers-reduced-motion:reduce){[data-m=join-bar]{transition:opacity 200ms linear}[data-m=join-bar][data-on=false]{transform:translateX(-50%)}}
+@media (max-width:${site.measure}px){[data-m=join-bar]{padding-left:${space.xs}px!important}[data-m=join-text]{display:none}}
+@media (prefers-reduced-motion:reduce){[data-m=join-bar]{transition:opacity ${sm.barFade}ms linear}[data-m=join-bar][data-on=false]{transform:translateX(-50%)}}
 `;
 
 /** Scrolls the form with this `nativeID` into view and puts the cursor in its first field. Web only. */
 export function jumpTo(id: string) {
+  if (!web) return;
   const form = document.getElementById(id);
   form?.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'center' });
   form?.querySelector('input')?.focus({ preventScroll: true });
@@ -31,6 +33,7 @@ export function jumpTo(id: string) {
 export function JoinBar({ top, bottom, text, cta, onPress }: { top: string; bottom: string; text?: string; cta?: string; onPress?: () => void }) {
   const [on, setOn] = useState(false);
   useEffect(() => {
+    if (!web) return;
     const a = document.getElementById(top);
     const b = document.getElementById(bottom);
     if (!a || !b) return;
@@ -71,7 +74,7 @@ export function JoinBar({ top, bottom, text, cta, onPress }: { top: string; bott
         boxShadow: shadow.floating,
       }}>
       <Css css={CSS} />
-      <ThemedText variant="subhead" numberOfLines={1} style={[brandBodyBold, { flexShrink: 1, color: brandSurface.onInk }]}>
+      <ThemedText variant="subhead" numberOfLines={1} {...({ dataSet: { m: 'join-text' } } as object)} style={[brandBodyBold, { flexShrink: 1, color: brandSurface.onInk }]}>
         {text ?? t('site.wait.bar')}
       </ThemedText>
       <Button label={cta ?? t('site.wait.cta')} onPress={onPress ?? jump} {...(on ? null : { disabled: true })} />

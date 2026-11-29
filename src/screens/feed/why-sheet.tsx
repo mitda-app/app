@@ -7,15 +7,15 @@ import type { Id } from '@convex/_generated/dataModel';
 import type { Reason } from '@convex/lib/rank';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
-import { Sheet, useCloseSheet } from '@/components/sheet';
+import { Sheet, useGoBack } from '@/components/sheet';
 import { useToast } from '@/components/toast';
 import { useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import type { Category } from '@/utils/categories';
 
 import type { FeedItem } from './event-card';
-import type { Category } from './filters';
 
 // "Weniger davon" (docs/tech/RANKING.md): the person tells the ranking what they want less of. From a pick's long-press
 // menu and from the menu of event and place pages; it changes what gets a poster, never what is in the timeline, on the
@@ -44,7 +44,7 @@ export function openWhy(ask: Ask) {
  * on the account (`less.add`), the sheet closes and the toast offers the undo; the feed re-ranks by itself.
  */
 export function WhySheet() {
-  const close = useCloseSheet();
+  const close = useGoBack();
   const [ask] = useState(pending);
   const me = useMe();
   const gate = useGate();

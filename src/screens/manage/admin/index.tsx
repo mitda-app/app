@@ -8,20 +8,19 @@ import { api } from '@convex/_generated/api';
 import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
+import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space } from '@/constants/theme';
+import { colors, manageLayout, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDay } from '@/utils/format';
 
-import { Block, PageSkeleton, StatTile, StatTiles } from '../page';
+import { Block, PageSkeleton } from '../page';
 import { AdminScreen, SECTIONS, useWide } from './panes';
 
 type Overview = FunctionReturnType<typeof api.adminContent.overview>;
 
 // A day with fewer published events than this reads as an empty feed.
 const THIN = 3;
-const BAR_HEIGHT = 96;
-const BAR_WIDTH = 36;
 
 const OPEN: { key: keyof Overview['open']; path: string }[] = [
   { key: 'requests', path: '/manage/admin/queue' },
@@ -30,6 +29,7 @@ const OPEN: { key: keyof Overview['open']; path: string }[] = [
   { key: 'series', path: '/manage/admin/queue' },
   { key: 'placeChanges', path: '/manage/admin/queue' },
   { key: 'awareness', path: '/manage/admin/queue' },
+  { key: 'finds', path: '/manage/admin/finds' },
   { key: 'stalePlaces', path: '/manage/admin/content?filter=stale' },
 ];
 
@@ -53,8 +53,8 @@ function Coverage({ days }: { days: Overview['coverage'][number]['days'] }) {
             <View
               style={{
                 width: '100%',
-                maxWidth: BAR_WIDTH,
-                height: Math.max(space.xs, (d.count / max) * BAR_HEIGHT),
+                maxWidth: manageLayout.bar.width,
+                height: Math.max(space.xs, (d.count / max) * manageLayout.bar.height),
                 borderTopLeftRadius: radius.xs,
                 borderTopRightRadius: radius.xs,
                 backgroundColor: thin ? colors.destructive : colors.secondaryLabel,
@@ -141,14 +141,16 @@ export function AdminOverview() {
         </>
       )}
 
-      {/* Wide screens have the section nav on the left; "Presse & Posts" isn't in it, so its row stays. */}
-      <Block title={t('manage.admin.sections')}>
-        <Section>
-          {wide
-            ? null
-            : SECTIONS.filter((s) => s.key !== 'overview').map((s) => <ListRow key={s.key} icon={s.icon} title={t(`manage.admin.nav.${s.key}`)} onPress={go(s.path)} />)}
-        </Section>
-      </Block>
+      {/* Wide screens have every section in the nav on the left. */}
+      {wide ? null : (
+        <Block title={t('manage.admin.sections')}>
+          <Section>
+            {SECTIONS.filter((s) => s.key !== 'overview').map((s) => (
+              <ListRow key={s.key} icon={s.icon} title={t(`manage.admin.nav.${s.key}`)} onPress={go(s.path)} />
+            ))}
+          </Section>
+        </Block>
+      )}
     </AdminScreen>
   );
 }

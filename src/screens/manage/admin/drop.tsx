@@ -6,6 +6,7 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { DateTimeField, Field, Section, type BadgeSpec } from '@/components/form';
@@ -13,7 +14,6 @@ import { Icon } from '@/components/icon';
 import { Appear, slide } from '@/components/motion';
 import { EventPreview, PlacePreview } from '@/components/preview';
 import { Message } from '@/components/screen-state';
-import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
@@ -24,14 +24,14 @@ import { confirm } from '@/utils/confirm';
 import { formatDate, formatLong, formatShort, formatTime } from '@/utils/format';
 
 import { Actions, NotFound } from '../page';
-import { AdminScreen, ItemRow, ListSkeleton, SearchField, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
+import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, SearchField, StaggerRow, Submit, ThumbIcon, useSelection, type PaneProps } from './panes';
 
 type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
 type DropPick = { kind: 'event' | 'place'; id: string; blurb: string; title: string | null; startsAt: number | null; placeName: string | null; missing: boolean };
 type Status = Drop['status'];
 
 const MAX_PICKS = 7; // convex/lib/drop.ts
-const WEEK = 7 * 86_400_000;
+const WEEK = 7 * DAY;
 const SHOWN_CANDIDATES = 12;
 
 const statusBadge = (status: Status): BadgeSpec => ({ label: t(`manage.admin.dropStatus.${status}`), tone: status === 'scheduled' ? 'default' : 'muted' });
@@ -264,7 +264,7 @@ function List({ initial }: { initial?: string }) {
       ) : (
         <Section>
           {drops.map((d, i) => (
-            <StaggerIn key={d._id} index={i}>
+            <StaggerRow key={d._id} index={i}>
               <ItemRow
                 thumb={<ThumbIcon icon="drop" />}
                 title={d.title}
@@ -273,7 +273,7 @@ function List({ initial }: { initial?: string }) {
                 selected={wide && d._id === selected}
                 onPress={() => open(d._id)}
               />
-            </StaggerIn>
+            </StaggerRow>
           ))}
         </Section>
       )}
@@ -283,14 +283,14 @@ function List({ initial }: { initial?: string }) {
 
 /** /manage/admin/drop (+ /manage/admin/drop/<id|new>): the Wochenend-Drops and their editor. */
 export function AdminDrop({ selected }: { selected?: string }) {
-  const { wide, swap, done } = useSelection(selected, (id) => `/manage/admin/drop/${id}`);
-  // Phone: the editor is its own pushed screen.
-  if (selected && !wide) {
-    return (
-      <AdminScreen title={t(selected === 'new' ? 'manage.admin.newDrop' : 'manage.admin.editDrop')} section="drop">
-        <DropPane id={selected} swap={swap} done={done} />
-      </AdminScreen>
-    );
-  }
-  return <List initial={selected} />;
+  return (
+    <ListOrDetail
+      selected={selected}
+      path={(id) => `/manage/admin/drop/${id}`}
+      section="drop"
+      title={t(selected === 'new' ? 'manage.admin.newDrop' : 'manage.admin.editDrop')}
+      pane={DropPane}
+      list={<List initial={selected} />}
+    />
+  );
 }

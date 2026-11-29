@@ -18,12 +18,13 @@ import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { categoryColor, categoryColors, marquee, radius, space, stickerTilt, usePoster } from '@/constants/theme';
+import { categoryColor, categoryColors, markSize, marquee, radius, space, stickerTilt, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
+import { useHomeStop } from '@/hooks/use-home';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { t } from '@/i18n';
-import type { Category } from '@/screens/feed/filters';
+import type { Category } from '@/utils/categories';
 import { formatBirth } from '@/utils/format';
 
 /**
@@ -122,19 +123,24 @@ export function Account() {
   const interests = me ? interestsOf(me) : [];
   const { birth } = useAge();
   // Changing and removing both happen in the age sheet. The row is here for guests too: the answer lives on the device.
-  const ageRow = <ListRow icon="calendar" title={t('account.age')} subtitle={birth ? formatBirth(birth) : t('account.ageUnset')} onPress={() => router.push('/age' as Href)} />;
+  const ageRow = <ListRow icon="calendar" title={t('account.age')} subtitle={birth ? formatBirth(birth) : t('account.ageUnset')} href={'/age' as Href} />;
+  // The way home's start (TRANSIT.md): set from any "Wie komm ich heim?", changed here. On the device, like age.
+  const { home } = useHomeStop();
+  const homeRow = <ListRow icon="home" title={t('account.home')} subtitle={home?.name ?? t('account.ageUnset')} href={'/home' as Href} />;
   // Device settings and the legal pages work signed out too.
-  const settingsRow = <ListRow icon="settings" title={t('account.settings')} onPress={() => router.push('/settings' as Href)} />;
+  const settingsRow = <ListRow icon="settings" title={t('account.settings')} href={'/settings' as Href} />;
   // Only once there is a second region to switch to: with Chemnitz alone the row isn't there. Lives on the device, like age.
   const { city, cities } = useCity();
   const regionRow =
-    cities && cities.length >= 2 ? <ListRow icon="location" title={t('account.region')} subtitle={city?.name} onPress={() => router.push('/region' as Href)} /> : null;
+    cities && cities.length >= 2 ? <ListRow icon="location" title={t('account.region')} subtitle={city?.name} href={'/region' as Href} /> : null;
 
   return (
     <TitledScreen title={t('account.hero')} scrollY={scrollY}>
       {(inset) => (
         <Animated.ScrollView
           onScroll={onScroll}
+          // Android: no overscroll stretch, which would pull the content away from the title drawn over it.
+          overScrollMode="never"
           scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
@@ -154,10 +160,10 @@ export function Account() {
                 {/* Who you are to mitda: the poster card with your name and your stickers. */}
                 <StaggerIn index={0}>
                   <PosterCard>
-                    <WavingHand size={72} wave={1} />
+                    <WavingHand size={markSize.lg} wave={1} />
                     {/* Renamed or re-picked in their sheets while the card shows above them: both cross-fade in place. */}
                     <Swap id={name ?? ''}>
-                      <ThemedText variant="display" accessibilityRole="header" style={{ color: poster.fg }}>
+                      <ThemedText variant="display" accessibilityRole="header" aria-level={2} style={{ color: poster.fg }}>
                         {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
                       </ThemedText>
                     </Swap>
@@ -169,7 +175,7 @@ export function Account() {
 
                 <StaggerIn index={1}>
                   <Section>
-                    <ListRow icon="account" title={t('account.name')} subtitle={me.name} onPress={() => router.push('/profile-name' as Href)} />
+                    <ListRow icon="account" title={t('account.name')} subtitle={me.name} href={'/profile-name' as Href} />
                     <ListRow
                       icon="catActivity"
                       title={t('account.interests')}
@@ -182,9 +188,10 @@ export function Account() {
                               })
                             : t('account.interestsNone')
                       }
-                      onPress={() => router.push('/profile-interests' as Href)}
+                      href={'/profile-interests' as Href}
                     />
                     {ageRow}
+                    {homeRow}
                     {regionRow}
                     {settingsRow}
                   </Section>
@@ -192,20 +199,20 @@ export function Account() {
 
                 {/* Crew, Gemerkt, Folge ich and the deal codes moved to Pläne (Pläne v2): one door for those who still look here. */}
                 <Section>
-                  <ListRow icon="crew" accessibilityRole="link" title={t('account.movedTitle')} subtitle={t('account.movedHint')} onPress={() => router.navigate('/plans?focus=people' as Href)} />
+                  <ListRow icon="crew" accessibilityRole="link" title={t('account.movedTitle')} subtitle={t('account.movedHint')} href={'/plans?focus=people' as Href} onPress={() => router.navigate('/plans?focus=people' as Href)} />
                 </Section>
 
                 <Section>
-                  <ListRow icon="signOut" title={t('account.signOut')} onPress={() => router.push('/sign-out' as Href)} />
+                  <ListRow icon="signOut" title={t('account.signOut')} href={'/sign-out' as Href} />
                 </Section>
                 {/* Comes a moment after the rest: it fades in and the button below slides down. */}
                 {mine ? (
                   <Appear>
                     <Section>
                       {mine.isAdmin || mine.organizers.length > 0 ? (
-                        <ListRow icon="store" title={t('manage.shell.title')} onPress={() => router.push('/manage' as Href)} />
+                        <ListRow icon="store" title={t('manage.shell.title')} href={'/manage' as Href} />
                       ) : (
-                        <ListRow icon="store" title={t('manage.shell.accountJoin')} onPress={() => router.push('/manage/join' as Href)} />
+                        <ListRow icon="store" title={t('manage.shell.accountJoin')} href={'/manage/join' as Href} />
                       )}
                     </Section>
                   </Appear>
@@ -219,8 +226,8 @@ export function Account() {
               <>
                 <StaggerIn index={0}>
                   <PosterCard>
-                    <WavingHand size={88} wave={1} />
-                    <ThemedText variant="display" accessibilityRole="header" style={{ color: poster.fg }}>
+                    <WavingHand size={markSize.xl} wave={1} />
+                    <ThemedText variant="display" accessibilityRole="header" aria-level={2} style={{ color: poster.fg }}>
                       {t('welcome.title')}
                     </ThemedText>
                     <ThemedText style={{ color: poster.muted }}>{t('account.intro')}</ThemedText>
@@ -230,13 +237,14 @@ export function Account() {
                 <StaggerIn index={1}>
                   <Section>
                     {ageRow}
+                    {homeRow}
                     {regionRow}
                     {settingsRow}
                   </Section>
                 </StaggerIn>
                 {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). */}
                 <Section>
-                  <ListRow icon="store" title={t('manage.shell.accountJoin')} onPress={() => router.push('/manage/join' as Href)} />
+                  <ListRow icon="store" title={t('manage.shell.accountJoin')} href={'/manage/join' as Href} />
                 </Section>
               </>
             )}

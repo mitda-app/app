@@ -1,11 +1,12 @@
 // Getting home in Überrasch mich (docs/tech/SURPRISE_ME.md item 5). Pure, tested in way-home.test.ts.
 import type { Connection, HomeAnswer } from '@convex/lib/transit';
+// Relative, with the extension, so the test runs under plain node.
+import { MIN } from '../../../convex/lib/time.ts';
 
-const MIN = 60_000;
 /** Paying, saying bye, finding the platform: the evening ends this long before the walk to the stop starts. */
 export const LEAVE_BUFFER_MS = 10 * MIN;
 /** A rebuild shorter than this is no evening (the engine wants an hour at a stop). */
-export const MIN_EVENING_MS = 60 * MIN;
+const MIN_EVENING_MS = 60 * MIN;
 
 export type HomeCheck =
   | { kind: 'fits'; last: Connection }

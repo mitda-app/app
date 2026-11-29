@@ -1,11 +1,14 @@
 import * as Notifications from 'expo-notifications';
 import { requireOptionalNativeModule } from 'expo';
 
+import { accentHex } from '@/constants/theme';
 import { t } from '@/i18n';
+import { formatTime } from '@/utils/format';
 
 import { HeimwegLive } from '../../modules/heimweg-live';
 import { androidSpec, isOver, parseHeimwegPush, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
-import { clearSaved, hm, LIVE_URL, loadSaved, save } from './heimweg-store';
+import { clearSaved, LIVE_URL, loadSaved, save } from './heimweg-store';
+import { handleRoundPush } from './round-live';
 
 export type { HeimwegAttributes, HeimwegState } from './heimweg-core';
 
@@ -14,7 +17,7 @@ export type { HeimwegAttributes, HeimwegState } from './heimweg-core';
 const TASK = 'heimweg-push';
 
 const post = (attrs: HeimwegAttributes, state: HeimwegState, onlyIfActive: boolean) =>
-  HeimwegLive?.show(JSON.stringify(androidSpec(attrs, state, { t, hm, now: Date.now(), url: LIVE_URL })), onlyIfActive) ?? false;
+  HeimwegLive?.show(JSON.stringify(androidSpec(attrs, state, { t, hm: formatTime, now: Date.now(), url: LIVE_URL, color: accentHex.light })), onlyIfActive) ?? false;
 
 // Runs in foreground, background and (headless) after the app was killed. Must be defined when this module loads,
 // so the root layout imports `@/live/heimweg`.
@@ -24,6 +27,8 @@ if (HeimwegLive && requireOptionalNativeModule('ExpoTaskManager')) {
   const TaskManager = require('expo-task-manager') as typeof import('expo-task-manager');
   TaskManager.defineTask<Notifications.NotificationTaskPayload>(TASK, async ({ data }) => {
     if (!data || 'actionIdentifier' in data) return;
+    // One notifications task for the app: a round's live data (round-live.android.ts) goes there.
+    if (await handleRoundPush(data.data).catch(() => false)) return;
     const msg = parseHeimwegPush(data.data);
     if (!msg) return;
     if ('end' in msg) return endHeimweg();
@@ -40,15 +45,6 @@ export function heimwegSupported(): boolean {
   }
 }
 
-/** Android 16+: whether it shows as a Live Update (status bar chip, top of the shade). Additive, not in the contract. */
-export function heimwegPromoted(): boolean {
-  try {
-    return HeimwegLive?.promoted() ?? false;
-  } catch {
-    return false;
-  }
-}
-
 export async function startHeimweg(attrs: HeimwegAttributes, state: HeimwegState): Promise<{ id: string; pushToken?: string; platform: 'android' }> {
   // One notification id, so posting replaces any old one.
   const id = `heimweg-${Date.now()}`;
@@ -57,7 +53,7 @@ export async function startHeimweg(attrs: HeimwegAttributes, state: HeimwegState
   return { id, platform: 'android' };
 }
 
-export async function updateHeimweg(state: HeimwegState): Promise<void> {
+async function updateHeimweg(state: HeimwegState): Promise<void> {
   const saved = loadSaved();
   if (!saved) return;
   // A notification the user dismissed stays dismissed (Live Update rule): then this is the end.
@@ -82,9 +78,5 @@ export function activeHeimweg(): { id: string; state: HeimwegState } | null {
 
 /** Android has no per-activity token: the server uses the device's Expo push token. */
 export function onHeimwegPushToken(_cb: (token: string) => void): () => void {
-  return () => {};
-}
-
-export function onHeimwegPushToStartToken(_cb: (token: string) => void): () => void {
   return () => {};
 }

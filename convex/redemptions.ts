@@ -6,7 +6,6 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { authUserId, requireAdmin, requireRole, requireUser } from './lib/access';
-import { ageAt } from './lib/age';
 import { dealValidAt } from './lib/deals';
 import { deviceKey, deviceStatus } from './lib/device';
 import { env } from './lib/env';
@@ -29,9 +28,10 @@ import {
   type Limit,
 } from './lib/redeem';
 import { logSecurity } from './lib/security';
-import { daySign, liveCode, tickSlot } from './lib/sign';
+import { daySign, liveCode, TICK_MS, tickSlot } from './lib/sign';
+import { ageOf } from './lib/social';
+import { DAY, HOUR } from './lib/time';
 
-const DAY = 24 * 60 * 60 * 1000;
 // Stats read at most this many redemptions of the last 30 days (newest first); beyond it `truncated` is true
 // and the counts are a lower bound. shortcut: counted on read, move to a daily rollup table when a venue gets near it.
 const SCAN = 5000;
@@ -62,8 +62,7 @@ const titleOf = (deal: Doc<'deals'> | null | undefined, alcoholFree: boolean) =>
 
 /** Deal titles and place names for a list of redemptions, and the per-deal numbers of 7 / 30 days. */
 async function withNames(ctx: QueryCtx, rows: Row[]) {
-  const deals = await byId(ctx, rows.map((r) => r.dealId));
-  const places = await byId(ctx, rows.map((r) => r.placeId));
+  const [deals, places] = await Promise.all([byId(ctx, rows.map((r) => r.dealId)), byId(ctx, rows.map((r) => r.placeId))]);
   const perDeal = (now: number) =>
     [...group(rows, (r) => r.dealId)]
       .map(([dealId, rs]) => ({
@@ -85,7 +84,7 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
     alcoholFree: r.alcoholFree,
     showUntil: r.showUntil ?? 0,
   });
-  return { deals, perDeal, row };
+  return { deals, places, perDeal, row };
 }
 
 /**
@@ -161,14 +160,12 @@ export const claim = mutation({
 
     if (!live(deal, place)) throw new ConvexError('deal unavailable');
     if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
-    const age =
-      user.birthYear !== undefined && user.birthMonth !== undefined ? ageAt({ year: user.birthYear, month: user.birthMonth }, now) : undefined;
-    const pick = redeemPerk(deal, groupSize, age);
+    const pick = redeemPerk(deal, groupSize, ageOf(user, now));
     if (typeof pick === 'string') throw new ConvexError(pick);
     if (s.again !== null) throw new ConvexError('limit reached');
     if (s.left === 0) throw new ConvexError('sold out');
     // Counts new claims only: a throw above rolls the counter back, and reopening returned earlier.
-    await hit(ctx, 'redeem:' + user._id, 10, 3600_000);
+    await hit(ctx, 'redeem:' + user._id, 10, HOUR);
 
     return ctx.db.insert('redemptions', {
       dealId,
@@ -218,7 +215,7 @@ export const activate = mutation({
     if (!live(deal, place)) throw new ConvexError('deal unavailable');
     if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
     // Rate-limited apart from claims: a guest can't probe positions to find the venue's edge.
-    await hit(ctx, 'activate:' + r.userId, 20, 3600_000);
+    await hit(ctx, 'activate:' + r.userId, 20, HOUR);
     const verdict = locationVerdict(place, { lat, lng, accuracy, timestamp, mocked, platform }, now);
     const event = { userId: r.userId, deviceKey: r.deviceKey, placeId: place._id };
     if (verdict.kind === 'mocked' || verdict.kind === 'suspect') {
@@ -271,9 +268,9 @@ export const get = query({
     const id = ctx.db.normalizeId('redemptions', redemptionId);
     const r = id && (await ctx.db.get(id));
     if (!r || !userId || r.userId !== userId) return null;
-    const { deals, row } = await withNames(ctx, [r]);
+    const { deals, places, row } = await withNames(ctx, [r]);
     const deal = deals.get(r.dealId);
-    const place = await ctx.db.get(r.placeId);
+    const place = places.get(r.placeId);
     const city = place && (await ctx.db.get(place.cityId));
     const on = activated(r);
     const isLive = on && (r.showUntil ?? 0) > now;
@@ -292,6 +289,7 @@ export const get = query({
 });
 
 // The live code is checked against the server clock: a slot more than one off is refused, so it can't be precomputed.
+// Everything else reads the time from `slot` (its start), so the result depends on the args alone and is safe to cache.
 const slotNow = (slot: number) => Math.abs(slot - tickSlot(Date.now())) <= 1;
 
 /** The live code on the guest's screen, for `slot` = tickSlot(now); null outside the live window. */
@@ -301,7 +299,7 @@ export const code = query({
     const userId = await authUserId(ctx);
     const r = await ctx.db.get(redemptionId);
     if (!r || r.userId !== userId || !activated(r) || !slotNow(slot)) return null;
-    if ((r.showUntil ?? 0) <= Date.now()) return null;
+    if ((r.showUntil ?? 0) <= slot * TICK_MS) return null;
     return liveCode(env.IP_HASH_SALT, r._id, slot);
   },
 });
@@ -316,17 +314,17 @@ export const staffLive = query({
     const { organizer } = await requireRole(ctx, organizerId, 'staff');
     const city = await ctx.db.get(organizer.cityId);
     if (!city) return null;
-    const now = Date.now();
+    const now = slot * TICK_MS;
     const places = await ctx.db
       .query('places')
       .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
       .take(50);
     const night = nightOf(now, city.timezone);
-    const rows = await ctx.db
+    // showUntil is set on activation only, so these are exactly the activations still on a guest's screen.
+    const liveRows = await ctx.db
       .query('redemptions')
-      .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - DAY))
-      .take(SCAN);
-    const liveRows = rows.filter((r) => r.activatedAt !== undefined && (r.showUntil ?? 0) > now);
+      .withIndex('by_organizer_show', (q) => q.eq('organizerId', organizerId).gt('showUntil', now))
+      .take(200);
     const users = await byId(ctx, liveRows.flatMap((r) => (r.userId ? [r.userId] : [])));
     return {
       signs: await Promise.all(places.map(async (p) => ({ placeId: p._id, placeName: p.name, ...(await daySign(env.IP_HASH_SALT, p._id, night)) }))),
@@ -348,12 +346,14 @@ export const staffLive = query({
 export const cleanupClaims = internalMutation({
   args: {},
   handler: async (ctx) => {
+    // The week before yesterday: older run-out claims were dropped by earlier runs (up to 6 missed days are caught up).
+    const to = Date.now() - DAY;
     const rows = await ctx.db
       .query('redemptions')
-      .withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - DAY))
+      .withIndex('by_creation_time', (q) => q.gte('_creationTime', to - 7 * DAY).lt('_creationTime', to))
       .order('desc')
       .take(1000);
-    for (const r of rows) if (!activated(r)) await ctx.db.delete(r._id);
+    await Promise.all(rows.filter((r) => !activated(r)).map((r) => ctx.db.delete(r._id)));
   },
 });
 
@@ -372,12 +372,14 @@ export const anonymize = internalMutation({
       .query('redemptions')
       .withIndex('by_creation_time', (q) => q.gte('_creationTime', cutoff - 7 * DAY).lt('_creationTime', cutoff))
       .take(2000);
-    for (const r of rows) {
-      if (r.userId === undefined && r.deviceKey === undefined) continue;
-      const deal = await ctx.db.get(r.dealId);
-      if (deal && guestLimit(deal).period === 'ever') continue;
-      await ctx.db.patch(r._id, { userId: undefined, deviceKey: undefined });
-    }
+    const named = rows.filter((r) => r.userId !== undefined || r.deviceKey !== undefined);
+    const deals = await byId(ctx, named.map((r) => r.dealId));
+    await Promise.all(
+      named.filter((r) => {
+        const deal = deals.get(r.dealId);
+        return !(deal && guestLimit(deal).period === 'ever');
+      }).map((r) => ctx.db.patch(r._id, { userId: undefined, deviceKey: undefined })),
+    );
   },
 });
 
@@ -429,14 +431,17 @@ export const forOrganizer = query({
   },
 });
 
-/** Admin: raw numbers for everything, 7 and 30 days. */
+/** Admin: raw numbers for everything, 7 and 30 days; with `organizerId` only that venue's (its detail pane). */
 export const adminStats = query({
-  args: { now: v.number() },
-  handler: async (ctx, { now }) => {
+  args: { now: v.number(), organizerId: v.optional(v.id('organizers')) },
+  handler: async (ctx, { now, organizerId }) => {
     await requireAdmin(ctx);
-    const raw = await ctx.db
-      .query('redemptions')
-      .withIndex('by_creation_time', (q) => q.gt('_creationTime', now - 30 * DAY))
+    const since = now - 30 * DAY;
+    const raw = await (
+      organizerId
+        ? ctx.db.query('redemptions').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', since))
+        : ctx.db.query('redemptions').withIndex('by_creation_time', (q) => q.gt('_creationTime', since))
+    )
       .order('desc')
       .take(SCAN);
     const rows = raw.filter(activated);

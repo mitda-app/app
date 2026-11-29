@@ -1,13 +1,31 @@
 import { NativeTabs } from 'expo-router/native-tabs';
 
+import { WebTabs } from '@/components/web-tabs';
 import { useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
+import { usePlanCount } from '@/utils/plan-tray';
 
 // The app opens on Entdecken, not whichever tab the navigator would pick.
 export const unstable_settings = { initialRouteName: '(feed)' };
 
 export default function TabsLayout() {
   const brand = useBrand();
+  // What is in the plan, on the Pläne tab, only while there is something.
+  const planCount = usePlanCount();
+  if (process.env.EXPO_OS === 'web') {
+    // The web's own bar (NativeTabs falls back to an unstyled pill there). Same tabs, same order, same Material icons.
+    return (
+      <WebTabs
+        tabs={[
+          { name: '(feed)', href: '/', icon: 'explore', label: t('feed.title') },
+          { name: '(map)', href: '/map', icon: 'map', label: t('map.title') },
+          { name: '(plans)', href: '/plans', icon: 'plans', label: t('plans.title'), badge: planCount },
+          { name: '(account)', href: '/account', icon: 'account', label: t('account.title') },
+          { name: '(search)', href: '/search', icon: 'search', label: t('search.title') },
+        ]}
+      />
+    );
+  }
   return (
     // Selected tab: the selected colour, not system blue. Android keeps its dynamic colours.
     <NativeTabs minimizeBehavior="onScrollDown" tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected}>
@@ -23,6 +41,7 @@ export default function TabsLayout() {
       <NativeTabs.Trigger name="(plans)">
         <NativeTabs.Trigger.Icon sf={{ default: 'hand.wave', selected: 'hand.wave.fill' }} md="waving_hand" />
         <NativeTabs.Trigger.Label>{t('plans.title')}</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Badge hidden={!planCount}>{String(planCount)}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(account)">
         <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />

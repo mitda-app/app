@@ -36,8 +36,8 @@ export async function notifyOrganizer(ctx: MutationCtx, organizerId: Id<'organiz
   const members = await ctx.db
     .query('memberships')
     .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
-    .collect();
-  for (const m of members) if (m.role !== 'staff') await notifyUser(ctx, m.userId, n, organizerId);
+    .take(200); // a team's cap (lib/team.ts)
+  await Promise.all(members.filter((m) => m.role !== 'staff').map((m) => notifyUser(ctx, m.userId, n, organizerId)));
 }
 
 export type Lang = 'de'; // users have no stored language yet; add 'en' here when they do

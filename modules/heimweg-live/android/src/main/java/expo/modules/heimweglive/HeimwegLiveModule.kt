@@ -12,8 +12,11 @@ class HeimwegLiveModule : Module() {
 
     Function("enabled") { HeimwegNotifier.enabled(ctx) }
     Function("promoted") { HeimwegNotifier.promoted(ctx) }
-    Function("isActive") { HeimwegNotifier.isActive(ctx) }
+    // `slot` is optional (nullable): older JS calls these without it and means Heimweg.
+    Function("isActive") { slot: String? -> HeimwegNotifier.isActive(ctx, slot) }
     Function("show") { json: String, onlyIfActive: Boolean -> HeimwegNotifier.show(ctx, json, onlyIfActive) }
-    Function("cancel") { HeimwegNotifier.cancel(ctx) }
+    Function("cancel") { slot: String? -> HeimwegNotifier.cancel(ctx, slot) }
+    // Feature flag for JS: missing in builds before slots, so the round surface stays off there.
+    Function("slots") { HeimwegNotifier.SLOTS }
   }
 }

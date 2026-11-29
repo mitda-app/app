@@ -4,7 +4,7 @@ import { IconButton } from '@/components/icon-button';
 import { Swap } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
 import { ThemedText } from '@/components/themed-text';
-import { space, touchTarget } from '@/constants/theme';
+import { posterMaxScale, space, touchTarget } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 /**
@@ -47,7 +47,7 @@ export function Stepper({
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: hero ? space.md : space.sm }}>
       <IconButton icon="minus" label={fewer} size={hero ? 'lg' : 'md'} iconSize="body" disabled={disabled || value <= min} onPress={() => step(value - 1)} />
       <View accessible accessibilityLiveRegion="polite" accessibilityLabel={`${label}: ${value}`} style={{ flex: hero ? 1 : undefined, minWidth: touchTarget, alignItems: 'center' }}>
-        <RollingNumber value={value} variant={hero ? 'poster' : 'title'} maxFontSizeMultiplier={1.6}>
+        <RollingNumber value={value} variant={hero ? 'poster' : 'title'} maxFontSizeMultiplier={posterMaxScale}>
           {text ?? String(value)}
         </RollingNumber>
         {unit ? (

@@ -15,7 +15,6 @@ import { Appear, slide, Swap, useFadeThrough } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Segmented } from '@/components/segmented';
 import { Sheet } from '@/components/sheet';
-import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, space, type icons } from '@/constants/theme';
@@ -27,7 +26,7 @@ import { formatDate, formatTime, formatWeekdays } from '@/utils/format';
 import { Actions } from '../page';
 import { ReasonForm, SheetHost, useRowAction } from './actions';
 import { OsmHours } from './osm-hours';
-import { AdminScreen, ItemRow, ListSkeleton, SearchField, Thumb, ThumbIcon, useSelection } from './panes';
+import { AdminScreen, dots, ItemRow, ListOrDetail, ListSkeleton, SearchField, StaggerRow, Thumb, ThumbIcon, useSelection, VenueFilter } from './panes';
 import { PlacePane } from './place';
 
 type Tab = 'places' | 'events' | 'deals' | 'series';
@@ -56,7 +55,6 @@ const STATUSES: Record<Tab, readonly string[]> = {
 };
 const NEW_KIND = { events: 'event', deals: 'deal', series: 'series' } as const;
 const HIDE_REASONS = (['wrongInfo', 'outdated', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
-const dots = (...parts: (string | false | null | undefined)[]) => parts.filter(Boolean).join(' · ');
 const muted = (label: string): BadgeSpec => ({ label, tone: 'muted' });
 
 /** Row actions in one native sheet; "hide" asks for the reason in the same sheet (two sheets in a row don't chain on iOS). */
@@ -270,13 +268,7 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
             selected={status ? [status] : []}
             onSelect={(value) => setStatus(value === status ? undefined : value)}
           />
-          <MenuPill
-            label={venueName ?? t('manage.admin.filter.venue')}
-            active={!!organizerId}
-            sections={[{ options: (organizers ?? []).map((o) => ({ value: o._id, label: o.name })) }]}
-            selected={organizerId ? [organizerId] : []}
-            onSelect={(value) => setOrganizerId(value === organizerId ? undefined : (value as Id<'organizers'>))}
-          />
+          <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
           {tab === 'events' ? (
             <Appear>
               <MenuPill
@@ -330,7 +322,7 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
               ) : (
                 <Section footer={t(shown.length >= 200 ? 'manage.admin.rowsCapped' : 'manage.admin.rows', { count: shown.length })}>
                   {shown.map((row, i) => (
-                    <StaggerIn key={row.id} index={i}>
+                    <StaggerRow key={row.id} index={i}>
                       <ItemRow
                         thumb={row.thumb}
                         title={row.title}
@@ -340,7 +332,7 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
                         onPress={() => press(row)}
                         trailing={<IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={t('manage.admin.moreFor', { name: row.title })} onPress={() => setMenu(row)} />}
                       />
-                    </StaggerIn>
+                    </StaggerRow>
                   ))}
                 </Section>
               )}
@@ -364,14 +356,14 @@ function List({ initial, initialStale }: { initial?: string; initialStale: boole
 
 /** /manage/admin/content (+ /manage/admin/place/<id|new>): every place, event, deal and series; search, filters, create. */
 export function AdminContent({ selected, filter }: { selected?: string; filter?: string }) {
-  const { wide, swap, done } = useSelection(selected, (id) => `/manage/admin/place/${id}`);
-  // Phone: the place editor is its own pushed screen.
-  if (selected && !wide) {
-    return (
-      <AdminScreen title={t(selected === 'new' ? 'manage.admin.newPlace' : 'manage.admin.editPlace')} section="content">
-        <PlacePane id={selected} swap={swap} done={done} />
-      </AdminScreen>
-    );
-  }
-  return <List initial={selected} initialStale={filter === 'stale'} />;
+  return (
+    <ListOrDetail
+      selected={selected}
+      path={(id) => `/manage/admin/place/${id}`}
+      section="content"
+      title={t(selected === 'new' ? 'manage.admin.newPlace' : 'manage.admin.editPlace')}
+      pane={PlacePane}
+      list={<List initial={selected} initialStale={filter === 'stale'} />}
+    />
+  );
 }

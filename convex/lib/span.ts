@@ -1,7 +1,8 @@
 // Events that run over several days: a festival from Friday to Sunday is in the list of each of its days
 // (docs/tech/RANKING.md "Several days"). Pure: no server imports.
 
-const DAY = 86_400_000;
+import { DAY } from './time.ts';
+
 // shortcut: a feed looks this far back for events still running, so a longer run (an exhibition) drops out after a
 // week. Long runs get their own "läuft noch bis …" (RANKING.md, step 4); add a by-end index with it.
 export const MAX_RUN_MS = 7 * DAY;

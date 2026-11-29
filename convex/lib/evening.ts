@@ -2,14 +2,13 @@
 import { ConvexError } from 'convex/values';
 
 import { saneAt } from './plan.ts';
-import { fromWallClock, wallClock } from './time.ts';
+import { fromWallClock, HOUR, MIN, NIGHT_CUT_H, wallClock } from './time.ts';
+import type { Mode } from './transit.ts';
 
-const MIN = 60_000;
 const QUARTER = 15 * MIN;
-const HOUR = 60 * MIN;
 const MAX_STOPS = 4;
 
-export type Mode = 'walk' | 'transit' | 'car';
+export type { Mode };
 export type SavedStop = { kind: 'event' | 'place'; id: string; at: number; end?: number; mode?: Mode };
 
 /**
@@ -47,11 +46,11 @@ export function dealUntil(valid: (ms: number) => boolean, at: number, windowEnd:
 }
 
 /**
- * The night `now` belongs to: before 06:00 it is still last night. `day` = that night's calendar day (a clock for
+ * The night `now` belongs to (as a clock; the 'YYYY-MM-DD' key is time.ts nightOf): before 06:00 it is still last night. `day` = that night's calendar day (a clock for
  * lib/hours.ts `spans`), `midnight` = its local 00:00 (DST-safe), so 00:30 is minute 1470 and Friday's bar still counts.
  */
-export function nightOf(now: number, tz: string) {
+export function nightClock(now: number, tz: string) {
   const w = wallClock(now, tz);
-  const day = w.h < 6 ? wallClock(fromWallClock(w.y, w.m, w.d - 1, 12, tz), tz) : w;
+  const day = w.h < NIGHT_CUT_H ? wallClock(fromWallClock(w.y, w.m, w.d - 1, 12, tz), tz) : w;
   return { day, midnight: fromWallClock(day.y, day.m, day.d, 0, tz) };
 }

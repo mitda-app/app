@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { CITY_TZ } from '../../convex/lib/time.ts';
 import { de } from '../i18n/live.ts';
 import { androidSpec, endsAt, isOver, labels, parseHeimwegPush, parseSaved, parseState, type HeimwegState } from './heimweg-core.ts';
 
@@ -12,9 +13,9 @@ const ATTRS = { title: 'Atomino', home: 'Zuhause' };
 
 // A tiny i18n-js stand-in over the real German strings.
 const t = (key: string, vars: Record<string, string | number> = {}) =>
-  (de[key.replace('live.', '') as keyof typeof de] ?? key).replace(/%\{(\w+)\}/g, (_, k: string) => String(vars[k]));
-const hm = (ms: number) => new Date(ms).toLocaleTimeString('de-DE', { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
-const opts = (now: number) => ({ t, hm, now, url: 'mitda://' });
+  (((de as Record<string, unknown>)[key.replace('live.', '')] as string | undefined) ?? key).replace(/%\{(\w+)\}/g, (_, k: string) => String(vars[k]));
+const hm = (ms: number) => new Date(ms).toLocaleTimeString('de-DE', { timeZone: CITY_TZ, hour: '2-digit', minute: '2-digit' });
+const opts = (now: number) => ({ t, hm, now, url: 'mitda://', color: '#004AFD' });
 
 test('before leaving: counts down to leaveAt, then switches to the departure', () => {
   const s = androidSpec(ATTRS, STATE, opts(at('23:00')));

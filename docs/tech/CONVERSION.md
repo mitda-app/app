@@ -37,16 +37,15 @@ One URL for flyers, bios and buttons (`src/app/get.tsx`).
 | State | Shown |
 |---|---|
 | Not answered, plan open | nothing |
-| Answered on this visit, signed out | `NextStepBar`: the offer pinned to the bottom, where the name bar just was. Closing it (x) leaves the card |
-| Answered (any visit), signed out | the offer as a card under the plan |
+| Answered (any visit), signed out | the offer as a card under the plan; nothing is pinned |
 | Signed in | "Hol dir mitda aufs Handy. Dein Plan wartet dort schon." A phone: button → `/get?t=<token>`. A desktop: the QR code of that link. No store for this phone yet: "Bald im App Store und bei Google Play", no button |
 | Plan fixed | the same, plus "In den Kalender" for the winner (an .ics file on the web). Without an answer and an account: only that button |
 
 The offer (`Offer`), in the order of what it says:
 
 - **What you get.** A deal on something you picked (fixed: on the winner): "Euer Deal: Runde aufs Haus" / "Einlösen geht nur mit Account." That is the one thing a friend can't get from the WhatsApp group (`redemptions` need a user). Else the result: "Wir sagen dir, wenn’s feststeht." "Ich kann diesmal nicht": "Schade. Sollen wir dir sagen, was es wird?" Fixed: "Nimm den Plan mit."
-- **Where it stands, live.** "Gerade vorn: Kneipenquiz, 3 dabei." from the same query as the options, so it moves while the offer is open. Only with votes.
-- **Email first.** One field and "Schick’s mir", in place: no redirect, no other page. Email is the channel the web can keep its promise on (no push there; `plans.lock` mails the result to voters with an address, via `pushTo(…, mail)`). Then the page says "Check dein Postfach." Apple / Google sit under it (in the bar behind "Lieber mit Google oder Apple", so the bar stays small).
+- **Where it stands, live.** "Gerade vorn: Kneipenquiz." (a tie: "Gerade gleichauf: A und B.") from the same query as the options, so it moves while the offer is open. In words, never a count. Only with votes.
+- **Email first.** One field and "Schick’s mir", in place: no redirect, no other page. Email is the channel the web can keep its promise on (no push there; `plans.lock` mails the result to voters with an address, via `pushTo(…, mail)`). Then the page says "Check dein Postfach." Apple and Google both always show under it.
 - **Trust.** "Kostenlos, kein Abo. Account jederzeit löschbar." and the sign-in legal note.
 
 **No setup on the way.** On the web, `SetupGate` does not open `/setup` on `/v/…`, `/auth/link` or `/get`: who signed in for a result is not asked for interests and a push permission the web can't give. Setup comes with the feed or the app's first sign-in.
@@ -57,12 +56,12 @@ Known limits: the emailed link only works in the browser that asked (the library
 
 ## App banner: the rest of the web app
 
-`AppBanner` (`src/components/app-banner.tsx`) offers the app everywhere else on the web: feed, map, event and place pages, lists. A card floating above the tab bar or action bar (it sits in the toast's container and shares its clearance), rising on `spring.default` 4 s after the visitor arrives, so the page is seen first.
+`AppBanner` (`src/components/app-banner.tsx`) offers the app everywhere else on the web: feed, map, event and place pages, lists. A strip at the top of the page, in the layout: it pushes the page down and covers nothing. `TitledScreen`, `Page` and `DetailPage` mount it through `WithAppBanner`. It shows at once, and not on windows shorter than 560 px (a laptop with a short browser, a phone in landscape).
 
-- **Phone:** app icon, "mitda als App", the two things only the app does ("Push, sobald euer Plan steht. Deals direkt einlösen."), "Kostenlos im App Store" / "bei Google Play", a filled "Laden". The whole card is the link, to `/get` (which counts `store` and redirects).
-- **Desktop:** the same centred card, one row: the QR code of `/get`, "Hol dir mitda aufs Handy", close.
-- **Before the listing:** while this visitor's store link is not set (`hasStore`), the same card says "Bald kostenlos im App Store" (desktop: "mitda kommt aufs Handy"), with no button, no QR code and no count. Setting the env vars swaps in the real card; the placeholder rests under its own key (`mitda.appBanner.soon`), so closing it doesn't hide the real one.
-- **Never shown** on pages with their own offer or no room for one: `/v`, `/get`, sign-in, setup, the site, the dashboard, redeeming, legal (`QUIET`).
+- **Phone:** app icon, "mitda als App", the two things only the app does ("Push, sobald euer Plan steht. Deals direkt einlösen."), "Kostenlos im App Store" / "bei Google Play", a filled "Laden". The whole strip is the link, to `/get` (which counts `store` and redirects).
+- **Desktop:** the same strip, one row: the QR code of `/get`, "Hol dir mitda aufs Handy", close.
+- **Before the listing:** while this visitor's store link is not set (`hasStore`), the same strip says "Bald kostenlos im App Store" (desktop: "mitda kommt aufs Handy"), with no button, no QR code and no count. Setting the env vars swaps in the real strip; the placeholder rests under its own key (`mitda.appBanner.soon`), so closing it doesn't hide the real one.
+- **Never shown** on pages with their own offer or no room for one: `/v`, `/get`, sign-in, setup, the site, the dashboard, redeeming, legal (`QUIET`; the site's own pages included).
 - **Rest:** closing it, or tapping it, keeps it away for 14 days on this browser (`mitda.appBanner` in localStorage).
 
 ## Link preview and smart banner
@@ -90,7 +89,7 @@ Known limits: the emailed link only works in the browser that asked (the library
 | `start` | the start page (`/hallo`) is shown ([SITE.md](SITE.md)) |
 | `startGo` | its button "Was geht heute?" is tapped (hero or closing) |
 | `venueJoin` | "Laden eintragen" is tapped on `/for-places` |
-| `appBanner` | the web app's app card shows ("App banner" above) |
+| `appBanner` | the web app's app strip shows ("App banner" above) |
 | `appBannerTap` | it is tapped, on to `/get` |
 
 Read it with `npx convex run funnel:report` (last 30 days, one row per day and step). Read down the list: `open → voted` is the page doing its job; `voted → offer` should be near 1 (lower: the offer is not seen); `offer → signin` is the promise, `signin → account` the sign-in itself (email: the link has to be opened; `linkfail` is one reason it isn't); `account → store` the bridge.

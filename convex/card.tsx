@@ -9,6 +9,8 @@ import satori from 'satori';
 import { api } from './_generated/api';
 import { internalAction } from './_generated/server';
 import { DM_SANS_600, UNBOUNDED_800 } from './lib/cardFonts.generated';
+import { priceText } from './lib/euro';
+import { CITY_TZ, deWhen, HOUR } from './lib/time';
 import { WORDMARK, WORDMARK_RATIO } from './lib/wordmark.generated';
 
 // Share card (docs/design/BRAND.md "Reference look"): flamingo → plum, Unbounded headline, DM Sans body, the real wordmark
@@ -28,8 +30,6 @@ const ready = (async () => {
 
 const INK = '#2A0A1E';
 const PLUM = '#A5467C';
-const time = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
-const euro = (cents: number) => `${(cents / 100).toLocaleString('de-DE', { maximumFractionDigits: 2 })} €`;
 
 /** PNG of a plan's options, or null for an unknown token. 1200×630 fits link previews; WhatsApp crops nothing. */
 export const render = internalAction({
@@ -58,8 +58,8 @@ export const render = internalAction({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 820 }}>
           {options.map((o, i) => {
             // A place as an option has a price level instead of a price, and no place line (its name is the title).
-            const price = o.isFree ? 'kostenlos' : o.priceMin != null ? euro(o.priceMin) : o.priceLevel ? '€'.repeat(o.priceLevel) : null;
-            const meta = [time.format(o.startsAt), o.placeName, price].filter(Boolean).join(' · ');
+            const price = priceText(o) ?? (o.priceLevel ? '€'.repeat(o.priceLevel) : null);
+            const meta = [deWhen(o.startsAt, CITY_TZ), o.placeName, price].filter(Boolean).join(' · ');
             return (
               <div key={o._id} style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: options.length > 3 ? 26 : 30 }}>
                 <div
@@ -94,7 +94,7 @@ export const render = internalAction({
 
 // ── Link preview pictures for event, place and site pages (docs/tech/SEO.md) ──────────────────────────────────────────
 
-const day = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' });
+const day = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CITY_TZ });
 
 /** The site pages' cards, by path. Fixed copy: a request can never put its own words on our card. */
 const PAGES: Record<string, { kicker: string; title: string; line: string }> = {
@@ -161,16 +161,15 @@ export const og = internalAction({
     if (kind === 'e') {
       const e = await ctx.runQuery(api.events.get, { id });
       if (e) {
-        const price = e.isFree ? 'kostenlos' : e.priceMin != null ? `ab ${euro(e.priceMin)}` : null;
         card = {
           kicker: e.cancelled ? 'Abgesagt' : day.format(e.startsAt),
           title: e.title,
-          line: [e.place?.name, price].filter(Boolean).join(' · '),
+          line: [e.place?.name, priceText(e)].filter(Boolean).join(' · '),
           image: e.noImage ? null : await photo(e.image),
         };
       }
     } else if (kind === 'p') {
-      const p = await ctx.runQuery(api.places.get, { id, now: Math.floor(Date.now() / 3_600_000) * 3_600_000 });
+      const p = await ctx.runQuery(api.places.get, { id, now: Math.floor(Date.now() / HOUR) * HOUR });
       if (p) {
         const next = p.events[0];
         card = {

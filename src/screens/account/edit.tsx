@@ -7,17 +7,17 @@ import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section, SwitchRow } from '@/components/form';
 import { HoldToConfirm } from '@/components/hold-to-confirm';
 import { Appear } from '@/components/motion';
-import { Sheet, useCloseSheet } from '@/components/sheet';
+import { Sheet, useGoBack } from '@/components/sheet';
 import { interestsOf, useMe } from '@/hooks/use-me';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { CATEGORIES, type Category } from '@/screens/feed/filters';
+import { CATEGORIES, type Category } from '@/utils/categories';
 import { LessList } from '@/screens/feed/why-sheet';
 import { forgetPushToken } from '@/utils/push';
 
 /** Saves a profile change and closes the sheet. */
 function useSave() {
-  const close = useCloseSheet();
+  const close = useGoBack();
   const update = useMutation(api.users.updateProfile);
   const { run, busy, error, setError, fail } = useRun();
   const save = async (args: Parameters<typeof update>[0]) => {
@@ -94,7 +94,7 @@ export function EditInterests() {
 /** Delete the account (App Store / GDPR): the same sheet as name and interests, the notice, then a hold like redeeming a deal. */
 /** "Abmelden?": a plain button, not a hold, because signing out loses nothing and you can sign in again. */
 export function SignOut() {
-  const close = useCloseSheet();
+  const close = useGoBack();
   const { signOut } = useAuthActions();
   const { run, busy, error, setError } = useRun();
   const confirm = async () => {
@@ -117,7 +117,7 @@ export function SignOut() {
 }
 
 export function DeleteAccount() {
-  const close = useCloseSheet();
+  const close = useGoBack();
   const deleteAccount = useMutation(api.users.deleteAccount);
   const { signOut } = useAuthActions();
   const { run, busy, error, setError } = useRun();

@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { CITY_TZ as TZ } from '../../../convex/lib/time.ts';
 import { startHours } from './start.ts';
 
-const TZ = 'Europe/Berlin';
 const at = (s: string) => Date.parse(s);
 const clock = (ms: number) => new Date(ms).toLocaleTimeString('de-DE', { timeZone: TZ, hour: '2-digit', minute: '2-digit' });
 

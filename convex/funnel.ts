@@ -3,6 +3,7 @@ import { v } from 'convex/values';
 import { internalMutation, internalQuery, type QueryCtx } from './_generated/server';
 import { pickReport } from './lib/picks';
 import { hit } from './lib/rateLimit';
+import { DAY, MIN } from './lib/time';
 
 const dayOf = (ms: number) => new Date(ms).toISOString().slice(0, 10);
 
@@ -15,7 +16,7 @@ export const count = internalMutation({
   handler: async (ctx, { step, ipHash }) => {
     // The picks count in their own window, so a feed session never uses up the vote page's counts on the same IP.
     // Per IP: big enough for a group voting from one Wi-Fi; only counts are at stake.
-    await hit(ctx, `${step.startsWith('pick_') ? 'picks' : 'funnel'}:${ipHash}`, 600, 10 * 60 * 1000);
+    await hit(ctx, `${step.startsWith('pick_') ? 'picks' : 'funnel'}:${ipHash}`, 600, 10 * MIN);
     const day = dayOf(Date.now());
     const row = await ctx.db
       .query('funnel')
@@ -29,7 +30,7 @@ export const count = internalMutation({
 const last30Days = (ctx: QueryCtx) =>
   ctx.db
     .query('funnel')
-    .withIndex('by_day_step', (q) => q.gte('day', dayOf(Date.now() - 29 * 24 * 60 * 60 * 1000)))
+    .withIndex('by_day_step', (q) => q.gte('day', dayOf(Date.now() - 29 * DAY)))
     .collect();
 
 /** `npx convex run funnel:report`: the last 30 days, oldest first. */

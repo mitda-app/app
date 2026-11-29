@@ -1,12 +1,12 @@
 // Crew, friend signals and "Folgen" (docs/tech/SOCIAL.md). The pieces other screens mount, plus the crew screen at /crew.
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { Stack, useRouter } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
+import type { Names } from '@/components/crew-signal';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { ListRow, Section, SwitchRow } from '@/components/form';
@@ -15,31 +15,27 @@ import { Appear, skeletonOut } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
-import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { space, touchTarget } from '@/constants/theme';
+import { noBarTitle, space, touchTarget } from '@/constants/theme';
 import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { guestToken, rememberedPlans } from '@/utils/guest';
+import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
+import { errorCode } from '@/utils/manage-error';
 
-/**
- * The crew members one line names. `how`: they have been there and said so the morning after (docs/tech/VISITS.md);
- * unset = they have it "auf dem Schirm". A tag on the array, so everything that hands "the names" on stays as it is.
- */
-type Names = string[] & { how?: 'super' | 'been' };
+import { CrewTonight, tonightOf, useCrewTonight } from './tonight';
+
+
 type Signals = { events: Record<string, Names>; places: Record<string, Names> };
 // One object for "nothing yet", so memoised feed cards don't re-render while it loads.
 const NO_SIGNALS: Signals = { events: {}, places: {} };
 
-/** "Lena", "Lena und Max", "Lena, Max und 3 weitere". */
-/** `total`: how many there are in all, when `names` holds only the first few. */
-export function people(names: string[], total = names.length) {
-  const [a, b] = names;
-  if (names.length <= 1) return a ?? '';
-  return names.length === 2 ? t('social.crew.two', { a, b }) : t('social.crew.more', { a, b, count: Math.max(total, names.length) - 2 });
-}
+// "Lena und Max" and the friend-signal line live in utils and components; screens keep importing them from here.
+export { people } from '@/utils/people';
+export { CrewSignal } from '@/components/crew-signal';
 
 /** Which crew members have an event or place "auf dem Schirm", by item id. One subscription for the whole feed. */
 export function useSignals(): Signals {
@@ -55,20 +51,6 @@ export function useSignals(): Signals {
     };
     return { events: merged('events'), places: merged('places') };
   }, [raw]);
-}
-
-/** The friend-signal line: "Lena und Max haben’s auf dem Schirm". `compact` for feed cards (one line). */
-export function CrewSignal({ names, compact }: { names: Names | undefined; compact?: boolean }) {
-  if (!names?.length) return null;
-  const sentence = t(names.how === 'super' ? 'visits.crew.super' : names.how === 'been' ? 'visits.crew.been' : 'social.crew.signal', { who: people(names), count: names.length });
-  return (
-    <View accessible accessibilityRole="text" accessibilityLabel={sentence} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-      <AvatarStack names={names} size="sm" max={3} />
-      <ThemedText variant={compact ? 'caption' : 'subhead'} tone={compact ? 'secondaryLabel' : 'label'} numberOfLines={compact ? 1 : undefined} style={{ flex: 1 }}>
-        {sentence}
-      </ThemedText>
-    </View>
-  );
 }
 
 // "Folgen" has its own file; screens keep importing it from here.
@@ -91,13 +73,29 @@ export function CrewVisibleSwitch({ visible }: { visible: boolean }) {
   );
 }
 
-/** /crew: who is in your crew, take someone out, the visibility switch. */
+/** /crew: tonight (my switch, who is out) and the crew's plans, who is in your crew, take someone out, the visibility switch. */
 export function CrewScreen() {
   const router = useRouter();
   const gate = useGate();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const list = useQuery(api.crew.list, isAuthenticated ? {} : 'skip');
   const remove = useMutation(api.crew.remove);
+  // The clock by the hour, as on Pläne: the same queries, so they come from its cache.
+  const [now] = useState(Date.now);
+  const hour = queryClock(now, HOUR);
+  const hasCrew = !!list?.members.length;
+  const crewNow = useCrewTonight(hour, hasCrew);
+  // My event tonight (a fixed plan or a round), so the switch tells the crew where.
+  const [mine] = useState(() => ({ tokens: rememberedPlans(), guestToken: guestToken() }));
+  const plans = useQuery(api.plans.mine, hasCrew ? mine : 'skip');
+  const rounds = useQuery(api.rounds.mine, hasCrew ? { now: hour } : 'skip');
+  const tonight = tonightOf(
+    [
+      ...(plans ?? []).flatMap((p) => p.options.filter((o) => p.status === 'locked' && o._id === p.winnerId)),
+      ...(rounds ?? []).flatMap((r) => (r.my === 'pending' ? [] : [{ ...r, kind: 'event' as const, _id: r.eventId }])),
+    ],
+    now,
+  );
   const toast = useToast();
   const { run, error } = useRun();
   // A row action in a list has no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
@@ -107,10 +105,10 @@ export function CrewScreen() {
 
   return (
     <Page>
-      <Stack.Screen options={{ title: t('social.crew.title'), headerTitle: '' }} />
+      <Stack.Screen options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />
       <PageTitle title={t('social.crew.hero')} subtitle={t('social.crew.intro')} />
 
-      {isLoading || (isAuthenticated && !list) ? (
+      {isLoading || (isAuthenticated && (!list || (hasCrew && (!crewNow.out || !crewNow.upcoming)))) ? (
         <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
           <Skeleton height={touchTarget * 3} />
           <Skeleton height={touchTarget * 2} />
@@ -124,6 +122,7 @@ export function CrewScreen() {
         />
       ) : (
         <>
+          {crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={crewNow.upcoming} tonight={tonight} titled /> : null}
           {list.members.length === 0 ? (
             <Message
               icon="lips-sofa"
@@ -190,7 +189,7 @@ export function CrewNotifyButton({ token }: { token: string }) {
       setState('done');
     } catch (e) {
       setState('idle');
-      if (e instanceof ConvexError && e.data === 'rate limited') toast.show(t('social.crew.tooMany'));
+      if (errorCode(e) === 'rate limited') toast.show(t('social.crew.tooMany'));
     }
   };
   return (

@@ -2,7 +2,6 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
@@ -11,17 +10,16 @@ import { Appear } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { EventPreview } from '@/components/preview';
 import { Message } from '@/components/screen-state';
-import { Segmented } from '@/components/segmented';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatLong } from '@/utils/format';
+import { formatLong, weekdayName } from '@/utils/format';
 import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
 
-import { ListSkeleton, Page, PageState } from '../page';
+import { ListSkeleton, Page, PageState, SegmentedRow } from '../page';
 import {
   badAges,
   Danger,
@@ -34,6 +32,7 @@ import {
   PlaceChips,
   ReviewNotice,
   savedText,
+  SkipButton,
   useDirty,
   usePlaces,
   WEEKDAYS,
@@ -51,11 +50,9 @@ const NTHS = [1, 2, 3, 4, -1].map((value) => ({ value, label: t(`manage.content.
 const hours = new Intl.NumberFormat(i18n.locale);
 const HOURS = [1, 2, 3, 4, 5, 6];
 
-// 2024-01-01 was a Monday.
-const dayName = (weekday: number) => new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', timeZone: 'UTC' }).format(Date.UTC(2024, 0, weekday));
 /** "Jeden Dienstag, 19:30". */
 const ruleText = (s: Rule) =>
-  `${t(`manage.content.rule.${s.freq}`, { day: dayName(s.weekday), nth: t(`manage.content.nthIn.${nthKey(s.nth ?? 1)}`) })}, ${s.startTime}`;
+  `${t(`manage.content.rule.${s.freq}`, { day: weekdayName(s.weekday, 'long'), nth: t(`manage.content.nthIn.${nthKey(s.nth ?? 1)}`) })}, ${s.startTime}`;
 
 export function ManageSeriesList({ org }: { org: string }) {
   const router = useRouter();
@@ -121,8 +118,6 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
   const router = useRouter();
   const create = useMutation(api.series.create);
   const update = useMutation(api.series.update);
-  const skip = useMutation(api.series.skip);
-  const unskip = useMutation(api.series.unskip);
   const end = useMutation(api.series.end);
   const { busy, error, run, fail } = useRun();
   const [now] = useState(() => Date.now());
@@ -226,14 +221,8 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
                 badge={reviewBadge(undefined, e.status) ?? (e.detached ? { label: t('manage.content.detached'), tone: 'muted' } : undefined)}
                 onPress={() => router.push(`/manage/${org}/event/${e._id}` as Href)}
                 trailing={
-                  series.skipDates.includes(e.occurrence) ? (
-                    <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date), t('manage.content.unskipped'))} />
-                  ) : e.status === 'published' ? (
-                    <Button
-                      variant="tonal"
-                      label={t('manage.content.skip')}
-                      onPress={() => confirm({ title: t('manage.content.skipConfirm'), action: t('manage.content.skip'), onConfirm: () => run(() => skip(date), t('manage.content.skipped')) })}
-                    />
+                  series.skipDates.includes(e.occurrence) || e.status === 'published' ? (
+                    <SkipButton date={date} skipped={series.skipDates.includes(e.occurrence)} run={run} />
                   ) : undefined
                 }
               />
@@ -248,9 +237,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
       {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(next) => set({ placeId: next })} /> : null}
 
       <Section title={t('manage.content.repeat')} footer={ruleText({ freq, weekday, nth, startTime: startTime === undefined ? '' : toHHMM(startTime) }).replace(/, $/, '')}>
-        <View style={{ padding: space.lg }}>
-          <Segmented options={FREQS} value={freq} onChange={setFreq} />
-        </View>
+        <SegmentedRow options={FREQS} value={freq} onChange={setFreq} />
         {freq === 'monthly' ? <ChoiceChips single options={NTHS} value={[nth]} onChange={([next]) => setNth(next)} /> : null}
         <ChoiceChips single options={WEEKDAYS} value={[weekday]} onChange={([next]) => setWeekday(next)} />
         <DateTimeField label={t('manage.content.start')} mode="time" value={startTime} onChange={setStartTime} />

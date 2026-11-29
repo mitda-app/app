@@ -3,6 +3,8 @@ export const CODE_TTL_MS = 10 * 60 * 1000; // as the link
 export const MAX_TRIES = 5;
 
 export const normalEmail = (email: string) => email.trim().toLowerCase();
+/** Plausible enough to mail, not RFC 5322: one @, a dot and a 2+ letter TLD in the domain, no spaces, at most 254 characters. */
+export const isEmail = (email: string) => email.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email);
 export const cleanCode = (input: string) => input.replace(/\D/g, '');
 
 /** Convex seeds crypto per function run, so codes are not predictable by clients. */

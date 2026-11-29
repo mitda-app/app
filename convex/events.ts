@@ -5,7 +5,7 @@ import { siteOf } from './feed';
 import { townName } from './cities';
 import { followableOrganizer } from './follows';
 import { signals } from './lib/awareness';
-import { activeDeal, dealValidAt, publicDeal } from './lib/deals';
+import { dealAt, publicDeal } from './lib/deals';
 import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
 import { isSolo } from './lib/social';
@@ -19,10 +19,9 @@ export const get = query({
     const event = eventId ? await ctx.db.get(eventId) : null;
     if (!event || (event.status !== 'published' && event.status !== 'cancelled')) return null;
 
-    const city = await ctx.db.get(event.cityId);
-    const place = event.placeId ? await ctx.db.get(event.placeId) : null;
+    const [city, place] = await Promise.all([ctx.db.get(event.cityId), event.placeId ? ctx.db.get(event.placeId) : null]);
     const visiblePlace = place?.status === 'published' ? place : null;
-    const deal = visiblePlace ? await activeDeal(ctx, visiblePlace._id) : null;
+    const deal = visiblePlace && city ? await dealAt(ctx, visiblePlace._id, event.startsAt, city.timezone) : null;
 
     return {
       _id: event._id,
@@ -53,7 +52,7 @@ export const get = query({
         ? { _id: visiblePlace._id, name: visiblePlace.name, address: visiblePlace.address, ...siteOf(visiblePlace), town: await townName(ctx, visiblePlace) }
         : null,
       organizer: await followableOrganizer(ctx, event, visiblePlace), // { _id, name } when it can be followed apart from the place (docs/tech/SOCIAL.md "Folgen")
-      deal: deal && city && dealValidAt(deal, event.startsAt, city.timezone) ? publicDeal(deal) : null,
+      deal: deal && publicDeal(deal),
     };
   },
 });

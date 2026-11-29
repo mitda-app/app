@@ -34,7 +34,7 @@ export function AgeCard({ onDismiss, compact }: { onDismiss: () => void; compact
   return (
     <PosterCard>
       <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.sm }}>
-        <ThemedText variant={compact ? 'displaySmall' : 'display'} accessibilityRole="header" style={{ color: poster.fg, flex: 1 }}>
+        <ThemedText variant={compact ? 'displaySmall' : 'display'} accessibilityRole="header" aria-level={2} style={{ color: poster.fg, flex: 1 }}>
           {t('age.cardTitle')}
         </ThemedText>
         <IconButton

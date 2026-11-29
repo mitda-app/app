@@ -2,19 +2,18 @@ import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
-import { authUserId } from './lib/access';
+import { authUserId, optionalUser } from './lib/access';
 import type { Doc, Id } from './_generated/dataModel';
 import { dealFor } from './lib/age';
-import { activeDeal, dealTeaser, dealValidAt } from './lib/deals';
+import { dealAt, dealTeaser } from './lib/deals';
 import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
-import { checkName, checkToken, leading, MAX_VOTE_ROWS, MAX_VOTERS, newShareToken, optionOf, saneAt, tally } from './lib/plan';
+import { checkName, checkToken, leading, MAX_VOTE_ROWS, MAX_VOTERS, newShareToken, optionOf, owns, saneAt, tally, type Viewer } from './lib/plan';
 import { caller, countersOf, tryHit, tryHits } from './lib/rateLimit';
-import { firstName } from './lib/social';
-import { wallClock } from './lib/time';
-
-const DAY = 24 * 60 * 60 * 1000;
+import { firstName, isAdult } from './lib/social';
+import { CITY_TZ, DAY, deWhen, HOUR, MIN, wallClock } from './lib/time';
+import { isToken } from './lib/token';
 
 /** A plan follows its planner (docs/tech/AGE.md): a planner too young for the deal gets its alcohol-free variant, or none. */
 function planDeal(deal: Doc<'deals'>, plannerAge: number | undefined) {
@@ -44,7 +43,7 @@ export const create = mutation({
     if (age !== undefined && !(Number.isInteger(age) && age >= 0 && age <= 120)) throw new ConvexError('bad age');
     // No account needed, so a script could mint plans (crew pushes, `changes.audience`): per account, else per device
     // with a big cap per IP hash (lib/rateLimit.ts countersOf).
-    if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'plan', guestToken, 20, 20, 1000), 60 * 60 * 1000))) throw new ConvexError('rate limited');
+    if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'plan', guestToken, 20, 20, 1000), HOUR))) throw new ConvexError('rate limited');
     const ids = [...new Set(eventIds)];
     const placeIds = [...new Set(args.placeIds)];
     const count = ids.length + placeIds.length;
@@ -60,9 +59,10 @@ export const create = mutation({
     if (placeIds.length > 0 && (at === undefined || !saneAt(at, Date.now()))) throw new ConvexError('bad time');
 
     const shareToken = newShareToken();
-    const creatorId = (await authUserId(ctx)) ?? undefined;
+    const creator = await optionalUser(ctx);
+    const creatorId = creator?._id;
     const creatorGuest = guestToken === undefined ? undefined : checkToken(guestToken);
-    const creatorName = name !== undefined ? checkName(name) : firstName(creatorId && (await ctx.db.get(creatorId))?.name) || undefined;
+    const creatorName = name !== undefined ? checkName(name) : firstName(creator?.name) || undefined;
     await ctx.db.insert('plans', {
       cityId,
       shareToken,
@@ -73,13 +73,11 @@ export const create = mutation({
       creatorId,
       creatorGuest,
       creatorName,
-      dealAge: age !== undefined && age < 18 ? age : undefined,
+      dealAge: age !== undefined && !isAdult(age) ? age : undefined,
     });
     return shareToken;
   },
 });
-
-type Viewer = { userId: Id<'users'> | null; guestToken?: string };
 
 const byToken = (ctx: QueryCtx, token: string) =>
   ctx.db
@@ -93,10 +91,6 @@ const votesOf = (ctx: QueryCtx, planId: Id<'plans'>) =>
     .withIndex('by_plan_guest', (q) => q.eq('planId', planId))
     .take(MAX_VOTE_ROWS);
 
-/** The planner: the account that made the plan, or the device that made it. The share token is no proof, every voter has it. */
-const owns = (plan: Doc<'plans'>, { userId, guestToken }: Viewer) =>
-  (!!userId && plan.creatorId === userId) || (!!guestToken && plan.creatorGuest === guestToken);
-
 const isMine = (vote: Doc<'votes'>, { userId, guestToken }: Viewer) =>
   (!!guestToken && vote.guestToken === guestToken) || (!!userId && vote.userId === userId);
 
@@ -108,8 +102,8 @@ const isMine = (vote: Doc<'votes'>, { userId, guestToken }: Viewer) =>
  * Options are events, then places (`kind`), in one shape; every id here (`winnerId`, `myVotes`) is an option's, of
  * either kind. `at` = when the group would go, on a plan with a place (null otherwise).
  */
-async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer) {
-  const [city, votes] = await Promise.all([ctx.db.get(plan.cityId), votesOf(ctx, plan._id)]);
+async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { city?: Promise<Doc<'cities'> | null>; votes?: Doc<'votes'>[] } = {}) {
+  const [city, votes] = await Promise.all([pre.city ?? ctx.db.get(plan.cityId), pre.votes ?? votesOf(ctx, plan._id)]);
   const { people, names, out, answered } = tally(votes);
   const my = votes.filter((vote) => isMine(vote, viewer));
   // Never unset beside `placeIds` (`create`).
@@ -120,7 +114,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer) {
       if (!place) return null;
       // Taken down since: it stays in the list as "gone", like a cancelled event, but shows nothing of itself any more.
       const live = place.status === 'published';
-      const deal = live ? await activeDeal(ctx, id) : null;
+      const deal = live && city ? await dealAt(ctx, id, at, city.timezone) : null;
       const voters = names.get(id) ?? [];
       return {
         _id: place._id,
@@ -138,9 +132,9 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer) {
         lat: live ? place.lat : null,
         lng: live ? place.lng : null,
         endsAt: null,
-        // Its known opening hours say it is closed then. Unknown hours make no claim.
-        closed: live && !!place.hours && !!city && !openAt(place.hours, wallClock(at, city.timezone)),
-        deal: deal && city && dealValidAt(deal, at, city.timezone) ? planDeal(deal, plan.dealAge) : null,
+        // Closed then by its opening hours; unknown hours count as closed, as in the feed.
+        closed: live && !!city && (!place.hours || !openAt(place.hours, wallClock(at, city.timezone))),
+        deal: deal && planDeal(deal, plan.dealAge),
         ...(live ? await imageFor(ctx, place) : { image: null, noImage: false, credit: null }),
         votes: voters.length,
         voters,
@@ -154,7 +148,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer) {
         if (!event || (event.status !== 'published' && event.status !== 'cancelled')) return null;
         const found = event.placeId ? await ctx.db.get(event.placeId) : null;
         const place = found?.status === 'published' ? found : null;
-        const deal = place ? await activeDeal(ctx, place._id) : null;
+        const deal = place && city ? await dealAt(ctx, place._id, event.startsAt, city.timezone) : null;
         const voters = names.get(id) ?? [];
         return {
           _id: event._id,
@@ -174,7 +168,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer) {
           lat: place?.lat ?? null,
           lng: place?.lng ?? null,
           endsAt: event.endsAt ?? null,
-          deal: deal && city && dealValidAt(deal, event.startsAt, city.timezone) ? planDeal(deal, plan.dealAge) : null,
+          deal: deal && planDeal(deal, plan.dealAge),
           ...(await imageFor(ctx, event, place)),
           votes: voters.length,
           voters,
@@ -221,31 +215,31 @@ export const mine = query({
   args: { tokens: v.array(v.string()), guestToken: v.optional(v.string()) },
   handler: async (ctx, { tokens, guestToken }) => {
     const userId = await authUserId(ctx);
-    const own = userId
-      ? await ctx.db
-          .query('plans')
-          .withIndex('by_creator', (q) => q.eq('creatorId', userId))
-          .order('desc')
-          .take(20)
-      : [];
-    const voted = userId
-      ? await ctx.db
-          .query('votes')
-          .withIndex('by_user', (q) => q.eq('userId', userId))
-          .order('desc')
-          .take(60)
-      : [];
+    const [own, voted, local] = await Promise.all([
+      userId
+        ? ctx.db
+            .query('plans')
+            .withIndex('by_creator', (q) => q.eq('creatorId', userId))
+            .order('desc')
+            .take(20)
+        : [],
+      userId
+        ? ctx.db
+            .query('votes')
+            .withIndex('by_user', (q) => q.eq('userId', userId))
+            .order('desc')
+            .take(60)
+        : [],
+      Promise.all(tokens.filter(isToken).slice(0, 20).map((tok) => byToken(ctx, tok))),
+    ]);
     const joined = await Promise.all([...new Set(voted.map((vote) => vote.planId))].map((id) => ctx.db.get(id)));
-    const local = await Promise.all(
-      tokens
-        .filter((tok) => /^[\w-]{16,64}$/.test(tok))
-        .slice(0, 20)
-        .map((tok) => byToken(ctx, tok)),
-    );
     const plans = [...new Map([...own, ...joined, ...local].filter((p) => p !== null).map((p) => [p._id, p])).values()]
       .sort((a, b) => b._creationTime - a._creationTime)
       .slice(0, 20);
-    return Promise.all(plans.map((plan) => view(ctx, plan, { userId, guestToken })));
+    // Usually all in one city: read it once.
+    const cities = new Map<Id<'cities'>, Promise<Doc<'cities'> | null>>();
+    const cityOf = (id: Id<'cities'>) => cities.get(id) ?? cities.set(id, ctx.db.get(id)).get(id)!;
+    return Promise.all(plans.map((plan) => view(ctx, plan, { userId, guestToken }, { city: cityOf(plan.cityId) })));
   },
 });
 
@@ -260,14 +254,13 @@ export const lock = mutation({
     const plan = await byToken(ctx, token);
     if (!plan || !owns(plan, { userId, guestToken })) throw new ConvexError('unknown plan');
     if (plan.status === 'locked') return;
-    const votes = await votesOf(ctx, plan._id);
+    const [votes, city] = await Promise.all([votesOf(ctx, plan._id), ctx.db.get(plan.cityId)]);
     // An option taken down since never leads (`cancelled`, or gone from the view altogether).
-    const winner = leading((await view(ctx, plan, { userId, guestToken })).options.filter((o) => o.votes > 0));
+    const winner = leading((await view(ctx, plan, { userId, guestToken }, { votes, city: Promise.resolve(city) })).options.filter((o) => o.votes > 0));
     if (!winner) throw new ConvexError('no votes');
     await ctx.db.patch(plan._id, { status: 'locked', ...(winner.kind === 'place' ? { winnerPlaceId: winner._id } : { winnerId: winner._id }) });
 
-    const city = await ctx.db.get(plan.cityId);
-    const when = new Intl.DateTimeFormat('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZone: city?.timezone ?? 'Europe/Berlin' }).format(winner.startsAt);
+    const when = deWhen(winner.startsAt, city?.timezone ?? CITY_TZ);
     const told = new Set([plan.creatorId, ...votes.map((vote) => vote.userId)].filter((id): id is Id<'users'> => id !== undefined && id !== userId));
     // A place that won is the title itself: just the time then.
     // The mail goes to web voters, who have no push: it says it's the only one, so it never reads as the start of a newsletter.
@@ -317,10 +310,7 @@ export const remove = mutation({
     const plan = await byToken(ctx, token);
     if (!plan) return;
     const all = owns(plan, viewer);
-    const votes = await ctx.db
-      .query('votes')
-      .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
-      .collect();
+    const votes = await votesOf(ctx, plan._id);
     await Promise.all(votes.filter((vote) => all || isMine(vote, viewer)).map((vote) => ctx.db.delete(vote._id)));
     if (all) await ctx.db.delete(plan._id);
   },
@@ -348,7 +338,7 @@ export const vote = internalMutation({
     const args = { ...rawArgs, userId: rawArgs.userId && !(await ctx.db.get(rawArgs.userId))?.bannedAt ? rawArgs.userId : undefined };
     // Per device and plan; the IP cap is for a whole group voting from one Wi-Fi (MAX_VOTERS, each changing their mind).
     const counters = await countersOf({ key: `ip:${args.ipHash}`, user: false }, `vote:${args.token}`, args.guestToken, 0, 20, 200);
-    if (!(await tryHits(ctx, counters, 10 * 60 * 1000))) throw new ConvexError('rate limited');
+    if (!(await tryHits(ctx, counters, 10 * MIN))) throw new ConvexError('rate limited');
     const guestToken = checkToken(args.guestToken);
     const displayName = checkName(args.displayName);
     const plan = await byToken(ctx, args.token);
@@ -388,35 +378,21 @@ export const vote = internalMutation({
   },
 });
 
-/** Daily (convex/crons.ts): delete plans older than 90 days with their votes, and stale rate-limit rows. */
+/** Daily (convex/crons.ts): delete plans older than 90 days with their votes. Other tables: convex/retention.ts. */
 export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const cutoff = Date.now() - 90 * DAY;
     const plans = await ctx.db
       .query('plans')
-      .withIndex('by_creation_time', (q) => q.lt('_creationTime', cutoff))
+      .withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 90 * DAY))
       .take(50);
-    for (const plan of plans) {
-      const votes = await ctx.db
-        .query('votes')
-        .withIndex('by_plan_guest', (q) => q.eq('planId', plan._id))
-        .collect();
-      await Promise.all(votes.map((vote) => ctx.db.delete(vote._id)));
-      await ctx.db.delete(plan._id);
-    }
-    // By window, not creation: a key that is still hit keeps its old row, which must not block the batch.
-    const limits = await ctx.db
-      .query('rateLimits')
-      .withIndex('by_window', (q) => q.lt('windowStart', Date.now() - DAY))
-      .take(500);
-    await Promise.all(limits.map((l) => ctx.db.delete(l._id)));
-    // Privacy policy promise: audit entries and redemptions go after 3 years.
-    const old = Date.now() - 3 * 365 * DAY;
-    const logs = await ctx.db.query('auditLog').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200);
-    const redeemed = await ctx.db.query('redemptions').withIndex('by_creation_time', (q) => q.lt('_creationTime', old)).take(200);
-    await Promise.all([...logs, ...redeemed].map((r) => ctx.db.delete(r._id)));
+    await Promise.all(
+      plans.map(async (plan) => {
+        const votes = await votesOf(ctx, plan._id);
+        await Promise.all([...votes.map((vote) => ctx.db.delete(vote._id)), ctx.db.delete(plan._id)]);
+      }),
+    );
     // More left than one batch: continue right away instead of waiting a day.
-    if (plans.length === 50 || limits.length === 500 || logs.length === 200 || redeemed.length === 200) await ctx.scheduler.runAfter(0, internal.plans.cleanup, {});
+    if (plans.length === 50) await ctx.scheduler.runAfter(0, internal.plans.cleanup, {});
   },
 });

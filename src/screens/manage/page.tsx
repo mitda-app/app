@@ -1,24 +1,25 @@
 import { Stack } from 'expo-router';
 import type { ComponentProps, ReactNode } from 'react';
 import { ScrollView, useWindowDimensions, View } from 'react-native';
-import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
+import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
-import { Card, cardSurface, SectionHeader } from '@/components/card';
+import { Card, SectionHeader } from '@/components/card';
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Media, type Kind } from '@/components/media';
 import { Appear, Swap, skeletonOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
-import { RollingNumber } from '@/components/rolling-number';
 import { Message } from '@/components/screen-state';
 import { ScreenTitle } from '@/components/screen-title';
+import { Segmented } from '@/components/segmented';
 import { Skeleton } from '@/components/skeleton';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, MaxWideWidth, radius, space, touchTarget, WideBreakpoint, type icons } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
+import { colors, control, manageLayout, MaxWideWidth, radius, space, touchTarget, WideBreakpoint, type icons } from '@/constants/theme';
+import { t } from '@/i18n';
 import { formatDay, formatTime } from '@/utils/format';
 
 /** Wide web: room for two columns (docs/tech/MANAGE.md "Rework v2"). Always false on a phone. */
@@ -32,26 +33,31 @@ export function useWide() {
  */
 export function Page({ title, children, wide }: { title: string; children: ReactNode; wide?: boolean }) {
   const isWide = useWide();
+  // Android draws edge to edge, so the window no longer shrinks for the keyboard: the column does (like `FormScreen`),
+  // which keeps the focused field in view. iOS insets the scroll view itself.
+  const keyboard = useAnimatedKeyboard();
+  const lift = useAnimatedStyle(() => (process.env.EXPO_OS === 'android' ? { paddingBottom: keyboard.height.value } : {}));
   return (
     <ThemedView style={{ flex: 1 }}>
       <Stack.Screen options={{ title }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={[pageContent, wide && isWide ? { maxWidth: MaxWideWidth } : null]}>
-        {children}
-      </ScrollView>
+      <Animated.View style={[{ flex: 1 }, lift]}>
+        <ScrollView
+          contentInsetAdjustmentBehavior="automatic"
+          keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
+          contentContainerStyle={[pageContent, wide && isWide ? { maxWidth: MaxWideWidth } : null]}>
+          {children}
+        </ScrollView>
+      </Animated.View>
     </ThemedView>
   );
 }
-
 
 /** The dashboard's one page skeleton: a heading over a block of rows. */
 export function PageSkeleton() {
   return (
     <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
-      <Skeleton width="40%" height={20} />
+      <Skeleton width="40%" height={manageLayout.skeleton.heading} />
       <Skeleton height={touchTarget * 3} />
       <Skeleton height={touchTarget * 2} />
     </Animated.View>
@@ -70,8 +76,8 @@ export function ListSkeleton({ rows = 6, search, thumb = true }: { rows?: number
         <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           {thumb ? <Skeleton width={THUMB} height={THUMB} /> : null}
           <View style={{ flex: 1, gap: space.sm }}>
-            <Skeleton width="60%" height={18} />
-            <Skeleton width="40%" height={14} />
+            <Skeleton width="60%" height={manageLayout.skeleton.title} />
+            <Skeleton width="40%" height={manageLayout.skeleton.line} />
           </View>
         </View>
       ))}
@@ -140,6 +146,44 @@ export function Columns({ left, right }: { left: ReactNode; right: ReactNode }) 
     <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: space.xxl }}>
       <View style={{ flex: 3, gap: pageContent.gap }}>{left}</View>
       <View style={{ flex: 2, gap: pageContent.gap }}>{right}</View>
+    </View>
+  );
+}
+
+/**
+ * Error line + the one submit button of a form without `FormScreen` (a pane, a section's own action). `children` go under
+ * the button (a hint, the legal note). `busyLabel`: what the button says while it runs.
+ */
+export function Submit({ error, busyLabel, children, ...button }: ComponentProps<typeof Button> & { error?: string; busyLabel?: string; children?: ReactNode }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      <StatusLine text={error} error />
+      {/* An error line makes room above: the button glides down instead of jumping. */}
+      <Animated.View layout={slide} style={{ gap: space.sm }}>
+        <Button {...button} label={button.busy ? (busyLabel ?? t('manage.shell.saving')) : button.label} />
+        {children}
+      </Animated.View>
+    </View>
+  );
+}
+
+/** A destructive action of a form (remove, leave), set apart at the start of its row. */
+export function DangerButton({ icon = 'trash', label, onPress }: { icon?: keyof typeof icons; label: string; onPress: () => void }) {
+  return (
+    <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
+      <Button variant="plain" tone="destructive" icon={icon} label={label} onPress={onPress} />
+    </View>
+  );
+}
+
+/** An unread count on a button or badge: "99+" past 99, so the label keeps its width. */
+export const countText = (n: number) => (n > 99 ? '99+' : n);
+
+/** `Segmented` as a row of a `Section`, with the row's padding. */
+export function SegmentedRow<T extends string>(props: ComponentProps<typeof Segmented<T>>) {
+  return (
+    <View style={{ padding: space.lg }}>
+      <Segmented {...props} />
     </View>
   );
 }
@@ -236,47 +280,6 @@ export function Tray({ children }: { children: ReactNode }) {
   );
 }
 
-// The tile's place in the row, and the surface that fills it.
-const tile = { flexGrow: 1, flexBasis: '40%' } as const;
-const tileSurface = { flexGrow: 1, gap: space.xxs } as const;
-
-/** One number with its label; a changing number rolls. With `onPress` the tile is the way to the list behind the number. */
-export function StatTile({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
-  const content = (
-    <>
-      <RollingNumber value={value} variant="displaySmall">
-        {value.toLocaleString(i18n.locale)}
-      </RollingNumber>
-      <ThemedText variant="subhead" tone="secondaryLabel">
-        {label}
-      </ThemedText>
-    </>
-  );
-  return (
-    // A tile that comes or goes with live data (the first redemption today, a queue emptied) fades, the others slide.
-    <Appear style={tile}>
-      {onPress ? (
-        <Touchable accessibilityRole="link" onPress={onPress} style={[cardSurface, tileSurface, { minHeight: touchTarget, padding: space.lg }]}>
-          {content}
-        </Touchable>
-      ) : (
-        <Card accessible style={tileSurface}>
-          {content}
-        </Card>
-      )}
-    </Appear>
-  );
-}
-
-/** `StatTile`s side by side, wrapping. Nothing on the first frame: only a tile that comes later fades in. */
-export function StatTiles({ children }: { children: ReactNode }) {
-  return (
-    <LayoutAnimationConfig skipEntering>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.md }}>{children}</View>
-    </LayoutAnimationConfig>
-  );
-}
-
 /**
  * The dashboard's one info card: how something works, what happens next, or (`alert`) what was rejected and why.
  * `body` is the reason in the admin's words, `hint` what to do about it.
@@ -300,7 +303,7 @@ export function InfoCard({
     <Card accessibilityRole={alert ? 'alert' : undefined} style={[{ flexDirection: 'row' }, alert ? { borderWidth: 1, borderColor: colors.destructive } : null]}>
       <Icon name={icon} color={alert ? colors.destructive : colors.secondaryLabel} />
       <View style={{ flex: 1, gap: space.xs }}>
-        <ThemedText variant="headline" accessibilityRole="header">
+        <ThemedText variant="headline" accessibilityRole="header" aria-level={2}>
           {title}
         </ThemedText>
         {body ? <ThemedText>{body}</ThemedText> : null}

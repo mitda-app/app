@@ -5,30 +5,32 @@ import { Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import { HOUR } from '@convex/lib/time';
 import { SectionHeader } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { Appear, skeletonOut } from '@/components/motion';
 import { Page, pageContent } from '@/components/page';
 import { PosterCard } from '@/components/poster';
 import { ScreenMessage } from '@/components/screen-state';
+import { useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { radius, space, type, usePoster } from '@/constants/theme';
+import { noBarTitle, radius, space, type, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
+import { queryClock } from '@/utils/clock';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 
-const HOUR = 3600_000;
 
 /**
  * This week's Wochenend-Drop: undefined while loading, null when there is none (an empty one counts as none).
  * The clock is rounded to the hour, so the feed teaser and /drop share one subscription.
  */
 export function useDrop() {
-  const [now] = useState(() => Math.floor(Date.now() / HOUR) * HOUR);
+  const [now] = useState(() => queryClock(Date.now(), HOUR));
   const { slug } = useCity();
   const drop = useQuery(api.drop.current, { citySlug: slug, now });
   return drop && drop.items.length === 0 ? null : drop;
@@ -78,16 +80,16 @@ export function DropTeaser() {
 export function Drop() {
   const drop = useDrop();
   const { age } = useAge();
-  const router = useRouter();
+  const back = useGoBack();
   if (drop === null) {
     return (
       <>
-        <Stack.Screen options={{ headerTitle: '' }} />
+        <Stack.Screen options={{ headerTitle: noBarTitle }} />
         <ScreenMessage
           icon="clock"
           title={t('drop.emptyTitle')}
           body={t('drop.emptyBody')}
-          action={{ label: t('drop.toFeed'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }}
+          action={{ label: t('drop.toFeed'), onPress: back }}
         />
       </>
     );
@@ -95,7 +97,7 @@ export function Drop() {
   return (
     <Page title={drop?.title} subtitle={drop?.intro || undefined}>
       {/* No bar title while loading or empty either: the page never shows two titles. */}
-      <Stack.Screen options={{ headerTitle: '' }} />
+      <Stack.Screen options={{ headerTitle: noBarTitle }} />
       {drop === undefined ? (
         <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
           {/* The title's room, so the cards don't jump down when it arrives with the Drop. */}

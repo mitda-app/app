@@ -36,16 +36,29 @@ export const clearPlan = () => {
   places.clear();
   set([]);
 };
+/** How many are in the tray, outside React (a toast after a change). */
+export const planSize = () => tray.length;
 /** The tray's events and its places. A plan with a place needs a time ("Wann?", docs/tech/SHARING.md "Places in a plan"). */
 export const planKinds = () => byKind(tray, places);
 
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+
+/** The whole tray. Re-renders on every change: a card that only asks about itself takes `useInPlan`. */
 export function usePlanTray() {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => tray,
-    () => tray,
-  );
+  return useSyncExternalStore(subscribe, () => tray, () => tray);
+}
+
+/** Is `id` in the tray? Re-renders only when that answer flips, so one tap re-renders one card, not the whole feed. */
+export function useInPlan(id: string) {
+  const get = () => tray.includes(id);
+  return useSyncExternalStore(subscribe, get, get);
+}
+
+/** How many are in the tray: for the bar that opens it. */
+export function usePlanCount() {
+  const get = () => tray.length;
+  return useSyncExternalStore(subscribe, get, get);
 }

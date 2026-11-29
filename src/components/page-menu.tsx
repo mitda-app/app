@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
-import { Dropdown } from '@/components/menu-pill';
+import { below, Dropdown, MENU_WIDTH, type MenuAnchor } from '@/components/menu-pill';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, space, touchTarget, type icons } from '@/constants/theme';
@@ -24,7 +24,7 @@ export function PageMenu({ items, onMedia }: { items: PageMenuItem[]; /** Over a
 
 function More({ items, onMedia }: { items: PageMenuItem[]; onMedia?: boolean }) {
   const anchorRef = useRef<ComponentRef<typeof View>>(null);
-  const [anchor, setAnchor] = useState<{ x: number; y: number } | null>(null);
+  const [anchor, setAnchor] = useState<MenuAnchor | null>(null);
   const close = () => setAnchor(null);
   return (
     <View ref={anchorRef} collapsable={false}>
@@ -33,7 +33,8 @@ function More({ items, onMedia }: { items: PageMenuItem[]; onMedia?: boolean }) 
         label={t('common.more')}
         background={onMedia ? colors.surfaceRaised : undefined}
         accessibilityState={{ expanded: !!anchor }}
-        onPress={() => anchorRef.current?.measureInWindow((x, y, _w, h) => setAnchor({ x, y: y + h + space.xs }))}
+        // Right-aligned under the button: it sits at the window's right edge.
+        onPress={() => anchorRef.current?.measureInWindow((x, y, w, h) => setAnchor(below(x + w - MENU_WIDTH, y, h)))}
       />
       <Dropdown anchor={anchor} onClose={close}>
         {items.map((item) => (

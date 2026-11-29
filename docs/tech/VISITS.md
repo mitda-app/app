@@ -11,16 +11,18 @@ One card per thing at the top of the Pläne tab ("Wie war's gestern?"), four ans
 - A night ends at 06:00 the next morning (`day`, as on redemptions). The card shows from then, until it is answered, at most 7 days.
 - At most 3 cards, surest hint first, then the newest night.
 - An event that was cancelled, taken down or deleted is not asked about.
+- **Sure or not** (owner decision 2026-11-29): only `redeem` and `near` show that someone went. Every other hint is interest, so its card first asks **"Warst du dabei?"** (Ja · Nein, plus "Fand nicht statt"). "Nein" is "War nicht da"; "Ja" shows the other three answers (and "Nochmal?" after "War super"). `pending` says which with `sure`.
 - **Guests see the card too**, so that it is a reason to sign up: a fixed plan this device knows (it made the plan or voted for the winner) whose evening is over. A tap opens the sign-in sheet (`useGate('visit')`); the tap waits on the device for an hour and is saved right after the sign-in.
 
 ## Hints
 
-No proof needed: any one of these is enough for the card. `visits.hint` keeps the strongest.
+No proof needed: any one of these is enough for the card, except `away`. `visits.hint` keeps the strongest.
 
 | Hint | What it is | Read from |
 |---|---|---|
 | `redeem` | A deal activated at the place that night → the place | `redemptions` |
-| `near` | The phone was within 200 m of the place (plus a big site's radius) from 30 min before the start until the end (no end: start + 6 h), while the event page was open | the device, see Privacy |
+| `near` | The phone was within 200 m of the place (plus a big site's radius) from 30 min before the start until the end (no end: start + 6 h), while the event page was open or on any return to the app for tonight's events (below) | the device, see Privacy |
+| `away` | **Not a sign of going:** the phone was more than 2 km from the place (its edge, for a big site) between the start and halfway to the end. Outranks every guess below it and **removes the card**; `redeem` and `near` still win over it (someone who was there and left) | the device, see Privacy |
 | `round` | Host or accepted member of an Offene Runde there | `rounds`, `roundMembers` |
 | `plan` | A fixed plan whose winner was that night; the planner and whoever voted for the winner. A place that won counts by the plan's `at`. Only a plan made before its winner began: a night can't be claimed afterwards | `plans`, `votes` |
 | `home` | A Heimweg night reminder for it, on a device the account is signed in on | `homeReminders`, `pushTokens` |
@@ -30,9 +32,11 @@ No proof needed: any one of these is enough for the card. `visits.hint` keeps th
 **The morning job** (`visits.morning`, hourly; acts per city by its own clock):
 
 - **05:00 and 11:00:** `collect` reads what the night left behind and writes one `visits` row per person and thing. Most of it does not last (rounds go a day after the event, Heimweg reminders from 06:00, plans after 90 days), so the row stands alone. 05:00 is for the reminders, 11:00 catches the rest; running twice is safe.
-- **11:00:** one push per person, about the thing we are surest of: "Wie war's gestern?" with its name, opening the Pläne tab. Not for `saved`. Not for anyone known to be under 16 ([AGE.md](AGE.md) rule 8); their card still shows. Guests get none (no push token).
+- **11:00:** one push per person, about the thing we are surest of: "Wie war's gestern?" with its name, opening the Pläne tab. **Only for a sure hint** (`redeem`, `near`): a wrong guess should not wake anyone; the other cards wait in the tab. Not for anyone known to be under 16 ([AGE.md](AGE.md) rule 8); their card still shows. Guests get none (no push token).
 
-`calendar` and `near` are written by the client the moment they happen (`visits.hint`). The server only takes `near` while the event runs and `calendar` until it is over, so a night can't be claimed afterwards.
+`calendar`, `near` and `away` are written by the client the moment they happen (`visits.hint`). The server only takes `near` while the event runs, `away` in its first half and `calendar` until it is over, so a night can't be claimed afterwards.
+
+**Tonight's check** (`useTonightHint`, mounted at the root as `TonightHint`): on every return to the app, signed in and with a position the device already has, `visits.tonight` names the events running now that the person saved, planned (made the plan or voted for its winner), joined a round for, or has a row for (a calendar tap). The device checks each: at the place → `near`, clearly elsewhere → `away`. People open the app a lot on a night out (the vote, the tram, Heimweg), so most nights with a position end up sure either way.
 
 ## What an answer does
 
@@ -72,20 +76,23 @@ Deleted with the account (`removeUserVisits`) and after 3 years (`visits.cleanup
 
 ## Privacy
 
-- **The position never leaves the device.** The `near` hint is decided in `src/hooks/use-visit-hint.ts` from a position the device already has ("In der Nähe" is on); it never asks for the permission. What is sent is "was near event X".
-- A visit says where an account was on which night: personal data. Ratings and the two device hints must be named in the privacy policy ([LEGAL.md](LEGAL.md) to-do). The crew line runs on legitimate interest with the `crewVisible` off switch, as the other crew signals do.
+- **The position never leaves the device.** The `near` and `away` hints are decided in `src/hooks/use-visit-hint.ts` from a position the device already has ("In der Nähe" is on); it never asks for the permission. What is sent is "was near event X" or "was not at event X".
+- A visit says where an account was on which night: personal data. Ratings and the three device hints must be named in the privacy policy ([LEGAL.md](LEGAL.md) to-do). The crew line runs on legitimate interest with the `crewVisible` off switch, as the other crew signals do.
 - Nobody but the person and their crew (first name, one line) ever sees a visit. Venues see nothing.
 
 ## Code
 
 - `convex/lib/visits.ts`: the pure rules with tests (hints and their order, which give a push, a night's bounds, dedupe, the cap, who a plan speaks for, the location check).
-- `convex/visits.ts`: `pending` (the cards), `answer`, `hint`, `morning`, `cleanup`, `visitedBy` (crew line), `removeUserVisits`.
-- Client: `src/screens/plans/visit-card.tsx` (`VisitCards`, mounted at the top of the Pläne tab), `src/hooks/use-visit-hint.ts`, copy in `src/i18n/visits.ts`.
+- `convex/visits.ts`: `pending` (the cards), `answer`, `hint`, `tonight` (the device's check), `morning`, `cleanup`, `visitedBy` (crew line), `removeUserVisits`.
+- Client: `src/screens/plans/visit-card.tsx` (`VisitCards`, mounted at the top of the Pläne tab), `src/hooks/use-visit-hint.ts` (`useNearHint` on the event page, `useTonightHint` via `src/components/tonight-hint.tsx` at the root), copy in `src/i18n/visits.ts`.
 - `VisitCards` takes `afterSuper(visit, done)`: what a card shows instead of the answers right after "War super" (for the "Nochmal?" offer). The card stays until `done()` is called.
 - "Nochmal?": `convex/lib/again.ts` (the ladder, pure, with tests: `again`, `placeAt`, `similar`), `convex/again.ts` (`offer`: loads the candidates, one read of the city's next 14 days plus the series' next dates), `src/screens/plans/again.tsx` (`Again`, passed as `afterSuper` in the Pläne tab), copy in `src/i18n/again.ts`.
 
 ## Open
 
+- `visits.tonight` covers events only: a place that won a plan, a Heimweg reminder (it belongs to a device, not an account) and a place's redemption night are not checked against the position. It reads each source's newest rows (50 lists, 20 plans and votes, 10 rounds).
+- The position is read again only when the app comes back, so an app left open all evening checks once.
+- `round` and `home` are strong guesses but still ask "Warst du dabei?" and get no push. Move them to `sure` if the answers show they nearly always went.
 - No switch to turn the morning push off (apart from the system's notification settings).
 - An answer can't be changed afterwards: the card is gone. `visits.answer` would take it.
 - A "super" for an event speaks for its place in the hype job, not for the next dates of its series.

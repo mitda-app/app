@@ -3,14 +3,12 @@
 import { components } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
-import { env } from './env';
 import { normalEmail } from './loginCode';
-import { ipHash } from './rateLimit';
+import { saltedHash } from './rateLimit';
 
-const hash = (s: string) => ipHash(s, env.IP_HASH_SALT);
-export const emailValue = async (email: string) => 'e' + (await hash(normalEmail(email)));
+export const emailValue = async (email: string) => 'e' + (await saltedHash(normalEmail(email)));
 /** An Apple/Google account: method name + the provider's stable `sub`. */
-export const identityValue = async (method: string, sub: string) => 'i' + (await hash(`${method}:${sub}`));
+export const identityValue = async (method: string, sub: string) => 'i' + (await saltedHash(`${method}:${sub}`));
 /** The reason of every row a user's ban spread to, so lifting it finds them again. */
 export const spreadFrom = (userId: Id<'users'>) => `user:${userId}`;
 
@@ -40,7 +38,11 @@ export async function banUser(ctx: MutationCtx, userId: Id<'users'>, reason: str
   await ctx.db.patch(userId, { bannedAt: Date.now(), banFull: full || undefined });
   await addBan(ctx, 'user', userId, reason, by, full);
   if (spread) await spreadBan(ctx, userId, by, full);
-  if (!full) return;
+  if (full) await revokeAllSessions(ctx, userId);
+}
+
+/** Signs the account out on every device. */
+export async function revokeAllSessions(ctx: MutationCtx, userId: Id<'users'>) {
   const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
   await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map((s) => s.sessionId) });
 }
@@ -66,15 +68,10 @@ export async function unbanUser(ctx: MutationCtx, userId: Id<'users'>) {
     .query('bans')
     .withIndex('by_value', (q) => q.eq('value', userId))
     .take(10);
-  // shortcut: the newest 1000 rows per kind; add a by_reason index once bans run into the thousands.
-  const spread = await Promise.all(
-    (['device', 'email', 'identity'] as const).map((kind) =>
-      ctx.db
-        .query('bans')
-        .withIndex('by_kind', (q) => q.eq('kind', kind))
-        .order('desc')
-        .take(1000),
-    ),
-  );
-  await Promise.all([...own, ...spread.flat().filter((b) => b.reason === from)].map((b) => ctx.db.delete(b._id)));
+  // shortcut: 1000 spread rows (devices, emails, identities); loop if one account ever spreads further.
+  const spread = await ctx.db
+    .query('bans')
+    .withIndex('by_reason', (q) => q.eq('reason', from))
+    .take(1000);
+  await Promise.all([...own, ...spread].map((b) => ctx.db.delete(b._id)));
 }

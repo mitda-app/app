@@ -1,12 +1,30 @@
 {
-  "fill" : {
-    "solid" : "srgb:0.98039,0.78039,0.88235,1.00000"
-  },
+  "fill-specializations" : [
+    {
+      "value" : {
+        "solid" : "srgb:0.98039,0.78039,0.88235,1.00000"
+      }
+    },
+    {
+      "appearance" : "dark",
+      "value" : {
+        "solid" : "srgb:0.16471,0.03922,0.11765,1.00000"
+      }
+    }
+  ],
   "groups" : [
     {
       "layers" : [
         {
-          "image-name" : "mitda-symbol.svg",
+          "image-name-specializations" : [
+            {
+              "value" : "mitda-symbol.svg"
+            },
+            {
+              "appearance" : "dark",
+              "value" : "mitda-symbol-dark.svg"
+            }
+          ],
           "name" : "hand",
           "position" : {
             "scale" : 1.5,

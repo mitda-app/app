@@ -2,8 +2,11 @@ export const de = {
   // Distance label on cards and pages. "Home" variants: no location, measured from the home stop.
   walk: '%{min} Min. zu Fuß',
   km: '%{km} km',
-  walkHome: '%{min} Min. von zu Hause',
+  walkHome: '%{min} Min. zu Fuß von zu Hause',
   kmHome: '%{km} km von zu Hause',
+  // The same when the home is a stop (picked from the transit search).
+  walkStop: '%{min} Min. zu Fuß von deiner Haltestelle',
+  kmStop: '%{km} km von deiner Haltestelle',
   // On a big site (a festival ground): no walk left.
   here: 'Du bist da',
 
@@ -22,8 +25,10 @@ export const de = {
 export const en: typeof de = {
   walk: '%{min} min walk',
   km: '%{km} km',
-  walkHome: '%{min} min from home',
+  walkHome: '%{min} min walk from home',
   kmHome: '%{km} km from home',
+  walkStop: '%{min} min walk from your stop',
+  kmStop: '%{km} km from your stop',
   here: 'You’re there',
 
   nearby: 'Near me',

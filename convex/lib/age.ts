@@ -23,3 +23,8 @@ export function dealFor<D extends { ageMin: number | null; alcoholFree: object |
 export function dealAgeMin(deal: { ageMin?: number; requiresAge18?: boolean }) {
   return deal.ageMin ?? (deal.requiresAge18 ? 18 : undefined);
 }
+
+/** Categories that are never shown to every age (the public site, SITE.md). */
+export const ADULT_CATEGORIES: readonly string[] = ['bar', 'club', 'beergarden'];
+/** Fit for every age: none of its categories is an adult one (a concert in a bar is still a bar). */
+export const isAllAges = (e: { categories: readonly string[] }) => !e.categories.some((c) => ADULT_CATEGORIES.includes(c));

@@ -26,6 +26,63 @@
     --separator: #3a3035;
     --destructive: #ff453a;
   }
+  /* A sheet sits a step above the page in dark mode, like iOS's elevated sheet and M3's surface container
+     (not on the pink poster, where the surface is translucent). */
+  [data-sheet='card']:not([data-brand='surface'] *) {
+    background-color: var(--surface) !important;
+  }
+}
+
+/* Brand palette: the web values of `brandPalette` (useBrand), `posterPalette` (usePoster) and `providerButton` in
+   src/constants/theme.ts, named `--<palette>-<key in kebab case>`. CSS, so the server's HTML is already right in dark
+   mode. Keep in sync with theme.ts. */
+:root {
+  --brand-accent: #004afd;
+  --brand-on-accent: #ffffff;
+  --brand-accent-container: #fac7e1;
+  --brand-on-accent-container: #2a0a1e;
+  --brand-deal: #a5467c;
+  --brand-on-deal: #ffffff;
+  --brand-deal-text: #a5467c;
+  --brand-selected: #2a0a1e;
+  --brand-on-selected: #fac7e1;
+  --poster-bg: #fac7e1;
+  --poster-gradient: radial-gradient(120% 90% at 100% 100%, #a5467c 0%, #d98bb5 35%, #fac7e1 70%);
+  --poster-fg: #2a0a1e;
+  --poster-muted: rgba(42, 10, 30, 0.72);
+  --poster-card: rgba(255, 255, 255, 0.55);
+  --poster-on: #2a0a1e;
+  --poster-on-fg: #fac7e1;
+  --apple-bg: #000000;
+  --apple-fg: #ffffff;
+  --apple-border: #000000;
+  --google-bg: #ffffff;
+  --google-fg: #1f1f1f;
+  --google-border: #747775;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brand-accent: #3a67ff;
+    --brand-accent-container: #3a1430;
+    --brand-on-accent-container: #fac7e1;
+    --brand-deal-text: #e58bbe;
+    --brand-selected: #fac7e1;
+    --brand-on-selected: #2a0a1e;
+    --poster-bg: #2a0a1e;
+    --poster-gradient: radial-gradient(120% 90% at 100% 100%, #a5467c 0%, #5a1d42 40%, #2a0a1e 75%);
+    --poster-fg: #fac7e1;
+    --poster-muted: rgba(255, 240, 248, 0.92);
+    --poster-card: rgba(255, 255, 255, 0.1);
+    --poster-on: #fac7e1;
+    --poster-on-fg: #2a0a1e;
+    --apple-bg: #ffffff;
+    --apple-fg: #000000;
+    --apple-border: #ffffff;
+    --google-bg: #131314;
+    --google-fg: #e3e3e3;
+    --google-border: #8e918f;
+  }
 }
 
 body {
@@ -42,15 +99,42 @@ body {
   --surface: rgba(255, 255, 255, 0.55);
   --separator: rgba(42, 10, 30, 0.15);
   --destructive: #b3261e;
+  /* The action keeps the light poster's blue in dark mode too (the dark accent is for dark surfaces). */
+  --brand-accent: #004afd;
+  --brand-on-accent: #ffffff;
+  --brand-accent-container: #fac7e1;
+  --brand-on-accent-container: #2a0a1e;
+  --brand-deal: #a5467c;
+  --brand-on-deal: #ffffff;
+  --brand-deal-text: #a5467c;
+  --brand-selected: #2a0a1e;
+  --brand-on-selected: #fac7e1;
+  --apple-bg: #000000;
+  --apple-fg: #ffffff;
+  --apple-border: #000000;
+  --google-bg: #ffffff;
+  --google-fg: #1f1f1f;
+  --google-border: #747775;
   color-scheme: light;
 }
 
-/* Expo Router's web tab bar is a pill fixed to the top, where it covered every screen title.
-   Dock it at the bottom like the native tab bar; `tabBarInset` in the theme keeps content clear of it. */
-[role='tablist'][aria-label='Main'] {
-  top: auto;
-  bottom: calc(16px + env(safe-area-inset-bottom));
+/* Focus and hover: the site's language (src/screens/site/motion.tsx) for the whole app.
+   One focus ring for every keyboard focus, `siteShell.ring` in the theme (2 px, 3 px off). A row sits in a clipping
+   surface, so its ring goes inside. Under a pointer, every `Touchable` (data-touch) gets the M3 hover state layer:
+   the content colour at 8 % over its own surface, as an inset shadow so it follows the shape and moves nothing. */
+:focus-visible {
+  outline: 2px solid var(--label);
+  outline-offset: 3px;
 }
-[role='tablist'][aria-label='Main'] > button {
-  padding: 0 14px;
+[data-touch='row']:focus-visible {
+  outline-offset: -2px;
+}
+@media (hover: hover) and (pointer: fine) {
+  [data-touch]:not([aria-disabled='true']):hover {
+    box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--label) 8%, transparent);
+  }
+  /* The public site has its own hover language (lift, link underline, lit board rows). */
+  [data-m='site'] [data-touch]:hover {
+    box-shadow: none;
+  }
 }

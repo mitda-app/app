@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { checkDrop, eventOver, nextSlot, type DropItem } from './drop.ts';
+import { EVENT_MS } from './time.ts';
 
 const TZ = 'Europe/Berlin';
 const slot = (now: string) => new Date(nextSlot(Date.parse(now), TZ)).toISOString();
@@ -55,9 +56,9 @@ test('checkDrop rejects out-of-range input', () => {
   assert.equal(code({ publishAt: NaN }), 'bad date');
 });
 
-test('eventOver uses the end, or six hours after the start', () => {
+test('eventOver uses the end, or EVENT_MS after the start', () => {
   assert.equal(eventOver({ startsAt: 1000, endsAt: 2000 }, 1999), false);
   assert.equal(eventOver({ startsAt: 1000, endsAt: 2000 }, 2000), true);
-  assert.equal(eventOver({ startsAt: 0 }, 6 * 3_600_000 - 1), false);
-  assert.equal(eventOver({ startsAt: 0 }, 6 * 3_600_000), true);
+  assert.equal(eventOver({ startsAt: 0 }, EVENT_MS - 1), false);
+  assert.equal(eventOver({ startsAt: 0 }, EVENT_MS), true);
 });

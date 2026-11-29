@@ -1,10 +1,9 @@
 // An event's programme (line-up): acts with a time and, at a festival, the name of their stage.
 // Checked in convex/lib/manage.ts (`checkProgram`). Pure: no server imports.
+import { HOUR } from './time.ts';
 
 export type Slot = { title: string; startsAt: number; endsAt?: number; stage?: string };
 export type ProgramDay = { day: string; stages: { stage: string | null; slots: Slot[] }[] };
-
-const HOUR = 3_600_000;
 
 /**
  * Slots by day, then by stage in the order the stages first play. `dayOf`: the caller's key for the night a time

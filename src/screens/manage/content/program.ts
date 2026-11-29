@@ -16,16 +16,6 @@ export function addDays(day: number, days: number): number {
   return d.getTime();
 }
 
-/**
- * The city-local date 'YYYY-MM-DD' of an event start: a series date's `occurrence` (convex/series.ts skip / unskip).
- * shortcut: one city, same timezone as src/utils/format.ts; take it from the organizer's city when there is a second one.
- */
-export function cityDate(ms: number, timeZone = 'Europe/Berlin'): string {
-  const parts = new Intl.DateTimeFormat('en-US', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(ms);
-  const part = (type: string) => parts.find((p) => p.type === type)!.value;
-  return `${part('year')}-${part('month')}-${part('day')}`;
-}
-
 export type TierProblem = 'duplicate' | 'perk' | 'price';
 /**
  * What is wrong with each tier, in the order given (same rules as convex/lib/manage.ts checkDeal):

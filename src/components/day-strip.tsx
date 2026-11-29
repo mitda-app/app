@@ -1,12 +1,12 @@
-import { useEffect, useRef } from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, duration, ease, radius, space, spring } from '@/constants/theme';
-import { EdgeMask, ScrollHint, useScrollHints } from '@/components/scroll-hint';
+import { colors, control, radius, selectFade as fade, space, spring } from '@/constants/theme';
+import { EdgeMask, ScrollHint, useRevealStrip } from '@/components/scroll-hint';
 import { haptic } from '@/utils/haptics';
+import { arrowFocus, type KeyEvent } from '@/utils/arrow-keys';
 
 export type DayStripProps<T extends string> = {
   /** `accessibilityLabel`: the long form of a short label ("Mittwoch" for "Mi"). */
@@ -17,8 +17,6 @@ export type DayStripProps<T extends string> = {
   label?: string;
 };
 
-type Frame = { x: number; width: number };
-
 /**
  * One scrolling row to pick one of several days (Entdecken and the map, in the pinned title bar's `below`).
  * iOS/web: content-layer capsules with one shared highlight that slides and resizes to the picked day (`spring.fast`);
@@ -28,10 +26,6 @@ type Frame = { x: number; width: number };
  * A chevron at either end says when days are scrolled out of view (`ScrollHint`), and the row runs out softly there (`EdgeMask`).
  */
 export function DayStrip<T extends string>({ options, value, onChange, label }: DayStripProps<T>) {
-  const reduce = useReducedMotion();
-  const { ref: scroll, content, viewport: viewportWidth, more } = useScrollHints();
-  const frames = useRef(new Map<T, Frame>());
-  const viewport = useRef(0);
   const x = useSharedValue(0);
   const width = useSharedValue(0);
   const highlight = useAnimatedStyle(() => ({
@@ -39,38 +33,24 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
     transform: [{ translateX: x.get() }],
   }));
 
-  const moveTo = (to: T, animated: boolean) => {
-    const frame = frames.current.get(to);
-    if (!frame) return;
+  // A pick slides the highlight there; layout puts it there without motion.
+  const { reduce, more, scroll, item } = useRevealStrip(value, (frame, animated) => {
     x.set(animated ? withSpring(frame.x, spring.fast) : frame.x);
     width.set(animated ? withSpring(frame.width, spring.fast) : frame.width);
-    scroll.current?.scrollTo({
-      x: Math.max(0, frame.x + frame.width / 2 - viewport.current / 2),
-      animated: animated && !reduce,
-    });
-  };
-  // A pick slides there. Layout (first frame, a new text size) puts it there without motion, see onLayout.
-  useEffect(() => {
-    moveTo(value, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new value moves the highlight
-  }, [value]);
+  });
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>
       <EdgeMask more={more}>
         <Animated.ScrollView
-          ref={scroll}
+          {...scroll}
           horizontal
           showsHorizontalScrollIndicator={false}
           style={{ flex: 1 }}
-          onContentSizeChange={(w) => content.set(w)}
           accessibilityRole="tablist"
           accessibilityLabel={label}
-          onLayout={(e) => {
-            viewport.current = e.nativeEvent.layout.width;
-            viewportWidth.set(viewport.current);
-            moveTo(value, false);
-          }}
+          // Web: arrow keys move between the days, the selection follows (WAI-ARIA tabs, like `Segmented`).
+          {...({ onKeyDown: (e: KeyEvent) => arrowFocus(e, '[role=tab]', 'x', (i) => options[i].value !== value && onChange(options[i].value)) } as object)}
           contentContainerStyle={{ gap: space.xs, alignItems: 'center' }}
         >
           {/* Absolute and childless, so animating its width re-lays-out nothing (MOTION.md §7). */}
@@ -91,19 +71,8 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
           )}
           {options.map((o) => {
             const selected = o.value === value;
-            const fade = {
-              transitionProperty: 'opacity',
-              transitionDuration: duration.small,
-              transitionTimingFunction: ease.cssOut,
-            } as const;
             return (
-              <View
-                key={o.value}
-                onLayout={(e) => {
-                  frames.current.set(o.value, e.nativeEvent.layout);
-                  if (selected) moveTo(o.value, false);
-                }}
-              >
+              <View key={o.value} onLayout={item(o.value)}>
                 <Touchable
                   accessibilityRole="tab"
                   accessibilityLabel={o.accessibilityLabel ?? o.label}

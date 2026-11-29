@@ -2,10 +2,9 @@
 // push, what the push says, and the live-surface state. Pure; tested in reminder.test.ts. Used by convex/homeReminders.ts.
 import { v } from 'convex/values';
 
-import { fromWallClock, wallClock } from './time.ts';
+import { deTime, fromWallClock, HOUR, MIN, wallClock } from './time.ts';
 import type { Connection, HomeAnswer } from './transit.ts';
 
-const MIN = 60_000;
 
 const connection = v.object({
   departs: v.number(),
@@ -53,8 +52,8 @@ export function stepTimes(answer: HomeAnswer, after: number, tz: string): { step
   // An event ending after midnight belongs to the evening before.
   const afternoon = fromWallClock(w.y, w.m, w.h < 12 ? w.d - 1 : w.d, 15, tz);
   const out: { step: Step; at: number }[] = [];
-  if (afternoon < anchor - 60 * MIN) out.push({ step: 'afternoon', at: afternoon });
-  out.push({ step: 'm60', at: anchor - 60 * MIN });
+  if (afternoon < anchor - HOUR) out.push({ step: 'afternoon', at: afternoon });
+  out.push({ step: 'm60', at: anchor - HOUR });
   if (c) out.push({ step: 'm30', at: anchor - 30 * MIN }, { step: 'm10', at: anchor - 10 * MIN });
   out.push({ step: 'end', at: (c?.departs ?? after) + 2 * MIN });
   return out;
@@ -78,7 +77,7 @@ export const dueAtStart = (answer: HomeAnswer, after: number, tz: string, now: n
   stepTimes(answer, after, tz).filter((s) => s.at <= now && s.step !== 'end').map((s) => s.step);
 
 /** Deleted then: the night is over (TRANSIT.md: no data kept longer). */
-export const cleanupAt = (after: number, nightEnd: number) => Math.max(after, nightEnd) + 3 * 60 * MIN;
+export const cleanupAt = (after: number, nightEnd: number) => Math.max(after, nightEnd) + 3 * HOUR;
 
 // --- Change detection ---
 
@@ -103,15 +102,11 @@ export function changeOf(prev: HomeAnswer, next: HomeAnswer): Change {
 
 export type Copy = { title: string; body: string };
 
-export function hhmm(ms: number, tz: string) {
-  const w = wallClock(ms, tz);
-  return `${String(w.h).padStart(2, '0')}:${String(w.min).padStart(2, '0')}`;
-}
 const where = (c: Connection, tz: string) =>
-  `${hhmm(c.departs, tz)} ab ${c.stop}${c.walkMin > 0 ? ` · ${c.walkMin} Min. zu Fuß` : ''}`;
+  `${deTime(c.departs, tz)} ab ${c.stop}${c.walkMin > 0 ? ` · ${c.walkMin} Min. zu Fuß` : ''}`;
 const goneCopy = (first: Connection, tz: string): Copy => ({
   title: 'Heute fährt nichts mehr – Taxi?',
-  body: `Erste Verbindung am Morgen: ${hhmm(first.departs, tz)} ab ${first.stop}`,
+  body: `Erste Verbindung am Morgen: ${deTime(first.departs, tz)} ab ${first.stop}`,
 });
 
 /** The planned "time to go" push. Null when there is nothing to leave for (walk, unknown, unpublished). */

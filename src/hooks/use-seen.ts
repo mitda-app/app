@@ -7,14 +7,10 @@ import { store } from '@/utils/guest';
 const sent = new Set<string>();
 
 const KEY = 'mitda.opened';
-const KEEP = 200;
+const KEEP = 200; // ~7 KB: appStore, not the keychain (src/utils/guest.ts)
 const read = (): string[] => {
-  try {
-    const ids: unknown = JSON.parse(store.get(KEY) ?? '[]');
-    return Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : [];
-  } catch {
-    return [];
-  }
+  const ids = store.json<unknown>(KEY, []);
+  return Array.isArray(ids) ? ids.filter((x) => typeof x === 'string') : [];
 };
 /**
  * What this device opened in earlier sessions, for the ranking's "seen" (docs/tech/RANKING.md). Read once: the feed

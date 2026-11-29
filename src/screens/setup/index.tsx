@@ -1,9 +1,8 @@
 import { useMutation } from 'convex/react';
 import * as Notifications from 'expo-notifications';
-import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import Animated, { FadeIn, FadeInRight, FadeOutLeft, LinearTransition, useReducedMotion } from 'react-native-reanimated';
+import Animated, { FadeIn, FadeInRight, FadeOutLeft, LinearTransition, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { BrandMark } from '@/components/brand-mark';
@@ -12,16 +11,17 @@ import { Icon } from '@/components/icon';
 import { categoryIcons } from '@/components/media';
 import { fadeOut, Pop, slide, sprung, Swap } from '@/components/motion';
 import { Poster } from '@/components/poster';
+import { useGoBack } from '@/components/sheet';
 import { BrandInput } from '@/components/sign-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { categoryColor, categoryColors, control, duration, ease, radius, space, spring, stickerFloat, stickerTilt, touchTarget, usePoster } from '@/constants/theme';
+import { categoryColor, categoryColors, control, duration, ease, markSize, radius, space, spring, stickerFloat, stickerTilt, touchTarget, usePoster } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { t } from '@/i18n';
-import { CATEGORIES, type Category } from '@/screens/feed/filters';
+import { CATEGORIES, type Category } from '@/utils/categories';
 import { haptic } from '@/utils/haptics';
 import { syncPushToken } from '@/utils/push';
 
@@ -66,6 +66,10 @@ function NameStep({ initial, onDone }: { initial: string; onDone: (name: string)
   const p = usePoster();
   const [name, setName] = useState(initial);
   const shown = firstName(name);
+  // Android edge-to-edge doesn't resize the poster for the keyboard: room under the button keeps it scrollable above
+  // the keyboard (as the vote page's name bar rides on it). iOS insets the scroll view itself.
+  const keyboard = useAnimatedKeyboard();
+  const room = useAnimatedStyle(() => ({ height: keyboard.height.value }));
   const confirm = () => {
     if (!shown) return;
     haptic.tap();
@@ -94,6 +98,7 @@ function NameStep({ initial, onDone }: { initial: string; onDone: (name: string)
         onSubmitEditing={confirm}
       />
       <Button label={t('setup.next')} onPress={confirm} disabled={!shown} />
+      {process.env.EXPO_OS === 'android' ? <Animated.View style={room} /> : null}
     </View>
   );
 }
@@ -251,7 +256,7 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
           // The error line (`Setup`) takes its room at the bottom: the preview and the buttons glide up.
           layout={slide}
           style={{ flexDirection: 'row', gap: space.md, padding: space.lg, borderRadius: radius.xxl, borderCurve: 'continuous', backgroundColor: p.card }}>
-          <BrandMark kind="symbol" size={40} />
+          <BrandMark kind="symbol" size={markSize.xs} />
           <View style={{ flex: 1, gap: space.xxs }}>
             <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
               <ThemedText variant="captionStrong" style={{ color: p.muted }}>
@@ -297,7 +302,7 @@ function DoneStep({ name, onGo }: { name?: string; onGo: () => void }) {
       <View style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
         {/* Only the hand overshoots; the line settles at 100 % (scaled-up text blurs). */}
         <Pop play art style={{ alignSelf: 'flex-start' }}>
-          <WavingHand size={160} wave={1} />
+          <WavingHand size={markSize.poster} wave={1} />
         </Pop>
         <Pop play style={{ transformOrigin: 'left center' }}>
           <ThemedText variant="poster" accessibilityRole="header" style={{ color: p.fg }}>
@@ -323,7 +328,7 @@ function DoneStep({ name, onGo }: { name?: string; onGo: () => void }) {
  * Apple/Google gave no name (email sign-in).
  */
 export function Setup() {
-  const router = useRouter();
+  const back = useGoBack();
   const me = useMe();
   const update = useMutation(api.users.updateProfile);
   const [step, setStep] = useState<Step>();
@@ -374,7 +379,7 @@ export function Setup() {
         ) : current === 'drop' ? (
           <DropStep name={shownName} onDone={(dropOptIn) => save({ dropOptIn, done: true }, 'done')} />
         ) : (
-          <DoneStep name={shownName} onGo={() => (router.canGoBack() ? router.back() : router.replace('/'))} />
+          <DoneStep name={shownName} onGo={back} />
         )}
       </Animated.View>
       <StatusLine text={error ? t('setup.error') : undefined} error />

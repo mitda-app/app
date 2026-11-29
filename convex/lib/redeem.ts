@@ -1,18 +1,19 @@
 // Redemption rules (docs/tech/MANAGE.md "Redemption", docs/tech/AGE.md). Pure: no server imports.
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
 import { dealAgeMin } from './age.ts';
-import { localDate } from './series.ts';
+import { addDays } from './series.ts';
+import { DAY, MIN, nightOf } from './time.ts';
 
-const DAY = 24 * 60 * 60 * 1000;
-export const SHOW_MS = 10 * 60 * 1000;
+/** The city-local night of `ms` ('YYYY-MM-DD', the day runs to 06:00): a deal from 20:00 to 02:00 is one night. */
+export { nightOf };
+
+export const SHOW_MS = 10 * MIN;
 /** A claim holds a spot in the limits this long; activate it in front of staff before then. */
-export const CLAIM_MS = 15 * 60 * 1000;
+export const CLAIM_MS = 15 * MIN;
 export const MAX_GROUP = 50;
 /** Activation only this close to the venue, after taking off the phone's own accuracy (at most ACCURACY_MAX). */
 export const NEAR_M = 150;
 const ACCURACY_MAX = 100;
-// The night runs to 06:00 (like the feed): a deal from 20:00 to 02:00 is one night, not two days.
-const NIGHT_CUT = 6 * 60 * 60 * 1000;
 
 type Tier = { minGroupSize: number; perk: string; perkAlcoholFree?: string; condition?: string };
 type DealRules = { tiers: Tier[]; ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string };
@@ -48,11 +49,6 @@ export function redeemPerk(
 
 export type Period = 'day' | 'week' | 'month' | 'ever';
 export type Limit = { count: number; period: Period };
-
-/** The city-local night of `ms`: its date, with the day running to 06:00. 'YYYY-MM-DD'. */
-export const nightOf = (ms: number, tz: string) => localDate(ms - NIGHT_CUT, tz);
-
-const addDays = (date: string, n: number) => new Date(Date.parse(date + 'T00:00:00Z') + n * DAY).toISOString().slice(0, 10);
 
 /** First night of the period `night` is in (week = Monday), '' for 'ever'. Rows with `day >=` it are in the period. */
 export function periodStart(period: Period, night: string) {
@@ -120,7 +116,7 @@ export function tally(rows: { _creationTime: number; groupSize: number }[], now:
 export type Fix = LatLng & { accuracy: number; timestamp?: number; mocked?: boolean; platform?: string };
 
 /** Older or newer than this against the server clock: a replayed fix. */
-export const FIX_MAX_AGE_MS = 2 * 60 * 1000;
+export const FIX_MAX_AGE_MS = 2 * MIN;
 
 /**
  * How far to trust a fix (docs/tech/MANAGE.md "Location checks"). `mocked` = the OS says so: block, tell the guest.

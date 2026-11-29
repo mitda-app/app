@@ -1,5 +1,3 @@
-import { useRouter } from 'expo-router';
-
 import { ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { t } from '@/i18n';
@@ -26,7 +24,6 @@ export function HomeLine({
   endBy: number | undefined;
   onEndBy: (ms: number | undefined) => void;
 }) {
-  const router = useRouter();
   const set = (ms: number | undefined) => {
     haptic.select();
     onEndBy(ms);
@@ -36,7 +33,7 @@ export function HomeLine({
     return (
       <Appear>
         <Section>
-          <ListRow icon="transit" title={t('evening.ask')} subtitle={t('evening.askHint')} onPress={() => router.push('/home')} />
+          <ListRow icon="transit" title={t('evening.ask')} subtitle={t('evening.askHint')} href="/home" />
         </Section>
       </Appear>
     );

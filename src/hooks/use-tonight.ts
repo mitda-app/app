@@ -7,14 +7,13 @@ import { api } from '@convex/_generated/api';
 import { clock } from '@convex/lib/hours';
 import { eventPhase } from '@convex/lib/live';
 import { isTonight } from '@convex/lib/plan';
+import { CITY_TZ, HOUR } from '@convex/lib/time';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
-import { startsInMin, validNow } from '@/screens/redeem/offer';
+import { queryClock } from '@/utils/clock';
+import { startsInMin, validNow } from '@/utils/deal-window';
 import { nightKey } from '@/utils/format';
 
-const HOUR = 3_600_000;
-// shortcut: one city, one timezone (same constant as src/utils/format.ts).
-const TZ = 'Europe/Berlin';
 
 type Busy = { tonightUntil?: number | null };
 
@@ -29,7 +28,7 @@ export const busyLabel = (item: Busy) => (item.tonightUntil != null && item.toni
 export function useLiveLabel(item: Busy & { _id: string }) {
   const { isAuthenticated } = useConvexAuth();
   // The hour the card came on screen, not the minute: the answer stays cached and the cards share it.
-  const [hour] = useState(() => Math.floor(Date.now() / HOUR) * HOUR);
+  const [hour] = useState(() => queryClock(Date.now(), HOUR));
   const rounds = useKept(useQuery(api.live.rounds, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const seats = rounds?.[item._id];
   return seats ? t('tonight.round', { count: seats }) : busyLabel(item);
@@ -65,5 +64,5 @@ export function useDealState(deal: Window | null | undefined, placeId: string | 
   // Fixed per mount, so the subscription isn't recreated every render.
   const [now] = useState(() => Date.now());
   const left = useQuery(api.live.deals, deal ? { night: nightKey(now) } : 'skip');
-  return deal && (startsAt === undefined || isTonight(startsAt, now, TZ)) ? dealState(deal, (placeId && left?.[placeId]) || 'some', now) : undefined;
+  return deal && (startsAt === undefined || isTonight(startsAt, now, CITY_TZ)) ? dealState(deal, (placeId && left?.[placeId]) || 'some', now) : undefined;
 }

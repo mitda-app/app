@@ -3,12 +3,16 @@
 // Smart times: wall-clock windows per type (bars from 17:00, clubs from 22:30, cafés end by 20:00), flexible stays that
 // fill the gaps, places start on the quarter hour, deals pull a start to their first quarter. Each leg is walk or transit;
 // the best route wins (stops minus leg minutes minus sameness), one evening.
+import { metersBetween, walkMinutes as walkMin } from '../../src/utils/near.ts';
+import { EVENT_MS, MIN } from './time.ts';
+import type { Mode } from './transit.ts';
 import type { Setting } from './weather.ts';
+
+export type { Mode };
 
 export type StopType = 'event' | 'bar' | 'club';
 export type Vibe = 'chill' | 'party' | 'kultur' | 'aktiv';
 export type Relax = 'distance' | 'budget' | 'vibe';
-export type Mode = 'walk' | 'transit' | 'car';
 export type Why = 'deal' | 'followed' | 'hype' | 'near';
 
 export type Candidate = {
@@ -55,9 +59,7 @@ export type Stop = { id: string; kind: 'event' | 'place'; at: number; end?: numb
 /** `relaxed`: the constraints given up to find it, in that order. `single` = nothing combined, these are just the best single picks. */
 export type Evening = { stops: Stop[]; relaxed: Relax[]; single?: true };
 
-const MIN = 60_000;
 const SLOT = 15 * MIN;
-const DETOUR = 1.3; // streets vs straight line
 const MAX_WALK = 15; // minutes; longer goes by transit
 const MAX_TRANSIT = 30; // minutes per transit leg
 const MAX_TRANSIT_RELAXED = 45; // once 'distance' is relaxed
@@ -120,18 +122,13 @@ function random(seed: number) {
 
 const quarter = (ms: number) => Math.ceil(ms / SLOT) * SLOT;
 
-function meters(a: Candidate, b: Candidate) {
-  if (a.lat == null || a.lng == null || b.lat == null || b.lng == null) return null;
-  const rad = Math.PI / 180;
-  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
-  const y = (b.lat - a.lat) * rad;
-  return Math.sqrt(x * x + y * y) * 6_371_000;
-}
+const meters = (a: Candidate, b: Candidate) =>
+  a.lat == null || a.lng == null || b.lat == null || b.lng == null ? null : metersBetween({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng });
 
-/** Walking minutes between two candidates (straight line with detour); unknown coordinates count as a short walk. */
+/** Walking minutes between two candidates (src/utils/near.ts, the app's estimate); unknown coordinates count as a short walk. */
 export function walkMinutes(a: Candidate, b: Candidate) {
   const m = meters(a, b);
-  return m == null ? 10 : Math.ceil((m * DETOUR) / 80);
+  return m == null ? 10 : walkMin(m);
 }
 
 /** Walk up to 15 min (routed when known), else transit: ~10 min to the stop and waiting, then ~350 m/min. Never car. */
@@ -199,18 +196,34 @@ function build(candidates: Candidate[], o: Options): Evening | null {
     for (let t = p.at; t < p.end; t += SLOT, n++) if (p.c.dealAt(t)) ok++;
     return p.c.dealAt(p.at) && ok * 2 >= n;
   };
-  const value = (p: Placed) =>
+  // value() runs on every comparison: cache it per placed stop (Placed objects are never mutated).
+  const values = new WeakMap<Placed, number>();
+  const value = (p: Placed) => {
+    let v = values.get(p);
+    if (v === undefined) values.set(p, (v = rawValue(p)));
+    return v;
+  };
+  const rawValue = (p: Placed) =>
     (1 + (p.c.kind === 'event' ? 0.5 : 0) + (o.vibe && vibeMatch(p.c) ? 1 : 0) + (deal(p) ? 2 : 0) +
       (p.c.followed ? 0.75 : 0) + (p.c.hype ?? 0) * 0.75 + jitter.get(p.c.id)!) *
     o.weather(p.at, p.end, p.c.setting) + (keep.has(p.c.id) ? KEPT : 0);
   const worth = (ps: Placed[]) =>
     ps.reduce((s, p) => s + value(p) - (p.leg ? p.leg.minutes * LEG_COST + (p.leg.mode === 'transit' ? TRANSIT_COST : 0) : 0), 0);
-  const key = (c: Candidate) => [...c.categories].sort().join();
+  const keys = new Map<string, string>(); // by id: a forced start is a copy of its candidate
+  const key = (c: Candidate) => keys.get(c.id) ?? keys.set(c.id, [...c.categories].sort().join()).get(c.id)!;
   const sameness = (ps: Placed[]) =>
     o.tour ? 0 : ps.reduce((n, p, i) => n + ps.slice(i + 1).filter((q) => key(q.c) === key(p.c)).length, 0) * SAMENESS;
-  const top = <T,>(list: T[], f: (x: T) => number) => list.reduce<T | null>((m, x) => (m === null || f(x) > f(m) ? x : m), null);
+  const top = <T,>(list: T[], f: (x: T) => number) => {
+    let best: T | null = null;
+    let max = -Infinity;
+    for (const x of list) {
+      const v = f(x);
+      if (best === null || v > max) [best, max] = [x, v];
+    }
+    return best;
+  };
 
-  const eventAt = (c: Candidate): Placed => ({ c, at: c.start!, end: Math.min(c.end ?? c.start! + 120 * MIN, c.start! + MAX_EVENT_STAY, o.windowEnd) });
+  const eventAt = (c: Candidate): Placed => ({ c, at: c.start!, end: Math.min(c.end ?? c.start! + EVENT_MS, c.start! + MAX_EVENT_STAY, o.windowEnd) });
   // A place from `at` until `end` (default: its usual stay, cut at its window): inside the window, long enough, open throughout.
   const stay = (c: Candidate, at: number, end?: number): Placed | null => {
     const [from, until] = windowOf(c);

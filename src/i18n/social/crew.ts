@@ -20,11 +20,13 @@ export const de = {
   cancel: 'Abbrechen',
 
   visible: 'Crew sieht, was ich merke',
-  visibleHint: 'Aus heißt: Niemand sieht, was du dir merkst, wofür du stimmst oder wo du warst.',
+  visibleHint: 'Aus heißt: Niemand sieht, was du dir merkst, wofür du stimmst, wem du folgst oder wo du warst.',
 
   following: 'Folge ich',
   followingEmptyTitle: 'Du folgst noch niemandem.',
   followingEmpty: 'Noch nichts. Folgen kannst du auf der Seite einer Location oder eines Events.',
+  // /following signed out (W14).
+  followingGuest: 'Folg Places und Veranstaltern, dann hörst du von neuen Events und Deals. Dafür brauchst du ein Konto.',
   organizer: 'Veranstalter',
   unfollow: 'Entfolgen',
   unfollowLabel: '%{name} entfolgen',
@@ -40,6 +42,9 @@ export const de = {
 
   follow: 'Folgen',
   followed: 'Folge ich',
+  // Next to the button: crew members who follow it. Three or more: just the count, so it stays one line.
+  followedBy: { one: '%{who} folgt', other: '%{who} folgen' },
+  followedByMany: '%{count} Freunde folgen',
   followToast: 'Notiert. Wir melden uns, sobald hier was ansteht.',
   followToastNamed: 'Notiert. Wir melden uns, sobald %{name} was Neues hat.',
   // The sheet on an event page whose place and organizer can both be followed: a switch each.
@@ -51,6 +56,20 @@ export const de = {
   notify: 'Crew Bescheid sagen',
   notified: 'Crew weiß Bescheid',
   tooMany: 'Deine Crew weiß heute schon oft Bescheid. Morgen wieder.',
+
+  // Tonight and the crew's plans (src/screens/crew/tonight.tsx). /crew puts each part under its own header.
+  tonightTitle: 'Heute Abend',
+  plansTitle: 'Was die Crew vorhat',
+  out: 'Ich bin heute unterwegs',
+  outHint: 'Sag’s deiner Crew, vielleicht kommt wer mit.',
+  outTold: 'Deine Crew weiß Bescheid',
+  outToldAt: 'Deine Crew weiß: du bist im %{where}',
+  // `count` = how many people `who` names.
+  joinedOut: { one: '%{who} ist dabei', other: '%{who} sind dabei' },
+  isOut: '%{name} ist heute unterwegs',
+  join: 'Bin dabei',
+  joinLabel: 'Bei %{name} dabei',
+  going: { one: '%{who} geht hin', other: '%{who} gehen hin' },
 };
 
 export const en: typeof de = {
@@ -72,11 +91,12 @@ export const en: typeof de = {
   cancel: 'Cancel',
 
   visible: 'Crew sees what I save',
-  visibleHint: 'Off means nobody sees what you save, vote for or where you’ve been.',
+  visibleHint: 'Off means nobody sees what you save, vote for, follow or where you’ve been.',
 
   following: 'Following',
   followingEmptyTitle: 'You’re not following anyone yet.',
   followingEmpty: 'Nothing yet. You can follow on a place’s or an event’s page.',
+  followingGuest: 'Follow places and organizers to hear about their new events and deals. That takes an account.',
   organizer: 'Organizer',
   unfollow: 'Unfollow',
   unfollowLabel: 'Unfollow %{name}',
@@ -92,6 +112,8 @@ export const en: typeof de = {
 
   follow: 'Follow',
   followed: 'Following',
+  followedBy: { one: '%{who} follows', other: '%{who} follow' },
+  followedByMany: '%{count} friends follow',
   followToast: 'Noted. We’ll ping you when something’s on here.',
   followToastNamed: 'Noted. We’ll ping you when %{name} has something new.',
   followSheetTitle: 'Follow who?',
@@ -102,4 +124,16 @@ export const en: typeof de = {
   notify: 'Tell the crew',
   notified: 'Crew knows',
   tooMany: 'Your crew has heard from you a lot today. Try again tomorrow.',
+
+  tonightTitle: 'Tonight',
+  plansTitle: 'What the crew is up to',
+  out: 'I’m out tonight',
+  outHint: 'Tell your crew, maybe someone tags along.',
+  outTold: 'Your crew knows',
+  outToldAt: 'Your crew knows: you’re at %{where}',
+  joinedOut: { one: '%{who} is in', other: '%{who} are in' },
+  isOut: '%{name} is out tonight',
+  join: 'I’m in',
+  joinLabel: 'Join %{name}',
+  going: { one: '%{who} is going', other: '%{who} are going' },
 };

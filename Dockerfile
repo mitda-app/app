@@ -8,7 +8,9 @@ RUN npm ci
 COPY . .
 ARG EXPO_PUBLIC_CONVEX_URL EXPO_PUBLIC_CONVEX_SITE_URL EXPO_PUBLIC_CONVEX_HTTP_URL EXPO_PUBLIC_WEB_URL \
     EXPO_PUBLIC_IOS_STORE_URL EXPO_PUBLIC_ANDROID_STORE_URL
-RUN npx expo export --platform web
+# Universal links / App Links verification (docs/tech/SHARING.md "Deep links"): without them every link opens the site.
+ARG APPLE_TEAM_ID ANDROID_CERT_SHA256
+RUN node scripts/well-known.mjs && npx expo export --platform web
 
 FROM node:22-slim
 WORKDIR /app

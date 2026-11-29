@@ -1,19 +1,17 @@
 import { useMutation } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { defaultAt } from '@convex/lib/plan';
+import { CITY_TZ } from '@convex/lib/time';
 import { useAge } from '@/hooks/use-age';
 import { firstName, useMe } from '@/hooks/use-me';
 import { guestToken, rememberPlan, savedName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
+import { errorCode } from '@/utils/manage-error';
 import { clearPlan, planKinds } from '@/utils/plan-tray';
-
-// One city for now (as src/utils/format.ts).
-const TZ = 'Europe/Berlin';
 
 /** Turns the plan tray into a vote link and opens its share sheet. One place, so the plan bar and the Pläne tab do the same. */
 export function useSharePlan() {
@@ -40,7 +38,7 @@ export function useSharePlan() {
         placeIds: placeIds as Id<'places'>[],
         // A place has no time of its own. No extra step before the link exists: the plan starts with tonight, and the
         // share sheet asks "Wann?" right above its buttons (docs/tech/SHARING.md "Places in a plan").
-        at: placeIds.length > 0 ? (offer?.at ?? defaultAt(Date.now(), TZ)) : undefined,
+        at: placeIds.length > 0 ? (offer?.at ?? defaultAt(Date.now(), CITY_TZ)) : undefined,
         age,
         guestToken: guestToken(),
         name: firstName(me?.name) ?? (savedName().trim() || undefined),
@@ -52,7 +50,7 @@ export function useSharePlan() {
       return true;
     } catch (e) {
       haptic.error();
-      setError(e instanceof ConvexError && e.data === 'rate limited' ? 'plan.tooMany' : 'plan.error');
+      setError(errorCode(e) === 'rate limited' ? 'plan.tooMany' : 'plan.error');
       return false;
     } finally {
       setBusy(false);

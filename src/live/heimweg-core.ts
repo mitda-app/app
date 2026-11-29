@@ -1,5 +1,6 @@
 // Heimweg live surface: shared types and pure rules (docs/tech/TRANSIT.md "Live surface (native)").
 // No app imports here, so `node --test src/live/heimweg-core.test.ts` runs it directly.
+import { HOUR, MIN } from '../../convex/lib/time.ts';
 
 export type HeimwegState = {
   departs: number; // ms epoch: the first vehicle leaves
@@ -17,17 +18,10 @@ export type Saved = { id: string; attrs: HeimwegAttributes; state: HeimwegState 
 
 export const STORE_KEY = 'mitda.heimweg';
 /** The surface stays this long after the departure, then it ends itself. */
-export const END_AFTER_MS = 2 * 60_000;
-
-/**
- * Brand accent (BRAND.md "Colour": blue = action), light and dark. Mirrors `brandPalette.accent` in
- * src/constants/theme.ts, which isn't exported and is hook-only; the native layouts need plain hex.
- * shortcut: a copy of two theme values, replace with a theme export when theme.ts exposes the palette.
- */
-export const LIVE_TINT = { light: '#004AFD', dark: '#3A67FF' } as const;
+const END_AFTER_MS = 2 * MIN;
 
 /** The strings the native layouts need, by key in src/i18n/live.ts. */
-export const LABEL_KEYS = ['name', 'leaveIn', 'leaveNow', 'departsIn', 'from', 'walk', 'live', 'changed', 'gone', 'firstMorning'] as const;
+const LABEL_KEYS = ['name', 'leaveIn', 'leaveNow', 'departsIn', 'from', 'walk', 'live', 'changed', 'gone', 'firstMorning'] as const;
 export type Labels = Record<(typeof LABEL_KEYS)[number], string>;
 export const labels = (t: (key: string) => string): Labels =>
   Object.fromEntries(LABEL_KEYS.map((k) => [k, t(`live.${k}`)])) as Labels;
@@ -60,30 +54,33 @@ export function parseSaved(raw: string | null): Saved | null {
 }
 
 /**
- * The Android push data `{ type: 'heimweg', state }` (or `{ type: 'heimweg', end: true }`).
- * Expo delivers `data` as a JSON string (`dataString`, older builds `body`) or as the object itself.
+ * An Android push's data object. Expo delivers `data` as a JSON string (`dataString`, older builds `body`) or as the
+ * object itself. Null when it isn't an object.
  */
-export function parseHeimwegPush(data: unknown): { end: true } | { state: HeimwegState } | null {
-  let d: unknown = data;
-  if (d && typeof d === 'object') {
-    const o = d as Record<string, unknown>;
-    const json = typeof o.dataString === 'string' ? o.dataString : typeof o.body === 'string' ? o.body : null;
-    if (json) {
-      try {
-        d = JSON.parse(json);
-      } catch {
-        return null;
-      }
-    }
+export function pushData(data: unknown): Record<string, unknown> | null {
+  if (!data || typeof data !== 'object') return null;
+  const o = data as Record<string, unknown>;
+  const json = typeof o.dataString === 'string' ? o.dataString : typeof o.body === 'string' ? o.body : null;
+  if (!json) return o;
+  try {
+    const v = JSON.parse(json) as unknown;
+    return v && typeof v === 'object' ? (v as Record<string, unknown>) : null;
+  } catch {
+    return null;
   }
-  if (!d || typeof d !== 'object' || (d as { type?: unknown }).type !== 'heimweg') return null;
-  if ((d as { end?: unknown }).end === true) return { end: true };
-  const state = parseState((d as { state?: unknown }).state);
+}
+
+/** The Android push data `{ type: 'heimweg', state }` (or `{ type: 'heimweg', end: true }`). */
+export function parseHeimwegPush(data: unknown): { end: true } | { state: HeimwegState } | null {
+  const d = pushData(data);
+  if (d?.type !== 'heimweg') return null;
+  if (d.end === true) return { end: true };
+  const state = parseState(d.state);
   return state ? { state } : null;
 }
 
 /** One phase of the Android notification, as the native module (modules/heimweg-live) reads it. */
-export type NotificationSpec = {
+type NotificationSpec = {
   title: string;
   text: string;
   sub?: string; // header text before the countdown: "mitda • Los in • 12:03"
@@ -103,18 +100,18 @@ export type AndroidSpec = NotificationSpec & { next?: NotificationSpec; nextAt?:
 export function androidSpec(
   attrs: HeimwegAttributes,
   s: HeimwegState,
-  o: { t: (key: string, vars?: Record<string, string | number>) => string; hm: (ms: number) => string; now: number; url: string },
+  o: { t: (key: string, vars?: Record<string, string | number>) => string; hm: (ms: number) => string; now: number; url: string; color: string },
 ): AndroidSpec {
   const { t, hm, now } = o;
   const dep = `${hm(s.departs)} ${t('live.from')} ${s.stop}`;
-  const base = { color: LIVE_TINT.light, channel: t('live.channel'), url: o.url };
+  const base = { color: o.color, channel: t('live.channel'), url: o.url };
   if (s.status === 'gone') {
     return {
       ...base,
       title: t('live.gone'),
       text: `${t('live.firstMorning')} ${dep}`,
       ongoing: false,
-      timeoutAt: Math.min(endsAt(s), now + 60 * 60_000),
+      timeoutAt: Math.min(endsAt(s), now + HOUR),
     };
   }
   const text = [s.lines, t('live.walk', { min: s.walkMin }), s.live ? t('live.live') : '', attrs.title].filter(Boolean).join(' · ');

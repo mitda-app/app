@@ -1,14 +1,12 @@
 import { Text, View } from 'react-native';
 
-import { ThemedText } from '@/components/themed-text';
-import { brandBodyBold, site, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { m } from './motion';
 import { PhoneStory } from './phone';
 import { TileCard, type Tile } from './features';
 import { JoinBar, jumpTo } from './join-bar';
-import { Band, Closing, CONTACT, Cta, Faq, onInk, P, Pitch, SiteLink, SiteNav, SitePage } from './shell';
+import { Band, Closing, CONTACT, Cta, Faq, onInk, P, Pitch, SiteHero, SiteLink, SitePage } from './shell';
 import { VenueForm } from './venue-form';
 import { DealScreen, LiveScreen, ShopScreen } from './venue-screens';
 import { EmptyTuesday } from './week';
@@ -42,34 +40,23 @@ export function Venues() {
   const [empty, groups] = t('site.venues.title').split('\n');
   return (
     <SitePage overlay={<JoinBar top="join-top" bottom="join" text={t('site.venues.bar')} cta={t('site.venues.cta')} onPress={join} />}>
-      <Band tone="ink" style={{ paddingTop: space.lg, gap: space.xxxl }}>
-        <SiteNav />
-        {/* week.tsx knows these two flex-bases: from the width at which they sit side by side, the picture plays on load. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xxl }}>
-          <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: site.wide, gap: space.lg }}>
-            <ThemedText {...m('in')} variant="label" style={[brandBodyBold, { color: onInk.muted }]}>
-              {t('site.venues.eyebrow')}
-            </ThemedText>
-            {/* The empty evening pale, the groups in flamingo: the picture beside it in two lines. */}
-            <Pitch level={1} enter={0}>
-              <Text style={{ color: onInk.muted }}>{empty}</Text>
-              {'\n'}
-              {groups}
-            </Pitch>
-            <P lead enter={1} color={onInk.muted}>
-              {t('site.venues.lead')}
-            </P>
-            <View nativeID="join-top">
-              <Cta enter={2} label={t('site.venues.cta')} onPress={join}>
-                <SiteLink href={`mailto:${CONTACT}`} label={t('site.venues.mail')} chevron />
-              </Cta>
-            </View>
-          </View>
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column }}>
-            <EmptyTuesday hero />
-          </View>
+      {/* week.tsx knows SiteHero's two flex-bases: from the width at which they sit side by side, the picture plays on load. */}
+      <SiteHero tone="ink" eyebrow={t('site.venues.eyebrow')} art={<EmptyTuesday hero />}>
+        {/* The empty evening pale, the groups in flamingo: the picture beside it in two lines. */}
+        <Pitch level={1} enter={0}>
+          <Text style={{ color: onInk.muted }}>{empty}</Text>
+          {'\n'}
+          {groups}
+        </Pitch>
+        <P lead enter={1} color={onInk.muted}>
+          {t('site.venues.lead')}
+        </P>
+        <View nativeID="join-top">
+          <Cta enter={2} label={t('site.venues.cta')} onPress={join}>
+            <SiteLink href={`mailto:${CONTACT}`} label={t('site.venues.mail')} chevron />
+          </Cta>
         </View>
-      </Band>
+      </SiteHero>
 
       <TileCard
         eyebrow={t('site.venues.perksEyebrow')}

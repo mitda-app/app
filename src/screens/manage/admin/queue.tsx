@@ -10,6 +10,7 @@ import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
+import { openLink } from '@/components/link-card';
 import { Appear, Pop, skeletonOut } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import type { LatLng } from '@/components/pin-picker';
@@ -25,20 +26,19 @@ import { formatDate, formatLong, formatWeekdays } from '@/utils/format';
 import { Actions, ExpandRow } from '../page';
 import { AdminReports } from '../reports';
 import { ReasonSheet, useRowAction } from './actions';
-import { AdminScreen, useWide } from './panes';
+import { AdminScreen, dots, useWide, type Line } from './panes';
 import { PinField } from './pin';
 
 type Queue = FunctionReturnType<typeof api.admin.queue>;
-type Line = string | false | null | undefined;
-
-const dots = (...parts: Line[]) => parts.filter(Boolean).join(' · ');
 const category = (c: string) => t(`category.${c}`, { defaultValue: c });
 const signal = (k: string) => t(`awareness.signal.${k}.label`);
 /** "ab 16 · bis 20" for the review lines. */
 const ages = (x: { ageMin?: number | null; ageMax?: number | null }) =>
   dots(x.ageMin != null && t('feed.age', { age: x.ageMin }), x.ageMax != null && t('manage.content.ageTo', { age: x.ageMax }));
 
-export const REJECT_REASONS = (['wrongInfo', 'unclear', 'badPicture', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
+const OWN_SOURCES = ['organizer', 'manual', 'sample'];
+const REQUEST_REASONS =(['notReachable', 'notOwner', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
+const REJECT_REASONS = (['wrongInfo', 'unclear', 'badPicture', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`));
 
 /** The queue without the rows `gone` matches: what the list shows while the server still works on a decision. */
 const without = (q: Queue, gone: (row: { _id: string; organizerId?: string | null }, group: keyof Queue) => boolean): Queue => ({
@@ -55,24 +55,37 @@ const dropRow = (id: string) => (store: OptimisticLocalStore) => {
   if (q) store.setQuery(api.admin.queue, {}, without(q, (x) => x._id === id));
 };
 
-/** Facts under a preview and the three decisions. Owns its reason sheet and its feedback. */
-function Decide({
-  facts,
+/**
+ * Facts under a preview and the decisions. Owns its reason sheet and its feedback. `approved`: the toast; `gate`: a
+ * question before approving (it calls `go` to go ahead); `more`: buttons between "edit" and "reject"; `presets`: the
+ * reasons offered.
+ */
+export function Decide({
+  facts = [],
   approve,
+  approved = t('manage.admin.approved'),
+  gate,
   reject,
+  presets = REJECT_REASONS,
   edit,
+  more,
   children,
 }: {
-  facts: Line[];
+  facts?: Line[];
   approve: () => Promise<unknown>;
+  approved?: string;
+  gate?: (go: () => void) => void;
   reject: (reason: string | undefined) => Promise<unknown>;
+  presets?: string[];
   edit?: string;
+  more?: ReactNode;
   children?: ReactNode;
 }) {
   const router = useRouter();
   const run = useRowAction();
   const [asking, setAsking] = useState(false);
   const shown = facts.filter(Boolean);
+  const go = () => run(approve, approved);
   return (
     <View style={{ gap: space.md }}>
       {children}
@@ -82,14 +95,15 @@ function Decide({
         </ThemedText>
       ) : null}
       <Actions>
-        <Button variant="tonal" icon="check" label={t('manage.admin.approve')} style={{ flexGrow: 1 }} onPress={() => run(approve, t('manage.admin.approved'))} />
+        <Button variant="tonal" icon="check" label={t('manage.admin.approve')} style={{ flexGrow: 1 }} onPress={() => (gate ? gate(go) : go())} />
         {edit ? <Button variant="tonal" icon="edit" label={t('manage.admin.edit')} style={{ flexGrow: 1 }} onPress={() => router.push(edit as Href)} /> : null}
+        {more}
         <Button variant="plain" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
       </Actions>
       {asking ? (
         <ReasonSheet
           title={t('manage.admin.rejectTitle')}
-          presets={REJECT_REASONS}
+          presets={presets}
           action={t('manage.admin.reject')}
           onClose={() => setAsking(false)}
           onSubmit={(reason) => {
@@ -108,10 +122,8 @@ function RequestCard({ r }: { r: Queue['requests'][number] }) {
   const run = useRowAction();
   const [pin, setPin] = useState<LatLng | null>(null);
   const [mapOpen, setMapOpen] = useState(false);
-  const [asking, setAsking] = useState(false);
   // A claim starts at the listing's pin; a join has none yet (the map opens at the city centre).
   const start = r.kind === 'claim' && r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null;
-  const send = () => run(() => approve({ requestId: r._id, ...(pin ?? {}) }), t(`manage.admin.requestApproved.${r.kind}`));
 
   return (
     <Section>
@@ -144,46 +156,35 @@ function RequestCard({ r }: { r: Queue['requests'][number] }) {
           onToggle={() => setMapOpen(true)}
         />
       )}
-      <Actions style={{ padding: space.lg }}>
-        <Button
-          variant="tonal"
-          icon="check"
-          label={t('manage.admin.approve')}
-          style={{ flexGrow: 1 }}
-          onPress={() =>
+      <View style={{ padding: space.lg }}>
+        <Decide
+          approve={() => approve({ requestId: r._id, ...(pin ?? {}) })}
+          approved={t(`manage.admin.requestApproved.${r.kind}`)}
+          gate={
             r.kind === 'join' && !pin
-              ? confirm({ title: t('manage.admin.noPinConfirm'), body: t('manage.admin.noPinBody'), action: t('manage.admin.approve'), destructive: false, onConfirm: send })
-              : send()
+              ? (go) => confirm({ title: t('manage.admin.noPinConfirm'), body: t('manage.admin.noPinBody'), action: t('manage.admin.approve'), destructive: false, onConfirm: go })
+              : undefined
+          }
+          reject={(reason) => reject({ requestId: r._id, reason })}
+          presets={REQUEST_REASONS}
+          more={
+            r.match ? (
+              <Button
+                variant="tonal"
+                icon="store"
+                label={t('manage.admin.takeOver')}
+                style={{ flexGrow: 1 }}
+                onPress={() => run(() => approve({ requestId: r._id, placeId: r.match!.placeId, ...(pin ?? {}) }), t('manage.admin.requestApproved.claim'))}
+              />
+            ) : null
           }
         />
-        {r.match ? (
-          <Button
-            variant="tonal"
-            icon="store"
-            label={t('manage.admin.takeOver')}
-            style={{ flexGrow: 1 }}
-            onPress={() => run(() => approve({ requestId: r._id, placeId: r.match!.placeId, ...(pin ?? {}) }), t('manage.admin.requestApproved.claim'))}
-          />
-        ) : null}
-        <Button variant="plain" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
-      </Actions>
-      {asking ? (
-        <ReasonSheet
-          title={t('manage.admin.rejectTitle')}
-          presets={(['notReachable', 'notOwner', 'duplicate', 'notAllowed'] as const).map((k) => t(`manage.admin.reasons.${k}`))}
-          action={t('manage.admin.reject')}
-          onClose={() => setAsking(false)}
-          onSubmit={(reason) => {
-            setAsking(false);
-            run(() => reject({ requestId: r._id, reason }), t('manage.admin.rejected'));
-          }}
-        />
-      ) : null}
+      </View>
     </Section>
   );
 }
 
-function Group({ title, children }: { title: string; children: ReactElement[] }) {
+export function Group({ title, children }: { title: string; children: ReactElement[] }) {
   const wide = useWide();
   if (children.length === 0) return null;
   return (
@@ -301,7 +302,14 @@ export function AdminQueue() {
               dots(...e.categories.map(category), t(`setting.${e.setting}`)),
               e.ticketUrl,
               e.seriesId && t('manage.admin.fromSeries'),
-            ]}>
+              // Read from a source (docs/tech/FINDS.md), not entered by a venue or by us.
+              !OWN_SOURCES.includes(e.source) && t('manage.admin.finds.foundAt', { source: e.source }),
+            ]}
+            more={
+              !OWN_SOURCES.includes(e.source) && e.sourceUrl ? (
+                <Button variant="tonal" icon="external" label={t('manage.admin.finds.openSource')} style={{ flexGrow: 1 }} onPress={() => openLink({ url: e.sourceUrl!, platform: 'web' })} />
+              ) : null
+            }>
             <EventPreview {...e} />
           </Decide>
         ))}

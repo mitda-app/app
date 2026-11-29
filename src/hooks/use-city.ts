@@ -3,6 +3,7 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { nearestRegion } from '@convex/lib/town';
+import { deviceValue } from '@/utils/device-value';
 import { store } from '@/utils/guest';
 import { FALLBACK_CENTER } from '@/utils/map-pins';
 import type { LatLng } from '@/utils/near';
@@ -15,22 +16,20 @@ import { useNear } from './use-near';
 export const DEFAULT_CITY = 'chemnitz';
 const KEY = 'mitda.city';
 
-let slug = store.get(KEY) || '';
-const listeners = new Set<() => void>();
-const subscribe = (l: () => void) => {
-  listeners.add(l);
-  return () => listeners.delete(l);
-};
+const slug = deviceValue(store.get(KEY) || '', (v) => store.set(KEY, v));
+
+/** The saved region, read once (an action, not a render): the default before one is chosen. */
+export const savedCity = () => slug.get() || DEFAULT_CITY;
 
 /** Switch region (Account), or remember the automatic pick. */
 export function setCity(next: string) {
-  if (next === slug) return;
-  slug = next;
-  store.set(KEY, next);
-  listeners.forEach((l) => l());
+  if (next !== slug.get()) slug.set(next);
 }
 
 export type Region = NonNullable<ReturnType<typeof useCities>>[number];
+
+/** Something is listed in the region (its city or a town): only those are offered. A backend from before `listed`: all are. */
+export const hasListings = (r: Region) => r.listed !== false || r.towns.some((x) => x.listed !== false);
 
 /** Every region with its towns; undefined while loading. */
 export const useCities = () => useQuery(api.cities.list, {});
@@ -40,17 +39,13 @@ export const useCities = () => useQuery(api.cities.list, {});
  * loaded. `cities` = all regions, for the switch.
  */
 export function useCity() {
-  const saved = useSyncExternalStore(
-    subscribe,
-    () => slug,
-    () => '',
-  );
+  const saved = useSyncExternalStore(slug.subscribe, slug.get, () => '');
   const cities = useCities();
   const { from } = useNear();
   // First time a position or home stop is known with more than one region: take the nearest and keep it.
   useEffect(() => {
     if (saved || !from || !cities || cities.length < 2) return;
-    const near = nearestRegion(from, cities);
+    const near = nearestRegion(from, cities.filter(hasListings));
     if (near) setCity(near.slug);
   }, [saved, from, cities]);
   const current = saved && (!cities || cities.some((c) => c.slug === saved)) ? saved : DEFAULT_CITY;

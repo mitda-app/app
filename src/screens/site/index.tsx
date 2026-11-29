@@ -1,12 +1,11 @@
 import { useQuery } from 'convex/react';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { ThemedText } from '@/components/themed-text';
-import { brandBodyBold, brandSurface, control, site, space } from '@/constants/theme';
+import { brandSurface, control, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { DEFAULT_CITY } from '@/hooks/use-city';
 import { t } from '@/i18n';
@@ -21,7 +20,7 @@ import { Hero } from './hero';
 import { PhoneStory } from './phone';
 import { Picks } from './picks';
 import { FindScreen, GoScreen, VoteScreen } from './screens';
-import { Band, Closing, Faq, onInk, P, Pitch, SiteLink, SitePage } from './shell';
+import { Band, Closing, Faq, onInk, P, Pitch, SiteHero, SiteLink, SitePage } from './shell';
 import { JoinBar } from './join-bar';
 import { Waitlist } from './waitlist';
 import { EmptyTuesday } from './week';
@@ -48,6 +47,7 @@ export function Start() {
     router.replace('/');
   };
   const items = week ?? [];
+  const venueTitle = t('site.venueBand.title').split('\n');
 
   return (
     <SitePage overlay={launched ? null : <JoinBar top="join-top" bottom="join" />}>
@@ -88,23 +88,18 @@ export function Start() {
         />
       </Band>
 
-      <Band tone="ink">
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.xxl }}>
-          <View style={{ gap: space.lg, flexGrow: 2, flexShrink: 1, flexBasis: site.wide }}>
-            <ThemedText variant="label" style={[brandBodyBold, { color: onInk.muted }]}>
-              {t('site.venueBand.eyebrow')}
-            </ThemedText>
-            <Pitch color={onInk.fg}>{t('site.venueBand.title')}</Pitch>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.sm }}>
-              <Button accessibilityRole="link" label={t('site.venueBand.cta')} onPress={() => router.push('/for-places')} style={{ minHeight: control.lg, backgroundColor: brandSurface.onInk }} color={brandSurface.ink} />
-              <SiteLink href="/for-places" label={t('site.venueBand.link')} color={onInk.fg} chevron />
-            </View>
-          </View>
-          <View style={{ flexGrow: 1, flexShrink: 1, flexBasis: site.column }}>
-            <EmptyTuesday />
-          </View>
+      <SiteHero tone="ink" hero={false} eyebrow={t('site.venueBand.eyebrow')} art={<EmptyTuesday />}>
+        {/* The empty evening pale, the groups in flamingo, as on /for-places. */}
+        <Pitch color={onInk.fg}>
+          <Text style={{ color: onInk.muted }}>{venueTitle[0]}</Text>
+          {'\n'}
+          {venueTitle[1]}
+        </Pitch>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.sm }}>
+          <Button accessibilityRole="link" label={t('site.venueBand.cta')} onPress={() => router.push('/for-places')} style={{ minHeight: control.lg, backgroundColor: brandSurface.onInk }} color={brandSurface.ink} />
+          <SiteLink href="/for-places" label={t('site.venueBand.link')} color={onInk.fg} chevron />
         </View>
-      </Band>
+      </SiteHero>
 
       <Band tone="soft">
         <CityPhoto>

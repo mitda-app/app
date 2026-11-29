@@ -1,15 +1,14 @@
 // Listen (docs/tech/SOCIAL.md): the bookmark button, the "which list?" sheet, the public list page and the Pläne-tab group.
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { Stack, useRouter, type Href } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { KeyboardAvoidingView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { DEFAULT_LIST } from '@convex/lib/social';
-import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { Field, ListRow, Section } from '@/components/form';
@@ -17,8 +16,9 @@ import { Icon } from '@/components/icon';
 import { LegalNote } from '@/components/legal';
 import { Appear, fadeOut, skeletonOut, slide, Swap } from '@/components/motion';
 import { Page, pageContent, PageTitle } from '@/components/page';
-import { DetailState, Message } from '@/components/screen-state';
-import { Sheet, useCloseSheet } from '@/components/sheet';
+import { DetailMissing } from '@/components/detail';
+import { Message } from '@/components/screen-state';
+import { Sheet, useGoBack } from '@/components/sheet';
 import { SignUpPrompt } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
@@ -26,24 +26,27 @@ import { StatusLine } from '@/components/status-line';
 import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
+import { WebHomeMark } from '@/components/web-home-mark';
 import { Touchable } from '@/components/touchable';
-import { colors, control, radius, space, touchTarget, type, useBrand } from '@/constants/theme';
+import { colors, control, noBarTitle, radius, space, touchTarget, type, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
+import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
-import { shareLink } from '@/utils/share';
+import { errorCode } from '@/utils/manage-error';
 
-type Item = { kind: 'event' | 'place'; id: string };
+/** `name`: the entry's title, for the web's welcome page when a guest taps save. */
+type Item = { kind: 'event' | 'place'; id: string; name?: string };
 const web = process.env.EXPO_OS === 'web';
 const TITLE_MAX = 40; // checkListTitle in convex/lib/social.ts
 
 function errorText(e: unknown) {
-  const code = e instanceof ConvexError ? e.data : undefined;
+  const code = errorCode(e);
   return t(
     code === 'list full'
       ? 'social.lists.errorFull'
@@ -91,7 +94,7 @@ function useToggle() {
 }
 
 /** Saving an entry: `press` toggles the default list, `pick` opens "which list?". The bookmark and the hero's double-tap share it. */
-export function useSave({ kind, id }: Item) {
+export function useSave({ kind, id, name }: Item) {
   const router = useRouter();
   const gate = useGate();
   const toast = useToast();
@@ -101,10 +104,10 @@ export function useSave({ kind, id }: Item) {
   const saved = !!lists?.some((l) => l.has);
 
   const pick = () => {
-    if (gate('save')) router.push(`/save?kind=${kind}&id=${id}` as Href);
+    if (gate('save', name)) router.push(`/save?kind=${kind}&id=${id}` as Href);
   };
   const press = () => {
-    if (!gate('save') || !lists) return;
+    if (!gate('save', name) || !lists) return;
     // Saved on another list only: the default-list toggle would add it a second time instead of taking it out.
     if (saved && !lists[0].has) return pick();
     haptic.select();
@@ -142,7 +145,7 @@ export function SaveButton(item: Item) {
 /** "Auf welche Liste?" (/save, a formSheet): a check per list, and a field for a new one. */
 export function SaveSheet({ kind, id }: Item) {
   const brand = useBrand();
-  const close = useCloseSheet();
+  const close = useGoBack();
   const lists = useQuery(api.lists.forItem, { kind, id });
   const toggle = useToggle();
   const create = useMutation(api.lists.create);
@@ -202,17 +205,19 @@ export function SaveSheet({ kind, id }: Item) {
   );
 }
 
-/** Your lists, or how to start one (the /saved page). Nothing signed out: the account row asks to sign in first. */
+/** Your lists, or how to start one (the /saved page). Signed out: what lists are for and the sign-in (W14). */
 export function MyLists() {
   const router = useRouter();
+  const gate = useGate();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const lists = useQuery(api.lists.mine, isAuthenticated ? {} : 'skip');
-  const state = isLoading || (isAuthenticated && !lists) ? 'loading' : !lists ? null : lists.length ? 'lists' : 'empty';
-  if (!state) return null;
+  const state = isLoading || (isAuthenticated && !lists) ? 'loading' : !isAuthenticated ? 'guest' : lists?.length ? 'lists' : 'empty';
   // The skeleton fades into the lists, never a blink.
   return (
     <Swap id={state}>
-      {!lists ? (
+      {state === 'guest' ? (
+        <Message icon="heart-stool" title={t('social.lists.promptTitle')} body={t('social.lists.promptSave')} action={{ label: t('social.lists.promptCta'), onPress: () => gate('save') }} />
+      ) : !lists ? (
         <Skeleton height={touchTarget * 3} />
       ) : lists.length === 0 ? (
         <Message
@@ -225,7 +230,7 @@ export function MyLists() {
         <Section>
           {lists.map((l, i) => (
             <StaggerIn key={l._id} index={i}>
-              <ListRow title={l.title} subtitle={t('social.lists.count', { count: l.count })} onPress={() => router.push(`/l/${l.token}` as Href)} />
+              <ListRow title={l.title} subtitle={t('social.lists.count', { count: l.count })} href={`/l/${l.token}` as Href} />
             </StaggerIn>
           ))}
         </Section>
@@ -239,28 +244,30 @@ export function MyLists() {
  * `state` names what is shown: a new one cross-fades with the old (skeleton → list), with the page's own gap.
  */
 function Frame({ title, state, children }: { title: string; state: 'loading' | 'list'; children: ReactNode }) {
-  const router = useRouter();
+  // The avoiding view measures itself from below the bar; the keyboard comes from the screen's bottom.
+  const headerHeight = useHeaderHeight();
   return (
-    <Page automaticallyAdjustKeyboardInsets>
-      <Stack.Screen options={{ title, headerTitle: '', headerShown: !web }} />
-      {web ? (
-        <Touchable accessibilityRole="link" accessibilityLabel="mitda" onPress={() => router.push('/')} style={{ alignSelf: 'flex-start' }}>
-          <BrandMark kind="wordmark" size={112} />
-        </Touchable>
-      ) : null}
-      <Swap id={state} style={{ gap: pageContent.gap }}>
-        {children}
-      </Swap>
-    </Page>
+    // `automaticallyAdjustKeyboardInsets` is iOS only, and edge to edge Android no longer resizes for the keyboard: there
+    // the page shrinks above it and the scroll view brings the focused field into view (A25).
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight} enabled={process.env.EXPO_OS === 'android'}>
+      <Page automaticallyAdjustKeyboardInsets>
+        <Stack.Screen options={{ title, headerTitle: noBarTitle, headerShown: !web }} />
+        {web ? <WebHomeMark /> : null}
+        <Swap id={state} style={{ gap: pageContent.gap }}>
+          {children}
+        </Swap>
+      </Page>
+    </KeyboardAvoidingView>
   );
 }
 
 /** A list by its link (/l/<token>): public like a vote link, so it works on the web without an account. */
 export function ListPage({ token }: { token: string }) {
   const router = useRouter();
-  const back = useCloseSheet();
+  const back = useGoBack();
   const gate = useGate();
   const toast = useToast();
+  const shareLink = useShareLink();
   const { age } = useAge();
   const { isAuthenticated, isLoading } = useConvexAuth();
   // Fixed per mount: a moving clock would resubscribe the query on every render.
@@ -293,7 +300,7 @@ export function ListPage({ token }: { token: string }) {
     );
   }
   if (list === null) {
-    return <DetailState loading={false} notFound={{ title: t('social.lists.notFound'), back: t('social.lists.toFeed'), onBack: () => router.replace('/') }} />;
+    return <DetailMissing title={t('social.lists.notFound')} back={t('social.lists.toFeed')} />;
   }
 
   const saveName = async () => {
@@ -308,10 +315,7 @@ export function ListPage({ token }: { token: string }) {
     setError(undefined);
     setDraft(undefined);
   };
-  const share = async () => {
-    // `shareLink` fires the haptic of a copy itself.
-    if ((await shareLink(`/l/${token}`, list.title)) === 'copied') toast.show(t('social.lists.copied'));
-  };
+  const share = () => void shareLink(`/l/${token}`, list.title, t('social.lists.copied'));
 
   // Your own list: swipe an entry off, with an undo (it puts the entry back). Others' lists only show.
   const swipeOff = (kind: Item['kind'], id: string, card: ReactNode) => {

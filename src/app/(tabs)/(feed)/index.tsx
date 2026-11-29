@@ -5,6 +5,12 @@ import { RouteError } from '@/components/page';
 import { t } from '@/i18n';
 import { Feed } from '@/screens/feed';
 import { markSeen } from '@/utils/start';
+import { appMeta } from '@/utils/seo';
+
+/** The browser tab's title from the server; an app page, so never indexed (docs/tech/SEO.md). */
+export function generateMetadata() {
+  return appMeta(t('feed.title'));
+}
 
 export default function FeedRoute() {
   // The feed is on screen (not just mounted under a deep link): from now on mitda.de/ is the feed, not the start page.

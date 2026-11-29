@@ -1,6 +1,7 @@
 // Opening hours of a place (docs/tech/DATA_MODEL.md#opening-hours). Pure. All times are city-local wall-clock minutes.
 // shortcut: arithmetic on wall-clock minutes, so a span that crosses a DST switch is off by one hour on two nights a
 // year; go through fromWallClock (lib/time.ts) if that ever matters.
+import { hhmm } from './time.ts';
 
 /** Minutes of the day (0–1439). `to <= from` = ends the next day; 0–0 = all day. */
 export type Range = { from: number; to: number };
@@ -20,8 +21,9 @@ const DAYS = 8; // today + a week: far enough to find the next opening
 export function spans(hours: Hours, w: Clock, days = DAYS): Span[] {
   const out: Span[] = [];
   for (let k = -1; k < days; k++) {
-    const date = new Date(Date.UTC(w.y, w.m - 1, w.d + k)).toISOString().slice(0, 10);
-    const ranges = hours.exceptions?.find((e) => e.date === date)?.ranges ?? hours.week[(w.weekday + 6 + k) % 7] ?? [];
+    // The date only when there are exceptions to look it up in: this runs per place on every feed read.
+    const date = hours.exceptions?.length ? new Date(Date.UTC(w.y, w.m - 1, w.d + k)).toISOString().slice(0, 10) : '';
+    const ranges = (date && hours.exceptions!.find((e) => e.date === date)?.ranges) || hours.week[(w.weekday + 6 + k) % 7] || [];
     for (const r of [...ranges].sort((a, b) => a.from - b.from)) {
       const from = k * DAY + r.from;
       const to = k * DAY + r.to + (r.to <= r.from ? DAY : 0);
@@ -71,8 +73,8 @@ export function weekGroups(hours: Hours) {
 // --- Text form, for the dashboard's fields ---
 
 const pad = (n: number | string) => String(n).padStart(2, '0');
-/** "18:00" */
-export const clock = (min: number) => `${Math.floor(min / 60)}:${pad(min % 60)}`;
+/** "18:00", "09:30": the one time format (lib/time.ts `hhmm`). */
+export const clock = hhmm;
 export const formatRanges = (ranges: Range[]) => ranges.map((r) => `${clock(r.from)}-${clock(r.to)}`).join(', ');
 
 function minutes(text: string) {

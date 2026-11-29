@@ -9,13 +9,12 @@ import { ListRow, Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
 import { Appear, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { StaggerIn } from '@/components/stagger-in';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { formatDate, formatTime } from '@/utils/format';
 
 import { Actions } from '../page';
-import { AdminScreen, ListSkeleton } from './panes';
+import { AdminScreen, ListSkeleton, StaggerRow, VenueFilter } from './panes';
 
 type LogRow = FunctionReturnType<typeof api.admin.auditLog>[number];
 
@@ -38,7 +37,7 @@ export function logRows(rows: LogRow[], open: (path: string) => void) {
   return rows.map((row, i) => {
     const path = targetPath(row);
     return (
-      <StaggerIn key={row._id} index={i}>
+      <StaggerRow key={row._id} index={i}>
         <ListRow
           title={actionName(row.action)}
           subtitle={[
@@ -49,7 +48,7 @@ export function logRows(rows: LogRow[], open: (path: string) => void) {
             .join('\n')}
           onPress={path ? () => open(path) : undefined}
         />
-      </StaggerIn>
+      </StaggerRow>
     );
   });
 }
@@ -71,13 +70,7 @@ export function AdminLog({ target, organizer }: { target?: string; organizer?: s
   return (
     <AdminScreen title={t('manage.admin.nav.log')} section="log">
       <Actions>
-        <MenuPill
-          label={organizers?.find((o) => o._id === organizerId)?.name ?? t('manage.admin.filter.venue')}
-          active={!!organizerId}
-          sections={[{ options: (organizers ?? []).map((o) => ({ value: o._id, label: o.name })) }]}
-          selected={organizerId ? [organizerId] : []}
-          onSelect={(value) => setOrganizerId(value === organizerId ? undefined : (value as Id<'organizers'>))}
-        />
+        <VenueFilter organizers={organizers} value={organizerId} onChange={setOrganizerId} />
         <MenuPill
           label={actor?.name ?? t('manage.admin.filter.actor')}
           active={!!actor}

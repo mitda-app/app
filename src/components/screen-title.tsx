@@ -1,24 +1,17 @@
 import { GlassView } from 'expo-glass-effect';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { View, type TextProps, type ViewStyle } from 'react-native';
 import Animated, { Extrapolation, interpolate, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { WithAppBanner } from '@/components/app-banner';
 import { slide, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
 import { colors, duration, liquidGlass, MaxContentWidth, nativeTabBar, radius, shadow, space, titleBar, touchTarget } from '@/constants/theme';
-
-/**
- * Top padding for a screen whose title is plain content at the top (no bar, nothing pinned).
- * `scrolls`: an iOS scroll view already insets itself for the status bar.
- */
-export function useTitleInset(scrolls = true) {
-  const insets = useSafeAreaInsets();
-  return (scrolls && process.env.EXPO_OS === 'ios' ? 0 : insets.top) + space.sm;
-}
+import { i18n } from '@/i18n';
 
 /**
  * The one title style of every tab: the display font, one line, an optional control on the right.
@@ -37,7 +30,15 @@ export function ScreenTitle({ children, accessory, lines = 1, from }: { children
         minHeight: touchTarget,
       }}>
       <Swap id={children} dx={from} style={{ flex: 1 }}>
-        <ThemedText variant="display" accessibilityRole="header" aria-level={focused ? 1 : 2} numberOfLines={lines} adjustsFontSizeToFit minimumFontScale={0.7}>
+        <ThemedText
+          variant="display"
+          accessibilityRole="header"
+          aria-level={focused ? 1 : 2}
+          {...titleBreak()}
+          // Web can't shrink to fit (`adjustsFontSizeToFit` is native only): it gets a second line instead of an ellipsis.
+          numberOfLines={os === 'web' ? Math.max(lines, 2) : lines}
+          adjustsFontSizeToFit
+          minimumFontScale={0.7}>
           {children}
         </ThemedText>
       </Swap>
@@ -56,19 +57,20 @@ export type TitleInset = {
 
 const os = process.env.EXPO_OS;
 
-/** Web: the neutral frosted bar (PLATFORMS.md "Web rules"), for the pinned title and a detail page's action bar. */
-export const frostedBar = {
-  backgroundColor: 'color-mix(in srgb, var(--background) 72%, transparent)',
-  backdropFilter: `blur(${titleBar.blur}px)`,
-  WebkitBackdropFilter: `blur(${titleBar.blur}px)`,
-} as object;
+/**
+ * Props of every display title (`ScreenTitle`, `PageTitle`): break between words first, then hyphenate a long compound
+ * ("Familien-nachmittag"), never mid-word. Web: CSS hyphenation in the app's language; Android: the platform's
+ * hyphenator. iOS breaks well by itself. Spread before the title's own `style`.
+ */
+export const titleBreak = (): Pick<TextProps, 'android_hyphenationFrequency' | 'style'> =>
+  os === 'web' ? ({ lang: i18n.locale, style: { hyphens: 'auto' } } as object) : os === 'android' ? { android_hyphenationFrequency: 'normal' } : {};
 
 /**
  * A tab's root screen (owner, 2026-11-27, one mould for every tab): the display title sits at the top and scrolls
  * away with the content (drawn over it, so it never blocks a drag), and only controls stay pinned: `below` rides under
  * the title until it reaches the top, where it stays. No title (the map): `below` is pinned from the start.
- * `below` brings its own floating glass on iOS (`Floating`, `DayBar`); Android gets the M3 top app bar's solid surface
- * (and the status bar stays solid), web the frosted bar. `scrollY` (`useTitleScroll`) moves the title; without it
+ * `below` brings its own floating glass on iOS (`Floating`, `DayBar`); Android and web get one solid bar (the M3 top
+ * app bar; the status bar stays solid) that steps up a tone once content scrolls under it. `scrollY` (`useTitleScroll`) moves the title; without it
  * nothing scrolls. Scroll-linked, not an animation, so Reduce Motion keeps it. `children` gets the room to leave at the top.
  * A title that changes (`titleFrom`: see `ScreenTitle`) may wrap onto another line: the controls under it glide to their
  * new place on a spring, and so must the content (a list: `itemLayoutAnimation={slide}`).
@@ -118,6 +120,10 @@ export function TitledScreen({
   const barStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -Math.min(y.get(), travel) }],
   }));
+  // Android and web: once content scrolls under the pinned bar (or the status bar), it steps up a tone (the M3 app bar on scroll).
+  const scrolledUnder = useAnimatedStyle(() => ({ opacity: interpolate(y.get(), [travel, travel + titleBar.gap], [0, 1], Extrapolation.CLAMP) }));
+  const tone = <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: colors.surface }, scrolledUnder]} />;
+  // The column, with the content's side padding inside it, so titles and controls line up with the cards at any width.
   const width = {
     width: '100%',
     maxWidth: MaxContentWidth,
@@ -125,57 +131,62 @@ export function TitledScreen({
   } as const;
   return (
     <ThemedView style={{ flex: 1 }}>
-      {children({ top, scrollTop: top - (os === 'ios' ? insets.top : 0) })}
-      {title ? (
-        <Animated.View
-          pointerEvents="none"
-          onLayout={(e) => setTitleHeight(Math.ceil(e.nativeEvent.layout.height))}
-          style={[
-            {
+      <WithAppBanner>
+        {children({ top, scrollTop: top - (os === 'ios' ? insets.top : 0) })}
+        {title ? (
+          <Animated.View
+            pointerEvents="none"
+            onLayout={(e) => setTitleHeight(Math.ceil(e.nativeEvent.layout.height))}
+            style={[
+              {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                paddingTop: insets.top + space.sm,
+              },
+              titleStyle,
+            ]}>
+            <View style={[width, { paddingHorizontal: space.lg }]}>
+              {/* Room to break, so a long day or name wraps instead of shrinking. */}
+              <ScreenTitle lines={2} from={titleFrom}>
+                {title}
+              </ScreenTitle>
+            </View>
+          </Animated.View>
+        ) : null}
+        {os === 'android' ? (
+          // The status bar stays solid: content never shows through it.
+          <View
+            style={{
               position: 'absolute',
               top: 0,
               left: 0,
               right: 0,
-              paddingTop: insets.top + space.sm,
-              paddingHorizontal: space.lg,
-            },
-            titleStyle,
-          ]}>
-          <View style={width}>
-            {/* Room to break, so a long day or name wraps instead of shrinking. */}
-            <ScreenTitle lines={2} from={titleFrom}>
-              {title}
-            </ScreenTitle>
+              height: insets.top,
+              backgroundColor: colors.background,
+            }}>
+            {tone}
           </View>
-        </Animated.View>
-      ) : null}
-      {os === 'android' ? (
-        <View
-          style={{
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            right: 0,
-            height: insets.top,
-            backgroundColor: colors.background,
-          }}
-        />
-      ) : null}
-      {below ? (
-        <Animated.View
-          pointerEvents="box-none"
-          layout={measured ? slide : undefined}
-          onLayout={(e) => setBarHeight(Math.ceil(e.nativeEvent.layout.height))}
-          style={[
-            { position: 'absolute', top: rest, left: 0, right: 0 },
-            os === 'ios' ? { paddingHorizontal: space.sm } : [{ paddingVertical: space.sm, paddingHorizontal: space.lg }, os === 'web' ? frostedBar : { backgroundColor: colors.background }],
-            barStyle,
-          ]}>
-          <View pointerEvents="box-none" style={[width, { gap: space.sm }]}>
-            {below}
-          </View>
-        </Animated.View>
-      ) : null}
+        ) : null}
+        {below ? (
+          <Animated.View
+            pointerEvents="box-none"
+            layout={measured ? slide : undefined}
+            onLayout={(e) => setBarHeight(Math.ceil(e.nativeEvent.layout.height))}
+            style={[
+              { position: 'absolute', top: rest, left: 0, right: 0 },
+              // iOS: each control brings its own glass. Elsewhere the bar is one solid surface, no blur over the art.
+              os === 'ios' ? { paddingHorizontal: space.sm } : { paddingVertical: space.sm, backgroundColor: colors.background },
+              barStyle,
+            ]}>
+            {os === 'ios' ? null : tone}
+            <View pointerEvents="box-none" style={[width, { gap: space.sm }, os === 'ios' ? null : { paddingHorizontal: space.lg }]}>
+              {below}
+            </View>
+          </Animated.View>
+        ) : null}
+      </WithAppBanner>
     </ThemedView>
   );
 }
@@ -184,7 +195,8 @@ export function TitledScreen({
  * The scroll offset a `TitledScreen` follows, 0 at rest: put `onScroll` on the tab's `Animated` scroll view (iOS rests at minus the status bar).
  * `rewind` is for a list that shows another page (another day): back to the top of its content, but only as far as
  * that goes without moving the pinned controls from under the finger (give `pinAt` to the `TitledScreen`). Not
- * animated: call it while the list is out of sight (`useFadeThrough`).
+ * animated: call it while the list is out of sight (`useFadeThrough`). The list needs `scrollToOverflowEnabled`: iOS
+ * clamps a programmatic scroll at 0, below the status bar, so the top would land a title's height down.
  */
 export function useTitleScroll() {
   const insets = useSafeAreaInsets();
@@ -192,7 +204,9 @@ export function useTitleScroll() {
   const pinAt = useSharedValue(0);
   const rest = os === 'ios' ? insets.top : 0;
   const onScroll = useAnimatedScrollHandler((e) => {
-    scrollY.set(e.contentOffset.y + rest);
+    // Never below 0: a pull-down would carry the title with it, and iOS can settle the list back (a sheet, a tab
+    // switch) without a last scroll event, leaving the title stranded over the content.
+    scrollY.set(Math.max(0, e.contentOffset.y + rest));
   });
   const rewind = useCallback(
     (list: { scrollToOffset(to: { offset: number; animated: boolean }): void } | null) =>

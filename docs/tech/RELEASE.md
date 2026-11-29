@@ -75,6 +75,8 @@ Several changes before a release: bump once per commit anyway; the release carri
 the native fingerprint, so a bump never cuts a build off from its updates. Build numbers count up by themselves
 (`appVersionSource: remote` in `eas.json`).
 
+Android builds exclude `expo-maps` from autolinking (`expo.autolinking` in `package.json`; Android draws its map with MapLibre). The manifest, favicon and notification icons come from `scripts/brand-assets.mjs`; `postinstall` copies `maplibre-gl.css` and the worker into `public/` for the web map.
+
 `npm run deploy:backend` checks it first (`scripts/version-check.mjs`): both files agree, the version is semver, and
 nothing that ships changed since the last bump without a new one (a bump not committed yet counts).
 

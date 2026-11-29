@@ -15,7 +15,7 @@ export const de = {
   checkMaps: 'In deiner Karten-App nachschauen',
   // No hours: the lookup also tells us, so we add them.
   lookUp: 'Öffnungszeiten nachschauen',
-  lookUpHint: 'Wissen wir noch nicht. Schau nach, dann wissen’s bald alle.',
+  lookUpHint: 'Wissen wir noch nicht. Schau nach, dann wissen’s alle.',
   // Back from the maps app
   thanksTitle: 'Danke!',
   thanksBody: 'Wir tragen die Öffnungszeiten nach, damit du beim nächsten Mal nicht suchen musst.',
@@ -50,7 +50,7 @@ export const en: typeof de = {
   closed: 'closed',
   checkMaps: 'Check in your maps app',
   lookUp: 'Look up the opening hours',
-  lookUpHint: 'We don’t know yet. Look them up and soon everyone will.',
+  lookUpHint: 'We don’t know them yet. Check, and everyone will.',
   thanksTitle: 'Thanks!',
   thanksBody: 'We’ll add the opening hours, so next time you won’t have to look.',
   thanksOk: 'You’re welcome',

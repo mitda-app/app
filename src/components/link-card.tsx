@@ -2,7 +2,7 @@ import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { Image } from 'expo-image';
 import { openBrowserAsync } from 'expo-web-browser';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useContext, useEffect, useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
@@ -46,19 +46,24 @@ export function sourceText(link: { source: string; platform: string }) {
  * The poster card of a link (docs/tech/LINKS.md): our copy of its picture, the source with the platform's mark, the
  * title, and what it is about (the "Aus Chemnitz" rail). Sits in a `Rail`, `railCard` wide. No picture: text only.
  */
-/** `onPress`: the feed's rail opens our page instead of the platform (owner, 2026-11-27). */
-export function LinkCard({ link, onPress }: { link: LinkCardData; onPress?: () => void }) {
+/**
+ * `href`: the feed's rail opens our page instead of the platform (owner, 2026-11-27). `wide`: the only card of its
+ * rail, as wide as the column.
+ */
+export function LinkCard({ link, href, wide }: { link: LinkCardData; href?: Href; wide?: boolean }) {
   const platform = link.platform as Platform;
   const title = link.title ?? t(`links.untitled.${platform}`);
   const platformName = t(`links.platform.${platform}`);
   const source = sourceText(link);
   return (
     <Touchable
-      style={{ ...cardSurface, width: railCard, flexGrow: 1 }}
+      style={{ ...cardSurface, width: wide ? undefined : railCard, flexGrow: 1 }}
       accessibilityRole="link"
       accessibilityLabel={[title, source, link.about ? t('links.about', { name: link.about.name }) : null].filter(Boolean).join(', ')}
       accessibilityHint={t('links.open', { platform: platformName })}
-      onPress={onPress ?? (() => openLink(link))}>
+      // Web: a real link to the post, in a new tab (the feed's rail opens our page instead: `href`).
+      href={href ?? (link.url as Href)}
+      onPress={href ? undefined : () => openLink(link)}>
       {link.image ? (
         <View style={{ aspectRatio: 1.6, backgroundColor: colors.fill }}>
           <Image source={link.image} style={{ flex: 1 }} contentFit="cover" transition={duration.image} accessibilityIgnoresInvertColors />

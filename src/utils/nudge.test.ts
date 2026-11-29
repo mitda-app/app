@@ -3,9 +3,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { DAY } from '../../convex/lib/time.ts';
 import { canNudge, dismissed } from './nudge.ts';
-
-const DAY = 86_400_000;
 
 test('a dismissal snoozes only that trigger for a week', () => {
   const s = dismissed({}, 'vote', 0);

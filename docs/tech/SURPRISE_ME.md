@@ -30,7 +30,7 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
    - fits (the evening ends before the walk to the stop + 10 min): "Letzte Bahn heim 23:35" · stop · walk.
    - too late: "Letzte Bahn 23:35 – danach wird's teuer" and the row **"Rechtzeitig heim"**, which rebuilds the evening with `endBy` = departure − walk − 10 min (the query's window ends then; offered only if at least an hour of evening is left). A cut evening offers "Bis zum Schluss bleiben" to drop it; it survives "Neu mischen", and an empty result offers the same way out.
    - nothing tonight anymore from there: "Von hier fährt heute nichts mehr heim" with the first morning time. Walking distance, no data or newer answer kinds: no row.
-   - no home: one row "Wo wohnst du?" → the home sheet (`/home`).
+   - no home: one row "Wo musst du hin?" → the home sheet (`/home`).
    Pure rule: `src/screens/surprise/way-home.ts` (tested next to it); each stop carries `end` (cut at the end of the window) from the engine.
 6. ~~Return the top 3 sequences.~~ (v2: one evening.) The user can swap a single stop ("anderer Ort") or reroll everything ("Neu mischen").
 
@@ -87,10 +87,10 @@ Known limits: live legs can say to leave before the previous stop ends (only the
 
 Owner review of v2: the leg looked like plain text, the mode was not the smart one, the same venue came twice, the setup card was a form.
 
-- **Setup as pills.** The evening is the screen: title "Euer Abend" (Kneipentour: its own title), under it a sticky row of `MenuPill`s (Leute, € pro Kopf, Jetzt / ab …, Lust auf incl. Kneipentour). A change swaps the cards in place.
+- **Setup as pills.** The evening is the screen: title "Euer Abend" (Kneipentour: its own title), under it one sideways-scrolling row of `MenuPill`s (not sticky: under the iOS glass bar it collided with the back button) (Leute, € pro Kopf, Jetzt / ab …, Lust auf incl. Kneipentour). A change swaps the cards in place.
 - **One venue, one stop.** Candidates carry `venue` (a place's id, an event's place); the engine never takes it twice (no "Indie Disko at FPM-Club, then FPM-Club").
 - **Behalten.** A pin on each stop label. Kept ids go to `surprise.build` (`keep`) with the next "Neu mischen" only (a tap never rebuilds under the thumb); the engine weights them over everything (`KEPT`), lets budget and vibe pass for them, and keeps only evenings that hold them; if none combine, it lets them go. Kept seats stay on the table while the rest is shuffled (`Dealt held`).
-- **Legs on a rail.** `transit.legOptions` answers walk, ÖPNV and car in one call (one rate-limit hit), leaving after the stop before ends (`leaveAfter`: transit departs from then; on time = the one leaving latest, else the first late one) and with the street distance of walks and drives. The row: the mode as a node on a rail, "4 Min. zu Fuß · 300 m" / "Linie 4 ab Zentralhaltestelle · 12 Min.", then "los 22:41 → an 22:45 · 10 Min. Puffer", and a segmented control with each mode's minutes. `transit.leg` stays for older builds.
+- **Legs on a rail.** `transit.legOptions` answers walk, ÖPNV and car in one call (one rate-limit hit), leaving after the stop before ends (`leaveAfter`: transit departs from then; on time = the one leaving latest, else the first late one) and with the street distance of walks and drives. The row: the mode as a node on a rail, "4 Min. zu Fuß · 300 m" / "Linie 4 ab Zentralhaltestelle · 12 Min.", then "los 22:41 → an 22:45 · 10 Min. Puffer", and a segmented control with each mode's minutes (Android and web: the minutes sit in a caption under each segment, because the M3 segments have no room for them on one line). `transit.leg` stays for older builds.
 - **Smart mode** (`src/screens/surprise/legs.ts`, tested): walk up to 12 min; else walk vs ride by who is on time, walk when at most 5 min slower; walks over 30 min only alone; car when nothing else works. The guest's pick wins.
 - **Re-timing:** a leg arriving after the next stop's time moves a place to the arrival (next 5 min, "Stopp 3 dann ab 22:05", the stop label follows); an event keeps its start and the leg turns red ("12 Min. zu spät", warning node). Display only: the saved evening keeps the engine's times and re-times itself the same way on `/a`.
 

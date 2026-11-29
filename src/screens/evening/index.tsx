@@ -2,42 +2,41 @@
 // works on the web without an account. The same timeline as the surprise screen (src/screens/surprise/timeline.tsx).
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { Stack, useRouter } from 'expo-router';
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { isTonight } from '@convex/lib/plan';
 import type { Mode } from '@convex/lib/surprise';
-import { BrandMark } from '@/components/brand-mark';
+import { CITY_TZ, sameNight } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { LegalNote } from '@/components/legal';
-import { Appear, slide, Swap } from '@/components/motion';
+import { Appear, Swap } from '@/components/motion';
 import { Page, PageTitle } from '@/components/page';
-import { DetailState } from '@/components/screen-state';
+import { DetailMissing } from '@/components/detail';
+import { SaveShareRow } from '@/components/save-share-row';
+import { useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
-import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { Touchable } from '@/components/touchable';
-import { space, type } from '@/constants/theme';
+import { WebHomeMark } from '@/components/web-home-mark';
+import { noBarTitle, space, type } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useLegs } from '@/hooks/use-legs';
 import { useRun } from '@/hooks/use-run';
+import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
-import { TZ } from '@/screens/plans/cards';
 import { arrival, smartMode } from '@/screens/surprise/legs';
 import { LegRow, spotOf, StopLabel } from '@/screens/surprise/timeline';
 import { confirm } from '@/utils/confirm';
-import { formatLong, formatTime } from '@/utils/format';
+import { formatTime } from '@/utils/format';
 import { forgetEvening, guestToken, rememberEvening } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
-import { shareLink } from '@/utils/share';
+import { nightWeekday } from '@/utils/night';
 
 type Evening = NonNullable<FunctionReturnType<typeof api.evenings.get>>;
 type Stop = Evening['stops'][number];
@@ -68,8 +67,9 @@ const shareText = (stops: Stop[]) =>
  * can delete the evening; everyone can share it. A stop taken down keeps its seat as "Nicht mehr verfügbar".
  */
 export function EveningPage({ token }: { token: string }) {
-  const router = useRouter();
+  const goBack = useGoBack();
   const toast = useToast();
+  const shareLink = useShareLink();
   const { age } = useAge();
   const [device] = useState(guestToken);
   // Fixed per mount: a moving clock would resubscribe the query on every render.
@@ -106,16 +106,7 @@ export function EveningPage({ token }: { token: string }) {
 
   // `leaving`: the deleted evening turns null a moment before the screen is gone; keep the skeleton instead of "not found".
   if (evening === null && !leaving) {
-    return (
-      <DetailState
-        loading={false}
-        notFound={{
-          title: t('eveningPage.notFound'),
-          back: t('common.back'),
-          onBack: () => router.replace('/'),
-        }}
-      />
-    );
+    return <DetailMissing title={t('eveningPage.notFound')} />;
   }
 
   const title = evening ? eveningTitle(evening.creatorName, evening.mine) : t('eveningPage.title'); // loading: the generic title holds the line, the real one cross-fades in
@@ -123,13 +114,10 @@ export function EveningPage({ token }: { token: string }) {
   const subtitle =
     first === undefined
       ? undefined
-      : isTonight(first, now, TZ)
+      : sameNight(first, now, CITY_TZ)
         ? t('eveningPage.today', { time: formatTime(first) })
         : // The weekday of the evening, also for a first stop after midnight (a night runs to 06:00).
-          t('eveningPage.day', {
-            day: formatLong(first - 6 * 3600_000).split(',')[0],
-            time: formatTime(first),
-          });
+          t('eveningPage.day', { day: nightWeekday(first), time: formatTime(first) });
 
   const pickMode = (i: number, mode: Mode) => {
     setModes({ ...modes, [i]: mode });
@@ -138,10 +126,7 @@ export function EveningPage({ token }: { token: string }) {
       setError(errorText(e));
     });
   };
-  const share = async () => {
-    // `shareLink` fires the haptic of a copy itself.
-    if ((await shareLink(`/a/${token}`, shareText(stops))) === 'copied') toast.show(t('action.copied'));
-  };
+  const share = () => void shareLink(`/a/${token}`, shareText(stops));
   const keep = () => {
     haptic.select();
     if (!kept) {
@@ -162,8 +147,7 @@ export function EveningPage({ token }: { token: string }) {
     setLeaving(true);
     if (await run(() => remove({ token, guestToken: device }), t('eveningPage.removed'))) {
       forgetEvening(token);
-      if (router.canGoBack()) router.back();
-      else router.replace('/');
+      goBack();
     } else setLeaving(false);
   };
 
@@ -176,7 +160,7 @@ export function EveningPage({ token }: { token: string }) {
       <Stack.Screen
         options={{
           title,
-          headerTitle: '',
+          headerTitle: noBarTitle,
           headerShown: !web,
         }}
       />
@@ -184,11 +168,7 @@ export function EveningPage({ token }: { token: string }) {
         title={title}
         subtitle={subtitle}
         eyebrow={
-          web ? (
-            <Touchable accessibilityRole="link" accessibilityLabel="mitda" onPress={() => router.push('/')} style={{ alignSelf: 'flex-start', marginBottom: space.lg }}>
-              <BrandMark kind="wordmark" size={112} />
-            </Touchable>
-          ) : undefined
+          web ? <WebHomeMark spaced /> : undefined
         }
       />
       {/* Loading → the evening: the skeleton cross-fades into the stops, in the same column. */}
@@ -217,7 +197,6 @@ export function EveningPage({ token }: { token: string }) {
                         estimate={stop.leg}
                         from={before.at}
                         to={here.at}
-                        toName={here.name}
                         onMode={evening.mine ? (m) => pickMode(i, m) : undefined}
                       />
                     ) : null}
@@ -237,22 +216,7 @@ export function EveningPage({ token }: { token: string }) {
                 </StaggerIn>
               );
             })}
-            <View style={{ gap: space.sm }}>
-              <StatusLine text={error} error />
-              <Animated.View layout={slide} style={{ flexDirection: 'row', gap: space.sm }}>
-                {evening.mine ? null : (
-                  <Button
-                    variant="tonal"
-                    icon={kept ? 'saved' : 'save'}
-                    label={t(kept ? 'surprise.saved' : 'surprise.save')}
-                    accessibilityState={{ checked: kept }}
-                    onPress={keep}
-                    style={{ flex: 1 }}
-                  />
-                )}
-                <Button variant="tonal" icon="share" label={t('action.share')} onPress={share} style={{ flex: 1 }} />
-              </Animated.View>
-            </View>
+            <SaveShareRow error={error} saved={kept} onSave={evening.mine ? undefined : keep} onShare={share} />
             {evening.mine ? (
               <Appear style={{ alignItems: 'center' }}>
                 <Button

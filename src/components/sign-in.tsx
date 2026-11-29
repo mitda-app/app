@@ -7,7 +7,6 @@ import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useMutation } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import { useCallback, useEffect, useState } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -21,10 +20,11 @@ import { StatusLine } from '@/components/status-line';
 import { StoryCard, type StoryRow } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { control, iconSize, providerButton, radius, space, stickerTilt, type, usePoster } from '@/constants/theme';
+import { control, iconSize, providerButton, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
+import { magicLinkError } from '@/utils/magic-link';
 import { isBanned } from '@/utils/manage-error';
 import { appAuthReturnUrl } from '@/utils/site';
 
@@ -58,10 +58,19 @@ async function oauth(start: Start, finish: Finish): Promise<boolean> {
 }
 
 const marks = { apple: require('@/assets/images/brand/apple.png'), google: require('@/assets/images/brand/google-g.png') };
+// Google's own four-colour G, as its sign-in branding rules ask (a vector, crisp at every density). iOS keeps the one-colour mark for now (BRAND.md "Open").
+const googleG = process.env.EXPO_OS === 'ios' ? null : require('@/assets/images/brand/google-g-colour.svg');
 
-/** Apple's and Google's button colours (theme `providerButton`) and wording; the marks are one colour, tinted to the text. */
-function ProviderButton({ provider, onPress }: { provider: 'apple' | 'google'; onPress: () => void }) {
-  const c = providerButton[provider][useColorScheme() === 'dark' ? 'dark' : 'light'];
+type Scheme = 'light' | 'dark';
+
+/**
+ * Apple's and Google's button colours (theme `providerButton`) and wording. Apple's mark is one colour, tinted to the
+ * text. `scheme` pins the button on a fixed surface (the flamingo vote page is always light).
+ */
+function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'google'; scheme?: Scheme; onPress: () => void }) {
+  const system = useColorScheme() === 'dark' ? 'dark' : 'light';
+  const c = providerButton[provider][scheme ?? system];
+  const colour = provider === 'google' ? googleG : null;
   return (
     <Touchable
       accessibilityRole="button"
@@ -81,7 +90,7 @@ function ProviderButton({ provider, onPress }: { provider: 'apple' | 'google'; o
         borderColor: c.border,
         backgroundColor: c.bg,
       }}>
-      <Image source={marks[provider]} tintColor={c.fg} style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
+      <Image source={colour ?? marks[provider]} tintColor={colour ? undefined : c.fg} style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
       <ThemedText variant="headline" style={{ color: c.fg }}>
         {t(`auth.${provider}`)}
       </ThemedText>
@@ -93,7 +102,17 @@ function ProviderButton({ provider, onPress }: { provider: 'apple' | 'google'; o
  * One tap to Apple or Google. iOS: Apple first (App Store rule 4.8: at least as prominent as Google).
  * Android: Google only (the rule doesn't apply there). Web: both, since iPhones open the vote page too.
  */
-export function ProviderButtons({ onStart, reserve }: { onStart?: () => void; /** In a sheet, which the OS sizes: the error line keeps its room. */ reserve?: boolean } = {}) {
+export function ProviderButtons({
+  onStart,
+  reserve,
+  scheme,
+}: {
+  onStart?: () => void;
+  /** In a sheet, which the OS sizes: the error line keeps its room. */
+  reserve?: boolean;
+  /** On a surface that stays light or dark whatever the system says. */
+  scheme?: Scheme;
+} = {}) {
   const apple = useSignInWithApple(api.auth);
   const google = useSignInWithGoogle(api.auth);
   const { flowError } = useOauth();
@@ -110,8 +129,8 @@ export function ProviderButtons({ onStart, reserve }: { onStart?: () => void; /*
   // Web finishes on the page it returns to, so its failure arrives as the flow error.
   const flowText = flowError && (flowError.error === 'OTHER_ERROR' && isBanned(flowError.cause) ? t('auth.errorBanned') : t('auth.errorGeneric'));
   const os = process.env.EXPO_OS;
-  const appleButton = os === 'android' ? null : <ProviderButton key="apple" provider="apple" onPress={() => run(apple.signIn)} />;
-  const googleButton = <ProviderButton key="google" provider="google" onPress={() => run(google.signIn)} />;
+  const appleButton = os === 'android' ? null : <ProviderButton key="apple" provider="apple" scheme={scheme} onPress={() => run(apple.signIn)} />;
+  const googleButton = <ProviderButton key="google" provider="google" scheme={scheme} onPress={() => run(google.signIn)} />;
   return (
     <View style={{ gap: space.md }}>
       <StatusLine text={error ?? flowText ?? undefined} error reserve={reserve} />
@@ -127,9 +146,12 @@ export function ProviderButtons({ onStart, reserve }: { onStart?: () => void; /*
 /** The capsule text field of the brand posters (setup name, magic-link email), in the poster's colours. */
 export function BrandInput(props: Omit<TextInputProps, 'style' | 'placeholderTextColor'>) {
   const p = usePoster();
+  const brand = useBrand();
   return (
     <TextInput
       placeholderTextColor={p.muted}
+      // Android draws its own teal cursor and handles otherwise; iOS takes the app's tint.
+      {...(process.env.EXPO_OS === 'android' && { cursorColor: brand.accent, selectionHandleColor: brand.accent, selectionColor: withAlpha(brand.accent, 0.25) })}
       {...props}
       style={[type.title, { minHeight: control.lg, paddingHorizontal: space.lg, borderRadius: radius.full, backgroundColor: p.card, color: p.fg }]}
     />
@@ -203,8 +225,6 @@ function CodeEntry({ email }: { email: string }) {
   );
 }
 
-const OURS: Record<string, string> = { 'rate limited': 'errorTooMany', 'disposable email': 'errorDisposable', banned: 'errorBanned' };
-
 /**
  * The magic-link view of the sign-in poster (/welcome?email=1). Form: one field and one button at the top, so the
  * keyboard can never cover them. Sent: "check your inbox" and the code field at the top (same reason), the other actions at
@@ -225,11 +245,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
       setSentTo(email.trim());
     } else {
       haptic.error();
-      const code = r.userError.error;
-      // Our sender's refusals (convex/email.ts) arrive as the cause of OTHER_ERROR.
-      const ours = 'cause' in r.userError && r.userError.cause instanceof ConvexError ? r.userError.cause.data : undefined;
-      const key = OURS[ours as string] ?? (code === 'RATE_LIMITED' ? 'errorTooMany' : code === 'OTHER_ERROR' ? 'errorGeneric' : 'errorEmail');
-      setError(t(`auth.${key}`));
+      setError(magicLinkError(r.userError));
     }
   };
   const back = (
@@ -347,7 +363,6 @@ export function SignIn({ intro }: { intro?: string }) {
 /**
  * Soft sign-up prompt for guests on the public pages (vote, list; SHARING.md, SOCIAL.md "Sign-ups"): concrete benefits,
  * never a wall. Without `onPress` the button opens the sign-in right here (web has no sheets).
- * `fonts`: the web vote page is a brand surface with its own body font (BRAND.md).
  */
 export function SignUpPrompt({ title, rows, cta, onPress }: { title: string; rows: readonly StoryRow[]; cta: string; onPress?: () => void }) {
   const [open, setOpen] = useState(false);

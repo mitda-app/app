@@ -1,5 +1,6 @@
 // Social proof: which events and places are "Beliebt" or "Gerade angesagt" (docs/tech/HYPE.md). Pure: no server imports.
-const DAY = 86_400_000;
+import { DAY } from './time.ts';
+
 const WEEK = 7 * DAY;
 const PRIOR_WEEKS = 4;
 

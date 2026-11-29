@@ -43,7 +43,7 @@ export function TileCard({ eyebrow, title, tiles, art }: { eyebrow: string; titl
           padding: siteShell.band.tight,
           paddingTop: space.xl,
           paddingHorizontal: space.lg,
-          borderRadius: radius.xxl * 1.5,
+          borderRadius: site.cardRadius,
           borderCurve: 'continuous',
           backgroundColor: onPoster.bg,
           backgroundImage: onPoster.glow,

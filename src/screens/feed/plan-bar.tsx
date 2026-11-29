@@ -14,10 +14,11 @@ import { haptic } from '@/utils/haptics';
 import { clearPlan, PLAN_MAX, PLAN_MIN, usePlanTray } from '@/utils/plan-tray';
 import { learn } from '@/utils/tips';
 
-/** Rises from below while it fades in (`spring.default`). */
-const rise = sprung(FadeInDown).withInitialValues({ transform: [{ translateY: stagger.rise }] });
+/** Rises from below while it fades in (`spring.default`). Web: the preset's own rise, see `Swap` (custom start values get pinned). */
+const rise = process.env.EXPO_OS === 'web' ? sprung(FadeInDown) : sprung(FadeInDown).withInitialValues({ transform: [{ translateY: stagger.rise }] });
 // Leaves faster than it came (MOTION.md §2).
 const sink = sprung(FadeOutDown, spring.fast);
+const android = process.env.EXPO_OS === 'android';
 
 /**
  * Floating plan tray above the tab bar (PRODUCT §3 P2). Appears with the first +, turns into the one blue action
@@ -46,7 +47,8 @@ export function PlanBar() {
       // Reduce Motion: no travel, the bar fades.
       entering={reduce ? fadeIn : rise}
       exiting={reduce ? fadeOut : sink}
-      style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md + tabBarInset, alignItems: 'center', pointerEvents: 'box-none' }}>
+      // Android's tab screen already ends above the tab bar, which takes the navigation bar's inset itself.
+      style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: (android ? 0 : insets.bottom) + space.md + tabBarInset, alignItems: 'center', pointerEvents: 'box-none' }}>
       <Animated.View
         layout={slide}
         style={{

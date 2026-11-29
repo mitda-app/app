@@ -9,20 +9,30 @@ import { Poster } from '@/components/poster';
 import { EmailSignIn, ProviderButtons } from '@/components/sign-in';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { space, usePoster } from '@/constants/theme';
+import { markSize, space, usePoster } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
+import type { NudgeTrigger } from '@/utils/nudge';
 
 /**
  * Full-screen sign-in (/welcome): the loud brand poster with Apple + Google. The email link is its own view
  * (/welcome?email=1): only the field and one button, at the top, so no keyboard covers them and nothing competes.
  * SetupGate (root layout) takes over once signed in: to setup the first time, else back.
+ * `from` (/welcome?from=follow&name=Weltecho): opened by an action that needs an account, so the line under the title
+ * says what it was and what the account gets you; `name` is what was tapped. Without `from`: the general line.
  */
-export function Welcome({ emailOpen }: { emailOpen: boolean }) {
+export function Welcome({ emailOpen, from, name }: { emailOpen: boolean; from?: NudgeTrigger; name?: string }) {
   const router = useRouter();
   const p = usePoster();
   const [email, setEmail] = useState(emailOpen);
+  const reason = !from
+    ? t('welcome.body')
+    : name && from === 'follow'
+      ? t('welcome.followName', { name })
+      : name && from === 'save'
+        ? t('welcome.saveName', { name })
+        : t(`nudge.${from}.body`);
   return (
     <Poster>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
@@ -35,11 +45,11 @@ export function Welcome({ emailOpen }: { emailOpen: boolean }) {
       ) : (
         <>
           <View style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
-            <WavingHand size={112} wave={1} />
+            <WavingHand size={markSize.wordmark} wave={1} />
             <ThemedText variant="poster" accessibilityRole="header" style={{ color: p.fg }}>
               {t('welcome.title')}
             </ThemedText>
-            <ThemedText style={{ color: p.muted }}>{t('welcome.body')}</ThemedText>
+            <ThemedText style={{ color: p.muted }}>{reason}</ThemedText>
           </View>
           <View style={{ gap: space.md }}>
             <ProviderButtons />

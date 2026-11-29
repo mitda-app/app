@@ -1,9 +1,8 @@
 // Which changes to an event people are told about (docs/tech/SOCIAL.md "Changes to events"). Pure.
-import { wallClock } from './time.ts';
+import { DAY, deDate, deTime, deWhen, MIN } from './time.ts';
 
-export const DEBOUNCE_MS = 10 * 60_000; // changes within this window become one notice
-const MOVED_MS = 30 * 60_000; // a start that moves by less is silent
-const DAY = 86_400_000;
+export const DEBOUNCE_MS = 10 * MIN; // changes within this window become one notice
+const MOVED_MS = 30 * MIN; // a start that moves by less is silent
 
 /** What people last knew about an event. */
 export type Known = { startsAt: number; placeId?: string; cancelled: boolean };
@@ -19,11 +18,8 @@ export function changeOf(known: Known, now: Known): Change | null {
   return { kind: time ? 'event.moved' : 'event.newPlace', time, place };
 }
 
-const WEEKDAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
-
-/** "Fr 21:00" in the city's time; with the date ("Fr 4.12. 21:00") once the weekday alone could mean another week. */
+/** "Fr., 21:00" in the city's time; with the date ("Fr., 04.12. 21:00") once the weekday alone could mean another week. */
 export function whenLabel(startsAt: number, now: number, tz: string) {
-  const w = wallClock(startsAt, tz);
   const near = startsAt - now < 6 * DAY && startsAt > now - DAY;
-  return `${WEEKDAYS[w.weekday - 1]} ${near ? '' : `${w.d}.${w.m}. `}${w.h}:${String(w.min).padStart(2, '0')}`;
+  return near ? deWhen(startsAt, tz) : `${deDate(startsAt, tz)} ${deTime(startsAt, tz)}`;
 }

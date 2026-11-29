@@ -10,8 +10,9 @@ import { haptic } from '@/utils/haptics';
  * - Success: one success haptic, and a toast when `done` gives a text ("Gespeichert.").
  * - Failure: one error haptic and the backend's reason as `error`.
  * One call at a time, so a double tap doesn't send twice. Resolves to whether it worked.
+ * `errorOf`: the failure's text when a screen has its own words (the public site); default the backend's reason.
  */
-export function useRun() {
+export function useRun(errorOf: (e: unknown) => string = errorText) {
   const toast = useToast();
   const running = useRef(false);
   const [busy, setBusy] = useState(false);
@@ -29,7 +30,7 @@ export function useRun() {
       return true;
     } catch (e) {
       haptic.error();
-      setError(errorText(e));
+      setError(errorOf(e));
       return false;
     } finally {
       running.current = false;

@@ -4,16 +4,14 @@ import { v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, type MutationCtx } from './_generated/server';
-import { activated, nightOf } from './lib/redeem';
+import { eventsIn } from './feed';
+import { activated } from './lib/redeem';
 import { HALF_LIFE, levels, tally, WINDOW, type Hype, type Signal } from './lib/hype';
 import { commitments } from './lib/live';
-import { isTonight } from './lib/plan';
 import { caller, tryHit } from './lib/rateLimit';
-import { feedWindow } from './lib/time';
-import { DEFAULT_EVENT_MS } from './lib/weather';
+import { carried } from './lib/span';
+import { DAY, endOf, feedWindow, HOUR, nightOf, sameNight } from './lib/time';
 
-const DAY = 86_400_000;
-const HOUR = DAY / 24;
 const EVENTS_AHEAD = 14 * DAY;
 // shortcut: one transaction reads each signal table up to CAP rows of the last five weeks; fine for one small city.
 // Past that (the job logs it), split the job per city or page it.
@@ -44,6 +42,17 @@ export const seen = mutation({
   },
 });
 
+/** Each round's accepted members, read in parallel. */
+const crewsOf = (ctx: MutationCtx, rounds: Doc<'rounds'>[]) =>
+  Promise.all(
+    rounds.map((r) =>
+      ctx.db
+        .query('roundMembers')
+        .withIndex('by_round_status', (q) => q.eq('roundId', r._id).eq('status', 'accepted'))
+        .collect(),
+    ),
+  );
+
 /** Hourly (convex/crons.ts). Writes `hype` only where it changed, so the shared feed cache survives most runs. */
 export const recompute = internalMutation({
   args: {},
@@ -53,23 +62,25 @@ export const recompute = internalMutation({
     const events = tally(now); // everything counts until the event
     const places = tally(now, HALF_LIFE);
 
-    // The candidates: every published place, and the published events of the next two weeks.
+    // The candidates: every published place, and the published events of the next two weeks (a festival on now too).
     type Known = { isEvent: boolean; doc: { _id: Id<'events'> | Id<'places'>; hype?: Hype }; organizerId?: Id<'organizers'>; placeId?: Id<'places'> };
     const known = new Map<string, Known>();
-    const perCity: { events: string[]; places: string[] }[] = [];
-    for (const city of await ctx.db.query('cities').collect()) {
-      const p = await ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP);
-      const e = await ctx.db
-        .query('events')
-        .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', now).lt('startsAt', now + EVENTS_AHEAD))
-        .take(CAP);
-      for (const x of p) known.set(x._id, { isEvent: false, doc: x, organizerId: x.organizerId });
-      for (const x of e) known.set(x._id, { isEvent: true, doc: x, organizerId: x.organizerId, placeId: x.placeId });
-      perCity.push({ events: e.map((x) => x._id), places: p.map((x) => x._id) });
-    }
+    const perCity = await Promise.all(
+      (await ctx.db.query('cities').collect()).map(async (city) => {
+        const [p, e] = await Promise.all([
+          ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP),
+          eventsIn(ctx, city._id, now, now + EVENTS_AHEAD),
+        ]);
+        for (const x of p) known.set(x._id, { isEvent: false, doc: x, organizerId: x.organizerId });
+        for (const x of e) known.set(x._id, { isEvent: true, doc: x, organizerId: x.organizerId, placeId: x.placeId });
+        return { city, placeDocs: p, events: e.map((x) => x._id as string), places: p.map((x) => x._id as string) };
+      }),
+    );
 
-    // A venue's own team never counts for its own entries.
-    const team = new Set((await ctx.db.query('memberships').take(CAP)).map((m) => `${m.organizerId}|${m.userId}`));
+    // A venue's own team never counts for its own entries: the teams of the organizers behind the candidates.
+    const organizers = [...new Set([...known.values()].flatMap((k) => k.organizerId ?? []))];
+    const teams = await Promise.all(organizers.map((o) => ctx.db.query('memberships').withIndex('by_organizer', (q) => q.eq('organizerId', o)).take(CAP)));
+    const team = new Set(teams.flat().map((m) => `${m.organizerId}|${m.userId}`));
     const own = (k: Known, person: string) => !!k.organizerId && team.has(`${k.organizerId}|${person}`);
     // `person` unset = no account (a guest plan or vote): it adds weight like an open, but is nobody (lib/hype.ts `anon`).
     // Guests can't be counted once: a script could otherwise mint plans and guest tokens as new people.
@@ -104,11 +115,11 @@ export const recompute = internalMutation({
     // Saves carry no date: they count while they are saved, and never for the trend.
     for (const l of lists) for (const i of l.items) (i.kind === 'event' ? onEvent : onPlace)(i.id, 'save', l.ownerId);
 
-    for (const r of rounds) {
+    const crews = await crewsOf(ctx, rounds);
+    rounds.forEach((r, i) => {
       onEvent(r.eventId, 'round', r.hostId, r._creationTime);
-      const members = await ctx.db.query('roundMembers').withIndex('by_round', (q) => q.eq('roundId', r._id)).collect();
-      for (const m of members) if (m.status === 'accepted') onEvent(r.eventId, 'round', m.userId, m._creationTime);
-    }
+      for (const m of crews[i]) onEvent(r.eventId, 'round', m.userId, m._creationTime);
+    });
 
     const planner = new Map(plans.map((p) => [p._id as string, p]));
     for (const p of plans) for (const id of p.eventIds) onEvent(id, 'plan', p.creatorId, p._creationTime);
@@ -142,18 +153,17 @@ export const recompute = internalMutation({
     const capped = [redemptions, plans, votes, follows, lists, rounds].some((rows) => rows.length === CAP) || opens.length === CAP * 4;
     if (capped) console.warn('hype: a signal table hit CAP, the scores are from a sample (see the shortcut note)');
 
-    let changed = 0;
+    const patches: Promise<void>[] = [];
     for (const city of perCity) {
       const level = new Map([...levels(city.events, events.items), ...levels(city.places, places.items)]);
       for (const id of [...city.events, ...city.places]) {
         const { doc } = known.get(id)!;
         const next = level.get(id);
-        if (doc.hype === next) continue;
-        await ctx.db.patch(doc._id, { hype: next });
-        changed++;
+        if (doc.hype !== next) patches.push(ctx.db.patch(doc._id, { hype: next }));
       }
     }
-    changed += await tonight(ctx, now, team, { redemptions, plans, votes });
+    await Promise.all(patches);
+    const changed = patches.length + (await tonight(ctx, now, team, perCity, { redemptions, plans, votes }));
     return { changed };
   },
 });
@@ -162,34 +172,32 @@ export const recompute = internalMutation({
  * "Heute was los" (docs/tech/HYPE.md "Live signals"): the events and places that TONIGHT_MIN separate people or groups
  * have committed to for tonight: a deal activated there, a plan fixed on it, a round, a way-home reminder. Saves and
  * opens are not commitments. Writes when the statement stops being true into `tonightUntil` (the end of the night, or
- * of the event), so the label goes by itself whether or not this job runs again.
+ * of the event), so the label goes by itself whether or not this job runs again. `cities`: with their published places,
+ * as `recompute` read them.
  */
 async function tonight(
   ctx: MutationCtx,
   now: number,
   team: Set<string>,
+  cities: { city: Doc<'cities'>; placeDocs: Doc<'places'>[] }[],
   rows: { redemptions: Doc<'redemptions'>[]; plans: Doc<'plans'>[]; votes: Doc<'votes'>[] },
 ) {
-  // A reminder belongs to a device; signed in, that is a person, who may also be in a plan or a round.
-  const homes = await Promise.all(
-    (await ctx.db.query('homeReminders').take(CAP)).map(async (h) => {
-      const device = await ctx.db.query('pushTokens').withIndex('by_token', (q) => q.eq('token', h.pushToken)).first();
-      return { id: h.target.slice(3), after: h.after, who: device?.userId }; // target: '/e/<id>' or '/p/<id>'
-    }),
-  );
+  // A reminder belongs to a device; signed in, that is a person (`userId`, kept on the reminder), who may also be in a
+  // plan or a round. target: '/e/<id>' or '/p/<id>'.
+  const homes = (await ctx.db.query('homeReminders').take(CAP)).map((h) => ({ id: h.target.slice(3), after: h.after, who: h.userId }));
+  const votesOf = new Map<string, Doc<'votes'>[]>();
+  for (const v of rows.votes) {
+    const list = votesOf.get(v.planId);
+    if (list) list.push(v);
+    else votesOf.set(v.planId, [v]);
+  }
   let changed = 0;
-  for (const city of await ctx.db.query('cities').collect()) {
+  for (const { city, placeDocs: places } of cities) {
     const tz = city.timezone;
     const until = feedWindow('tonight', now, tz)[1]; // 06:00
-    const on = (ms: number) => isTonight(ms, now, tz);
-    const places = await ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP);
-    // shortcut: an event counts on the night it starts; a festival's later days get no label of their own.
-    const events = (
-      await ctx.db
-        .query('events')
-        .withIndex('by_city_status_start', (q) => q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', until - 25 * HOUR).lt('startsAt', until))
-        .take(CAP)
-    ).filter((e) => on(e.startsAt));
+    const on = (ms: number) => sameNight(ms, now, tz);
+    // Tonight's events, and a festival that began on an earlier night and is still on.
+    const events = (await eventsIn(ctx, city._id, until - 25 * HOUR, until)).filter((e) => on(e.startsAt) || carried(e, now));
     const docs = new Map<string, Doc<'events'> | Doc<'places'>>([...places, ...events].map((d) => [d._id, d]));
 
     const c = commitments();
@@ -203,38 +211,40 @@ async function tonight(
     const night = nightOf(now, tz);
     for (const r of rows.redemptions) if (activated(r) && r.day === night && r.userId) add(r.placeId, r.userId);
     for (const p of rows.plans) {
-      // Fixed on an event (in `docs` only when it starts tonight), or on a place for tonight.
+      // Fixed on an event (in `docs` only when it is on tonight), or on a place for tonight.
       const target = p.winnerId ?? (p.at !== undefined && on(p.at) ? p.winnerPlaceId : undefined);
       // Accounts only, here and for reminders: a public label must not be lit by made-up devices or guest plans.
       if (!target || !docs.has(target) || !p.creatorId) continue;
       // The planner and the voters are one group, whoever of them redeems the deal or sets the reminder later.
       const group = `plan:${p._id}`;
-      if (p.creatorId) c.join(p.creatorId, group);
-      for (const v of rows.votes) if (v.planId === p._id && v.userId) c.join(v.userId, group);
+      c.join(p.creatorId, group);
+      for (const v of votesOf.get(p._id) ?? []) if (v.userId) c.join(v.userId, group);
       add(target, p.creatorId);
     }
-    const rounds = await ctx.db.query('rounds').withIndex('by_start', (q) => q.gte('startsAt', until - 25 * HOUR).lt('startsAt', until)).take(CAP);
-    for (const r of rounds) {
-      if (!docs.has(r.eventId)) continue;
-      const members = await ctx.db.query('roundMembers').withIndex('by_round', (q) => q.eq('roundId', r._id)).collect();
+    const rounds = (await ctx.db.query('rounds').withIndex('by_start', (q) => q.gte('startsAt', until - 25 * HOUR).lt('startsAt', until)).take(CAP)).filter((r) =>
+      docs.has(r.eventId),
+    );
+    const crews = await crewsOf(ctx, rounds);
+    rounds.forEach((r, i) => {
       c.join(r.hostId, `round:${r._id}`);
-      for (const m of members) if (m.status === 'accepted') c.join(m.userId, `round:${r._id}`);
+      for (const m of crews[i]) c.join(m.userId, `round:${r._id}`);
       add(r.eventId, r.hostId);
-    }
+    });
     for (const h of homes) if (h.who && on(h.after)) add(h.id, h.who);
 
+    const patches: Promise<void>[] = [];
     for (const doc of docs.values()) {
       // The rule of the hype labels: never on "listed" entries, never where an admin said "Nie anzeigen".
       const place = 'startsAt' in doc && doc.placeId ? docs.get(doc.placeId) : undefined;
       const shown = doc.hypeOverride !== 'never' && (doc.tier ?? place?.tier) !== 'listed';
-      const end = 'startsAt' in doc ? Math.min(until, doc.endsAt ?? doc.startsAt + DEFAULT_EVENT_MS) : until;
+      const end = 'startsAt' in doc ? Math.min(until, endOf(doc)) : until;
       const next = shown && end > now && c.busy(doc._id) ? end : undefined;
       // A value from an earlier night is in the past and says nothing: no write, so the shared feed cache survives.
       const current = (doc.tonightUntil ?? 0) > now ? doc.tonightUntil : undefined;
-      if (current === next) continue;
-      await ctx.db.patch(doc._id, { tonightUntil: next });
-      changed++;
+      if (current !== next) patches.push(ctx.db.patch(doc._id, { tonightUntil: next }));
     }
+    await Promise.all(patches);
+    changed += patches.length;
   }
   return changed;
 }

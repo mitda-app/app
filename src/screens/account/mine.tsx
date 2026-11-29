@@ -1,9 +1,10 @@
 import { useMutation, useQuery } from 'convex/react';
 import { reloadAppAsync } from 'expo';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
-import { useRouter, type Href } from 'expo-router';
+import { type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
@@ -42,13 +43,18 @@ const CONTACT = 'hallo@mitda.de';
 const native = process.env.EXPO_OS !== 'web';
 const segment = { paddingHorizontal: space.lg, paddingVertical: space.md } as const;
 
+/** The phone's notification settings for mitda: on Android its own page (app info is two taps further), else the app's settings. */
+const openNotificationSettings = () =>
+  process.env.EXPO_OS === 'android'
+    ? Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [{ key: 'android.provider.extra.APP_PACKAGE', value: Application.applicationId ?? '' }]).catch(() => Linking.openSettings())
+    : Linking.openSettings();
+
 /**
  * Einstellungen: what this phone shows and does (appearance, language, haptics; kept on the device), what reaches you
  * (the Drop, the system's notification settings), what your crew sees, then the legal pages and a way to reach us.
  */
 export function SettingsScreen() {
   const me = useMe();
-  const router = useRouter();
   const gate = useGate();
   const toast = useToast();
   const crew = useQuery(api.crew.list, me ? {} : 'skip');
@@ -109,15 +115,18 @@ export function SettingsScreen() {
           </View>
         </Section>
 
-        <Section title={t('settings.notifications')} footer={dropDenied ? t('account.dropDenied') : undefined}>
-          {/* The Drop is sent to accounts: guests get the sign-in sheet instead of a switch that can't be saved. */}
-          {me ? (
-            <SwitchRow label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />
-          ) : (
-            <ListRow icon="drop" title={t('account.drop')} subtitle={t('account.dropHint')} onPress={() => gate('follow')} />
-          )}
-          {native ? <ListRow icon="bell" title={t('settings.systemNotifications')} onPress={() => Linking.openSettings()} /> : null}
-        </Section>
+        {/* Push only: the web has none, so nothing to switch there. */}
+        {native ? (
+          <Section title={t('settings.notifications')} footer={dropDenied ? t('account.dropDenied') : undefined}>
+            {/* The Drop is sent to accounts: guests get the sign-in sheet instead of a switch that can't be saved. */}
+            {me ? (
+              <SwitchRow label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />
+            ) : (
+              <ListRow icon="drop" title={t('account.drop')} subtitle={t('account.dropHint')} onPress={() => gate('follow')} />
+            )}
+            <ListRow icon="bell" title={t('settings.systemNotifications')} onPress={openNotificationSettings} />
+          </Section>
+        ) : null}
 
         {native ? (
           <Section>
@@ -136,7 +145,7 @@ export function SettingsScreen() {
         {/* Web too: the welcome card is there as well. */}
         <Section>
           <ListRow
-            icon="drop"
+            icon="repeat"
             title={t('settings.tipsReset')}
             subtitle={t('settings.tipsResetHint')}
             onPress={() => {
@@ -158,11 +167,12 @@ export function SettingsScreen() {
         {/* Slides down to make room for it. */}
         <Appear>
           <Section title={t('settings.legal')} footer={version ? t('settings.version', { version }) : undefined}>
-            <ListRow icon="idCard" title={t('settings.imprint')} onPress={() => router.push('/legal/imprint' as Href)} />
-            <ListRow icon="shield" title={t('settings.privacy')} onPress={() => router.push('/legal/privacy' as Href)} />
-            <ListRow icon="help" title={t('settings.terms')} onPress={() => router.push('/legal/terms' as Href)} />
-            <ListRow icon="store" title={t('settings.partners')} onPress={() => router.push('/legal/partners' as Href)} />
-            <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />
+            <ListRow icon="idCard" title={t('settings.imprint')} href={'/legal/imprint' as Href} />
+            <ListRow icon="shield" title={t('settings.privacy')} href={'/legal/privacy' as Href} />
+            <ListRow icon="help" title={t('settings.terms')} href={'/legal/terms' as Href} />
+            <ListRow icon="store" title={t('settings.partners')} href={'/legal/partners' as Href} />
+            <ListRow icon="info" title={t('settings.credits')} href={'/legal/credits' as Href} />
+            <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} href={`mailto:${CONTACT}`} />
           </Section>
         </Appear>
       </LayoutAnimationConfig>

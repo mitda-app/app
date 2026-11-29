@@ -1,0 +1,280 @@
+// Reading events out of a source's page (docs/tech/FINDS.md "Reading a source"). Pure, so node:test loads it.
+// Structured data first (iCal, schema.org JSON-LD); an LLM only reads pages that have neither, and every fact it
+// returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
+import { fold } from './search.ts';
+import { DAY, fromWallClock, localDate } from './time.ts';
+
+/** What a source says about one event. Unset = the source doesn't say. Prices in euro cents. */
+export type Fact = {
+  key: string; // the source's own handle for the event: its uid, else its link, else title + day
+  title: string;
+  startsAt: number;
+  endsAt?: number;
+  noTime?: boolean; // the source names a day only: startsAt is that day's 00:00
+  venue?: string; // the place as the source writes it
+  url?: string;
+  isFree?: boolean;
+  priceMin?: number;
+  priceMax?: number;
+  ageMin?: number;
+  cancelled?: boolean;
+  categories?: string[]; // of EVENT_CATEGORIES
+  setting?: 'indoor' | 'outdoor' | 'mixed';
+  image?: string; // the event's own picture on the source's page
+  imageCredit?: string; // who the page says made it; else the source is credited
+};
+
+/** What an event can be. The place kinds (bar, club, …) are for places. */
+export const EVENT_CATEGORIES = ['quiz', 'music', 'party', 'culture', 'sport', 'games', 'activity', 'market'];
+const SETTINGS = ['indoor', 'outdoor', 'mixed'] as const;
+const picture = (s: unknown) => (/^https:\/\/[^\s/]+\.[^\s/]+\/\S*$/.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
+// schema.org's own event types say what it is; plain `Event` says nothing.
+const TYPE_CATEGORY: Record<string, string> = {
+  ...{ MusicEvent: 'music', Festival: 'music', DanceEvent: 'party', SportsEvent: 'sport' },
+  ...{ TheaterEvent: 'culture', ScreeningEvent: 'culture', ExhibitionEvent: 'culture', VisualArtsEvent: 'culture', LiteraryEvent: 'culture', ComedyEvent: 'culture' },
+};
+
+const clean = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '');
+const link = (s: unknown) => (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
+const cents = (euros: unknown) => {
+  const n = typeof euros === 'string' ? Number(euros.replace(',', '.')) : euros;
+  return typeof n === 'number' && Number.isFinite(n) && n >= 0 && n < 10_000 ? Math.round(n * 100) : undefined;
+};
+/** "Karaoke Night|2026-12-05": the handle of an event whose source gives it none. A moved date is then a new event. */
+const madeKey = (title: string, startsAt: number, tz: string) => `${fold(title).replace(/[^a-z0-9]/g, '')}|${localDate(startsAt, tz)}`;
+
+/**
+ * A date as sources write it: ISO with an offset or Z (an instant), ISO or iCal without one (the city's wall clock),
+ * or a day alone. Null for anything else.
+ */
+export function parseWhen(raw: string, tz: string): { at: number; noTime?: true } | null {
+  const m = /^(\d{4})-?(\d{2})-?(\d{2})(?:[T ](\d{2}):?(\d{2})(?::?\d{2}(?:\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?)?$/.exec(raw.trim());
+  if (!m) return null;
+  const [y, mo, d] = [+m[1], +m[2], +m[3]];
+  if (mo < 1 || mo > 12 || d < 1 || d > 31) return null;
+  if (m[4] === undefined) return { at: fromWallClock(y, mo, d, 0, tz), noTime: true };
+  if (+m[4] > 23 || +m[5] > 59) return null;
+  if (!m[6]) return { at: fromWallClock(y, mo, d, +m[4], tz, +m[5]) };
+  const offset = m[6] === 'Z' ? 0 : (m[6][0] === '-' ? -1 : 1) * (+m[6].slice(1, 3) * 60 + +m[6].slice(-2));
+  return { at: Date.UTC(y, mo - 1, d, +m[4], +m[5]) - offset * 60_000 };
+}
+
+// Named entities German pages still use; numeric ones are decoded as they are.
+const ENTITIES: Record<string, string> = {
+  ...{ amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ', ndash: '–', mdash: '—', euro: '€' },
+  ...{ auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è' },
+};
+const decode = (s: string) =>
+  s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
+    if (e[0] !== '#') return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? all;
+    const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+    return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : all;
+  });
+
+/** What a visitor reads on the page: no scripts, styles or tags, one space between words. */
+export const pageText = (html: string) =>
+  decode(
+    html
+      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+
+type Json = Record<string, unknown>;
+const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : x == null ? [] : [x]);
+const isEvent = (node: Json) => list(node['@type']).some((t) => typeof t === 'string' && /Event$/.test(t));
+
+/** Every schema.org Event in the page's JSON-LD blocks (also inside arrays and @graph). */
+export function jsonLdEvents(html: string, tz: string): Fact[] {
+  const nodes: Json[] = [];
+  const walk = (x: unknown, depth = 0) => {
+    if (depth > 6 || !x || typeof x !== 'object') return;
+    if (Array.isArray(x)) return x.forEach((y) => walk(y, depth + 1));
+    const node = x as Json;
+    if (isEvent(node)) nodes.push(node);
+    walk(node['@graph'], depth + 1);
+    walk(node.itemListElement, depth + 1);
+    walk(node.item, depth + 1);
+    if (!isEvent(node)) walk(node.subEvent, depth + 1);
+  };
+  for (const [, body] of html.matchAll(/<script[^>]*type=["']?application\/ld\+json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      walk(JSON.parse(body));
+    } catch {
+      // one broken block doesn't hide the others
+    }
+  }
+  return nodes.flatMap((n): Fact[] => {
+    const title = decode(clean(n.name));
+    const start = parseWhen(clean(n.startDate), tz);
+    if (!title || !start) return [];
+    const end = parseWhen(clean(n.endDate), tz);
+    const offers = list(n.offers).filter((o): o is Json => !!o && typeof o === 'object');
+    const prices = offers.flatMap((o) => [o.price, o.lowPrice, o.highPrice].map(cents)).filter((p): p is number => p !== undefined);
+    const free = n.isAccessibleForFree === true || n.isAccessibleForFree === 'true' || (prices.length > 0 && Math.max(...prices) === 0);
+    const venue = list(n.location).map((l) => (l && typeof l === 'object' ? decode(clean((l as Json).name)) : clean(l)))[0];
+    const age = /^(\d{1,2})\s*(-|\+|$)/.exec(clean(n.typicalAgeRange));
+    const url = link(n.url);
+    // image: a link, an ImageObject, or a list of either; the first usable one.
+    const img = list(n.image)
+      .map((i) => (i && typeof i === 'object' ? { url: picture((i as Json).url ?? (i as Json).contentUrl), node: i as Json } : { url: picture(i), node: null }))
+      .find((i) => i.url);
+    const by = (x: unknown) => (x && typeof x === 'object' ? decode(clean((x as Json).name)) : decode(clean(x)));
+    const credit = img?.node ? clean(img.node.creditText) || by(img.node.creator) || by(img.node.copyrightHolder) : '';
+    const categories = [...new Set(list(n['@type']).flatMap((t) => (typeof t === 'string' && TYPE_CATEGORY[t] ? [TYPE_CATEGORY[t]] : [])))];
+    return [
+      {
+        key: url || clean(n['@id']) || madeKey(title, start.at, tz),
+        title,
+        startsAt: start.at,
+        ...(start.noTime && { noTime: true }),
+        ...(end && !end.noTime && end.at > start.at && { endsAt: end.at }),
+        ...(venue && { venue }),
+        ...(url && { url }),
+        ...(free ? { isFree: true } : prices.length > 0 && { isFree: false, priceMin: Math.min(...prices), priceMax: Math.max(...prices) }),
+        ...(age && +age[1] <= 21 && { ageMin: +age[1] }),
+        ...(/Cancelled/i.test(clean(n.eventStatus)) && { cancelled: true }),
+        ...(categories.length > 0 && { categories }),
+        ...(img?.url && { image: img.url, ...(credit && { imageCredit: credit.slice(0, 80) }) }),
+      },
+    ];
+  });
+}
+
+export const isIcal = (body: string) => /^\s*BEGIN:VCALENDAR/i.test(body);
+
+/**
+ * Every VEVENT of an iCal feed.
+ * shortcut: a repeating event (RRULE) is read as its first date only; expand the rule when a venue's feed relies on it.
+ */
+export function icalEvents(body: string, tz: string): Fact[] {
+  const lines = body.replace(/\r?\n[ \t]/g, '').split(/\r?\n/);
+  const text = (s: string) => clean(s.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1'));
+  const out: Fact[] = [];
+  let ev: Record<string, string> | null = null;
+  for (const line of lines) {
+    if (/^BEGIN:VEVENT/i.test(line)) ev = {};
+    else if (/^END:VEVENT/i.test(line) && ev) {
+      const title = text(ev.SUMMARY ?? '');
+      const start = parseWhen(ev.DTSTART ?? '', tz);
+      const end = parseWhen(ev.DTEND ?? '', tz);
+      if (title && start) {
+        const url = link(ev.URL);
+        const venue = text(ev.LOCATION ?? '');
+        out.push({
+          key: clean(ev.UID) || url || madeKey(title, start.at, tz),
+          title,
+          startsAt: start.at,
+          ...(start.noTime && { noTime: true }),
+          ...(end && !end.noTime && end.at > start.at && { endsAt: end.at }),
+          ...(venue && { venue }),
+          ...(url && { url }),
+          ...(/^CANCELLED/i.test(ev.STATUS ?? '') && { cancelled: true }),
+        });
+      }
+      ev = null;
+    } else if (ev) {
+      const m = /^([A-Za-z-]+)(?:;[^:]*)?:(.*)$/.exec(line); // parameters (TZID, VALUE=DATE) are not needed: the value's shape says it
+      if (m && !(m[1].toUpperCase() in ev)) ev[m[1].toUpperCase()] = m[2].trim();
+    }
+  }
+  return out;
+}
+
+// --- Pages without structured data: what the LLM returns, checked against the page ---
+
+/** One event as the model reports it (convex/finder.ts asks for exactly this shape). */
+export type Read = {
+  title: string;
+  date: string; // 'YYYY-MM-DD'
+  time?: string | null; // 'HH:MM', the city's wall clock
+  endTime?: string | null;
+  venue?: string | null;
+  url?: string | null;
+  free?: boolean | null;
+  priceMin?: number | null; // euros
+  priceMax?: number | null;
+  ageMin?: number | null;
+  cancelled?: boolean | null;
+  categories?: string[] | null; // of EVENT_CATEGORIES, only when the page makes it plain
+  setting?: string | null; // 'outdoor' only when the page says open air
+  quote: string; // the page's own words that state the day (and the time)
+};
+
+const MONTHS = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dez'];
+const EN_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
+const squash = (s: string) => fold(s).replace(/\s+/g, ' ').trim(); // fold turns "März" into "marz": MONTHS is written that way
+
+/**
+ * Is what the model says on the page? Its quote and the title must be there word for word, the quote must hold the day
+ * and (if a time is claimed) the hour, and the month must be in the quote or at least on the page (a "Dezember" heading).
+ * A model that invents an event, or reads the wrong day, fails here and the event is dropped.
+ */
+export function backed(r: Read, text: string) {
+  const hay = squash(text);
+  const quote = squash(r.quote ?? '');
+  const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date ?? '');
+  if (!date || quote.length < 5 || !hay.includes(quote) || !hay.includes(squash(r.title ?? ''))) return false;
+  const nums = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
+  const [month, day] = [+date[2], +date[3]];
+  if (!nums(quote).includes(day)) return false;
+  const names = [MONTHS[month - 1], EN_MONTHS[month - 1]];
+  const hasMonth = (s: string) => names.some((n) => new RegExp(`\\b${n}`).test(s)) || new RegExp(`\\b0?${day}\\.\\s?0?${month}\\b`).test(s);
+  if (!hasMonth(quote) && !hasMonth(hay)) return false;
+  return !r.time || nums(quote).includes(+r.time.slice(0, 2));
+}
+
+/**
+ * The model's events that the page backs, as facts. `base` resolves relative links.
+ * Every extra it reports is checked on its own and dropped (the event stays) when the page does not say it: a price or
+ * an age whose number is nowhere on the page, "free" or "cancelled" without such a word, a category we don't have.
+ */
+export function readFacts(reads: Read[], text: string, tz: string, base: string): Fact[] {
+  return reads.flatMap((r): Fact[] => {
+    if (!backed(r, text)) return [];
+    const start = parseWhen(r.time ? `${r.date}T${r.time}` : r.date, tz);
+    const title = clean(r.title);
+    if (!start || title.length < 2) return [];
+    let end = r.time && r.endTime ? parseWhen(`${r.date}T${r.endTime}`, tz)?.at : undefined;
+    if (end !== undefined && end <= start.at) end += DAY; // "22:00–05:00" ends the next morning
+    let url: string | undefined;
+    try {
+      url = r.url ? link(new URL(r.url, base).toString()) : undefined;
+    } catch {
+      url = undefined;
+    }
+    const says = (n: number) => new RegExp(`(^|\\D)${Math.floor(n)}(\\D|$)`).test(text); // the number stands on the page
+    const euros = [r.priceMin, r.priceMax].filter((n): n is number => typeof n === 'number');
+    const priced = euros.length > 0 && euros.every(says);
+    const [min, max] = priced ? [cents(r.priceMin ?? undefined), cents(r.priceMax ?? undefined)] : [undefined, undefined];
+    const low = min ?? max;
+    const free = r.free === true && /frei|kostenlos|gratis|umsonst|free\b/i.test(text);
+    const categories = [...new Set((r.categories ?? []).filter((c) => EVENT_CATEGORIES.includes(c)))].slice(0, 3);
+    const setting = SETTINGS.find((s) => s === r.setting);
+    return [
+      {
+        key: url && url !== base ? url : madeKey(title, start.at, tz),
+        title,
+        startsAt: start.at,
+        ...(start.noTime && { noTime: true }),
+        ...(end !== undefined && { endsAt: end }),
+        ...(clean(r.venue) && { venue: clean(r.venue) }),
+        ...(url && { url }),
+        ...(free ? { isFree: true } : low !== undefined && low > 0 && { isFree: false, priceMin: low, priceMax: Math.max(low, max ?? low) }),
+        ...(Number.isInteger(r.ageMin) && r.ageMin! >= 0 && r.ageMin! <= 21 && says(r.ageMin!) && { ageMin: r.ageMin! }),
+        ...(r.cancelled === true && /abgesagt|f(ä|ae)llt aus|entf(ä|ae)llt|cancel/i.test(text) && { cancelled: true }),
+        ...(categories.length > 0 && { categories }),
+        ...(setting && (setting === 'indoor' || /open.?air|drau(ß|ss)en|outdoor|im freien|biergarten|hof\b|garten/i.test(text)) && { setting }),
+      },
+    ];
+  });
+}
+
+/** One fact per key (a page that lists an event twice), soonest first. */
+export function uniqueFacts(facts: Fact[]) {
+  const byKey = new Map<string, Fact>();
+  for (const f of facts) if (!byKey.has(f.key)) byKey.set(f.key, f);
+  return [...byKey.values()].sort((a, b) => a.startsAt - b.startsAt);
+}

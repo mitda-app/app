@@ -8,15 +8,15 @@ import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
+import { CardFrame, EventMeta } from '@/components/card-frame';
+import { DealTicket, DealTiers } from '@/components/deal-box';
 import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space, touchTarget, useBrand } from '@/constants/theme';
+import { colors, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
-import type { Strings } from '@/i18n/de';
-import { CardFrame } from '@/screens/feed/event-card';
+import { categoryWords } from '@/utils/categories';
 import { formatDay, formatPrice, formatTime } from '@/utils/format';
-import { formatEuro } from '@/utils/money';
 
 // shortcut: a guest's card picks its brand art from the entry's id; the preview has none, so the art variant can differ.
 const SEED = 'preview';
@@ -72,16 +72,7 @@ export function EventPreview({
             noImage={noImage}
             categories={categories}
             deal={deal ? { firstTier: deal } : null}
-            meta={
-              <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm }}>
-                <ThemedText variant="displayStub" maxFontSizeMultiplier={1.4} style={{ fontVariant: ['tabular-nums'] }}>
-                  {formatTime(startsAt)}
-                </ThemedText>
-                <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1 }}>
-                  {when}
-                </ThemedText>
-              </View>
-            }
+            meta={<EventMeta time={formatTime(startsAt)} where={when} />}
             facts={
               price != null || ageMin != null || ageMax != null ? (
                 <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs, marginTop: space.xxs }}>
@@ -129,7 +120,7 @@ export function PlacePreview({
   categories: string[];
   priceLevel: number;
 }) {
-  const meta = [...categories.map((c) => t(`category.${c as keyof Strings['category']}`, { defaultValue: c })), '€'.repeat(priceLevel)]
+  const meta = [...categoryWords(categories), '€'.repeat(priceLevel)]
     .filter(Boolean)
     .join(' · ');
   return (
@@ -160,7 +151,7 @@ export function PlacePreview({
   );
 }
 
-/** The deal box of a place page (src/components/deal-box.tsx), without the validity lines and the age gate. */
+/** The deal box of a place page: the same ticket and tier rows (src/components/deal-box.tsx), without validity, terms, age gate and action. */
 export function DealPreview({
   title,
   description,
@@ -168,66 +159,20 @@ export function DealPreview({
 }: {
   title: string;
   description?: string | null;
-  tiers: { minGroupSize: number; perk: string; price?: number | null; regularPrice?: number | null }[];
+  tiers: { minGroupSize: number; perk: string; condition?: string | null; price?: number | null; regularPrice?: number | null }[];
 }) {
-  const brand = useBrand();
-  const euro = (cents: number) => `${formatEuro(cents)} €`;
   return (
     <Picture
       label={[t('deal.heading'), title, ...tiers.map((tier) => `${t('deal.tierShort', { count: tier.minGroupSize })}: ${tier.perk}`)].filter(Boolean).join(', ')}>
       <LayoutAnimationConfig skipEntering>
-        <View style={{ backgroundColor: brand.accentContainer, borderRadius: radius.xl, borderCurve: 'continuous', padding: space.lg, gap: space.md }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-            <Icon name="deal" size="inline" color={brand.onAccentContainer} />
-            <ThemedText variant="label" tone="onAccentContainer">
-              {t('deal.heading')}
-            </ThemedText>
-          </View>
-          <ThemedText variant="displaySmall" tone="onAccentContainer">
-            {title}
-          </ThemedText>
+        <DealTicket heading={t('deal.heading')} title={title}>
           {description ? (
             <Appear>
               <ThemedText tone="onAccentContainer">{description}</ThemedText>
             </Appear>
           ) : null}
-          <View style={{ gap: space.sm }}>
-            {tiers.map((tier, i) => (
-              <Appear
-                key={i}
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space.md,
-                  paddingTop: space.sm,
-                  borderTopWidth: 1,
-                  borderTopColor: brand.onAccentContainer + '33', // 20 % hairline, as in deal-box.tsx
-                }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, minWidth: 64 }}>
-                  <Icon name="group" size="inline" color={brand.onAccentContainer} />
-                  <ThemedText variant="headline" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'] }}>
-                    {t('deal.tierShort', { count: tier.minGroupSize })}
-                  </ThemedText>
-                </View>
-                <ThemedText tone="onAccentContainer" style={{ flex: 1 }}>
-                  {tier.perk}
-                </ThemedText>
-                {tier.price == null ? null : (
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <ThemedText variant="headline" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'] }}>
-                      {euro(tier.price)}
-                    </ThemedText>
-                    {tier.regularPrice == null ? null : (
-                      <ThemedText variant="caption" tone="onAccentContainer" style={{ fontVariant: ['tabular-nums'], textDecorationLine: 'line-through' }}>
-                        {euro(tier.regularPrice)}
-                      </ThemedText>
-                    )}
-                  </View>
-                )}
-              </Appear>
-            ))}
-          </View>
-        </View>
+          <DealTiers tiers={tiers} />
+        </DealTicket>
       </LayoutAnimationConfig>
     </Picture>
   );

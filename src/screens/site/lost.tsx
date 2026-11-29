@@ -7,12 +7,12 @@ import { View } from 'react-native';
 
 import { Button } from '@/components/button';
 import { ThemedText } from '@/components/themed-text';
-import { brandBodyBold, control, onPoster, site, siteShell, space } from '@/constants/theme';
+import { control, onPoster, siteShell, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { START_PATH } from '@/utils/start';
 
 import { m } from './motion';
-import { Band, P, SiteLink, SiteNav, SitePage } from './shell';
+import { P, SiteHero, SiteLink, SitePage } from './shell';
 
 // Cropped to their visible pixels (BRAND: big and alone); `aspect` = width / height of the file.
 const ART = {
@@ -27,36 +27,34 @@ export function Lost({ kind, retry }: { kind: keyof typeof ART; retry?: () => vo
   const height = kind === 'missing' ? siteShell.lost.sign : siteShell.lost.cone;
   return (
     <SitePage>
-      <Band tone="poster" size="loose" style={{ paddingTop: space.lg, gap: space.xxl }}>
-        <SiteNav />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap-reverse', alignItems: 'center', justifyContent: 'center', gap: space.xxxl }}>
-          <View style={{ flexGrow: 2, flexShrink: 1, flexBasis: site.wide, gap: space.lg }}>
-            <ThemedText {...m('in')} variant="label" style={[brandBodyBold, { color: onPoster.secondaryLabel }]}>
-              {t(`site.lost.${kind}.eyebrow`)}
-            </ThemedText>
-            <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
-              {t(`site.lost.${kind}.title`)}
-            </ThemedText>
-            <P lead enter={2}>
-              {t(`site.lost.${kind}.body`)}
-            </P>
-            <View {...m('in', 3)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.sm }}>
-              {retry ? (
-                <Button label={t('site.lost.retry')} onPress={retry} style={{ minHeight: control.lg }} />
-              ) : (
-                <Button accessibilityRole="link" label={t('site.lost.home')} onPress={() => router.replace(START_PATH as Href)} style={{ minHeight: control.lg }} />
-              )}
-              {retry ? <SiteLink href={START_PATH} label={t('site.lost.home')} chevron /> : <SiteLink href="/for-places" label={t('site.lost.venues')} chevron />}
-            </View>
-          </View>
-          {/* Decorative: the headline says it. Floats like the start page's blobs. */}
-          <View {...m('in', 2)} style={{ flexShrink: 0 }}>
+      <SiteHero
+        tone="poster"
+        size="loose"
+        eyebrow={t(`site.lost.${kind}.eyebrow`)}
+        artFirst
+        art={
+          // Decorative: the headline says it. Floats like the start page's blobs.
+          <View {...m('in', 2)} style={{ alignItems: 'center' }}>
             <View {...m('float', 1)}>
               <Image source={art.source} contentFit="contain" accessible={false} style={{ height, width: height * art.aspect }} />
             </View>
           </View>
+        }>
+        <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
+          {t(`site.lost.${kind}.title`)}
+        </ThemedText>
+        <P lead enter={2}>
+          {t(`site.lost.${kind}.body`)}
+        </P>
+        <View {...m('in', 3)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.sm }}>
+          {retry ? (
+            <Button label={t('site.lost.retry')} onPress={retry} style={{ minHeight: control.lg }} />
+          ) : (
+            <Button accessibilityRole="link" label={t('site.lost.home')} onPress={() => router.replace(START_PATH as Href)} style={{ minHeight: control.lg }} />
+          )}
+          {retry ? <SiteLink href={START_PATH} label={t('site.lost.home')} chevron /> : <SiteLink href="/for-places" label={t('site.lost.venues')} chevron />}
         </View>
-      </Band>
+      </SiteHero>
     </SitePage>
   );
 }

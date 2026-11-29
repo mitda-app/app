@@ -1,11 +1,13 @@
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useRef, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
+import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import { CITY_TZ, localDate } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { ListRow, reviewBadge, Section, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
@@ -20,14 +22,13 @@ import { colors, duration, ease, radius, space, touchTarget } from '@/constants/
 import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
-import { confirm } from '@/utils/confirm';
 import { formatLong, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { startOfDay, toYmd } from '@/utils/manage-dates';
 
 import { ListSkeleton, Page, Thumb } from '../page';
-import { addDays, cityDate, weekStartOf } from './program';
-import { PickOne } from './shared';
+import { addDays, weekStartOf } from './program';
+import { PickOne, SkipButton } from './shared';
 
 type Row = FunctionReturnType<typeof api.manage.events>[number];
 type Filter = 'live' | 'review' | 'draft' | 'past';
@@ -79,9 +80,6 @@ export function ManageEvents({ org }: { org: string }) {
   const [week, setWeek] = useState(() => weekStartOf(now));
   const [day, setDay] = useState(today);
   const [filter, setFilter] = useState<Filter>();
-  const touchX = useRef(0);
-  const skip = useMutation(api.series.skip);
-  const unskip = useMutation(api.series.unskip);
   const { error, run } = useRun();
 
   const upcoming = useQuery(api.manage.events, { organizerId: org, scope: 'upcoming', now });
@@ -91,6 +89,21 @@ export function ManageEvents({ org }: { org: string }) {
   const past = useKept(useQuery(api.manage.events, needPast ? { organizerId: org, scope: 'past', now } : 'skip'), org);
   const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href);
 
+  const move = (weeks: number) => {
+    haptic.select();
+    setWeek(addDays(week, 7 * weeks));
+    setDay(addDays(day, 7 * weeks));
+  };
+  // Above the early return: a hook.
+  const swipe = usePanGesture({
+    // Sideways only, like the site's stickers (site/picks.tsx): a vertical drag stays the page's scroll.
+    activeOffsetX: [-space.md, space.md],
+    failOffsetY: [-space.md, space.md],
+    runOnJS: true,
+    onDeactivate: (e) => {
+      if (Math.abs(e.translationX) > SWIPE) move(e.translationX < 0 ? 1 : -1);
+    },
+  });
   if (!upcoming) {
     return (
       <Page title={t('manage.content.program')}>
@@ -100,15 +113,17 @@ export function ManageEvents({ org }: { org: string }) {
   }
 
   // shortcut: the queries cap at 100 upcoming / 50 past events, so weeks beyond that look free; page the queries by week when a venue gets there.
-  const all = [...(past ?? []), ...upcoming];
-  const onDay = (ms: number) => all.filter((e) => toYmd(e.startsAt) === toYmd(ms)).sort((a, b) => a.startsAt - b.startsAt);
+  // Grouped once by day, so the week's eight lookups don't each filter and sort every event.
+  const byDay = new Map<string, Row[]>();
+  for (const e of [...(past ?? []), ...upcoming].sort((a, b) => a.startsAt - b.startsAt)) {
+    const key = toYmd(e.startsAt);
+    const list = byDay.get(key);
+    if (list) list.push(e);
+    else byDay.set(key, [e]);
+  }
+  const onDay = (ms: number) => byDay.get(toYmd(ms)) ?? [];
   const days = Array.from({ length: 7 }, (_, i) => addDays(week, i));
   const dayEvents = onDay(day);
-  const move = (weeks: number) => {
-    haptic.select();
-    setWeek(addDays(week, 7 * weeks));
-    setDay(addDays(day, 7 * weeks));
-  };
   const toToday = () => {
     setWeek(weekStartOf(now));
     setDay(today);
@@ -118,17 +133,9 @@ export function ManageEvents({ org }: { org: string }) {
 
   /** Series dates can be left out right here (convex/series.ts skip / unskip). */
   const skipAction = (e: Row) => {
-    if (!e.seriesId || e.startsAt <= now || e.review) return undefined;
-    const date = { organizerId: org, seriesId: e.seriesId, date: e.occurrence ?? cityDate(e.startsAt) };
-    if (e.status === 'cancelled') return <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date), t('manage.content.unskipped'))} />;
-    if (e.status !== 'published') return undefined;
-    return (
-      <Button
-        variant="tonal"
-        label={t('manage.content.skip')}
-        onPress={() => confirm({ title: t('manage.content.skipConfirm'), action: t('manage.content.skip'), onConfirm: () => run(() => skip(date), t('manage.content.skipped')) })}
-      />
-    );
+    if (!e.seriesId || e.startsAt <= now || e.review || (e.status !== 'cancelled' && e.status !== 'published')) return undefined;
+    const date = { organizerId: org, seriesId: e.seriesId, date: e.occurrence ?? localDate(e.startsAt, CITY_TZ) };
+    return <SkipButton date={date} skipped={e.status === 'cancelled'} run={run} />;
   };
 
   return (
@@ -151,65 +158,59 @@ export function ManageEvents({ org }: { org: string }) {
         )}
         {filter ? null : (
           <Appear>
-            <View
-              // A sideways swipe moves by a week; the arrows above do the same for everyone else.
-              onTouchStart={(e) => {
-                touchX.current = e.nativeEvent.pageX;
-              }}
-              onTouchEnd={(e) => {
-                const dx = e.nativeEvent.pageX - touchX.current;
-                if (Math.abs(dx) > SWIPE) move(dx < 0 ? 1 : -1);
-              }}
-              style={{ padding: space.sm }}>
-              {/* Another week: its days crossfade in place, nothing slides (MOTION.md §3). */}
-              <Swap id={week} style={{ flexDirection: 'row', gap: space.xxs }}>
-                {days.map((ms) => {
-                  const count = onDay(ms).length;
-                  const selected = ms === day;
-                  const free = count === 0 && ms >= today;
-                  return (
-                    <Touchable
-                      key={ms}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected }}
-                      accessibilityLabel={`${longDayFmt.format(ms)}, ${t(count === 0 ? 'manage.content.dayFree' : 'manage.content.dayCount', { count })}`}
-                      accessibilityHint={free ? t('manage.content.dayFreeHint') : undefined}
-                      onPress={() => {
-                        // A second tap on a free day opens the form for that date.
-                        if (selected && free) return newOn(ms)();
-                        haptic.select();
-                        setDay(ms);
-                      }}
-                      style={{ flex: 1, minHeight: touchTarget, alignItems: 'center', gap: space.xxs, paddingVertical: space.sm }}>
-                      {/* Select: the picked day's fill fades in, the last one's out. Opacity only, so it stays under Reduce Motion. */}
-                      <Animated.View
-                        style={{
-                          position: 'absolute',
-                          top: 0,
-                          bottom: 0,
-                          left: 0,
-                          right: 0,
-                          borderRadius: radius.md,
-                          borderCurve: 'continuous',
-                          backgroundColor: colors.fill,
-                          opacity: selected ? 1 : 0,
-                          transitionProperty: 'opacity',
-                          transitionDuration: duration.small,
-                          transitionTimingFunction: ease.cssOut,
+            {/* A sideways swipe moves by a week; the arrows above do the same for everyone else. */}
+            <GestureDetector gesture={swipe} touchAction="pan-y">
+              <View style={{ padding: space.sm }}>
+                {/* Another week: its days crossfade in place, nothing slides (MOTION.md §3). */}
+                <Swap id={week} style={{ flexDirection: 'row', gap: space.xxs }}>
+                  {days.map((ms) => {
+                    const count = onDay(ms).length;
+                    const selected = ms === day;
+                    const free = count === 0 && ms >= today;
+                    return (
+                      <Touchable
+                        key={ms}
+                        accessibilityRole="button"
+                        accessibilityState={{ selected }}
+                        accessibilityLabel={`${longDayFmt.format(ms)}, ${t(count === 0 ? 'manage.content.dayFree' : 'manage.content.dayCount', { count })}`}
+                        accessibilityHint={free ? t('manage.content.dayFreeHint') : undefined}
+                        onPress={() => {
+                          // A second tap on a free day opens the form for that date.
+                          if (selected && free) return newOn(ms)();
+                          haptic.select();
+                          setDay(ms);
                         }}
-                      />
-                      <ThemedText variant="caption" tone="secondaryLabel">
-                        {weekdayFmt.format(ms)}
-                      </ThemedText>
-                      <ThemedText variant="headline" tone={ms === today ? 'accent' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
-                        {new Date(ms).getDate()}
-                      </ThemedText>
-                      <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: count > 0 ? colors.label : 'transparent' }} />
-                    </Touchable>
-                  );
-                })}
-              </Swap>
-            </View>
+                        style={{ flex: 1, minHeight: touchTarget, alignItems: 'center', gap: space.xxs, paddingVertical: space.sm }}>
+                        {/* Select: the picked day's fill fades in, the last one's out. Opacity only, so it stays under Reduce Motion. */}
+                        <Animated.View
+                          style={{
+                            position: 'absolute',
+                            top: 0,
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            borderRadius: radius.md,
+                            borderCurve: 'continuous',
+                            backgroundColor: colors.fill,
+                            opacity: selected ? 1 : 0,
+                            transitionProperty: 'opacity',
+                            transitionDuration: duration.small,
+                            transitionTimingFunction: ease.cssOut,
+                          }}
+                        />
+                        <ThemedText variant="caption" tone="secondaryLabel">
+                          {weekdayFmt.format(ms)}
+                        </ThemedText>
+                        <ThemedText variant="headline" tone={ms === today ? 'accent' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
+                          {new Date(ms).getDate()}
+                        </ThemedText>
+                        <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: count > 0 ? colors.label : 'transparent' }} />
+                      </Touchable>
+                    );
+                  })}
+                </Swap>
+              </View>
+            </GestureDetector>
           </Appear>
         )}
         {!filter && week !== weekStartOf(now) ? (

@@ -2,7 +2,6 @@
 // is in the stores. Sits on a poster band (hero, closing), so it takes the poster's colours by the clock.
 import { useMutation } from 'convex/react';
 import { Link } from 'expo-router';
-import { ConvexError } from 'convex/values';
 import { useState } from 'react';
 import { TextInput, View } from 'react-native';
 
@@ -13,15 +12,14 @@ import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, siteShell, space, type } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
+import { errorCode } from '@/utils/manage-error';
 
 import { Css, m } from './motion';
 
 const ERRORS: Record<string, string> = { 'bad email': 'auth.errorEmail', 'disposable email': 'auth.errorDisposable', 'rate limited': 'auth.errorTooMany' };
-
-// Below this window width the field and the button stack: side by side the button would squeeze the address.
-const STACK = 359;
 
 /**
  * One field and one button in a pill, three ticks under it; once sent, "check your inbox" in their place. `center`: the
@@ -30,26 +28,14 @@ const STACK = 359;
 export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
   const join = useMutation(api.waitlist.join);
   const [email, setEmail] = useState('');
-  const [busy, setBusy] = useState(false);
   const [sent, setSent] = useState(false);
-  const [error, setError] = useState<string>();
+  const { busy, error, run } = useRun((e) => t(ERRORS[errorCode(e)] ?? 'site.wait.error'));
   const align = center ? ({ alignSelf: 'center', textAlign: 'center' } as const) : null;
 
   const send = async () => {
     if (busy || !email.trim()) return;
     haptic.tap();
-    setBusy(true);
-    setError(undefined);
-    try {
-      await join({ email });
-      haptic.success();
-      setSent(true);
-    } catch (e) {
-      haptic.error();
-      setError(t(ERRORS[e instanceof ConvexError ? String(e.data) : ''] ?? 'site.wait.error'));
-    } finally {
-      setBusy(false);
-    }
+    if (await run(() => join({ email }))) setSent(true);
   };
 
   if (sent)
@@ -86,7 +72,7 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
         <Button label={t('site.wait.cta')} onPress={send} busy={busy} style={{ minHeight: control.lg }} />
       </View>
       {/* What the address is for, as three ticks instead of fine print. */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs, justifyContent: center ? 'center' : undefined, paddingHorizontal: space.sm }}>
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs, justifyContent: center ? 'center' : undefined }}>
         {(['free', 'once', 'gone'] as const).map((k) => (
           <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
             <Icon name="check" size="inline" color={onPoster.label} />
@@ -97,7 +83,7 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
         ))}
       </View>
       {/* Art. 13 DSGVO: the privacy text right where the address is given (docs/tech/LEGAL.md). */}
-      <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel, paddingHorizontal: space.sm }, align]}>
+      <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }, align]}>
         <Link href="/legal/privacy" style={{ textDecorationLine: 'underline' }}>
           {t('site.wait.privacy')}
         </Link>
@@ -106,9 +92,9 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
   );
 }
 
-// The pill keeps the focus ring (the field inside has none of its own); below `stack` px field and button stack.
+// The pill keeps the focus ring (the field inside has none of its own); below `site.stack` px field and button stack (side by side the button would squeeze the address).
 const CSS = `
 [data-m=wait-row]:focus-within{outline:${siteShell.ring.width}px solid var(--site-fg);outline-offset:${siteShell.ring.offset}px}
 [data-m=site] [data-m=wait-field]:focus-visible{outline:none}
-@media (max-width:${STACK}px){div[data-m=wait-row]{flex-direction:column!important;align-items:stretch!important;border-radius:${radius.xxl}px!important}}
+@media (max-width:${site.stack}px){div[data-m=wait-row]{flex-direction:column!important;align-items:stretch!important;border-radius:${radius.xxl}px!important}}
 `;

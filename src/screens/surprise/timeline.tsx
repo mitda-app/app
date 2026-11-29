@@ -18,7 +18,7 @@ type LatLng = { lat: number; lng: number };
 /** The engine's estimate of a leg. A saved evening's leg may have no minutes (its mode was changed). */
 type Estimate = { mode: Mode; minutes: number | null };
 
-export const MODES: Mode[] = ['walk', 'transit', 'car'];
+const MODES: Mode[] = ['walk', 'transit', 'car'];
 const MODE_ICON = { walk: 'walk', transit: 'transit', car: 'car' } as const;
 
 /** Where a stop is and what it is called: the place, or the event's place (events without one have no spot). */
@@ -73,7 +73,8 @@ export function StopLabel({
         <IconButton
           icon={keep.on ? 'kept' : 'keep'}
           variant={keep.on ? 'fill' : 'plain'}
-          size="sm"
+          // Android and web: a full 48 dp target; a `sm` button's hitSlop can't reach outside this short row there (A35).
+          size={process.env.EXPO_OS === 'ios' ? 'sm' : 'md'}
           color={keep.on ? colors.label : colors.secondaryLabel}
           label={t('surprise.keep', { n })}
           accessibilityState={{ checked: keep.on }}
@@ -102,7 +103,8 @@ function legText(mode: Mode, answer: LegAnswer | undefined, estimate: Estimate |
 }
 
 const NODE = touchTarget - space.md; // the rail's node; the line runs through its middle
-const railLine = { width: 2, flex: 1, minHeight: space.sm, backgroundColor: colors.separator } as const;
+// Android's M3 segments have no room for "ÖPNV 10 Min." on one line: there the minutes go in a caption under each segment.
+const minutesBelow = process.env.EXPO_OS !== 'ios';
 
 /**
  * Between two stop cards: how to get from the one to the next, as a stop on a rail (the mode's icon in the node).
@@ -119,7 +121,6 @@ export function LegRow({
   estimate,
   from,
   to,
-  toName,
   onMode,
 }: {
   mode: Mode;
@@ -133,7 +134,6 @@ export function LegRow({
   estimate?: Estimate | null;
   from: LatLng | null;
   to: LatLng | null;
-  toName: string;
   onMode?: (mode: Mode) => void;
 }) {
   const answer = options?.[mode];
@@ -150,13 +150,15 @@ export function LegRow({
           ? t('surprise.leg.buffer', { min: buffer })
           : null;
   const times = ok ? [t('surprise.leg.times', { leave: formatTime(ok.leaves), arrive: formatTime(ok.arrives) }), status].filter(Boolean).join(' · ') : null;
-  const route = from && to ? () => openRoute(from, to, mode, toName) : undefined;
+  const route = from && to ? () => openRoute(from, to, mode) : undefined;
   const choices = MODES.map((m) => {
     const a = options?.[m];
     const label = t(`surprise.legMode.${m}`);
-    return { value: m, label: a?.kind === 'ok' ? t('surprise.leg.option', { mode: label, min: a.minutes }) : a?.kind === 'none' ? `${label} –` : label };
+    return { value: m, label: a?.kind === 'ok' && !minutesBelow ? t('surprise.leg.option', { mode: label, min: a.minutes }) : a?.kind === 'none' && !minutesBelow ? `${label} –` : label };
   });
   const warn = late > 0;
+  // Read at render, not at module load: the colour follows a light/dark switch (A3).
+  const railLine = { width: 2, flex: 1, minHeight: space.sm, backgroundColor: colors.separator } as const;
   return (
     <View style={{ flexDirection: 'row', gap: space.md }}>
       {/* The rail: a line through the node, from the card above to the card below. */}
@@ -189,7 +191,29 @@ export function LegRow({
             </Swap>
           ) : null}
         </Touchable>
-        {onMode ? <Segmented options={choices} value={mode} onChange={(m) => m !== mode && onMode(m)} /> : null}
+        {onMode ? (
+          <View style={{ gap: space.xs }}>
+            <Segmented options={choices} value={mode} onChange={(m) => m !== mode && onMode(m)} />
+            {minutesBelow ? (
+              // Each mode's minutes under its segment; a mode without a connection says nothing (the line above says why).
+              <View style={{ flexDirection: 'row' }}>
+                {MODES.map((m) => {
+                  const a = options?.[m];
+                  return (
+                    <ThemedText
+                      key={m}
+                      variant="caption"
+                      tone="secondaryLabel"
+                      accessibilityLabel={a?.kind === 'ok' ? t('surprise.leg.option', { mode: t(`surprise.legMode.${m}`), min: a.minutes }) : undefined}
+                      style={{ flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] }}>
+                      {a?.kind === 'ok' ? t('surprise.leg.minutes', { min: a.minutes }) : ' '}
+                    </ThemedText>
+                  );
+                })}
+              </View>
+            ) : null}
+          </View>
+        ) : null}
       </View>
     </View>
   );

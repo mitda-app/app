@@ -1,0 +1,284 @@
+import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { Stack, useRouter, type Href } from 'expo-router';
+import { useEffect, useState } from 'react';
+import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
+
+import { api } from '@convex/_generated/api';
+import { AvatarStack } from '@/components/avatar-stack';
+import { Button } from '@/components/button';
+import { CancelledLine, DecisionLine, DetailEyebrow, DetailPage, DetailSkeleton, heroOf } from '@/components/detail';
+import { ListRow, Section, type BadgeSpec } from '@/components/form';
+import { IconButton } from '@/components/icon-button';
+import { slide, Swap } from '@/components/motion';
+import { PageTitle } from '@/components/page';
+import type { PageMenuItem } from '@/components/page-menu';
+import { ScreenMessage } from '@/components/screen-state';
+import { useGoBack } from '@/components/sheet';
+import { useToast } from '@/components/toast';
+import { categoryColor, space } from '@/constants/theme';
+import { useGate } from '@/hooks/use-nudge';
+import { t } from '@/i18n';
+import { roundArgs } from '@/utils/entry';
+import { confirm } from '@/utils/confirm';
+import { formatShort, formatTime } from '@/utils/format';
+import { openInMaps } from '@/utils/share';
+
+import { useRoundAction } from './action';
+import { leadText, SignDot, spotTitle, statusText, tagWords, useRoundUpdate, useSay } from './parts';
+
+type Round = NonNullable<FunctionReturnType<typeof api.rounds.get>>;
+
+/**
+ * The round page (/r/<id>, docs/tech/SOCIAL.md): the event's own skeleton (picture, title block on the category colour,
+ * the line that decides), so it reads as part of the event. People in it get where and when to meet and who comes,
+ * with their quick messages on the night in the pinned bar; outsiders get who hosts, the tags and the seats.
+ */
+export function RoundPage({ id }: { id: string }) {
+
+  const round = useQuery(api.rounds.get, roundArgs(id));
+  // The host calls it off: the page goes back with the round it had, never a flash of "gone".
+  const [leaving, setLeaving] = useState(false);
+  const [kept, setKept] = useState(round);
+  if (round && round !== kept) setKept(round);
+  const shown = round === null && leaving ? kept : round;
+  const { isAuthenticated, isLoading } = useConvexAuth();
+  // A shared or pushed link opened signed out: the round exists, it just shows itself to accounts only.
+  if (!isLoading && !isAuthenticated) return <SignIn />;
+  return (
+    <Swap id={shown === undefined ? 'loading' : shown ? 'round' : 'gone'} style={{ flex: 1 }}>
+      {shown === undefined ? <DetailSkeleton /> : shown ? <Content round={shown} setLeaving={setLeaving} /> : <Gone />}
+    </Swap>
+  );
+}
+
+function SignIn() {
+  const gate = useGate();
+  return (
+    <>
+      <Stack.Screen options={{ title: '' }} />
+      <ScreenMessage icon="group" title={t('social.rounds.signInTitle')} body={t('social.rounds.signInBody')} action={{ label: t('social.rounds.signIn'), onPress: () => gate('round') }} />
+    </>
+  );
+}
+
+function Gone() {
+  const goBack = useGoBack();
+  return (
+    <>
+      <Stack.Screen options={{ title: '' }} />
+      <ScreenMessage
+        icon="empty"
+        title={t('social.rounds.gone')}
+        body={t('social.rounds.goneBody')}
+        action={{ label: t('common.back'), onPress: goBack }}
+      />
+    </>
+  );
+}
+
+function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: boolean) => void }) {
+  const router = useRouter();
+  const toast = useToast();
+  const { run, busy, error } = useRoundAction();
+  const join = useMutation(api.rounds.join);
+  const leave = useMutation(api.rounds.leave);
+  const answer = useMutation(api.rounds.answer);
+  const say = useSay();
+  const update = useRoundUpdate();
+  // Actions here have no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
+  useEffect(() => {
+    if (error) toast.show(error);
+  }, [error, toast]);
+
+  const { event, my, meet } = round;
+  const host = my === 'host';
+  const inside = host || my === 'accepted';
+  const live = !event.cancelled;
+  const others = round.people - 1;
+  const tags: BadgeSpec[] = tagWords(round.tags).map((label) => ({ label, tone: 'muted' }));
+  const me = round.who.find((w) => w.me);
+  const edit = (what: 'spot' | 'time' | 'sign' | 'tags' | 'say') => router.push(`/round/edit?id=${round._id}&what=${what}` as Href);
+  const report = (name: string, about?: string) =>
+    router.push(`/report?kind=round&id=${round._id}&name=${encodeURIComponent(name)}${about ? `&about=${about}` : ''}` as Href);
+
+  // Where the round meets, for Route: the pre-drink place, else the event's place.
+  const target =
+    meet?.spot === 'place' && meet.place ? { name: `${meet.place.name}, ${meet.place.address}`, at: meet.place } : event.lat != null && event.lng != null ? { name: event.placeName ?? event.title, at: { lat: event.lat, lng: event.lng } } : null;
+  const route = target ? () => void openInMaps(target.name, target.at) : undefined;
+
+  // "Melden" for each other person: the ··· menu, so no row carries a flag. Without an id it is the host (rounds.report).
+  const reportable = inside ? [...round.who.filter((w) => !w.me).map((w) => ({ name: w.name, about: w._id as string })), ...round.requests.map((r) => ({ name: r.name, about: r.userId as string }))] : [{ name: round.host, about: undefined }];
+  const menu: PageMenuItem[] = [
+    { title: t('social.rounds.toEvent'), icon: 'calendar', onPress: () => router.push({ pathname: '/e/[id]', params: { id: event._id } }) },
+    ...reportable.filter((p) => p.name).map((p) => ({ title: t('social.rounds.reportPerson', { name: p.name }), icon: 'flag' as const, onPress: () => report(p.name, p.about) })),
+  ];
+
+  const cancel = () =>
+    confirm({
+      title: t('social.rounds.cancel'),
+      body: t('social.rounds.cancelConfirm'),
+      action: t('social.rounds.cancel'),
+      cancel: t('social.rounds.keep'),
+      onConfirm: async () => {
+        setLeaving(true);
+        if (await run(() => leave({ roundId: round._id }), { done: t('social.rounds.done.cancelled') })) router.back();
+        else setLeaving(false);
+      },
+    });
+
+  const mine = me?.say ?? null;
+  const here = mine === 'here';
+  const bar =
+    live && my === null ? (
+      // The one filled action for an outsider.
+      <Button
+        label={t('social.rounds.join')}
+        accessibilityLabel={t('social.rounds.joinLabel', { name: round.host })}
+        style={{ flex: 1 }}
+        busy={busy}
+        disabled={round.spotsLeft <= 0}
+        onPress={() => run(() => join({ roundId: round._id }), { done: t('social.rounds.done.joined', { name: round.host }) })}
+      />
+    ) : inside && round.canSay ? (
+      // On the night: "Bin da" is the one tap that matters; the other messages sit behind the icon (and, once there, the button).
+      <>
+        <Button
+          icon={here ? 'check' : undefined}
+          label={t(here ? 'social.rounds.youHere' : 'social.rounds.say.here')}
+          accessibilityState={{ checked: here }}
+          style={{ flex: 1 }}
+          busy={busy}
+          onPress={here ? () => edit('say') : () => run(() => say({ roundId: round._id, say: 'here' }), { done: t('social.rounds.done.said') })}
+        />
+        <IconButton icon="more" label={t('social.rounds.sayMore')} iconSize="body" onPress={() => edit('say')} />
+      </>
+    ) : undefined;
+
+  return (
+    <DetailPage
+      title={event.title}
+      {...heroOf('event', event)}
+      tint={categoryColor(event.categories).soft}
+      menu={menu}
+      bar={bar}
+      head={
+        <PageTitle
+          title={event.title}
+          titleStyle={live ? undefined : { textDecorationLine: 'line-through' }}
+          eyebrow={
+            <>
+              <DetailEyebrow
+                badge={my === 'accepted' ? t('social.rounds.accepted') : my === 'pending' ? t('social.rounds.pending') : null}
+                words={[host ? t('social.rounds.yours') : t('social.rounds.eyebrow', { name: round.host }), round.crewOnly ? t('social.rounds.crewOnly') : ''].filter(Boolean)}
+              />
+              {live ? null : <CancelledLine />}
+            </>
+          }>
+          <DecisionLine parts={[formatShort(event.startsAt), event.placeName]} />
+        </PageTitle>
+      }>
+      {/* The host's open requests first: the push that brought them here was about one. */}
+      {host && round.requests.length ? (
+        <Section title={t('social.rounds.requestsHeading')}>
+          {round.requests.map((r) => (
+            <ListRow
+              key={r._id}
+              leading={<AvatarStack names={[r.name]} />}
+              title={r.name}
+              subtitle={t('social.rounds.wants')}
+              trailing={
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+                  <Button variant="plain" label={t('social.rounds.no')} accessibilityLabel={t('social.rounds.noLabel', { name: r.name })} disabled={busy} onPress={() => run(() => answer({ memberId: r._id, accept: false }))} />
+                  <Button
+                    variant="tonal"
+                    label={t('social.rounds.yes')}
+                    accessibilityLabel={t('social.rounds.yesLabel', { name: r.name })}
+                    disabled={busy}
+                    onPress={() => run(() => answer({ memberId: r._id, accept: true }), { done: t('social.rounds.done.accepted', { name: r.name }) })}
+                  />
+                </View>
+              }
+            />
+          ))}
+        </Section>
+      ) : null}
+
+      {inside && meet ? (
+        // Each fact has one action: Route for people in it; the host changes it (Route stays on a long press).
+        <Section title={t('social.rounds.meetHeading')}>
+          <ListRow
+            key="spot"
+            icon="place"
+            title={spotTitle(meet.spot, meet.place?.name)}
+            subtitle={(meet.spot === 'place' ? meet.place?.address : event.placeName) ?? undefined}
+            accessibilityRole={host ? 'button' : 'link'}
+            accessory={host ? 'chevron' : 'external'}
+            onPress={host ? () => edit('spot') : route}
+            longPress={host && route ? { label: t('social.rounds.routeLabel'), onPress: route } : undefined}
+          />
+          <ListRow key="time" icon="time" title={formatTime(meet.at)} subtitle={leadText(meet.lead)} onPress={host ? () => edit('time') : undefined} />
+          {meet.sign ? (
+            <ListRow key="sign" leading={<SignDot sign={meet.sign} />} title={t(`social.rounds.sign.${meet.sign}`)} subtitle={t('social.rounds.signLabel')} onPress={host ? () => edit('sign') : undefined} />
+          ) : host ? (
+            <ListRow key="sign" icon="eye" title={t('social.rounds.signAdd')} accessory="add" onPress={() => edit('sign')} />
+          ) : null}
+        </Section>
+      ) : null}
+
+      {inside ? (
+        <Section title={t('social.rounds.whoHeading')} footer={host && round.crewOnly ? t('social.rounds.crewHint') : undefined}>
+          {round.who.map((w) => {
+            const name = w.me ? t('social.rounds.me') : w.name;
+            return (
+              <ListRow
+                key={w._id}
+                leading={<AvatarStack names={[w.name]} />}
+                meta={w.host && !w.me ? t('social.rounds.hostMeta') : undefined}
+                title={w.plus > 0 ? t('social.rounds.title', { name, count: w.plus }) : name}
+                // The latest quick message: it cross-fades in place when it changes.
+                subtitle={statusText(w.say, w.sayAt)}
+                badges={w.host ? tags : undefined}
+                // The host's own row is where the tags change.
+                onPress={host && w.me ? () => edit('tags') : undefined}
+              />
+            );
+          })}
+        </Section>
+      ) : (
+        <Section title={t('social.rounds.roundHeading')} footer={my === 'pending' ? t('social.rounds.waiting', { name: round.host }) : t('social.rounds.locked', { name: round.host })}>
+          <ListRow
+            leading={<AvatarStack names={[round.host]} />}
+            title={others > 0 ? t('social.rounds.title', { name: round.host, count: others }) : round.host}
+            subtitle={round.spotsLeft > 0 ? t('social.rounds.spots', { count: round.spotsLeft }) : t('social.rounds.full')}
+            badges={tags}
+          />
+        </Section>
+      )}
+
+      {/* The quiet ways out, last. A section above that grows pushes them: they glide. */}
+      <Animated.View layout={slide} style={{ alignItems: 'flex-start', gap: space.sm }}>
+        {host && round.crewOnly && live ? (
+          <Button
+            variant="tonal"
+            icon="group"
+            label={t('social.rounds.openAll')}
+            disabled={busy}
+            onPress={() => run(() => update({ roundId: round._id, crewOnly: false }), { done: t('social.rounds.done.opened') })}
+          />
+        ) : null}
+        {host ? (
+          <Button variant="plain" tone="destructive" label={t('social.rounds.cancel')} disabled={busy} onPress={cancel} />
+        ) : my ? (
+          <Button
+            variant="plain"
+            label={t(my === 'pending' ? 'social.rounds.withdraw' : 'social.rounds.leave')}
+            disabled={busy}
+            onPress={() => run(() => leave({ roundId: round._id }), { done: t(my === 'pending' ? 'social.rounds.done.withdrawn' : 'social.rounds.done.left') })}
+          />
+        ) : null}
+      </Animated.View>
+    </DetailPage>
+  );
+}

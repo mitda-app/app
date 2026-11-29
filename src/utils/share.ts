@@ -3,81 +3,108 @@ import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { Share } from 'react-native';
 
+import { visitorPlatform } from '@/utils/app-links';
 import { haptic } from '@/utils/haptics';
+import { WEB_ORIGIN } from '@/utils/origins';
 
-// Public web origin for shared links (no domain yet). Falls back to the app/dev URL.
-const WEB_URL = process.env.EXPO_PUBLIC_WEB_URL;
-export const publicUrl = (path: string) => (WEB_URL ? WEB_URL.replace(/\/$/, '') + path : Linking.createURL(path));
+const web = process.env.EXPO_OS === 'web';
+
+/** A shared link: on the public site; without one (dev) the app/dev URL. Server pages use structured-data `siteUrl`. */
+export const publicUrl = (path: string) => (WEB_ORIGIN ? WEB_ORIGIN + path : Linking.createURL(path));
 
 /**
- * Native share sheet (iOS share sheet / Android sharesheet); web uses the Web Share API, else copies.
- * Returns 'copied' so the caller can show an inline confirmation (haptics are never the only feedback).
+ * Native share sheet (iOS share sheet / Android sharesheet). The web shares through the Web Share API on a phone only;
+ * a desktop browser copies the link (its share dialog is not what anyone expects there), and shares only if copying is
+ * refused. Returns 'copied' so the caller can show an inline confirmation (haptics are never the only feedback), and
+ * 'failed' when neither worked.
  */
-export async function shareLink(path: string, title: string): Promise<'shared' | 'copied'> {
+export async function shareLink(path: string, title: string): Promise<'shared' | 'copied' | 'failed'> {
   const url = publicUrl(path);
-  if (process.env.EXPO_OS === 'web' && !navigator.share) {
-    await copyLink(path);
-    return 'copied';
+  if (web && !(visitorPlatform() && navigator.share)) {
+    if (await copyLink(path)) return 'copied';
+    if (!navigator.share) return 'failed';
   }
   try {
-    if (process.env.EXPO_OS === 'web') await navigator.share({ title, url });
+    if (web) await navigator.share({ title, url });
     // iOS shows `url` as a rich link; Android only reads `message`.
     else await Share.share(process.env.EXPO_OS === 'ios' ? { url, message: title } : { message: `${title}\n${url}`, title });
-  } catch {
-    // User dismissed the sheet: nothing to do.
+  } catch (e) {
+    // Dismissed: nothing to do. The web's share refused for another reason (no permission, gesture spent): copy instead.
+    if (web && (e as Error | undefined)?.name !== 'AbortError') return (await copyLink(path)) ? 'copied' : 'failed';
   }
   return 'shared';
 }
 
+/** Copies the link; false when the browser refuses (no permission, page not focused). */
 export async function copyLink(path: string) {
-  await Clipboard.setStringAsync(publicUrl(path));
+  try {
+    await Clipboard.setStringAsync(publicUrl(path));
+  } catch {
+    return false;
+  }
   haptic.success();
-}
-
-/** Public transport from `from` to `to` in Apple Maps or Google Maps: their live times and alternatives (docs/tech/TRANSIT.md). */
-export function openTransitRoute(app: 'apple' | 'google', from: { lat: number; lng: number }, to: { lat: number; lng: number }) {
-  const a = `${from.lat},${from.lng}`;
-  const b = `${to.lat},${to.lng}`;
-  // Google's universal link opens the app when it's installed, else the website.
-  const url = app === 'apple' ? `maps://?saddr=${a}&daddr=${b}&dirflg=r` : `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}&travelmode=transit`;
-  return Linking.openURL(url);
-}
-
-/** From one stop of an evening to the next in that travel mode: Apple Maps on iOS, Google Maps elsewhere (docs/tech/SURPRISE_ME.md). */
-// `_toName`: neither maps URL labels a directions target given as coordinates; kept so a later label needs no caller change.
-export function openRoute(from: { lat: number; lng: number }, to: { lat: number; lng: number }, mode: 'walk' | 'transit' | 'car', _toName: string) {
-  const a = `${from.lat},${from.lng}`;
-  const b = `${to.lat},${to.lng}`;
-  const url =
-    process.env.EXPO_OS === 'ios'
-      ? `maps://?saddr=${a}&daddr=${b}&dirflg=${{ walk: 'w', transit: 'r', car: 'd' }[mode]}`
-      : `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}&travelmode=${{ walk: 'walking', transit: 'transit', car: 'driving' }[mode]}`;
-  return Linking.openURL(url);
+  return true;
 }
 
 /**
- * Opens the system maps app with the address (Apple Maps on iOS, Google Maps / chooser elsewhere).
- * `at`: a point the address doesn't say, e.g. an entrance of a big site; `query` is then only the label of its pin.
+ * Opens a URL outside the app. Web: another site in a new tab (in place when the browser blocks it, e.g. after an
+ * await), mail and phone links in place, so no empty tab is left behind. Native: the OS.
  */
-export function openInMaps(query: string, at?: { lat: number; lng: number }) {
-  const q = encodeURIComponent(query);
-  const ll = at && `${at.lat},${at.lng}`;
-  const url =
-    process.env.EXPO_OS === 'ios'
-      ? `maps://?q=${q}${ll ? `&ll=${ll}` : ''}`
-      : process.env.EXPO_OS === 'android'
-        ? ll
-          ? `geo:0,0?q=${ll}(${q})`
-          : `geo:0,0?q=${q}`
-        : `https://www.google.com/maps/search/?api=1&query=${ll ?? q}`;
-  return Linking.openURL(url);
+export function openUrl(url: string) {
+  if (!web) return Linking.openURL(url);
+  if (/^(mailto|tel):/i.test(url)) location.href = url;
+  else {
+    const tab = window.open(url, '_blank');
+    if (tab) tab.opener = null;
+    else location.href = url;
+  }
+  return Promise.resolve();
 }
 
-/** Searches `query` around `at` in the maps app, e.g. taxis near the venue (Apple Maps on iOS, Google Maps elsewhere). */
-export function openNearby(query: string, at: { lat: number; lng: number }) {
+// Apple Maps: the app's own scheme on iOS, its universal link for an iPhone's browser (which opens the Maps app).
+const appleMaps = process.env.EXPO_OS === 'ios' ? 'maps://' : 'https://maps.apple.com/';
+const apple = () => visitorPlatform() === 'ios';
+
+type LatLng = { lat: number; lng: number };
+const modes = { walk: ['w', 'walking'], transit: ['r', 'transit'], car: ['d', 'driving'] } as const;
+
+/** Directions from `from` to `to` in that travel mode, in Apple Maps or Google Maps (whose universal link opens the app when it's installed, else the website). */
+function openDirections(app: 'apple' | 'google', from: LatLng, to: LatLng, mode: keyof typeof modes) {
+  const a = `${from.lat},${from.lng}`;
+  const b = `${to.lat},${to.lng}`;
+  const [apple, google] = modes[mode];
+  return openUrl(
+    app === 'apple' ? `${appleMaps}?saddr=${a}&daddr=${b}&dirflg=${apple}` : `https://www.google.com/maps/dir/?api=1&origin=${a}&destination=${b}&travelmode=${google}`,
+  );
+}
+
+/** Public transport from `from` to `to` in Apple Maps or Google Maps: their live times and alternatives (docs/tech/TRANSIT.md). */
+export const openTransitRoute = (app: 'apple' | 'google', from: LatLng, to: LatLng) => openDirections(app, from, to, 'transit');
+
+/** From one stop of an evening to the next in that travel mode: Apple Maps on an iPhone, Google Maps elsewhere (docs/tech/SURPRISE_ME.md). */
+export const openRoute = (from: LatLng, to: LatLng, mode: keyof typeof modes) => openDirections(apple() ? 'apple' : 'google', from, to, mode);
+
+/**
+ * Opens the system maps app with the address (Apple Maps on an iPhone, Google Maps / chooser elsewhere).
+ * `at`: a point the address doesn't say, e.g. an entrance of a big site; `query` is then only the label of its pin.
+ */
+export function openInMaps(query: string, at?: LatLng) {
   const q = encodeURIComponent(query);
-  const url = process.env.EXPO_OS === 'ios' ? `maps://?q=${q}&sll=${at.lat},${at.lng}&z=15` : `https://www.google.com/maps/search/${q}/@${at.lat},${at.lng},15z`;
-  return Linking.openURL(url);
+  const ll = at && `${at.lat},${at.lng}`;
+  const url = apple()
+    ? `${appleMaps}?q=${q}${ll ? `&ll=${ll}` : ''}`
+    : process.env.EXPO_OS === 'android'
+      ? ll
+        ? `geo:0,0?q=${ll}(${q})`
+        : `geo:0,0?q=${q}`
+      : `https://www.google.com/maps/search/?api=1&query=${ll ?? q}`;
+  return openUrl(url);
+}
+
+/** Searches `query` around `at` in the maps app, e.g. taxis near the venue (Apple Maps on an iPhone, Google Maps elsewhere). */
+export function openNearby(query: string, at: LatLng) {
+  const q = encodeURIComponent(query);
+  return openUrl(apple() ? `${appleMaps}?q=${q}&sll=${at.lat},${at.lng}&z=15` : `https://www.google.com/maps/search/${q}/@${at.lat},${at.lng},15z`);
 }
 
 /** "Auf Karte zeigen": the map tab, flown to this place with its pin highlighted (src/screens/map/index.tsx). */

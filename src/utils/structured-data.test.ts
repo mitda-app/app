@@ -24,6 +24,8 @@ const event = {
 test('event line: when, where, price', () => {
   assert.equal(eventLine(event), 'Fr., 27. Nov., 20:00 · Atomino · ab 12 €');
   assert.equal(eventLine({ ...event, isFree: true, place: null }), 'Fr., 27. Nov., 20:00 · kostenlos');
+  // Cents as everywhere on cards: "6,50 €", never "6,5 €".
+  assert.equal(eventLine({ ...event, priceMin: 650 }), 'Fr., 27. Nov., 20:00 · Atomino · ab 6,50 €');
 });
 
 test('event JSON-LD has what Google requires for event listings', () => {

@@ -1,7 +1,6 @@
 import { useAction } from 'convex/react';
-import { ConvexError } from 'convex/values';
 import * as Location from 'expo-location';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -14,7 +13,7 @@ import { SectionHeader } from '@/components/card';
 import { Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { Sheet, useCloseSheet } from '@/components/sheet';
+import { Sheet, useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { StatusLine } from '@/components/status-line';
@@ -27,12 +26,20 @@ import { useHomeStop, useWayHome } from '@/hooks/use-home';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { heimwegSupported } from '@/live/heimweg';
+import { visitorPlatform } from '@/utils/app-links';
 import { formatDate, formatTime } from '@/utils/format';
 import { guestToken, type HomeStop } from '@/utils/guest';
+import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { haptic } from '@/utils/haptics';
+import { errorCode } from '@/utils/manage-error';
 import { openNearby, openTransitRoute } from '@/utils/share';
 
 const label = (s: Spot) => (s.area ? `${s.name}, ${s.area}` : s.name);
+/** Street and number, or the stop without its leading town ("Wurzen, Bahnhof" → "Bahnhof"); a town stays itself. */
+const short = (s: Spot) => {
+  const [head, ...rest] = s.name.split(/,\s*/);
+  return s.kind === 'stop' && rest.length ? rest.join(', ') : s.kind === 'address' ? s.name : head;
+};
 const spotIcon = { stop: 'transit', address: 'home', place: 'place' } as const;
 
 /** Where home is (/home): your position, or an address, stop or town. Kept on this device only (docs/tech/TRANSIT.md). */
@@ -42,7 +49,11 @@ export function HomeSheet() {
   const search = useAction(api.transit.search);
   const here = useAction(api.transit.here);
   const toast = useToast();
-  const close = useCloseSheet();
+  const close = useGoBack();
+  // Results lean toward the event or place the sheet came from (`/home?lat=&lng=`), else toward the city.
+  const params = useLocalSearchParams<{ lat?: string; lng?: string }>();
+  const nearLat = Number(params.lat ?? city?.lat);
+  const nearLng = Number(params.lng ?? city?.lng);
   const [text, setText] = useState('');
   const [results, setResults] = useState<{ q: string; spots: Spot[] }>();
   const [locating, setLocating] = useState(false);
@@ -54,7 +65,8 @@ export function HomeSheet() {
     let live = true;
     // Wait for a pause in typing: one search per word, not per letter.
     const timer = setTimeout(() => {
-      search({ text: q, guestToken: guestToken() })
+      const near = Number.isFinite(nearLat) && Number.isFinite(nearLng) ? { lat: nearLat, lng: nearLng } : undefined;
+      search({ text: q, near, guestToken: guestToken() })
         .catch(() => [])
         .then((spots) => live && setResults({ q, spots }));
     }, 250);
@@ -62,7 +74,7 @@ export function HomeSheet() {
       live = false;
       clearTimeout(timer);
     };
-  }, [text, search]);
+  }, [text, search, nearLat, nearLng]);
 
   const pick = (next: HomeStop) => {
     haptic.success();
@@ -79,7 +91,7 @@ export function HomeSheet() {
       const { coords } = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
       const at = { lat: coords.latitude, lng: coords.longitude };
       const spot = await here({ at, guestToken: guestToken() }).catch(() => null);
-      pick({ name: spot ? label(spot) : t('home.myLocation'), ...at });
+      pick({ name: spot ? label(spot) : t('home.myLocation'), short: spot ? short(spot) : undefined, ...at });
     } catch (e) {
       haptic.error();
       setError(e instanceof Error && e.message === t('home.locationDenied') ? e.message : t('home.locationFailed'));
@@ -116,7 +128,7 @@ export function HomeSheet() {
       <Field
         flush
         label={t('home.search')}
-        placeholder={home?.name ?? t('home.searchHint', { city: city?.name ?? 'Chemnitz' })}
+        placeholder={home?.name ?? t('home.searchHint', { city: city?.name ?? DEFAULT_CITY_NAME })}
         value={text}
         onChangeText={setText}
         autoCapitalize="words"
@@ -139,7 +151,7 @@ export function HomeSheet() {
           ) : (
             <Section>
               {shown.map((s) => (
-                <ListRow key={`${s.name}|${s.area}|${s.lat}`} icon={spotIcon[s.kind]} title={s.name} subtitle={s.area || undefined} onPress={() => pick({ name: label(s), lat: s.lat, lng: s.lng })} />
+                <ListRow key={`${s.name}|${s.area}|${s.lat}`} icon={spotIcon[s.kind]} title={s.name} subtitle={s.area || undefined} onPress={() => pick({ name: label(s), short: short(s), lat: s.lat, lng: s.lng, ...(s.kind === 'stop' && { stop: true }) })} />
               ))}
             </Section>
           )}
@@ -150,18 +162,18 @@ export function HomeSheet() {
 }
 
 /** A time as a flamingo ticket, on its own line over the words (side by side it squeezed them). */
-function Stub({ ms, icon = 'transit' }: { ms: number; icon?: 'transit' | 'walk' }) {
-  return <StubTile icon={icon} big={formatTime(ms)} color={categoryColors.pink.soft} />;
+function Stub({ ms }: { ms: number }) {
+  return <StubTile icon="transit" big={formatTime(ms)} color={categoryColors.pink.soft} />;
 }
 
-/** The last connection leads with the time to leave (the sheet's promise), the departure under it. */
+/** The last connection leads with the time to leave (the sheet's promise); the tram says it is a ride, not a walk home. */
 function Leave({ c }: { c: Connection }) {
   return (
-    <View style={{ gap: space.xs }}>
-      <ThemedText variant="subhead" tone="secondaryLabel">
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+      <Stub ms={leaveAt(c)} />
+      <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1 }}>
         {t('home.leave')}
       </ThemedText>
-      <Stub ms={leaveAt(c)} icon={c.walkMin > 0 ? 'walk' : 'transit'} />
     </View>
   );
 }
@@ -176,7 +188,9 @@ function Companion(props: Parameters<typeof useHeimweg>[0]) {
   const [busy, setBusy] = useState(false);
   if (!available || (!on && !canRemind(props.answer))) return null;
   // The label says what happens ("Erinnere mich um 01:39"), so it needs no hint; without a push time ahead, the general one.
-  const at = answer ? remindAt(answer) : null;
+  // The card's own answer, so the label and the card never disagree; the server's newest stands in without one.
+  const shown = props.answer ?? answer;
+  const at = shown ? remindAt(shown) : null;
   const label = at ? t(on ? 'home.remindingAt' : 'home.remindAt', { time: formatTime(at) }) : t('home.companion');
   const hint = on ? (heimwegSupported() ? t('home.companionLive') : undefined) : at ? undefined : t('home.companionHint');
   const toggle = async (next: boolean) => {
@@ -195,7 +209,7 @@ function Companion(props: Parameters<typeof useHeimweg>[0]) {
       }
     } catch (e) {
       haptic.error();
-      toast.show(t(e instanceof ConvexError && e.data === 'rate limited' ? 'home.companionTooMany' : 'home.companionFailed'));
+      toast.show(t(errorCode(e) === 'rate limited' ? 'home.companionTooMany' : 'home.companionFailed'));
     } finally {
       setBusy(false);
     }
@@ -203,8 +217,6 @@ function Companion(props: Parameters<typeof useHeimweg>[0]) {
   return <SwitchRow label={label} hint={hint} value={on} onValueChange={toggle} />;
 }
 
-/** The maps app the answer opens: the system's own on iOS, Google Maps elsewhere. iOS keeps a Google Maps row too. */
-const mapsApp = process.env.EXPO_OS === 'ios' ? 'apple' : 'google';
 // shortcut: GTFS stop names lead with their town ("Chemnitz, Morgenleite"); only the region's own city is dropped, so "Flöha, Bahnhof" keeps its town. Move to the import once a region names its stops differently.
 const stopName = (stop: string, city: string) => {
   const [head, ...rest] = stop.split(/,\s*/);
@@ -218,7 +230,6 @@ const stopName = (stop: string, city: string) => {
  * pages): the answer alone. `footerCredit={false}`: the page's footer carries the data credit (detail pages).
  */
 export function WayHome({ from, after, title, target, compact, footerCredit = true }: { from: LatLng; after: number; title?: string; target?: string; compact?: boolean; footerCredit?: boolean }) {
-  const router = useRouter();
   const { home, answer } = useWayHome(from, after);
   const { city } = useCity();
 
@@ -228,27 +239,27 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
       <Animated.View layout={slide} style={{ gap: space.sm }}>
         <SectionHeader title={t('home.section')} />
         <Section>
-          <ListRow icon="transit" title={t('home.ask')} subtitle={t('home.askHint')} onPress={() => router.push('/home')} />
+          <ListRow icon="transit" title={t('home.ask')} subtitle={t('home.askHint')} href={{ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }} />
         </Section>
       </Animated.View>
     );
   }
 
+  // The maps app the answer opens: the system's own on an iPhone (the app or Safari), Google Maps elsewhere; iOS keeps Google Maps on a long-press.
+  const mapsApp = visitorPlatform() === 'ios' ? 'apple' : 'google';
   const to = { lat: home.lat, lng: home.lng };
   const route = () => openTransitRoute(mapsApp, from, to);
-  const cityName = city?.name ?? 'Chemnitz';
-  const where = (stop: string, walkMin: number) => (walkMin > 0 ? t('home.fromWalk', { stop: stopName(stop, cityName), min: walkMin }) : t('home.from', { stop: stopName(stop, cityName) }));
+  const cityName = city?.name ?? DEFAULT_CITY_NAME;
   const live = answer?.kind === 'last' ? answer.last.live : answer?.kind === 'gone' ? answer.first.live : false;
-  // Planned or live sits by the times it is about, not under the card.
+  // A notice under the card, with the data credit where the page has none of its own.
   const status = live ? t('home.live') : t('home.planned');
   // Every answer opens the route: the maps app has live times and the alternatives. iOS keeps Google Maps on a long-press.
   const google = !compact && mapsApp === 'apple' ? { label: t('home.googleMaps'), onPress: () => openTransitRoute('google', from, to) } : undefined;
   const open = { accessibilityRole: 'link', accessory: 'external', onPress: route, longPress: google } as const;
   const result = !answer ? (
-    // The shape of the usual answer (label, stub, walk, departure), so the card keeps its height when it arrives.
+    // The shape of the usual answer (stub, connection, walk), so the card keeps its height when it arrives.
     <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xxs }}>
-      <View style={{ marginBottom: space.xs, gap: space.xs }}>
-        <Skeleton width="25%" height={type.subhead.lineHeight} />
+      <View style={{ marginBottom: space.xs }}>
         <Skeleton width="30%" height={type.displaySmall.lineHeight + space.xs * 2} />
       </View>
       <Skeleton width="50%" height={type.headline.lineHeight} />
@@ -258,11 +269,17 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
     <ListRow
       {...open}
       above={<Leave c={answer.last} />}
-      title={answer.last.walkMin > 0 ? t('home.walkTo', { min: answer.last.walkMin, stop: stopName(answer.last.stop, cityName) }) : t('home.fromStop', { stop: stopName(answer.last.stop, cityName) })}
-      subtitle={`${t('home.lastAt', { time: formatTime(answer.last.departs) })} · ${status}`}
+      title={t('home.lastFrom', { time: formatTime(answer.last.departs), stop: stopName(answer.last.stop, cityName) })}
+      subtitle={answer.last.walkMin > 0 ? t('home.walkToStop', { min: answer.last.walkMin }) : undefined}
     />
   ) : answer.kind === 'gone' ? (
-    <ListRow {...open} above={<Stub ms={answer.first.departs} />} title={t('home.gone')} subtitle={`${where(answer.first.stop, answer.first.walkMin)} · ${status}`} />
+    // Nothing tonight: said plainly, the first one in the morning as the way out.
+    <ListRow
+      {...open}
+      icon="transit"
+      title={t('home.unknown')}
+      subtitle={t('home.firstFrom', { time: formatTime(answer.first.departs), stop: stopName(answer.first.stop, cityName) })}
+    />
   ) : answer.kind === 'walk' ? (
     <ListRow {...open} icon="home" title={t('home.walk', { min: answer.walkMin })} />
   ) : answer.kind === 'unpublished' ? (
@@ -280,14 +297,24 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
         accessory={
           compact ? undefined : (
             // Changing home is rare: a quiet button by the header, not a row in the answer. The street is enough to recognise it.
-            <Button variant="plain" icon="home" label={home.name.split(',')[0]} accessibilityLabel={t('home.change', { name: home.name })} onPress={() => router.push('/home')} />
+            <Button
+              variant="plain"
+              truncate
+              icon="home"
+              label={home.short ?? home.name.split(',')[0]}
+              accessibilityLabel={t('home.change', { name: home.name })}
+              href={{ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }}
+              // Flush with the card's edge, not inset by a button's padding.
+              style={{ paddingHorizontal: 0 }}
+            />
           )
         }
       />
-      <Section footer={footerCredit ? t('home.credit') : undefined}>
+      <Section footer={[answer?.kind === 'last' || answer?.kind === 'gone' ? status : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ') || undefined}>
         {/* The skeleton fades into the answer, and a new answer (a later night, live times) into the old. */}
         <Swap id={shownId}>{result}</Swap>
-        {!compact && title && target ? <Companion from={from} after={after} title={title} target={target} home={home} answer={answer} /> : null}
+        {/* Native only (the web has no reminders): an empty Companion would still get the section's hairline. */}
+        {!compact && title && target && process.env.EXPO_OS !== 'web' ? <Companion from={from} after={after} title={title} target={target} home={home} answer={answer} /> : null}
         {answer?.kind === 'gone' || answer?.kind === 'unknown' ? (
           <ListRow accessibilityRole="link" icon="taxi" title={t('home.taxi')} accessory="external" onPress={() => openNearby('Taxi', from)} />
         ) : null}

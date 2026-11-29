@@ -3,16 +3,9 @@
 // off the main thread, and Reduce Motion is one media query. Native ignores the attributes: the pages stand still there.
 import { useEffect } from 'react';
 import { View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
 
-import { Icon } from '@/components/icon';
-import { categoryIcons } from '@/components/media';
-import { ThemedText } from '@/components/themed-text';
-import { brandBodyBold, brandSurface, categoryColor, categoryColors, colors, radius, site, siteMotion as sm, sitePhase, sitePoster, siteShell as sh, space, stickerTilt } from '@/constants/theme';
-import { t } from '@/i18n';
-import type { Category } from '@/screens/feed/filters';
-import type { FeedItem } from '@/screens/feed/event-card';
-import { formatTime } from '@/utils/format';
+import { CITY_TZ } from '@convex/lib/time';
+import { brandSurface, colors, radius, siteMotion as sm, sitePhase, sitePoster, siteShell as sh, space, stickerTilt } from '@/constants/theme';
 
 const web = process.env.EXPO_OS === 'web';
 
@@ -21,8 +14,7 @@ const web = process.env.EXPO_OS === 'web';
  * prefix (`board-row`) and its own stylesheet (`Css`). The shared ones: `in` arrives on load (`d` = its place in the hero's order), `stamp` is the hero's
  * "Doch.", `reveal` rises in as it scrolls into view (`d` = its place in a row), `lift` rises under the pointer,
  * `float` bobs, `pulse` rings, `wave` waves as it scrolls into view. `day` / `night` wrap the two versions of a thing
- * that cannot take a CSS variable (a picture): only the one of the current phase is shown. The shell's own: `fade`
- * (like `reveal`, without the travel: quiet text), `land` (an answer coming down onto its line), `link` with `chev`
+ * that cannot take a CSS variable (a picture): only the one of the current phase is shown. The shell's own: `link` with `chev`
  * and `bar` (a link's chevron and underline under the pointer), `hand` (the closing hand leaning), `site` (the page).
  * Parallax: `para` drifts against its block while it crosses the window (`d` = depth, negative = behind), `sink` does the
  * same over the first `sinkOver` px of the page, for the hero (it is already in the window when the page opens).
@@ -34,17 +26,17 @@ export function Css({ css }: { css: string }) {
   return web ? <style dangerouslySetInnerHTML={{ __html: css }} /> : null;
 }
 
-// The poster's phase by the clock in Chemnitz (theme `sitePhase`), set on <html> before the first paint so nothing
+// The poster's phase by the city's clock (theme `sitePhase`), set on <html> before the first paint so nothing
 // flashes and the server's HTML needs no clock. `?phase=day|dusk|night` pins it (screenshots). It is also
-// shipped as text.
-function setPhase(day: number, dusk: number, night: number) {
+// shipped as text, so it takes everything it needs as arguments.
+function setPhase(day: number, dusk: number, night: number, timeZone: string) {
   try {
     const pinned = new URLSearchParams(location.search).get('phase');
-    const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Berlin', hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
+    const h = Number(new Intl.DateTimeFormat('en-GB', { timeZone, hour: 'numeric', hourCycle: 'h23' }).format(new Date()));
     document.documentElement.dataset.phase = pinned || (h >= night || h < day ? 'night' : h >= dusk ? 'dusk' : 'day');
   } catch {}
 }
-const phaseArgs = [sitePhase.day, sitePhase.dusk, sitePhase.night] as const;
+const phaseArgs = [sitePhase.day, sitePhase.dusk, sitePhase.night, CITY_TZ] as const;
 const vars = (p: (typeof sitePoster)[keyof typeof sitePoster]) => `--site-bg:${p.bg};--site-glow:${p.glow};--site-fg:${p.fg};--site-muted:${p.muted};--site-fill:${p.fill};--site-card:${p.card}`;
 
 const steps = [0, 1, 2, 3, 4, 5, 6, 7];
@@ -77,14 +69,11 @@ ${steps.map((d) => `[data-m=float][data-d="${d}"]{animation-delay:${sm.beat * (d
 [data-m=pulse]{animation:mitda-pulse 1.8s ${sm.out} infinite}
 [data-m=wave]{transform-origin:50% 90%}
 @keyframes mitda-reveal{from{opacity:0;transform:translateY(${sh.reveal.rise}px)}}
-@keyframes mitda-fade{from{opacity:0}}
 @keyframes mitda-para{from{transform:translateY(calc(var(--depth) * 1px))}to{transform:translateY(calc(var(--depth) * -1px))}}
 @keyframes mitda-sink{to{transform:translateY(calc(var(--depth) * 1px))}}
 ${depths.map((d) => `[data-m=para][data-d="${d}"],[data-m=sink][data-d="${d}"]{--depth:${d * sm.depth}}`).join('')}
-@keyframes mitda-land{from{opacity:0;transform:translateY(${sh.land.drop}em) rotate(${sh.land.tilt}deg) scale(${sh.land.from})}}
 [data-t=balance]{text-wrap:balance}
 [data-t=pretty]{text-wrap:pretty}
-[data-m=land]{transform-origin:0 100%}
 [data-m=hand]{transform-origin:50% 90%;transition:transform ${sh.hand.ms}ms ${sm.out}}
 [data-m=chev]{transition:transform ${sh.link.ms}ms ${sm.out}}
 [data-m=bar]{transition:opacity ${sh.link.ms}ms ease}
@@ -95,8 +84,6 @@ ${depths.map((d) => `[data-m=para][data-d="${d}"],[data-m=sink][data-d="${d}"]{-
 @supports (animation-timeline:view()){
 [data-m=reveal]{animation:mitda-reveal linear both;animation-timeline:view();${range(0, sh.reveal.to, 0, sh.reveal.span)}}
 ${steps.map((d) => `[data-m=reveal][data-d="${d}"]{${range(d * sh.reveal.step, sh.reveal.to + d * sh.reveal.step, d * sh.reveal.gap, sh.reveal.span + d * sh.reveal.gap)}}`).join('')}
-[data-m=fade]{animation:mitda-fade linear both;animation-timeline:view();${range(0, sh.reveal.to, 0, sh.reveal.span)}}
-[data-m=land]{animation:mitda-land ${sm.out} both;animation-timeline:view();${range(0, sh.land.to, 0, sh.land.span)}}
 [data-m=wave]{animation:mitda-wave linear both;animation-timeline:view();animation-range:entry 40% cover 60%}
 [data-m=para]{animation:mitda-para linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
 }
@@ -115,55 +102,8 @@ export function SiteMotion() {
     <>
       <style dangerouslySetInnerHTML={{ __html: CSS }} />
       {/* It only ever runs from the server's HTML. In the browser React would warn about a script it will not run, so there it is plain text. */}
-      <script suppressHydrationWarning type={typeof window === 'undefined' ? undefined : 'text/plain'} dangerouslySetInnerHTML={{ __html: `(${setPhase.toString()})(${phaseArgs.join(',')})` }} />
+      <script suppressHydrationWarning type={typeof window === 'undefined' ? undefined : 'text/plain'} dangerouslySetInnerHTML={{ __html: `(${setPhase.toString()})(${phaseArgs.map((a) => JSON.stringify(a)).join(',')})` }} />
     </>
-  );
-}
-
-// What goes on in this city, as the setup's interest stickers. No bars or clubs: the start page is public to every age (SITE.md).
-const STICKERS: Category[] = ['music', 'quiz', 'party', 'culture', 'market', 'sport', 'games', 'cafe'];
-
-/** The hero's stickers: they pop in one after another, then bob on their own beat. Decorative (the copy says it). */
-export function Stickers() {
-  return (
-    <View
-      accessibilityElementsHidden
-      importantForAccessibility="no-hide-descendants"
-      aria-hidden
-      style={{
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        alignContent: 'center',
-        gap: space.md,
-        flexGrow: 1,
-        flexShrink: 1,
-        flexBasis: site.column,
-      }}>
-      {STICKERS.map((c, i) => (
-        <View key={c} {...m('float', i)}>
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              gap: space.sm,
-              paddingVertical: space.sm,
-              paddingHorizontal: space.lg,
-              borderRadius: radius.full,
-              backgroundColor: categoryColor([c]).soft,
-              // The ink edge keeps it a shape on flamingo (every `soft` is ~1:1 against it), as on the setup poster.
-              borderWidth: 2,
-              borderColor: categoryColors.on,
-              transform: [{ rotate: tiltOf(i) }],
-            }}>
-            <Icon name={categoryIcons[c]} size="inline" color={categoryColors.on} />
-            <ThemedText variant="headline" style={{ color: categoryColors.on }}>
-              {t(`category.${c}`)}
-            </ThemedText>
-          </View>
-        </View>
-      ))}
-    </View>
   );
 }
 
@@ -190,62 +130,6 @@ export function LiveDot({ color }: { color: string }) {
           backgroundColor: color,
         }}
       />
-    </View>
-  );
-}
-
-/**
- * Tonight's events running by as one line, like a departures board: proof that something is on, the moment the page
- * is there. Decorative: the same events are links in the rail below. Reduce Motion: it stands still (the line is clipped).
- */
-export function Ticker({ items, color, muted }: { items: readonly FeedItem[]; color: string; muted: string }) {
-  const reduce = useReducedMotion();
-  if (!items.length) return null;
-  const run = (copy: boolean) => (
-    <View key={copy ? 'b' : 'a'} style={{ flexDirection: 'row' }}>
-      {items.map((e) => (
-        <View
-          key={e._id}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'baseline',
-            gap: space.sm,
-            paddingRight: space.xxl,
-          }}>
-          <ThemedText variant="headline" style={[brandBodyBold, { color, fontVariant: ['tabular-nums'] }]}>
-            {formatTime(e.startsAt)}
-          </ThemedText>
-          <ThemedText variant="headline" numberOfLines={1} style={[brandBodyBold, { color }]}>
-            {e.title}
-          </ThemedText>
-          {e.place ? (
-            <ThemedText variant="headline" numberOfLines={1} style={[brandBodyBold, { color: muted }]}>
-              {e.place.name}
-            </ThemedText>
-          ) : null}
-        </View>
-      ))}
-    </View>
-  );
-  return (
-    <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants" aria-hidden style={{ overflow: 'hidden', paddingVertical: space.lg }}>
-      <Animated.View
-        style={[
-          { flexDirection: 'row', alignSelf: 'flex-start' },
-          !reduce && {
-            animationName: {
-              from: { transform: [{ translateX: '0%' }] },
-              to: { transform: [{ translateX: '-50%' }] },
-            },
-            // shortcut: speed by count, not measured width; titles differ in length, so the pace varies a little.
-            animationDuration: items.length * sm.ticker,
-            animationIterationCount: 'infinite',
-            animationTimingFunction: 'linear',
-          },
-        ]}>
-        {run(false)}
-        {reduce ? null : run(true)}
-      </Animated.View>
     </View>
   );
 }

@@ -2,24 +2,42 @@ import { v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { cityBySlug } from './lib/city';
 import { townOf } from './lib/town';
 
 // Regions and their towns (docs/tech/DATA_MODEL.md "Regions"). A handful of rows: read whole.
 
-/** Every region with its towns, for the app's region choice, map centre and town filter. Public, shared in the cache. */
+/**
+ * Every region with its towns, for the app's region choice, map centre and town filter. Public, shared in the cache.
+ * `listed`: something is on there (a published place; every event has its place), so the place sheet offers it. On a
+ * region: its city itself (places without a town).
+ */
 export const list = query({
   args: {},
   handler: async (ctx) => {
     const cities = await ctx.db.query('cities').collect();
+    // One indexed read per town: a hype or hours write to some place doesn't re-run this unless it is that town's first.
+    const listed = (cityId: Id<'cities'>, townId: Id<'towns'> | undefined) =>
+      ctx.db
+        .query('places')
+        .withIndex('by_city_status_town', (q) => q.eq('cityId', cityId).eq('status', 'published').eq('townId', townId))
+        .first()
+        .then((p) => p !== null);
     return Promise.all(
-      cities.map(async (c) => ({
-        _id: c._id,
-        slug: c.slug,
-        name: c.name,
-        lat: c.lat,
-        lng: c.lng,
-        towns: (await townsOf(ctx, c._id)).map((t) => ({ _id: t._id, slug: t.slug, name: t.name, lat: t.lat, lng: t.lng })),
-      })),
+      cities.map(async (c) => {
+        const [own, towns] = await Promise.all([listed(c._id, undefined), townsOf(ctx, c._id)]);
+        return {
+          _id: c._id,
+          slug: c.slug,
+          name: c.name,
+          lat: c.lat,
+          lng: c.lng,
+          listed: own,
+          towns: await Promise.all(
+            towns.map(async (t) => ({ _id: t._id, slug: t.slug, name: t.name, lat: t.lat, lng: t.lng, listed: await listed(c._id, t._id) })),
+          ),
+        };
+      }),
     );
   },
 });
@@ -35,9 +53,17 @@ export async function townIdFor(ctx: QueryCtx, cityId: Id<'cities'>, address: st
   return townOf(address, await townsOf(ctx, cityId))?._id;
 }
 
+const townNames = new WeakMap<object, Map<string, Promise<string | null>>>();
+
 /** A place's town name, or null in the region's city (cards stay as they are in Chemnitz). */
-export async function townName(ctx: QueryCtx, place: Pick<Doc<'places'>, 'townId'>): Promise<string | null> {
-  return place.townId ? ((await ctx.db.get(place.townId))?.name ?? null) : null;
+export function townName(ctx: QueryCtx, place: Pick<Doc<'places'>, 'townId'>): Promise<string | null> {
+  const id = place.townId;
+  if (!id) return Promise.resolve(null);
+  // A list of cards shares a handful of towns: one read each per function run (keyed by its db, which is per run).
+  let names = townNames.get(ctx.db);
+  if (!names) townNames.set(ctx.db, (names = new Map()));
+  if (!names.has(id)) names.set(id, ctx.db.get(id).then((t) => t?.name ?? null));
+  return names.get(id)!;
 }
 
 // Towns around Chemnitz, names as Deutsche Post writes them; centres approximate (town hall), used for "away" and the region choice.
@@ -65,10 +91,7 @@ const CHEMNITZ_TOWNS: [string, string, number, number][] = [
 export const seedChemnitzTowns = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const city = await ctx.db
-      .query('cities')
-      .withIndex('by_slug', (q) => q.eq('slug', 'chemnitz'))
-      .unique();
+    const city = await cityBySlug(ctx, 'chemnitz');
     if (!city) return 0;
     const have = new Set((await townsOf(ctx, city._id)).map((t) => t.slug));
     for (const [slug, name, lat, lng] of CHEMNITZ_TOWNS) if (!have.has(slug)) await ctx.db.insert('towns', { cityId: city._id, slug, name, lat, lng });
@@ -83,7 +106,7 @@ async function assignTowns(ctx: MutationCtx, cityId: Id<'cities'>) {
   // shortcut: one transaction over the region's places, fine below a few thousand; paginate past that
   for (const p of await ctx.db
     .query('places')
-    .withIndex('by_city', (q) => q.eq('cityId', cityId))
+    .withIndex('by_city_status', (q) => q.eq('cityId', cityId))
     .collect()) {
     const townId = townOf(p.address, towns)?._id;
     if (townId !== p.townId) {

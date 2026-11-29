@@ -1,4 +1,5 @@
 import { Image } from 'expo-image';
+import { useIsFocused } from 'expo-router';
 import { useEffect, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
@@ -46,16 +47,21 @@ function Blob({ name, size, drop, phase, clock }: { name: BlobName; size: number
 /**
  * The brand's characters (BRAND.md "The brand in the app"): glowing blobs floating together. One is a single friend,
  * three are "you and your people". Decorative. One linear clock drives all of them on a sine, so the float never
- * eases in or out; Reduce Motion keeps them still.
+ * eases in or out. It only runs while its screen is in front and the caller doesn't say `still` (scrolled out of
+ * sight), so the screen can go idle; it picks up where it stopped. Reduce Motion keeps them still.
  */
-export function BlobCrew({ crew, align = 'center' }: { crew: readonly BlobName[]; align?: 'center' | 'start' }) {
+export function BlobCrew({ crew, align = 'center', still }: { crew: readonly BlobName[]; align?: 'center' | 'start'; still?: boolean }) {
   const reduce = useReducedMotion();
+  const focused = useIsFocused();
+  const run = !reduce && !still && focused;
   const clock = useSharedValue(0);
   useEffect(() => {
-    if (reduce) return;
-    clock.set(withRepeat(withTiming(1, { duration: float.ms, easing: Easing.linear }), -1, false));
+    if (!run) return;
+    // From the phase it stopped at, one full turn per loop: the sine is the same at both ends, so nothing jumps.
+    const from = clock.get() % 1;
+    clock.set(withRepeat(withTiming(from + 1, { duration: float.ms, easing: Easing.linear }), -1, false));
     return () => cancelAnimation(clock);
-  }, [reduce, clock]);
+  }, [run, clock]);
   const lead = Math.floor(crew.length / 2);
   return (
     <View accessible={false} importantForAccessibility="no-hide-descendants" style={{ flexDirection: 'row', alignItems: 'flex-start', justifyContent: align === 'start' ? 'flex-start' : 'center' }}>
@@ -91,6 +97,7 @@ export function StoryCard({
   rows,
   onClose,
   closeLabel,
+  still,
   children,
 }: {
   crew: readonly BlobName[];
@@ -103,6 +110,8 @@ export function StoryCard({
   rows?: readonly StoryRow[];
   onClose?: () => void;
   closeLabel?: string;
+  /** The crew stops floating (the card is scrolled out of sight). */
+  still?: boolean;
   children?: ReactNode;
 }) {
   const p = usePoster();
@@ -111,7 +120,7 @@ export function StoryCard({
       <View>
         {/* At the start, the first drawing's left edge sits on the text's edge: its box (and overlap) pushed out by that. */}
         <View style={align === 'start' ? { marginLeft: overlap / 2 - BLOBS[crew[0]].inset * sizeOf(crew, 0) } : undefined}>
-          <BlobCrew crew={crew} align={align} />
+          <BlobCrew crew={crew} align={align} still={still} />
         </View>
         {onClose ? (
           // Its own corner: nothing of the crew reaches it.
@@ -126,7 +135,7 @@ export function StoryCard({
             {eyebrow}
           </ThemedText>
         ) : null}
-        <ThemedText variant="display" accessibilityRole="header" maxFontSizeMultiplier={titleMaxScale} style={{ color: p.fg }}>
+        <ThemedText variant="display" accessibilityRole="header" aria-level={3} maxFontSizeMultiplier={titleMaxScale} style={{ color: p.fg }}>
           {title}
         </ThemedText>
         {body ? <ThemedText style={{ color: p.muted }}>{body}</ThemedText> : null}

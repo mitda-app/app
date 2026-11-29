@@ -3,6 +3,7 @@ import { v } from 'convex/values';
 import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
 import { eventRow, eventsIn, inTown, placeRow, townFilter } from './feed';
+import { cityBySlug } from './lib/city';
 import { activeDeal, dealValidAt } from './lib/deals';
 import { matches, MIN_QUERY } from './lib/search';
 import { cardTime } from './lib/span';
@@ -31,10 +32,7 @@ export const find = query({
     const text = args.text.trim().slice(0, MAX_TEXT);
     const none = { events: [], places: [] };
     if (text.length < MIN_QUERY && !args.category) return none;
-    const city = await ctx.db
-      .query('cities')
-      .withIndex('by_slug', (q) => q.eq('slug', args.citySlug))
-      .unique();
+    const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return none;
 
     const hit = (categories: string[], fields: (string | undefined)[]) =>

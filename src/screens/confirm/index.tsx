@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/button';
-import { Sheet, useCloseSheet } from '@/components/sheet';
+import { Sheet, useGoBack } from '@/components/sheet';
 import { clearConfirm, pendingConfirm } from '@/utils/confirm';
 
 /** The `confirm()` sheet: title, the consequence, one button. Swiping down cancels. */
 export function ConfirmSheet() {
-  const close = useCloseSheet();
+  const close = useGoBack();
   const [ask] = useState(pendingConfirm);
   useEffect(() => {
     // Opened by a link, or after a reload: nothing to ask.

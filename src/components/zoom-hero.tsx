@@ -10,6 +10,13 @@ import { brandArt, duration, ease, radius, space, spring } from '@/constants/the
 /** How far a pinch zooms before it only rubber-bands; past it the picture follows the fingers at `rubber`. */
 const zoom = { max: 3, rubber: 0.25 } as const;
 
+// Module-level worklet: nested inside `onActivate` the React Compiler hoisted it out as a plain JS `_temp`, which the UI
+// thread can't call ("Tried to synchronously call a Remote Function").
+function fade(to: number, ms: number) {
+  'worklet';
+  return withTiming(to, { duration: ms, easing: ease.out, reduceMotion: ReduceMotion.Never });
+}
+
 /**
  * The detail page's picture, Instagram-style: pinch zooms around the fingers and springs back on release; a double tap
  * calls `onDoubleTap` (save) and pops a bookmark over the picture. Without `onDoubleTap`, and on web: no gestures.
@@ -62,7 +69,6 @@ function Zoom({ onDoubleTap, children }: { onDoubleTap: () => void; children: Re
       // Reduce Motion: the spring jumps to 1, so the mark only fades in and out.
       markScale.set(0);
       markScale.set(withSpring(1, spring.expressiveFast));
-      const fade = (to: number, ms: number) => withTiming(to, { duration: ms, easing: ease.out, reduceMotion: ReduceMotion.Never });
       markOpacity.set(withSequence(fade(1, duration.press), withDelay(duration.enter, fade(0, duration.small))));
     },
   });

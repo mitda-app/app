@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkStops, dealUntil, nightOf } from './evening.ts';
+import { checkStops, dealUntil, nightClock } from './evening.ts';
 import { covers, spans } from './hours.ts';
 import { buildEvening, placeStopType, type Candidate } from './surprise.ts';
 
@@ -39,25 +39,25 @@ test('dealUntil: last valid quarter hour, capped at the window', () => {
   assert.equal(dealUntil(until(now), now + 10 * MIN, now + 100 * MIN), null);
 });
 
-test('nightOf: after midnight it is still last night, so the Friday bar is open at 00:30', () => {
+test('nightClock: after midnight it is still last night, so the Friday bar is open at 00:30', () => {
   const tz = 'Europe/Berlin';
   const now = Date.UTC(2026, 10, 27, 23, 30); // Sat 00:30 Berlin
-  const { day, midnight } = nightOf(now, tz);
+  const { day, midnight } = nightClock(now, tz);
   assert.equal(midnight, Date.UTC(2026, 10, 26, 23)); // Fri 00:00 Berlin
   assert.equal(day.weekday, 5);
   // Fridays 18:00–02:00, closed on Saturdays: read for that night, 00:30–01:30 is open.
   const fri = { week: [[], [], [], [], [{ from: 18 * 60, to: 2 * 60 }], [], []] };
   const at = (ms: number) => (ms - midnight) / MIN;
   assert.ok(covers(spans(fri, day, 2), at(now), at(now + 60 * MIN)));
-  assert.equal(nightOf(Date.UTC(2026, 10, 27, 19), tz).midnight, Date.UTC(2026, 10, 26, 23)); // Fri 20:00: same night
+  assert.equal(nightClock(Date.UTC(2026, 10, 27, 19), tz).midnight, Date.UTC(2026, 10, 26, 23)); // Fri 20:00: same night
   // DST ends 25 Oct 03:00: at 01:30 the night's midnight is still CEST.
-  assert.equal(nightOf(Date.UTC(2026, 9, 24, 23, 30), tz).midnight, Date.UTC(2026, 9, 23, 22));
+  assert.equal(nightClock(Date.UTC(2026, 9, 24, 23, 30), tz).midnight, Date.UTC(2026, 9, 23, 22));
 });
 
 test('at 00:30 the engine still offers the bar and the club, not the café', () => {
   const now = Date.UTC(2026, 10, 27, 23, 30); // Sat 00:30 Berlin
   const p = (id: string, cat: string, i: number): Candidate => ({ id, kind: 'place', type: placeStopType([cat])!, lat: 50.83, lng: 12.92 + i * 0.0015, start: null, end: null, setting: 'indoor', categories: [cat], price: 1, dealAt: () => false });
-  const { midnight } = nightOf(now, 'Europe/Berlin');
+  const { midnight } = nightClock(now, 'Europe/Berlin');
   const evening = buildEvening([p('bar1', 'bar', 0), p('club1', 'club', 1), p('cafe1', 'cafe', 2)], { now, windowEnd: Date.UTC(2026, 10, 28, 1), budget: 2, seed: 1, weather: () => 1, midnight });
   assert.deepEqual(evening?.stops.map((s) => s.id), ['bar1', 'club1']);
 });

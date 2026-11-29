@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { CITY_TZ } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
@@ -19,7 +20,7 @@ import type { Visit } from './visit-card';
 import { queryClock } from '@/utils/clock';
 
 // "Di., 8.12., 20:00": with the date, since the next date of a series may be weeks off. One city for now (as src/utils/format.ts).
-const whenFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'Europe/Berlin', weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+const whenFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /**
  * The offer to do it again with the same people: the lead and its date, the other options in one quiet line, the one

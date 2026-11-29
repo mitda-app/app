@@ -5,15 +5,17 @@ import { query, type QueryCtx } from './_generated/server';
 import { authUserId } from './lib/access';
 import { followedIds } from './follows';
 import { hasSignal } from './lib/awareness';
-import { activeDeal, dealTeaser, dealValidAt } from './lib/deals';
+import { dealAt, dealTeaser, dealValidAt } from './lib/deals';
+import { cached } from './lib/cache';
+import { cityBySlug } from './lib/city';
 import { imageFor } from './lib/images';
 import { proofOf } from './lib/hype';
 import { openAt } from './lib/hours';
 import { hypeWeight, tierWeight } from './lib/rank';
 import { isSolo } from './lib/social';
 import { cardTime, carried, MAX_RUN_MS } from './lib/span';
-import { feedWindow, wallClock } from './lib/time';
-import { classify, DEFAULT_EVENT_MS, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
+import { endOf, feedWindow, wallClock } from './lib/time';
+import { classify, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
 import { forecast } from './weather';
 import { townName } from './cities';
 
@@ -25,8 +27,10 @@ async function myFollows(ctx: QueryCtx) {
 
 /** The town filter: unset = the whole region, null = the region's city itself (no townId), an id = that town only. */
 export const townFilter = v.optional(v.union(v.id('towns'), v.null()));
-export const inTown = (place: Pick<Doc<'places'>, 'townId'> | null, town: Id<'towns'> | null | undefined) =>
-  town === undefined || (!!place && (place.townId ?? null) === town);
+/** A distance step ("bis 10 km"): any of these, null = the city itself. Wins over `town`; older builds send only `town`. */
+export const townsFilter = v.optional(v.array(v.union(v.id('towns'), v.null())));
+export const inTown = (place: Pick<Doc<'places'>, 'townId'> | null, town: Id<'towns'> | null | undefined, towns?: (Id<'towns'> | null)[]) =>
+  towns ? !!place && towns.includes(place.townId ?? null) : town === undefined || (!!place && (place.townId ?? null) === town);
 
 const SAMPLE_CAP = 1000; // shortcut: in-memory filtering, fine for one city; add filtered indexes past ~1k events/week
 
@@ -93,6 +97,23 @@ export async function eventRow(
   };
 }
 
+/** An event card outside the feed (drop, list, saved evening): the row with the deal of its published place valid at its start. */
+export async function eventCard(ctx: QueryCtx, event: Doc<'events'>, place: Doc<'places'> | null, tz: string) {
+  return eventRow(ctx, event, place, place && (await dealAt(ctx, place._id, event.startsAt, tz)));
+}
+
+/**
+ * Every active deal by place: the first per place, as `activeDeal` picks it. One read instead of one per place.
+ * shortcut: up to SAMPLE_CAP active deals across all cities; add a city to deals past that.
+ */
+export async function activeDeals(ctx: QueryCtx) {
+  const byPlace = new Map<string, Doc<'deals'>>();
+  for (const d of await ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(SAMPLE_CAP)) {
+    if (!byPlace.has(d.placeId)) byPlace.set(d.placeId, d);
+  }
+  return byPlace;
+}
+
 /** One place card row. `now` only where "Neu" may show (the feed). */
 export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'deals'> | null, weather: WeatherBadge = null, now?: number) {
   return {
@@ -142,28 +163,20 @@ export const list = query({
     openNow: v.optional(v.boolean()), // "Jetzt offen" narrows places only (feed.places); events keep their own time
     category: v.optional(v.string()),
     town: townFilter,
+    towns: townsFilter,
   },
   handler: async (ctx, args) => {
-    const city = await ctx.db
-      .query('cities')
-      .withIndex('by_slug', (q) => q.eq('slug', args.citySlug))
-      .unique();
+    const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return [];
 
     const [from, to] = feedWindow(args.range, args.now, city.timezone);
     const events = await eventsIn(ctx, city._id, from, to);
 
-    const placeCache = new Map<string, Promise<Doc<'places'> | null>>();
-    const dealCache = new Map<string, Promise<Doc<'deals'> | null>>();
+    const [get, deals] = [cached(ctx), await activeDeals(ctx)];
     const items = await Promise.all(
       events.map(async (event) => {
-        const pid = event.placeId;
-        if (pid && !placeCache.has(pid)) {
-          placeCache.set(pid, ctx.db.get(pid));
-          dealCache.set(pid, activeDeal(ctx, pid));
-        }
-        const place = pid ? await placeCache.get(pid)! : null;
-        const deal = pid ? await dealCache.get(pid)! : null;
+        const place = await get(event.placeId);
+        const deal = (event.placeId && deals.get(event.placeId)) || null;
         // A festival's second day: the card, the deal and the weather are that day's, not the opening's.
         const time = cardTime(event, from, to, args.now);
         const dealValid = deal && dealValidAt(deal, time.startsAt, city.timezone) ? deal : null;
@@ -173,7 +186,7 @@ export const list = query({
 
     const followed = args.following ? await myFollows(ctx) : null;
     const visible = items.filter(({ event, place, deal }) => {
-      if (!inTown(place, args.town)) return false;
+      if (!inTown(place, args.town, args.towns)) return false;
       if (args.solo && !isSolo(event, place)) return false;
       if (args.awareness && !hasSignal(event, place)) return false;
       if (followed && !(place && followed.has(place._id)) && !(event.organizerId && followed.has(event.organizerId))) return false;
@@ -189,7 +202,7 @@ export const list = query({
     const rows = await forecast(ctx, city._id);
     return Promise.all(
       visible.map(({ event, time, place, deal }) => {
-        const w = classify(rows, time.startsAt, Math.min(event.endsAt ?? time.startsAt + DEFAULT_EVENT_MS, to), args.now);
+        const w = classify(rows, time.startsAt, Math.min(endOf({ startsAt: time.startsAt, endsAt: event.endsAt }), to), args.now);
         return eventRow(ctx, event, place, deal, weatherBadge(w, event.setting), time);
       }),
     );
@@ -217,12 +230,10 @@ export const places = query({
     openNow: v.optional(v.boolean()), // "Jetzt offen" (needs `now`): open at `now`; unknown hours don't count
     category: v.optional(v.string()),
     town: townFilter,
+    towns: townsFilter,
   },
   handler: async (ctx, args) => {
-    const city = await ctx.db
-      .query('cities')
-      .withIndex('by_slug', (q) => q.eq('slug', args.citySlug))
-      .unique();
+    const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return [];
     // shortcut: reads the region's published places (up to SAMPLE_CAP) and filters in memory, fine for a few hundred; index by category or town past that
     const all = await ctx.db
@@ -232,7 +243,7 @@ export const places = query({
     const followed = args.following ? await myFollows(ctx) : null;
     const clock = args.openNow && args.now !== undefined ? wallClock(args.now, city.timezone) : null;
     const matching = all.filter((place) => {
-      if (!inTown(place, args.town)) return false;
+      if (!inTown(place, args.town, args.towns)) return false;
       if (clock && !(place.hours && openAt(place.hours, clock))) return false;
       if (args.solo && !isSolo(null, place)) return false;
       if (args.awareness && !hasSignal(place)) return false;
@@ -244,13 +255,12 @@ export const places = query({
       return true;
     });
     const w = args.now === undefined ? null : classify(await forecast(ctx, city._id), ...tonightWindow(args.now, city.timezone), args.now);
-    const withDeals = await Promise.all(
-      matching.map(async (place) => {
-        const deal = await activeDeal(ctx, place._id);
-        const tier = place.tier ?? 'normal';
-        return { place, deal, score: tierWeight[tier] * hypeWeight(proofOf(place, tier)) * (deal ? 2 : 1) * weatherFactor(w, place.setting) };
-      }),
-    );
+    const deals = await activeDeals(ctx);
+    const withDeals = matching.map((place) => {
+      const deal = deals.get(place._id) ?? null;
+      const tier = place.tier ?? 'normal';
+      return { place, deal, score: tierWeight[tier] * hypeWeight(proofOf(place, tier)) * (deal ? 2 : 1) * weatherFactor(w, place.setting) };
+    });
     return Promise.all(
       withDeals
         .filter(({ deal }) => !args.deals || deal)

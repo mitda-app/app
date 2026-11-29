@@ -12,6 +12,10 @@ export const de = {
     absent: 'War nicht da',
   },
   notHeld: 'Fand nicht statt',
+  // Asked first when we only know they were interested (a plan, a save), not that they went.
+  confirm: 'Warst du dabei?',
+  yes: 'Ja',
+  no: 'Nein',
   thanks: 'Danke, ist notiert.',
   notHeldThanks: 'Danke, wir schauen uns das an.',
   // The sign-in sheet a guest gets on the first tap (src/screens/nudge).
@@ -20,6 +24,15 @@ export const de = {
   crew: {
     super: { one: '%{who} fand’s super', other: '%{who} fanden’s super' },
     been: { one: '%{who} war schon da', other: '%{who} waren schon da' },
+  },
+  // After a round night: the people of the round (src/screens/plans/mates.tsx). `count` = how many people `who` names.
+  mates: {
+    title: 'Gerne wieder mit %{who}?',
+    body: 'Sagt ihr beide ja, seid ihr Crew. Sonst erfährt’s keiner.',
+    label: 'Gerne wieder mit %{name}',
+    done: 'Fertig',
+    crewNow: { one: 'Du und %{who} seid jetzt Crew', other: 'Neu in deiner Crew: %{who}' },
+    noted: { one: 'Sagt %{who} auch ja, seid ihr Crew.', other: 'Wer auch ja sagt, ist ab jetzt deine Crew.' },
   },
 };
 
@@ -34,11 +47,22 @@ export const en: typeof de = {
     absent: 'Wasn’t there',
   },
   notHeld: 'Didn’t take place',
+  confirm: 'Were you there?',
+  yes: 'Yes',
+  no: 'No',
   thanks: 'Thanks, noted.',
   notHeldThanks: 'Thanks, we’ll take a look.',
   nudge: { title: 'Tell us. You need an account for that.', body: 'Then we remember what you like and show you more of it.' },
   crew: {
     super: { one: '%{who} loved it', other: '%{who} loved it' },
     been: { one: '%{who} has been here', other: '%{who} have been here' },
+  },
+  mates: {
+    title: 'Again with %{who}?',
+    body: 'If you both say yes, you’re crew. Otherwise nobody finds out.',
+    label: 'Again with %{name}',
+    done: 'Done',
+    crewNow: { one: 'You and %{who} are crew now', other: 'New in your crew: %{who}' },
+    noted: { one: 'If %{who} says yes too, you’re crew.', other: 'Whoever says yes too joins your crew.' },
   },
 };

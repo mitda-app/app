@@ -1,17 +1,21 @@
-import 'maplibre-gl/dist/maplibre-gl.css';
-
 import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { mapArea, mapPalette, mapPin, useBrand } from '@/constants/theme';
+import { mapArea, mapFont, mapPalette, mapPin, mapRoads, mapZoom, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { circleRing, MAP_STYLE } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
 
+import { MapChrome } from './map-chrome';
+import { loadMapLibre, mapLocale } from './maplibre-web';
 import type { PinPickerProps } from './pin-picker';
 
-/** Web: MapLibre GL + OpenFreeMap, loaded in an effect like event-map.web.tsx. Click sets the pin, the pin can be dragged. The area and the marks are map layers. */
+/**
+ * Web: MapLibre GL + OpenFreeMap, loaded in an effect like event-map.web.tsx. Click sets the pin, the pin can be dragged.
+ * The area and the marks are map layers. It sits in a scrolling form, so scrolling over it scrolls the form: the map
+ * zooms with Ctrl/⌘ + scroll and pans with two fingers (cooperative gestures).
+ */
 export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerProps) {
   const ref = useRef<HTMLElement>(null);
   const [gl, setGl] = useState<{ lib: typeof import('maplibre-gl'); map: MapLibreMap }>();
@@ -20,23 +24,35 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
   const brand = useBrand();
   const centre = useMapCentre();
   // Where the map opens; later pin moves must not recreate it.
-  const [start] = useState(() => ({ at: value ?? centre, zoom: value ? 15 : 12.5 }));
+  const [start] = useState(() => ({ at: value ?? centre, zoom: value ? mapZoom.pin : mapZoom.city }));
   // With marks a click adds one (the entrances' map), so the pin can't be dragged there: it is moved on its own map.
   const fixed = !!marks;
 
   useEffect(() => {
     let created: MapLibreMap | undefined;
     let cancelled = false;
-    import('maplibre-gl').then((lib) => {
+    loadMapLibre().then((lib) => {
       if (cancelled || !ref.current) return;
-      lib.setWorkerUrl(`/maplibre-gl-worker.mjs?v=${lib.getVersion()}`);
-      created = new lib.Map({ container: ref.current, style: MAP_STYLE[scheme], center: [start.at.lng, start.at.lat], zoom: start.zoom, attributionControl: false });
-      created.addControl(new lib.AttributionControl({ compact: true }), 'top-right');
+      created = new lib.Map({
+        container: ref.current,
+        style: MAP_STYLE[scheme],
+        center: [start.at.lng, start.at.lat],
+        zoom: start.zoom,
+        attributionControl: false, // ours: MapChrome
+        cooperativeGestures: true,
+        dragRotate: false,
+        pitchWithRotate: false,
+        touchPitch: false,
+        locale: mapLocale(),
+      });
+      created.touchZoomRotate.disableRotation();
+      created.keyboard.disableRotation();
       created.getCanvas().style.cursor = 'crosshair';
       setGl({ lib, map: created });
       // Layers need the style: the site's area, and over it the numbered marks. Both lie under the pin (a DOM marker).
       const made = created;
       made.once('style.load', () => {
+        for (const [id, color] of Object.entries(mapRoads[scheme])) if (made.getLayer(id)) made.setPaintProperty(id, 'line-color', color);
         const none: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
         made.addSource('area', { type: 'geojson', data: none });
         made.addSource('marks', { type: 'geojson', data: none });
@@ -52,7 +68,7 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
           id: 'marks-n',
           type: 'symbol',
           source: 'marks',
-          layout: { 'text-field': ['get', 'n'], 'text-font': ['Noto Sans Bold'], 'text-size': mapArea.markText, 'text-allow-overlap': true }, // the font: see event-map.android.tsx
+          layout: { 'text-field': ['get', 'n'], 'text-font': mapFont, 'text-size': mapArea.markText, 'text-allow-overlap': true },
           paint: { 'text-color': brand.onSelected },
         });
         setStyled(made);
@@ -102,6 +118,7 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
   return (
     <View style={style}>
       <View ref={ref as never} style={{ flex: 1 }} />
+      <MapChrome />
     </View>
   );
 }

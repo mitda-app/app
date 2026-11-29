@@ -19,7 +19,7 @@ import { haptic } from '@/utils/haptics';
 import { endOfDay, fromHHMM, isoWeekday, startOfDay, toHHMM } from '@/utils/manage-dates';
 import { errorText } from '@/utils/manage-error';
 
-import { PageState } from '../page';
+import { DangerButton, PageState } from '../page';
 import { guessAgeMin } from './alcohol';
 import { tierProblems } from './program';
 import { Danger, Done, outcomeOf, PickOne, PlaceChips, ReviewNotice, savedText, useDirty, usePlaces, WEEKDAYS, type Outcome, type Places } from './shared';
@@ -314,9 +314,7 @@ function DealForm({
                 {more ? <MoneyField label={t('manage.content.tierPrice')} cents={x.price} onChange={(price) => setTier(x.key, { price })} /> : null}
                 {more ? <MoneyField label={t('manage.content.tierRegular')} cents={x.regularPrice} onChange={(regularPrice) => setTier(x.key, { regularPrice })} /> : null}
                 {tiers.length > 1 ? (
-                  <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
-                    <Button variant="plain" tone="destructive" icon="trash" label={t('manage.content.removeTier')} onPress={() => setTiers((list) => list.filter((y) => y.key !== x.key))} />
-                  </View>
+                  <DangerButton label={t('manage.content.removeTier')} onPress={() => setTiers((list) => list.filter((y) => y.key !== x.key))} />
                 ) : null}
               </Section>
             </Appear>
@@ -425,7 +423,7 @@ function DealForm({
 
       {existing ? (
         <Section>
-          <ListRow icon="copy" title={t('manage.content.duplicate')} onPress={() => router.push(`/manage/${org}/deal/new?from=${existing._id}` as Href)} />
+          <ListRow icon="copy" title={t('manage.content.duplicate')} href={`/manage/${org}/deal/new?from=${existing._id}` as Href} />
         </Section>
       ) : null}
       {/* Destructive, so apart from the rest. An active deal is paused first (the server refuses otherwise). */}

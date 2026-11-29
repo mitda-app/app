@@ -20,5 +20,8 @@ export const env = {
   PLAY_INTEGRITY_SERVICE_ACCOUNT: read('PLAY_INTEGRITY_SERVICE_ACCOUNT'), // service-account key JSON
   PLAY_CLOUD_PROJECT_NUMBER: read('PLAY_CLOUD_PROJECT_NUMBER'),
   ANDROID_PACKAGE: read('ANDROID_PACKAGE') || 'de.mitda.app',
+  // Finder (docs/tech/FINDS.md): Gemini reads source pages that have no structured data; empty = those sources fail.
+  GEMINI_API_KEY: read('GEMINI_API_KEY'), // Google AI Studio
+  GEMINI_MODEL: read('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
   ATTEST_ENFORCE: read('ATTEST_ENFORCE'), // '1' = deal claims from the app need an attested device
 };

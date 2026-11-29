@@ -10,6 +10,11 @@ export const de = {
     aboutBody: 'Wer hinter mitda steckt, warum es die App gibt und womit wir Geld verdienen. Chemnitz ist nicht tot, man kriegt nur nicht mit, was los ist.',
     venuesTitle: 'Für Places · mitda',
     venuesBody: 'mitda bringt Gruppen in Chemnitzer Bars, Clubs und Cafés, an Abenden, an denen Sie Platz haben. Zurzeit kostenlos und jederzeit pausierbar.',
+    // The legal pages' search snippets (src/app/legal/*); their titles are the pages' names.
+    imprintBody: 'Wer hinter mitda steht und wie du uns erreichst.',
+    privacyBody: 'Welche Daten mitda verarbeitet, wofür, wie lange, und welche Rechte du hast.',
+    termsBody: 'Die Regeln für die Nutzung von mitda: Konto, Abstimmungen, Deals und was nicht erlaubt ist.',
+    partnersBody: 'Die Bedingungen für Places und Veranstalter, die ihre Events und Deals auf mitda zeigen.',
   },
   hero: {
     // The objections the hero runs through, each proven by a real event beside it (src/screens/site/hero.tsx). An
@@ -96,7 +101,7 @@ export const de = {
     data: { q: '„Und am Ende verkauft ihr meine Daten.“', a: 'Nein.', d: 'Keine Tracker, keine Analyse-Tools. Unser Server steht in Deutschland.' },
     when: { q: '„Wann kommt die App endlich?“', a: 'Bald.', d: 'Wir testen gerade in Chemnitz. Trag dich ein, dann schreiben wir dir genau einmal, wenn sie im App Store und bei Google Play ist.' },
     city: { q: '„Gibt’s das nur für Chemnitz?“', a: 'Erst mal ja.', d: 'Wir fangen da an, wo wir uns auskennen. Andere Städte kommen, wenn es hier läuft.' },
-    venue: { q: 'Sie haben eine Bar, einen Club oder ein Café?', a: 'Dann gehören Sie rein.', d: 'Eintragen ist zurzeit kostenlos. Ihre Deals legen Sie selbst fest und pausieren sie, wann Sie wollen.', link: 'Laden eintragen' },
+    venue: { q: 'Sie haben eine Bar, einen Club oder ein Café?', a: 'Dann gehören Sie rein.', d: 'Eintragen ist zurzeit kostenlos. Ihre Deals legen Sie selbst fest und pausieren sie, wann Sie wollen.', link: 'Place eintragen' },
   },
   city: { alt: 'Der Chemnitzer Markt mit dem Neuen Rathaus, fast menschenleer', credit: 'Foto: Maximilian Scheffler / Unsplash' },
   why: {
@@ -104,7 +109,7 @@ export const de = {
     body: 'Man kriegt es nur nicht mit. Was los ist, steht verstreut in Storys, auf Plakaten und in Gruppenchats. mitda sammelt es an einem Ort, damit ihr rausgeht, statt wieder auf dem Sofa zu landen.',
     link: 'Wer dahintersteckt',
   },
-  venueBand: { eyebrow: 'Für Bars, Clubs und Cafés', title: 'Ihr Dienstag ist leer.\nUnsere Gruppen haben Zeit.', link: 'So funktioniert’s für Sie', cta: 'Laden eintragen' },
+  venueBand: { eyebrow: 'Für Bars, Clubs und Cafés', title: 'Ihr Dienstag ist leer.\nUnsere Gruppen haben Zeit.', link: 'So funktioniert’s für Sie', cta: 'Place eintragen' },
   closing: { title: 'Bist du mitda?', cta: 'Ja, zeig mal.' },
   // Before launch: the start page's action and /warteliste (src/screens/site/waitlist.tsx, convex/waitlist.ts).
   wait: {
@@ -242,6 +247,10 @@ export const en: typeof de = {
     aboutBody: 'Who is behind mitda, why it exists and how we make money. Chemnitz isn’t dead, you just don’t hear about what’s on.',
     venuesTitle: 'For Places · mitda',
     venuesBody: 'mitda brings groups to bars, clubs and cafés in Chemnitz on the nights you have room. Free for now, and you can pause any time.',
+    imprintBody: 'Who is behind mitda and how to reach us.',
+    privacyBody: 'What data mitda processes, what for, for how long, and what your rights are.',
+    termsBody: 'The rules for using mitda: your account, votes, deals and what isn’t allowed.',
+    partnersBody: 'The terms for places and organizers who show their events and deals on mitda.',
   },
   hero: {
     asks: {
@@ -317,7 +326,7 @@ export const en: typeof de = {
     data: { q: '“And in the end you sell my data.”', a: 'No.', d: 'No trackers, no analytics tools. Our server is in Germany.' },
     when: { q: '“When is the app finally coming?”', a: 'Soon.', d: 'We’re testing in Chemnitz right now. Sign up and we’ll write to you exactly once, when it’s in the App Store and on Google Play.' },
     city: { q: '“Is this only for Chemnitz?”', a: 'For now, yes.', d: 'We start where we know our way around. Other cities come once it works here.' },
-    venue: { q: 'You run a bar, club or café?', a: 'Then you belong here.', d: 'Listing is free for now. You set your own deals and pause them whenever you like.', link: 'List your place' },
+    venue: { q: 'You run a bar, club or café?', a: 'Then you belong here.', d: 'Listing is free for now. You set your own deals and pause them whenever you like.', link: 'Add your Place' },
   },
   city: { alt: 'The market square in Chemnitz with the New Town Hall, almost empty', credit: 'Photo: Maximilian Scheffler / Unsplash' },
   why: {
@@ -325,7 +334,7 @@ export const en: typeof de = {
     body: 'You just don’t hear about it. What’s on is scattered across stories, posters and group chats. mitda puts it in one place, so you go out instead of ending up on the sofa again.',
     link: 'Who’s behind it',
   },
-  venueBand: { eyebrow: 'For bars, clubs and cafés', title: 'Your Tuesday is empty.\nOur groups have time.', link: 'How it works for you', cta: 'List your place' },
+  venueBand: { eyebrow: 'For bars, clubs and cafés', title: 'Your Tuesday is empty.\nOur groups have time.', link: 'How it works for you', cta: 'Add your Place' },
   closing: { title: 'Are you mitda?', cta: 'Yes, show me.' },
   wait: {
     soon: 'Coming soon to the App Store and Google Play.',

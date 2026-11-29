@@ -2,27 +2,27 @@ import { v } from 'convex/values';
 
 import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
-import { eventRow, placeRow } from './feed';
+import { eventRow, eventsIn, placeRow } from './feed';
 import { followedIds } from './follows';
 import { authUserId } from './lib/access';
 import { fitsAge } from './lib/age';
-import { activeDeal, dealValidAt } from './lib/deals';
-import { dealUntil, nightOf } from './lib/evening';
+import { cityBySlug } from './lib/city';
+import { dealValidAt } from './lib/deals';
+import { dealUntil, nightClock } from './lib/evening';
 import { covers, spans, type Hours } from './lib/hours';
 import { proofOf } from './lib/hype';
-import { buildEvening, eventPriceLevel, placeStopType, type Candidate } from './lib/surprise';
-import { fromWallClock } from './lib/time';
+import { hypeLevel } from './lib/rank';
+import { buildEvening, eventPriceLevel, placeStopType, type Candidate, type Vibe } from './lib/surprise';
+import { fromWallClock, MIN } from './lib/time';
 import { classify, weatherFactor } from './lib/weather';
-import { walksOf } from './walks';
+import { cityWalks } from './walks';
 import { forecast } from './weather';
 
 const CAP = 200; // shortcut: same in-memory scan as the feed, fine for one city
 
-// Hype as the feed ranks it (lib/rank.ts hypeWeight): only the two computed levels, never on "listed" entries.
-const hypeOf = (doc: Parameters<typeof proofOf>[0], tier: Parameters<typeof proofOf>[1]) => {
-  const proof = proofOf(doc, tier);
-  return proof === 'angesagt' ? 1 : proof === 'beliebt' ? 0.5 : 0;
-};
+// Hype as the feed ranks it (lib/rank.ts): only the two computed levels, never on "listed" entries.
+const hypeOf = (doc: Parameters<typeof proofOf>[0], tier: Parameters<typeof proofOf>[1]) => hypeLevel(proofOf(doc, tier));
+const vibe = v.union(...(['chill', 'party', 'kultur', 'aktiv'] satisfies Vibe[]).map((x) => v.literal(x)));
 
 /**
  * "Überrasch mich" (docs/tech/SURPRISE_ME.md): one evening of 1–4 stops for tonight, from `startAt` (else now) → 02:00,
@@ -36,7 +36,7 @@ export const build = query({
     seed: v.number(),
     groupSize: v.number(),
     budget: v.number(), // 1–3
-    vibe: v.optional(v.union(v.literal('chill'), v.literal('party'), v.literal('kultur'), v.literal('aktiv'))),
+    vibe: v.optional(vibe),
     tour: v.optional(v.boolean()),
     startPlaceId: v.optional(v.string()),
     age: v.optional(v.number()),
@@ -46,30 +46,28 @@ export const build = query({
     keep: v.optional(v.array(v.string())), // stop ids kept through "Neu mischen" (event or place ids)
   },
   handler: async (ctx, args) => {
-    const city = await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', args.citySlug)).unique();
+    const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return null;
     const tz = city.timezone;
-    const { day, midnight } = nightOf(args.now, tz);
+    const { day, midnight } = nightClock(args.now, tz);
     const windowEnd = Math.min(fromWallClock(day.y, day.m, day.d + 1, 2, tz), args.endBy ?? Infinity);
     if (windowEnd <= args.now) return null;
 
     const userId = await authUserId(ctx);
-    const [places, events, rows, followed] = await Promise.all([
+    const [places, events, rows, followed, active, walk] = await Promise.all([
       ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP),
-      ctx.db
-        .query('events')
-        .withIndex('by_city_status_start', (q) =>
-          q.eq('cityId', city._id).eq('status', 'published').gte('startsAt', args.now).lt('startsAt', windowEnd),
-        )
-        .take(CAP),
+      // What's on, as in the feed: a festival that is still running counts too (it joins from now on).
+      eventsIn(ctx, city._id, args.now, windowEnd),
       forecast(ctx, city._id),
       userId ? followedIds(ctx, userId) : new Set<string>(),
+      // One read for every active deal instead of one per place. shortcut: 1000 active deals in total; add cityId to deals past that.
+      ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(1000),
+      cityWalks(ctx, city._id),
     ]);
     const published = new Map(places.map((p) => [p._id as string, p]));
-    const [deals, walk] = await Promise.all([
-      Promise.all([...published.keys()].map(async (id) => [id, await activeDeal(ctx, id as Doc<'places'>['_id'])] as const)).then((d) => new Map<string, Doc<'deals'> | null>(d)),
-      walksOf(ctx, [...published.keys()]),
-    ]);
+    // A place's first active deal, as lib/deals.ts activeDeal picks it.
+    const deals = new Map<string, Doc<'deals'>>();
+    for (const d of active) if (published.has(d.placeId) && !deals.has(d.placeId)) deals.set(d.placeId, d);
     // A deal counts when it is valid then and its smallest tier fits the group. shortcut: ignores the deal's age rule.
     const dealAt = (placeId: string | undefined) => (ms: number) => {
       const d = placeId ? deals.get(placeId) : null;
@@ -80,7 +78,7 @@ export const build = query({
     const openOf = (hours: Hours | undefined) => {
       if (!hours) return undefined;
       const open = spans(hours, day, 2);
-      return (from: number, to: number) => covers(open, (from - midnight) / 60_000, (to - midnight) / 60_000);
+      return (from: number, to: number) => covers(open, (from - midnight) / MIN, (to - midnight) / MIN);
     };
     const candidates: Candidate[] = [
       ...[...published.values()].flatMap((p): Candidate[] => {
@@ -100,7 +98,7 @@ export const build = query({
             type: 'event',
             lat: p?.lat ?? null,
             lng: p?.lng ?? null,
-            start: e.startsAt,
+            start: Math.max(e.startsAt, args.now),
             end: e.endsAt ?? null,
             setting: e.setting,
             categories: e.categories,
@@ -113,6 +111,8 @@ export const build = query({
         }),
     ];
 
+    // Classified once per stop window: the engine asks again for every route it tries.
+    const weatherOf = new Map<string, ReturnType<typeof classify>>();
     const placeOfEvent = new Map(events.flatMap((e) => (e.placeId ? [[e._id as string, e.placeId as string] as const] : [])));
     const evening = buildEvening(candidates, {
       now: args.now,
@@ -127,7 +127,11 @@ export const build = query({
       startId: args.startPlaceId,
       keep: args.keep?.slice(0, 4),
       seed: args.seed,
-      weather: (from, to, setting) => weatherFactor(classify(rows, from, to, args.now), setting),
+      weather: (from, to, setting) => {
+        const k = `${from}-${to}`;
+        if (!weatherOf.has(k)) weatherOf.set(k, classify(rows, from, to, args.now));
+        return weatherFactor(weatherOf.get(k)!, setting);
+      },
     });
 
     if (!evening) return null;
@@ -152,7 +156,7 @@ export const build = query({
           const e = eventById.get(s.id)!;
           const p = e.placeId ? (published.get(e.placeId) ?? null) : null;
           const d = e.placeId ? (deals.get(e.placeId) ?? null) : null;
-          return { kind: 'event' as const, ...base(s, e.placeId), event: await eventRow(ctx, e, p, d && dealValidAt(d, e.startsAt, tz) ? d : null) };
+          return { kind: 'event' as const, ...base(s, e.placeId), event: await eventRow(ctx, e, p, d && dealValidAt(d, s.at, tz) ? d : null) };
         }),
       ),
     };

@@ -1,13 +1,16 @@
 // Feed ranking shared by server and client (docs/tech/RANKING.md). Pure: no server imports.
 import { fitsAge } from './age.ts';
 import type { Proof } from './hype.ts';
+import { MIN } from './time.ts';
 
 export const TIERS = ['highlight', 'normal', 'listed'] as const;
 export type Tier = (typeof TIERS)[number];
 /** Editorial quality. "listed" is in the app but never recommended. */
 export const tierWeight: Record<Tier, number> = { highlight: 1.5, normal: 1, listed: 0.5 };
 /** Social proof (docs/tech/HYPE.md). Below an interest match (×1.5): "your thing" beats "everyone's thing". */
-export const hypeWeight = (proof: Proof | null | undefined) => (proof === 'angesagt' ? 1.3 : proof === 'beliebt' ? 1.15 : 1);
+export const hypeWeight = (proof: Proof | null | undefined) => 1 + 0.3 * hypeLevel(proof);
+/** The same signal as 0–1 (angesagt 1, beliebt 0.5): the evening engine's (lib/surprise.ts) hype. */
+export const hypeLevel = (proof: Proof | null | undefined) => (proof === 'angesagt' ? 1 : proof === 'beliebt' ? 0.5 : 0);
 
 export type Viewer = {
   age?: number;
@@ -63,7 +66,7 @@ export const PICK_MIN = 1.2; // a pick needs something that speaks for it
 /** "Weniger davon": a turned-down category halves the fit, as if the entry were one tier lower. A first value, like the others. */
 export const LESS = 0.5;
 const CONTEXT_MAX = 2; // deal × crew × hype × weather × … together: fit stays the main driver
-const RUNNING_AFTER = 30 * 60_000;
+const RUNNING_AFTER = 30 * MIN;
 
 /** A weekly quiz is one thing, not a new one every week. */
 export const seenKey = (item: { _id?: string; series?: string | null }) => item.series ?? item._id ?? '';

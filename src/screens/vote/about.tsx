@@ -10,6 +10,7 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
+import { DEFAULT_CITY_NAME } from '@/utils/entry';
 
 import { body, bold, web } from './options';
 
@@ -32,14 +33,14 @@ export function AboutMitda() {
     // The offer above it comes with the answer: this card slides down for it.
     <Animated.View layout={slide}>
       <Card style={{ gap: space.sm }}>
-        <ThemedText variant="headline" accessibilityRole="header" style={bold}>
+        <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={bold}>
           {t('about.title')}
         </ThemedText>
         {lines.map(([icon, line]) => (
           <View key={line} style={{ flexDirection: 'row', gap: space.sm, alignItems: 'center' }}>
             <Icon name={icon} size="inline" color={colors.secondaryLabel} />
             <ThemedText variant="subhead" style={[body, { flex: 1 }]}>
-              {t(line, { city: city?.name ?? 'Chemnitz' })}
+              {t(line, { city: city?.name ?? DEFAULT_CITY_NAME })}
             </ThemedText>
           </View>
         ))}

@@ -6,6 +6,7 @@ import { connect } from 'node:http2';
 
 import { internalAction } from './_generated/server';
 import { env } from './lib/env';
+import { MIN } from './lib/time';
 
 // iOS Live Activity pushes for the night reminder (docs/tech/TRANSIT.md "Night reminder (server)"). Straight to APNs:
 // Expo's push service can't send the `liveactivity` push type, and APNs only speaks HTTP/2, which the default Convex
@@ -19,7 +20,7 @@ const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
 
 /** ES256 provider token. Apple wants it renewed at most every 20 min and at least every 60: we keep it 50. */
 function bearer(now: number) {
-  if (jwt && now - jwt.at < 50 * 60_000) return jwt.token;
+  if (jwt && now - jwt.at < 50 * MIN) return jwt.token;
   // Env editors often keep the PEM's newlines as literal "\n".
   key ??= createPrivateKey(env.APNS_KEY_P8.replace(/\\n/g, '\n'));
   const head = b64url(JSON.stringify({ alg: 'ES256', kid: env.APNS_KEY_ID }));

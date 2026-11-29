@@ -1,7 +1,5 @@
 // Fraud and abuse rules for the hourly admin alert (convex/alerts.ts, docs/tech/SECURITY.md). Pure: node --test loads it.
-
-const MIN = 60_000;
-const HOUR = 60 * MIN;
+import { HOUR, MIN } from './time.ts';
 
 /** A place's activations in the last hour count as a spike above max(SPIKE_MIN, SPIKE_FACTOR × its usual). */
 export const SPIKE_MIN = 8;
@@ -46,7 +44,7 @@ export function spike(placeId: string, placeName: string, lastHour: number, past
 /** Accounts that activated at HOP_PLACES distinct places within any HOP_MS window. */
 export function hoppers(rows: Activation[]): Alert[] {
   const byUser = new Map<string, Activation[]>();
-  for (const r of rows) byUser.set(r.userId, [...(byUser.get(r.userId) ?? []), r]);
+  for (const r of rows) (byUser.get(r.userId) ?? byUser.set(r.userId, []).get(r.userId)!).push(r);
   const out: Alert[] = [];
   for (const [userId, list] of byUser) {
     list.sort((a, b) => a.at - b.at);

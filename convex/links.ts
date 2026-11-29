@@ -5,13 +5,14 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, requireRole, requireUser } from './lib/access';
-import { fetchableUrl } from './lib/images';
+import { audit, requireAdmin, requireRole } from './lib/access';
+import { cityBySlug } from './lib/city';
+import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, MAX_LINKS, MAX_PAGE_BYTES, MAX_TITLE, platformOf, readPreview } from './lib/links';
 import { hit } from './lib/rateLimit';
+import { DAY, HOUR } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
 
-const DAY = 86_400_000;
 const RAIL_MAX = 10;
 const RAIL_DAYS = 60; // older city links leave the rail by themselves
 const ADMIN_ROWS = 200;
@@ -54,9 +55,7 @@ async function editorOf(ctx: QueryCtx, target: { eventId?: Id<'events'>; placeId
     const access = await requireRole(ctx, doc.organizerId, 'manager'); // admins pass as owner
     return { user: access.user, asAdmin: access.asAdmin, organizerId: doc.organizerId, cityId: doc.cityId };
   }
-  const user = await requireUser(ctx);
-  if (!user.isAdmin) throw new ConvexError('forbidden');
-  return { user, asAdmin: true, organizerId: undefined, cityId: doc?.cityId };
+  return { user: await requireAdmin(ctx), asAdmin: true, organizerId: undefined, cityId: doc?.cityId };
 }
 
 /** One of eventId / placeId (strings from the client), or neither = the city. */
@@ -72,10 +71,6 @@ function linksOf(ctx: QueryCtx, t: { eventId?: Id<'events'>; placeId?: Id<'place
   return t.eventId
     ? ctx.db.query('links').withIndex('by_event', (q) => q.eq('eventId', t.eventId)).order('desc').take(MAX_LINKS)
     : ctx.db.query('links').withIndex('by_place', (q) => q.eq('placeId', t.placeId)).order('desc').take(MAX_LINKS);
-}
-
-async function cityBySlug(ctx: QueryCtx, citySlug: string) {
-  return ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', citySlug)).unique();
 }
 
 // --- Guests ---
@@ -130,9 +125,11 @@ export const forEditor = query({
     else {
       const city = args.citySlug ? await cityBySlug(ctx, args.citySlug) : null;
       if (!city) throw new ConvexError('no city');
-      rows = (await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS)).filter(
-        (l) => !l.eventId && !l.placeId,
-      );
+      rows = await ctx.db
+        .query('links')
+        .withIndex('by_city_item', (q) => q.eq('cityId', city._id).eq('placeId', undefined).eq('eventId', undefined))
+        .order('desc')
+        .take(ADMIN_ROWS);
     }
     return {
       asAdmin: editor.user.isAdmin === true,
@@ -147,8 +144,7 @@ export const forEditor = query({
 export const adminList = query({
   args: { citySlug: v.string() },
   handler: async (ctx, { citySlug }) => {
-    const user = await requireUser(ctx);
-    if (!user.isAdmin) throw new ConvexError('forbidden');
+    await requireAdmin(ctx);
     const city = await cityBySlug(ctx, citySlug);
     if (!city) return [];
     const rows = await ctx.db.query('links').withIndex('by_city_feed', (q) => q.eq('cityId', city._id)).order('desc').take(ADMIN_ROWS);
@@ -171,7 +167,7 @@ export const add = mutation({
     if (!url) throw new ConvexError('bad link');
     const cityId = editor.cityId ?? (args.citySlug ? (await cityBySlug(ctx, args.citySlug))?._id : undefined);
     if (!cityId) throw new ConvexError('no city');
-    if (!editor.asAdmin) await hit(ctx, 'link:' + editor.user._id, 30, 3600_000);
+    if (!editor.asAdmin) await hit(ctx, 'link:' + editor.user._id, 30, HOUR);
     if (target.eventId || target.placeId) {
       const existing = await linksOf(ctx, target);
       if (existing.some((l) => l.url === url)) throw new ConvexError('duplicate');
@@ -255,27 +251,12 @@ export const savePreview = internalMutation({
  * picture) only to those, which is what lets us skip their APIs and keys. Every redirect hop is checked like an image's.
  */
 async function fetchPage(url: string) {
-  let at = url;
-  for (let hop = 0; hop < 5; hop++) {
-    if (!fetchableUrl(at)) return null;
-    const res = await fetch(at, {
-      redirect: 'manual',
-      headers: { 'User-Agent': 'facebookexternalhit/1.1', Accept: 'text/html', 'Accept-Language': 'de,en;q=0.8' },
-      signal: AbortSignal.timeout(15_000),
-    }).catch(() => null);
-    if (!res) return null;
-    const next = res.headers.get('location');
-    if (res.status >= 300 && res.status < 400 && next) {
-      at = new URL(next, at).toString();
-      continue;
-    }
-    if (!res.ok || !(res.headers.get('content-type') ?? '').includes('html')) return null;
-    const parts = await readCapped(res, MAX_PAGE_BYTES, true).catch(() => null);
-    if (!parts) return null;
-    const text = new TextDecoder(); // no Buffer in the Convex runtime
-    return { html: parts.map((p) => text.decode(p, { stream: true })).join('') + text.decode(), finalUrl: at };
-  }
-  return null;
+  const got = await fetchChecked(url, { 'User-Agent': 'facebookexternalhit/1.1', Accept: 'text/html', 'Accept-Language': 'de,en;q=0.8' }, 5);
+  if (!got || !got.res.ok || !(got.res.headers.get('content-type') ?? '').includes('html')) return null;
+  const parts = await readCapped(got.res, MAX_PAGE_BYTES, true).catch(() => null);
+  if (!parts) return null;
+  const text = new TextDecoder(); // no Buffer in the Convex runtime
+  return { html: parts.map((p) => text.decode(p, { stream: true })).join('') + text.decode(), finalUrl: got.url };
 }
 
 /** Scheduled by `add`. A page we can't read still becomes a card: its host as the source, no picture. */

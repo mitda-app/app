@@ -4,10 +4,11 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { authUserId, requireUser } from './lib/access';
+import { crewOf } from './crew';
+import { authUserId, optionalUser, requireUser } from './lib/access';
 import { dealAgeMin } from './lib/age';
 import { pushTo } from './lib/notify';
-import { ageOf } from './lib/social';
+import { ageOf, firstName, isAdult, pushTooYoung } from './lib/social';
 
 const FOLLOW_MAX = 200; // places and organizers together
 const FAN_OUT = 2000; // shortcut: one read of up to 2000 followers per place or organizer; page through them past that
@@ -60,6 +61,28 @@ export const state = query({
     const organizerId = args.organizerId ? ctx.db.normalizeId('organizers', args.organizerId) : null;
     const target = placeId ? { placeId } : organizerId ? { organizerId } : null;
     return !!userId && !!target && (await followRow(ctx, userId, target)) !== null;
+  },
+});
+
+/**
+ * "Maya folgt" next to the follow button: first names of crew members who follow the place or the organizer (either,
+ * for an event page offering both). Only members who left `crewVisible` on, like the friend signals. Empty for guests.
+ */
+export const crew = query({
+  args: { placeId: v.optional(v.string()), organizerId: v.optional(v.string()) },
+  handler: async (ctx, args) => {
+    const me = await optionalUser(ctx);
+    const placeId = args.placeId ? ctx.db.normalizeId('places', args.placeId) : null;
+    const organizerId = args.organizerId ? ctx.db.normalizeId('organizers', args.organizerId) : null;
+    if (!me || (!placeId && !organizerId)) return [];
+    // The followers once, intersected with the crew, instead of two lookups per member.
+    const [crew, atPlace, ofOrganizer] = await Promise.all([
+      crewOf(ctx, me),
+      placeId ? ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', placeId)).take(FAN_OUT) : [],
+      organizerId ? ctx.db.query('follows').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).take(FAN_OUT) : [],
+    ]);
+    const fans = new Set([...atPlace, ...ofOrganizer].map((f) => f.userId));
+    return [...new Set(crew.filter((m) => m.crewVisible !== false && fans.has(m._id)).map((m) => firstName(m.name)))].filter(Boolean);
   },
 });
 
@@ -137,7 +160,7 @@ export async function announce(ctx: MutationCtx, table: 'events' | 'deals', id: 
       .filter((u) => u !== null)
       .filter((u) => {
         const age = ageOf(u, now);
-        return !(age !== undefined && age < 16) && (minAge === undefined || (age !== undefined && age >= 18));
+        return !pushTooYoung(u, now) && (minAge === undefined || (age !== undefined && isAdult(age)));
       })
       .map((u) => u._id);
   const body = event ? `Neu: ${event.title}` : `Neuer Deal: ${deal!.title}`;

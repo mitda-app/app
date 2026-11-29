@@ -1,6 +1,4 @@
-const MIN = 60_000;
-const HOUR = 60 * MIN;
-const DAY = 24 * HOUR;
+import { DAY, HOUR, MIN } from '../../../convex/lib/time.ts';
 
 /** "vor 5 Min." as an i18n key under `manage.shell.ago` plus its count; null from a week on (show the date instead). Pure. */
 export function ago(then: number, now: number): { key: 'now' | 'minutes' | 'hours' | 'yesterday' | 'days'; count: number } | null {

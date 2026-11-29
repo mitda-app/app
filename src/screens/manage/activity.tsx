@@ -78,11 +78,6 @@ export function ManageActivity({ org }: { org: string }) {
   const all = org === 'all';
   const [now] = useState(() => Date.now());
   const rows = useQuery(api.notify.mine, all ? {} : { organizerId: org as Id<'organizers'> });
-  const mine = useQuery(api.manage.myOrganizers);
-  // A notice only carries the item's id, not its kind: the venue's deals and series tell which form opens it.
-  const lookup = !all && !!mine && mine.organizers.find((o) => o._id === org)?.role !== 'staff';
-  const home = useQuery(api.manage.home, lookup ? { organizerId: org, now } : 'skip');
-  const series = useQuery(api.series.list, lookup ? { organizerId: org } : 'skip');
   const markRead = useMutation(api.notify.markRead);
   const title = t('manage.shell.activity');
 
@@ -101,11 +96,8 @@ export function ManageActivity({ org }: { org: string }) {
       if (n.kind !== 'request.approved' || !venue) path = '/manage/join';
     } else if (venue && n.target) {
       if (n.kind.startsWith('place.') || n.targetKind === 'place') path += `/place/${n.target}`;
+      // The server names the form for every row (a deleted item's form shows "not found").
       else if (n.targetKind) path += `/${n.targetKind}/${n.target}`;
-      else if (venue === org && home?.deals.some((d) => d._id === n.target)) path += `/deal/${n.target}`;
-      else if (venue === org && series?.some((s) => s._id === n.target)) path += `/series/${n.target}`;
-      // Neither a deal nor a series of this venue: an event (its form shows "not found" for a deleted one).
-      else if (venue === org && home && series) path += `/event/${n.target}`;
       // Otherwise the venue's "Heute", where rejected items are listed with their reason.
     }
     if (!n.readAt) markRead({ ids: [n._id] }).catch(() => {});

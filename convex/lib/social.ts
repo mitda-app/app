@@ -2,6 +2,7 @@
 import { ConvexError } from 'convex/values';
 
 import { ageAt } from './age.ts';
+import { HOUR, MIN } from './time.ts';
 
 /** "Lena Schmidt" → "Lena": strangers and crew only ever see a first name. */
 export const firstName = (name: string | undefined) => name?.trim().split(/\s+/)[0] || '';
@@ -17,6 +18,13 @@ export function ageOf(user: { birthYear?: number; birthMonth?: number }, now: nu
  */
 export const isAdult = (age: number) => age >= 18;
 
+/** Known to be under 16: no marketing push (docs/tech/AGE.md rule 8). Unknown age gets it. */
+export const pushTooYoung = (user: { birthYear?: number; birthMonth?: number }, now: number) => (ageOf(user, now) ?? 16) < 16;
+
+/** Taking someone out of your crew hides you from each other, either way round (rounds, crew, live signals). */
+export const blocked = (a: { _id: string; crewRemoved?: string[] }, b: { _id: string; crewRemoved?: string[] }) =>
+  !!a.crewRemoved?.includes(b._id) || !!b.crewRemoved?.includes(a._id);
+
 /** May a birth date be set, given the first one ever given? Only if both put the person in the same pool now. */
 export const samePool = (locked: { year: number; month: number } | undefined, next: { year: number; month: number }, now: number) =>
   !locked || isAdult(ageAt(locked, now)) === isAdult(ageAt(next, now));
@@ -24,6 +32,47 @@ export const samePool = (locked: { year: number; month: number } | undefined, ne
 /** "Auch solo": the event says so, or its place carries the tag. */
 export const isSolo = (event: { solo?: boolean } | null, place: { tags: string[] } | null) =>
   !!event?.solo || !!place?.tags.includes('solo');
+
+// --- Round v2 (2026-11-29): presets only, no free text, so nothing to moderate and safe for under-18s. ---
+
+/** Who we are, up to three on a round. Keys: t('social.rounds.tag.<key>'). */
+export const ROUND_TAGS = ['students', 'firstTime', 'newInTown', 'dance', 'chill', 'preDrinks', 'music', 'afterWork'] as const;
+export const ROUND_TAGS_MAX = 3;
+/** Where the round meets. 'place': a place nearby to pre-drink (`meetPlaceId`). */
+export const MEET_SPOTS = ['entrance', 'bar', 'place'] as const;
+/** Minutes before the event's start. */
+export const MEET_LEADS = [0, 15, 30, 60, 90] as const;
+export const MEET_LEAD_DEFAULT = 15;
+/** "Wir tragen was Gelbes": a colour, so people find each other. */
+export const SIGNS = ['pink', 'yellow', 'green', 'blue', 'red', 'white', 'black'] as const;
+/** The quick messages of the night. 'where' asks; the others say where someone is. */
+export const SAYS = ['onWay', 'here', 'late', 'where', 'cantMake'] as const;
+export type Say = (typeof SAYS)[number];
+export type MeetSpot = (typeof MEET_SPOTS)[number];
+
+const oneOf = <T extends readonly string[]>(list: T, value: string): value is T[number] => (list as readonly string[]).includes(value);
+
+/** Cleans a round's tags: known keys only, no repeats, at most three. Throws on anything else. */
+export function checkTags(tags: string[]) {
+  const clean = [...new Set(tags)];
+  if (clean.length > ROUND_TAGS_MAX || !clean.every((t) => oneOf(ROUND_TAGS, t))) throw new ConvexError('bad tags');
+  return clean;
+}
+
+/** The host's meeting point. Throws on unknown values; 'place' needs a place, and only 'place' takes one. */
+export function checkMeet(m: { meet?: string; meetLead?: number; sign?: string | null; hasPlace: boolean }) {
+  if (m.meet !== undefined && (!oneOf(MEET_SPOTS, m.meet) || (m.meet === 'place') !== m.hasPlace)) throw new ConvexError('bad meet');
+  if (m.meetLead !== undefined && !(MEET_LEADS as readonly number[]).includes(m.meetLead)) throw new ConvexError('bad meet');
+  if (m.sign != null && !oneOf(SIGNS, m.sign)) throw new ConvexError('bad sign');
+}
+
+export const isSay = (say: string): say is Say => oneOf(SAYS, say);
+
+/** When the round meets: the lead before the event's start. Rounds from before v2 have none: 15 minutes. */
+export const meetAtOf = (startsAt: number, meetLead: number | undefined) => startsAt - (meetLead ?? MEET_LEAD_DEFAULT) * MIN;
+
+/** Quick messages count on the night only: from 6 hours before the meeting to 6 hours after. */
+export const sayOpen = (meetAt: number, now: number) => now >= meetAt - 6 * HOUR && now <= meetAt + 6 * HOUR;
 
 export const ROUND_MAX_GROUP = 10;
 export const ROUND_MAX_SPOTS = 6;

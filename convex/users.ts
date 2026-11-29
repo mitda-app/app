@@ -4,15 +4,16 @@ import { ConvexError, v } from 'convex/values';
 import { components } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
-import { authUserId } from './lib/access';
+import { authUserId, optionalUser } from './lib/access';
 import { removeUserFollows } from './follows';
-import { addBan, emailValue, identityValue, isBanned, spreadFrom } from './lib/bans';
-import { labels } from './lib/manage';
+import { addBan, emailValue, identityValue, isBanned, revokeAllSessions, spreadFrom } from './lib/bans';
+import { labels, text } from './lib/manage';
 import { checkToken } from './lib/plan';
 import { samePool } from './lib/social';
 import { isLastOwner } from './lib/team';
 import { removeUserLists } from './lists';
 import { removeUserReports } from './reports';
+import { removeUserCrew } from './crew';
 import { removeUserRounds } from './rounds';
 import { removeUserVisits } from './visits';
 
@@ -80,16 +81,16 @@ export const updateProfile = mutation({
     done: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
-    const userId = await authUserId(ctx);
-    if (!userId) throw new ConvexError('signed out');
-    const name = args.name?.trim().replace(/\s+/g, ' ');
-    if (name !== undefined && (name.length === 0 || name.length > 30)) throw new ConvexError('bad name');
+    const user = await optionalUser(ctx);
+    if (!user) throw new ConvexError('signed out');
+    const userId = user._id;
+    const name = args.name === undefined ? undefined : text(args.name, 1, 30, 'bad name');
     const birth = args.birth;
     const year = new Date().getUTCFullYear();
     if (birth && !(Number.isInteger(birth.year) && birth.year >= year - 100 && birth.year <= year - 10 && Number.isInteger(birth.month) && birth.month >= 1 && birth.month <= 12)) {
       throw new ConvexError('bad birth');
     }
-    const locked = birth !== undefined ? (await ctx.db.get(userId))?.birthLocked : undefined;
+    const locked = birth !== undefined ? user.birthLocked : undefined;
     if (birth && !samePool(locked, birth, Date.now())) throw new ConvexError('age locked');
     await ctx.db.patch(userId, {
       ...(name !== undefined ? { name } : {}),
@@ -102,7 +103,7 @@ export const updateProfile = mutation({
       ...(args.done ? { setupDoneAt: Date.now() } : {}),
     });
     // Picked (again) as an interest: no longer turned down ("Weniger davon", convex/less.ts).
-    const less = args.interests && !args.allInterests ? (await ctx.db.get(userId))?.less : undefined;
+    const less = args.interests && !args.allInterests ? user.less : undefined;
     if (less?.categories.some((c) => args.interests!.includes(c))) {
       await ctx.db.patch(userId, { less: { ...less, categories: less.categories.filter((c) => !args.interests!.includes(c)) } });
     }
@@ -169,50 +170,53 @@ export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .take(200);
   await Promise.all(requests.map((r) => ctx.db.delete(r._id)));
-  // shortcut: the newest 1000 activity rows and 50 devices; loop in batches if a user ever has more.
+  // shortcut: the newest 1000 activity rows, 50 devices, 2000 votes and 500 plans; loop in batches if a user ever has more.
   // Redemptions stay: venues count them, and without the user row the id names nobody.
-  const notifications = await ctx.db
-    .query('notifications')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .take(1000);
-  const pushTokens = await ctx.db
-    .query('pushTokens')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .take(50);
   // Device rows name the account (privacy text § 16); bans keep their own device key, so evasion is still caught.
-  const devices = await ctx.db
-    .query('devices')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .take(50);
-  const challenges = await ctx.db
-    .query('attestChallenges')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .take(50);
-  await Promise.all([...notifications, ...pushTokens, ...devices, ...challenges].map((row) => ctx.db.delete(row._id)));
-  await ctx.runMutation(components.authEmail.verifiedEmails.deleteUser, { userId });
-  await ctx.runMutation(components.authApple.provider.deleteUser, { userId });
-  await ctx.runMutation(components.authGoogle.provider.deleteUser, { userId });
-  const votes = await ctx.db
-    .query('votes')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .collect();
-  await Promise.all(votes.map((vote) => ctx.db.delete(vote._id)));
-  // Their plans stay for the others until the 90-day cleanup, but without their account or name (privacy text § 16).
-  const plans = await ctx.db
-    .query('plans')
-    .withIndex('by_creator', (q) => q.eq('creatorId', userId))
-    .collect();
-  await Promise.all(plans.map((p) => ctx.db.patch(p._id, { creatorId: undefined, creatorName: undefined })));
+  const [notifications, pushTokens, devices, challenges, votes, plans, evenings] = await Promise.all([
+    ctx.db.query('notifications').withIndex('by_user', (q) => q.eq('userId', userId)).take(1000),
+    ctx.db.query('pushTokens').withIndex('by_user', (q) => q.eq('userId', userId)).take(50),
+    ctx.db.query('devices').withIndex('by_user', (q) => q.eq('userId', userId)).take(50),
+    ctx.db.query('attestChallenges').withIndex('by_user', (q) => q.eq('userId', userId)).take(50),
+    ctx.db.query('votes').withIndex('by_user', (q) => q.eq('userId', userId)).take(2000),
+    ctx.db.query('plans').withIndex('by_creator', (q) => q.eq('creatorId', userId)).take(500),
+    ctx.db.query('evenings').withIndex('by_creator', (q) => q.eq('creatorId', userId)).take(500),
+  ]);
+  await Promise.all([...notifications, ...pushTokens, ...devices, ...challenges, ...votes].map((row) => ctx.db.delete(row._id)));
+  await forgetIdentities(ctx, userId);
+  // Their plans and evenings stay for the others until their cleanup, but without their account or name (privacy text § 16).
+  await Promise.all([...plans, ...evenings].map((p) => ctx.db.patch(p._id, { creatorId: undefined, creatorName: undefined })));
   // Social (docs/tech/SOCIAL.md): rounds, follows and lists. Other people's crewRemoved keeps the dead id; it names nobody.
   await removeUserRounds(ctx, userId);
+  await removeUserCrew(ctx, userId);
   await removeUserFollows(ctx, userId);
   await removeUserLists(ctx, userId);
   await removeUserReports(ctx, userId);
   await removeUserVisits(ctx, userId);
   await ctx.db.delete(userId);
-  const sessions = await ctx.runQuery(components.auth.public.listSessions, { userId });
-  await ctx.runMutation(components.auth.public.revokeSessions, { sessionIds: sessions.map((s) => s.sessionId) });
+  await revokeAllSessions(ctx, userId);
 }
+
+/** Unlinks the user's email, Apple and Google identities, so the next sign-in with them creates a new user. */
+async function forgetIdentities(ctx: MutationCtx, userId: Id<'users'>) {
+  await ctx.runMutation(components.authEmail.verifiedEmails.deleteUser, { userId });
+  await ctx.runMutation(components.authApple.provider.deleteUser, { userId });
+  await ctx.runMutation(components.authGoogle.provider.deleteUser, { userId });
+}
+
+/**
+ * Called by SetupGate for a session whose `users` row is gone (data reset): without it the identities still point at
+ * the dead id, so every sign-in lands on it again and is signed out. Does nothing for a user that exists.
+ */
+export const forgetOrphan = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (userId && !(await ctx.db.get(userId))) await forgetIdentities(ctx, userId);
+    return null;
+  },
+});
 
 /** In-app account deletion (App Store requirement, GDPR art. 17). */
 export const deleteAccount = mutation({

@@ -4,13 +4,7 @@ import { store } from '@/utils/guest';
 // so "the vote result is in" (MOTION.md "Delight moments") never replays, and never plays for a plan first seen fixed.
 const KEY = 'mitda.plansOpen';
 
-function seenOpen(): string[] {
-  try {
-    return JSON.parse(store.get(KEY) ?? '[]');
-  } catch {
-    return [];
-  }
-}
+const seenOpen = () => store.json<string[]>(KEY, []);
 
 /** Those of `fixed` that this device last saw open: their result has just landed. */
 export const landedOf = (fixed: string[]) => {

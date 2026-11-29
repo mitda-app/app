@@ -3,23 +3,25 @@
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import type { Doc, Id } from './_generated/dataModel';
+import type { Doc } from './_generated/dataModel';
 import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
-import { eventRow, placeRow } from './feed';
-import { authUserId } from './lib/access';
-import { activeDeal, dealValidAt } from './lib/deals';
+import { eventCard, placeRow } from './feed';
+import { authUserId, optionalUser } from './lib/access';
+import { cityBySlug } from './lib/city';
+import { dealAt } from './lib/deals';
 import { checkStops } from './lib/evening';
 import { imageFor } from './lib/images';
-import { checkName, checkToken, newShareToken } from './lib/plan';
+import { publishedItem } from './lib/items';
+import { checkName, checkToken, newShareToken, owns } from './lib/plan';
 import { caller, countersOf, tryHits } from './lib/rateLimit';
 import { firstName } from './lib/social';
-import { legBetween, walkMinutes, type Candidate, type Mode } from './lib/surprise';
+import { legBetween, walkMinutes, type Candidate } from './lib/surprise';
+import { DAY, HOUR } from './lib/time';
+import { isToken } from './lib/token';
+import type { Mode } from './lib/transit';
 import { walksOf } from './walks';
-
-const DAY = 24 * 60 * 60 * 1000;
 const mode = v.union(v.literal('walk'), v.literal('transit'), v.literal('car'));
 
-type Viewer = { userId: Id<'users'> | null; guestToken?: string };
 type Stop = Doc<'evenings'>['stops'][number];
 
 const byToken = (ctx: QueryCtx, token: string) =>
@@ -28,23 +30,8 @@ const byToken = (ctx: QueryCtx, token: string) =>
     .withIndex('by_token', (q) => q.eq('shareToken', token))
     .unique();
 
-/** The saver: the account or the device that saved it, as with plans. The share token is no proof, everyone has it. */
-const owns = (evening: Doc<'evenings'>, { userId, guestToken }: Viewer) =>
-  (!!userId && evening.creatorId === userId) || (!!guestToken && evening.creatorGuest === guestToken);
-
 /** The published event (with its published place) or place behind a stop; null once taken down. */
-async function itemOf(ctx: QueryCtx, stop: Pick<Stop, 'kind' | 'id'>) {
-  if (stop.kind === 'place') {
-    const id = ctx.db.normalizeId('places', stop.id);
-    const place = id && (await ctx.db.get(id));
-    return place && place.status === 'published' ? { kind: 'place' as const, place } : null;
-  }
-  const id = ctx.db.normalizeId('events', stop.id);
-  const event = id && (await ctx.db.get(id));
-  if (!event || event.status !== 'published') return null;
-  const found = event.placeId ? await ctx.db.get(event.placeId) : null;
-  return { kind: 'event' as const, event, place: found?.status === 'published' ? found : null };
-}
+const itemOf = (ctx: QueryCtx, stop: Pick<Stop, 'kind' | 'id'>) => publishedItem(ctx, stop);
 type Item = NonNullable<Awaited<ReturnType<typeof itemOf>>>;
 
 const coordsOf = (item: Item | null) => (item?.kind === 'place' ? item.place : item?.place) ?? null;
@@ -66,8 +53,8 @@ export const create = mutation({
   },
   handler: async (ctx, { citySlug, guestToken, name, ...args }) => {
     // No account needed, so a script could mint links: per account, else per device and IP, as plans.create.
-    if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'evening', guestToken, 20, 20, 1000), 60 * 60 * 1000))) throw new ConvexError('rate limited');
-    const city = await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', citySlug)).unique();
+    if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'evening', guestToken, 20, 20, 1000), HOUR))) throw new ConvexError('rate limited');
+    const city = await cityBySlug(ctx, citySlug);
     if (!city) throw new ConvexError('unknown city');
     const { stops, endsAt } = checkStops(args.stops, Date.now());
     const items = await Promise.all(stops.map((s) => itemOf(ctx, s)));
@@ -76,13 +63,13 @@ export const create = mutation({
       if ((item.kind === 'place' ? item.place : item.event).cityId !== city._id) throw new ConvexError('mixed cities');
     }
     const shareToken = newShareToken();
-    const creatorId = (await authUserId(ctx)) ?? undefined;
+    const creator = await optionalUser(ctx);
     await ctx.db.insert('evenings', {
       cityId: city._id,
       shareToken,
-      creatorId,
+      creatorId: creator?._id,
       creatorGuest: guestToken === undefined ? undefined : checkToken(guestToken),
-      creatorName: name !== undefined ? checkName(name) : firstName(creatorId && (await ctx.db.get(creatorId))?.name) || undefined,
+      creatorName: name !== undefined ? checkName(name) : firstName(creator?.name) || undefined,
       // Normalized ids, so lookups by id string stay exact.
       stops: stops.map((s, i) => ({ ...s, id: items[i]!.kind === 'place' ? items[i]!.place._id : items[i]!.event._id })),
       endsAt,
@@ -110,7 +97,7 @@ export const setMode = mutation({
  * `guestToken` beside the contract's args: a device that saved it must see `mine` too.
  */
 export const get = query({
-  // `now` is the client clock, as on every public page; nothing here depends on it yet.
+  // `now` is the client clock, as on every public page; nothing here depends on it yet (kept for older builds, ignored).
   args: { token: v.string(), now: v.number(), guestToken: v.optional(v.string()) },
   handler: async (ctx, { token, guestToken }) => {
     const evening = await byToken(ctx, token);
@@ -130,14 +117,12 @@ export const get = query({
           leg = { mode: m, minutes: m === engine.mode ? engine.minutes : m === 'walk' ? Math.ceil(walk(a.id, b.id) ?? walkMinutes(a, b)) : null };
         }
         const base = { at: s.at, end: s.end ?? null, leg, why: null, dealUntil: null };
-        const site = coordsOf(item);
-        const deal = site ? await activeDeal(ctx, site._id) : null;
         if (s.kind === 'place') {
           const place = item?.kind === 'place' ? item.place : null;
-          return { kind: 'place' as const, ...base, place: place && (await placeRow(ctx, place, deal && dealValidAt(deal, s.at, city.timezone) ? deal : null)) };
+          return { kind: 'place' as const, ...base, place: place && (await placeRow(ctx, place, await dealAt(ctx, place._id, s.at, city.timezone))) };
         }
         const e = item?.kind === 'event' ? item : null;
-        return { kind: 'event' as const, ...base, event: e && (await eventRow(ctx, e.event, e.place, deal && dealValidAt(deal, e.event.startsAt, city.timezone) ? deal : null)) };
+        return { kind: 'event' as const, ...base, event: e && (await eventCard(ctx, e.event, e.place, city.timezone)) };
       }),
     );
     return {
@@ -158,13 +143,13 @@ export const mine = query({
   args: { tokens: v.array(v.string()), guestToken: v.optional(v.string()), now: v.number() },
   handler: async (ctx, { tokens, guestToken, now }) => {
     const userId = await authUserId(ctx);
-    const device = guestToken && /^[\w-]{16,64}$/.test(guestToken) ? guestToken : undefined;
+    const device = guestToken && isToken(guestToken) ? guestToken : undefined;
     const [own, saved, local] = await Promise.all([
       userId ? ctx.db.query('evenings').withIndex('by_creator', (q) => q.eq('creatorId', userId)).order('desc').take(20) : [],
       device ? ctx.db.query('evenings').withIndex('by_creator_guest', (q) => q.eq('creatorGuest', device)).order('desc').take(20) : [],
       Promise.all(
         tokens
-          .filter((tok) => /^[\w-]{16,64}$/.test(tok))
+          .filter(isToken)
           .slice(0, 20)
           .map((tok) => byToken(ctx, tok)),
       ),

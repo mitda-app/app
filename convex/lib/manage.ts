@@ -3,6 +3,7 @@ import { ConvexError } from 'convex/values';
 
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
 import type { Slot } from './program.ts';
+import { DAY, endOf, isHHMM } from './time.ts';
 
 export function text(raw: string, min: number, max: number, code: string) {
   const s = raw.trim().replace(/\s+/g, ' ');
@@ -59,7 +60,7 @@ export function checkReason(raw: string | undefined) {
 }
 
 const cents = (n: number | undefined) => n === undefined || (Number.isSafeInteger(n) && n >= 0);
-const time = (s: string | undefined) => s === undefined || /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+const time = (s: string | undefined) => s === undefined || isHHMM(s);
 
 export type EventInput = {
   title: string;
@@ -77,16 +78,15 @@ export type EventInput = {
 };
 
 export const MAX_SLOTS = 150;
-const DAY = 86_400_000;
 
 /**
- * The programme, sorted by start; undefined for none. An act starts while the event runs (an event without an end:
- * within a day of its start), so moving the event means moving its acts with it (the form does).
+ * The programme, sorted by start; undefined for none. An act starts while the event runs (`endOf`: no end = EVENT_MS),
+ * so moving the event means moving its acts with it (the form does).
  */
 export function checkProgram(raw: Slot[] | undefined, event: { startsAt: number; endsAt?: number }) {
   if (!raw?.length) return undefined;
   if (raw.length > MAX_SLOTS) throw new ConvexError('bad program');
-  const last = event.endsAt ?? event.startsAt + DAY;
+  const last = endOf(event);
   return raw
     .map((s) => {
       if (!(Number.isSafeInteger(s.startsAt) && s.startsAt >= event.startsAt && s.startsAt < last)) throw new ConvexError('bad program');

@@ -1,27 +1,26 @@
 // Shared by the event, deal and series forms.
-import { useQuery } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
+import type { FunctionArgs } from 'convex/server';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, MoneyField, Section, SwitchRow } from '@/components/form';
 import { Pop } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { Segmented } from '@/components/segmented';
-import { space, type icons } from '@/constants/theme';
+import { type icons } from '@/constants/theme';
+import type { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { confirm } from '@/utils/confirm';
 import { formatWeekdays } from '@/utils/format';
 
-import { InfoCard, Page } from '../page';
+import { CATEGORIES as ALL_CATEGORIES } from '@/utils/categories';
+import { DangerButton, InfoCard, Page, SegmentedRow } from '../page';
+import { options, SETTINGS, VENUE_KINDS } from '../place';
 
 /** The organizer's places for the place chips; undefined while loading. */
-export function usePlaces(org: string) {
-  // Fixed per mount so the subscription isn't recreated every render.
-  const [now] = useState(() => Date.now());
-  return useQuery(api.manage.home, { organizerId: org, now })?.places;
-}
+export const usePlaces = (org: string) => useQuery(api.manage.places, { organizerId: org });
 export type Places = NonNullable<ReturnType<typeof usePlaces>>;
 
 /** Weekday chips, Monday first (ISO 1–7). */
@@ -55,10 +54,25 @@ export function ReviewNotice({ review, note }: { review: 'pending' | 'rejected' 
 export function Danger({ icon = 'trash', label, onPress }: { icon?: keyof typeof icons; label: string; onPress: () => void }) {
   return (
     <Section title={t('manage.content.danger')}>
-      <View style={{ padding: space.sm, alignItems: 'flex-start' }}>
-        <Button variant="plain" tone="destructive" icon={icon} label={label} onPress={onPress} />
-      </View>
+      <DangerButton icon={icon} label={label} onPress={onPress} />
     </Section>
+  );
+}
+
+/**
+ * Leave a series date out (asked first), or bring a skipped one back (convex/series.ts skip / unskip). The list it sits in
+ * shows `run`'s error.
+ */
+export function SkipButton({ date, skipped, run }: { date: FunctionArgs<typeof api.series.skip>; skipped: boolean; run: ReturnType<typeof useRun>['run'] }) {
+  const skip = useMutation(api.series.skip);
+  const unskip = useMutation(api.series.unskip);
+  if (skipped) return <Button variant="tonal" label={t('manage.content.unskip')} onPress={() => run(() => unskip(date), t('manage.content.unskipped'))} />;
+  return (
+    <Button
+      variant="tonal"
+      label={t('manage.content.skip')}
+      onPress={() => confirm({ title: t('manage.content.skipConfirm'), action: t('manage.content.skip'), onConfirm: () => run(() => skip(date), t('manage.content.skipped')) })}
+    />
   );
 }
 
@@ -170,15 +184,14 @@ export const badAges = (d: Details) => d.ageMin !== undefined && d.ageMax !== un
 
 export const detailArgs = (d: Details) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined });
 
-const CATEGORIES = ['quiz', 'music', 'party', 'culture', 'sport', 'games', 'activity', 'market'];
-const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
+// What an event can be: every category but the venue kinds.
+const CATEGORIES = ALL_CATEGORIES.filter((c) => !VENUE_KINDS.includes(c));
 const AGES = [16, 18, 21];
 const MAX_AGES = [15, 17, 20];
 
 /** The optional event fields behind "Mehr Angaben". */
 export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Details>) => void }) {
-  // Known values plus what the item already has, so saving never drops one we have no chip for.
-  const categories = [...new Set([...CATEGORIES, ...d.categories])].map((value) => ({ value, label: t(`category.${value}`, { defaultValue: value }) }));
+  const categories = options('category', CATEGORIES, d.categories);
   const ages = [...new Set([...AGES, ...(d.ageMin === undefined ? [] : [d.ageMin])])].map((age) => ({ value: age, label: t('feed.age', { age }) }));
   const maxAges = [...new Set([...MAX_AGES, ...(d.ageMax === undefined ? [] : [d.ageMax])])].map((age) => ({ value: age, label: t('manage.content.ageTo', { age }) }));
   return (
@@ -187,9 +200,7 @@ export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Detai
         <ChoiceChips options={categories} value={d.categories} onChange={(next) => set({ categories: next })} />
       </Section>
       <Section title={t('manage.content.setting')}>
-        <View style={{ padding: space.lg }}>
-          <Segmented options={SETTINGS} value={d.setting} onChange={(setting) => set({ setting })} />
-        </View>
+        <SegmentedRow options={SETTINGS} value={d.setting} onChange={(setting) => set({ setting })} />
       </Section>
       <Section title={t('manage.content.entry')}>
         <SwitchRow label={t('manage.content.free')} value={d.isFree} onValueChange={(isFree) => set({ isFree })} />

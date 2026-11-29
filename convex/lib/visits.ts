@@ -3,17 +3,16 @@
 import { v } from 'convex/values';
 
 import { metersTo, type LatLng, type Site } from '../../src/utils/near.ts';
-import { nightOf } from './redeem.ts';
+import { owns } from './plan.ts';
 import { addDays } from './series.ts';
-import { fromWallClock } from './time.ts';
-
-const HOUR = 3_600_000;
+import { endOf, fromWallClock, HOUR, localDate, nightOf } from './time.ts';
 
 /**
  * Why we think someone was there, strongest first: a deal activated at the venue, the phone was there, a round, a fixed
- * plan, a Heimweg reminder, a calendar entry, a save. No proof needed: any one of them gives the card.
+ * plan, a Heimweg reminder, a calendar entry, a save. No proof needed: any one of them gives the card. `away` is the
+ * phone being clearly elsewhere while it ran: it outranks every guess below it and takes the card away.
  */
-export const HINTS = ['redeem', 'near', 'round', 'plan', 'home', 'calendar', 'saved'] as const;
+export const HINTS = ['redeem', 'near', 'away', 'round', 'plan', 'home', 'calendar', 'saved'] as const;
 export type Hint = (typeof HINTS)[number];
 export const hintV = v.union(...HINTS.map((h) => v.literal(h)));
 
@@ -25,12 +24,18 @@ export const ratingV = v.union(...RATINGS.map((r) => v.literal(r)));
 export const KEEP_DAYS = 7; // a card nobody answers goes after a week
 export const MAX_CARDS = 3;
 export const NEAR_M = 200;
+/** Farther than this from the place (its edge, for a big site) is clearly not there. */
+export const AWAY_M = 2000;
 /** City-local hours of the morning job: at 05:00 it reads what the night leaves behind (Heimweg reminders go from 06:00), at 11:00 again, then asks. */
 export const COLLECT_HOURS: readonly number[] = [5, 11];
 export const PUSH_HOUR = 11;
 
-/** Saving something is no sign of having been there: it gives the card, never the push. */
-export const pushes = (hint: Hint) => hint !== 'saved';
+/** The hints that show the person was there. The others are interest: their card first asks "Warst du dabei?". */
+export const sure = (hint: Hint) => hint === 'redeem' || hint === 'near';
+/** Only a sure hint gives the morning push: a wrong guess should not wake anyone. */
+export const pushes = sure;
+/** A row that gives a card: `away` never does. */
+export const asks = (hint: Hint) => hint !== 'away';
 
 const rank = (hint: Hint) => HINTS.indexOf(hint);
 export const stronger = (a: Hint, b: Hint) => (rank(a) <= rank(b) ? a : b);
@@ -39,8 +44,8 @@ type Thing = { eventId?: string | null; placeId?: string | null };
 /** What a visit is about: the event, or the place itself when there was none. */
 export const thingKey = (t: Thing) => t.eventId ?? t.placeId ?? '';
 
-/** The night the morning job is about: the one about to end at 05:00, the one that ended at 11:00. */
-export const jobNight = (now: number, tz: string) => nightOf(now - 6 * HOUR, tz);
+/** The night the morning job is about: the one about to end at 05:00, the one that ended at 11:00 (both: yesterday's date). */
+export const jobNight = (now: number, tz: string) => addDays(localDate(now, tz), -1);
 
 /** [from, to) of a night: 06:00 of its date to 06:00 of the next (as `feedWindow`). */
 export function nightBounds(day: string, tz: string): [number, number] {
@@ -90,14 +95,21 @@ export function planGoers<U extends string>(plan: Plan & { creatorId?: U }, vote
 /** The same for one viewer, who may have no account: the device that made the plan or voted counts too. */
 export function wentAlong(plan: Plan, votes: readonly Vote[], me: { userId?: string | null; guestToken?: string }) {
   const mine = (vote: Vote) => (!!me.guestToken && vote.guestToken === me.guestToken) || (!!me.userId && vote.userId === me.userId);
-  return (!!me.userId && plan.creatorId === me.userId) || (!!me.guestToken && plan.creatorGuest === me.guestToken) || votes.some((vote) => mine(vote) && forWinner(plan)(vote));
+  return owns(plan, { userId: me.userId ?? null, guestToken: me.guestToken }) || votes.some((vote) => mine(vote) && forWinner(plan)(vote));
 }
 
 type Timed = { startsAt: number; endsAt?: number | null };
-/** When an event without an end counts as over: 6 h after its start, as everywhere (`isOver`). */
-export const eventEnd = (event: Timed) => event.endsAt ?? event.startsAt + 6 * HOUR;
 /** From half an hour before the start until the end: when being there means being at the event. */
-export const duringEvent = (event: Timed, now: number) => now >= event.startsAt - HOUR / 2 && now <= eventEnd(event);
+export const duringEvent = (event: Timed, now: number) => now >= event.startsAt - HOUR / 2 && now <= endOf(event);
 
 /** The location hint, decided on the device: the phone is at the place while the event runs. The position itself goes nowhere. */
 export const wasNear = (event: Timed, site: Site, pos: LatLng, now: number) => duringEvent(event, now) && metersTo(pos, site) <= NEAR_M;
+
+/**
+ * When being far away means not being there: from the start until halfway to the end. Before it the person may still be
+ * on the way, after it they may have left.
+ */
+export const awayWindow = (event: Timed, now: number) => now >= event.startsAt && now <= (event.startsAt + endOf(event)) / 2;
+
+/** The other location hint: the phone is clearly elsewhere in the first half of the event. Decided on the device too. */
+export const wasAway = (event: Timed, site: Site, pos: LatLng, now: number) => awayWindow(event, now) && metersTo(pos, site) > AWAY_M;

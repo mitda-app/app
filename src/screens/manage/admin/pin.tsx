@@ -8,12 +8,11 @@ import { IconButton } from '@/components/icon-button';
 import { Appear } from '@/components/motion';
 import { PinPicker, type LatLng } from '@/components/pin-picker';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space } from '@/constants/theme';
+import { colors, manageLayout, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
-const MAP_HEIGHT = 260;
-const mapStyle = { height: MAP_HEIGHT, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' } as const;
+const mapStyle = { height: manageLayout.map, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' } as const;
 
 /** "50,83" or "50.83" → number; anything else → undefined. */
 const parse = (text: string) => {
@@ -24,6 +23,13 @@ const parse = (text: string) => {
 function Typed({ value, onChange }: { value: LatLng | null; onChange: (value: LatLng) => void }) {
   const [lat, setLat] = useState(value ? String(value.lat) : '');
   const [lng, setLng] = useState(value ? String(value.lng) : '');
+  // A map tap moves the pin: the fields follow, unless they already say the same number ("50,80" stays as typed).
+  const [seen, setSeen] = useState(value);
+  if (value !== seen) {
+    setSeen(value);
+    if (value && parse(lat) !== value.lat) setLat(String(value.lat));
+    if (value && parse(lng) !== value.lng) setLng(String(value.lng));
+  }
   const set = (nextLat: string, nextLng: string) => {
     setLat(nextLat);
     setLng(nextLng);

@@ -5,19 +5,17 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { Button } from '@/components/button';
 import { Field, ListRow, Section } from '@/components/form';
 import { LegalNote } from '@/components/legal';
 import { slide, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
-import { StatusLine } from '@/components/status-line';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
-import { ListSkeleton, Page } from './page';
+import { ListSkeleton, Page, Submit } from './page';
 
 /** What happens next, shown after a join or claim request went out. */
 export function Sent() {
@@ -77,14 +75,9 @@ export function ManageJoin() {
               <Field label={t('manage.requests.address')} value={address} onChangeText={setAddress} maxLength={200} />
             </Section>
             {contact.section}
-            <View style={{ gap: space.sm }}>
-              <StatusLine text={error} error />
-              {/* An error line makes room above: the button and the note glide down instead of jumping. */}
-              <Animated.View layout={slide} style={{ gap: space.sm }}>
-                <Button label={busy ? t('manage.requests.sending') : t('manage.requests.submit')} onPress={submit} busy={busy} />
-                <LegalNote note="partnerRequest" />
-              </Animated.View>
-            </View>
+            <Submit label={t('manage.requests.submit')} busyLabel={t('manage.requests.sending')} onPress={submit} busy={busy} error={error}>
+              <LegalNote note="partnerRequest" />
+            </Submit>
           </>
         )}
       </Swap>

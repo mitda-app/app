@@ -1,6 +1,9 @@
 // Dates of a repeating event (docs/tech/MANAGE.md). Pure: calendar maths on plain Y-M-D days,
 // a timezone only enters in startMs / localDate.
-import { fromWallClock, wallClock } from './time.ts';
+import { DAY, fromWallClock, isHHMM, localDate } from './time.ts';
+
+/** The calendar date of `ms` in `tz`, 'YYYY-MM-DD'. */
+export { localDate };
 
 export type Rule = {
   freq: 'weekly' | 'biweekly' | 'monthly';
@@ -11,7 +14,6 @@ export type Rule = {
   skipDates: string[];
 };
 
-const DAY = 24 * 60 * 60 * 1000;
 // A date is its day number since 1970-01-01 (a Thursday).
 const toDay = (date: string) => Date.parse(`${date}T00:00:00Z`) / DAY;
 const fromDay = (day: number) => new Date(day * DAY).toISOString().slice(0, 10);
@@ -22,7 +24,7 @@ export function isDate(s: string) {
   return /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(toDay(s)) && fromDay(toDay(s)) === s;
 }
 
-export const isTime = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+export const isTime = isHHMM;
 
 export const addDays = (date: string, n: number) => fromDay(toDay(date) + n);
 
@@ -64,10 +66,4 @@ export function startMs(date: string, time: string, tz: string) {
   const [y, m, d] = date.split('-').map(Number);
   const [h, min] = time.split(':').map(Number);
   return fromWallClock(y, m, d, h, tz, min);
-}
-
-/** The calendar date of `ms` in `tz`. */
-export function localDate(ms: number, tz: string) {
-  const w = wallClock(ms, tz);
-  return fromDay(Date.UTC(w.y, w.m - 1, w.d) / DAY);
 }

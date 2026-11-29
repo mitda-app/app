@@ -1,8 +1,7 @@
 import { v } from 'convex/values';
 
 import { query } from './_generated/server';
-
-const DAY = 86_400_000;
+import { DAY } from './lib/time';
 const MAX = 5000; // shortcut: one sitemap file holds 50 000 URLs; split it into an index when Chemnitz alone nears this
 
 /**

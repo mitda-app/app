@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { EVENT_MS } from '../../convex/lib/time.ts';
 import { DAY, endOfDay, fromHHMM, fromYmd, HOUR, isoWeekday, nextSlotStart, nextWeekSameTime, shiftSlots, slotFits, startOfDay, toHHMM, toYmd } from './manage-dates.ts';
 
 // Local wall-clock dates, so the tests pass in any timezone. 2026-11-25 is a Wednesday.
@@ -64,7 +65,7 @@ test('an act starts while the event runs and ends within a day of its own start'
   assert.equal(slotFits({ startsAt: now + 2 * HOUR, endsAt: now + 5 * HOUR }, event), true); // may run past the end
   assert.equal(slotFits({ startsAt: now, endsAt: now }, event), false);
   assert.equal(slotFits({ startsAt: now, endsAt: now + DAY + 1 }, event), false);
-  // Without an end the event counts as a day long.
-  assert.equal(slotFits({ startsAt: now + DAY - 1 }, { startsAt: now }), true);
-  assert.equal(slotFits({ startsAt: now + DAY }, { startsAt: now }), false);
+  // Without an end the event lasts EVENT_MS, as on the server.
+  assert.equal(slotFits({ startsAt: now + EVENT_MS - 1 }, { startsAt: now }), true);
+  assert.equal(slotFits({ startsAt: now + EVENT_MS }, { startsAt: now }), false);
 });

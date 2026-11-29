@@ -1,4 +1,3 @@
-import { i18n } from '@/i18n';
 import { store } from '@/utils/guest';
 
 import { parseSaved, STORE_KEY, type Saved } from './heimweg-core';
@@ -10,6 +9,3 @@ export const clearSaved = () => store.set(STORE_KEY, '');
 
 /** Tapping the surface opens the app. */
 export const LIVE_URL = 'mitda://';
-
-const hmFmt = () => new Intl.DateTimeFormat(i18n.locale, { timeZone: 'Europe/Berlin', hour: '2-digit', minute: '2-digit' });
-export const hm = (ms: number) => hmFmt().format(ms);

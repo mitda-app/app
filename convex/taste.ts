@@ -84,14 +84,14 @@ export const mine = query({
       .withIndex('by_user_day', (q) => q.eq('userId', userId))
       .order('desc')
       .take(50);
+    const rated = visits.flatMap((visit) => (visit.rating === 'super' || visit.rating === 'no' ? [{ visit, rating: visit.rating }] : []));
+    const docs = await Promise.all(rated.map(({ visit }) => (visit.eventId ? ctx.db.get(visit.eventId) : visit.placeId ? ctx.db.get(visit.placeId) : null)));
     const again: string[] = [];
-    for (const visit of visits) {
-      if (visit.rating !== 'super' && visit.rating !== 'no') continue;
-      const doc = visit.eventId ? await ctx.db.get(visit.eventId) : visit.placeId ? await ctx.db.get(visit.placeId) : null;
-      if (doc) signals.push({ signal: visit.rating, categories: doc.categories });
+    rated.forEach(({ visit, rating }, i) => {
+      if (docs[i]) signals.push({ signal: rating, categories: docs[i].categories });
       const key = visit.eventId ? visit.seriesId : visit.placeId;
-      if (visit.rating === 'super' && key) again.push(key);
-    }
+      if (rating === 'super' && key) again.push(key);
+    });
     for (const key of again) seen.delete(key);
 
     return { taste: tasteOf(signals), follows: [...follows] as string[], seen: [...seen], again };

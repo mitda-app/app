@@ -1,14 +1,14 @@
 // Pure logic for the Wochenend-Drop (convex/drop.ts). Limits: docs/tech/MANAGE.md.
 import { ConvexError } from 'convex/values';
 
-import { fromWallClock, wallClock } from './time.ts';
+import { DAY, endOf, fromWallClock, wallClock } from './time.ts';
 
 export type DropItem = { kind: 'event' | 'place'; id: string; blurb: string };
 export type DropInput = { title: string; intro?: string; items: DropItem[]; publishAt: number };
 
 export const MAX_ITEMS = 7;
 /** How long the app shows a published drop. */
-export const DROP_TTL_MS = 7 * 24 * 60 * 60_000;
+export const DROP_TTL_MS = 7 * DAY;
 
 /** The next Thursday 17:00 in `tz`, strictly after `now`. */
 export function nextSlot(now: number, tz: string) {
@@ -32,8 +32,4 @@ export function checkDrop(d: DropInput) {
   return { title, intro, items, publishAt: d.publishAt };
 }
 
-// shortcut: events without an end count as over 6 h after the start; store endsAt everywhere to drop the guess
-const OPEN_END_MS = 6 * 60 * 60_000;
-export function eventOver(event: { startsAt: number; endsAt?: number }, at: number) {
-  return (event.endsAt ?? event.startsAt + OPEN_END_MS) <= at;
-}
+export const eventOver = (event: { startsAt: number; endsAt?: number }, at: number) => endOf(event) <= at;

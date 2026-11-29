@@ -1,13 +1,13 @@
 // Repeating events (docs/tech/MANAGE.md). An eventSeries row holds the rule; real `events` rows exist 8 weeks ahead.
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, v, type ObjectType } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, needsReview, requireRole } from './lib/access';
+import { audit, gateManager as gate, limitCreates, needsReview } from './lib/access';
 import { checkEvent } from './lib/manage';
-import { hit } from './lib/rateLimit';
 import { addDays, isDate, isTime, localDate, occurrences, startMs } from './lib/series';
+import { MIN } from './lib/time';
 import schema from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
@@ -22,54 +22,12 @@ const MAX_PER_ORGANIZER = 20; // keeps one venue from filling the daily job's an
 
 type Series = Doc<'eventSeries'>;
 
-const column = schema.tables.eventSeries.validator.fields;
+// The rule and content fields; the place arrives from the form as a plain string.
 const fields = {
+  ...schema.tables.eventSeries.validator.omit('organizerId', 'cityId', 'placeId', 'skipDates', 'status', 'review', 'reviewNote').fields,
   placeId: v.optional(v.string()),
-  title: v.string(),
-  categories: v.array(v.string()),
-  setting: column.setting,
-  isFree: v.boolean(),
-  priceMin: v.optional(v.number()),
-  priceMax: v.optional(v.number()),
-  ageMin: v.optional(v.number()),
-  ageMax: v.optional(v.number()),
-  ticketUrl: v.optional(v.string()),
-  solo: v.optional(v.boolean()),
-  startTime: v.string(),
-  durationMin: v.optional(v.number()),
-  freq: column.freq,
-  weekday: v.number(),
-  nth: v.optional(v.number()),
-  startsOn: v.string(),
-  endsOn: v.optional(v.string()),
 };
-type Input = {
-  placeId?: string;
-  title: string;
-  categories: string[];
-  setting: Series['setting'];
-  isFree: boolean;
-  priceMin?: number;
-  priceMax?: number;
-  ageMin?: number;
-  ageMax?: number;
-  ticketUrl?: string;
-  solo?: boolean;
-  startTime: string;
-  durationMin?: number;
-  freq: Series['freq'];
-  weekday: number;
-  nth?: number;
-  startsOn: string;
-  endsOn?: string;
-};
-
-// Ids arrive from URLs as plain strings; a malformed organizer id is the same as a foreign one.
-async function gate(ctx: QueryCtx, organizerId: string) {
-  const id = ctx.db.normalizeId('organizers', organizerId);
-  if (!id) throw new ConvexError('forbidden');
-  return requireRole(ctx, id, 'manager');
-}
+type Input = ObjectType<typeof fields>;
 
 async function find(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId: string) {
   const id = ctx.db.normalizeId('eventSeries', seriesId);
@@ -80,6 +38,13 @@ async function find(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId: stri
 async function need(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId: string) {
   const series = await find(ctx, organizerId, seriesId);
   if (!series) throw new ConvexError('not found');
+  return series;
+}
+
+/** A series that is still running; skip and unskip change nothing on an ended one. */
+async function needActive(ctx: QueryCtx, organizerId: Id<'organizers'>, seriesId: string) {
+  const series = await need(ctx, organizerId, seriesId);
+  if (series.status !== 'active') throw new ConvexError('series ended');
   return series;
 }
 
@@ -143,7 +108,7 @@ function eventFields(s: Series, date: string, tz: string) {
     placeId: s.placeId,
     title: s.title,
     startsAt,
-    endsAt: s.durationMin === undefined ? undefined : startsAt + s.durationMin * 60_000,
+    endsAt: s.durationMin === undefined ? undefined : startsAt + s.durationMin * MIN,
     categories: s.categories,
     setting: s.setting,
     priceMin: s.priceMin,
@@ -171,9 +136,11 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
   const fresh: Id<'events'>[] = [];
   const uncopied: Id<'events'>[] = [];
   let created = 0;
+  // Every dated row from today on, in one read (cancelled, detached and hidden ones count: never create a date twice).
+  const have = new Set((await upcoming(ctx, s._id, today)).map((e) => e.occurrence));
   for (const date of occurrences(s, today, addDays(today, HORIZON_DAYS))) {
     const row = eventFields(s, date, tz);
-    if (row.startsAt <= now || (await eventOn(ctx, s._id, date))) continue;
+    if (row.startsAt <= now || have.has(date)) continue;
     const id = await ctx.db.insert('events', {
       ...row,
       cityId: s.cityId,
@@ -206,15 +173,19 @@ async function retire(ctx: MutationCtx, events: Doc<'events'>[]) {
   const lists = await ctx.db.query('lists').order('desc').take(PLAN_SCAN);
   for (const l of lists) for (const i of l.items) planned.add(i.id);
   const sure = plans.length < PLAN_SCAN && lists.length < PLAN_SCAN;
-  for (const e of events) {
-    if (e.status === 'hidden') continue; // hidden by an admin: the row must stay so the date is never recreated
-    const round = await ctx.db.query('rounds').withIndex('by_event', (q) => q.eq('eventId', e._id)).first();
-    if (sure && !planned.has(e._id) && !round) await ctx.db.delete(e._id);
-    else if (e.status === 'published') {
-      await ctx.db.patch(e._id, { status: 'cancelled' }); // hidden stays hidden
-      await eventChanged(ctx, e);
-    }
-  }
+  // Hidden by an admin: the row must stay so the date is never recreated.
+  await Promise.all(
+    events
+      .filter((e) => e.status !== 'hidden')
+      .map(async (e) => {
+        const round = await ctx.db.query('rounds').withIndex('by_event', (q) => q.eq('eventId', e._id)).first();
+        if (sure && !planned.has(e._id) && !round) await ctx.db.delete(e._id);
+        else if (e.status === 'published') {
+          await ctx.db.patch(e._id, { status: 'cancelled' });
+          await eventChanged(ctx, e);
+        }
+      }),
+  );
 }
 
 /**
@@ -225,15 +196,16 @@ async function retire(ctx: MutationCtx, events: Doc<'events'>[]) {
 async function syncEvents(ctx: MutationCtx, s: Series) {
   const { tz, now, today } = await clock(ctx, s.cityId);
   const keep = new Set(occurrences(s, today, addDays(today, HORIZON_DAYS)));
-  const gone: Doc<'events'>[] = [];
-  for (const e of await upcoming(ctx, s._id, today)) {
-    if (e.detached || e.status === 'cancelled' || e.startsAt <= now) continue;
-    if (keep.has(e.occurrence!)) {
-      await ctx.db.patch(e._id, eventFields(s, e.occurrence!, tz));
-      await eventChanged(ctx, e);
-    } else gone.push(e);
-  }
-  await retire(ctx, gone);
+  const open = (await upcoming(ctx, s._id, today)).filter((e) => !e.detached && e.status !== 'cancelled' && e.startsAt > now);
+  await Promise.all(
+    open
+      .filter((e) => keep.has(e.occurrence!))
+      .map(async (e) => {
+        await ctx.db.patch(e._id, eventFields(s, e.occurrence!, tz));
+        await eventChanged(ctx, e);
+      }),
+  );
+  await retire(ctx, open.filter((e) => !keep.has(e.occurrence!)));
 }
 
 /** The series the organizer set up, newest first. */
@@ -276,7 +248,7 @@ export const create = mutation({
   args: { organizerId: v.string(), ...fields },
   handler: async (ctx, { organizerId, ...input }) => {
     const access = await gate(ctx, organizerId);
-    if (!access.asAdmin) await hit(ctx, 'create:' + access.organizer._id, 30, 3600_000);
+    await limitCreates(ctx, access);
     const mine = await ctx.db
       .query('eventSeries')
       .withIndex('by_organizer', (q) => q.eq('organizerId', access.organizer._id))
@@ -351,8 +323,7 @@ export const skip = mutation({
   args: { organizerId: v.string(), seriesId: v.string(), date: v.string() },
   handler: async (ctx, { organizerId, seriesId, date }) => {
     const access = await gate(ctx, organizerId);
-    const s = await need(ctx, access.organizer._id, seriesId);
-    if (s.status !== 'active') throw new ConvexError('series ended');
+    const s = await needActive(ctx, access.organizer._id, seriesId);
     const { today } = await clock(ctx, s.cityId);
     // Only real upcoming dates of the rule: keeps skipDates small and meaningful.
     if (!isDate(date) || date < today || occurrences({ ...s, skipDates: [] }, date, date).length === 0) {
@@ -373,8 +344,7 @@ export const unskip = mutation({
   args: { organizerId: v.string(), seriesId: v.string(), date: v.string() },
   handler: async (ctx, { organizerId, seriesId, date }) => {
     const access = await gate(ctx, organizerId);
-    const s = await need(ctx, access.organizer._id, seriesId);
-    if (s.status !== 'active') throw new ConvexError('series ended');
+    const s = await needActive(ctx, access.organizer._id, seriesId);
     if (!s.skipDates.includes(date)) throw new ConvexError('bad date');
     const skipDates = s.skipDates.filter((d) => d !== date);
     await ctx.db.patch(s._id, { skipDates });

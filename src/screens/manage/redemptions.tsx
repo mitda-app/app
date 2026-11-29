@@ -11,6 +11,7 @@ import { ListRow, Section } from '@/components/form';
 import { Appear, Pop, Swap } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
 import { Message } from '@/components/screen-state';
+import { StatTile, StatTiles } from '@/components/stat-tile';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { colors, control, radius, signColors, space, stagger } from '@/constants/theme';
@@ -18,7 +19,7 @@ import { useKept } from '@/hooks/use-kept';
 import { i18n, t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 
-import { Block, InfoCard, Page, PageSkeleton, StatTile, StatTiles, StubRow } from './page';
+import { Block, InfoCard, Page, PageSkeleton, StubRow } from './page';
 
 type Data = FunctionReturnType<typeof api.redemptions.forOrganizer>;
 type Live = NonNullable<FunctionReturnType<typeof api.redemptions.staffLive>>;

@@ -6,6 +6,7 @@ import { Button } from '@/components/button';
 import { Sheet } from '@/components/sheet';
 import { ProviderButtons } from '@/components/sign-in';
 import { WavingHand } from '@/components/waving-hand';
+import { markSize } from '@/constants/theme';
 import { t } from '@/i18n';
 import { nudgeState, saveNudgeState } from '@/utils/guest';
 import { dismissed, type NudgeTrigger } from '@/utils/nudge';
@@ -32,7 +33,7 @@ export function Nudge({ from }: { from: NudgeTrigger }) {
   return (
     <Sheet
       kind="moment"
-      hero={<WavingHand size={64} wave={1} />}
+      hero={<WavingHand size={markSize.md} wave={1} />}
       title={t(`nudge.${from}.title`)}
       body={t(`nudge.${from}.body`)}
       actions={

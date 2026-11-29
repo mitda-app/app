@@ -1,33 +1,37 @@
 import { useMutation, useQuery } from 'convex/react';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { AppState, View } from 'react-native';
+import { ScrollView, View } from 'react-native';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import Animated, { useAnimatedRef, useDerivedValue, useReducedMotion, useScrollViewOffset, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
 import type { Mode, Vibe } from '@convex/lib/surprise';
+import { CITY_TZ, MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { MenuPill } from '@/components/menu-pill';
 import { Appear, Swap } from '@/components/motion';
 import { pageContent, PageTitle } from '@/components/page';
 import { Message } from '@/components/screen-state';
-import { StatusLine } from '@/components/status-line';
+import { SaveShareRow } from '@/components/save-share-row';
+import { useGoBack } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { colors, control, duration, shadow, shuffle, space, touchTarget } from '@/constants/theme';
+import { control, duration, noBarTitle, shadow, shuffle, space, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
 import { useLegs } from '@/hooks/use-legs';
 import { firstName, useMe } from '@/hooks/use-me';
+import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
 import { formatTime } from '@/utils/format';
 import { guestToken, rememberEvening, savedName } from '@/utils/guest';
+import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 import { shareLink } from '@/utils/share';
@@ -46,15 +50,14 @@ const BUDGETS = [
   { value: '3', label: '€€€' },
 ] as const;
 const GROUP = { sizes: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20], default: 4 };
-// One city for now (as src/utils/format.ts).
-const TZ = 'Europe/Berlin';
+// Android and web: room in the pill row for the pills' hitSlop, which can't reach outside the scroll view there (A35).
+const pillSlop = process.env.EXPO_OS === 'ios' ? 0 : control.slop;
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
-const QUARTER = 15 * 60_000;
 // The clock the evening is built on, in quarter hours: the query's args change four times an hour, not every second.
-const quarterNow = () => Math.floor(Date.now() / QUARTER) * QUARTER;
+const QUARTER = 15 * MIN;
 
 /**
- * "Überrasch mich" (docs/tech/SURPRISE_ME.md). The evening is the screen: under its title a sticky row of pills (who,
+ * "Überrasch mich" (docs/tech/SURPRISE_ME.md). The evening is the screen: under its title a row of pills (who,
  * budget, from when, what for), each a menu; a change swaps the cards in place. The table holds one evening, its stops
  * as cards and the way between them as legs on a rail (./timeline.tsx), then save and share. A stop can be kept
  * ("Behalten"): it stays on the table through "Neu mischen" and the engine builds around it.
@@ -64,8 +67,9 @@ const quarterNow = () => Math.floor(Date.now() / QUARTER) * QUARTER;
  */
 export function Surprise() {
   const params = useLocalSearchParams<{ tour?: string; start?: string }>();
-  const router = useRouter();
+  const goBack = useGoBack();
   const insets = useSafeAreaInsets();
+  const [barH, setBarH] = useState<number>(control.md);
   const reduce = useReducedMotion();
   const { age } = useAge();
   const [groupSize, setGroupSize] = useState(GROUP.default);
@@ -78,19 +82,11 @@ export function Surprise() {
   const [kept, setKept] = useState<string[]>([]);
   const [keep, setKeep] = useState<string[]>();
   const [held, setHeld] = useState<number[]>([]);
-  const [now, setNow] = useState(quarterNow);
   // Time moves on: started events drop out, passed start hours go. A new quarter swaps the cards in place.
-  useEffect(() => {
-    const id = setInterval(() => setNow(quarterNow()), 60_000);
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setNow(quarterNow()));
-    return () => {
-      clearInterval(id);
-      sub.remove();
-    };
-  }, []);
+  const now = queryClock(useNow(MIN), QUARTER);
   // "Wann geht's los?": a full hour tonight, undefined = now. A chosen hour that has passed counts as now.
-  const [start, setStart] = useState(() => startHours(Date.now(), TZ).initial);
-  const { hours } = startHours(now, TZ);
+  const [start, setStart] = useState(() => startHours(Date.now(), CITY_TZ).initial);
+  const { hours } = startHours(now, CITY_TZ);
   const startAt = start !== undefined && start > now ? start : undefined;
   // Getting home: the evening is cut to end by then (HomeLine's "Rechtzeitig heim"). Kept through "Neu mischen".
   const [endBy, setEndBy] = useState<number>();
@@ -185,7 +181,6 @@ export function Surprise() {
     setPhase('deck');
     setRound(round + 1);
     setSeed(newSeed());
-    setNow(quarterNow());
   };
 
   // "Wenig los": the best single picks lie side by side as one hand, with no legs between them.
@@ -259,21 +254,20 @@ export function Surprise() {
   return (
     <ThemedView style={{ flex: 1 }} onLayout={(e) => viewH.set(e.nativeEvent.layout.height)}>
       {/* The display title in the content is the page's title; the bar only carries the back button. */}
-      <Stack.Screen options={{ headerTitle: '' }} />
+      <Stack.Screen options={{ headerTitle: noBarTitle }} />
       {/* Not `Page`: the deck needs the scroll offset, so the scroll view is Reanimated's. */}
       <Animated.ScrollView
         ref={scroll}
-        stickyHeaderIndices={[1]}
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           ...pageContent,
-          // Room for the floating button so the last card can scroll above it.
-          paddingBottom: pageContent.paddingBottom + insets.bottom + control.md,
+          // Room for the floating button (measured: it grows with the text size) so the last card can scroll above it.
+          paddingBottom: pageContent.paddingBottom + insets.bottom + space.md + barH,
         }}>
         <PageTitle title={tour ? t('surprise.heroTour') : t('surprise.evening')} />
 
-        {/* Sticky (stickyHeaderIndices): the setup stays in reach down the whole evening. */}
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingVertical: space.sm, backgroundColor: colors.background }}>
+        {/* One row that scrolls sideways, as the filter pills elsewhere (the native pills don't wrap). */}
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.sm, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: pillSlop }}>
           <MenuPill
             label={t('surprise.people', { count: groupSize })}
             active={groupSize !== GROUP.default}
@@ -316,7 +310,7 @@ export function Surprise() {
               setVibe(v === 'tour' || v === 'any' ? undefined : (v as Vibe));
             }}
           />
-        </View>
+        </ScrollView>
 
         {/* The table: the cards are its direct children, so their layout y is in the coordinates of `deckTop`. */}
         <View
@@ -334,7 +328,7 @@ export function Surprise() {
                   // Cut for the way home and nothing fits anymore: the way out is to drop the cut.
                   endBy !== undefined
                     ? { label: t('evening.stay'), onPress: () => setEndBy(undefined) }
-                    : { label: t('surprise.toFeed'), onPress: () => (router.canGoBack() ? router.back() : router.replace('/')) }
+                    : { label: t('surprise.toFeed'), onPress: goBack }
                 }
               />
             </Animated.View>
@@ -370,7 +364,6 @@ export function Surprise() {
                       estimate={stop.leg}
                       from={spotOf(stops[i - 1]).at}
                       to={spotOf(stop).at}
-                      toName={spotOf(stop).name}
                       onMode={(m) => pickMode(i, m)}
                     />
                   )}
@@ -405,21 +398,14 @@ export function Surprise() {
                 {/* Quieter than "Neu mischen": tonal, side by side. Errors sit right above them. Not for "wenig los": those
                     picks are alternatives, not a sequence. */}
                 {single ? null : (
-                <View style={{ gap: space.sm }}>
-                  <StatusLine text={error} error />
-                  <View style={{ flexDirection: 'row', gap: space.sm }}>
-                    <Button
-                      variant="tonal"
-                      icon={token ? 'saved' : 'save'}
-                      label={t(token ? 'surprise.saved' : 'surprise.save')}
-                      accessibilityState={{ checked: !!token }}
-                      busy={busy && doing === 'save'}
-                      onPress={() => (token ? undefined : act('save'))}
-                      style={{ flex: 1 }}
-                    />
-                    <Button variant="tonal" icon="share" label={t('action.share')} busy={busy && doing === 'share'} onPress={() => act('share')} style={{ flex: 1 }} />
-                  </View>
-                </View>
+                  <SaveShareRow
+                    error={error}
+                    saved={!!token}
+                    saving={busy && doing === 'save'}
+                    sharing={busy && doing === 'share'}
+                    onSave={() => (token ? undefined : act('save'))}
+                    onShare={() => act('share')}
+                  />
                 )}
               </Animated.View>
             </>
@@ -429,7 +415,9 @@ export function Surprise() {
       <Deck phase={phase} cards={stops.length} top={deckY} />
 
       {/* The one brand-filled action, always in reach. Pressing it mid-shuffle just shuffles on. */}
-      <Appear style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center', pointerEvents: 'box-none' }}>
+      <Appear
+        onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
+        style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center', pointerEvents: 'box-none' }}>
         <Button icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} style={{ boxShadow: shadow.floating }} />
       </Appear>
     </ThemedView>

@@ -40,8 +40,8 @@ test('a status only when it is true', () => {
   assert.deepEqual(statusOf(start, start - 11.2 * MIN), { running: false, min: 12 });
   assert.deepEqual(statusOf(start, start - 1), { running: false, min: 1 });
   assert.deepEqual(statusOf(start, start), { running: true });
-  assert.deepEqual(statusOf(start, start + 179 * MIN), { running: true });
-  assert.equal(statusOf(start, start + 180 * MIN), null);
+  assert.deepEqual(statusOf(start, start + 119 * MIN), { running: true });
+  assert.equal(statusOf(start, start + 120 * MIN), null);
 });
 
 test('the count line only when it is worth showing', () => {

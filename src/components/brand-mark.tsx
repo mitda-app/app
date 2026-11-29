@@ -3,9 +3,21 @@ import { Image } from 'expo-image';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
 // Rendered from docs/design/logo/final by scripts/brand-assets.mjs. Never set the wordmark in live text (logo README).
+// The web gets the vector files themselves: it served the 1x PNG, blurry at every size on a sharp screen.
+const web = process.env.EXPO_OS === 'web';
 const marks = {
-  wordmark: { light: require('@/assets/images/brand/wordmark.png'), dark: require('@/assets/images/brand/wordmark-dark.png'), w: 89, h: 24 },
-  symbol: { light: require('@/assets/images/brand/symbol.png'), dark: require('@/assets/images/brand/symbol-dark.png'), w: 96, h: 96 },
+  wordmark: {
+    light: web ? require('@/assets/images/brand/wordmark.svg') : require('@/assets/images/brand/wordmark.png'),
+    dark: web ? require('@/assets/images/brand/wordmark-dark.svg') : require('@/assets/images/brand/wordmark-dark.png'),
+    w: 89,
+    h: 24,
+  },
+  symbol: {
+    light: web ? require('@/assets/images/brand/symbol.svg') : require('@/assets/images/brand/symbol.png'),
+    dark: web ? require('@/assets/images/brand/symbol-dark.svg') : require('@/assets/images/brand/symbol-dark.png'),
+    w: 96,
+    h: 96,
+  },
 } as const;
 
 /**

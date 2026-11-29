@@ -1,4 +1,18 @@
-// Time windows for the feed, computed in the city's timezone (DST-safe).
+// Time windows for the feed, computed in the city's timezone (DST-safe). The one home of time constants and the
+// 06:00 night rule: server and app both import from here (no imports, runs under node:test).
+
+export const MIN = 60_000;
+export const HOUR = 60 * MIN;
+export const DAY = 24 * HOUR;
+/** The timezone of the launch city; prefer `city.timezone` wherever a city is at hand. */
+export const CITY_TZ = 'Europe/Berlin';
+/** A night runs to this hour next morning: 01:30 still belongs to last night. */
+export const NIGHT_CUT_H = 6;
+/** An event without a known end is assumed to last this long. */
+export const EVENT_MS = 2 * HOUR;
+
+/** When an event ends: its own end, else EVENT_MS after it starts. */
+export const endOf = (e: { startsAt: number; endsAt?: number | null }) => e.endsAt ?? e.startsAt + EVENT_MS;
 
 // `day2` … `day6`: the single night that starts 2 … 6 days from "tonight" (the day strip's weekdays).
 export type FeedRange = 'tonight' | 'tomorrow' | 'weekend' | 'week' | `day${2 | 3 | 4 | 5 | 6}`;
@@ -51,11 +65,46 @@ export function fromWallClock(y: number, m: number, d: number, h: number, tz: st
   return guess - offset(guess - offset(guess));
 }
 
+const pad2 = (n: number) => String(n).padStart(2, '0');
+
+/** The calendar date of `ms` in `tz`, 'YYYY-MM-DD'. */
+export function localDate(ms: number, tz: string) {
+  const w = wallClock(ms, tz);
+  return `${w.y}-${pad2(w.m)}-${pad2(w.d)}`;
+}
+
+/** The city-local night `ms` belongs to, 'YYYY-MM-DD': before 06:00 it is still the previous day's night. DST-safe. */
+export function nightOf(ms: number, tz: string) {
+  const w = wallClock(ms, tz);
+  return w.h < NIGHT_CUT_H ? localDate(fromWallClock(w.y, w.m, w.d - 1, 12, tz), tz) : localDate(ms, tz);
+}
+
+/** Same night in `tz` (the 06:00 rule). */
+export const sameNight = (a: number, b: number, tz: string) => nightOf(a, tz) === nightOf(b, tz);
+
+/** 'HH:MM' from minutes after midnight (wraps past 24 h). */
+export const hhmm = (minutes: number) => `${pad2(Math.floor(minutes / 60) % 24)}:${pad2(minutes % 60)}`;
+export const isHHMM = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
+
+const DE_DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'];
+/** Server-side German copy (push, mail): "20:00". */
+export const deTime = (ms: number, tz: string) => {
+  const w = wallClock(ms, tz);
+  return hhmm(w.h * 60 + w.min);
+};
+/** "Sa., 05.12." */
+export const deDate = (ms: number, tz: string) => {
+  const w = wallClock(ms, tz);
+  return `${DE_DAYS[w.weekday - 1]}., ${pad2(w.d)}.${pad2(w.m)}.`;
+};
+/** "Sa., 20:00" */
+export const deWhen = (ms: number, tz: string) => `${DE_DAYS[wallClock(ms, tz).weekday - 1]}., ${deTime(ms, tz)}`;
+
 /** [from, to) for a feed range. Nights end at 06:00 next morning, so "tomorrow" starts where "tonight" ends. */
 export function feedWindow(range: FeedRange, now: number, tz: string): [number, number] {
   const w = wallClock(now, tz);
   // The day "tonight" ends on: before 06:00 we are still in last night.
-  const endDay = w.h < 6 ? w.d : w.d + 1;
+  const endDay = w.h < NIGHT_CUT_H ? w.d : w.d + 1;
   if (range === 'tonight') return [now, fromWallClock(w.y, w.m, endDay, 6, tz)];
   const n = nightOffset(range);
   if (n) return [fromWallClock(w.y, w.m, endDay + n - 1, 6, tz), fromWallClock(w.y, w.m, endDay + n, 6, tz)];

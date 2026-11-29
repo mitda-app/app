@@ -3,23 +3,22 @@ import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useState } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { MAX_TITLE } from '@convex/lib/links';
 import { Button } from '@/components/button';
 import { Field, Section, SwitchRow } from '@/components/form';
 import { openLink, sourceText } from '@/components/link-card';
-import { Appear, slide } from '@/components/motion';
-import { StatusLine } from '@/components/status-line';
+import { Appear } from '@/components/motion';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { DEFAULT_CITY_NAME } from '@/utils/entry';
 
 import { useRowAction } from './admin/actions';
-import { ExpandRow, ListSkeleton, Thumb, ThumbIcon, Tray } from './page';
+import { ExpandRow, ListSkeleton, Submit, Thumb, ThumbIcon, Tray } from './page';
 
 type EditorLink = FunctionReturnType<typeof api.links.forEditor>['links'][number];
 type AdminLink = FunctionReturnType<typeof api.links.adminList>[number];
@@ -91,17 +90,13 @@ export function LinksSection(target: { eventId: string } | { placeId: string } |
   };
 
   return (
-    <Section title={t('links.edit.title')} footer={t('citySlug' in target ? 'links.edit.cityHint' : 'links.edit.hint', { city: city?.name ?? 'Chemnitz' })}>
+    <Section title={t('links.edit.title')} footer={t('citySlug' in target ? 'links.edit.cityHint' : 'links.edit.hint', { city: city?.name ?? DEFAULT_CITY_NAME })}>
       {data.links.map((l) => (
         <LinkRow key={l._id} link={l} asAdmin={data.asAdmin} open={l._id === openId} onToggle={() => setOpenId(l._id === openId ? undefined : l._id)} />
       ))}
       <Field label={t('links.edit.url')} value={url} onChangeText={setUrl} placeholder={t('links.edit.urlPlaceholder')} keyboardType="url" autoCapitalize="none" />
-      <View style={{ padding: space.lg, gap: space.sm }}>
-        <StatusLine text={error} error />
-        {/* An error line makes room above: the button glides down instead of jumping. */}
-        <Animated.View layout={slide}>
-          <Button variant="tonal" icon="add" label={t('links.edit.add')} onPress={submit} busy={busy} disabled={!url.trim()} />
-        </Animated.View>
+      <View style={{ padding: space.lg }}>
+        <Submit variant="tonal" icon="add" label={t('links.edit.add')} busyLabel={t('links.edit.add')} onPress={submit} busy={busy} disabled={!url.trim()} error={error} />
       </View>
     </Section>
   );

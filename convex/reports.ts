@@ -6,19 +6,38 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { audit, requireAdmin, requireRole } from './lib/access';
-import { env } from './lib/env';
-import { render } from './lib/mail';
-import { hit, ipHash, tryHit } from './lib/rateLimit';
+import { normalEmail } from './lib/loginCode';
+import { hit, saltedHash, tryHit } from './lib/rateLimit';
 import { checkReport, NO_HOURS, venueSees } from './lib/report';
-
-const DAY = 86_400_000;
+import { mailTo } from './lib/send';
+import { DAY } from './lib/time';
 const KEEP_CLOSED = 183 * DAY; // 6 months
 const kind = v.union(v.literal('event'), v.literal('place'));
 
-async function targetOf(ctx: QueryCtx, r: { kind: 'event' | 'place'; targetId: string }) {
+async function targetOf(ctx: QueryCtx, r: { kind: 'event' | 'place' | 'round'; targetId: string; context?: string }) {
+  // A round report names no venue (never in `forOrganizer`); its title is what the round was when it was reported.
+  if (r.kind === 'round') return { title: r.context ?? 'Offene Runde', organizerId: undefined };
   const id = ctx.db.normalizeId(r.kind === 'event' ? 'events' : 'places', r.targetId);
   const doc = id ? await ctx.db.get(id) : null;
   return doc && { title: 'title' in doc ? doc.title : doc.name, organizerId: doc.organizerId };
+}
+
+/** The admin's view of a round report: the person reported (to ban), the reporter, and the round while it lasts (to close). */
+async function roundReport(ctx: QueryCtx, r: Doc<'reports'>) {
+  const roundId = ctx.db.normalizeId('rounds', r.targetId);
+  const [about, by, round] = await Promise.all([
+    r.aboutId ? ctx.db.get(r.aboutId) : null,
+    r.userId ? ctx.db.get(r.userId) : null,
+    roundId ? ctx.db.get(roundId) : null,
+  ]);
+  return {
+    aboutId: about?._id ?? null,
+    aboutName: about?.name?.trim() || null,
+    aboutBanned: !!about?.bannedAt,
+    byName: by?.name?.trim() || null,
+    roundId: round?._id ?? null,
+    eventId: round?.eventId ?? null,
+  };
 }
 
 const openReports = (ctx: QueryCtx) =>
@@ -41,16 +60,15 @@ export const send = internalMutation({
     const { note, email } = checkReport(args);
     const target = await targetOf(ctx, { kind: args.kind, targetId: args.id });
     if (!target) throw new ConvexError('not found');
-    await ctx.db.insert('reports', { kind: args.kind, targetId: args.id, reason: args.reason, note, email, userId: userId ?? undefined, status: 'open' });
+    await ctx.db.insert('reports', { kind: args.kind, targetId: args.id, reason: args.reason, note, email, userId: userId ?? undefined, status: 'open', organizerId: target.organizerId });
     // DSA Art. 16(4): confirm receipt. Without a mail key the report still counts. The note isn't quoted: the address is unverified.
     // At most 3 confirmations a day per address (salted hash, no raw address in the counter): the address is anyone's.
-    if (email && env.RESEND_API_KEY && (await tryHit(ctx, `flagMail:${await ipHash(email.toLowerCase(), env.IP_HASH_SALT)}`, 3, DAY))) {
-      await ctx.scheduler.runAfter(0, internal.email.deliver, {
-        apiKey: env.RESEND_API_KEY,
-        from: env.AUTH_EMAIL_FROM,
-        to: [email],
-        subject: 'Deine Meldung ist angekommen',
-        ...render({
+    if (email && (await tryHit(ctx, `flagMail:${await saltedHash(normalEmail(email))}`, 3, DAY))) {
+      await mailTo(
+        ctx,
+        email,
+        'Deine Meldung ist angekommen',
+        {
           preheader: `Zu „${target.title}“. Wir schauen es uns an und melden uns.`,
           title: 'Danke. Ist angekommen.',
           lines: [
@@ -58,11 +76,9 @@ export const send = internalMutation({
             'Was wir entschieden haben, schreiben wir dir an diese Adresse.',
           ],
           footer: 'Du hast nichts gemeldet? Dann ignorier die Mail einfach. Jemand hat deine Adresse ins Meldeformular getippt.',
-        }),
-        attempt: 0,
-        maxAttempts: 3,
-        backoffMs: 30_000,
-      });
+        },
+        30_000,
+      );
     }
   },
 });
@@ -82,6 +98,8 @@ export const open = query({
         reason: r.reason,
         note: r.note ?? null,
         email: r.email ?? null,
+        // 'round' (convex/rounds.ts report): who it is about, who reported, and whether the round still exists.
+        round: r.kind === 'round' ? await roundReport(ctx, r) : null,
       })),
     );
   },
@@ -93,8 +111,13 @@ export const forOrganizer = query({
   handler: async (ctx, { organizerId }) => {
     // Never throws: the list sits on a page that has other content.
     if (!(await requireRole(ctx, organizerId, 'manager').catch(() => null))) return [];
-    // shortcut: filters the newest 200 open reports in memory; store organizerId on the report with an index when the queue outgrows that.
-    const rows = await Promise.all((await openReports(ctx)).filter((r) => venueSees(r.reason)).map(async (r) => ({ r, target: await targetOf(ctx, r) })));
+    const open = await ctx.db
+      .query('reports')
+      .withIndex('by_organizer_status', (q) => q.eq('organizerId', organizerId).eq('status', 'open'))
+      .order('desc')
+      .take(200);
+    const rows = await Promise.all(open.filter((r) => venueSees(r.reason)).map(async (r) => ({ r, target: await targetOf(ctx, r) })));
+    // The item may have moved to another venue since it was reported.
     return rows
       .filter(({ target }) => target?.organizerId === organizerId)
       .map(({ r, target }) => ({ _id: r._id, _creationTime: r._creationTime, kind: r.kind, targetId: r.targetId, title: target!.title, reason: r.reason, note: r.note ?? null }));
@@ -134,5 +157,18 @@ export const cleanup = internalMutation({
       .take(100);
     await Promise.all(old.map((r) => ctx.db.delete(r._id)));
     if (old.length === 100) await ctx.scheduler.runAfter(0, internal.reports.cleanup, {});
+  },
+});
+
+/** Once after deploy: `npx convex run reports:backfillOrganizer`. Open reports from before `organizerId` was stored get it. */
+export const backfillOrganizer = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const old = (await openReports(ctx)).filter((r) => !r.organizerId && r.kind !== 'round');
+    for (const r of old) {
+      const organizerId = (await targetOf(ctx, r))?.organizerId;
+      if (organizerId) await ctx.db.patch(r._id, { organizerId });
+    }
+    return old.length;
   },
 });

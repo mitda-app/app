@@ -7,25 +7,23 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { TIERS } from '@convex/lib/rank';
-import { ChoiceChips, Field, ListRow, Section, SwitchRow } from '@/components/form';
-import { MenuPill } from '@/components/menu-pill';
+import { Field, ListRow, Section, SwitchRow } from '@/components/form';
 import type { LatLng } from '@/components/pin-picker';
 import { PlacePreview } from '@/components/preview';
-import { Segmented } from '@/components/segmented';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { de } from '@/i18n/de';
 import { formatDate } from '@/utils/format';
 
 import { HypeSection } from '../content/rank';
+import { isImageLink } from '../image';
 import { LinksSection } from '../links';
-import { ListSkeleton, NotFound } from '../page';
-import { CATEGORIES, options, PRICE_LEVELS, SETTINGS } from '../place';
+import { ListSkeleton, NotFound, SegmentedRow } from '../page';
+import { usePlaceFields } from '../place';
 import { useRowAction } from './actions';
-import { Submit, type PaneProps } from './panes';
+import { Submit, VenueFilter, type PaneProps } from './panes';
 import { EntrancesSection, PinField, type Entrance } from './pin';
 
 type Place = FunctionReturnType<typeof api.adminContent.places>[number];
@@ -38,20 +36,17 @@ const padded = { padding: space.lg } as const;
 function useFields(place?: Place) {
   const [name, setName] = useState(place?.name ?? '');
   const [address, setAddress] = useState(place?.address ?? '');
-  const [categories, setCategories] = useState(place?.categories ?? []);
-  const [tags, setTags] = useState(place?.tags ?? []);
-  const [setting, setSetting] = useState(place?.setting ?? 'indoor');
-  const [priceLevel, setPriceLevel] = useState(place?.priceLevel ?? 2);
+  const fields = usePlaceFields(place);
   const [pin, setPin] = useState<LatLng | null>(place ? { lat: place.lat, lng: place.lng } : null);
   // A big site's reach in metres: digits only, so empty is 0, a point. Too big is the server's to refuse (`bad radius`).
   const [radius, setRadius] = useState(place?.radiusM ? String(place.radiusM) : '');
   const [entrances, setEntrances] = useState<Entrance[]>(() => (place?.entrances ?? []).map((e, i) => ({ key: i + 1, name: e.name ?? '', lat: e.lat, lng: e.lng })));
   const radiusM = Number(radius);
   const [imageUrl, setImageUrl] = useState(place?.imageUrl ?? '');
-  const linkBad = !!imageUrl.trim() && !imageUrl.trim().startsWith('https://');
+  const linkBad = !!imageUrl.trim() && !isImageLink(imageUrl.trim());
   return {
     // Both always go along: 0 and [] make an edited place a point without entrances again.
-    values: { name, address, categories, tags, setting, priceLevel, pin, radiusM, entrances: entrances.map(({ name, lat, lng }) => ({ name, lat, lng })), imageUrl: imageUrl.trim() },
+    values: { name, address, ...fields.values, pin, radiusM, entrances: entrances.map(({ name, lat, lng }) => ({ name, lat, lng })), imageUrl: imageUrl.trim() },
     linkBad,
     identity: (
       <Section>
@@ -68,22 +63,8 @@ function useFields(place?: Place) {
           <Field label={t('manage.admin.siteRadius')} value={radius} onChangeText={(text) => setRadius(text.replace(/\D/g, ''))} placeholder="0" keyboardType="number-pad" maxLength={4} />
         </Section>
         <EntrancesSection pin={pin} radiusM={radiusM} value={entrances} onChange={setEntrances} />
-        <Section title={t('manage.shell.categories')}>
-          <ChoiceChips options={options('category', CATEGORIES, place?.categories ?? [])} value={categories} onChange={setCategories} />
-        </Section>
-        <Section title={t('manage.shell.tags')}>
-          <ChoiceChips options={options('tag', Object.keys(de.tag), place?.tags ?? [])} value={tags} onChange={setTags} />
-        </Section>
-        <Section title={t('manage.shell.setting')}>
-          <View style={padded}>
-            <Segmented options={SETTINGS} value={setting} onChange={setSetting} />
-          </View>
-        </Section>
-        <Section title={t('place.priceLevel')}>
-          <View style={padded}>
-            <Segmented options={PRICE_LEVELS} value={String(priceLevel)} onChange={(v) => setPriceLevel(Number(v))} />
-          </View>
-        </Section>
+        {fields.what}
+        {fields.kind}
         <Section title={t('manage.shell.image.title')} footer={t('manage.admin.imageHint')}>
           <Field
             label={t('manage.shell.image.link')}
@@ -110,7 +91,6 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
   const [picked, setPicked] = useState<Id<'organizers'>>();
   const { busy, error, run, fail } = useRun();
   const organizerId = picked ?? house ?? undefined;
-  const venue = organizers?.find((o) => o._id === organizerId);
 
   const submit = () => {
     const { pin, imageUrl, ...values } = form.values;
@@ -131,13 +111,7 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
       {form.identity}
       <Section title={t('manage.admin.venue')} footer={t('manage.admin.venueHint')}>
         <View style={[padded, { alignItems: 'flex-start' }]}>
-          <MenuPill
-            label={venue?.name ?? t('manage.admin.filter.venue')}
-            active={!!picked}
-            sections={[{ options: (organizers ?? []).map((o) => ({ value: o._id, label: o.name })) }]}
-            selected={organizerId ? [organizerId] : []}
-            onSelect={(value) => setPicked(value as Id<'organizers'>)}
-          />
+          <VenueFilter organizers={organizers} value={organizerId} active={!!picked} onChange={setPicked} />
         </View>
       </Section>
       {form.rest}
@@ -189,15 +163,11 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
       ) : null}
       {form.identity}
       <Section title={t('manage.admin.filter.status')} footer={t(place.stale ? 'manage.admin.verifiedStale' : 'manage.admin.verifiedAt', { date: formatDate(place.verifiedAt) })}>
-        <View style={padded}>
-          <Segmented options={STATUSES} value={status} onChange={setStatus} />
-        </View>
+        <SegmentedRow options={STATUSES} value={status} onChange={setStatus} />
         <ListRow icon="shield" title={t('manage.admin.stillRight')} onPress={() => act(() => updatePlace({ placeId: place._id, verified: true }), t('manage.admin.verifiedDone'))} />
       </Section>
       <Section title={t('manage.admin.tier.title')} footer={t('manage.admin.tier.hint')}>
-        <View style={padded}>
-          <Segmented options={TIER_OPTIONS} value={tier} onChange={setTier} />
-        </View>
+        <SegmentedRow options={TIER_OPTIONS} value={tier} onChange={setTier} />
       </Section>
       <HypeSection computed={place.hype} value={hype} onChange={setHype} />
       {form.rest}
@@ -219,13 +189,10 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
 
 /** Admin place form: `id === 'new'` creates (for any venue, the house organizer by default), otherwise every field `admin.updatePlace` takes. */
 export function PlacePane({ id, swap, done }: PaneProps) {
-  // shortcut: there is no single-place admin query, so the editor reads the list (first 200 places by name);
-  // add `adminContent.place` when a city has more places than that.
   const [now] = useState(() => Date.now());
-  const places = useQuery(api.adminContent.places, id === 'new' ? 'skip' : { now });
+  const place = useQuery(api.adminContent.place, id === 'new' ? 'skip' : { placeId: id, now });
   if (id === 'new') return <Create swap={swap} />;
-  if (!places) return <ListSkeleton rows={4} />;
-  const place = places.find((p) => p._id === id);
+  if (place === undefined) return <ListSkeleton rows={4} />;
   if (!place) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
   // Mounted once the place has loaded, so the fields can start from its values.
   return <Edit key={place._id} place={place} done={done} />;

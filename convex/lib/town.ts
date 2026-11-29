@@ -1,12 +1,11 @@
 // Regions and their towns (docs/tech/DATA_MODEL.md "Regions"). Pure, shared by the backend and the app.
 
+import { metersBetween } from '../../src/utils/near.ts';
+import { fold } from './search.ts';
+
 /** "Frankenberg/Sa." / "Limbach-Oberfrohna OT Kändler" → "frankenberg" / "limbach-oberfrohna": the comparable core of a locality. */
 const core = (s: string) =>
-  s
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[̀-ͯ]/g, '')
-    .replace(/ß/g, 'ss')
+  fold(s)
     .split(/\s+ot\s+|[/(,]/)[0]
     .replace(/\s+(i\.\s*sa\.?|sa\.?|erzgeb\.?|erzgebirge)$/, '')
     .trim();
@@ -26,16 +25,11 @@ export function townOf<T extends { name: string }>(address: string, towns: T[]):
 }
 
 type Point = { lat: number; lng: number };
-const R = 6_371_000;
-const rad = (d: number) => (d * Math.PI) / 180;
-/** Metres between two points (haversine). */
-export function metersApart(a: Point, b: Point) {
-  const h = Math.sin(rad(b.lat - a.lat) / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(rad(b.lng - a.lng) / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
+/** @deprecated `metersBetween` (src/utils/near.ts), the same haversine; kept until its callers import that. */
+export const metersApart = metersBetween;
 
 /** Metres from a point to a region: to its city's centre or its nearest town, whichever is closer. */
-export const metersToRegion = (pos: Point, region: Point & { towns: Point[] }) => Math.min(...[region, ...region.towns].map((p) => metersApart(pos, p)));
+export const metersToRegion = (pos: Point, region: Point & { towns: Point[] }) => Math.min(...[region, ...region.towns].map((p) => metersBetween(pos, p)));
 
 /** The region a point is closest to; undefined for an empty list. */
 export function nearestRegion<T extends Point & { towns: Point[] }>(pos: Point, regions: T[]): T | undefined {

@@ -3,9 +3,10 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { HOUR } from '../../../convex/lib/time.ts';
 import { heroProofs } from './hero-proofs.ts';
 
-const H = 3_600_000;
+const H = HOUR;
 // Hours count from 00:00 of the night's last day: tonight ends at 06:00 the next morning (30).
 const END = 30 * H;
 const e = (id: string, hour: number, o: { free?: boolean; solo?: boolean; cat?: string[] } = {}) => ({

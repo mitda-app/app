@@ -18,14 +18,14 @@ Expo Go is enough for the baseline. **Widgets and Live Activities require a deve
 | **In-app map** | Discover map view (PRODUCT §6) | `expo-maps` (Apple Maps on iOS, Google Maps on Android) | Native map, native annotations |
 | **Context menus + previews** | Every feed card, place/event links | `Link.Menu`, `Link.Preview` (Expo Router) | Actions: Teilen, Zum Plan, In Karten öffnen, Kalender |
 | **Haptics** | See [MOTION.md](MOTION.md#5-haptics) | `expo-haptics` | |
-| **Push notifications** | Wochenend-Drop (Thu 17:00), vote result, deal reminder | `expo-notifications` | Ask for permission **in context** (after the first plan is shared or on the Drop teaser), never on first launch. Android: one channel per type ("Wochenend-Drop", "Pläne"). Rich notification with image for the Drop. |
+| **Push notifications** | Wochenend-Drop (Thu 17:00), vote result, deal reminder | `expo-notifications` | Ask for permission **in context** (after the first plan is shared or on the Drop teaser), never on first launch. Android: channels `default`, `drop`, `plans`, `places` are created client-side (`src/utils/push.ts`) before the permission prompt; the server sends no channel id yet, so every push lands in `default` until `sendPush` in `convex/notify.ts` names one (backward-compatible). A foreground handler shows banners; the notification icon and colour come from the `expo-notifications` plugin in `app.json`. Rich notification with image for the Drop. |
 | **Deep / universal links** | `/e/:id`, `/p/:id`, vote links | Expo Router + iOS Associated Domains + Android App Links | Links open the app if installed, else the web page. Already route-based. |
-| **Predictive back** | Everywhere (Android) | `android.predictiveBackGestureEnabled: true` | Currently `false` in `app.json`. Flip it when building navigation. |
+| **Predictive back** | Off (Android) | `android.predictiveBackGestureEnabled: false` | React Native 0.88 registers its back callback only on Android 16+, so with the flag on, back left the app on Android 13–15. Turn it on only after that is fixed. |
 | **Edge-to-edge** | Everywhere (Android) | Default in SDK 58 / target SDK 36 | No opt-out exists; pad with insets |
-| **App icon** | — | iOS: Icon Composer `.icon` (already `assets/expo.icon`), with default/dark/clear/tinted appearances. Android: adaptive icon **with monochrome layer** (already configured) | Done 2026-11-26: rendered from `docs/design/logo/final` by `scripts/brand-assets.mjs` (flamingo fill, blue hand; splash flamingo / ink in dark) |
+| **App icon** | — | iOS: Icon Composer `.icon` (already `assets/expo.icon`), with default/dark/clear/tinted appearances. Android: adaptive icon **with monochrome layer** (already configured) | Done 2026-11-26: rendered from `docs/design/logo/final` by `scripts/brand-assets.mjs` (flamingo fill, blue hand; splash flamingo / ink in dark). 2026-11-28: the `.icon` has a dark appearance (plum-black fill, the lighter dark-mode hand); clear and tinted are derived by iOS from that layer |
 | **Splash** | Launch | `expo-splash-screen` | Single brand-color background + icon only (Android 12 splash rules: no branding image). Hide as soon as the first frame has data. |
 | **Dark mode / text size / contrast** | Everywhere | `userInterfaceStyle: automatic` (set), semantic colors, Dynamic Type | See FOUNDATIONS |
-| **Localization** | Everywhere | `expo-localization` + i18n (set up) | System language picks DE/EN. Per-app language on Android 13+ / iOS settings. |
+| **Localization** | Everywhere | `expo-localization` + i18n (set up) | System language picks DE/EN. Per-app language on Android 13+ / iOS Settings: `supportedLocales: [de, en]` on the `expo-localization` plugin (Android `localeConfig`, iOS `CFBundleLocalizations`). The in-app language choice still wins over it. |
 | **Location (coarse, optional)** | "In der Nähe", transit home (P3) | `expo-location`, **when-in-use only, approximate accuracy** preferred | GDPR: on-device only where possible (tech ground rule). App works fully without it. |
 
 ## Quick actions (built 2026-11-27)
@@ -33,7 +33,7 @@ Expo Go is enough for the baseline. **Widgets and Live Activities require a deve
 Long-press the app icon (iOS Home Screen Quick Actions / Android app shortcuts): **Überrasch mich** (`/surprise`), **Meine Pläne** (`/plans`), **Suchen** (`/search`). The three jumps a planner makes without browsing first; the feed is the normal launch anyway, the account tab is never urgent.
 
 - `expo-quick-actions` (config plugin in `app.json`). `QuickActionRoutes` in `src/utils/quick-actions.ts`, mounted in the root layout: `setItems` with `t('quickActions.*')` on start (so the titles follow the app language), `useQuickActionRouting` navigates to `params.href` with the feed as anchor.
-- Icons: SF Symbols on iOS (`dice`, `hand.wave` like the Pläne tab, `magnifyingglass`). Android: no icons yet (they need drawables via the plugin's `androidIcons`).
+- Icons: SF Symbols on iOS (`dice`, `hand.wave` like the Pläne tab, `magnifyingglass`). Android: adaptive icons from the plugin's `androidIcons` (the matching Material Symbols in brand blue on a light circle, per Google's shortcut guideline), rendered by `scripts/brand-assets.mjs` into `assets/images/shortcuts/`.
 - Web: the package's no-op build. Old dev builds without the module: `setItems` is a no-op. **Needs a new dev build.**
 
 ## MVP: Live Activities (iOS) / Live Updates (Android)

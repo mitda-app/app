@@ -1,6 +1,6 @@
 # Error reports (GlitchTip)
 
-Crashes and errors from the app and the website go to our own **GlitchTip**, which speaks the Sentry protocol, so the app uses the Sentry SDK (`@sentry/react-native`, which also covers the web). The setup is in `src/utils/error-reports.ts` and wraps the root layout in `src/app/_layout.tsx`. The root `ErrorBoundary` reports what it catches, because a caught error never reaches the SDK on its own.
+Crashes and errors from the app and the website go to our own **GlitchTip**, which speaks the Sentry protocol, so the app uses the Sentry SDK (`@sentry/react-native`, which also covers the web). The setup is in `src/utils/error-reports.ts` and wraps the root layout in `src/app/_layout.tsx`. The root `ErrorBoundary` reports what it catches, because a caught error never reaches the SDK on its own. On the web the SDK loads lazily once the page is idle (`src/utils/error-reports.web.ts`); errors before that wait and are sent then.
 
 **Off without a DSN.** `EXPO_PUBLIC_SENTRY_DSN` unset (local dev, tests) means nothing is sent.
 

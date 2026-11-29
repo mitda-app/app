@@ -5,8 +5,9 @@
 ## Where tokens live
 
 - **One entry point: `src/constants/theme.ts`** (implemented 2026-11-25). Don't add a second `src/theme/` folder. If it grows past ~200 lines, split it into `src/constants/theme/{colors,type,space,motion}.ts` with an `index.ts`, keeping the same import path.
-- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `brandArt`, `brandSurface`, `usePoster()`, `type`, `space`, `radius`, `shadow`, `touchTarget`, `control`, `titleBar`, `MaxContentWidth`, `icons`, `iconSize`; chrome: `stackScreenOptions` / `useStackScreenOptions()`, `sheetScreenOptions`, `liquidGlass` / `glassSheet`; motion ([MOTION.md](MOTION.md#2-tokens)): `spring`, `ease`, `duration`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`.
-- Web: semantic colors are CSS variables (`var(--label)` …) defined in `src/global.css` with a `prefers-color-scheme` block, so they need no hook and survive static rendering.
+- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `brandArt`, `brandSurface`, `usePoster()`, `type`, `space`, `radius`, `shadow`, `touchTarget`, `control`, `titleBar`, `MaxContentWidth`, `icons`, `iconSize`, `filledIcons`, `withAlpha`, `stateLayer`, `detailHeroMax`, `mapRoads`; chrome: `stackScreenOptions` / `useStackScreenOptions()`, `navigationTheme()`, `noBarTitle`, `sheetScreenOptions`, `sheetFrame`, `liquidGlass` / `glassSheet`; motion ([MOTION.md](MOTION.md#2-tokens)): `spring`, `ease`, `duration`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`.
+- Web: semantic colors are CSS variables (`var(--label)` …) defined in `src/global.css` with a `prefers-color-scheme` block, so they need no hook and survive static rendering. The brand and poster palettes are CSS variables too (`src/global.css` "Brand palette"); keep them in sync with `brandPalette` / `posterPalette` in the theme.
+- `withAlpha(color, alpha)` is the one way to tint a palette colour (hex gets an alpha suffix; on web the colour is a CSS variable and is mixed). No hand-written `rgba` or hex-plus-alpha strings for palette colours.
 - Shared components: the catalogue is [COMPONENTS.md](COMPONENTS.md). A thing that appears twice is one shared component; screens compose them. Helpers: `utils/haptics.ts` (`haptic.*`), `utils/confirm.ts` (`confirm`), `utils/share.ts` (`shareLink`, `openInMaps`).
 - Text goes through `ThemedText` with a `variant` from the type roles below. Screens never set `fontSize`.
 - Components import tokens; screens import components. One-off optical nudges may stay inline **with a comment**.
@@ -33,13 +34,14 @@
 Not defined: there is no `colors.control` and no `colors.success`. Native controls take the app tint (iOS) or dynamic `primary` (Android) themselves; our own selected states use the brand `selected`. Nothing in the app uses a success green; add the token here and in the theme first if one is needed. (`control` in the theme is the control-height token, see [Spacing](#spacing).)
 
 Rules:
-- Android: call `useColorScheme()` inside any component rendering these, so React Compiler memoization doesn't hold a stale theme.
+- Android: `colors` is a getter object, each read gives the current scheme's value, and the root layout remounts the screens when the scheme changes (`key={scheme}` in `src/app/_layout.tsx`). Read `colors.*` while rendering; never store one in a module-level constant (use a getter, as `cardSurface` does).
+- `navigationTheme(dark)` gives React Navigation our background, text and separator on Android and web (iOS keeps the stock theme).
 - Never pass `Color`/`PlatformColor` values into Reanimated styles (opaque objects). Use static hex there.
 - `expo-image` `tintColor` only takes strings: cast or use static hex.
 
 ### Brand colors (hook-only: `useBrand()`)
 
-Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand surface, Plum = deal.** Why and how: [BRAND.md](BRAND.md#colour). Fixed on every platform (they do **not** follow Android dynamic color).
+Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand surface, Plum = deal.** Why and how: [BRAND.md](BRAND.md#colour). Fixed on every platform (they do **not** follow Android dynamic color). Below Android 12 `colors` are brand light/dark pairs. On web they are CSS variables.
 
 | Token | Light | Dark | Use |
 |---|---|---|---|
@@ -73,9 +75,9 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 
 | Role (`variant`) | iOS (HIG style) | Android (M3 role) | Use |
 |---|---|---|---|
-| `poster` | 44/50, **Unbounded ExtraBold**, −1 tracking | same | The poster headline on sign-in and setup ("Bist du mitda?"), the number of a hero `Stepper` |
+| `poster` | 44/50 (Android, web: 55), **Unbounded ExtraBold**, −1 tracking | same | The poster headline on sign-in and setup ("Bist du mitda?"), the number of a hero `Stepper` |
 | `display` | 34/41, same font, −0.5 tracking | 36/44, same font | Screen titles (tab roots, pushed consumer pages), `ask` sheet titles |
-| `displaySmall` | 24/28, same font | same | Deal headline, `moment` sheet titles, `editorial` section headers |
+| `displaySmall` | 24/28, same font (Android, web: 30) | same | Deal headline, `moment` sheet titles, `editorial` section headers |
 | `displayStub` | 17/22, same font | same | The time on feed cards ("ticket stub"), short numbers only |
 | `title` | 22/28 Bold (title2) | 24/32 Regular (headlineSmall) | Section titles inside content |
 | `headline` | 17/22 Semibold (headline) | 16/24 Medium (titleMedium) | Card titles, row titles |
@@ -86,6 +88,7 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 | `captionStrong` | 12/16 Semibold | same | Pills and stickers on pictures (kind pill, deal sticker) |
 
 - **Screen titles** (owner, 2026-11-26; same rule as [PLATFORMS.md](PLATFORMS.md#navigation-structure)). No native large titles anywhere. Tab roots: `display` title at the top of the content, scrolling away with it, only controls pinned (`TitledScreen`, owner 2026-11-27), no native bar (Suche's carries only the search field). Pushed consumer pages: native bar with only the back button; `Page` sets `title` (back labels, web tab) with `headerTitle: ''` and shows the name once as a `display` title in the content (`PageTitle`, `accessibilityRole="header"`). Dashboard pages: the native bar title, no display title. Never both a bar title and a display title.
+- **Display titles** spread `titleBreak()` (`screen-title.tsx`): break between words first, hyphenate a long compound, never mid-word. On web the page's own content carries the only h1 (`noBarTitle` keeps the stack's bar title empty).
 - **Section headers** (`SectionHeader`): two levels only. `editorial` (`displaySmall`) for the sections of a content page, `group` (`headline`) for rows, settings and forms.
 - No Ultralight/Thin/Light weights. Minimum size 11pt/sp.
 - `fontVariant: ['tabular-nums']` on times, prices, countdowns and codes.
@@ -127,7 +130,7 @@ Prefer `gap` over margins. Pad scroll content with `contentContainerStyle`, not 
 | `md` | 44 / 48 | Buttons |
 | `lg` | 52 / 56 | Brand-screen buttons and inputs, a hero stepper's buttons |
 
-`titleBar` (`blur` 16, `gap` 12): a tab root's header, blur strength of the web bar and the room between the title or pinned controls and the first content.
+`titleBar` (`gap` 12): the room between a tab root's title or pinned controls and the first content.
 
 ## Shape
 
@@ -161,7 +164,7 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 - `SymbolView` from `expo-symbols` with a per-platform name: `name={{ ios: 'calendar.badge.plus', android: 'calendar_add_on', web: 'calendar_add_on' }}`. Keep the mapping for each icon in one place (an `icons` map in the theme), not scattered.
 - Sizes (`iconSize`): `inline` 16 (with caption), `body` 20 (with body), `button` 24 (buttons, toolbar), `hero` 28 (empty states/hero), `art` 44 (the category mark on brand art).
-- Weight matches adjacent text. Outline when inactive, `.fill` / filled when selected.
+- Weight matches adjacent text. Outline when inactive, `.fill` / filled when selected. On Android and web an "on" state whose Material glyph has no filled name of its own is listed in `filledIcons` and drawn in the filled style. The Entdecken tab icon is `explore` (a compass on Android).
 - iOS symbol effects carry meaning (see [MOTION.md](MOTION.md#symbol-effects)). Every icon-only control has an `accessibilityLabel`.
 
 ## Imagery

@@ -7,6 +7,7 @@ import { isDisposable } from './lib/disposable';
 import { checkCode, CODE_TTL_MS, newCode, normalEmail } from './lib/loginCode';
 import { render } from './lib/mail';
 import { hit } from './lib/rateLimit';
+import { DAY } from './lib/time';
 
 // Called by the magic-link method with the @convex-dev/resend `sendEmail` arguments (same shape, so it is a drop-in).
 export const send = internalMutation({
@@ -30,7 +31,7 @@ export const send = internalMutation({
     const value = await emailValue(email);
     // Full bans only: a soft-banned account may still sign in and see that it's banned; users.createUser refuses new ones.
     if ((await isBanned(ctx, value))?.full) throw new ConvexError('banned');
-    await hit(ctx, `mail:${value}`, 10, 86_400_000);
+    await hit(ctx, `mail:${value}`, 10, DAY);
     // The typed alternative to the link: same sign-in, so it also works only on the device that asked.
     const code = newCode();
     const old = await ctx.db

@@ -1,0 +1,643 @@
+// Finds (docs/tech/FINDS.md): what the sources say about events and places, matched against what we have, and the
+// admin's side of it: the queue of questions, the sources and their "publish on its own" switch, the list of what was
+// published without review. Reading the sources is convex/finder.ts; merging is convex/merge.ts.
+import { ConvexError, v } from 'convex/values';
+
+import { internal } from './_generated/api';
+import type { Doc, Id } from './_generated/dataModel';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { allPlaces, eventOut } from './admin';
+import { eventChanged } from './changes';
+import { townIdFor } from './cities';
+import { announce } from './follows';
+import { audit, ensureHouse, requireAdmin } from './lib/access';
+import type { Fact } from './lib/extract';
+import { fetchableUrl } from './lib/images';
+import { labels, text } from './lib/manage';
+import { applied, bestEvent, bestPlace, CLOSE_MS, differs, placeByName, wouldNotify, type Field } from './lib/match';
+import { pushTo } from './lib/notify';
+import { tryHit } from './lib/rateLimit';
+import { CITY_TZ, DAY, HOUR } from './lib/time';
+import { cached } from './lib/cache';
+import { mergeEvents, mergePlaces } from './merge';
+import { mirrorImages } from './mirror';
+import { findStockPhoto } from './stock';
+
+type Source = Doc<'sources'> & { siteImage?: string }; // siteImage: the page's own preview picture on this read (finder.ts)
+type Find = Doc<'finds'>;
+export type Spot = NonNullable<Find['spot']>;
+
+const URGENT_MS = 2 * DAY; // a question about an event this close is pushed at once
+const QUEUE = 100;
+
+/** Everything of a fact that can change what we show: two facts with the same signature say the same. */
+const sig = (f: Fact | undefined) => f && JSON.stringify([f.title, f.startsAt, f.endsAt, f.noTime, f.isFree, f.priceMin, f.priceMax, f.ageMin, f.cancelled, f.url]);
+const isPublic = (e: Doc<'events'>) => e.status === 'published' || e.status === 'cancelled';
+
+/** A push to every admin. Routine questions at most once an hour; urgent ones always. */
+export async function tellAdmins(ctx: MutationCtx, body: string, urgent: boolean) {
+  if (!urgent && !(await tryHit(ctx, 'finds:push', 1, HOUR))) return;
+  const admins = await ctx.db
+    .query('users')
+    .withIndex('by_admin', (q) => q.eq('isAdmin', true))
+    .take(50);
+  await pushTo(ctx, admins.map((u) => u._id), 'Funde', body, '/manage/admin/finds');
+}
+
+const ask = (kind: NonNullable<Find['ask']>) => ({ ask: kind, askedAt: Date.now() });
+const noAsk = { ask: undefined, askedAt: undefined };
+
+// --- Events ---
+
+/** Events that could be the same as one at `startsAt`: at its place within a day, and placeless ones starting close to it. */
+async function eventCandidates(ctx: QueryCtx, cityId: Id<'cities'>, item: { startsAt: number; placeId?: Id<'places'> }, skip?: Id<'events'>) {
+  const atPlace = item.placeId
+    ? await ctx.db
+        .query('events')
+        .withIndex('by_place_start', (q) => q.eq('placeId', item.placeId).gte('startsAt', item.startsAt - DAY).lte('startsAt', item.startsAt + DAY))
+        .take(100)
+    : [];
+  const close = await Promise.all(
+    (['published', 'draft', 'cancelled'] as const).map((status) =>
+      ctx.db
+        .query('events')
+        .withIndex('by_city_status_start', (q) =>
+          q.eq('cityId', cityId).eq('status', status).gte('startsAt', item.startsAt - CLOSE_MS).lte('startsAt', item.startsAt + CLOSE_MS),
+        )
+        .take(100),
+    ),
+  );
+  // Hidden events are out (also the losers of a merge: their winner is in the list).
+  const rows = [...atPlace, ...close.flat().filter((e) => !item.placeId || !e.placeId)];
+  return [...new Map(rows.map((e) => [e._id, e])).values()].filter((e) => e.status !== 'hidden' && e._id !== skip);
+}
+
+/** Complete enough to go live unseen: a place, a time, categories. Everything else waits for an admin to fill it in. */
+const complete = (source: Source, f: Fact, place: Doc<'places'> | null) => !!place && !f.noTime && !f.cancelled && (f.categories?.length || source.categories.length) > 0;
+
+async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: Doc<'places'> | null, publish: boolean) {
+  const pageUrl = f.url ?? source.url;
+  const eventId = await ctx.db.insert('events', {
+    cityId: source.cityId,
+    placeId: place?._id,
+    // A claimed place's venue manages what happens there; everything else is the house organizer's, edited by admins.
+    organizerId: place?.organizerId ?? (await ensureHouse(ctx, source.cityId)),
+    title: f.title.slice(0, 120),
+    startsAt: f.startsAt,
+    endsAt: f.endsAt,
+    categories: f.categories?.length ? f.categories : source.categories, // what the page says, else what the source is
+    setting: f.setting ?? place?.setting ?? 'indoor',
+    isFree: f.isFree ?? false,
+    priceMin: f.isFree ? undefined : f.priceMin,
+    priceMax: f.isFree ? undefined : f.priceMax,
+    ageMin: f.ageMin,
+    ticketUrl: f.url,
+    source: source.name,
+    sourceUrl: pageUrl,
+    // The event's own picture from the page, credited to who the page names, else to the source ("Pictures" in FINDS.md).
+    ...(f.image && pageUrl && { imageUrl: f.image, imageCredit: { creator: f.imageCredit ?? source.name, pageUrl } }),
+    verifiedAt: Date.now(),
+    ...(publish ? { status: 'published' as const } : { status: 'draft' as const, review: 'pending' as const }),
+  });
+  await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
+  await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
+  // No picture in the listing: the event's own page may have one.
+  if (!f.image && f.url && f.url !== source.url) await ctx.scheduler.runAfter(0, internal.finder.picture, { eventId, url: f.url, creator: source.name, not: source.siteImage });
+  await announce(ctx, 'events', eventId);
+  return eventId;
+}
+
+/**
+ * The source says something new about an event we have. Drafts in review follow the source. Public events follow it
+ * silently only at a source that may publish on its own, and never when people would get a notice: that is a question.
+ * Returns 'ask' when a question was opened.
+ */
+async function follow(ctx: MutationCtx, source: Source, find: Find, event: Doc<'events'>, f: Fact): Promise<'ask' | null> {
+  const fields = event.startsAt < Date.now() ? [] : differs(event, f);
+  const settle = { fact: f, settled: f, seenAt: Date.now(), quiet: undefined };
+  if (fields.length === 0 || (!isPublic(event) && event.review !== 'pending')) {
+    await ctx.db.patch(find._id, { ...settle, ...(find.ask === 'change' && noAsk) }); // the source came back to what we show
+    return null;
+  }
+  if (event.review === 'pending' || (source.auto && isPublic(event) && !wouldNotify(event, f))) {
+    await ctx.db.patch(event._id, { ...applied(event, f, fields), verifiedAt: Date.now() });
+    await ctx.db.patch(find._id, { ...settle, ...(isPublic(event) && { autoAt: Date.now(), autoWhat: fields.join(',') }), ...(find.ask === 'change' && noAsk) });
+    await eventChanged(ctx, event);
+    return null;
+  }
+  await ctx.db.patch(find._id, { fact: f, seenAt: Date.now(), quiet: undefined, ...ask('change') });
+  return find.ask === 'change' ? null : 'ask';
+}
+
+/** One fact of one source: the find that stands for it is created or brought up to date. Returns what an admin should hear. */
+export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places: Doc<'places'>[]): Promise<{ asked: boolean; urgent: boolean; published: boolean }> {
+  const out = (asked: boolean, published = false) => ({ asked, urgent: asked && f.startsAt - Date.now() < URGENT_MS, published });
+  const find = await ctx.db
+    .query('finds')
+    .withIndex('by_source_key', (q) => q.eq('sourceId', source._id).eq('key', f.key))
+    .first();
+
+  if (find?.eventId) {
+    const event = await ctx.db.get(find.eventId);
+    // Gone = an admin deleted the draft; the find stays as the memory of that "no".
+    if (!event) return out(false);
+    if (find.ask === 'gone') await ctx.db.patch(find._id, noAsk); // it is listed again
+    if (sig(f) === sig(find.settled)) {
+      await ctx.db.patch(find._id, { seenAt: Date.now(), ...(find.ask === 'change' && sig(f) !== sig(find.fact) && { fact: f, ...noAsk }) });
+      return out(false);
+    }
+    return out((await follow(ctx, source, find, event, f)) === 'ask');
+  }
+  if (find) {
+    // An open "Doppelt?" (or one answered with a deleted entry): keep what the source says current.
+    await ctx.db.patch(find._id, { fact: f, seenAt: Date.now() });
+    return out(false);
+  }
+
+  const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (f.venue ? (placeByName(f.venue, places.filter((p) => p.status === 'published')) ?? null) : null);
+  const item = { title: f.title, startsAt: f.startsAt, placeId: place?._id };
+  // What this source already lists under another handle is another event (two showings in one evening, a bar night next
+  // to an exhibition): never matched against it.
+  const candidates: Doc<'events'>[] = [];
+  for (const e of await eventCandidates(ctx, source.cityId, item)) {
+    const linked = await ctx.db
+      .query('finds')
+      .withIndex('by_event', (q) => q.eq('eventId', e._id))
+      .take(20);
+    if (!linked.some((x) => x.sourceId === source._id)) candidates.push(e);
+  }
+  const match = bestEvent(item, candidates, CITY_TZ);
+  const base = { cityId: source.cityId, sourceId: source._id, key: f.key, fact: f, seenAt: Date.now() };
+
+  if (match?.verdict === 'same') {
+    // We have it: this source now watches it too. What it says differently becomes a question (or a silent fix).
+    const findId = await ctx.db.insert('finds', { ...base, eventId: match.hit._id });
+    return out((await follow(ctx, source, (await ctx.db.get(findId))!, match.hit, f)) === 'ask');
+  }
+  if (match) {
+    await ctx.db.insert('finds', { ...base, otherEventId: match.hit._id, ...ask('duplicate') });
+    return out(true);
+  }
+  const publish = source.auto && complete(source, f, place);
+  const eventId = await eventFromFact(ctx, source, f, place, publish);
+  await ctx.db.insert('finds', { ...base, eventId, settled: f, ...(publish && { autoAt: Date.now(), autoWhat: 'new' }) });
+  return out(!publish, publish);
+}
+
+/** After a good read: public, upcoming events the source no longer lists become "Verschwunden". Returns how many, and how many are close. */
+export async function markGone(ctx: MutationCtx, source: Source, at: number) {
+  const mine = await ctx.db
+    .query('finds')
+    .withIndex('by_source_key', (q) => q.eq('sourceId', source._id))
+    .take(2000);
+  let [gone, urgent] = [0, 0];
+  for (const find of mine) {
+    if (find.seenAt >= at || find.ask || find.quiet) continue;
+    const event = find.eventId ? await ctx.db.get(find.eventId) : null;
+    const place = find.placeId && !find.eventId ? await ctx.db.get(find.placeId) : null;
+    // An hour of grace: pages drop what is about to start.
+    if (!(event?.status === 'published' && event.startsAt > Date.now() + HOUR) && place?.status !== 'published') continue;
+    await ctx.db.patch(find._id, ask('gone'));
+    gone++;
+    if (event && event.startsAt - Date.now() < URGENT_MS) urgent++;
+  }
+  return { gone, urgent };
+}
+
+// --- Places (OpenStreetMap) ---
+
+/** One place of the OSM source. Returns true when a question was opened. */
+export async function takeSpot(ctx: MutationCtx, source: Source, spot: Spot, places: Doc<'places'>[]) {
+  const find = await ctx.db
+    .query('finds')
+    .withIndex('by_source_key', (q) => q.eq('sourceId', source._id).eq('key', spot.key))
+    .first();
+  if (find) {
+    await ctx.db.patch(find._id, { spot, seenAt: Date.now(), ...(find.ask === 'gone' && noAsk) });
+    return false;
+  }
+  const base = { cityId: source.cityId, sourceId: source._id, key: spot.key, spot, seenAt: Date.now() };
+  const match = bestPlace(spot, places); // hidden ones too: an admin's "no" to a place holds for OSM as well
+  if (match?.verdict === 'same') await ctx.db.insert('finds', { ...base, placeId: match.hit._id });
+  else if (match) await ctx.db.insert('finds', { ...base, otherPlaceId: match.hit._id, ...ask('duplicate') });
+  else await ctx.db.insert('finds', { ...base, ...ask('new') });
+  return match?.verdict !== 'same';
+}
+
+async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot) {
+  const address = spot.address ?? '';
+  const placeId = await ctx.db.insert('places', {
+    cityId,
+    organizerId: await ensureHouse(ctx, cityId),
+    name: spot.name.slice(0, 80),
+    address,
+    townId: await townIdFor(ctx, cityId, address),
+    lat: spot.lat,
+    lng: spot.lng,
+    categories: spot.category ? [spot.category] : [],
+    setting: spot.category === 'beergarden' ? 'outdoor' : 'indoor',
+    priceLevel: 2,
+    tags: [],
+    verifiedAt: Date.now(),
+    status: 'published',
+  });
+  await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
+  return placeId;
+}
+
+// --- The duplicate check for entries saved by hand ---
+
+/** Is there an answered or open "Doppelt?" for this pair already (either way round)? */
+async function pairKnown(ctx: QueryCtx, kind: 'event' | 'place', a: string, b: string) {
+  const of = (id: string) =>
+    kind === 'event'
+      ? ctx.db.query('finds').withIndex('by_event', (q) => q.eq('eventId', id as Id<'events'>)).take(50)
+      : ctx.db.query('finds').withIndex('by_place', (q) => q.eq('placeId', id as Id<'places'>)).take(50);
+  const rows = [...(await of(a)), ...(await of(b))];
+  return rows.some((f) => !f.sourceId && [f.otherEventId, f.otherPlaceId].some((o) => o === a || o === b));
+}
+
+/**
+ * Call after an event or a place was created by hand: an entry that looks like one we have becomes a "Doppelt?" for the
+ * admins, at once. Nothing is blocked: the venue's save goes through.
+ */
+export async function flagDuplicate(ctx: MutationCtx, table: 'events' | 'places', id: Id<'events'> | Id<'places'>, quietly = false) {
+  if (table === 'events') {
+    const e = await ctx.db.get(id as Id<'events'>);
+    if (!e || e.seriesId || e.status === 'hidden') return false; // a series' dates come from one rule
+    const match = bestEvent(e, await eventCandidates(ctx, e.cityId, e, e._id), CITY_TZ);
+    if (!match || (await pairKnown(ctx, 'event', e._id, match.hit._id))) return false;
+    await ctx.db.insert('finds', { cityId: e.cityId, eventId: e._id, otherEventId: match.hit._id, seenAt: Date.now(), ...ask('duplicate') });
+    if (!quietly) await tellAdmins(ctx, `Doppelt? „${e.title}“ sieht aus wie „${match.hit.title}“.`, isPublic(e) && isPublic(match.hit));
+    return true;
+  }
+  const p = await ctx.db.get(id as Id<'places'>);
+  if (!p) return false;
+  const others = (await allPlaces(ctx, [{ _id: p.cityId }])).filter((x) => x._id !== p._id && x.status === 'published');
+  const match = bestPlace(p, others);
+  if (!match || (await pairKnown(ctx, 'place', p._id, match.hit._id))) return false;
+  await ctx.db.insert('finds', { cityId: p.cityId, placeId: p._id, otherPlaceId: match.hit._id, seenAt: Date.now(), ...ask('duplicate') });
+  if (!quietly) await tellAdmins(ctx, `Doppelt? „${p.name}“ sieht aus wie „${match.hit.name}“.`, p.status === 'published');
+  return true;
+}
+
+/**
+ * One-off: runs the duplicate check over every place and upcoming event of a city (`npx convex run finds:sweep`).
+ * shortcut: one transaction; fine for a city's few hundred entries, page it when a city outgrows that.
+ */
+export const sweep = internalMutation({
+  args: { cityId: v.id('cities') },
+  handler: async (ctx, { cityId }) => {
+    const places = (await allPlaces(ctx, [{ _id: cityId }])).filter((p) => p.status === 'published');
+    const events = await ctx.db
+      .query('events')
+      .withIndex('by_city_status_start', (q) => q.eq('cityId', cityId).eq('status', 'published').gt('startsAt', Date.now()))
+      .take(1000);
+    let found = 0;
+    for (const p of places) if (await flagDuplicate(ctx, 'places', p._id, true)) found++;
+    for (const e of events) if (await flagDuplicate(ctx, 'events', e._id, true)) found++;
+    return { places: places.length, events: events.length, found };
+  },
+});
+
+// --- Admin: the queue ---
+
+const eventBrief = async (ctx: QueryCtx, id: Id<'events'> | undefined) => {
+  const e = id ? await ctx.db.get(id) : null;
+  if (!e) return null;
+  return {
+    _id: e._id,
+    title: e.title,
+    startsAt: e.startsAt,
+    endsAt: e.endsAt ?? null,
+    isFree: e.isFree,
+    priceMin: e.priceMin ?? null,
+    priceMax: e.priceMax ?? null,
+    ageMin: e.ageMin ?? null,
+    status: e.status,
+    review: e.review ?? null,
+    source: e.source,
+    placeName: (e.placeId ? await ctx.db.get(e.placeId) : null)?.name ?? null,
+    organizerId: e.organizerId ?? null, // the edit form: /manage/<organizerId>/event/<_id>
+  };
+};
+
+const placeBrief = async (ctx: QueryCtx, id: Id<'places'> | undefined) => {
+  const p = id ? await ctx.db.get(id) : null;
+  return p && { _id: p._id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, status: p.status, categories: p.categories };
+};
+
+/** Every open question, most urgent first: events that start soon, then the oldest. */
+export const queue = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const now = Date.now();
+    const rows = (
+      await Promise.all(
+        (['gone', 'change', 'duplicate', 'new'] as const).map((kind) =>
+          ctx.db
+            .query('finds')
+            .withIndex('by_ask', (q) => q.eq('ask', kind))
+            .take(QUEUE),
+        ),
+      )
+    ).flat();
+    const sources = new Map<Id<'sources'>, Source | null>();
+    const out = await Promise.all(
+      rows.map(async (f) => {
+        if (f.sourceId && !sources.has(f.sourceId)) sources.set(f.sourceId, await ctx.db.get(f.sourceId));
+        const source = f.sourceId ? sources.get(f.sourceId) : null;
+        const [event, other, place, otherPlace] = await Promise.all([
+          eventBrief(ctx, f.eventId),
+          eventBrief(ctx, f.otherEventId),
+          placeBrief(ctx, f.placeId),
+          placeBrief(ctx, f.otherPlaceId),
+        ]);
+        const full = f.ask === 'change' && f.eventId && f.fact ? await ctx.db.get(f.eventId) : null;
+        const starts = event?.startsAt ?? f.fact?.startsAt;
+        return {
+          _id: f._id,
+          ask: f.ask!,
+          kind: f.spot || f.placeId || f.otherPlaceId ? ('place' as const) : ('event' as const),
+          askedAt: f.askedAt ?? f._creationTime,
+          urgent: starts !== undefined && starts > now && starts - now < URGENT_MS,
+          source: source ? { name: source.name, url: f.fact?.url ?? source.url ?? null, auto: source.auto } : null,
+          fact: f.fact ?? null,
+          spot: f.spot ?? null,
+          fields: full ? (differs(full, f.fact!) as Field[]) : [], // 'change': what the source says differently
+          event,
+          other,
+          place,
+          otherPlace,
+        };
+      }),
+    );
+    return out.sort((a, b) => Number(b.urgent) - Number(a.urgent) || a.askedAt - b.askedAt);
+  },
+});
+
+const OWN_SOURCES = ['organizer', 'manual', 'sample'];
+
+/**
+ * New events the finder brought in that wait for review (they are in the general queue too, `admin.queue`), with how
+ * their source was read: 'llm' = by the model, 'jsonld' / 'ical' = from calendar data. Decided with `admin.reviewItem`.
+ */
+export const newEvents = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const get = cached(ctx);
+    const pending = await ctx.db
+      .query('events')
+      .withIndex('by_review', (q) => q.eq('review', 'pending'))
+      .take(QUEUE);
+    return Promise.all(
+      pending
+        .filter((e) => !OWN_SOURCES.includes(e.source))
+        .sort((a, b) => a.startsAt - b.startsAt)
+        .map(async (e) => {
+          const find = await ctx.db
+            .query('finds')
+            .withIndex('by_event', (q) => q.eq('eventId', e._id))
+            .first();
+          const source = await get(find?.sourceId);
+          // What an admin still has to fill in before it is a good entry.
+          const missing = [!e.placeId && 'place', find?.fact?.noTime && 'time', e.categories.length === 0 && 'categories', !e.isFree && e.priceMin === undefined && 'price'].filter((m): m is string => !!m);
+          return { ...(await eventOut(ctx, get, e)), reader: source?.reader ?? null, missing };
+        }),
+    );
+  },
+});
+
+/** How many questions wait (the overview's tile). */
+export async function openFinds(ctx: QueryCtx) {
+  const rows = await ctx.db
+    .query('finds')
+    .withIndex('by_ask', (q) => q.gt('ask', undefined)) // unset sorts first: every row that asks something
+    .take(QUEUE);
+  return rows.length;
+}
+
+/**
+ * The answer to one question.
+ * - change: yes = show what the source says (people involved get the usual notice), no = keep ours until the source changes again
+ * - gone: yes = cancel the event / hide the place, no = keep it
+ * - new (a place): yes = list it, no = never ask again
+ * - duplicate: yes = the same (`keepThis`: keep the newer entry instead of the older one), no = not the same, never ask again
+ */
+export const decide = mutation({
+  args: { findId: v.id('finds'), yes: v.boolean(), keepThis: v.optional(v.boolean()) },
+  handler: async (ctx, { findId, yes, keepThis }) => {
+    const user = await requireAdmin(ctx);
+    const find = await ctx.db.get(findId);
+    if (!find?.ask) throw new ConvexError('not pending');
+    const source = find.sourceId ? await ctx.db.get(find.sourceId) : null;
+    const done = { ...noAsk, quiet: !yes || undefined };
+    let target: string | undefined = find.eventId ?? find.placeId;
+
+    if (find.ask === 'change') {
+      const event = find.eventId ? await ctx.db.get(find.eventId) : null;
+      if (yes && event && find.fact) {
+        await ctx.db.patch(event._id, { ...applied(event, find.fact, differs(event, find.fact)), verifiedAt: Date.now() });
+        await eventChanged(ctx, event);
+      }
+      await ctx.db.patch(findId, { ...noAsk, settled: find.fact });
+    } else if (find.ask === 'gone') {
+      const event = find.eventId ? await ctx.db.get(find.eventId) : null;
+      if (yes && event?.status === 'published') {
+        await ctx.db.patch(event._id, { status: 'cancelled' });
+        await eventChanged(ctx, event);
+      } else if (yes && find.placeId) await ctx.db.patch(find.placeId, { status: 'hidden' });
+      await ctx.db.patch(findId, done);
+    } else if (find.ask === 'new') {
+      if (!find.spot) throw new ConvexError('not pending');
+      const placeId = yes ? await placeFromSpot(ctx, find.cityId, find.spot) : undefined;
+      target = placeId;
+      await ctx.db.patch(findId, { ...done, placeId });
+    } else if (find.sourceId && source) {
+      // A source's fact or spot against an entry of ours.
+      if (find.fact) {
+        const other = find.otherEventId ? await ctx.db.get(find.otherEventId) : null;
+        if (yes && other) {
+          await ctx.db.patch(findId, { ...noAsk, eventId: other._id, otherEventId: undefined });
+          await follow(ctx, source, (await ctx.db.get(findId))!, other, find.fact);
+          target = other._id;
+        } else {
+          const places = await allPlaces(ctx, [{ _id: find.cityId }]);
+          const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (find.fact.venue ? (placeByName(find.fact.venue, places) ?? null) : null);
+          // Not the same, so it is new: live at once only where the source may publish, else it waits in the events queue.
+          const eventId = await eventFromFact(ctx, source, find.fact, place, source.auto && complete(source, find.fact, place));
+          await ctx.db.patch(findId, { ...noAsk, eventId, otherEventId: undefined, settled: find.fact });
+          target = eventId;
+        }
+      } else if (find.spot) {
+        const placeId = yes && find.otherPlaceId ? find.otherPlaceId : await placeFromSpot(ctx, find.cityId, find.spot);
+        await ctx.db.patch(findId, { ...noAsk, placeId, otherPlaceId: undefined });
+        target = placeId;
+      }
+    } else if (yes) {
+      // Two entries of ours: the older one stays unless the admin says otherwise. Merging closes the question (merge.ts).
+      if (find.eventId && find.otherEventId) {
+        const [loser, winner] = keepThis ? [find.otherEventId, find.eventId] : [find.eventId, find.otherEventId];
+        await mergeEvents(ctx, loser, winner);
+        target = winner;
+      } else if (find.placeId && find.otherPlaceId) {
+        const [loser, winner] = keepThis ? [find.otherPlaceId, find.placeId] : [find.placeId, find.otherPlaceId];
+        await mergePlaces(ctx, loser, winner);
+        target = winner;
+      }
+    } else {
+      await ctx.db.patch(findId, done); // stays as the memory of "not the same"
+    }
+    await audit(ctx, { user }, `admin.find.${find.ask}.${yes ? 'yes' : 'no'}`, { target, detail: find.fact?.title ?? find.spot?.name });
+  },
+});
+
+// --- Admin: what went live without review ---
+
+/** The newest entries a source published or corrected on its own, for the occasional look. */
+export const autoLog = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const rows = await ctx.db
+      .query('finds')
+      .withIndex('by_auto', (q) => q.gt('autoAt', 0))
+      .order('desc')
+      .take(QUEUE);
+    const names = new Map<string, string>();
+    return (
+      await Promise.all(
+        rows.map(async (f) => {
+          if (f.sourceId && !names.has(f.sourceId)) names.set(f.sourceId, (await ctx.db.get(f.sourceId))?.name ?? '');
+          const event = await eventBrief(ctx, f.eventId);
+          return event && { _id: f._id, at: f.autoAt!, what: f.autoWhat ?? 'new', sourceName: f.sourceId ? (names.get(f.sourceId) ?? '') : '', sourceUrl: f.fact?.url ?? null, event };
+        }),
+      )
+    ).filter((x) => x !== null);
+  },
+});
+
+// --- Admin: sources ---
+
+export const sources = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const rows = await ctx.db.query('sources').take(500);
+    return Promise.all(
+      rows.map(async (s) => ({
+        _id: s._id,
+        cityId: s.cityId,
+        name: s.name,
+        kind: s.kind,
+        url: s.url ?? null,
+        placeId: s.placeId ?? null,
+        placeName: (s.placeId ? await ctx.db.get(s.placeId) : null)?.name ?? null,
+        categories: s.categories,
+        active: s.active,
+        auto: s.auto,
+        checkedAt: s.checkedAt ?? null,
+        okAt: s.okAt ?? null,
+        fails: s.fails,
+        error: s.error ?? null, // a code: 'http 403', 'unreachable', 'gemini 429', 'no key', 'no events', 'no places', 'overpass 504'
+        dropped: s.dropped ?? 0, // events the model reported that the page did not back
+        count: s.count ?? null,
+        reader: s.reader ?? null, // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went
+      })),
+    );
+  },
+});
+
+/**
+ * Add or edit a source and read it at once. `kind` 'web' = a page or an iCal feed (`url`); 'osm' = the city's bars, cafés,
+ * clubs and stages on OpenStreetMap (one per city). `placeId`: every event of this source happens there (a venue's own
+ * calendar); left out, a source named like exactly one published place gets that place). `categories`: what its events are, set on every new one.
+ */
+export const saveSource = mutation({
+  args: {
+    sourceId: v.optional(v.id('sources')),
+    cityId: v.id('cities'),
+    kind: v.union(v.literal('web'), v.literal('osm')),
+    name: v.string(),
+    url: v.optional(v.string()),
+    placeId: v.optional(v.union(v.id('places'), v.null())), // null = no place; left out = keep it (new: the place it is named after)
+    categories: v.optional(v.array(v.string())),
+    active: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { sourceId, cityId, kind, ...args }) => {
+    const user = await requireAdmin(ctx);
+    const old = sourceId ? await ctx.db.get(sourceId) : null;
+    if (sourceId && !old) throw new ConvexError('not found');
+    const url = kind === 'web' ? args.url?.trim() : undefined;
+    if (kind === 'web' && !(url && url.length <= 500 && fetchableUrl(url))) throw new ConvexError('bad url');
+    if (args.placeId && (await ctx.db.get(args.placeId))?.cityId !== cityId) throw new ConvexError('bad place');
+    const all = await ctx.db
+      .query('sources')
+      .withIndex('by_city', (q) => q.eq('cityId', cityId))
+      .take(500);
+    if (all.some((s) => s._id !== sourceId && (kind === 'osm' ? s.kind === 'osm' : s.url === url))) throw new ConvexError('exists');
+    const name = text(args.name, 2, 60, 'bad name');
+    // No place given: a source named like exactly one of our places is that venue's own calendar ("Weltecho").
+    const named = kind === 'web' && !old && args.placeId === undefined ? placeByName(name, (await allPlaces(ctx, [{ _id: cityId }])).filter((p) => p.status === 'published')) : undefined;
+    const doc = {
+      name,
+      url,
+      placeId: args.placeId === null ? undefined : (args.placeId ?? old?.placeId ?? named?._id),
+      categories: labels(args.categories ?? [], 5, 'bad categories'),
+      active: args.active ?? true,
+    };
+    // Another address is another page: what was read before says nothing about it.
+    const id = old
+      ? (await ctx.db.patch(old._id, { ...doc, ...(old.url !== url && { hash: undefined, fails: 0, error: undefined }) }), old._id)
+      : await ctx.db.insert('sources', { ...doc, cityId, kind, auto: false, fails: 0 });
+    if (doc.active) await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId: id, force: true });
+    await audit(ctx, { user }, old ? 'admin.source.update' : 'admin.source.create', { target: id, detail: doc.name });
+    return id;
+  },
+});
+
+/**
+ * "Ab jetzt automatisch veröffentlichen": from now on this source's complete new events go live without review, and its
+ * small corrections are applied. Cancellations and moved starts still ask. What already waits stays in the queue.
+ */
+export const setAuto = mutation({
+  args: { sourceId: v.id('sources'), auto: v.boolean() },
+  handler: async (ctx, { sourceId, auto }) => {
+    const user = await requireAdmin(ctx);
+    const source = await ctx.db.get(sourceId);
+    if (!source || source.kind !== 'web') throw new ConvexError('not found'); // places are never listed unseen
+    await ctx.db.patch(sourceId, { auto });
+    await audit(ctx, { user }, auto ? 'admin.source.auto.on' : 'admin.source.auto.off', { target: sourceId, detail: source.name });
+  },
+});
+
+/** Read a source now (after adding it, or to see whether a fix on its page arrived). */
+export const checkNow = mutation({
+  args: { sourceId: v.id('sources') },
+  handler: async (ctx, { sourceId }) => {
+    await requireAdmin(ctx);
+    await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId, force: true });
+  },
+});
+
+/** Removes a source and what it remembers. Its events and places stay; its open questions go. */
+export const removeSource = mutation({
+  args: { sourceId: v.id('sources') },
+  handler: async (ctx, { sourceId }) => {
+    const user = await requireAdmin(ctx);
+    const source = await ctx.db.get(sourceId);
+    if (!source) throw new ConvexError('not found');
+    // shortcut: 2000 finds per call; `more` tells the client to call again for a source with a longer memory
+    const mine = await ctx.db
+      .query('finds')
+      .withIndex('by_source_key', (q) => q.eq('sourceId', sourceId))
+      .take(2000);
+    for (const f of mine) await ctx.db.delete(f._id);
+    if (mine.length === 2000) return { more: true };
+    await ctx.db.delete(sourceId);
+    await audit(ctx, { user }, 'admin.source.remove', { target: sourceId, detail: source.name });
+    return { more: false };
+  },
+});

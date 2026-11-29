@@ -2,6 +2,7 @@
 // Run after the logo changes: node scripts/brand-assets.mjs
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { Buffer } from 'node:buffer';
 
 import { initWasm, Resvg } from '@resvg/resvg-wasm';
 
@@ -54,6 +55,22 @@ for (const [name, file, width] of [
   for (const d of [1, 2, 3]) png(src(file), `${img}/brand/${name}${d > 1 ? `@${d}x` : ''}.png`, width * d);
 }
 
+// The same marks as SVG, for the web (src/components/brand-mark.tsx), and the Google G in its own colours.
+for (const [name, file] of [
+  ['wordmark', 'mitda-wordmark'],
+  ['wordmark-dark', 'mitda-wordmark-dark'],
+  ['symbol', 'mitda-symbol'],
+  ['symbol-dark', 'mitda-symbol-dark'],
+]) {
+  writeFileSync(`${img}/brand/${name}.svg`, src(file));
+  console.log('wrote', `${img}/brand/${name}.svg`);
+}
+copyFileSync('scripts/google-g.svg', `${img}/brand/google-g-colour.svg`);
+console.log('wrote', `${img}/brand/google-g-colour.svg`);
+
+// Android notification icon (app.json expo-notifications): the hand in white on transparent, ~90 % of a 96 px canvas.
+png(canvas(src('mitda-symbol'), { scale: 0.9, fill: '#FFFFFF' }), `${img}/notification-icon.png`, 96);
+
 // Sign-in button marks, one colour (tinted in the app, src/components/sign-in.tsx), 20pt. The G is Google's own shape.
 for (const mark of ['google-g', 'apple']) {
   // The G is four coloured parts; a thin stroke in the same colour closes the seams between them.
@@ -63,6 +80,17 @@ for (const mark of ['google-g', 'apple']) {
 
 // iOS Icon Composer bundle: flamingo fill, the hand as the one glass layer.
 writeFileSync('assets/expo.icon/Assets/mitda-symbol.svg', src('mitda-symbol'));
+writeFileSync('assets/expo.icon/Assets/mitda-symbol-dark.svg', src('mitda-symbol-dark'));
+
+// Android app shortcuts (src/utils/quick-actions.ts): adaptive icons, a brand-blue Material Symbol on a light circle
+// (Google's shortcut icon guideline). Glyphs are Material Symbols Rounded, kept in scripts/shortcut-icons.
+mkdirSync(`${img}/shortcuts`, { recursive: true });
+for (const [name, glyph] of [['surprise', 'casino'], ['plans', 'waving_hand'], ['search', 'search']]) {
+  const path = readFileSync(`scripts/shortcut-icons/${glyph}.svg`, 'utf8').match(/<path d="([^"]+)"/)[1];
+  const s = (1024 * 0.4) / 960;
+  const off = (1024 - 960 * s) / 2;
+  png(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><g transform="translate(${off} ${off + 960 * s}) scale(${s})"><path fill="#004AFD" d="${path}"/></g></svg>`, `${img}/shortcuts/${name}.png`, 432);
+}
 
 // Mail (convex/lib/mail.ts): Gmail and Outlook drop SVG, so the header wordmark is a PNG served from the site.
 mkdirSync('public/mail', { recursive: true });
@@ -88,3 +116,8 @@ console.log('wrote convex/lib/wordmark.generated.ts');
 writeFileSync('public/favicon.svg', src('mitda-icon-small'));
 png(src('mitda-icon-small'), 'public/favicon-32x32.png', 32);
 png(src('mitda-icon'), 'public/apple-touch-icon.png', 180);
+// Web app manifest (public/manifest.webmanifest): the icon at 192 and 512, and a maskable 512 whose hand stays inside
+// the 80 % safe circle on the flamingo ground.
+png(src('mitda-icon'), 'public/icon-192.png', 192);
+png(src('mitda-icon'), 'public/icon-512.png', 512);
+png(canvas(src('mitda-symbol'), { scale: 0.6, bg: FLAMINGO }), 'public/icon-maskable-512.png', 512);

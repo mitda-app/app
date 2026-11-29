@@ -6,7 +6,8 @@ import { internal } from './_generated/api';
 import { action, internalMutation, internalQuery } from './_generated/server';
 import { allPlaces } from './admin';
 import { requireAdmin } from './lib/access';
-import { metres, nameMatches, parseOpeningHours } from './lib/osmHours';
+import { metersBetween } from '../src/utils/near';
+import { nameMatches, parseOpeningHours } from './lib/osmHours';
 import { hours } from './schema';
 
 // Public Overpass API: no key, fair use. One request per batch of places.
@@ -47,7 +48,7 @@ export const importOsm = action({
         const week = elements
           .flatMap((el) => {
             const at = el.center ?? (el.lat != null && el.lon != null ? { lat: el.lat, lon: el.lon } : null);
-            const distance = at ? metres(p, { lat: at.lat, lng: at.lon }) : Infinity;
+            const distance = at ? metersBetween(p, { lat: at.lat, lng: at.lon }) : Infinity;
             if (distance > RADIUS || !nameMatches(p.name, el.tags?.name ?? '')) return [];
             const parsed = parseOpeningHours(el.tags?.opening_hours ?? '');
             return parsed ? [{ distance, week: parsed }] : [];

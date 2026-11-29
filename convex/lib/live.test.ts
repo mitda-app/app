@@ -50,7 +50,7 @@ test('an event is about to start, running, or neither', () => {
   assert.equal(eventPhase(e, e.startsAt - STARTING_SOON), 'soon');
   assert.equal(eventPhase(e, e.startsAt), 'running');
   assert.equal(eventPhase(e, e.endsAt), null);
-  // Without an end it counts as three hours, as everywhere in the app.
-  assert.equal(eventPhase({ startsAt: e.startsAt }, e.startsAt + 2 * HOUR), 'running');
-  assert.equal(eventPhase({ startsAt: e.startsAt, endsAt: null }, e.startsAt + 4 * HOUR), null);
+  // Without an end it counts as EVENT_MS (two hours), as everywhere in the app.
+  assert.equal(eventPhase({ startsAt: e.startsAt }, e.startsAt + HOUR), 'running');
+  assert.equal(eventPhase({ startsAt: e.startsAt, endsAt: null }, e.startsAt + 2 * HOUR), null);
 });

@@ -1,11 +1,12 @@
-import { Stack } from 'expo-router';
+import { Link, Stack, type Href } from 'expo-router';
 import { ScrollView, View } from 'react-native';
 
 import { ScreenTitle } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, space } from '@/constants/theme';
-import { t } from '@/i18n';
+import { MaxContentWidth, noBarTitle, space } from '@/constants/theme';
+import { i18n, t } from '@/i18n';
+import { Band, SiteNav, SitePage } from '@/screens/site/shell';
 
 // shortcut: the texts must be checked by a lawyer before launch (docs/tech/LEGAL.md).
 // One place, so the four pages can't disagree.
@@ -24,37 +25,77 @@ const UPDATED = 'November 2026';
 
 type Block = { heading?: string; body: string[] };
 
+const web = process.env.EXPO_OS === 'web';
+const underline = { textDecorationLine: 'underline' } as const;
+// Email and phone become real links wherever they stand in a text.
+const CONTACTS = new RegExp(`(${[OPERATOR.email, OPERATOR.phone].map((v) => v.replace(/[.+]/g, '\\$&')).join('|')})`);
+const contactHref = (s: string) => (s === OPERATOR.email ? `mailto:${s}` : `tel:${s.replace(/\s/g, '')}`);
+
 /**
  * One legal text: the title as the hero, then headed paragraphs. The texts are German only: the German version is the
- * binding one, and a translation could disagree with it.
+ * binding one, and a translation could disagree with it. On the web the page is part of the site (its nav, its footer).
  */
 function LegalPage({ title, blocks }: { title: string; blocks: Block[] }) {
+  const content = (
+    <>
+      <View style={{ gap: space.xs }}>
+        {web ? (
+          <ThemedText variant="display" accessibilityRole="header" aria-level={1}>
+            {title}
+          </ThemedText>
+        ) : (
+          <ScreenTitle>{title}</ScreenTitle>
+        )}
+        <ThemedText variant="subhead" tone="secondaryLabel">
+          {t('legal.updated', { date: UPDATED })}
+        </ThemedText>
+        {i18n.locale === 'en' ? (
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {t('legal.germanOnly')}
+          </ThemedText>
+        ) : null}
+      </View>
+      {blocks.map((b, i) => (
+        <View key={i} style={{ gap: space.sm }}>
+          {b.heading ? (
+            <ThemedText variant="headline" accessibilityRole="header" aria-level={2}>
+              {b.heading}
+            </ThemedText>
+          ) : null}
+          {b.body.map((p, j) => (
+            <ThemedText key={j} selectable>
+              {p.split(CONTACTS).map((part, k) =>
+                k % 2 ? (
+                  <Link key={k} href={contactHref(part) as Href} style={underline}>
+                    {part}
+                  </Link>
+                ) : (
+                  part
+                ),
+              )}
+            </ThemedText>
+          ))}
+        </View>
+      ))}
+    </>
+  );
+  if (web)
+    return (
+      <SitePage>
+        <Stack.Screen options={{ title, headerShown: false }} />
+        <Band style={{ paddingTop: space.lg, gap: space.xl }}>
+          <SiteNav />
+          <View style={{ gap: space.xl, maxWidth: MaxContentWidth }}>{content}</View>
+        </Band>
+      </SitePage>
+    );
   return (
     <ThemedView style={{ flex: 1 }}>
-      <Stack.Screen options={{ title, headerTitle: '' }} />
+      <Stack.Screen options={{ title, headerTitle: noBarTitle }} />
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
-        <View style={{ gap: space.xs }}>
-          <ScreenTitle>{title}</ScreenTitle>
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {t('legal.updated', { date: UPDATED })}
-          </ThemedText>
-        </View>
-        {blocks.map((b, i) => (
-          <View key={i} style={{ gap: space.sm }}>
-            {b.heading ? (
-              <ThemedText variant="headline" accessibilityRole="header">
-                {b.heading}
-              </ThemedText>
-            ) : null}
-            {b.body.map((p, j) => (
-              <ThemedText key={j} selectable>
-                {p}
-              </ThemedText>
-            ))}
-          </View>
-        ))}
+        {content}
       </ScrollView>
     </ThemedView>
   );
@@ -156,7 +197,7 @@ const PRIVACY: Block[] = [
     heading: '7. Crew, offene Runden und Listen',
     body: [
       'Crew: Deine Crew sind die Leute mit Konto, mit denen du über Abstimmungslinks geplant hast. Wir berechnen sie jedes Mal neu und speichern sie nicht. Gespeichert wird nur, wen du aus deiner Crew entfernt hast.',
-      'Merken in der Crew: Deine Crew sieht deinen Vornamen bei Events und Orten, die du dir gemerkt oder für die du gestimmt hast („hat’s auf dem Schirm“). Das machen wir, weil gemeinsames Planen der Kern von mitda ist und deine Crew damit rechnet (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Du kannst das unter Konto jederzeit ausschalten.',
+      'Merken in der Crew: Deine Crew sieht deinen Vornamen bei Events und Orten, die du dir gemerkt oder für die du gestimmt hast („hat’s auf dem Schirm“), und bei Orten und Veranstaltern, denen du folgst („Maya folgt“). Das machen wir, weil gemeinsames Planen der Kern von mitda ist und deine Crew damit rechnet (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Du kannst das unter Konto jederzeit ausschalten.',
       'Offene Runden: Wer eine Runde aufmacht, sieht die Vornamen der Leute, die mitwollen. Wer dabei ist, sieht die Vornamen der anderen in der Runde. Runden sehen nur Leute aus derselben Altersgruppe (unter 18 oder ab 18). Runden löschen wir einen Tag nach dem Event (Art. 6 Abs. 1 lit. b DSGVO).',
       'Listen: Eine Liste sieht nur, wer den Link dazu hat. Den Link teilst nur du.',
     ],
@@ -203,7 +244,7 @@ const PRIVACY: Block[] = [
   {
     heading: '13. „Wie war’s?“',
     body: [
-      'Am Morgen nach einem Abend fragen wir dich in der App, wie ein Event oder Ort war, bei dem du wahrscheinlich warst. Dafür speichern wir zu deinem Konto, an welchem Abend du wohl wo warst, woran wir das erkennen (ein eingelöster Deal, ein festgelegter Plan, eine offene Runde, eine Heimweg-Erinnerung, „In den Kalender“ oder eine Liste) und deine Antwort. Einen Hinweis berechnet nur dein Gerät: ob es während des Events in der Nähe des Ortes war, solange die Event-Seite offen war. Dein Standort verlässt dabei nie dein Gerät; an uns geht nur „war in der Nähe“.',
+      'Am Morgen nach einem Abend fragen wir dich in der App, wie ein Event oder Ort war, bei dem du wahrscheinlich warst. Dafür speichern wir zu deinem Konto, an welchem Abend du wohl wo warst, woran wir das erkennen (ein eingelöster Deal, ein festgelegter Plan, eine offene Runde, eine Heimweg-Erinnerung, „In den Kalender“ oder eine Liste) und deine Antwort. Zwei Hinweise berechnet nur dein Gerät, und nur wenn du „In der Nähe“ eingeschaltet hast: ob es während des Events in der Nähe des Ortes war oder deutlich weit weg. Das prüft es, solange die Event-Seite offen ist, und für Events, die du gespeichert, geplant oder mit einer offenen Runde vorhast, jedes Mal, wenn du die App öffnest. Dein Standort verlässt dabei nie dein Gerät; an uns geht nur „war in der Nähe“ oder „war nicht dort“. Ist es nicht sicher, dass du dort warst, fragen wir zuerst, ob du dabei warst.',
       'Deine Antwort nutzen wir für „Für dich“ (Abschnitt 6) und für den Hinweis bei deiner Crew, etwa „Lena fand’s super“ (Abschnitt 7; ausschaltbar unter Konto). Öffentlich ist sie nie, es gibt keine Bewertungen oder Zahlen. „Fand nicht statt“ geht als Meldung an uns (Abschnitt 2). Morgens bekommst du dazu höchstens eine Mitteilung, ab 16 Jahren. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für den Crew-Hinweis Art. 6 Abs. 1 lit. f DSGVO. Wir löschen die Einträge nach drei Jahren oder mit deinem Konto.',
     ],
   },
@@ -450,6 +491,26 @@ const PARTNERS: Block[] = [
   },
 ];
 
+// Thanks, not a legal text. Never name our stack here (backend, framework, tooling): competitors could copy it.
+// Only what is visible anyway (illustrations, fonts, map data) and React. The data sources stay in the Impressum ("Quellen").
+const CREDITS: Block[] = [
+  { body: ['mitda steht auf der Arbeit vieler anderer. Danke an alle, die ihre Sachen frei teilen.'] },
+  {
+    heading: 'Illustrationen',
+    body: ['Die glänzenden Objekte und die kleinen Büsche stammen von Kitbitz (kitbitz.art), freigegeben unter CC0.'],
+  },
+  {
+    heading: 'Schriften',
+    body: ['Unbounded und DM Sans, beide unter der SIL Open Font License 1.1, über Google Fonts.'],
+  },
+  {
+    heading: 'Karte',
+    body: ['Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Kartenkacheln von OpenFreeMap. Alle weiteren Datenquellen stehen im Impressum unter „Quellen“.'],
+  },
+  { heading: 'Software', body: ['React und React Native (MIT).'] },
+];
+
+export const CreditsScreen = () => <LegalPage title={t('settings.credits')} blocks={CREDITS} />;
 export const ImprintScreen = () => <LegalPage title={t('settings.imprint')} blocks={IMPRINT} />;
 export const PrivacyScreen = () => <LegalPage title={t('settings.privacy')} blocks={PRIVACY} />;
 export const TermsScreen = () => <LegalPage title={t('settings.terms')} blocks={TERMS} />;

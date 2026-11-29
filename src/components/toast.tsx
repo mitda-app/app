@@ -3,11 +3,10 @@ import type { SnackbarHostRef } from '@expo/ui/jetpack-compose';
 import { GlassView } from 'expo-glass-effect';
 import { useFocusEffect } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AccessibilityInfo, View } from 'react-native';
+import { AccessibilityInfo, Text, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AppBanner } from '@/components/app-banner';
 import { Button } from '@/components/button';
 import { fadeOut, rise } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -21,6 +20,7 @@ type Shown = { id: number; text: string; undo?: () => void; hand?: boolean };
 const ToastContext = createContext<ToastApi>({ show: () => {} });
 const ClearanceContext = createContext<(height: number) => void>(() => {});
 const android = process.env.EXPO_OS === 'android';
+const web = process.env.EXPO_OS === 'web';
 // Required only on Android: the Compose entry patches Image.resolveAssetSource on load, which react-native-web lacks,
 // so a plain import took down every server-rendered page.
 const SnackbarHost =
@@ -71,7 +71,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         }
         clearTimeout(timer.current);
         setToast({ id: Date.now(), text, undo: opts?.undo, hand: opts?.hand });
-        // Web reads the live region below; iOS has none.
+        // Web reads its live region below; iOS has none.
         if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
         timer.current = setTimeout(() => setToast(undefined), opts?.undo ? duration.toastUndo : duration.toast);
       },
@@ -117,14 +117,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       <ToastContext.Provider value={api}>
         {children}
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom, paddingHorizontal: space.lg, alignItems: 'center' }}>
-          {/* Web: the app card rides the same clearance, so it too sits above the tab bar or action bar. */}
-          {process.env.EXPO_OS === 'web' ? <AppBanner /> : null}
+          {/* Web: the live region is there before its text, so screen readers hear the change (one mounted with its text
+              is often skipped). Off screen; the capsule below is only what is seen. */}
+          {web ? (
+            <View role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}>
+              <Text>{toast?.text}</Text>
+            </View>
+          ) : null}
           {SnackbarHost ? (
             <Host matchContents={{ vertical: true }} style={{ width: '100%', maxWidth: MaxContentWidth }}>
               <SnackbarHost ref={snackbar} />
             </Host>
           ) : toast ? (
-            <Animated.View key={toast.id} entering={rise} exiting={fadeOut} role="status" accessibilityLiveRegion="polite" style={{ maxWidth: MaxContentWidth }}>
+            <Animated.View key={toast.id} entering={rise} exiting={fadeOut} role={web ? undefined : 'status'} accessibilityLiveRegion={web ? undefined : 'polite'} style={{ maxWidth: MaxContentWidth }}>
               {/* No opacity or overflow on the glass itself (PLATFORMS.md "Liquid Glass rules"). */}
               {liquidGlass ? (
                 <GlassView isInteractive style={capsule}>

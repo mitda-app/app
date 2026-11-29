@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { useRouter, type Href } from 'expo-router';
+import { useNavigation, type Href } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, View, type FlatList } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -14,12 +14,12 @@ import { Appear, slide, Swap, useFadeThrough } from '@/components/motion';
 import { PlacesHeader } from '@/components/near';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
-import { Illustration, Message, VisibleCenter } from '@/components/screen-state';
+import { Illustration, Message, OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { iconSize, railCard, shift, space, stagger } from '@/constants/theme';
+import { colors, iconSize, railCard, shift, space, stagger } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { firstName, useMe } from '@/hooks/use-me';
@@ -33,12 +33,13 @@ import { ageCardDismissed, dismissAgeCard } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { trackPickOpen, trackPicksShown } from '@/utils/funnel';
 import { byNearest, metersTo, type Site } from '@/utils/near';
-import { usePlanTray } from '@/utils/plan-tray';
+import { DEFAULT_CITY_NAME } from '@/utils/entry';
+import { usePlanCount } from '@/utils/plan-tray';
 import { pull } from '@/utils/pull';
 
 import { AgeCard } from './age-card';
-import { FeedRow, FeedSkeleton, LeadCard, PickCard, reasonText, teaserFor, type FeedItem, type FeedPlace } from './event-card';
-import { FLAGS, RANGES, filterLabels, heroTitle, pickRange, resetFilters, timeGroup, townIn } from './filters';
+import { FeedRow, FeedSkeleton, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
+import { FLAGS, RANGES, filterLabels, heroTitle, pickRange, placeIn, placeLabel, resetAll, timeGroup } from './filters';
 import { PlanBar } from './plan-bar';
 import { WelcomeCard } from './welcome-card';
 import { DayBar } from './day-bar';
@@ -68,12 +69,19 @@ type Row =
   | { type: 'empty' };
 
 // The "Für dich" rail: the best of the day next to the lead. With the age card it is a rail from one pick on.
+/** Our page first, with the post lit up there; a city link has no page of ours, so it opens the post. */
+const pageOf = (link: LinkCardData): Href | undefined =>
+  link.about ? { pathname: link.about.kind === 'event' ? '/e/[id]' : '/p/[id]', params: { id: link.about._id, link: link._id } } : undefined;
 const PICKS_MAX = 6;
 const RAIL_MIN = 2;
+const ios = process.env.EXPO_OS === 'ios';
+// The list's first mount and how many screens it keeps around (FlatList's defaults are 10 rows and 21 screens).
+const INITIAL_ROWS = 8;
+const WINDOW = 7;
 
-/** Room above a row: blocks stand apart, the rows of the timeline sit close under their group. */
 // The blocks that arrive (MOTION.md §3). By type, not only by index, so a timeline row never remounts when a block above it goes.
 const HEAD = new Set<Row['type']>(['context', 'lead', 'picks', 'age', 'deals', 'note', 'soon', 'surprise', 'links', 'empty']);
+/** Room above a row: blocks stand apart, the rows of the timeline sit close under their group. */
 const ABOVE: Record<Row['type'], number> = {
   context: 0,
   lead: space.md,
@@ -99,9 +107,8 @@ const ABOVE: Record<Row['type'], number> = {
 export function Feed() {
   const { range, now, filters, events, places, next, loading: feedLoading } = useFeed();
   const { kind } = filters;
-  const planOpen = usePlanTray().length > 0;
+  const planOpen = usePlanCount() > 0;
   const me = useMe();
-  const router = useRouter();
   const name = firstName(me?.name);
   const { age } = useAge();
   const { from } = useNear();
@@ -114,18 +121,21 @@ export function Feed() {
   const loading = feedLoading || drop === undefined;
   const region = useCity();
   const { slug, city } = region;
-  const cityName = city?.name ?? 'Chemnitz';
+  const cityName = city?.name ?? DEFAULT_CITY_NAME;
   // Rain tonight: the places (indoor first) become the "Regenplan".
   const weather = useQuery(api.weather.tonight, { citySlug: slug, now });
   const links = useQuery(api.links.feed, { citySlug: slug, now });
 
-  const labels = filterLabels(filters, region);
+  const place = placeIn(filters, slug);
+  // The context line: where first, then what.
+  const where = placeLabel(filters, region);
+  const labels = [...(where ? [where] : []), ...filterLabels(filters)];
   const filtered = labels.length > 0;
-  const filterKey = [range, kind, filters.category, townIn(filters, slug), ...FLAGS.filter((f) => filters.flags[f])].join();
+  const filterKey = [range, kind, filters.category, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
   const reset = () => {
     haptic.select();
-    resetFilters();
+    resetAll();
   };
 
   // Convex keeps the data live; a pull moves "now" forward so the time windows and weather catch up.
@@ -178,7 +188,10 @@ export function Feed() {
     for (const p of places ?? []) map.set(p._id, rank({ ...p, placeId: p._id, deal: !!p.deal, crew: !!signals.places[p._id]?.length, meters: meters(p) }, viewer));
     return map;
   }, [events, places, age, interests, signals, mine, less, now, from]);
-  const reasonOf = (id: string) => reasonText(scores.get(id)?.reason);
+  const reasonOf = (id: string) => scores.get(id)?.reason;
+  // One function each for every pick, so the memoised cards keep their props.
+  const openPick = (reason: Reason | undefined) => trackPickOpen(reason?.kind);
+  const whyPick = (item: FeedItem, reason: Reason | undefined) => openWhy({ item, why: { reason, crew: !!signals.events[item._id]?.length } });
 
   const hasDrop = !!drop;
   const rainPlan = weather?.kind === 'bad';
@@ -263,7 +276,8 @@ export function Feed() {
   const [turn, setTurn] = useState({ range, dir: 0 });
   if (turn.range !== range) setTurn({ range, dir: Math.sign(RANGES.indexOf(range) - RANGES.indexOf(turn.range)) });
   // The swipe is taught on the timeline's first event row only.
-  const firstEventRow = rows.flatMap((r) => (r.type === 'row' && 'startsAt' in r.item ? [r.item._id] : []))[0];
+  // Derived from `rows` alone, so the compiler keeps it until they change.
+  const firstEventRow = rows.find((r): r is Extract<Row, { type: 'row' }> => r.type === 'row' && 'startsAt' in r.item)?.item._id;
   // Anonymous counts per reason, so the weights can be tuned on what gets opened (docs/tech/CONVERSION.md).
   useEffect(() => {
     const kinds = rows.flatMap((row) =>
@@ -272,6 +286,8 @@ export function Feed() {
     if (kinds.length > 0) trackPicksShown(kinds);
   }, [rows, scores]);
   const empty = shownRows.at(-1)?.type === 'empty';
+  // No connection and nothing to show for a while: the error with a retry instead of the skeleton (golden rule 12).
+  const { offline, retry } = useOffline(loading);
 
   // How far the page is scrolled, on the UI thread: the lead's picture drifts with it. iOS rests at minus the status bar.
   const { scrollY, onScroll, pinAt, rewind } = useTitleScroll();
@@ -282,6 +298,15 @@ export function Feed() {
   useLayoutEffect(() => {
     rewind(list.current);
   }, [pageKey, rewind]);
+  // Android and web: tapping Entdecken again scrolls to the top, as iOS does by itself (the native special effect can't
+  // find this list). The web's tab bar (WebTabs' TabTrigger) emits the same `tabPress`.
+  const navigation = useNavigation();
+  useEffect(() => {
+    if (ios) return;
+    return navigation.getParent()?.addListener('tabPress' as never, () => {
+      if (navigation.isFocused()) list.current?.scrollToOffset({ offset: 0, animated: true });
+    });
+  }, [navigation]);
 
   const dismissAge = () => {
     dismissAgeCard();
@@ -301,7 +326,7 @@ export function Feed() {
         return (
           <View style={{ gap: space.sm }}>
             {/* What the app is for, until the first + (`addToPlan`) or its ×. */}
-            <WelcomeCard />
+            <WelcomeCard scrollY={scrollY} />
             {eager ? (
               <Appear>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessibilityLiveRegion="polite">
@@ -320,7 +345,8 @@ export function Feed() {
                       {labels.join(' · ')}
                     </ThemedText>
                   </Swap>
-                  <Button variant="plain" label={t('filter.reset')} onPress={reset} />
+                  {/* Off iOS the label, not the button's padding, ends at the content edge. */}
+                  <Button variant="plain" label={t('filter.reset')} onPress={reset} style={ios ? undefined : { marginEnd: -space.xl }} />
                 </View>
               </Appear>
             ) : null}
@@ -335,8 +361,8 @@ export function Feed() {
               reason={reasonOf(row.item._id)}
               signal={signals.events[row.item._id]}
               scrollY={scrollY}
-              onOpen={() => trackPickOpen(scores.get(row.item!._id)?.reason?.kind)}
-              onWhy={() => openWhy({ item: row.item!, why: { reason: scores.get(row.item!._id)?.reason, crew: !!signals.events[row.item!._id]?.length } })}
+              onOpen={openPick}
+              onWhy={whyPick}
             />
           </Swap>
         ) : (
@@ -352,14 +378,7 @@ export function Feed() {
                 // A pick that goes ("Weniger davon") fades out and the next ones slide into its place. A row, so the card keeps the rail's height.
                 <Appear key={pick._id} style={{ flexDirection: 'row' }}>
                   <StaggerIn index={i} play={tabFocused}>
-                    <PickCard
-                      item={pick}
-                      age={age}
-                      reason={reasonText(reason)}
-                      signal={signals.events[pick._id]}
-                      onOpen={() => trackPickOpen(reason?.kind)}
-                      onWhy={() => openWhy({ item: pick, why: { reason, crew: !!signals.events[pick._id]?.length } })}
-                    />
+                    <PickCard item={pick} age={age} reason={reason} signal={signals.events[pick._id]} onOpen={openPick} onWhy={whyPick} />
                   </StaggerIn>
                 </Appear>
               ))}
@@ -417,27 +436,23 @@ export function Feed() {
         return (
           <Appear style={{ gap: space.sm }}>
             <SectionHeader level="editorial" title={t('links.rail', { city: cityName })} />
-            <Rail>
-              {row.items.map((link, i) => (
-                <StaggerIn key={link._id} index={i} play={tabFocused}>
-                  <LinkCard
-                    link={link}
-                    // Our page first, with the post lit up there; a city link has no page of ours, so it opens the post.
-                    onPress={
-                      link.about
-                        ? () => router.push({ pathname: link.about!.kind === 'event' ? '/e/[id]' : '/p/[id]', params: { id: link.about!._id, link: link._id } })
-                        : undefined
-                    }
-                  />
-                </StaggerIn>
-              ))}
-            </Rail>
+            {row.items.length === 1 ? (
+              <LinkCard link={row.items[0]} href={pageOf(row.items[0])} wide />
+            ) : (
+              <Rail>
+                {row.items.map((link, i) => (
+                  <StaggerIn key={link._id} index={i} play={tabFocused}>
+                    <LinkCard link={link} href={pageOf(link)} />
+                  </StaggerIn>
+                ))}
+              </Rail>
+            )}
           </Appear>
         );
       case 'surprise':
         return (
           <Section>
-            <ListRow accessibilityRole="link" icon="drop" title={t('feed.surpriseAsk')} subtitle={t('feed.surprise')} onPress={() => router.push('/surprise' as Href)} />
+            <ListRow icon="drop" title={t('feed.surpriseAsk')} subtitle={t('feed.surprise')} href={'/surprise' as Href} />
           </Section>
         );
       case 'header':
@@ -481,6 +496,19 @@ export function Feed() {
     }
   };
 
+  const renderItem = ({ item, index }: { item: Row; index: number }) => (
+    <View style={{ paddingTop: index === 0 ? 0 : ABOVE[item.type] }}>
+      {/* Only the first blocks arrive (MOTION.md §3); the timeline's rows are simply there. */}
+      {index < stagger.max && HEAD.has(item.type) ? (
+        <StaggerIn index={index} play={tabFocused}>
+          {render(item)}
+        </StaggerIn>
+      ) : (
+        render(item)
+      )}
+    </View>
+  );
+
   return (
     <TitledScreen
       title={heroTitle(range, now, name)}
@@ -499,33 +527,42 @@ export function Feed() {
               keyExtractor={keyOf}
               // A card that leaves (welcome, age) leaves a gap, a title that wraps moves the page: the rows slide to their new place.
               itemLayoutAnimation={slide}
-              renderItem={({ item, index }) => (
-                <View style={{ paddingTop: index === 0 ? 0 : ABOVE[item.type] }}>
-                  {/* Only the first blocks arrive (MOTION.md §3); the timeline's rows are simply there. */}
-                  {index < stagger.max && HEAD.has(item.type) ? (
-                    <StaggerIn index={index} play={tabFocused}>
-                      {render(item)}
-                    </StaggerIn>
-                  ) : (
-                    render(item)
-                  )}
-                </View>
-              )}
-              // DWD terms: credit the source wherever its data changes what people see.
+              renderItem={renderItem}
+              // The head blocks and the first timeline rows fill the first screen; the rest mounts as it nears.
+              initialNumToRender={INITIAL_ROWS}
+              windowSize={WINDOW}
+              // DWD terms: credit the source wherever its data changes what people see (here: the Regenplan).
               // Nothing on: the message is the footer (no `StaggerIn` moving it, so `VisibleCenter` measures right), centred in what is left below the title and the Drop.
               ListFooterComponent={
                 empty ? (
                   <VisibleCenter>{render({ type: 'empty' })}</VisibleCenter>
-                ) : weather && shownRows[0]?.type === 'context' ? (
+                ) : rainPlan && shownRows[0]?.type === 'context' ? (
                   <ThemedText variant="caption" tone="tertiaryLabel" style={{ paddingTop: space.xl }}>
                     {t('feed.weatherSource')}
                   </ThemedText>
                 ) : undefined
               }
               onScroll={onScroll}
+              // Android: no overscroll stretch, which would pull the content away from the title drawn over it.
+              overScrollMode="never"
               scrollEventThrottle={16}
+              // Android drops rows that are off screen; a card that leaves (welcome) slides the rows up into a hole that
+              // way, and they pop in only after the slide.
+              removeClippedSubviews={false}
+              // iOS clamps a programmatic scroll at contentInset, not the automatic status-bar inset: without this,
+              // `rewind`'s top (minus the status bar) lands a status bar lower, which is the whole title: the page came back pinned.
+              scrollToOverflowEnabled
               // The spinner starts below the pinned title, not under it.
-              refreshControl={<RefreshControl refreshing={loading && pulledFor === `${filterKey}:${now}`} onRefresh={refresh} progressViewOffset={inset.scrollTop} />}
+              refreshControl={
+                <RefreshControl
+                  refreshing={loading && pulledFor === `${filterKey}:${now}`}
+                  onRefresh={refresh}
+                  progressViewOffset={inset.scrollTop}
+                  // Android: M3's indicator colours (Material You), not the default green on white.
+                  colors={[colors.secondaryLabel]}
+                  progressBackgroundColor={colors.surfaceRaised}
+                />
+              }
               contentInsetAdjustmentBehavior="automatic"
               contentContainerStyle={{
                 ...pageContent,
@@ -536,10 +573,11 @@ export function Feed() {
               }}
             />
           </Animated.View>
-          {/* Only while there is nothing else to show: the first load, or an answer that is slow (`useFadeThrough`). */}
-          <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, skeletonStyle]}>
+          {/* Only while there is nothing else to show: the first load, or an answer that is slow (`useFadeThrough`). Offline
+              for too long, the error with its retry takes its place. */}
+          <Animated.View pointerEvents={offline ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, skeletonStyle]}>
             <View style={{ ...pageContent, paddingTop: inset.top }}>
-              <FeedSkeleton />
+              <Swap id={offline ? 'offline' : 'skeleton'}>{offline ? <OfflineMessage onRetry={retry} /> : <FeedSkeleton />}</Swap>
             </View>
           </Animated.View>
           <PlanBar />

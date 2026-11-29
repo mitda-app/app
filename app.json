@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.3.1",
+    "version": "1.10.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -27,8 +27,16 @@
         "backgroundImage": "./assets/images/android-icon-background.png",
         "monochromeImage": "./assets/images/android-icon-monochrome.png"
       },
-      "predictiveBackGestureEnabled": true,
+      "predictiveBackGestureEnabled": false,
       "package": "de.mitda.app",
+      "blockedPermissions": [
+        "android.permission.READ_CALENDAR",
+        "android.permission.WRITE_CALENDAR",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.VIBRATE"
+      ],
       "intentFilters": [
         {
           "action": "VIEW",
@@ -63,6 +71,16 @@
               "scheme": "https",
               "host": "mitda.de",
               "pathPrefix": "/invite/"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/l/"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/r/"
             }
           ],
           "category": [
@@ -78,7 +96,13 @@
     },
     "plugins": [
       "expo-router",
-      "expo-notifications",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/images/notification-icon.png",
+          "color": "#004AFD"
+        }
+      ],
       [
         "expo-location",
         {
@@ -100,7 +124,7 @@
           }
         }
       ],
-      "expo-localization",
+      ["expo-localization", { "supportedLocales": ["de", "en"] }],
       "expo-secure-store",
       "expo-sharing",
       "expo-maps",
@@ -111,7 +135,16 @@
           "enablePushNotifications": true
         }
       ],
-      "expo-quick-actions",
+      [
+        "expo-quick-actions",
+        {
+          "androidIcons": {
+            "shortcut_surprise": { "foregroundImage": "./assets/images/shortcuts/surprise.png", "backgroundColor": "#F5F5F5" },
+            "shortcut_plans": { "foregroundImage": "./assets/images/shortcuts/plans.png", "backgroundColor": "#F5F5F5" },
+            "shortcut_search": { "foregroundImage": "./assets/images/shortcuts/search.png", "backgroundColor": "#F5F5F5" }
+          }
+        }
+      ],
       "expo-sqlite",
       "expo-image",
       ["@sentry/react-native", { "disableAutoUpload": true }]

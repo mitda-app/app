@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -8,6 +8,7 @@ import { DayStrip } from '@/components/day-strip';
 import { ListRow, Section } from '@/components/form';
 import { slide, Swap } from '@/components/motion';
 import { space } from '@/constants/theme';
+import { useNow } from '@/hooks/use-now';
 import { i18n, t } from '@/i18n';
 import { formatTime, nightKey } from '@/utils/format';
 
@@ -23,11 +24,7 @@ const dayLongFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'UTC', weekd
  */
 export function Program({ slots }: { slots: readonly Slot[] }) {
   // Ticks each minute: who is on stage, and which night is tonight.
-  const [now, setNow] = useState(Date.now);
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 60_000);
-    return () => clearInterval(id);
-  }, []);
+  const now = useNow();
   const [picked, setPicked] = useState<string>();
   const days = groupProgram(slots, nightKey);
   const day = days.find((d) => d.day === picked) ?? days.find((d) => d.day === nightKey(now)) ?? days[0];

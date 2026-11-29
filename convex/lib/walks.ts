@@ -1,5 +1,5 @@
 // Walk matrix (convex/walks.ts): pure parts, tested in walks.test.ts.
-import { metersApart } from './town.ts';
+import { metersBetween } from '../../src/utils/near.ts';
 
 type Spot = { id: string; lat: number; lng: number };
 export type Near = { id: string; min: number };
@@ -15,7 +15,7 @@ export const MAX_MANY = 128;
 export const nearby = <T extends Spot>(from: Spot, all: T[]): T[] =>
   all
     .filter((p) => p.id !== from.id)
-    .map((p) => ({ p, m: metersApart(from, p) }))
+    .map((p) => ({ p, m: metersBetween(from, p) }))
     .filter((x) => x.m <= NEAR_M)
     .sort((a, b) => a.m - b.m)
     .slice(0, MAX_MANY)

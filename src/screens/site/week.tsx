@@ -4,7 +4,7 @@ import { View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { brandBodyBold, brandSurface, radius, site, siteMotion as sm, sitePoster, siteShell, space } from '@/constants/theme';
-import { i18n } from '@/i18n';
+import { weekdayName } from '@/utils/format';
 
 import { Css, m } from './motion';
 
@@ -37,7 +37,6 @@ ${group.map((d) => `[data-m=week-hero] [data-m=week-dot][data-d="${d}"]{animatio
  * the group is simply there.
  */
 export function EmptyTuesday({ hero }: { hero?: boolean }) {
-  const day = new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: 'UTC' });
   return (
     <View
       {...m(hero ? 'week-hero' : 'week')}
@@ -69,9 +68,8 @@ export function EmptyTuesday({ hero }: { hero?: boolean }) {
                 );
               })}
             </View>
-            {/* 2024-01-01 was a Monday. */}
             <ThemedText variant="captionStrong" numberOfLines={1} style={[brandBodyBold, { textAlign: 'center', color: empty ? brandSurface.onInk : brandSurface.onInkMuted, opacity: empty ? 1 : w.label }]}>
-              {day.format(Date.UTC(2024, 0, 1 + i))}
+              {weekdayName(i + 1)}
             </ThemedText>
           </View>
         );

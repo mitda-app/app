@@ -3,9 +3,10 @@ import { internalMutation } from './_generated/server';
 import type { Id } from './_generated/dataModel';
 import { townsOf } from './cities';
 import { ensureHouse } from './lib/access';
+import { cityBySlug } from './lib/city';
 import places from './data/chemnitz-places.json';
 import type { Stock } from './lib/stock';
-import { fromWallClock, wallClock } from './lib/time';
+import { CITY_TZ as TZ, fromWallClock, wallClock } from './lib/time';
 import { townOf } from './lib/town';
 
 // Real Chemnitz venues from OpenStreetMap (© OpenStreetMap contributors, ODbL); refresh the file with `node scripts/scrape-places.mjs`.
@@ -13,8 +14,6 @@ import { townOf } from './lib/town';
 // (with their deals and events); claimed places stay. Everything belongs to the house organizer ("mitda Redaktion"),
 // so admins edit it with the venue forms and venues can claim it.
 // The events are mock data (source 'sample', labelled as such in the app) spread over matching venues; no deals are seeded.
-
-const TZ = 'Europe/Berlin';
 
 // place category, dayOffset from today, local hour, title, event categories, price in cents (null = free)
 const EVENTS: [string, number, number, string, string[], number | null][] = [
@@ -46,7 +45,7 @@ const EVENTS: [string, number, number, string, string[], number | null][] = [
 export const run = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const city = await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', 'chemnitz')).unique();
+    const city = await cityBySlug(ctx, 'chemnitz');
     const cityId: Id<'cities'> =
       city?._id ??
       (await ctx.db.insert('cities', { name: 'Chemnitz', slug: 'chemnitz', timezone: TZ, lat: 50.8323, lng: 12.9253 }));
@@ -54,9 +53,8 @@ export const run = internalMutation({
     const organizerId = await ensureHouse(ctx, cityId);
     const towns = await townsOf(ctx, cityId);
     const now = Date.now();
-    const existing = await ctx.db.query('places').withIndex('by_city', (q) => q.eq('cityId', cityId)).collect();
+    const existing = await ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', cityId)).collect();
     const names = new Set(places.map((p) => p.name));
-    const have = new Set(existing.map((p) => p.name));
 
     // Drop house-owned places that are not in the data (e.g. the old fictional ones) with everything attached.
     const gone = existing.filter((p) => (!p.organizerId || p.organizerId === organizerId) && !names.has(p.name));
@@ -102,10 +100,10 @@ export const run = internalMutation({
 
     // Mock events: the n-th event of a category goes to the n-th of its places, spread over the list.
     const today = wallClock(now, TZ);
-    const fresh = await ctx.db.query('places').withIndex('by_city', (q) => q.eq('cityId', cityId)).collect();
+    const fresh = await ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', cityId).eq('status', 'published')).collect();
     const used: Record<string, number> = {};
     for (const [cat, day, hour, title, categories, price] of EVENTS) {
-      const pool = fresh.filter((p) => p.organizerId === organizerId && p.categories.includes(cat) && p.status === 'published');
+      const pool = fresh.filter((p) => p.organizerId === organizerId && p.categories.includes(cat));
       if (!pool.length) continue;
       const n = (used[cat] = (used[cat] ?? -1) + 1);
       const place = pool[Math.floor((n + 0.5) * (pool.length / EVENTS.filter((e) => e[0] === cat).length)) % pool.length];

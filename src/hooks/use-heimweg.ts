@@ -5,6 +5,7 @@ import { useEffect, useState } from 'react';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { toHeimwegState } from '@convex/lib/reminder';
+import { DAY, HOUR } from '@convex/lib/time';
 import type { HomeAnswer, LatLng } from '@convex/lib/transit';
 import { activeHeimweg, endHeimweg, heimwegSupported, onHeimwegPushToken, startHeimweg } from '@/live/heimweg';
 import { guestToken, store } from '@/utils/guest';
@@ -14,17 +15,12 @@ import { devicePushToken } from '@/utils/push';
 // The device remembers which pages it turned on: one reminder id per page path, kept until the night is over.
 const KEY = 'mitda.homeReminders';
 type Ref = { id: Id<'homeReminders'>; token: string; until: number; activity?: string };
-const DAY_MS = 86_400_000;
 /** iOS ends a Live Activity after 8 h: start it only when the departure is closer than that. */
-const LIVE_AHEAD_MS = 8 * 3600_000;
+const LIVE_AHEAD_MS = 8 * HOUR;
 
 function load(): Record<string, Ref> {
-  try {
-    const all = JSON.parse(store.get(KEY) ?? '{}') as Record<string, Ref>;
-    return Object.fromEntries(Object.entries(all).filter(([, r]) => typeof r?.id === 'string' && r.until > Date.now()));
-  } catch {
-    return {};
-  }
+  const all = store.json<Record<string, Ref>>(KEY, {});
+  return Object.fromEntries(Object.entries(all ?? {}).filter(([, r]) => typeof r?.id === 'string' && r.until > Date.now()));
 }
 const saveRef = (target: string, ref: Ref | null) => {
   const all = load();
@@ -96,7 +92,7 @@ export function useHeimweg(o: { from: LatLng; after: number; title: string; targ
       pushToken: token,
       platform,
     });
-    const next = { id, token, until: o.after + DAY_MS };
+    const next = { id, token, until: o.after + DAY };
     saveRef(o.target, next);
     setRef(next);
     return true;

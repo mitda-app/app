@@ -1,17 +1,21 @@
-import { cronJobs, makeFunctionReference } from 'convex/server';
+import { cronJobs } from 'convex/server';
 
 import { internal } from './_generated/api';
 
 const crons = cronJobs();
 
-// GDPR minimisation (SHARING.md): plans and guest votes go after 90 days; audit log and redemptions after 3 years.
+// GDPR minimisation (SHARING.md): plans and guest votes go after 90 days.
 crons.daily('delete old plans', { hourUTC: 3, minuteUTC: 0 }, internal.plans.cleanup, {});
-// Open rounds (SOCIAL.md) go a day after their event.
+// Rate-limit windows after a day; audit log and redemptions after 3 years (convex/retention.ts).
+crons.daily('retention', { hourUTC: 3, minuteUTC: 5 }, internal.retention.cleanup, {});
 // Deal claims that ran out without activation (MANAGE.md "Redemption").
 crons.daily('delete expired deal claims', { hourUTC: 3, minuteUTC: 45 }, internal.redemptions.cleanupClaims, {});
 // After 90 days a redemption keeps no user or device (privacy text § 9).
 crons.daily('anonymize old redemptions', { hourUTC: 3, minuteUTC: 40 }, internal.redemptions.anonymize, {});
+// Open rounds (SOCIAL.md) go a day after their event.
 crons.daily('delete old rounds', { hourUTC: 3, minuteUTC: 15 }, internal.rounds.cleanup, {});
+// "Gerne wieder?" answers that made no crew go after 14 days; "Ich bin heute unterwegs" after two (convex/crew.ts).
+crons.daily('delete old round mates', { hourUTC: 3, minuteUTC: 25 }, internal.crew.cleanup, {});
 // Saved "Überrasch mich" evenings (SURPRISE_ME.md) go a day after their last stop.
 crons.daily('delete old evenings', { hourUTC: 3, minuteUTC: 20 }, internal.evenings.cleanup, {});
 // Routed walking minutes between nearby places for the evening engine (convex/walks.ts); quiet hours, MOTIS is shared.
@@ -34,8 +38,11 @@ crons.daily('delete old reports', { hourUTC: 3, minuteUTC: 45 }, internal.report
 crons.hourly('ask how last night was', { minuteUTC: 0 }, internal.visits.morning, {});
 crons.daily('delete old visits', { hourUTC: 3, minuteUTC: 50 }, internal.visits.cleanup, {});
 
-// Fraud/abuse alerts to admins (SECURITY.md, convex/alerts.ts); by name until the next codegen lists alerts.ts.
-crons.hourly('fraud alerts', { minuteUTC: 10 }, makeFunctionReference<'mutation'>('alerts:check'), {});
-crons.daily('delete old security events', { hourUTC: 3, minuteUTC: 55 }, makeFunctionReference<'mutation'>('alerts:cleanup'), {});
+// Fraud/abuse alerts to admins (SECURITY.md, convex/alerts.ts).
+crons.hourly('fraud alerts', { minuteUTC: 10 }, internal.alerts.check, {});
+crons.daily('delete old security events', { hourUTC: 3, minuteUTC: 55 }, internal.alerts.cleanup, {});
+
+// Finder (FINDS.md): read every source for new, changed and vanished events; OpenStreetMap for places once a day.
+crons.hourly('read sources', { minuteUTC: 35 }, internal.finder.tick, {});
 
 export default crons;

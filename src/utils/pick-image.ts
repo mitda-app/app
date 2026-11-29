@@ -2,9 +2,8 @@ import { File } from 'expo-file-system';
 
 import type { Id } from '@convex/_generated/dataModel';
 
-// Also checked on the server: convex/manage.ts imageDoc.
-export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
-export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+// The server's own rules (convex/manage.ts imageDoc checks them again).
+export { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@convex/lib/images';
 
 /** Convex answers an upload with `{ storageId }`. */
 function storageId(status: number, body: string) {

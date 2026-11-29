@@ -1,39 +1,37 @@
 // "Join mitda" and "Das ist mein Place" requests, venue side (docs/tech/MANAGE.md). Admin side: convex/admin.ts.
 import { ConvexError, v } from 'convex/values';
 
-import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { authUserId, claimable, requireUser } from './lib/access';
+import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
+import { authUserId, claimable, membershipOf, requireUser } from './lib/access';
 import { emailValue, isBanned } from './lib/bans';
+import { requireCity } from './lib/city';
 import { isDisposable } from './lib/disposable';
 import { env } from './lib/env';
-import { normalEmail } from './lib/loginCode';
-import { render, type Mail } from './lib/mail';
+import { isEmail, normalEmail } from './lib/loginCode';
+import { text } from './lib/manage';
 import { caller, hit } from './lib/rateLimit';
-import { isEmail } from './lib/waitlist';
+import { mailTo } from './lib/send';
+import { DAY, HOUR } from './lib/time';
+
 
 const MAX_PENDING = 3;
 
-function text(raw: string, min: number, max: number, code: string) {
-  const s = raw.trim();
-  if (s.length < min || s.length > max) throw new ConvexError(code);
-  return s;
-}
-
 function contactFields(args: { contactName: string; contact: string; message?: string }) {
+  // The message keeps its line breaks, so it skips text()'s whitespace collapse.
+  const message = args.message?.trim();
+  if (message && message.length > 500) throw new ConvexError('bad message');
   return {
     contactName: text(args.contactName, 2, 80, 'bad contact name'),
     contact: text(args.contact, 3, 120, 'bad contact'),
-    message: text(args.message ?? '', 0, 500, 'bad message') || undefined,
+    message: message || undefined,
   };
 }
 
 function pendingOf(ctx: QueryCtx, userId: Id<'users'>) {
   return ctx.db
     .query('requests')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .filter((q) => q.eq(q.field('status'), 'pending'))
+    .withIndex('by_user_status', (q) => q.eq('userId', userId).eq('status', 'pending'))
     .take(MAX_PENDING);
 }
 
@@ -55,11 +53,7 @@ export const submitJoin = mutation({
       ...contactFields(args),
     };
     const { cityId, citySlug } = args;
-    const city = cityId
-      ? await ctx.db.get(cityId)
-      : citySlug
-        ? await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', citySlug)).unique()
-        : null;
+    const city = cityId ? await ctx.db.get(cityId) : citySlug ? await requireCity(ctx, citySlug) : null;
     if (!city) throw new ConvexError('no city');
     if ((await pendingOf(ctx, user._id)).length >= MAX_PENDING) throw new ConvexError('too many requests');
     return ctx.db.insert('requests', { kind: 'join', userId: user._id, cityId: city._id, status: 'pending', ...fields });
@@ -94,13 +88,12 @@ export const apply = mutation({
     };
     if (args.website) return 'sent';
     const who = await caller(ctx);
-    await hit(ctx, `apply:${who.key}`, who.user ? 10 : 5, 3_600_000);
+    await hit(ctx, `apply:${who.key}`, who.user ? 10 : 5, HOUR);
     const value = await emailValue(email);
-    await hit(ctx, `apply-mail:${value}`, 3, 86_400_000);
+    await hit(ctx, `apply-mail:${value}`, 3, DAY);
     if (await isBanned(ctx, value)) return 'sent';
-    const { citySlug } = args;
-    const city = citySlug ? await ctx.db.query('cities').withIndex('by_slug', (q) => q.eq('slug', citySlug)).unique() : null;
-    if (!city) throw new ConvexError('no city');
+    if (!args.citySlug) throw new ConvexError('no city');
+    const city = await requireCity(ctx, args.citySlug);
     const userId = await authUserId(ctx);
     if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
     await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields });
@@ -118,7 +111,7 @@ export const apply = mutation({
 });
 
 /** A rejected request from the public form names someone without an account: gone this long after the decision. */
-export const FORGET_AFTER = 180 * 86_400_000;
+export const FORGET_AFTER = 180 * DAY;
 
 export const forget = internalMutation({
   args: { id: v.id('requests') },
@@ -127,21 +120,6 @@ export const forget = internalMutation({
     if (row?.status === 'rejected' && !row.userId) await ctx.db.delete(id);
   },
 });
-
-/** One branded mail to a requester without an account (the public join form). No key set (dev): nothing is sent. */
-export async function mailTo(ctx: MutationCtx, to: string, subject: string, mail: Mail) {
-  if (!env.RESEND_API_KEY) return;
-  await ctx.scheduler.runAfter(0, internal.email.deliver, {
-    apiKey: env.RESEND_API_KEY,
-    from: env.AUTH_EMAIL_FROM,
-    to: [to],
-    subject,
-    ...render(mail),
-    attempt: 0,
-    maxAttempts: 3,
-    backoffMs: 2000,
-  });
-}
 
 export const submitClaim = mutation({
   args: { placeId: v.string(), contactName: v.string(), contact: v.string(), message: v.optional(v.string()) },
@@ -202,13 +180,7 @@ export const claimState = query({
     const userId = await authUserId(ctx);
     // A place of the house organizer counts as unowned (docs/tech/MANAGE.md "House organizer").
     if (!(await claimable(ctx, place))) {
-      const member =
-        userId &&
-        (await ctx.db
-          .query('memberships')
-          .withIndex('by_user', (q) => q.eq('userId', userId))
-          .filter((q) => q.eq(q.field('organizerId'), place.organizerId))
-          .first());
+      const member = userId && place.organizerId && (await membershipOf(ctx, userId, place.organizerId));
       return member ? ('mine' as const) : ('claimed' as const);
     }
     const pending = userId ? await pendingOf(ctx, userId) : [];

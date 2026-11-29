@@ -42,8 +42,6 @@ export const de = {
 
   // Events
   events: 'Events',
-  upcoming: 'Kommende',
-  past: 'Vergangene',
   noUpcoming: 'Noch nichts geplant',
   noPast: 'Noch keine vergangenen Events',
   newEvent: 'Neues Event',
@@ -267,8 +265,6 @@ export const en: typeof de = {
   soloHint: 'For people who come alone: quiz, open mic, games night. They get the “Good solo” badge.',
 
   events: 'Events',
-  upcoming: 'Upcoming',
-  past: 'Past',
   noUpcoming: 'Nothing planned yet',
   noPast: 'No past events yet',
   newEvent: 'New event',

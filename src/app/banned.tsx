@@ -1,14 +1,20 @@
 // "Dein Konto ist gesperrt" (docs/tech/AUTH.md "Bans"): the account functions are off, the rest of the app works as
 // signed out. SetupGate opens it once per app start while the account is banned; closing it is fine.
-import * as Linking from 'expo-linking';
 
 import { Button } from '@/components/button';
-import { Sheet, useCloseSheet } from '@/components/sheet';
+import { Sheet, useGoBack } from '@/components/sheet';
 import { t } from '@/i18n';
 import { CONTACT } from '@/screens/site/shell';
+import { appMeta } from '@/utils/seo';
+import { openUrl } from '@/utils/share';
+
+/** The browser tab's title from the server; an app page, so never indexed (docs/tech/SEO.md). */
+export function generateMetadata() {
+  return appMeta(t('banned.title'));
+}
 
 export default function BannedRoute() {
-  const close = useCloseSheet();
+  const close = useGoBack();
   return (
     <Sheet
       kind="moment"
@@ -18,7 +24,7 @@ export default function BannedRoute() {
       actions={
         <>
           <Button label={t('banned.ok')} onPress={close} />
-          <Button variant="plain" tone="secondaryLabel" icon="mail" label={t('banned.contact')} onPress={() => Linking.openURL(`mailto:${CONTACT}`)} />
+          <Button variant="plain" tone="secondaryLabel" icon="mail" label={t('banned.contact')} onPress={() => openUrl(`mailto:${CONTACT}`)} />
         </>
       }
     />

@@ -3,11 +3,11 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { audit, authUserId, isTrusted, needsReview, requireRole, TRUST_AFTER } from './lib/access';
+import { audit, gateManager as gate, isTrusted, limitCreates, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
 import { claim, formState } from './lib/awareness';
 import { publicDeal } from './lib/deals';
-import { dealCap } from './lib/redeem';
 import { cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
+import { flagDuplicate } from './finds';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { announce } from './follows';
@@ -17,20 +17,12 @@ import { townIdFor } from './cities';
 import { checkDeal, checkEvent, checkPriceLevel, checkReason, labels, publishState, text } from './lib/manage';
 import { validHours } from './lib/hours';
 import { hit } from './lib/rateLimit';
-import { fromWallClock, wallClock } from './lib/time';
-import { hours as hoursValidator, slot } from './schema';
+import { CITY_TZ, DAY, fromWallClock, HOUR, nightOf } from './lib/time';
+import schema, { hours as hoursValidator, imageFields, setting, slot } from './schema';
 
-const setting = v.union(v.literal('indoor'), v.literal('outdoor'), v.literal('mixed'));
 const MAX_PLACES = 50;
 
 type Access = Awaited<ReturnType<typeof requireRole>>;
-
-// Ids arrive from URLs as plain strings; a malformed organizer id is the same as a foreign one.
-async function gate(ctx: QueryCtx, organizerId: string) {
-  const id = ctx.db.normalizeId('organizers', organizerId);
-  if (!id) throw new ConvexError('forbidden');
-  return requireRole(ctx, id, 'manager');
-}
 
 function need<T>(doc: T | null, code = 'not found') {
   if (!doc) throw new ConvexError(code);
@@ -38,9 +30,6 @@ function need<T>(doc: T | null, code = 'not found') {
 }
 
 const who = (access: Access) => ({ asAdmin: access.asAdmin, needsReview: needsReview(access) });
-// One venue account must not be able to flood the admin queue.
-const limitCreates = (ctx: MutationCtx, access: Access) =>
-  access.asAdmin ? undefined : hit(ctx, 'create:' + access.organizer._id, 30, 3600_000);
 
 function placesOf(ctx: QueryCtx, organizerId: Id<'organizers'>) {
   return ctx.db
@@ -65,7 +54,8 @@ async function findEvent(ctx: QueryCtx, access: Access, id: string) {
 async function findDeal(ctx: QueryCtx, access: Access, id: string) {
   const dealId = ctx.db.normalizeId('deals', id);
   const deal = dealId ? await ctx.db.get(dealId) : null;
-  return deal && (await findPlace(ctx, access, deal.placeId)) ? deal : null;
+  const place = deal && (await findPlace(ctx, access, deal.placeId));
+  return place ? { ...deal!, placeName: place.name } : null;
 }
 
 // Every editable field, so the create form can be prefilled from any of these ("Duplizieren", templates).
@@ -102,26 +92,17 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
 }
 
 function dealOut(d: Doc<'deals'>, placeName: string) {
+  const deal = publicDeal(d);
   return {
-    ...publicDeal(d),
-    // The form edits both texts of a tier, so the variant's perk sits next to the regular one here.
-    tiers: [...d.tiers]
-      .sort((a, b) => a.minGroupSize - b.minGroupSize)
-      .map((t) => ({
-        minGroupSize: t.minGroupSize,
-        perk: t.perk,
-        perkAlcoholFree: t.perkAlcoholFree ?? null,
-        condition: t.condition ?? null,
-        price: t.price ?? null,
-        regularPrice: t.regularPrice ?? null,
-      })),
+    ...deal,
+    // The form edits both texts of a tier, so the variant's perk sits next to the regular one here (group sizes are unique).
+    tiers: deal.tiers.map((t) => ({ ...t, perkAlcoholFree: d.tiers.find((x) => x.minGroupSize === t.minGroupSize)?.perkAlcoholFree ?? null })),
     titleAlcoholFree: d.titleAlcoholFree ?? null,
     _id: d._id,
     placeId: d.placeId,
     placeName,
     validFromDate: d.validFromDate ?? null,
     validToDate: d.validToDate ?? null,
-    cap: dealCap(d) ?? null,
     status: d.status,
     review: d.review ?? null,
     reviewNote: d.reviewNote ?? null,
@@ -130,13 +111,14 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
 
 // --- Images (docs/tech/DATA_MODEL.md#images) ---
 
-const imageArgs = { imageUrl: v.optional(v.string()), imageId: v.optional(v.id('_storage')), imageHidden: v.optional(v.boolean()) };
+const { imageUrl, imageId, imageHidden } = imageFields;
+const imageArgs = { imageUrl, imageId, imageHidden }; // the copies (imageCopyId, stockImage) are ours, never sent
 type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden'>;
 
-const UPLOAD_FRESH_MS = 24 * 60 * 60 * 1000;
+const UPLOAD_FRESH_MS = DAY;
 
 /** Checked image fields; like every other field the form sends all three, so an unset one is cleared. Deletes the upload it replaces. */
-async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId'>) {
+async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId' | 'imageCredit'>) {
   const imageUrl = cleanImageUrl(args.imageUrl);
   if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
   if (args.imageId !== old?.imageId) {
@@ -152,7 +134,8 @@ async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<
   // Our copy of the link (convex/mirror.ts) stays only while the link does; a new link is copied after the save.
   const keep = imageUrl === old?.imageUrl;
   if (!keep && old?.imageCopyId) await ctx.storage.delete(old.imageCopyId);
-  return { imageUrl, imageCopyId: keep ? old?.imageCopyId : undefined, imageId: args.imageId, imageHidden: args.imageHidden || undefined };
+  // The credit of a picture the finder took (docs/tech/FINDS.md) belongs to that link only.
+  return { imageUrl, imageCopyId: keep ? old?.imageCopyId : undefined, imageCredit: keep ? old?.imageCredit : undefined, imageId: args.imageId, imageHidden: args.imageHidden || undefined };
 }
 
 /** The entry's own image fields for its form, plus a URL to show the upload. */
@@ -168,7 +151,7 @@ export const generateImageUploadUrl = mutation({
   args: { organizerId: v.string() },
   handler: async (ctx, { organizerId }) => {
     const access = await gate(ctx, organizerId);
-    if (!access.asAdmin) await hit(ctx, 'upload:' + access.organizer._id, 30, 3600_000);
+    if (!access.asAdmin) await hit(ctx, 'upload:' + access.organizer._id, 30, HOUR);
     // shortcut: a file that is uploaded but never saved with an entry stays in storage; add a cleanup job when storage size matters.
     return ctx.storage.generateUploadUrl();
   },
@@ -181,8 +164,7 @@ const placeNamesOf = async (ctx: QueryCtx, access: Access) =>
 export const myOrganizers = query({
   args: {},
   handler: async (ctx) => {
-    const userId = await authUserId(ctx);
-    const user = userId ? await ctx.db.get(userId) : null;
+    const user = await optionalUser(ctx);
     if (!user) return { isAdmin: false, organizers: [] };
     const memberships = await ctx.db
       .query('memberships')
@@ -205,12 +187,11 @@ export const home = query({
     const access = await gate(ctx, organizerId);
     const { organizer } = access;
     const city = await ctx.db.get(organizer.cityId);
-    const tz = city?.timezone ?? 'Europe/Berlin';
-    const w = wallClock(now, tz);
+    const tz = city?.timezone ?? CITY_TZ;
     // Before 06:00 last night's events still count as "today" (same night rule as the feed).
-    const day = w.h < 6 ? w.d - 1 : w.d;
-    const from = fromWallClock(w.y, w.m, day, 0, tz);
-    const to = fromWallClock(w.y, w.m, day + 8, 0, tz);
+    const [y, m, d] = nightOf(now, tz).split('-').map(Number);
+    const from = fromWallClock(y, m, d, 0, tz);
+    const to = fromWallClock(y, m, d + 8, 0, tz);
 
     const places = await placesOf(ctx, organizer._id);
     const placeNames = new Map(places.map((p) => [p._id, p.name]));
@@ -242,6 +223,32 @@ export const home = query({
       events: events.map((e) => eventOut(e, placeNames)),
       deals: deals.flat(),
     };
+  },
+});
+
+/** The venue's places for pickers (event, deal and series forms). */
+export const places = query({
+  args: { organizerId: v.string() },
+  handler: async (ctx, { organizerId }) =>
+    (await placesOf(ctx, (await gate(ctx, organizerId)).organizer._id)).map((p) => ({ _id: p._id, name: p.name, status: p.status })),
+});
+
+/** The setup checklist on "Heute": does the first place have a picture, is any event coming up (beyond "Heute"'s 7 days too)? */
+export const checklist = query({
+  args: { organizerId: v.string(), now: v.number() },
+  handler: async (ctx, { organizerId, now }) => {
+    const { organizer } = await gate(ctx, organizerId);
+    const [first, next] = await Promise.all([
+      ctx.db
+        .query('places')
+        .withIndex('by_organizer', (q) => q.eq('organizerId', organizer._id))
+        .first(),
+      ctx.db
+        .query('events')
+        .withIndex('by_organizer_start', (q) => q.eq('organizerId', organizer._id).gte('startsAt', now))
+        .first(),
+    ]);
+    return { hasPicture: !!(first?.imageId || first?.imageUrl), hasUpcoming: !!next };
   },
 });
 
@@ -377,7 +384,8 @@ export const event = query({
   handler: async (ctx, { organizerId, eventId }) => {
     const access = await gate(ctx, organizerId);
     const e = await findEvent(ctx, access, eventId);
-    return e && { ...eventOut(e, await placeNamesOf(ctx, access)), ...(await imageOut(ctx, e)) };
+    const place = e?.placeId ? await ctx.db.get(e.placeId) : null; // one name, not all 50 places
+    return e && { ...eventOut(e, new Map(place ? [[place._id, place.name]] : [])), ...(await imageOut(ctx, e)) };
   },
 });
 
@@ -400,6 +408,7 @@ export const createEvent = mutation({
     await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
     await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
     await announce(ctx, 'events', eventId);
+    await flagDuplicate(ctx, 'events', eventId);
     await audit(ctx, access, 'event.create', { organizerId: access.organizer._id, target: eventId });
     return { eventId, status: state.status, review: state.review ?? null };
   },
@@ -471,30 +480,8 @@ export const deleteEvent = mutation({
 // --- Deals ---
 
 const dealFields = {
+  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'review', 'reviewNote', 'announcedAt').fields,
   placeId: v.string(),
-  title: v.string(),
-  description: v.optional(v.string()),
-  validWeekdays: v.array(v.number()),
-  validFromTime: v.optional(v.string()),
-  validToTime: v.optional(v.string()),
-  validFromDate: v.optional(v.number()),
-  validToDate: v.optional(v.number()),
-  perGuest: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month'), v.literal('ever')) })),
-  cap: v.optional(v.object({ count: v.number(), period: v.union(v.literal('day'), v.literal('week'), v.literal('month')) })),
-  rules: v.optional(v.array(v.union(v.literal('perTable'), v.literal('notCombinable'), v.literal('reservation'), v.literal('dineIn')))),
-  finePrint: v.optional(v.string()),
-  ageMin: v.optional(v.number()), // 16 or 18; unset = no alcohol
-  titleAlcoholFree: v.optional(v.string()),
-  tiers: v.array(
-    v.object({
-      minGroupSize: v.number(),
-      perk: v.string(),
-      perkAlcoholFree: v.optional(v.string()),
-      condition: v.optional(v.string()),
-      price: v.optional(v.number()),
-      regularPrice: v.optional(v.number()),
-    }),
-  ),
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
 
@@ -510,7 +497,7 @@ export const deal = query({
   handler: async (ctx, { organizerId, dealId }) => {
     const access = await gate(ctx, organizerId);
     const d = await findDeal(ctx, access, dealId);
-    return d && dealOut(d, (await ctx.db.get(d.placeId))?.name ?? '');
+    return d && dealOut(d, d.placeName);
   },
 });
 

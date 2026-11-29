@@ -1,6 +1,7 @@
 // OpenStreetMap `opening_hours` → our week (docs/tech/DATA_MODEL.md#opening-hours). Pure.
 // Reads the common subset only and returns null for everything else: no hours are better than guessed ones.
 import type { Range } from './hours.ts';
+import { fold } from './search.ts';
 
 const DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
 const DAY = '(?:Mo|Tu|We|Th|Fr|Sa|Su|PH)';
@@ -54,23 +55,11 @@ export function parseOpeningHours(value: string): Range[][] | null {
   return week.some((day) => day.length > 0) ? week : null;
 }
 
-const norm = (name: string) =>
-  name
-    .toLowerCase()
-    .normalize('NFD')
-    .replace(/[^a-z0-9]/g, '');
+const norm = (name: string) => fold(name).replace(/[^a-z0-9]/g, '');
 
 /** Loose name match: the same once case, accents, spaces and punctuation are gone, or one contains the other ("Weltecho" ~ "Café Weltecho"). */
 export function nameMatches(a: string, b: string) {
   const [x, y] = [norm(a), norm(b)];
   if (!x || !y) return false;
   return x === y || (Math.min(x.length, y.length) >= 4 && (x.includes(y) || y.includes(x)));
-}
-
-/** Metres between two coordinates (equirectangular, fine for a few hundred metres). */
-export function metres(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
-  const rad = Math.PI / 180;
-  const x = (b.lng - a.lng) * rad * Math.cos(((a.lat + b.lat) / 2) * rad);
-  const y = (b.lat - a.lat) * rad;
-  return Math.sqrt(x * x + y * y) * 6_371_000;
 }

@@ -3,7 +3,7 @@
 import { useAuthToken } from '@convex-dev/auth/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
+import { useContext, useEffect, useRef, useState } from 'react';
 import { View, type ColorValue, type TextStyle } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
 
@@ -16,9 +16,9 @@ import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { Media } from '@/components/media';
 import { Appear, slide, Swap } from '@/components/motion';
-import { ThemedText } from '@/components/themed-text';
+import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { brandBody, brandBodyBold, brandSurface, colors, control, planCard, radius, space, spring, touchTarget, useBrand, type icons } from '@/constants/theme';
+import { brandBody, brandBodyBold, brandSurface, colors, control, onSoft, planCard, radius, space, spring, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNudge } from '@/hooks/use-nudge';
@@ -43,8 +43,18 @@ export const optionWhere = (o: { kind: Kind; title: string; placeName: string | 
 
 // Web is a brand surface (BRAND.md "Reference look": flamingo poster, DM Sans body). In the app everything stays native.
 export const web = process.env.EXPO_OS === 'web';
+const ios = process.env.EXPO_OS === 'ios';
 export const body: TextStyle | undefined = brandBody;
 export const bold: TextStyle | undefined = brandBodyBold;
+
+/**
+ * The options in front while the vote runs: the most votes, every one of them on a tie (`leading` alone picks the
+ * earliest). Empty before the first vote. A cancelled one never leads.
+ */
+export function leaders(plan: PlanView) {
+  const lead = plan.status === 'open' && plan.voters > 0 ? leading(plan.options) : null;
+  return lead ? plan.options.filter((o) => !o.cancelled && o.votes === lead.votes) : [];
+}
 
 /** What one person says to a plan: the options they would come to, or that they can't come at all. */
 type Answer = { picks: string[]; out: boolean };
@@ -68,7 +78,6 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
   const waits = useRef(false);
   const [error, setError] = useState<string>();
   const [voted, setVoted] = useState(false);
-  const [fresh, setFresh] = useState(false);
   const sent = useRef(0);
   const begun = useRef(false);
   const picks = tapped?.picks ?? plan?.myVotes ?? [];
@@ -85,7 +94,6 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
     }
     saveName(name);
     if (answer.out) track('out');
-    if (answer.out || answer.picks.length > 0) setFresh(true);
     // Once per visit. No toast: the page's top line says what you answered.
     if (!voted && answer.picks.length > 0) {
       setVoted(true);
@@ -121,8 +129,6 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
     nameMissing,
     error,
     voted: voted || (plan?.myVotes.length ?? 0) > 0,
-    /** An answer (picks or "can't come") went out on this visit: the moment for the vote page's offer. */
-    fresh,
     toggle: (eventId: string) => answer({ picks: picks.includes(eventId) ? picks.filter((id) => id !== eventId) : [...picks, eventId], out: false }),
     toggleOut: () => answer({ picks: [], out: !out }),
     /** The name is typed: the answer that waited for it goes out. */
@@ -166,7 +172,8 @@ function RowAction({
       accessibilityLabel={accessibilityLabel}
       hitSlop={control.slop}
       onPress={onPress}
-      style={{ minHeight: control.sm, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+      // Android and web: the full touch target (the web ignores hitSlop).
+      style={{ minHeight: ios ? control.sm : touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
       <ThemedText variant="label" style={[bold, { color }]}>
         {label}
       </ThemedText>
@@ -181,6 +188,7 @@ function RowAction({
  */
 function ShareBar({ share, lead }: { share: number; lead: boolean }) {
   const brand = useBrand();
+  const soft = useContext(OnSoft);
   const p = useSharedValue(0);
   useEffect(() => {
     p.set(withSpring(share, spring.default));
@@ -190,7 +198,7 @@ function ShareBar({ share, lead }: { share: number; lead: boolean }) {
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={{ height: planCard.bar, borderRadius: radius.full, overflow: 'hidden', backgroundColor: colors.fill }}>
+      style={{ height: planCard.bar, borderRadius: radius.full, overflow: 'hidden', backgroundColor: soft ? onSoft.fill : colors.fill }}>
       {/* Only the option in front wears the colour: one glance says where it is going. */}
       <Animated.View
         style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: '100%', backgroundColor: lead ? (web ? brandSurface.blue : brand.selected) : colors.tertiaryLabel, transformOrigin: 'left' }, fill]}
@@ -211,7 +219,10 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
   const brand = useBrand();
   const { age } = useAge();
   const open = plan.status === 'open';
-  const front = open && plan.voters > 0 ? leading(plan.options)?._id : plan.winnerId;
+  // On a tie every option in front wears the colour: the bars say it is open.
+  const front = open ? leaders(plan).map((o) => o._id) : [plan.winnerId];
+  // Fixed: the winner first, the rest as they were.
+  const options = open ? plan.options : [...plan.options].sort((a, b) => Number(b._id === plan.winnerId) - Number(a._id === plan.winnerId));
   const selectedBg = web ? brandSurface.cardSelected : brand.accentContainer;
   const selectedFg = web ? 'label' : 'onAccentContainer';
   const accent = web ? brandSurface.blue : brand.accent;
@@ -223,7 +234,7 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
     // Nothing in here jumps: a name line that comes or goes grows its option, and everything below slides (`slide`).
     // What only an open vote has (checks, actions, the other answer) fades out when the plan is fixed (`Appear`).
     <Animated.View layout={slide} style={flat ? undefined : { gap: space.md }}>
-      {plan.options.map((o) => {
+      {options.map((o) => {
         const mine = vote.picks.includes(o._id);
         const won = !open && plan.winnerId === o._id;
         const on = open ? mine : won;
@@ -253,55 +264,58 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
               accessibilityRole={open ? 'checkbox' : 'link'}
               accessibilityState={open ? { checked: mine } : undefined}
               accessibilityLabel={[won ? t('vote.winner') : null, o.title, meta, off, closed, price, progress, who].filter(Boolean).join(', ')}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: actions ? space.sm : space.lg }}>
+              style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: actions ? (ios ? space.sm : 0) : space.lg }}>
               <Animated.View layout={slide} style={{ width: planCard.thumb, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
                 {/* A stock photo needs its credit, unreadable on a picture this small: those get the brand art (as the feed's rows do). */}
                 <Media image={o.noImage || o.credit ? null : o.image} kind={o.kind} seed={o._id} categories={o.categories} aspect={1} />
               </Animated.View>
-              <View style={{ flex: 1, gap: space.xs }}>
-                <ThemedText variant="subhead" tone={tone} style={[body, { fontVariant: ['tabular-nums'] }]}>
-                  {meta}
-                </ThemedText>
-                <ThemedText variant="headline" tone={on ? selectedFg : 'label'} style={[bold, o.cancelled ? { textDecorationLine: 'line-through' } : undefined]}>
-                  {o.title}
-                </ThemedText>
-                {won || off || closed || o.moved || price != null || (deal && !open) ? (
-                  <Appear style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
-                    {won ? <Badge label={t('vote.winner')} /> : null}
-                    {off ? <Badge label={off} /> : null}
-                    {closed ? <Badge label={closed} muted /> : null}
-                    {!o.cancelled && o.moved?.time ? <Badge label={t('changes.newTime')} /> : null}
-                    {!o.cancelled && o.moved?.place ? <Badge label={t('changes.newPlace')} /> : null}
-                    {price != null ? <Badge label={price} /> : null}
-                    {/* Open: the progress line below says it, with how many are missing. */}
-                    {deal && !open ? <Badge label={t('feed.deal', { count: deal.minGroupSize, perk: deal.perk })} /> : null}
-                  </Appear>
-                ) : null}
-                {progress ? (
-                  // "Noch 2 bis …" counts down with every vote: it cross-fades.
-                  <Swap id={progress}>
-                    <ThemedText variant="captionStrong" tone={on ? selectedFg : 'label'} style={bold}>
-                      {progress}
-                    </ThemedText>
-                  </Swap>
-                ) : null}
-                {/* Nothing while nobody has voted: an empty bar per option would only say "dead" (PRODUCT §4). */}
-                {plan.voters > 0 ? (
-                  <Appear>
-                    <ShareBar share={o.votes / plan.voters} lead={front === o._id} />
-                  </Appear>
-                ) : null}
-                {who ? (
-                  <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                    <AvatarStack names={voters} size="sm" max={5} />
-                    <Swap id={who} style={{ flex: 1 }}>
-                      <ThemedText variant="caption" tone={tone} numberOfLines={2} style={body}>
-                        {who}
+              {/* The web's picked card is white, where the page's white fills vanish: ink tints keep the pills and the bar's track. */}
+              <OnSoft.Provider value={web && on}>
+                <View style={{ flex: 1, gap: space.xs }}>
+                  <ThemedText variant="subhead" tone={tone} style={[body, { fontVariant: ['tabular-nums'] }]}>
+                    {meta}
+                  </ThemedText>
+                  <ThemedText variant="headline" tone={on ? selectedFg : 'label'} style={[bold, o.cancelled ? { textDecorationLine: 'line-through' } : undefined]}>
+                    {o.title}
+                  </ThemedText>
+                  {won || off || closed || o.moved || price != null || (deal && !open) ? (
+                    <Appear style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.xs }}>
+                        {won ? <Badge label={t('vote.winner')} /> : null}
+                        {off ? <Badge label={off} /> : null}
+                        {closed ? <Badge label={closed} muted /> : null}
+                        {!o.cancelled && o.moved?.time ? <Badge label={t('changes.newTime')} /> : null}
+                        {!o.cancelled && o.moved?.place ? <Badge label={t('changes.newPlace')} /> : null}
+                        {price != null ? <Badge label={price} /> : null}
+                        {/* Open: the progress line below says it, with how many are missing. */}
+                        {deal && !open ? <Badge label={t('feed.deal', { count: deal.minGroupSize, perk: deal.perk })} /> : null}
+                    </Appear>
+                  ) : null}
+                  {progress ? (
+                    // "Noch 2 bis …" counts down with every vote: it cross-fades.
+                    <Swap id={progress}>
+                      <ThemedText variant="captionStrong" tone={on ? selectedFg : 'label'} style={bold}>
+                        {progress}
                       </ThemedText>
                     </Swap>
-                  </Appear>
-                ) : null}
-              </View>
+                  ) : null}
+                  {/* Nothing while nobody has voted: an empty bar per option would only say "dead" (PRODUCT §4). */}
+                  {plan.voters > 0 ? (
+                    <Appear>
+                      <ShareBar share={o.votes / plan.voters} lead={front.includes(o._id)} />
+                    </Appear>
+                  ) : null}
+                  {who ? (
+                    <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+                      <AvatarStack names={voters} size="sm" max={5} />
+                      <Swap id={who} style={{ flex: 1 }}>
+                        <ThemedText variant="caption" tone={tone} numberOfLines={2} style={body}>
+                          {who}
+                        </ThemedText>
+                      </Swap>
+                    </Appear>
+                  ) : null}
+                </View>
+              </OnSoft.Provider>
               {/* Select (MOTION.md): the check cross-fades. Centred in a row that grows: it slides there. */}
               {open ? (
                 <Appear>
@@ -313,7 +327,7 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
             </Touchable>
             {actions ? (
               // Under the text column, so they read as part of the option.
-              <Appear style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, paddingLeft: space.lg + planCard.thumb + space.md, paddingRight: space.lg, paddingBottom: space.sm }}>
+              <Appear style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, paddingLeft: space.lg + planCard.thumb + space.md, paddingRight: space.lg, paddingBottom: ios ? space.sm : space.xs }}>
                 <RowAction
                   role="link"
                   label={t('vote.details')}

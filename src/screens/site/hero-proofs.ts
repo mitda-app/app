@@ -1,23 +1,24 @@
 // Which objection the start page's hero proves with which event (src/screens/site/hero.tsx). Free of React Native, so it is tested.
+import { isAllAges } from '../../../convex/lib/age.ts';
+import { HOUR } from '../../../convex/lib/time.ts';
 
 /** The objections, in the order the hero runs through them (`site.hero.asks.*`). */
 export const ASKS = ['on', 'money', 'solo', 'home'] as const;
-export type Ask = (typeof ASKS)[number];
+type Ask = (typeof ASKS)[number];
 type Event = { startsAt: number; isFree: boolean; solo: boolean; categories: readonly string[] };
 /** `week`: nothing is left tonight, so `on` is proven by the week's next event (label `whyWeek`). */
 export type Proof<T> = { ask: Ask; item: T; week?: true };
 
-// Never a proof: the start page is public to every age (SITE.md).
-const ADULT = ['bar', 'club', 'beergarden'];
 // "Nachts": the second half of the night's last day, 18:00 until `tonightEnd` (06:00).
-const LATE = 12 * 3_600_000;
+const LATE = 12 * HOUR;
 
 /**
  * The objections that have an event to prove them, from the week in time order. One without a match is left out: the
  * hero never shows an unproven claim. `tonightEnd`: where the feed's "tonight" ends (`feedWindow`).
  */
 export function heroProofs<T extends Event>(week: readonly T[], tonightEnd: number): Proof<T>[] {
-  const ok = week.filter((e) => !e.categories.some((c) => ADULT.includes(c)));
+  // Never a proof unless fit for every age: the start page is public (SITE.md).
+  const ok = week.filter(isAllAges);
   const tonight = ok.filter((e) => e.startsAt < tonightEnd);
   const matches: Record<Ask, T[]> = {
     on: tonight.length ? tonight : ok,

@@ -3,15 +3,14 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { audit, authUserId, requireRole, requireUser, roleCovers } from './lib/access';
-import { newShareToken } from './lib/plan';
+import { audit, authUserId, membershipOf, requireRole, requireUser, roleCovers } from './lib/access';
 import { hit } from './lib/rateLimit';
-import { isLastOwner } from './lib/team';
+import { INVITE_TTL, isLastOwner } from './lib/team';
+import { HOUR } from './lib/time';
+import { isToken, newToken } from './lib/token';
 import { role } from './schema';
 
-const INVITE_TTL = 7 * 24 * 3600_000;
 const MAX_OPEN_INVITES = 10;
-const TOKEN = /^[\w-]{22}$/; // shape of newShareToken()
 
 // shortcut: reads at most 200 rows per organizer; paginate when a venue team or its invite history gets near that.
 const membersOf = (ctx: QueryCtx, organizerId: Id<'organizers'>) =>
@@ -30,7 +29,7 @@ const openInvites = async (ctx: QueryCtx, organizerId: Id<'organizers'>, now: nu
 };
 
 const inviteByToken = (ctx: QueryCtx, token: string) =>
-  TOKEN.test(token)
+  isToken(token)
     ? ctx.db
         .query('invites')
         .withIndex('by_token', (q) => q.eq('token', token))
@@ -74,7 +73,7 @@ export const createInvite = mutation({
     if ((await openInvites(ctx, args.organizerId, now)).length >= MAX_OPEN_INVITES) {
       throw new ConvexError('too many invites');
     }
-    const token = newShareToken();
+    const token = newToken();
     const id = await ctx.db.insert('invites', {
       token,
       organizerId: args.organizerId,
@@ -106,13 +105,7 @@ export const invite = query({
     const organizer = row && (await ctx.db.get(row.organizerId));
     if (!row || !organizer) return null;
     const userId = await authUserId(ctx);
-    const mine = userId
-      ? await ctx.db
-          .query('memberships')
-          .withIndex('by_user', (q) => q.eq('userId', userId))
-          .filter((q) => q.eq(q.field('organizerId'), row.organizerId))
-          .first()
-      : null;
+    const mine = userId ? await membershipOf(ctx, userId, row.organizerId) : null;
     const state = mine ? 'member' : row.usedBy ? 'used' : row.expiresAt <= now ? 'expired' : 'open';
     return { organizerName: organizer.name, role: row.role, state: state as 'open' | 'used' | 'expired' | 'member' };
   },
@@ -122,21 +115,16 @@ export const acceptInvite = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const user = await requireUser(ctx);
-    await hit(ctx, 'invite:' + user._id, 10, 3600_000);
+    await hit(ctx, 'invite:' + user._id, 10, HOUR);
     const row = await inviteByToken(ctx, token);
     if (!row || row.usedBy || row.expiresAt <= Date.now()) throw new ConvexError('invite invalid');
     // An invite dies with its creator's ownership, so a removed or demoted owner can't keep a way back in.
-    const creator = await ctx.db
-      .query('memberships')
-      .withIndex('by_user', (q) => q.eq('userId', row.createdBy))
-      .filter((q) => q.eq(q.field('organizerId'), row.organizerId))
-      .first();
-    if (creator?.role !== 'owner' && !(await ctx.db.get(row.createdBy))?.isAdmin) throw new ConvexError('invite invalid');
-    const mine = await ctx.db
-      .query('memberships')
-      .withIndex('by_user', (q) => q.eq('userId', user._id))
-      .filter((q) => q.eq(q.field('organizerId'), row.organizerId))
-      .first();
+    const [creator, creatorUser, mine] = await Promise.all([
+      membershipOf(ctx, row.createdBy, row.organizerId),
+      ctx.db.get(row.createdBy),
+      membershipOf(ctx, user._id, row.organizerId),
+    ]);
+    if (creator?.role !== 'owner' && !creatorUser?.isAdmin) throw new ConvexError('invite invalid');
     // Already a member: an invite never lowers a role.
     if (mine && !roleCovers(mine.role, row.role)) await ctx.db.patch(mine._id, { role: row.role });
     const membershipId =

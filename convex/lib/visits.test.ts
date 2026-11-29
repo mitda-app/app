@@ -3,19 +3,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { askable, dedupe, duringEvent, isYesterday, jobNight, nightBounds, pick, planGoers, pushes, stronger, wasNear, wentAlong, HINTS, MAX_CARDS } from './visits.ts';
+import { askable, asks, dedupe, duringEvent, sure, wasAway, isYesterday, jobNight, nightBounds, pick, planGoers, pushes, stronger, wasNear, wentAlong, HINTS, MAX_CARDS } from './visits.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
 const HOUR = 3_600_000;
 
-test('every hint gives the card, all but a save give the push', () => {
-  assert.deepEqual(
-    HINTS.filter((h) => !pushes(h)),
-    ['saved'],
-  );
+test('only a sure hint gives the push and the plain question; away gives no card', () => {
+  assert.deepEqual(HINTS.filter(sure), ['redeem', 'near']);
+  assert.deepEqual(HINTS.filter(pushes), ['redeem', 'near']);
+  assert.deepEqual(HINTS.filter((h) => !asks(h)), ['away']);
   assert.equal(stronger('saved', 'redeem'), 'redeem');
   assert.equal(stronger('plan', 'calendar'), 'plan');
+  // Away outranks the guesses, never the proof: left early after being near still asks.
+  assert.equal(stronger('away', 'plan'), 'away');
+  assert.equal(stronger('away', 'near'), 'near');
 });
 
 test('a night runs from 06:00 to 06:00, also across the clock change', () => {
@@ -102,10 +104,26 @@ test('near: at the place while the event runs', () => {
   const away = { lat: 50.8423, lng: 12.9253 }; // ~1.1 km
   assert.equal(duringEvent(event, event.startsAt - 31 * 60_000), false);
   assert.equal(duringEvent(event, event.startsAt - 29 * 60_000), true);
-  assert.equal(duringEvent(event, event.startsAt + 6 * HOUR + 1), false); // no end: 6 h
+  assert.equal(duringEvent(event, event.startsAt + 2 * HOUR), true); // no end: 2 h (EVENT_MS)
+  assert.equal(duringEvent(event, event.startsAt + 2 * HOUR + 1), false);
   assert.equal(duringEvent({ ...event, endsAt: event.startsAt + 2 * HOUR }, event.startsAt + 3 * HOUR), false);
   assert.equal(wasNear(event, site, there, event.startsAt + HOUR), true);
   assert.equal(wasNear(event, site, away, event.startsAt + HOUR), false);
   assert.equal(wasNear(event, { ...site, radiusM: 1000 }, away, event.startsAt + HOUR), true); // a big site reaches further
   assert.equal(wasNear(event, site, there, event.startsAt - 2 * HOUR), false);
+});
+
+test('away: clearly elsewhere in the first half of the event', () => {
+  const event = { startsAt: at('2026-11-27T19:00:00Z'), endsAt: at('2026-11-27T23:00:00Z') };
+  const site = { lat: 50.8323, lng: 12.9253 };
+  const far = { lat: 50.8523, lng: 12.9253 }; // ~2.2 km
+  const close = { lat: 50.8423, lng: 12.9253 }; // ~1.1 km: maybe on the way
+  assert.equal(wasAway(event, site, far, event.startsAt + HOUR), true);
+  assert.equal(wasAway(event, site, close, event.startsAt + HOUR), false);
+  assert.equal(wasAway(event, site, far, event.startsAt - 1), false); // may still be going
+  assert.equal(wasAway(event, site, far, event.startsAt + 2 * HOUR), true); // halfway
+  assert.equal(wasAway(event, site, far, event.startsAt + 2 * HOUR + 1), false); // may have left
+  assert.equal(wasAway({ startsAt: event.startsAt }, site, far, event.startsAt + HOUR), true); // no end: 2 h, so 1 h
+  assert.equal(wasAway({ startsAt: event.startsAt }, site, far, event.startsAt + HOUR + 1), false);
+  assert.equal(wasAway(event, { ...site, radiusM: 1000 }, far, event.startsAt + HOUR), false); // a big site's edge is closer
 });

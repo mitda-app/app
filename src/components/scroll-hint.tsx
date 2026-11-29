@@ -1,18 +1,30 @@
 import MaskedView from '@react-native-masked-view/masked-view';
-import { type ComponentType, type ReactElement, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedRef, useAnimatedStyle, useDerivedValue, useScrollViewOffset, useSharedValue, type SharedValue } from 'react-native-reanimated';
+import { type ComponentType, type ReactElement, type ReactNode, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { type LayoutChangeEvent, View, type ViewStyle } from 'react-native';
+import Animated, {
+  useAnimatedReaction,
+  useAnimatedRef,
+  useAnimatedStyle,
+  useDerivedValue,
+  useReducedMotion,
+  useScrollViewOffset,
+  useSharedValue,
+  type SharedValue,
+} from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { Icon } from '@/components/icon';
-import { colors, iconSize, scrollHint } from '@/constants/theme';
+import { Touchable } from '@/components/touchable';
+import { colors, control, iconSize, radius, scrollHint, shadow } from '@/constants/theme';
+import { t } from '@/i18n';
 
 type Edge = SharedValue<number>;
 
 /**
- * For a horizontal `Animated.ScrollView` that should say when it hides more: put `ref` on it and keep `content` and
- * `viewport` (its widths) up to date. `more.left` / `more.right` run from 0 to 1 over the first `scrollHint.fade`
- * points scrolled away from that end, on the UI thread, so the chevron (`ScrollHint`) and the soft edge (`EdgeMask`)
- * come in with the finger instead of switching on. Scroll-linked opacity only, so it stays under Reduce Motion.
+ * For a horizontal `Animated.ScrollView` that should say when it hides more: spread `scroll` on it. `more.left` /
+ * `more.right` run from 0 to 1 over the first `scrollHint.fade` points scrolled away from that end, on the UI thread,
+ * so the chevron (`ScrollHint`) and the soft edge (`EdgeMask`) come in with the finger instead of switching on.
+ * Scroll-linked opacity only, so it stays under Reduce Motion. `offset` is the scroll position.
  */
 export function useScrollHints() {
   const ref = useAnimatedRef<Animated.ScrollView>();
@@ -21,7 +33,58 @@ export function useScrollHints() {
   const viewport = useSharedValue(0);
   const left = useDerivedValue(() => Math.min(1, Math.max(0, offset.get() / scrollHint.fade)));
   const right = useDerivedValue(() => (viewport.get() ? Math.min(1, Math.max(0, (content.get() - viewport.get() - offset.get()) / scrollHint.fade)) : 0));
-  return { ref, content, viewport, more: { left, right } };
+  return {
+    ref,
+    offset,
+    viewport,
+    more: { left, right },
+    scroll: {
+      ref,
+      onContentSizeChange: (w: number) => content.set(w),
+      onLayout: (e: LayoutChangeEvent) => viewport.set(e.nativeEvent.layout.width),
+    },
+  };
+}
+
+export type StripFrame = { x: number; width: number };
+
+/**
+ * A scrolling strip of choices (DayStrip on every platform) that keeps the picked one in view, built on `useScrollHints`.
+ * Spread `scroll` on the `Animated.ScrollView` and put `item(value)` as `onLayout` on each choice's wrapper (or call
+ * `place` with a frame measured another way). A pick scrolls there; layout (first frame, a new text size) puts it there
+ * without motion. `onMove` also gets the frame.
+ */
+export function useRevealStrip<T>(value: T, onMove?: (frame: StripFrame, animated: boolean) => void) {
+  const reduce = useReducedMotion();
+  const { more, scroll } = useScrollHints();
+  const frames = useRef(new Map<T, StripFrame>());
+  const viewport = useRef(0);
+  const reveal = (to: T, animated: boolean) => {
+    const frame = frames.current.get(to);
+    if (!frame) return;
+    onMove?.(frame, animated);
+    scroll.ref.current?.scrollTo({ x: Math.max(0, frame.x + frame.width / 2 - viewport.current / 2), animated: animated && !reduce });
+  };
+  const picked = useEffectEvent(() => reveal(value, true));
+  useEffect(() => picked(), [value]);
+  const place = (v: T, frame: StripFrame) => {
+    frames.current.set(v, frame);
+    if (v === value) reveal(v, false);
+  };
+  return {
+    reduce,
+    more,
+    scroll: {
+      ...scroll,
+      onLayout: (e: LayoutChangeEvent) => {
+        scroll.onLayout(e);
+        viewport.current = e.nativeEvent.layout.width;
+        reveal(value, false);
+      },
+    },
+    place,
+    item: (v: T) => (e: LayoutChangeEvent) => place(v, e.nativeEvent.layout),
+  };
 }
 
 // The library's own types predate React 19's JSX checks.
@@ -29,20 +92,41 @@ const Masked = MaskedView as unknown as ComponentType<{ style?: ViewStyle; maskE
 
 /** The clear room at each end of `EdgeMask` that a `ScrollHint` floats over. */
 const clear = scrollHint.inset + iconSize.inline;
+/** The whole soft end: Android draws it as the scroll view's own fading edge (`fadingEdgeLength`) instead of a mask. */
+export const edgeFade = clear + scrollHint.fade;
 
 /**
  * "There is more this way": a small chevron floating over one end of a horizontal scroller (put it after the `EdgeMask`,
  * in the same row), where the content has already faded out. It takes no room, so the row runs to its edge while there
  * is nothing more and nothing shifts when it comes and goes; it fades in as the row is scrolled away from that end and
- * never moves. Decorative (the scroller itself is what a screen reader moves).
+ * never moves. Decorative (the scroller itself is what a screen reader moves), unless it gets `onPress`: then it is a
+ * button for a mouse (a rail on a desktop, where nothing else scrolls it sideways), pressable only while it shows.
  */
-export function ScrollHint({ side, show }: { side: 'left' | 'right'; show: Edge }) {
+export function ScrollHint({ side, show, onPress }: { side: 'left' | 'right'; show: Edge; onPress?: () => void }) {
   const style = useAnimatedStyle(() => ({ opacity: show.get() }));
+  const [on, setOn] = useState(false);
+  useAnimatedReaction(
+    () => show.get() > 0.5,
+    (now, before) => {
+      if (onPress && now !== before) scheduleOnRN(setOn, now);
+    },
+  );
+  const chevron = <Icon name="chevron" size="inline" color={colors.secondaryLabel} />;
   return (
     <Animated.View
-      pointerEvents="none"
-      style={[{ position: 'absolute', top: 0, bottom: 0, [side]: scrollHint.inset, justifyContent: 'center', transform: [{ scaleX: side === 'left' ? -1 : 1 }] }, style]}>
-      <Icon name="chevron" size="inline" color={colors.secondaryLabel} />
+      pointerEvents={on ? 'box-none' : 'none'}
+      style={[{ position: 'absolute', top: 0, bottom: 0, [side]: onPress ? 0 : scrollHint.inset, justifyContent: 'center', transform: [{ scaleX: side === 'left' ? -1 : 1 }] }, style]}>
+      {onPress ? (
+        <Touchable
+          accessibilityRole="button"
+          accessibilityLabel={t(side === 'left' ? 'common.scrollBack' : 'common.scrollOn')}
+          onPress={onPress}
+          style={{ width: control.md, height: control.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.surfaceRaised, boxShadow: shadow.floating }}>
+          {chevron}
+        </Touchable>
+      ) : (
+        chevron
+      )}
     </Animated.View>
   );
 }
@@ -61,7 +145,8 @@ function MaskEdge({ side, soft }: { side: 'left' | 'right'; soft: Edge }) {
 /**
  * Wraps a horizontal scroller so its content runs out softly at an edge that hides more, towards the chevron, instead
  * of being cut off. A real alpha mask (the bar is glass: there is no background colour a gradient overlay could fade
- * to), so text and pill backgrounds fade alike. The softening comes in with the chevron.
+ * to), so text and pill backgrounds fade alike. The softening comes in with the chevron. iOS and web; Android's day
+ * strip uses its scroll view's own fading edge (`edgeFade`), which needs no mask.
  */
 export function EdgeMask({ more, children }: { more: { left: Edge; right: Edge }; children: ReactNode }) {
   if (process.env.EXPO_OS === 'web') return <WebEdgeMask more={more}>{children}</WebEdgeMask>;
