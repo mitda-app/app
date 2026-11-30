@@ -21,7 +21,7 @@ import { formatDate, formatLong, formatWeekdays } from '@/utils/format';
 
 import { gapLabel } from '../../gaps';
 import { Actions, ExpandRow, InfoCard } from '../../page';
-import { ReasonSheet, useRowAction } from '../actions';
+import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
 import { dots, VenueFilter, type Line } from '../panes';
 import { PinField } from '../pin';
 import { SavedReplies } from '../replies';
@@ -224,6 +224,8 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
   const [asking, setAsking] = useState(false);
   const form = formOf(entry);
   const venue = venueName(entry);
+  // What a source found is discarded, not returned to a venue: nobody sent it (docs/tech/FINDS.md "Discarding a find").
+  const found = entry.kind === 'event' && !OWN_SOURCES.includes(entry.card.source);
   const decide = (approve: boolean, reason?: string) => {
     onDecided();
     run(() => reviewItem({ kind: entry.kind, id: entry.id, approve, reason }), t(approve ? 'manage.admin.approved' : 'manage.inbox.returned'));
@@ -237,7 +239,9 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
   return (
     <>
       <ItemPreview entry={entry} />
-      {locked ? null : asking ? (
+      {locked ? null : asking && found ? (
+        <DiscardSheet eventId={entry.id} onClose={() => setAsking(false)} onDone={onDecided} />
+      ) : asking ? (
         <ReasonBox
           title={t('manage.inbox.returnTitle')}
           hint={t('manage.inbox.returnHint')}
@@ -252,7 +256,7 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
           <Actions>
             <Button icon="check" label={t('manage.admin.approve')} style={grow} onPress={approve} />
             {edit ? <Button variant="tonal" icon="edit" label={editLabel} style={grow} onPress={edit} /> : null}
-            <Button variant="plain" tone="destructive" label={t('manage.inbox.return')} style={grow} onPress={() => setAsking(true)} />
+            <Button variant="plain" tone="destructive" label={found ? t('manage.admin.finds.discard.action') : t('manage.inbox.return')} style={grow} onPress={() => setAsking(true)} />
           </Actions>
           {bulk > 1 && entry.venue ? (
             <Button
@@ -616,7 +620,7 @@ function Conversation({ entry, onDecided, onKeys }: KindProps<'thread'>) {
             label={t('manage.inbox.threadDone')}
             onPress={() => {
               onDecided();
-              run(() => read({ threadId: c.threadId }), t('manage.inbox.threadDoneToast'));
+              run(() => read({ threadId: c.threadId, done: true }), t('manage.inbox.threadDoneToast'));
             }}
           />
         </Actions>

@@ -11,6 +11,8 @@ import { eventChanged } from './changes';
 import { townIdFor } from './cities';
 import { announce } from './follows';
 import { audit, ensureHouse, requireAdmin } from './lib/access';
+import { claimKey, clearClaim } from './lib/inbox';
+import { deleteLinksOf } from './links';
 import type { Fact } from './lib/extract';
 import { fetchableUrl } from './lib/images';
 import { labels, text } from './lib/manage';
@@ -183,6 +185,7 @@ export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places
   if (match?.verdict === 'same') {
     // We have it: this source now watches it too. What it says differently becomes a question (or a silent fix).
     const findId = await ctx.db.insert('finds', { ...base, eventId: match.hit._id });
+    if (f.url && match.hit.review !== 'rejected' && match.hit.startsAt > Date.now()) await askDetail(ctx, source, match.hit._id, f); // its gaps may be on this source's page
     return out((await follow(ctx, source, (await ctx.db.get(findId))!, match.hit, f)) === 'ask');
   }
   if (match) {
@@ -333,6 +336,72 @@ export const redetail = internalMutation({
       }
     }
     return { asked };
+  },
+});
+
+/** Deletes a found draft for good, with its pictures and links. Its finds are the caller's business. */
+async function dropDraft(ctx: MutationCtx, e: Doc<'events'>) {
+  await ctx.db.delete(e._id);
+  if (e.imageId) await ctx.storage.delete(e.imageId);
+  if (e.imageCopyId) await ctx.storage.delete(e.imageCopyId);
+  await deleteLinksOf(ctx, e._id);
+  await clearClaim(ctx, claimKey('review', e._id));
+}
+
+const findsOf = (ctx: QueryCtx, eventId: Id<'events'>) =>
+  ctx.db
+    .query('finds')
+    .withIndex('by_event', (q) => q.eq('eventId', eventId))
+    .take(50);
+
+const MAX_SKIP = 20;
+
+/**
+ * "Verwerfen": an admin's no to what a source found. Not a rejection: nobody is told, the draft is simply deleted.
+ * - `once`: this event only. Its find stays, so the source never brings it again.
+ * - `kind`: the same, and the model is told to leave out its like at this source (`note`, else the title, on `sources.skip`).
+ * - `reread`: read wrongly. The find goes too and the source is read again at once, so it comes back fresh.
+ */
+export const discard = mutation({
+  args: { eventId: v.id('events'), mode: v.union(v.literal('once'), v.literal('kind'), v.literal('reread')), note: v.optional(v.string()) },
+  handler: async (ctx, { eventId, mode, note }) => {
+    const user = await requireAdmin(ctx);
+    const e = await ctx.db.get(eventId);
+    if (!e || OWN_SOURCES.includes(e.source) || e.status !== 'draft') throw new ConvexError('not a find');
+    const mine = await findsOf(ctx, eventId);
+    await dropDraft(ctx, e);
+    const said = note?.trim().slice(0, 120) || e.title;
+    for (const find of mine) {
+      const source = find.sourceId ? await ctx.db.get(find.sourceId) : null;
+      // A "Doppelt?" about this draft is answered by its going; a find of a source is the memory of this no.
+      if (!source || mode === 'reread') await ctx.db.delete(find._id);
+      else if (find.ask) await ctx.db.patch(find._id, noAsk);
+      if (source && mode === 'kind') await ctx.db.patch(source._id, { skip: [said, ...(source.skip ?? []).filter((x) => x !== said)].slice(0, MAX_SKIP) });
+      if (source?.active && mode === 'reread') await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId: source._id, force: true });
+    }
+    await audit(ctx, { user }, 'admin.find.discard', { target: eventId, detail: `${mode}: ${e.title}`.slice(0, 200) });
+  },
+});
+
+/**
+ * One-off: deletes every found draft an admin rejected, with its finds, so the sources bring them again
+ * (`npx convex run finds:clearRejected`). Events entered by hand or by a venue are not touched.
+ */
+export const clearRejected = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const rejected = await ctx.db
+      .query('events')
+      .withIndex('by_review', (q) => q.eq('review', 'rejected'))
+      .take(1000);
+    const titles: string[] = [];
+    for (const e of rejected) {
+      if (OWN_SOURCES.includes(e.source) || e.status !== 'draft') continue;
+      for (const find of await findsOf(ctx, e._id)) await ctx.db.delete(find._id);
+      await dropDraft(ctx, e);
+      titles.push(`${e.source}: ${e.title}`);
+    }
+    return { deleted: titles.length, kept: rejected.length - titles.length, titles };
   },
 });
 
@@ -578,6 +647,8 @@ export const sources = query({
         okAt: s.okAt ?? null,
         fails: s.fails,
         error: s.error ?? null, // a code: 'http 403', 'unreachable', 'gemini 429', 'no key', 'no events', 'no places', 'overpass 504'
+        notes: s.notes ?? '',
+        skip: s.skip ?? [],
         dropped: s.dropped ?? 0, // events the model reported that the page did not back
         count: s.count ?? null,
         reader: s.reader ?? null, // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went
@@ -601,6 +672,8 @@ export const saveSource = mutation({
     placeId: v.optional(v.union(v.id('places'), v.null())), // null = no place; left out = keep it (new: the place it is named after)
     categories: v.optional(v.array(v.string())),
     active: v.optional(v.boolean()),
+    notes: v.optional(v.string()), // left out (older builds) = keep
+    skip: v.optional(v.array(v.string())),
   },
   handler: async (ctx, { sourceId, cityId, kind, ...args }) => {
     const user = await requireAdmin(ctx);
@@ -623,6 +696,8 @@ export const saveSource = mutation({
       placeId: args.placeId === null ? undefined : (args.placeId ?? old?.placeId ?? named?._id),
       categories: labels(args.categories ?? [], 5, 'bad categories'),
       active: args.active ?? true,
+      notes: args.notes === undefined ? old?.notes : args.notes.trim().slice(0, 500) || undefined,
+      skip: args.skip === undefined ? old?.skip : args.skip.map((x) => x.trim().slice(0, 120)).filter(Boolean).slice(0, MAX_SKIP),
     };
     // Another address is another page: what was read before says nothing about it.
     const id = old

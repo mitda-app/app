@@ -20,7 +20,7 @@ const GAP_MS = 6000; // between two sources: gentle on the sites and inside Gemi
 const OSM_EVERY = 23 * HOUR;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_MARKUP = 100_000; // of the page with its links and pictures, sent to the model
-const READER = 'v2:'; // part of a page's hash: raise it when the prompt changes, and every page is read once more
+const READER = 'v3:'; // part of a page's hash: raise it when the prompt changes, and every page is read once more
 const DETAIL_RETRY = 10 * 60_000; // after the model was busy (429, 5xx); three tries
 const MAX_FACTS = 200;
 const AHEAD = 42 * DAY; // further out is picked up when it comes into view: a venue's whole season would flood the queue
@@ -92,7 +92,7 @@ const SHARED_RULES = `- priceMin/priceMax in euros (door price and presale: the 
 const PROMPT = `You extract public events from the text of a venue's or a city's website. ${PAGE_NOTE}
 Return every upcoming event the text lists with a date. Rules:
 - Only what the text states. Never guess, never fill a gap with what is usual. A field the text does not give is left out; a missing field is correct, an invented one is a serious error.
-- Fill every field the text does give: time, end, price, age, venue, link, ticket link, picture, categories.
+- Fill every field the text does give: time, end, price, age, venue, link, ticket link, picture, categories. For every event of the list alike, the last as carefully as the first: url, ticketUrl and image are given for each event that has them.
 - date: YYYY-MM-DD. When the text gives no year, take the next such date on or after today.
 - time and endTime: HH:MM, 24 h, as written (local time). "Einlass" (doors) is not the start when a start ("Beginn") is given.
 - quote: copied character for character from the text, the shortest passage that contains the day of the month and, if you give a time, the start hour. It must appear in the text exactly. Only the words a visitor reads: no brackets and no addresses.
@@ -240,11 +240,18 @@ export const read = internalAction({
         if (facts.length === 0) {
           // No structured data: the model reads the page, but only when its text changed since the last good read.
           const text = pageText(body);
-          hash = await sha(READER + text);
+          // What the admins told the model about this page (docs/tech/FINDS.md "Teaching the reader"): ours, so it is followed.
+          const brief = [
+            s.notes && `EDITORS' NOTES about this page (from us, follow them):\n${s.notes}`,
+            s.skip?.length && `The editors discarded these from this page before. Leave out events of the same kind:\n- ${s.skip.join('\n- ')}`,
+          ]
+            .filter(Boolean)
+            .join('\n\n');
+          hash = await sha(READER + brief + text);
           if (hash === s.hash && !force) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
           // The model reads the page with its links and pictures; what it says is checked against the plain text.
           const markup = pageMarkup(body, got.url).slice(0, MAX_MARKUP);
-          const said = (await gemini(PROMPT, `Today is ${localDate(at, CITY_TZ)}.\n\nTEXT:\n${markup}`, SCHEMA)) as { events?: unknown };
+          const said = (await gemini(PROMPT, `Today is ${localDate(at, CITY_TZ)}.\n\n${brief && brief + '\n\n'}TEXT:\n${markup}`, SCHEMA)) as { events?: unknown };
           const reads = Array.isArray(said.events) ? (said.events as Read[]) : [];
           [facts, reader] = [readFacts(reads, text, markup, CITY_TZ, got.url), 'llm'];
           dropped = reads.length - facts.length;

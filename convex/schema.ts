@@ -769,6 +769,8 @@ export default defineSchema({
     categories: v.array(v.string()), // what its events are; set on every new one
     active: v.boolean(),
     auto: v.boolean(), // an admin's switch: complete new events go live without review (finds.setAuto)
+    notes: v.optional(v.string()), // the admin's words to the model about this page ("nur Konzerte, keine Dinner")
+    skip: v.optional(v.array(v.string())), // kinds of events an admin discarded here: the model leaves their like out (finds.discard)
     hash: v.optional(v.string()), // of the page text the model last read: an unchanged page is not read again
     checkedAt: v.optional(v.number()),
     okAt: v.optional(v.number()), // the last read that worked

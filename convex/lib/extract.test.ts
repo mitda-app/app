@@ -172,12 +172,13 @@ test('readFacts: link, ticket link and picture only when they are the page\'s ow
   const one = (over: object) => readFacts([{ ...read, ...over }], pageText(HTML), pageMarkup(HTML, BASE), TZ, BASE)[0];
   assert.equal(one({}).title, 'Techno Keller'); // link notation in the model's title is taken off
   assert.equal(one({ url: '/e/techno?a=1&b=2' }).url, 'https://club.example/e/techno?a=1&b=2');
-  assert.equal(one({ url: 'https://club.example/e/invented' }).url, undefined);
+  assert.equal(one({ url: 'https://club.example/e/invented' }).url, 'https://club.example/e/techno?a=1&b=2'); // not the invented one: the link on the title
   assert.equal(one({ ticketUrl: 'https://tickets.example/t/1' }).ticketUrl, 'https://tickets.example/t/1');
   assert.equal(one({ ticketUrl: 'https://evil.example/t' }).ticketUrl, undefined);
   assert.equal(one({ image: 'https://club.example/img/techno.jpg' }).image, 'https://club.example/img/techno.jpg');
-  assert.equal(one({ image: 'https://club.example/logo.svg' }).image, undefined); // not offered as a picture
-  assert.equal(one({ image: 'https://tickets.example/t/1' }).image, undefined); // a link is not a picture
+  const lone = (over: object) => readFacts([{ ...read, title: 'Sa 05.12.', ...over }], pageText(HTML), pageMarkup(HTML, BASE), TZ, BASE)[0]; // a title no link carries
+  assert.equal(lone({ image: 'https://club.example/logo.svg' }).image, undefined); // not offered as a picture
+  assert.equal(lone({ image: 'https://tickets.example/t/1' }).image, undefined); // a link is not a picture
   assert.equal(one({ ageMin: 18 }).ageMin, 18);
   assert.equal(one({ free: true }).isFree, undefined); // no such word on this page
 });
@@ -202,4 +203,16 @@ test('detailFacts: checked like a listing, plus the ages it suits', () => {
   });
   assert.deepEqual(d({ ageMin: 16, fitAgeMin: 40, fitAgeMax: 20 }), {}); // no 16 on the page; a range upside down
   assert.deepEqual(detailFacts({ fitAgeMin: 30, ageMin: 18 }, '', '', ''), { fitAgeMin: 30, fitAgeMax: undefined }); // no page: the judgement only
+});
+
+test('readFacts: what the model leaves out, code finds by the title', () => {
+  const read = { title: 'Techno Keller', date: '2026-12-05', time: '22:00', quote: 'Sa 05.12. 22 Uhr' };
+  const one = (html: string, over: object = {}) => readFacts([{ ...read, ...over }], pageText(html), pageMarkup(html, BASE), TZ, BASE)[0];
+  const got = one(HTML); // the picture sits inside the link whose text is the title
+  assert.equal(got.url, 'https://club.example/e/techno?a=1&b=2');
+  assert.equal(got.image, 'https://club.example/img/techno.jpg');
+  // picture and title in two links: the picture is found by its description
+  const two = one('<a href="/e/1"><img src="/1.jpg" alt="Techno Keller"></a> <a href="/e/1">Techno Keller</a> Sa 05.12. 22 Uhr <a href="/e/1">Tickets</a>', { ticketUrl: '/e/1' });
+  assert.deepEqual([two.url, two.image, two.ticketUrl], ['https://club.example/e/1', 'https://club.example/1.jpg', undefined]); // "Tickets" to the event's own page is no ticket link
+  assert.equal(one('<p>Techno Keller Sa 05.12. 22 Uhr</p><a href="/x">Anderes</a>').url, undefined);
 });

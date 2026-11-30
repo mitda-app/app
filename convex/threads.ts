@@ -274,12 +274,14 @@ export const adminSend = mutation({
 });
 
 export const adminRead = mutation({
-  args: { threadId: v.id('threads') },
+  // `done`: "Ohne Antwort erledigt" in the inbox. A conversation without a venue page (a mail contact, a requester) is
+  // only read that way or by answering: merely opening it must not take it out of the inbox, whatever a client sends.
+  args: { threadId: v.id('threads'), done: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { threadId }) => {
+  handler: async (ctx, { threadId, done }) => {
     await requireAdmin(ctx);
     const thread = await ctx.db.get(threadId);
-    if (thread && thread.adminUnread > 0) await ctx.db.patch(threadId, { adminUnread: 0 });
+    if (thread && thread.adminUnread > 0 && (done || thread.organizerId)) await ctx.db.patch(threadId, { adminUnread: 0 });
     return null;
   },
 });

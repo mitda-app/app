@@ -1,4 +1,8 @@
+import { useMutation } from 'convex/react';
 import { useRef, useState } from 'react';
+
+import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
 
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section } from '@/components/form';
@@ -66,5 +70,32 @@ export function ReasonSheet({ onClose, ...form }: ReasonProps & { onClose: () =>
     <SheetHost onClose={onClose}>
       <ReasonForm {...form} onClose={onClose} />
     </SheetHost>
+  );
+}
+
+/**
+ * "Verwerfen": an admin's no to an event a source found (docs/tech/FINDS.md "Discarding a find"). Not a rejection:
+ * nobody is told. The two chips are "only this one" and "read wrongly"; anything typed is a word to the model about
+ * what to leave out at this source from now on.
+ */
+export function DiscardSheet({ eventId, onClose, onDone }: { eventId: string; onClose: () => void; onDone?: () => void }) {
+  const run = useRowAction();
+  const discard = useMutation(api.finds.discard);
+  const f = (key: string) => t(`manage.admin.finds.discard.${key}`);
+  const [once, reread] = [f('once'), f('reread')];
+  return (
+    <ReasonSheet
+      title={f('title')}
+      presets={[once, reread]}
+      action={f('action')}
+      hint={f('hint')}
+      onClose={onClose}
+      onSubmit={(reason) => {
+        onClose();
+        onDone?.();
+        const mode = reason === reread ? 'reread' : !reason || reason === once ? 'once' : 'kind';
+        run(() => discard({ eventId: eventId as Id<'events'>, mode, note: mode === 'kind' ? reason : undefined }), f(mode === 'reread' ? 'rereading' : 'done'));
+      }}
+    />
   );
 }

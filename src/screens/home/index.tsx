@@ -227,7 +227,7 @@ const stopName = (stop: string, city: string) => {
  * "Wie komm ich heim?" on event, place and plan pages: one answer (when to leave, the walk, the departure) that opens the
  * route in the maps app (long-press: Google Maps on iOS), then the reminder switch (a taxi search when nothing runs). Home
  * is the button by the header. Without a home it asks once. `after`: the event's end, or now. `title` + `target` (page path) enable the reminder. `compact` (place
- * pages): the answer alone. `footerCredit={false}`: the page's footer carries the data credit (detail pages).
+ * pages): the answer and the home button, no reminder or Google Maps. `footerCredit={false}`: the page's footer carries the data credit (detail pages).
  */
 export function WayHome({ from, after, title, target, compact, footerCredit = true }: { from: LatLng; after: number; title?: string; target?: string; compact?: boolean; footerCredit?: boolean }) {
   const { home, answer } = useWayHome(from, after);
@@ -295,19 +295,17 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
       <SectionHeader
         title={t('home.section')}
         accessory={
-          compact ? undefined : (
-            // Changing home is rare: a quiet button by the header, not a row in the answer. The street is enough to recognise it.
-            <Button
-              variant="plain"
-              truncate
-              icon="home"
-              label={home.short ?? home.name.split(',')[0]}
-              accessibilityLabel={t('home.change', { name: home.name })}
-              href={{ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }}
-              // Flush with the card's edge, not inset by a button's padding.
-              style={{ paddingHorizontal: 0 }}
-            />
-          )
+          // Changing home is rare: a quiet button by the header, not a row in the answer. The street is enough to recognise it.
+          <Button
+            variant="plain"
+            truncate
+            icon="home"
+            label={home.short ?? home.name.split(',')[0]}
+            accessibilityLabel={t('home.change', { name: home.name })}
+            href={{ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }}
+            // Flush with the card's edge, not inset by a button's padding.
+            style={{ paddingHorizontal: 0 }}
+          />
         }
       />
       <Section footer={[answer?.kind === 'last' || answer?.kind === 'gone' ? status : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ') || undefined}>

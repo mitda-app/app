@@ -29,6 +29,7 @@ export function Decide({
   approved = t('manage.admin.approved'),
   gate,
   reject,
+  discard,
   presets = REJECT_REASONS,
   edit,
   more,
@@ -39,6 +40,8 @@ export function Decide({
   approved?: string;
   gate?: (go: () => void) => void;
   reject: (reason: string | undefined) => Promise<unknown>;
+  /** A found event is discarded, not rejected: this sheet replaces the reason sheet (`DiscardSheet`). */
+  discard?: (close: () => void) => ReactNode;
   presets?: string[];
   edit?: string;
   more?: ReactNode;
@@ -61,9 +64,11 @@ export function Decide({
         <Button variant="tonal" icon="check" label={t('manage.admin.approve')} style={{ flexGrow: 1 }} onPress={() => (gate ? gate(go) : go())} />
         {edit ? <Button variant="tonal" icon="edit" label={t('manage.admin.edit')} style={{ flexGrow: 1 }} onPress={() => router.push(edit as Href)} /> : null}
         {more}
-        <Button variant="plain" tone="destructive" label={t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
+        <Button variant="plain" tone="destructive" label={discard ? t('manage.admin.finds.discard.action') : t('manage.admin.reject')} style={{ flexGrow: 1 }} onPress={() => setAsking(true)} />
       </Actions>
-      {asking ? (
+      {asking && discard ? (
+        discard(() => setAsking(false))
+      ) : asking ? (
         <ReasonSheet
           title={t('manage.admin.rejectTitle')}
           presets={presets}

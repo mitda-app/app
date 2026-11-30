@@ -125,11 +125,21 @@ export function pageMarkup(html: string, base: string) {
 /** A string of the model's without the markup's link notation: what the page shows. */
 const unlink = (s: string) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
 
-/** The addresses a markup holds: its pictures, and everything else it links to. */
+/**
+ * The addresses a markup holds: its pictures, and everything else it links to. Also by what they are called, for
+ * `readFacts`: the link whose text is exactly this (`byText`), the picture described as this (`byAlt`), and the
+ * picture that sits inside the link to an address (`inLink`). The first of each wins.
+ */
 function marks(markup: string) {
-  const images = new Set([...markup.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]));
+  const PICTURE = /!\[([^\]]*)\]\(([^)]+)\)/g;
+  const first = (pairs: [string, string][]) => new Map(pairs.filter(([k]) => k).reverse());
+  const pics = [...markup.matchAll(PICTURE)];
+  const images = new Set(pics.map((m) => m[2]));
   const links = new Set([...markup.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]).filter((u) => !images.has(u)));
-  return { images, links };
+  const byAlt = first(pics.map((m) => [squash(m[1]), m[2]]));
+  const byText = first([...markup.replace(PICTURE, ' ').matchAll(/\[([^[\]]*)\]\(([^)]+)\)/g)].map((m) => [squash(m[1]), m[2]]));
+  const inLink = first([...markup.matchAll(/\[[^[\]]*!\[[^\]]*\]\(([^)]+)\)[^[\]]*\]\(([^)]+)\)/g)].map((m) => [m[2], m[1]]));
+  return { images, links, byAlt, byText, inLink };
 }
 
 type Json = Record<string, unknown>;
@@ -321,6 +331,12 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
     if (end !== undefined && end <= start.at) end += DAY; // "22:00–05:00" ends the next morning
     const categories = [...new Set((r.categories ?? []).filter((c) => EVENT_CATEGORIES.includes(c)))].slice(0, 3);
     const setting = SETTINGS.find((s) => s === r.setting);
+    // The model often leaves the addresses out after the first few events of a long list. Code finds what it can:
+    // the link whose text is the title, and the picture described as the title or sitting inside that link.
+    const { ticketUrl, ...said } = extras(r, text, page, base);
+    const name = squash(title);
+    const url = said.url ?? link(page.byText.get(name));
+    const image = said.image ?? picture(page.byAlt.get(name) ?? (url ? page.inLink.get(url) : undefined));
     return [
       {
         // shortcut: title + day, never the link, so the finds made before the model saw links keep their handle; a moved
@@ -331,7 +347,10 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
         ...(start.noTime && { noTime: true }),
         ...(end !== undefined && { endsAt: end }),
         ...(clean(r.venue) && { venue: clean(r.venue) }),
-        ...extras(r, text, page, base),
+        ...said,
+        ...(url && { url }),
+        ...(ticketUrl && ticketUrl !== url && { ticketUrl }),
+        ...(image && { image }),
         ...(r.cancelled === true && /abgesagt|f(ä|ae)llt aus|entf(ä|ae)llt|cancel/i.test(text) && { cancelled: true }),
         ...(categories.length > 0 && { categories }),
         ...(setting && (setting === 'indoor' || /open.?air|drau(ß|ss)en|outdoor|im freien|biergarten|hof\b|garten/i.test(text)) && { setting }),

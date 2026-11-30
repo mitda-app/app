@@ -20,10 +20,10 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatLong, formatPrice, formatShort } from '@/utils/format';
+import { formatDate, formatLong, formatPrice, formatShort, formatTime } from '@/utils/format';
 
 import { Actions, DangerButton, Submit } from '../page';
-import { useRowAction } from './actions';
+import { DiscardSheet, useRowAction } from './actions';
 import { AdminScreen, dots, ListSkeleton, type Line } from './panes';
 import { Decide, Group } from './inbox/legacy';
 
@@ -152,6 +152,7 @@ function FoundEvent({ e }: { e: Found }) {
     <Decide
       approve={() => review({ kind: 'event', id: e._id, approve: true })}
       reject={(reason) => review({ kind: 'event', id: e._id, approve: false, reason })}
+      discard={(close) => <DiscardSheet eventId={e._id} onClose={close} />}
       edit={editPath(e)}
       facts={[
         dots(formatLong(e.startsAt), e.placeName),
@@ -170,7 +171,19 @@ function sourceLine(s: Source, now: number) {
   const hours = (now - s.checkedAt) / HOUR;
   const ago = hours < 1 ? f('ago.min', { count: Math.max(1, Math.round(hours * 60)) }) : hours < 48 ? f('ago.hours', { count: Math.round(hours) }) : f('ago.days', { count: Math.round(hours / 24) });
   const read = dots(s.count != null && f(s.kind === 'osm' ? 'places' : 'events', { count: s.count }), f('read', { ago }), s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader }));
-  return [read, problem(s)].filter(Boolean).join('\n');
+  return [read, nextLine(s), problem(s)].filter(Boolean).join('\n');
+}
+
+/**
+ * "Nächstes Lesen 21:35": the sources are read at minute 35 of every hour (convex/crons.ts), OpenStreetMap at the first
+ * such run after 23 hours (`OSM_EVERY` in convex/finder.ts). Nothing for a paused source.
+ */
+function nextLine(s: Source) {
+  if (!s.active) return undefined;
+  const from = Math.max(Date.now(), s.kind === 'osm' && s.checkedAt != null ? s.checkedAt + 23 * HOUR : 0);
+  const run = new Date(from).setUTCMinutes(35, 0, 0);
+  const at = run > from ? run : run + HOUR;
+  return f('next', { time: at - Date.now() < 20 * HOUR ? formatTime(at) : formatShort(at) });
 }
 
 const PROBLEMS: Record<string, string> = { unreachable: 'unreachable', 'no key': 'noKey', 'no events': 'noEvents', 'no places': 'noPlaces' };
@@ -214,12 +227,16 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
   const [url, setUrl] = useState(source?.url ?? '');
   const [categories, setCategories] = useState(source?.categories ?? []);
   const [active, setActive] = useState(source?.active ?? true);
+  const [notes, setNotes] = useState(source?.notes ?? '');
+  const [skip, setSkip] = useState(source?.skip ?? []);
+  // shortcut: counts from when the page opened, like the list.
+  const [now] = useState(() => Date.now());
   // The place every event of this source happens at. undefined = untouched (a new source gets the place it is named after).
   const [place, setPlace] = useState<{ _id: Id<'places'>; name: string } | null | undefined>(source?.placeId ? { _id: source.placeId, name: source.placeName ?? '' } : undefined);
   const [search, setSearch] = useState('');
   const hits = useQuery(api.adminContent.places, search.trim().length >= 2 ? { search: search.trim() } : 'skip');
   const submit = async () => {
-    const args = { sourceId: source?._id, cityId, kind, name, url: kind === 'web' ? url : undefined, placeId: place === undefined ? (source ? null : undefined) : (place?._id ?? null), categories, active };
+    const args = { sourceId: source?._id, cityId, kind, name, url: kind === 'web' ? url : undefined, placeId: place === undefined ? (source ? null : undefined) : (place?._id ?? null), categories, active, notes, skip };
     if (await run(() => save(args), saved())) onClose();
   };
   const removeAll = async (sourceId: Id<'sources'>) => {
@@ -233,6 +250,11 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
       {source && problem(source) ? (
         <Section>
           <ListRow icon="warning" title={problem(source)!} />
+        </Section>
+      ) : null}
+      {source ? (
+        <Section>
+          <ListRow icon="time" title={f('status')} subtitle={[sourceLine(source, now)?.split('\n')[0], nextLine(source)].filter(Boolean).join('\n') || undefined} />
         </Section>
       ) : null}
       <Section>
@@ -279,6 +301,14 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
       {kind === 'web' ? (
         <Section title={f('categories')}>
           <ChoiceChips options={CATEGORIES.map((value) => ({ value: value as string, label: category(value) }))} value={categories} onChange={setCategories} />
+        </Section>
+      ) : null}
+      {kind === 'web' ? (
+        <Section title={f('notesTitle')} footer={f('notesHint')}>
+          <Field label={f('notes')} value={notes} onChangeText={setNotes} multiline maxLength={500} />
+          {skip.map((x) => (
+            <ListRow key={x} title={x} subtitle={f('skipClear')} onPress={() => setSkip(skip.filter((y) => y !== x))} />
+          ))}
         </Section>
       ) : null}
       <Section>

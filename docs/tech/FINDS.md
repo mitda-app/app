@@ -2,7 +2,7 @@
 
 > Owner decisions 2026-11-29: the backend looks for new events, new places and changes on its own, every hour; nothing is ever listed twice; admins hear at once when something needs them; a queue in the admin dashboard to check, fill in and decide. A source publishes without review only after an admin switched that on for it, the switch can be taken back, and everything published that way is listed. Pages without structured data are read by Gemini (Google AI Studio key). Instagram is parked.
 > Status: v1 built 2026-11-29. Pure parts are tested, and the reader was tried on real Chemnitz pages (weltecho.eu: 187 events from JSON-LD; c3-chemnitz.de and theater-chemnitz.de have no structured data and need Gemini; chemnitz.de answers bots with 403); the whole run has not yet been tried against the dev deployment (needs a deploy and `GEMINI_API_KEY`).
-> Reworked 2026-11-30 (owner: pictures, minimum age, ticket links and "Passt am besten für" were missing, pages behind the listing were not opened): the model now sees the page's links and pictures, and every new event's own page is read once ([Details](#details-the-events-own-page)). Not yet tried against a deployment either.
+> Reworked 2026-11-30 (owner: pictures, minimum age, ticket links and "Passt am besten für" were missing, pages behind the listing were not opened): the model now sees the page's links and pictures, and every new event's own page is read once ([Details](#details-the-events-own-page)). Run against the deployment 2026-11-30 (brauclub.de: 9 of 9 events with picture, ticket link and "Passt am besten für").
 
 ## The idea in one line
 
@@ -32,11 +32,13 @@ Per web source: an optional **place** (a venue's own calendar: every event happe
 
 ## Reading a source (`convex/finder.ts`, `convex/lib/extract.ts`)
 
-`finder.tick` (cron, minute 35) schedules one `finder.read` per active source, 6 s apart. Pages are asked the way a browser asks (owner, 2026-11-29: browser `User-Agent`, `Accept`, `Accept-Language`), because many sites, chemnitz.de among them, refuse every other client; one retry after 3 s when there is no answer, a 5xx or a 429. Nothing beyond that: no cookies, no challenge solving, no rendering of JavaScript-built pages (a render service is the next step when a source needs it). A read that fails touches nothing but the source's own `fails` and `error`.
+`finder.tick` (cron, minute 35) schedules one `finder.read` per active source, 6 s apart. The Funde screen shows each source's next read ("Nächstes Lesen 21:35", computed on the client from this schedule: keep `nextLine` in `finds.tsx` in step with it). Pages are asked the way a browser asks (owner, 2026-11-29: browser `User-Agent`, `Accept`, `Accept-Language`), because many sites, chemnitz.de among them, refuse every other client; one retry after 3 s when there is no answer, a 5xx or a 429. Nothing beyond that: no cookies, no challenge solving, no rendering of JavaScript-built pages (a render service is the next step when a source needs it). A read that fails touches nothing but the source's own `fails` and `error`.
 
 1. **iCal** (`BEGIN:VCALENDAR`): every `VEVENT`. A repeating event is read as its first date only (shortcut).
 2. **JSON-LD**: every schema.org `Event` in the page's `application/ld+json` blocks, also inside `@graph` and lists.
 3. **Neither:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `finder.ts`): raising it makes every page be read once more.
+
+   The model tends to leave the addresses out after the first events of a long list (seen 2026-11-30 on brauclub.de: 2 of 23). The prompt asks for them for every event, and code fills what is still missing (`readFacts`): the link whose text is exactly the title, and the picture described as the title or sitting inside that link.
 
 Only events of the next 6 weeks are taken (a venue's whole season would flood the queue); later ones come in as they get nearer. Times without an offset are the city's wall clock. A day without a time is kept as `noTime` and never changes a start we have.
 
@@ -92,6 +94,22 @@ A pair an admin called "nicht dasselbe" is never asked again.
 A page that listed events and now lists none counts as a failed read, not as "everything was cancelled".
 
 Found events belong to the place's organizer when a venue runs the place (so the venue sees and manages them and does not enter them again), else to the house organizer. Approving one gives the venue no trust point and no "approved" notice: it was not their submission.
+
+## Discarding a find (`finds.discard`)
+
+Owner, 2026-11-30: saying no to what a source found must not feel like rejecting a venue. A found draft therefore has **"Verwerfen"** instead of "Ablehnen" / "Zurückgeben", in *Funde → Neue Events* and in the inbox (`DiscardSheet`). Nobody is notified and the draft is deleted, not kept as rejected. The sheet has three answers:
+
+| Answer | What happens |
+|---|---|
+| "Nur dieses Event nicht" (or nothing) | The draft goes; its find stays, so this source never brings it again. |
+| "Falsch gelesen, neu lesen" | The draft and its find go, and the source is read again at once: the event comes back fresh. |
+| Anything typed ("keine Krimi-Dinner") | As the first, and the words go on the source's skip list: the model leaves out events of that kind from now on. |
+
+### Teaching the reader
+
+Per web source, on its page: **"Hinweise für die KI"** (`sources.notes`, free text) and under it the skip list (`sources.skip`, the newest 20; tap one to take it back). Both are put in front of the page text as the editors' own words, and both are part of the page's hash, so a change makes the next read ask the model again. Saving a source reads it at once.
+
+`npx convex run finds:clearRejected` deletes every found draft that was rejected the old way, with its finds, so the sources bring them again (one-off, run 2026-11-30).
 
 ## Publishing without review
 
