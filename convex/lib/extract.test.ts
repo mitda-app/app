@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backed, icalEvents, isIcal, jsonLdEvents, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { backed, detailFacts, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -109,12 +109,13 @@ test('readFacts: backed events become facts, the rest is dropped', () => {
       { title: 'Lesung mit Musik', date: '2026-12-11', time: '20:30', free: true, quote: 'Fr 11. 20:30 Lesung mit Musik' },
     ],
     PAGE,
+    `${PAGE} [Techno Keller](https://club.example/e/techno)`,
     TZ,
     'https://club.example/programm',
   );
   assert.deepEqual(facts, [
     {
-      key: 'https://club.example/e/techno',
+      key: 'technokeller|2026-12-05', // never the link: the handle stays what it was before the model saw links
       title: 'Techno Keller',
       startsAt: at('2026-12-05T21:00:00Z'),
       endsAt: at('2026-12-06T04:00:00Z'),
@@ -140,7 +141,7 @@ test('uniqueFacts keeps the first of each key, soonest first', () => {
 
 test('readFacts: an extra the page does not say is dropped, the event stays', () => {
   const read = { title: 'Techno Keller', date: '2026-12-05', time: '22:00', quote: 'Sa 05.12. 22 Uhr Techno Keller' };
-  const one = (over: object) => readFacts([{ ...read, ...over }], PAGE, TZ, 'https://club.example/programm')[0];
+  const one = (over: object) => readFacts([{ ...read, ...over }], PAGE, PAGE, TZ, 'https://club.example/programm')[0];
   assert.equal(one({ priceMin: 8 }).priceMin, 800); // "Eintritt 8 €" is on the page
   assert.equal(one({ priceMin: 15 }).priceMin, undefined); // no 15 anywhere
   assert.equal(one({ priceMin: 15 }).isFree, undefined);
@@ -149,4 +150,56 @@ test('readFacts: an extra the page does not say is dropped, the event stays', ()
   assert.equal(one({ cancelled: true }).cancelled, undefined); // nothing says so
   assert.deepEqual(one({ categories: ['party', 'rave', 'music'] }).categories, ['party', 'music']); // only ours
   assert.equal(one({ setting: 'outdoor' }).setting, undefined); // the page says nothing about outside
+});
+
+const HTML = `<nav><a href="/">Start</a> <a href="#top">nach oben</a></nav>
+<article><a href="/e/techno?a=1&amp;b=2"><img data-src="/img/techno.jpg" alt="Flyer [neu]"><h2>Techno Keller</h2></a>
+<div class="hero" style="background-image:url('/img/bg (1).jpg')"></div><img src="/logo.svg"><img src="data:image/png;base64,AAAA">
+<p>Sa 05.12. 22 Uhr, Eintritt 8 €, ab 18 Jahren. <a href="https://tickets.example/t/1">Tickets</a> <a href="mailto:a@b.example">Mail</a></p></article>`;
+const BASE = 'https://club.example/programm';
+
+test('pageMarkup keeps links and pictures as absolute addresses, pageText stays what a visitor reads', () => {
+  const markup = pageMarkup(HTML, BASE);
+  assert.equal(
+    markup,
+    '[Start](https://club.example/) nach oben [ ![Flyer neu](https://club.example/img/techno.jpg) Techno Keller ](https://club.example/e/techno?a=1&b=2) ![](https://club.example/img/bg%20%281%29.jpg) Sa 05.12. 22 Uhr, Eintritt 8 €, ab 18 Jahren. [Tickets](https://tickets.example/t/1) Mail',
+  );
+  assert.equal(pageText(HTML), 'Start nach oben Techno Keller Sa 05.12. 22 Uhr, Eintritt 8 €, ab 18 Jahren. Tickets Mail');
+});
+
+test('readFacts: link, ticket link and picture only when they are the page\'s own', () => {
+  const read = { title: '[Techno Keller](https://club.example/e/techno?a=1&b=2)', date: '2026-12-05', time: '22:00', quote: 'Sa 05.12. 22 Uhr' };
+  const one = (over: object) => readFacts([{ ...read, ...over }], pageText(HTML), pageMarkup(HTML, BASE), TZ, BASE)[0];
+  assert.equal(one({}).title, 'Techno Keller'); // link notation in the model's title is taken off
+  assert.equal(one({ url: '/e/techno?a=1&b=2' }).url, 'https://club.example/e/techno?a=1&b=2');
+  assert.equal(one({ url: 'https://club.example/e/invented' }).url, undefined);
+  assert.equal(one({ ticketUrl: 'https://tickets.example/t/1' }).ticketUrl, 'https://tickets.example/t/1');
+  assert.equal(one({ ticketUrl: 'https://evil.example/t' }).ticketUrl, undefined);
+  assert.equal(one({ image: 'https://club.example/img/techno.jpg' }).image, 'https://club.example/img/techno.jpg');
+  assert.equal(one({ image: 'https://club.example/logo.svg' }).image, undefined); // not offered as a picture
+  assert.equal(one({ image: 'https://tickets.example/t/1' }).image, undefined); // a link is not a picture
+  assert.equal(one({ ageMin: 18 }).ageMin, 18);
+  assert.equal(one({ free: true }).isFree, undefined); // no such word on this page
+});
+
+test('"frei" is not read out of "Freitag"', () => {
+  const read = { title: 'Lesung', date: '2026-12-11', quote: 'Freitag 11.12. Lesung', free: true };
+  assert.equal(readFacts([read], 'Freitag 11.12. Lesung', '', TZ, BASE)[0].isFree, undefined);
+  assert.equal(readFacts([read], 'Freitag 11.12. Lesung, freier Eintritt', '', TZ, BASE)[0].isFree, true);
+});
+
+test('detailFacts: checked like a listing, plus the ages it suits', () => {
+  const d = (over: object) => detailFacts(over, pageText(HTML), pageMarkup(HTML, BASE), BASE);
+  assert.deepEqual(d({ ageMin: 18, priceMin: 8, ticketUrl: 'https://tickets.example/t/1', image: 'https://club.example/img/techno.jpg', fitAgeMin: 18, fitAgeMax: 30 }), {
+    ticketUrl: 'https://tickets.example/t/1',
+    isFree: false,
+    priceMin: 800,
+    priceMax: 800,
+    ageMin: 18,
+    image: 'https://club.example/img/techno.jpg',
+    fitAgeMin: 18,
+    fitAgeMax: 30,
+  });
+  assert.deepEqual(d({ ageMin: 16, fitAgeMin: 40, fitAgeMax: 20 }), {}); // no 16 on the page; a range upside down
+  assert.deepEqual(detailFacts({ fitAgeMin: 30, ageMin: 18 }, '', '', ''), { fitAgeMin: 30, fitAgeMax: undefined }); // no page: the judgement only
 });

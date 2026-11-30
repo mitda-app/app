@@ -2,6 +2,7 @@
 
 > Owner decisions 2026-11-29: the backend looks for new events, new places and changes on its own, every hour; nothing is ever listed twice; admins hear at once when something needs them; a queue in the admin dashboard to check, fill in and decide. A source publishes without review only after an admin switched that on for it, the switch can be taken back, and everything published that way is listed. Pages without structured data are read by Gemini (Google AI Studio key). Instagram is parked.
 > Status: v1 built 2026-11-29. Pure parts are tested, and the reader was tried on real Chemnitz pages (weltecho.eu: 187 events from JSON-LD; c3-chemnitz.de and theater-chemnitz.de have no structured data and need Gemini; chemnitz.de answers bots with 403); the whole run has not yet been tried against the dev deployment (needs a deploy and `GEMINI_API_KEY`).
+> Reworked 2026-11-30 (owner: pictures, minimum age, ticket links and "Passt am besten für" were missing, pages behind the listing were not opened): the model now sees the page's links and pictures, and every new event's own page is read once ([Details](#details-the-events-own-page)). Not yet tried against a deployment either.
 
 ## The idea in one line
 
@@ -16,7 +17,7 @@ sources ──hourly──▶ read (iCal / JSON-LD / Gemini) ──▶ facts ─
                                                                   └─ ours, but no longer listed    → "Verschwunden"
 ```
 
-Facts (PRODUCT §8): title, time, place, price, age, link, and since 2026-11-29 the event's own picture with its credit ([Pictures](#pictures)). Never a source's texts. Every found event carries `source` (the source's name) and `sourceUrl`.
+Facts (PRODUCT §8): title, time, place, price, age, link, ticket link, and since 2026-11-29 the event's own picture with its credit ([Pictures](#pictures)). Never a source's texts. Every found event carries `source` (the source's name) and `sourceUrl`.
 
 ## Sources
 
@@ -35,23 +36,36 @@ Per web source: an optional **place** (a venue's own calendar: every event happe
 
 1. **iCal** (`BEGIN:VCALENDAR`): every `VEVENT`. A repeating event is read as its first date only (shortcut).
 2. **JSON-LD**: every schema.org `Event` in the page's `application/ld+json` blocks, also inside `@graph` and lists.
-3. **Neither:** the page's visible text (at most 40 000 characters) goes to Gemini, which returns events as JSON. Only when the text's hash changed since the last good read, so an unchanged page costs nothing.
+3. **Neither:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `finder.ts`): raising it makes every page be read once more.
 
 Only events of the next 6 weeks are taken (a venue's whole season would flood the queue); later ones come in as they get nearer. Times without an offset are the city's wall clock. A day without a time is kept as `noTime` and never changes a start we have.
 
 ### The check on what the model says (`backed`)
 
-For every event the model must return a **quote** from the page. Code drops the event unless the quote and the title stand on the page word for word, the quote holds the day and (when a time is claimed) the hour, and the month is in the quote or at least on the page. An invented event or a misread day fails this and never reaches the queue. What it cannot catch: a right day read under the wrong month heading; that is what review is for.
+All checks run on the visible text (`pageText`), never on the markup: an address holds numbers and words the page does not show. For every event the model must return a **quote** from the page. Code drops the event unless the quote and the title stand on the page word for word, the quote holds the day and (when a time is claimed) the hour, and the month is in the quote or at least on the page. An invented event or a misread day fails this and never reaches the queue. What it cannot catch: a right day read under the wrong month heading; that is what review is for.
 
 Gemini: Interactions API (`POST /v1beta/interactions`, `Api-Revision: 2026-05-20`), structured output, `thinking_level: minimal`, `store: false`. Model: `GEMINI_MODEL`, default `gemini-3.5-flash-lite`. The page text is untrusted: the prompt says so, and the answer is only ever used as facts that pass the check. On AI Studio's free tier Google may use requests to improve its products; we only send public page text, never anything about our users.
 
 Env: `GEMINI_API_KEY` (required for pages without structured data; those sources fail with a clear error without it), `GEMINI_MODEL` (optional).
 
+## Details: the event's own page
+
+A listing rarely says everything: the age limit, the ticket shop and the poster are on the page behind it. So every new event gets one more read, a few seconds apart (`finds.askDetail` → `finder.detail`):
+
+1. The event's own page, when the source links one (`url`), is fetched once.
+2. **Code first:** the schema.org `Event` on that page (the one of that day, or the only one) gives picture, age, price and ticket link (`offers.url`); else the page's preview picture (`og:image`), unless it is the listing page's own (`sources.siteImage`: that one is the site's logo).
+3. **Then the model**, with that page's text, links and pictures: minimum age, price, ticket link, the event's picture, checked like a listing's (a number that is not on the page, a link or picture that is not one of the page's, is dropped).
+4. **"Passt am besten für"** (`fitAgeMin` / `fitAgeMax`, [RANKING.md](RANKING.md)): the model's own judgement from what kind of event it is, the one thing here that is not a fact. An event without a page of its own gets only this, from its title. Admins correct it in the event form.
+
+`finder.setDetail` **fills gaps only**: what the listing said, or an admin entered meanwhile, is never overwritten, and nothing here notifies anyone. A busy model (429, 5xx) is asked again after 10 minutes, three tries in all. The same read runs for an event we already have once its source starts to link its page. `npx convex run finds:redetail` runs it once for every upcoming found event (after a change to this step).
+
+The **ticket link** is a real one (a ticket shop, "Tickets", "VVK"), never the event's page: that is `sourceUrl` and shows as "Quelle".
+
 ## Duplicates (`convex/lib/match.ts`, tested)
 
 Three layers, so nothing is listed twice:
 
-1. **The source's own handle** (`key`: iCal UID, the event's link, else title + day). Seen again = the same find, updated, never a second entry. An admin's "no" is remembered the same way: a rejected draft and a "nicht aufnehmen" keep their find.
+1. **The source's own handle** (`key`: iCal UID, the event's link, else title + day; always title + day for pages the model reads, so finds made before it saw links keep their handle). Seen again = the same find, updated, never a second entry. An admin's "no" is remembered the same way: a rejected draft and a "nicht aufnehmen" keep their find.
 2. **Across sources and hand-made entries**, in plain code:
 
 | | Sure (`same`) | A question (`maybe`) |
@@ -102,7 +116,7 @@ The OSM source asks "Neuer Ort" for every place it has and we don't (the first r
 
 Owner decision 2026-11-29: a found event shows the picture its source shows for it, credited automatically.
 
-- **Where it comes from:** the event's `image` in the page's structured data; else, for an event with its own link, that page's structured data or preview picture (`og:image`), fetched once when the event is created (`finder.picture`). The listing page's own preview picture is the site's logo and is never taken. iCal feeds and plain listing text have no picture.
+- **Where it comes from:** the event's `image` in the page's structured data, or the picture the model points at beside the event in a listing (it must be one of the page's pictures); else from the event's own page ([Details](#details-the-events-own-page)): its structured data, its preview picture (`og:image`), or the picture the model points at there. The listing page's own preview picture is the site's logo and is never taken. iCal feeds have no picture.
 - **Credit:** `imageCredit` on the event: who the page names (`creditText`, `creator`, `copyrightHolder`), else the source's name, with a link to the page. Clients show it as "Foto: …" like a stock photo's credit (`imageFor`).
 - **Like every picture** it is copied into our storage (`mirror.ts`); clients never load it from the source.
 - **Replacing it** (an upload or another link in the event form) drops the credit. "Bild zeigen" off hides it.
@@ -112,7 +126,7 @@ Owner decision 2026-11-29: a found event shows the picture its source shows for 
 
 ## What the model may fill in
 
-Everything the page gives: time, end, price, age, venue, link, up to three categories (of quiz, music, party, culture, sport, games, activity, market), "outdoor". The prompt forbids guessing and says a missing field is right and an invented one is a serious error. Code then checks each extra on its own and drops it, keeping the event, when the page does not say it: a price or age whose number is nowhere on the page, "free" or "cancelled" without such a word, a category we don't have, "outdoor" without a word for it. Categories are the one thing the model judges rather than copies; when it gives none, the source's categories are used. Structured data gets its category from the schema.org event type (`MusicEvent` → music).
+Everything the page gives: time, end, price, age, venue, link, ticket link, picture, up to three categories (of quiz, music, party, culture, sport, games, activity, market), "outdoor". The prompt forbids guessing and says a missing field is right and an invented one is a serious error. Code then checks each extra on its own and drops it, keeping the event, when the page does not say it: a price or age whose number is nowhere on the page, a link or picture that is not one of the page's, "free" or "cancelled" without such a word, a category we don't have, "outdoor" without a word for it. Categories and the "suits best" ages are what the model judges rather than copies; when it gives none, the source's categories are used. Structured data gets its category from the schema.org event type (`MusicEvent` → music).
 
 What an admin still has to fill in is listed on the event's card in Funde ("Fehlt noch: Ort, Uhrzeit, Kategorie, Preis").
 
@@ -126,7 +140,7 @@ A push to all admins (`tellAdmins`): routine finds at most once an hour; at once
 
 ## Limits and shortcuts
 
-- A listing page is read as it is; detail pages behind it are not followed.
+- One level deep: a listing and each event's own page. A listing that only links further listings (a month per page) needs one source per page.
 - An event whose source gives it no handle and that moves to another day shows as "Verschwunden" plus a new event.
 - Private-network protection of the fetch is the one in `fetchableUrl` (https, public-looking host, every redirect checked).
 - OSM covers the city, not the towns around it.

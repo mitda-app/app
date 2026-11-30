@@ -1,7 +1,7 @@
 import { useQueries } from 'convex/react';
-import type { FunctionReference } from 'convex/server';
+import { getFunctionName, makeFunctionReference, type FunctionReference } from 'convex/server';
 import type { Href } from 'expo-router';
-import { useState, type ReactNode } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import { Linking, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
@@ -36,6 +36,7 @@ export type Msg = {
   attachments?: { name: string; type: string; size: number; url: string | null }[];
 };
 type PageOf = { messages: Msg[]; more: boolean };
+const NONE: number[] = [];
 
 const KIND_ICON: Record<string, keyof typeof icons> = { event: 'calendar', deal: 'deal', series: 'repeat', place: 'store', request: 'inbox' };
 const dayFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, weekday: 'long', day: 'numeric', month: 'long' });
@@ -50,10 +51,16 @@ export function useThreadPages<P extends PageOf>(query: FunctionReference<'query
   const [state, setState] = useState<{ key: string; cursors: number[]; kept: Msg[] }>({ key, cursors: [], kept: [] });
   // Another conversation: start over (state derived from props, set while rendering).
   if (state.key !== key) setState({ key, cursors: [], kept: [] });
-  const cursors = state.key === key ? state.cursors : [];
-  const results = useQueries(
-    (args === 'skip' ? {} : Object.fromEntries([undefined, ...cursors].map((before, i) => [String(i), { query, args: before === undefined ? args : { ...args, before } }]))) as Parameters<typeof useQueries>[0],
-  );
+  const cursors = state.key === key ? state.cursors : NONE;
+  // `api.x.y` is a new object on every read and callers pass `args` inline, so the queries are built from the name and
+  // the key: `useQueries` subscribes again (setting state while rendering) whenever it is handed a new object.
+  const name = getFunctionName(query);
+  const queries = useMemo(() => {
+    if (key === 'skip') return {};
+    const base = JSON.parse(key) as Record<string, unknown>;
+    return Object.fromEntries([undefined, ...cursors].map((before, i) => [String(i), { query: makeFunctionReference<'query'>(name), args: before === undefined ? base : { ...base, before } }]));
+  }, [name, key, cursors]);
+  const results = useQueries(queries as Parameters<typeof useQueries>[0]);
   const pages = [undefined, ...cursors].map((_, i) => results[String(i)] as P | undefined | Error);
   for (const p of pages) if (p instanceof Error) throw p;
   const loaded = pages.filter((p): p is P => !!p && !(p instanceof Error));

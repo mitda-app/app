@@ -16,7 +16,7 @@ Goal: a 19-year-old and a 35-year-old open the same city and each sees what suit
 | Fit | Learned taste: category → 0..1 | What the person saves, plans, votes for and redeems (`convex/taste.ts`, weights as in [HYPE.md](HYPE.md); one save ≈ 0.17, six ≈ 1) | ×(1 + 0.7 × taste), up to ×1.7. From 0.3 on the category counts as "liked". |
 | Fit | The viewer's chosen interests | `users.interests` (setup, account). "Everything" and guests = no preference. | Match ×1.5. The stronger of taste and interest counts; nothing matching while we know their taste ×0.8 |
 | Fit | "Weniger davon": the categories the person turned down, the places and series they muted | `users.less`, chosen on a pick (account only, `convex/less.ts`) | Category ×0.5 (`LESS`), and it is never "liked" or the pick's reason; the item's other categories still count. A muted place or series keeps its score but is **never a pick**. Neither is ever the lead or "Mal was anderes". |
-| Fit | Age prior: `fitAgeMin` / `fitAgeMax` on events ("suits best") | Admin now; an LLM pass at scrape/publish time later (step 3). | Inside ×1.2; outside −10 % per year, floor ×0.4. **Ignored when an interest matches.** |
+| Fit | Age prior: `fitAgeMin` / `fitAgeMax` on events ("suits best") | The model proposes it for every found event ([FINDS.md](FINDS.md) "Details"); the admin's value wins. Events entered by hand: admin only. | Inside ×1.2; outside −10 % per year, floor ×0.4. **Ignored when an interest matches.** |
 | Context | Deal, crew signal, weather badge, free + viewer under 20 | Already in the feed rows | ×1.2, ×1.5, rain ×0.6 / sun ×1.2 / cold ×0.9, ×1.2 |
 | Context | Distance | Measured on the device (`useNear`); the position is never sent | ≤ 1 km ×1.15, > 5 km ×0.9 |
 | Time | Already running (started over 30 min ago) | The clock | ×0.6 |
@@ -70,7 +70,7 @@ Money never buys a tier: deals count in *context*, the tier is editorial.
 
 | Step | What |
 |---|---|
-| 3 | LLM pass over title + description at scrape time and on publish: proposes `fitAge*` and "long-running"; admin override wins |
+| 3 | LLM pass on publish for events entered by hand (found events have it: [FINDS.md](FINDS.md) "Details"), and "long-running"; admin override wins |
 | 4 | Long-running exhibitions as "läuft noch bis …" instead of a daily event. Events over several days are built ([above](#several-days)), but only look back 7 days: an exhibition of months needs its own presentation and a by-end index |
 | 5 | Behaviour per age group correcting the prior ("Weniger davon" is built, see above) |
 

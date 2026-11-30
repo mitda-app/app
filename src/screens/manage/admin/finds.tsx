@@ -50,7 +50,7 @@ function changes({ event: e, fact, fields }: Row) {
     endsAt: [e.endsAt != null && formatLong(e.endsAt), fact.endsAt != null && formatLong(fact.endsAt)],
     price: [formatPrice(e), formatPrice({ isFree: fact.isFree ?? false, priceMin: fact.priceMin ?? null, priceMax: fact.priceMax })],
     ageMin: [age(e.ageMin), age(fact.ageMin)],
-    ticketUrl: [null, fact.url], // the queue's brief of our event has no ticket link
+    ticketUrl: [null, fact.ticketUrl], // the queue's brief of our event has no ticket link
     cancelled: [state(e.status === 'cancelled'), state(!!fact.cancelled)],
   };
   return fields.map((k) => `${field(k)}: ${pairs[k][0] || '–'} → ${pairs[k][1] || '–'}`);

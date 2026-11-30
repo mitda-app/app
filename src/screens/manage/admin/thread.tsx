@@ -49,9 +49,12 @@ export function AdminThread({ target, about, compact, onSent }: { target: Thread
   const threadId = data?.thread?._id;
   const unread = data?.thread?.unread ?? 0;
 
+  // Only the venue's own page marks it read by being open. In the inbox a conversation stays until it is answered or
+  // marked done there: opening a card (wide web opens the first one by itself) must not make it vanish.
+  const onVenuePage = !compact && !!data?.organizerId;
   useEffect(() => {
-    if (!compact && threadId && unread > 0) read({ threadId }).catch(() => {});
-  }, [compact, threadId, unread, read]);
+    if (onVenuePage && threadId && unread > 0) read({ threadId }).catch(() => {});
+  }, [onVenuePage, threadId, unread, read]);
 
   if (!data) {
     return (

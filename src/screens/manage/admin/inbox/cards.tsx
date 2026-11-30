@@ -595,9 +595,11 @@ function CloseRound({ roundId }: { roundId: Id<'rounds'> }) {
   );
 }
 
-/** message: the venue (or requester) wrote last. Answering is the decision; the entry leaves once it is read. */
+/** message: the venue, a requester or a mail contact wrote last. It stays until it is answered or marked done here. */
 function Conversation({ entry, onDecided, onKeys }: KindProps<'thread'>) {
   const c = entry.card;
+  const run = useRowAction();
+  const read = useMutation(api.threads.adminRead);
   useKeys(onKeys, null);
   const target = c.organizerId ? { organizerId: c.organizerId } : c.requestId ? { requestId: c.requestId } : { threadId: c.threadId };
   return (
@@ -605,6 +607,19 @@ function Conversation({ entry, onDecided, onKeys }: KindProps<'thread'>) {
       <View style={padded}>
         {/* A mail contact has no venue page to read the rest on: its card shows the whole exchange. */}
         <AdminThread compact={!c.email} target={target} onSent={onDecided} />
+        {/* Nothing to answer (a thank-you, spam): it leaves the inbox without a reply. */}
+        <Actions>
+          <Button
+            variant="plain"
+            tone="secondaryLabel"
+            icon="check"
+            label={t('manage.inbox.threadDone')}
+            onPress={() => {
+              onDecided();
+              run(() => read({ threadId: c.threadId }), t('manage.inbox.threadDoneToast'));
+            }}
+          />
+        </Actions>
       </View>
     </Section>
   );

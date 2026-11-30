@@ -12,7 +12,8 @@ export type Fact = {
   endsAt?: number;
   noTime?: boolean; // the source names a day only: startsAt is that day's 00:00
   venue?: string; // the place as the source writes it
-  url?: string;
+  url?: string; // the event's own page
+  ticketUrl?: string; // where its tickets are sold
   isFree?: boolean;
   priceMin?: number;
   priceMax?: number;
@@ -82,6 +83,55 @@ export const pageText = (html: string) =>
     .replace(/\s+/g, ' ')
     .trim();
 
+const attr = (tag: string, name: string) => new RegExp(`\\s${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s>]+))`, 'i').exec(tag)?.slice(1).find((x) => x !== undefined);
+/** An address as the page's markup writes it: absolute, http(s), no fragment, no brackets (they end a mark). */
+function abs(raw: string | null | undefined, base: string) {
+  try {
+    const u = new URL(decode(clean(raw)), base);
+    u.hash = '';
+    return /^https?:$/.test(u.protocol) ? u.toString().replace(/\(/g, '%28').replace(/\)/g, '%29') : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * `pageText` with the page's links and pictures kept, for the model: `[text](address)` and `![description](address)`.
+ * Pictures: <img> (also lazy ones) and CSS backgrounds set on the tag. Checks never run on this: its addresses hold
+ * numbers and words the page does not show.
+ */
+export function pageMarkup(html: string, base: string) {
+  const img = (src: string | undefined, alt = '') => {
+    const u = src ? abs(src, base) : undefined;
+    return u && !/\.svg(\?|$)/i.test(u) ? ` ![${clean(alt).replace(/[[\]]/g, '')}](${u}) ` : ' ';
+  };
+  const here = abs(base, base);
+  return decode(
+    html
+      .replace(/<(script|style|noscript|svg|template)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<!--[\s\S]*?-->/g, ' ')
+      .replace(/<img\b[^>]*>/gi, (tag) => img(attr(tag, 'data-src') ?? attr(tag, 'data-lazy-src') ?? attr(tag, 'src') ?? attr(tag, 'srcset')?.trim().split(/\s/)[0], attr(tag, 'alt')))
+      .replace(/<[a-z][^>]*\sstyle\s*=[^>]*>/gi, (tag) => tag + img(/url\(\s*(?:'([^']+)'|"([^"]+)"|([^)\s]+))/i.exec(decode(attr(tag, 'style') ?? ''))?.slice(1).find(Boolean)))
+      .replace(/<a\b([^>]*)>([\s\S]*?)<\/a>/gi, (_, attrs: string, inner: string) => {
+        const u = abs(attr(`<a ${attrs}`, 'href'), base);
+        return u && u !== here ? ` [${inner}](${u}) ` : ` ${inner} `;
+      })
+      .replace(/<[^>]+>/g, ' '),
+  )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+/** A string of the model's without the markup's link notation: what the page shows. */
+const unlink = (s: string) => s.replace(/!\[[^\]]*\]\([^)]*\)/g, ' ').replace(/\[([^\]]*)\]\([^)]*\)/g, '$1');
+
+/** The addresses a markup holds: its pictures, and everything else it links to. */
+function marks(markup: string) {
+  const images = new Set([...markup.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)].map((m) => m[1]));
+  const links = new Set([...markup.matchAll(/\]\(([^)]+)\)/g)].map((m) => m[1]).filter((u) => !images.has(u)));
+  return { images, links };
+}
+
 type Json = Record<string, unknown>;
 const list = (x: unknown): unknown[] => (Array.isArray(x) ? x : x == null ? [] : [x]);
 const isEvent = (node: Json) => list(node['@type']).some((t) => typeof t === 'string' && /Event$/.test(t));
@@ -117,6 +167,7 @@ export function jsonLdEvents(html: string, tz: string): Fact[] {
     const venue = list(n.location).map((l) => (l && typeof l === 'object' ? decode(clean((l as Json).name)) : clean(l)))[0];
     const age = /^(\d{1,2})\s*(-|\+|$)/.exec(clean(n.typicalAgeRange));
     const url = link(n.url);
+    const ticketUrl = offers.map((o) => link(o.url)).find((u) => u && u !== url);
     // image: a link, an ImageObject, or a list of either; the first usable one.
     const img = list(n.image)
       .map((i) => (i && typeof i === 'object' ? { url: picture((i as Json).url ?? (i as Json).contentUrl), node: i as Json } : { url: picture(i), node: null }))
@@ -133,6 +184,7 @@ export function jsonLdEvents(html: string, tz: string): Fact[] {
         ...(end && !end.noTime && end.at > start.at && { endsAt: end.at }),
         ...(venue && { venue }),
         ...(url && { url }),
+        ...(ticketUrl && { ticketUrl }),
         ...(free ? { isFree: true } : prices.length > 0 && { isFree: false, priceMin: Math.min(...prices), priceMax: Math.max(...prices) }),
         ...(age && +age[1] <= 21 && { ageMin: +age[1] }),
         ...(/Cancelled/i.test(clean(n.eventStatus)) && { cancelled: true }),
@@ -193,6 +245,8 @@ export type Read = {
   endTime?: string | null;
   venue?: string | null;
   url?: string | null;
+  ticketUrl?: string | null;
+  image?: string | null; // the event's own picture, one of the page's
   free?: boolean | null;
   priceMin?: number | null; // euros
   priceMax?: number | null;
@@ -214,9 +268,9 @@ const squash = (s: string) => fold(s).replace(/\s+/g, ' ').trim(); // fold turns
  */
 export function backed(r: Read, text: string) {
   const hay = squash(text);
-  const quote = squash(r.quote ?? '');
+  const quote = squash(unlink(r.quote ?? ''));
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date ?? '');
-  if (!date || quote.length < 5 || !hay.includes(quote) || !hay.includes(squash(r.title ?? ''))) return false;
+  if (!date || quote.length < 5 || !hay.includes(quote) || !hay.includes(squash(unlink(r.title ?? '')))) return false;
   const nums = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
   const [month, day] = [+date[2], +date[3]];
   if (!nums(quote).includes(day)) return false;
@@ -227,49 +281,77 @@ export function backed(r: Read, text: string) {
 }
 
 /**
- * The model's events that the page backs, as facts. `base` resolves relative links.
- * Every extra it reports is checked on its own and dropped (the event stays) when the page does not say it: a price or
- * an age whose number is nowhere on the page, "free" or "cancelled" without such a word, a category we don't have.
+ * What the model says beyond the event itself, each checked on its own and dropped when the page does not say it: a
+ * link or a picture that is not one of the page's, a price or an age whose number is nowhere on the page, "free"
+ * without such a word. `text` is what the page shows; `page` the addresses of its markup (`pageMarkup`).
  */
-export function readFacts(reads: Read[], text: string, tz: string, base: string): Fact[] {
+function extras(r: Pick<Read, 'url' | 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin'>, text: string, page: ReturnType<typeof marks>, base: string) {
+  const on = (raw: string | null | undefined, set: Set<string>) => [abs(raw, base)].find((u) => u !== undefined && set.has(u));
+  const url = link(on(r.url, page.links));
+  const ticketUrl = link(on(r.ticketUrl, page.links));
+  const image = picture(on(r.image, page.images));
+  const says = (n: number) => new RegExp(`(^|\\D)${Math.floor(n)}(\\D|$)`).test(text); // the number stands on the page
+  const euros = [r.priceMin, r.priceMax].filter((n): n is number => typeof n === 'number');
+  const priced = euros.length > 0 && euros.every(says);
+  const [min, max] = priced ? [cents(r.priceMin ?? undefined), cents(r.priceMax ?? undefined)] : [undefined, undefined];
+  const low = min ?? max;
+  const free = r.free === true && /\bfrei(e[rnm]?)?\b|kostenlos|gratis|umsonst|free\b/i.test(text); // not "Freitag"
+  return {
+    ...(url && { url }),
+    ...(ticketUrl && ticketUrl !== url && { ticketUrl }),
+    ...(free ? { isFree: true } : low !== undefined && low > 0 && { isFree: false, priceMin: low, priceMax: Math.max(low, max ?? low) }),
+    ...(Number.isInteger(r.ageMin) && r.ageMin! >= 0 && r.ageMin! <= 21 && says(r.ageMin!) && { ageMin: r.ageMin! }),
+    ...(image && { image }),
+  };
+}
+
+/**
+ * The model's events that the page backs, as facts. `base` resolves relative links. Every extra it reports is checked
+ * on its own and dropped (the event stays) when the page does not say it (`extras`), also "cancelled" without such a
+ * word and a category we don't have.
+ */
+export function readFacts(reads: Read[], text: string, markup: string, tz: string, base: string): Fact[] {
+  const page = marks(markup);
   return reads.flatMap((r): Fact[] => {
     if (!backed(r, text)) return [];
     const start = parseWhen(r.time ? `${r.date}T${r.time}` : r.date, tz);
-    const title = clean(r.title);
+    const title = clean(unlink(r.title));
     if (!start || title.length < 2) return [];
     let end = r.time && r.endTime ? parseWhen(`${r.date}T${r.endTime}`, tz)?.at : undefined;
     if (end !== undefined && end <= start.at) end += DAY; // "22:00–05:00" ends the next morning
-    let url: string | undefined;
-    try {
-      url = r.url ? link(new URL(r.url, base).toString()) : undefined;
-    } catch {
-      url = undefined;
-    }
-    const says = (n: number) => new RegExp(`(^|\\D)${Math.floor(n)}(\\D|$)`).test(text); // the number stands on the page
-    const euros = [r.priceMin, r.priceMax].filter((n): n is number => typeof n === 'number');
-    const priced = euros.length > 0 && euros.every(says);
-    const [min, max] = priced ? [cents(r.priceMin ?? undefined), cents(r.priceMax ?? undefined)] : [undefined, undefined];
-    const low = min ?? max;
-    const free = r.free === true && /frei|kostenlos|gratis|umsonst|free\b/i.test(text);
     const categories = [...new Set((r.categories ?? []).filter((c) => EVENT_CATEGORIES.includes(c)))].slice(0, 3);
     const setting = SETTINGS.find((s) => s === r.setting);
     return [
       {
-        key: url && url !== base ? url : madeKey(title, start.at, tz),
+        // shortcut: title + day, never the link, so the finds made before the model saw links keep their handle; a moved
+        // date is then a new event. Key by the link (and re-key the old finds) when that hurts.
+        key: madeKey(title, start.at, tz),
         title,
         startsAt: start.at,
         ...(start.noTime && { noTime: true }),
         ...(end !== undefined && { endsAt: end }),
         ...(clean(r.venue) && { venue: clean(r.venue) }),
-        ...(url && { url }),
-        ...(free ? { isFree: true } : low !== undefined && low > 0 && { isFree: false, priceMin: low, priceMax: Math.max(low, max ?? low) }),
-        ...(Number.isInteger(r.ageMin) && r.ageMin! >= 0 && r.ageMin! <= 21 && says(r.ageMin!) && { ageMin: r.ageMin! }),
+        ...extras(r, text, page, base),
         ...(r.cancelled === true && /abgesagt|f(ä|ae)llt aus|entf(ä|ae)llt|cancel/i.test(text) && { cancelled: true }),
         ...(categories.length > 0 && { categories }),
         ...(setting && (setting === 'indoor' || /open.?air|drau(ß|ss)en|outdoor|im freien|biergarten|hof\b|garten/i.test(text)) && { setting }),
       },
     ];
   });
+}
+
+/** What the model reports about one event from the event's own page (convex/finder.ts `detail`). */
+export type Detail = Pick<Read, 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin'> & {
+  fitAgeMin?: number | null; // the ages it suits best: the model's judgement, not a fact (docs/tech/RANKING.md)
+  fitAgeMax?: number | null;
+};
+
+/** The model's details the event's page backs (`extras`), and its "suits best" ages when they make a range. */
+export function detailFacts(d: Detail, text: string, markup: string, base: string): Pick<Fact, 'ticketUrl' | 'image' | 'isFree' | 'priceMin' | 'priceMax' | 'ageMin'> & { fitAgeMin?: number; fitAgeMax?: number } {
+  const age = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99 ? n : undefined);
+  const [from, to] = [age(d.fitAgeMin), age(d.fitAgeMax)];
+  const fit = (from !== undefined || to !== undefined) && (from === undefined || to === undefined || from <= to);
+  return { ...extras(d, text, marks(markup), base), ...(fit && { fitAgeMin: from, fitAgeMax: to }) };
 }
 
 /** One fact per key (a page that lists an event twice), soonest first. */

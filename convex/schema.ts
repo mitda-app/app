@@ -75,6 +75,7 @@ export const fact = v.object({
   noTime: v.optional(v.boolean()),
   venue: v.optional(v.string()),
   url: v.optional(v.string()),
+  ticketUrl: v.optional(v.string()),
   isFree: v.optional(v.boolean()),
   priceMin: v.optional(v.number()),
   priceMax: v.optional(v.number()),
@@ -776,6 +777,7 @@ export default defineSchema({
     dropped: v.optional(v.number()), // events of the last good read the model reported but the page did not back
     count: v.optional(v.number()), // events (places) on the last good read
     reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went
+    siteImage: v.optional(v.string()), // the page's own preview picture at the last good read: the site's, never an event's
   })
     .index('by_city', ['cityId'])
     .index('by_active', ['active']),

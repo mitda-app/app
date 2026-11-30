@@ -23,15 +23,16 @@ import { mergeEvents, mergePlaces } from './merge';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 
-type Source = Doc<'sources'> & { siteImage?: string }; // siteImage: the page's own preview picture on this read (finder.ts)
+type Source = Doc<'sources'> & { details?: number }; // details: the detail reads scheduled in this run (`askDetail`)
 type Find = Doc<'finds'>;
 export type Spot = NonNullable<Find['spot']>;
 
 const URGENT_MS = 2 * DAY; // a question about an event this close is pushed at once
 const QUEUE = 100;
+const DETAIL_GAP_MS = 5000; // between two detail reads: gentle on the site and inside Gemini's per-minute limits
 
 /** Everything of a fact that can change what we show: two facts with the same signature say the same. */
-const sig = (f: Fact | undefined) => f && JSON.stringify([f.title, f.startsAt, f.endsAt, f.noTime, f.isFree, f.priceMin, f.priceMax, f.ageMin, f.cancelled, f.url]);
+const sig = (f: Fact | undefined) => f && JSON.stringify([f.title, f.startsAt, f.endsAt, f.noTime, f.isFree, f.priceMin, f.priceMax, f.ageMin, f.cancelled, f.url, f.ticketUrl]);
 const isPublic = (e: Doc<'events'>) => e.status === 'published' || e.status === 'cancelled';
 
 /** A push to every admin. Routine questions at most once an hour; urgent ones always. */
@@ -75,6 +76,15 @@ async function eventCandidates(ctx: QueryCtx, cityId: Id<'cities'>, item: { star
 /** Complete enough to go live unseen: a place, a time, categories. Everything else waits for an admin to fill it in. */
 const complete = (source: Source, f: Fact, place: Doc<'places'> | null) => !!place && !f.noTime && !f.cancelled && (f.categories?.length || source.categories.length) > 0;
 
+/** Has the event's own page (and the model) asked for what the listing left out (`finder.detail`), one after the other. */
+async function askDetail(ctx: MutationCtx, source: Source, eventId: Id<'events'>, f: Fact) {
+  source.details = (source.details ?? 0) + 1;
+  await ctx.scheduler.runAfter(source.details * DETAIL_GAP_MS, internal.finder.detail, {
+    ...{ eventId, title: f.title, startsAt: f.startsAt, creator: source.name, not: source.siteImage },
+    url: f.url && f.url !== source.url ? f.url : undefined,
+  });
+}
+
 async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: Doc<'places'> | null, publish: boolean) {
   const pageUrl = f.url ?? source.url;
   const eventId = await ctx.db.insert('events', {
@@ -91,7 +101,7 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
     priceMin: f.isFree ? undefined : f.priceMin,
     priceMax: f.isFree ? undefined : f.priceMax,
     ageMin: f.ageMin,
-    ticketUrl: f.url,
+    ticketUrl: f.ticketUrl,
     source: source.name,
     sourceUrl: pageUrl,
     // The event's own picture from the page, credited to who the page names, else to the source ("Pictures" in FINDS.md).
@@ -101,8 +111,7 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
   });
   await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
   await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
-  // No picture in the listing: the event's own page may have one.
-  if (!f.image && f.url && f.url !== source.url) await ctx.scheduler.runAfter(0, internal.finder.picture, { eventId, url: f.url, creator: source.name, not: source.siteImage });
+  await askDetail(ctx, source, eventId, f);
   await announce(ctx, 'events', eventId);
   return eventId;
 }
@@ -142,6 +151,8 @@ export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places
     // Gone = an admin deleted the draft; the find stays as the memory of that "no".
     if (!event) return out(false);
     if (find.ask === 'gone') await ctx.db.patch(find._id, noAsk); // it is listed again
+    // The source now links the event's own page: read it once for what our entry still lacks.
+    if (f.url && !find.fact?.url && event.startsAt > Date.now()) await askDetail(ctx, source, event._id, f);
     if (sig(f) === sig(find.settled)) {
       await ctx.db.patch(find._id, { seenAt: Date.now(), ...(find.ask === 'change' && sig(f) !== sig(find.fact) && { fact: f, ...noAsk }) });
       return out(false);
@@ -297,6 +308,31 @@ export const sweep = internalMutation({
     for (const p of places) if (await flagDuplicate(ctx, 'places', p._id, true)) found++;
     for (const e of events) if (await flagDuplicate(ctx, 'events', e._id, true)) found++;
     return { places: places.length, events: events.length, found };
+  },
+});
+
+/**
+ * One-off: has the details of every upcoming event the sources found read again (`npx convex run finds:redetail`).
+ * Fills gaps only. shortcut: one transaction over all finds; page it when there are more than a few thousand.
+ */
+export const redetail = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    let asked = 0;
+    for (const s of await ctx.db.query('sources').take(500)) {
+      const source: Source = s;
+      const mine = await ctx.db
+        .query('finds')
+        .withIndex('by_source_key', (q) => q.eq('sourceId', s._id))
+        .take(2000);
+      for (const find of mine) {
+        const event = find.eventId && find.fact ? await ctx.db.get(find.eventId) : null;
+        if (!event || !find.fact || event.startsAt < Date.now() || event.status === 'hidden') continue;
+        source.details = asked++; // one queue across all sources
+        await askDetail(ctx, source, event._id, find.fact);
+      }
+    }
+    return { asked };
   },
 });
 

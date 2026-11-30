@@ -100,7 +100,7 @@ export function differs(e: Shown, f: Fact): Field[] {
     endsAt: f.endsAt !== undefined && f.endsAt !== e.endsAt,
     price,
     ageMin: f.ageMin !== undefined && f.ageMin !== e.ageMin,
-    ticketUrl: f.url !== undefined && e.ticketUrl === undefined,
+    ticketUrl: f.ticketUrl !== undefined && e.ticketUrl === undefined,
     cancelled: !!f.cancelled !== (e.status === 'cancelled') && (e.status === 'published' || e.status === 'cancelled'),
   };
   return FIELDS.filter((k) => is[k]);
@@ -115,7 +115,7 @@ export function applied(e: Shown, f: Fact, fields: Field[]) {
     ...(has('endsAt') && { endsAt: f.endsAt }),
     ...(has('price') && { isFree: f.isFree!, priceMin: f.isFree ? undefined : f.priceMin, priceMax: f.isFree ? undefined : f.priceMax }),
     ...(has('ageMin') && { ageMin: f.ageMin }),
-    ...(has('ticketUrl') && { ticketUrl: f.url }),
+    ...(has('ticketUrl') && { ticketUrl: f.ticketUrl }),
     ...(has('cancelled') && { status: f.cancelled ? ('cancelled' as const) : ('published' as const) }),
   };
 }

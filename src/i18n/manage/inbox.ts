@@ -58,6 +58,8 @@ export const de = {
   pulled: 'Rausgenommen. %{venue} ist eine Stufe runter.',
 
   // Report
+  threadDone: 'Ohne Antwort erledigt',
+  threadDoneToast: 'Erledigt',
   resolve: 'Erledigt',
   upheld: 'Erledigt, war berechtigt',
   upheldConfirm: 'War die Meldung berechtigt?',
@@ -175,6 +177,8 @@ export const en: typeof de = {
   pullHint: 'This takes it out of the feed and moves %{venue} down one level. The reason goes to the venue as a message.',
   pulled: 'Taken down. %{venue} is one level down.',
 
+  threadDone: 'Done, no reply needed',
+  threadDoneToast: 'Done',
   resolve: 'Done',
   upheld: 'Done, it was right',
   upheldConfirm: 'Was the report right?',

@@ -57,7 +57,7 @@ const fact = (over: object = {}) => ({ key: 'k', title: 'Karaoke', startsAt: T, 
 
 test('differs: only what the source states and we show differently', () => {
   assert.deepEqual(differs(shown, fact()), []);
-  assert.deepEqual(differs(shown, fact({ startsAt: T + HOUR, isFree: true, url: 'https://x.example/t', ageMin: 18 })), ['startsAt', 'price', 'ageMin', 'ticketUrl']);
+  assert.deepEqual(differs(shown, fact({ startsAt: T + HOUR, isFree: true, ticketUrl: 'https://x.example/t', ageMin: 18 })), ['startsAt', 'price', 'ageMin', 'ticketUrl']);
   assert.deepEqual(differs(shown, fact({ startsAt: T - 22 * HOUR, noTime: true })), []); // a day alone says nothing about the hour
   assert.deepEqual(differs(shown, fact({ cancelled: true })), ['cancelled']);
   assert.deepEqual(differs({ ...shown, status: 'draft' }, fact({ cancelled: true })), []); // nothing public to cancel
