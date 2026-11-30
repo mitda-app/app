@@ -1,11 +1,11 @@
 // The "Bild" group of the place and event forms (docs/tech/DATA_MODEL.md#images).
 import { useMutation } from 'convex/react';
-import { Image } from 'expo-image';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Field, Section, SwitchRow } from '@/components/form';
+import { Photo } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
 import { colors, radius, space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
@@ -66,12 +66,9 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
     <Section title={t('manage.shell.image.title')} footer={t('manage.shell.image.inherit')}>
       {shown ? (
         <View style={{ padding: space.lg }}>
-          <Image
-            source={shown}
-            contentFit="cover"
-            accessibilityLabel={t('manage.shell.image.current')}
-            style={{ width: '100%', aspectRatio: 16 / 9, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}
-          />
+          <View style={{ width: '100%', aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}>
+            <Photo uri={shown} frame={16 / 9} alt={t('manage.shell.image.current')} />
+          </View>
         </View>
       ) : null}
       <View style={{ padding: space.lg }}>

@@ -7,6 +7,7 @@ import { useToast } from '@/components/toast';
 import { useVisitHint } from '@/hooks/use-visit-hint';
 import { t } from '@/i18n';
 import { addToCalendar } from '@/utils/calendar';
+import { trackUse } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
 import { publicUrl } from '@/utils/share';
 
@@ -33,6 +34,7 @@ export function useAddToCalendar({ id, title, startsAt, endsAt, location, path =
   const end = endOf({ startsAt, endsAt });
   if (end <= now) return undefined;
   return () => {
+    trackUse('calendar');
     // A sign they mean to go: "Wie war's?" asks the morning after (docs/tech/VISITS.md). Signed in only; other ids than an event's are ignored.
     hint?.(id, 'calendar');
     return addToCalendar({ id, title, startsAt, endsAt: end, location, url: publicUrl(path) }).catch(() => {

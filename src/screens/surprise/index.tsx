@@ -30,6 +30,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
 import { formatTime } from '@/utils/format';
+import { trackUse } from '@/utils/funnel';
 import { guestToken, rememberEvening, savedName } from '@/utils/guest';
 import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
@@ -91,6 +92,8 @@ export function Surprise() {
   // Getting home: the evening is cut to end by then (HomeLine's "Rechtzeitig heim"). Kept through "Neu mischen".
   const [endBy, setEndBy] = useState<number>();
   const { slug } = useCity();
+  // Opening this page starts an evening (`trackUse`: once per session).
+  useEffect(() => trackUse('surprise', slug), [slug]);
 
   const built = useQuery(api.surprise.build, {
     citySlug: slug,

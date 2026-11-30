@@ -18,12 +18,16 @@ import { Band, Faq, P, Pitch, SiteHero, SitePage, Steps } from './shell';
 // Apple's TestFlight app in the App Store, and our public beta invite (App Store Connect → TestFlight → public link).
 const TESTFLIGHT_APP = 'https://apps.apple.com/app/testflight/id899247664';
 const INVITE = process.env.EXPO_PUBLIC_TESTFLIGHT_URL || undefined;
-
-const INTRO = ['what', 'get', 'join'] as const;
+// Android has no TestFlight: testers install our own APK, served from wherever this points (.env.example).
+const APK = process.env.EXPO_PUBLIC_ANDROID_APK_URL || undefined;
 
 const FAQ = ['cost', 'account', 'web', 'full', 'updates', 'feedback', 'language', 'stop'] as const;
+const DROID_FAQ = ['safe', 'updates', 'full', 'stop'] as const;
 
-/** /hallo/testflight: how to get the iPhone beta, for testers we send the link to. Linked from nowhere and never indexed. */
+/**
+ * /hallo/testflight: how to get the beta, for testers we send the link to. iPhone: through TestFlight; Android: our APK.
+ * Linked from nowhere and never indexed.
+ */
 export function TestFlight() {
   // Known only after hydration (the server can't see the phone): a desktop gets a code to open this page on the iPhone.
   const platform = useSyncExternalStore(
@@ -33,15 +37,16 @@ export function TestFlight() {
   );
   const open = (url: string) => Linking.openURL(url);
   const [intro, setIntro] = useState(true);
+  const android = platform === 'android';
 
   return (
-    <SitePage overlay={intro && platform === 'ios' ? <Intro open={open} done={() => setIntro(false)} /> : null}>
-      <SiteHero tone="poster" size="loose" eyebrow={t('site.beta.pageTitle')} art={null}>
+    <SitePage overlay={intro && platform !== 'desktop' ? <Intro android={android} open={open} done={() => setIntro(false)} /> : null}>
+      <SiteHero tone="poster" size="loose" eyebrow={t(android ? 'site.beta.droid.pageTitle' : 'site.beta.pageTitle')} art={null}>
         <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
           {t('site.beta.title')}
         </ThemedText>
         <P lead enter={2}>
-          {t(platform === 'android' ? 'site.beta.android' : 'site.beta.lead')}
+          {t(android ? 'site.beta.droid.lead' : 'site.beta.lead')}
         </P>
         {platform === 'desktop' ? (
           <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, alignSelf: 'flex-start', padding: space.lg, borderRadius: radius.xxl, backgroundColor: onPoster.card, boxShadow: shadow.floating }}>
@@ -49,7 +54,11 @@ export function TestFlight() {
             <ThemedText style={[brandBodyBold, { color: onPoster.label, maxWidth: site.rail }]}>{t('site.beta.scan')}</ThemedText>
           </Appear>
         ) : null}
-        {platform === 'android' ? null : (
+        {android ? (
+          <View {...m('in', 3)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+            {APK ? <Button accessibilityRole="link" icon="external" label={t('site.beta.droid.getApp')} onPress={() => open(APK)} style={{ minHeight: control.lg }} /> : <P>{t('site.beta.droid.noApk')}</P>}
+          </View>
+        ) : (
           <View {...m('in', 3)} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
             <Button accessibilityRole="link" icon="external" label={t('site.beta.getApp')} onPress={() => open(TESTFLIGHT_APP)} style={{ minHeight: control.lg }} />
             {INVITE ? (
@@ -64,31 +73,35 @@ export function TestFlight() {
       <Band tone="soft">
         <Pitch>{t('site.beta.stepsTitle')}</Pitch>
         <Steps
-          steps={[
-            { title: t('site.beta.steps.get.title'), body: t('site.beta.steps.get.body'), family: 'blue' },
-            { title: t('site.beta.steps.join.title'), body: t('site.beta.steps.join.body'), family: 'yellow' },
-            { title: t('site.beta.steps.open.title'), body: t('site.beta.steps.open.body'), family: 'green' },
-          ]}
+          steps={(android ? (['get', 'allow', 'open'] as const).map((k) => `site.beta.droid.steps.${k}`) : (['get', 'join', 'open'] as const).map((k) => `site.beta.steps.${k}`)).map((k, i) => ({
+            title: t(`${k}.title`),
+            body: t(`${k}.body`),
+            family: (['blue', 'yellow', 'green'] as const)[i],
+          }))}
         />
       </Band>
 
       <Band>
         <Pitch>{t('site.beta.faqTitle')}</Pitch>
-        <Faq rows={FAQ.map((k) => ({ q: t(`site.beta.faq.${k}.q`), a: t(`site.beta.faq.${k}.a`), d: t(`site.beta.faq.${k}.d`) }))} />
+        <Faq rows={(android ? DROID_FAQ.map((k) => `site.beta.droid.faq.${k}`) : FAQ.map((k) => `site.beta.faq.${k}`)).map((k) => ({ q: t(`${k}.q`), a: t(`${k}.a`), d: t(`${k}.d`) }))} />
       </Band>
     </SitePage>
   );
 }
 
 /**
- * Full-screen onboarding over the page on an iPhone, one step at a time: what mitda is, get TestFlight, tap the invite.
- * Then (or on Skip) the page itself, with the FAQ. Shortcut: the step lives in memory, a reload starts over.
+ * Full-screen onboarding over the page on a phone, one step at a time: what mitda is, then iPhone: get TestFlight, tap
+ * the invite; Android: get our APK, allow the install. Then (or on Skip) the page itself, with the FAQ.
+ * Shortcut: the step lives in memory, a reload starts over.
  */
-function Intro({ open, done }: { open: (url: string) => void; done: () => void }) {
+function Intro({ android, open, done }: { android: boolean; open: (url: string) => void; done: () => void }) {
   const [step, setStep] = useState(0);
+  const INTRO = android ? (['what', 'get', 'allow'] as const) : (['what', 'get', 'join'] as const);
   const key = INTRO[step];
+  const text = key === 'what' ? 'site.beta.intro.what' : android ? `site.beta.droid.intro.${key}` : `site.beta.intro.${key}`;
   const next = () => (step === INTRO.length - 1 ? done() : setStep(step + 1));
-  const action = key === 'get' ? TESTFLIGHT_APP : key === 'join' ? INVITE : undefined;
+  const action = key !== 'get' ? (key === 'join' ? INVITE : undefined) : android ? APK : TESTFLIGHT_APP;
+  const missing = android ? key === 'get' && !APK && 'site.beta.droid.noApk' : key === 'join' && !INVITE && 'site.beta.noInvite';
 
   return (
     <Animated.View
@@ -109,12 +122,12 @@ function Intro({ open, done }: { open: (url: string) => void; done: () => void }
 
         <Swap id={key} dx={space.xl} style={{ flex: 1, justifyContent: 'center', gap: space.lg }}>
           <ThemedText variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
-            {t(`site.beta.intro.${key}.title`)}
+            {t(`${text}.title`)}
           </ThemedText>
           <P lead color={onPoster.label}>
-            {t(`site.beta.intro.${key}.body`)}
+            {t(`${text}.body`)}
           </P>
-          {key === 'join' && !INVITE ? <P color={onPoster.label}>{t('site.beta.noInvite')}</P> : null}
+          {missing ? <P color={onPoster.label}>{t(missing)}</P> : null}
         </Swap>
 
         <View style={{ gap: space.sm }}>
@@ -122,7 +135,7 @@ function Intro({ open, done }: { open: (url: string) => void; done: () => void }
             <Button label={t('site.beta.intro.what.cta')} onPress={next} style={{ minHeight: control.lg }} />
           ) : (
             <>
-              {action ? <Button accessibilityRole="link" icon="external" label={t(`site.beta.intro.${key}.cta`)} onPress={() => open(action)} style={{ minHeight: control.lg }} /> : null}
+              {action ? <Button accessibilityRole="link" icon="external" label={t(`${text}.cta`)} onPress={() => open(action)} style={{ minHeight: control.lg }} /> : null}
               <Button variant="tonal" label={t('site.beta.intro.done')} onPress={next} style={{ minHeight: control.lg }} />
             </>
           )}

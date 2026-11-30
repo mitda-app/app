@@ -17,7 +17,8 @@ import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useNear } from '@/hooks/use-near';
-import { useTabFocused } from '@/hooks/use-tab-focused';
+import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
+import { trackUse } from '@/utils/funnel';
 import { pinsOf } from '@/utils/map-pins';
 import type { LatLng } from '@/utils/near';
 
@@ -61,6 +62,7 @@ export function MapScreen() {
   );
   const router = useRouter();
   const tabFocused = useTabFocused();
+  useTabUse('tabMap');
   const { pos: me, from } = useNear();
   const [centre, setCentre] = useState<LatLng>();
   // Another place picked (the pin on the bar): the camera flies there, like the locate button (set during render, as below).
@@ -141,7 +143,10 @@ export function MapScreen() {
           me={me}
           centre={centre}
           focus={spot?.id}
-          onPinPress={(id) => router.push({ pathname: '/p/[id]', params: { id } })}
+          onPinPress={(id) => {
+            trackUse('mapPin', slug);
+            router.push({ pathname: '/p/[id]', params: { id } });
+          }}
         />
       )}
     </TitledScreen>

@@ -4,6 +4,7 @@ import { router } from 'expo-router';
 import { Share } from 'react-native';
 
 import { visitorPlatform } from '@/utils/app-links';
+import { trackUse } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
 import { WEB_ORIGIN } from '@/utils/origins';
 
@@ -19,6 +20,7 @@ export const publicUrl = (path: string) => (WEB_ORIGIN ? WEB_ORIGIN + path : Lin
  * 'failed' when neither worked.
  */
 export async function shareLink(path: string, title: string): Promise<'shared' | 'copied' | 'failed'> {
+  trackUse('shareItem');
   const url = publicUrl(path);
   if (web && !(visitorPlatform() && navigator.share)) {
     if (await copyLink(path)) return 'copied';
@@ -70,6 +72,7 @@ const modes = { walk: ['w', 'walking'], transit: ['r', 'transit'], car: ['d', 'd
 
 /** Directions from `from` to `to` in that travel mode, in Apple Maps or Google Maps (whose universal link opens the app when it's installed, else the website). */
 function openDirections(app: 'apple' | 'google', from: LatLng, to: LatLng, mode: keyof typeof modes) {
+  trackUse('route');
   const a = `${from.lat},${from.lng}`;
   const b = `${to.lat},${to.lng}`;
   const [apple, google] = modes[mode];
@@ -89,6 +92,7 @@ export const openRoute = (from: LatLng, to: LatLng, mode: keyof typeof modes) =>
  * `at`: a point the address doesn't say, e.g. an entrance of a big site; `query` is then only the label of its pin.
  */
 export function openInMaps(query: string, at?: LatLng) {
+  trackUse('route');
   const q = encodeURIComponent(query);
   const ll = at && `${at.lat},${at.lng}`;
   const url = apple()

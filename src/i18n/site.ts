@@ -240,6 +240,27 @@ export const de = {
   },
   // /hallo/testflight (src/screens/site/testflight.tsx): the iPhone beta, for testers we send the link to.
   beta: {
+    droid: {
+      pageTitle: 'Android-Beta',
+      lead: 'Auf Android lädst du mitda direkt bei uns, als App-Datei. Ein Tipp zum Laden, einmal Installieren erlauben, fertig. Dauert etwa zwei Minuten.',
+      getApp: 'mitda laden',
+      noApk: 'Die Android-Datei ist noch nicht da. Schau bald nochmal vorbei.',
+      intro: {
+        get: { title: 'Lade dir mitda.', body: 'Tipp unten, dein Handy lädt die App-Datei. Fragt Chrome, ob du die Datei wirklich laden willst, tipp auf Trotzdem herunterladen.', cta: 'mitda laden' },
+        allow: { title: 'Installieren erlauben.', body: 'Öffne die Datei, wenn sie fertig ist. Fragt Android, ob Chrome Apps installieren darf: Einstellungen, Zulassen, zurück, dann Installieren.' },
+      },
+      steps: {
+        get: { title: 'mitda laden', body: 'Tipp auf „mitda laden“. Die App-Datei landet in deinen Downloads. Warnt Chrome dich, tipp auf Trotzdem herunterladen: Die Datei ist von uns.' },
+        allow: { title: 'Installieren', body: 'Öffne die Datei. Beim ersten Mal fragt Android, ob Chrome Apps installieren darf. Tipp auf Einstellungen, erlaube es, geh zurück und tipp auf Installieren.' },
+        open: { title: 'mitda öffnen', body: 'mitda liegt jetzt bei deinen Apps wie jede andere. Öffnen, fertig.' },
+      },
+      faq: {
+        safe: { q: '„Ist das sicher?“', a: 'Ja, die Datei ist von uns.', d: 'Android warnt bei jeder App, die nicht aus dem Play Store kommt. mitda kommt bald auch in den Play Store, bis dahin gibt’s die Beta hier.' },
+        updates: { q: '„Wie krieg ich Updates?“', a: 'Die meisten kommen von allein.', d: 'Kleine Updates holt sich mitda beim Öffnen selbst. Braucht es mal eine neue Datei, lad sie einfach hier nochmal und installier sie drüber. Deine Sachen bleiben.' },
+        full: { q: '„Es klappt nicht.“', a: 'Sag uns Bescheid.', d: 'Schreib der Person, die dir den Link geschickt hat, welches Handy du hast und wo es hängt. Dann kümmern wir uns.' },
+        stop: { q: '„Wie hör ich wieder auf?“', a: 'Löschen wie jede andere App.', d: 'Halt das mitda-Symbol gedrückt und tipp auf Deinstallieren.' },
+      },
+    },
     pageTitle: 'iPhone-Beta',
     intro: {
       skip: 'Überspringen',
@@ -251,9 +272,8 @@ export const de = {
     },
     title: 'Sei vor allen anderen mitda.',
     lead: 'Die Beta läuft über TestFlight, Apples kostenlose App zum Testen neuer Apps. Zwei Tipps unten, dann bist du drin. Dauert etwa zwei Minuten.',
-    android: 'Die Beta gibt’s erst mal nur fürs iPhone, und du bist auf Android. Öffne die Seite auf einem iPhone oder warte auf die Android-Version.',
     qr: 'QR-Code für diese Seite',
-    scan: 'Du bist am Computer. Halt die Kamera deines iPhones auf den Code, dann geht die Seite dort auf.',
+    scan: 'Du bist am Computer. Halt die Kamera deines Handys auf den Code, dann geht die Seite dort auf.',
     getApp: '1. TestFlight laden',
     join: '2. Bei mitda mitmachen',
     noInvite: 'Der Einladungslink ist noch nicht offen. Schau bald nochmal vorbei.',
@@ -500,6 +520,27 @@ export const en: typeof de = {
     },
   },
   beta: {
+    droid: {
+      pageTitle: 'Android beta',
+      lead: 'On Android you get mitda straight from us, as an app file. One tap to download, allow the install once, done. It takes about two minutes.',
+      getApp: 'Get mitda',
+      noApk: 'The Android file isn’t up yet. Check back here soon.',
+      intro: {
+        get: { title: 'Get mitda.', body: 'Tap below and your phone downloads the app file. If Chrome asks whether you really want it, tap Download anyway.', cta: 'Get mitda' },
+        allow: { title: 'Allow the install.', body: 'Open the file once it’s done. If Android asks whether Chrome may install apps: Settings, Allow, back, then Install.' },
+      },
+      steps: {
+        get: { title: 'Get mitda', body: 'Tap “Get mitda”. The app file lands in your downloads. If Chrome warns you, tap Download anyway: the file is ours.' },
+        allow: { title: 'Install', body: 'Open the file. The first time, Android asks whether Chrome may install apps. Tap Settings, allow it, go back and tap Install.' },
+        open: { title: 'Open mitda', body: 'mitda is now with your apps like any other. Open it and you’re done.' },
+      },
+      faq: {
+        safe: { q: '“Is this safe?”', a: 'Yes, the file is ours.', d: 'Android warns about every app that isn’t from the Play Store. mitda is coming to the Play Store soon, until then the beta is here.' },
+        updates: { q: '“How do I get updates?”', a: 'Most come by themselves.', d: 'mitda fetches small updates itself when you open it. If it ever needs a new file, just get it here again and install it over the old one. Your things stay.' },
+        full: { q: '“It doesn’t work.”', a: 'Let us know.', d: 'Message whoever sent you this link with your phone model and where it got stuck. We’ll sort it out.' },
+        stop: { q: '“How do I stop testing?”', a: 'Delete it like any other app.', d: 'Press and hold the mitda icon, then Uninstall.' },
+      },
+    },
     pageTitle: 'iPhone beta',
     intro: {
       skip: 'Skip',
@@ -511,9 +552,8 @@ export const en: typeof de = {
     },
     title: 'Try mitda before everyone else.',
     lead: 'The beta runs through TestFlight, Apple’s free app for testing new apps. Two taps below and you’re in. It takes about two minutes.',
-    android: 'The beta is iPhone-only for now, and you are on Android. Open this page on an iPhone, or wait for the Android version.',
     qr: 'QR code for this page',
-    scan: 'You’re on a computer. Point your iPhone’s camera at this code to open this page there.',
+    scan: 'You’re on a computer. Point your phone’s camera at this code to open this page there.',
     getApp: '1. Get TestFlight',
     join: '2. Join the mitda beta',
     noInvite: 'The invite link isn’t open yet. Check back here soon.',

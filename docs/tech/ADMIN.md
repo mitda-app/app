@@ -12,7 +12,7 @@ Decided with the owner on 2026-11-29. Venue side: [MANAGE.md](MANAGE.md). This f
 | **Venues** | `/manage/admin/organizers`, `…/organizer/[id]` | Every venue by "stuck longest"; a venue's page is its journey, its waiting items, its conversation, its notes, its trust level |
 | **Inhalte** | `/manage/admin/content` (+ finds, drop, links, stale under it) | All places, events, deals, series |
 | **Leute** | `/manage/admin/users` | Users, bans |
-| **Zahlen** | `/manage/admin/numbers` | The old overview: coverage, raw numbers, redemptions |
+| **Zahlen** | `/manage/admin/numbers` | People (installs, online, active, returning, what they make and use: [NUMBERS.md](NUMBERS.md)), coverage, raw numbers, redemptions |
 | Verlauf | `/manage/admin/log` | Audit log |
 
 A search field that finds venues, places, events, deals and users sits on every admin screen.

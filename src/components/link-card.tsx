@@ -1,6 +1,5 @@
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { Image } from 'expo-image';
 import { openBrowserAsync } from 'expo-web-browser';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useContext, useEffect, useRef, useState } from 'react';
@@ -11,6 +10,7 @@ import { api } from '@convex/_generated/api';
 import { SectionHeader, cardSurface } from '@/components/card';
 import { DetailScroll } from '@/components/detail';
 import { Icon } from '@/components/icon';
+import { Photo } from '@/components/media';
 import { Appear, Spotlight } from '@/components/motion';
 import { Rail } from '@/components/rail';
 import { StaggerIn } from '@/components/stagger-in';
@@ -20,6 +20,8 @@ import { colors, duration, railCard, space, type icons } from '@/constants/theme
 import { t } from '@/i18n';
 
 type Platform = 'instagram' | 'tiktok' | 'web';
+/** The picture's width / height. */
+const PICTURE = 1.6;
 export type LinkCardData = FunctionReturnType<typeof api.links.forItem>[number] & {
   about?: { kind: 'event' | 'place'; _id: string; name: string } | null;
 };
@@ -65,8 +67,8 @@ export function LinkCard({ link, href, wide }: { link: LinkCardData; href?: Href
       href={href ?? (link.url as Href)}
       onPress={href ? undefined : () => openLink(link)}>
       {link.image ? (
-        <View style={{ aspectRatio: 1.6, backgroundColor: colors.fill }}>
-          <Image source={link.image} style={{ flex: 1 }} contentFit="cover" transition={duration.image} accessibilityIgnoresInvertColors />
+        <View style={{ aspectRatio: PICTURE, backgroundColor: colors.fill }}>
+          <Photo uri={link.image} frame={PICTURE} />
         </View>
       ) : null}
       <View style={{ padding: space.md, gap: space.xxs }}>

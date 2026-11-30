@@ -1,6 +1,6 @@
 // Server-side fetch of a user-given URL (link previews, image copies): every redirect hop's host is checked before we
 // connect to it, so a link can't point us at an internal address.
-import { fetchableUrl } from './images';
+import { fetchableUrl } from './images.ts';
 
 /** The final response and its URL, or null when a hop is not fetchable, the fetch fails or there are too many redirects. */
 export async function fetchChecked(url: string, headers: Record<string, string>, hops = 4) {

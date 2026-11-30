@@ -27,7 +27,7 @@ import { useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { useGate } from '@/hooks/use-nudge';
 import { useSharePlan } from '@/hooks/use-share-plan';
-import { useTabFocused } from '@/hooks/use-tab-focused';
+import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { CrewTonight, tonightOf, useCrewTonight } from '@/screens/crew/tonight';
@@ -97,6 +97,7 @@ export function PlansScreen() {
   const poster = usePoster();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const focused = useTabFocused();
+  useTabUse('tabPlans');
   const trayCount = usePlanCount();
   const draft = useSharePlan();
   const me = useMe();

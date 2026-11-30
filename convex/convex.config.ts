@@ -31,6 +31,8 @@ const app = defineApp({
     ANDROID_PACKAGE: v.optional(v.string()), // default de.mitda.app
     GEMINI_API_KEY: v.optional(v.string()), // Google AI Studio: reads source pages without structured data (docs/tech/FINDS.md)
     GEMINI_MODEL: v.optional(v.string()), // default gemini-3.5-flash-lite
+    INSTAGRAM_TOKEN: v.optional(v.string()), // Meta app system-user token: reads venues' public posts (docs/tech/FINDS.md "Instagram")
+    INSTAGRAM_USER_ID: v.optional(v.string()), // our own Instagram account's id, the one the token belongs to
     ATTEST_ENFORCE: v.optional(v.string()), // '1' = deal claims from the app need an attested device
     // Mail replies into conversations (docs/tech/ADMIN.md "Setup after deploy"); unset = mails say "answer in the app".
     RESEND_WEBHOOK_SECRET: v.optional(v.string()), // whsec_… of the Resend webhook for email.received

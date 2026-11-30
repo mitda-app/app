@@ -1,17 +1,18 @@
 import { Image } from 'expo-image';
 import { openBrowserAsync } from 'expo-web-browser';
 import type { Href } from 'expo-router';
-import type { ReactNode } from 'react';
-import { View } from 'react-native';
+import { useReducer, type ReactNode } from 'react';
+import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Pop } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { brandArt, brandArtFor, colors, duration, type icons, radius, shadow, space, stickerTilt } from '@/constants/theme';
+import { brandArt, brandArtFor, colors, duration, type icons, photoBackdrop, radius, shadow, space, stickerTilt } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
 import { hashString } from '@/utils/hash';
+import { showsWhole } from '@/utils/photo-fit';
 
 export type Kind = 'event' | 'place';
 /** Credit of a free stock photo (convex/lib/stock.ts). Required by CC BY, so it is shown wherever the photo is. */
@@ -86,7 +87,7 @@ export function Media({
         rounded ? { borderRadius: radius.xl, borderCurve: 'continuous' } : null,
       ]}>
       {image ? (
-        <Image source={image} alt={alt ?? ''} style={{ flex: 1 }} contentFit="cover" transition={duration.image} accessibilityIgnoresInvertColors />
+        <Photo uri={image} frame={aspect} alt={alt} />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View
@@ -125,6 +126,46 @@ export function Media({
           {children}
         </View>
       ) : null}
+    </View>
+  );
+}
+
+// Each photo's real shape (width / height) once loaded: a frame that mounts again (lists recycle, pages reopen) fits it on its first frame.
+const shapes = new Map<string, number>();
+
+/**
+ * A photo filling its frame (the parent sets the frame's size), whatever shape the source sent. Close to the frame's
+ * shape it is cropped to fill; far off (a portrait flyer in a 2:1 card, a square logo, a panorama) it shows whole, over
+ * a blurred, filled copy of itself, so nothing is cut off and no bars show. The frame never changes size.
+ */
+export function Photo({ uri, frame, alt }: { uri: string; /** The frame's width / height. */ frame: number; alt?: string }) {
+  const [, loaded] = useReducer((n: number) => n + 1, 0);
+  const whole = showsWhole(shapes.get(uri) ?? 0, frame);
+  return (
+    <View style={{ flex: 1 }}>
+      {whole ? (
+        <Image
+          source={uri}
+          accessible={false}
+          contentFit="cover"
+          blurRadius={photoBackdrop.blur}
+          transition={duration.image}
+          style={[StyleSheet.absoluteFill, { transform: [{ scale: photoBackdrop.zoom }] }]}
+        />
+      ) : null}
+      <Image
+        source={uri}
+        alt={alt ?? ''}
+        style={{ flex: 1 }}
+        contentFit={whole ? 'contain' : 'cover'}
+        transition={duration.image}
+        accessibilityIgnoresInvertColors
+        onLoad={({ source: { width, height } }) => {
+          if (!width || !height || shapes.get(uri) === width / height) return;
+          shapes.set(uri, width / height);
+          loaded();
+        }}
+      />
     </View>
   );
 }

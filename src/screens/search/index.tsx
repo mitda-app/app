@@ -22,12 +22,13 @@ import { nativeTabBar, space, stagger, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
-import { useTabFocused } from '@/hooks/use-tab-focused';
+import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { useSignals } from '@/screens/crew';
 import { EventCard, EventCardSkeleton, PlaceCard, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
 import { useWhen } from '@/screens/feed/filters';
 import { CATEGORIES, type Category } from '@/utils/categories';
+import { trackUse } from '@/utils/funnel';
 
 import { SearchField } from './field';
 
@@ -52,6 +53,7 @@ export function Search() {
   const { age } = useAge();
   const signals = useSignals();
   const tabFocused = useTabFocused();
+  useTabUse('tabSearch');
   const { scrollY, onScroll } = useTitleScroll();
   // Web: the query is in the address (?q=), so a reload or a shared link keeps it.
   const { q } = useLocalSearchParams<{ q?: string }>();
@@ -71,6 +73,10 @@ export function Search() {
   const labelHits = text.length >= MIN_QUERY ? CATEGORIES.filter((c) => fold(t(`category.${c}`)).includes(fold(text))) : [];
   const { slug } = useCity();
   const found = useQuery(api.search.find, active ? { citySlug: slug, now, text, category, labelHits } : 'skip');
+  // A search was run, not just the tab opened (`trackUse`: once per session).
+  useEffect(() => {
+    if (active) trackUse('search', slug);
+  }, [active, slug]);
   // The last results stay up while the next ones load, so typing doesn't blink.
   const results = useKept(found, active);
 

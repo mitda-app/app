@@ -23,6 +23,7 @@ import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useHomeStop } from '@/hooks/use-home';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
+import { useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import type { Category } from '@/utils/categories';
 import { formatBirth } from '@/utils/format';
@@ -113,6 +114,7 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
  * crew, followed places, deal codes) lives on the Pläne tab; one row points there and lights them up.
  */
 export function Account() {
+  useTabUse('tabAccount');
   const { scrollY, onScroll } = useTitleScroll();
   const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useMe();

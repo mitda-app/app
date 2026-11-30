@@ -10,7 +10,8 @@ import { allPlaces } from './admin';
 import { markGone, nightAge, takeFact, takeSpot, tellAdmins, type Spot } from './finds';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
-import { gemini, MAX_MARKUP, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES } from './lib/reader';
+import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
+import { gemini, MAX_MARKUP, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha } from './lib/reader';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
 import { fold } from './lib/search';
@@ -167,13 +168,28 @@ export const read = internalAction({
         await ctx.runMutation(internal.finder.ingestSpots, { sourceId, spots: await overpass(s.city), at });
         return;
       }
-      const got = await page(s.url ?? '');
-      const body = await htmlOf(got.res);
+      // An Instagram account (lib/instagram.ts): its latest posts become the page. The pictures are only read when a
+      // post or a caption is new, so an unchanged account costs one call to Meta and none to the model.
+      const handle = instagramHandle(s.url ?? '');
+      let got: { body: string | null; url: string; seen?: string };
+      if (handle) {
+        const posts = await instagramPosts(handle, at);
+        const seen = await sha(`ig1:${s.notes ?? ''}|${(s.skip ?? []).join('|')}|${JSON.stringify(posts.map((p) => [p.id, p.caption]))}`);
+        if (seen === s.hash && !force) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
+        got = { body: postsHtml(posts, await Promise.all(posts.map((p) => flyerText(p.images)))), url: s.url ?? '', seen };
+      } else {
+        const fetched = await page(s.url ?? '');
+        got = { body: await htmlOf(fetched.res), url: fetched.url };
+      }
+      const body = got.body;
       if (body === null) throw new Error('unreachable');
 
       // The page's own preview picture is the site's, not an event's: never taken for one (`detail` below).
-      const siteImage = isIcal(body) ? undefined : readPreview(body, got.url).image;
-      const { facts, reader, hash, dropped, unchanged } = await readPage(body, got.url, { notes: s.notes, skip: s.skip, today: localDate(at, CITY_TZ), last: force ? undefined : s.hash });
+      const siteImage = handle || isIcal(body) ? undefined : readPreview(body, got.url).image;
+      const notes = handle ? [INSTAGRAM_NOTE, s.notes].filter(Boolean).join('\n') : s.notes;
+      const read = await readPage(body, got.url, { notes, skip: s.skip, today: localDate(at, CITY_TZ), last: force || handle ? undefined : s.hash });
+      const { facts, reader, dropped, unchanged } = read;
+      const hash = got.seen ?? read.hash;
       if (unchanged) return void (await ctx.runMutation(internal.finder.unchanged, { sourceId, at }));
       // What the admins discarded here by a word ("Parkscheine") also holds for what code reads: a title with that word is left out.
       const skip = (s.skip ?? []).map(fold);
@@ -196,7 +212,8 @@ export const read = internalAction({
 export const detail = internalAction({
   args: { eventId: v.id('events'), title: v.string(), startsAt: v.number(), url: v.optional(v.string()), creator: v.string(), not: v.optional(v.string()), attempt: v.optional(v.number()) },
   handler: async (ctx, { eventId, title, startsAt, url, creator, not, attempt = 0 }) => {
-    const got = url ? await fetchChecked(url, BROWSER) : null;
+    // An Instagram post is no page of its own for us: its picture is not ours to take (Meta's terms), and guests get a login wall.
+    const got = url && !isInstagram(url) ? await fetchChecked(url, BROWSER) : null;
     const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
     const base = got?.url ?? url ?? '';
     const day = localDate(startsAt, CITY_TZ);

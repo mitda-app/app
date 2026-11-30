@@ -2,6 +2,7 @@ import { ConvexError } from 'convex/values';
 
 import { text } from './manage.ts';
 import { PICK_STEPS } from './picks.ts';
+import { USE_STEPS } from './pulse.ts';
 import { DAY, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
 import { isToken } from './token.ts';
 
@@ -10,7 +11,7 @@ export const MAX_VOTERS = 50;
 /** A vote is one row per person and option they'd come to (2–5 options), so a plan has at most this many rows. */
 export const MAX_VOTE_ROWS = MAX_VOTERS * 5;
 
-/** Steps the client may count (POST /funnel, convex/funnel.ts): the vote page's, then the "Für dich" picks' (picks.ts). */
+/** Steps the client may count (POST /funnel, convex/funnel.ts): the vote page's, the "Für dich" picks' (picks.ts), then what the app is used for (pulse.ts). */
 export const FUNNEL_STEPS = [
   ...(['open', 'tap', 'name', 'voted', 'out', 'account', 'store', 'details', 'share', 'offer', 'signin', 'linkfail'] as const),
   // The start page (docs/tech/SITE.md): shown, its way into the feed, a venue starting the join form.
@@ -18,6 +19,7 @@ export const FUNNEL_STEPS = [
   // The web app's "mitda als App" card (src/components/app-banner.tsx): shown, tapped.
   ...(['appBanner', 'appBannerTap'] as const),
   ...PICK_STEPS,
+  ...USE_STEPS.map((s) => `use_${s}` as const),
 ] as const;
 
 // --- Options: events and places, mixed (docs/tech/SHARING.md "Places in a plan"). Everything below goes by option id. ---

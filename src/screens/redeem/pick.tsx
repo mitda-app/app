@@ -1,6 +1,6 @@
 import { useMutation } from 'convex/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { MAX_GROUP, pickTier } from '@convex/lib/redeem';
@@ -14,6 +14,7 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { deviceId } from '@/utils/device';
+import { trackUse } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
 
 import { currentOffer, redeemCode, redeemError } from './offer';
@@ -31,6 +32,10 @@ export function RedeemSheet() {
   const [size, setSize] = useState(offer?.tiers[0]?.minGroupSize ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  // A deal was opened to redeem; claiming it is counted from its own row (`trackUse`: once per session).
+  useEffect(() => {
+    if (offer) trackUse('dealOpen');
+  }, [offer]);
 
   if (!offer) {
     // Only an event's or a place's own page, never any path a link could carry.

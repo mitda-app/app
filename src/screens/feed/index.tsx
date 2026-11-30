@@ -25,7 +25,7 @@ import { useCity } from '@/hooks/use-city';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNear } from '@/hooks/use-near';
 import { openedBefore } from '@/hooks/use-seen';
-import { useTabFocused } from '@/hooks/use-tab-focused';
+import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { useSignals } from '@/screens/crew';
 import { DropTeaser, useDrop } from '@/screens/drop';
@@ -133,6 +133,7 @@ export function Feed() {
   const filtered = labels.length > 0;
   const filterKey = [range, kind, filters.category, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
+  useTabUse('tabFeed');
   const reset = () => {
     haptic.select();
     resetAll();

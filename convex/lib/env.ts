@@ -23,6 +23,9 @@ export const env = {
   // Finder (docs/tech/FINDS.md): Gemini reads source pages that have no structured data; empty = those sources fail.
   GEMINI_API_KEY: read('GEMINI_API_KEY'), // Google AI Studio
   GEMINI_MODEL: read('GEMINI_MODEL') || 'gemini-3.5-flash-lite',
+  // Instagram sources (docs/tech/FINDS.md "Instagram"): a system-user token of our Meta app and our own account's id; empty = those sources fail.
+  INSTAGRAM_TOKEN: read('INSTAGRAM_TOKEN'),
+  INSTAGRAM_USER_ID: read('INSTAGRAM_USER_ID'),
   ATTEST_ENFORCE: read('ATTEST_ENFORCE'), // '1' = deal claims from the app need an attested device
   // Mail replies into conversations (docs/tech/ADMIN.md): no secret = /resend/inbound answers 503; no domain = no reply_to.
   RESEND_WEBHOOK_SECRET: read('RESEND_WEBHOOK_SECRET'),

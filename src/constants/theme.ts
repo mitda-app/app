@@ -683,6 +683,9 @@ export const touchTarget = ios ? 44 : 48;
 export const control = { sm: touchTarget - space.sm, md: touchTarget, lg: touchTarget + space.sm, slop: space.xs } as const;
 
 /** `hold`: HoldToConfirm fill. `toast` / `toastUndo`: how long a toast stays (with an undo the user has to decide and reach). */
+/** A photo shown whole in a frame of another shape sits on a blurred, filled copy of itself (`Photo`, media.tsx); `zoom` pushes the blur's soft edges out of the frame. */
+export const photoBackdrop = { blur: 24, zoom: 1.2 } as const;
+
 export const duration = { press: 120, small: 180, enter: 250, image: 200, hold: 1200, toast: 4000, toastUndo: 8000 } as const;
 
 /**

@@ -69,7 +69,28 @@ postRoute('/vote', async (ctx, body, req) => {
 postRoute('/funnel', async (ctx, body, req) => {
   const step = body.step;
   if (typeof step !== 'string' || !(FUNNEL_STEPS as readonly string[]).includes(step)) return 'bad step';
-  await ctx.runMutation(internal.funnel.count, { step, ipHash: await ipOf(req) });
+  // `city`: only the app's `use_` steps count per city.
+  await ctx.runMutation(internal.funnel.count, { step, ipHash: await ipOf(req), city: strOf(body)('city').slice(0, 60) || undefined });
+});
+
+/** The app's sign of life (convex/pulse.ts): this install was open, on this platform and version, with or without an account. */
+postRoute('/pulse', async (ctx, body, req) => {
+  const str = strOf(body);
+  const platform = str('platform');
+  if (platform !== 'ios' && platform !== 'android' && platform !== 'web') return 'bad platform';
+  if (str('deviceId').length < 8) return 'bad device';
+  await ctx.runMutation(internal.pulse.beat, {
+    deviceId: str('deviceId'),
+    platform,
+    version: str('version'),
+    city: str('city').slice(0, 60) || undefined,
+    ipHash: await ipOf(req),
+    // Only this yes or no reaches the row, never who. A token that can't be checked (run out while the app slept): unset.
+    account: await viewerOf(ctx).then(
+      (viewer) => viewer !== undefined,
+      () => undefined,
+    ),
+  });
 });
 
 /** "Stimmt was nicht?" (convex/reports.ts). */

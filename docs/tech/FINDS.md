@@ -133,6 +133,18 @@ Per web source, on its page: **"Hinweise für die KI"** (`sources.notes`, free t
 
 `npx convex run finds:clearRejected` deletes every found draft that was rejected the old way, with its finds, so the sources bring them again (one-off, run 2026-11-30).
 
+## Instagram (`convex/lib/instagram.ts`)
+
+Owner, 2026-11-30: Instagram is no longer parked; bars and clubs announce most nights there. A web source whose address is an account (`https://www.instagram.com/clubatomino/`) is read through Meta's official API, never by fetching the page (guests get a login wall). Nothing else about the source differs: same queue, same notes and skip list, same switch for publishing without review.
+
+- **Access:** Business Discovery of the Graph API (`GET /{our account}?fields=business_discovery.username(<venue>){media…}`), with a system-user token of our Meta app (`INSTAGRAM_TOKEN`, permissions `instagram_basic`, `instagram_manage_insights`, `pages_read_engagement`) and our own account's id (`INSTAGRAM_USER_ID`). No App Review was needed: the app only serves our own account. It reads professional accounts only, no stories. About 200 calls an hour; a read is one call.
+- **Reading:** the posts of the last 30 days (at most 12) become a small page: per post its link, its caption and the text on its pictures (`postsHtml`). The pictures (a post's image, a carousel's slides) are written down by the model first (`flyerText`), then the usual reader runs on that page with the usual check, so an event must stand in a caption or on a flyer with its day. The reader is told to take only events with a calendar date; "this Saturday" alone never passes the check anyway. An event's link is its post.
+- **Unchanged accounts cost nothing at the model:** the hash is over the posts' ids and captions (and the notes), so pictures are read only when a post is new or edited.
+- **Meta's terms** (Developer Policies §6.2, Platform Terms §3.d and §5.a): captions and pictures are read and not stored, a post's picture is never taken as the event's picture (`detail` does not open a post), and the model provider must not use the data for itself: **the key must be one of a project with billing** (the free tier may use requests to improve Google's products).
+- **What the check cannot catch:** a date the model misread on a flyer, since the flyer's text is the model's own transcription. That is what review is for.
+- Not scored on the scoreboard: saved posts would be stored Instagram content. shortcut: no cancellations from an "UPDATE" caption, no line-up from the bio (no dates in it).
+- Errors: `no instagram key`, `instagram <Meta's code>` (110: no such account, or not a professional one; 10: the token lacks a permission; 190: the token is no longer valid).
+
 ## Publishing without review
 
 Off for every new source. *Quelle → "Ab jetzt automatisch veröffentlichen"* (`finds.setAuto`, audit log `admin.source.auto.on/off`) is the admin's own decision once a source has proven itself. From then on:
@@ -211,4 +223,4 @@ A push to all admins (`tellAdmins`): routine finds at most once an hour; at once
 - An event whose source gives it no handle and that moves to another day shows as "Verschwunden" plus a new event.
 - Private-network protection of the fetch is the one in `fetchableUrl` (https, public-looking host, every redirect checked).
 - OSM covers the city, not the towns around it.
-- Not built: Instagram (parked), venue newsletters, tips from users.
+- Not built: venue newsletters, tips from users.

@@ -7,6 +7,7 @@ import { metersApart, metersToRegion } from '@convex/lib/town';
 import type { Region } from '@/hooks/use-city';
 import { i18n, t } from '@/i18n';
 import type { Category } from '@/utils/categories';
+import { trackUse } from '@/utils/funnel';
 import { queryClock } from '@/utils/clock';
 
 // The day strip, shared by Entdecken and the map. Windows: convex/lib/time.ts ("week" stays valid there, the strip has no use for it).
@@ -97,6 +98,7 @@ const NO_FILTERS: Filters = { kind: 'all', flags: {} };
 let filters = NO_FILTERS;
 const getFilters = () => filters;
 const setFilters = (next: Filters) => {
+  trackUse('filter');
   filters = next;
   emit();
 };

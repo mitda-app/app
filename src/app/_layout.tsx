@@ -15,6 +15,7 @@ import { ClaimGuestVotes } from '@/components/claim-guest-votes';
 import { DocumentTitle } from '@/components/document-title';
 import { DeviceSync } from '@/components/device-sync';
 import { InstallReferrer } from '@/components/install-referrer';
+import { Pulse } from '@/components/pulse';
 import { SetupGate } from '@/components/setup-gate';
 import { TonightHint } from '@/components/tonight-hint';
 import { ToastProvider } from '@/components/toast';
@@ -79,6 +80,7 @@ function RootLayout() {
       <UpdateGate>
       <ClaimGuestVotes />
       <DeviceSync />
+      <Pulse />
       <ResumeInvite />
       <SetupGate />
       <InstallReferrer />

@@ -688,6 +688,22 @@ export default defineSchema({
   // How often a step happened per day (YYYY-MM-DD, UTC). No token, no user, no item, no IP.
   funnel: defineTable({ day: v.string(), step: v.string(), count: v.number() }).index('by_day_step', ['day', 'step']),
 
+  // One row per app install, signed in or not (convex/pulse.ts, docs/tech/NUMBERS.md): when it was first and last open,
+  // for the active and returning counts. key = its own salted hash of the install id, not the one in `devices`, so the two can't be joined. No user, no IP:
+  // `account` only says whether someone was signed in on the last beat. Deleted after 90 days unseen.
+  installs: defineTable({
+    key: v.string(),
+    platform: v.union(v.literal('ios'), v.literal('android'), v.literal('web')),
+    version: v.string(),
+    city: v.optional(v.string()), // slug of the city the app showed, only a known one
+    account: v.boolean(),
+    accountDay: v.optional(v.string()), // the last UTC day it counted as active with an account
+    firstSeen: v.number(),
+    lastSeen: v.number(),
+  })
+    .index('by_key', ['key'])
+    .index('by_last_seen', ['lastSeen']),
+
   // Night reminder "Wie komm ich heim?" (docs/tech/TRANSIT.md "Night reminder (server)"). Works for guests: owned by the
   // device's push token. `home` rounded to ~100 m, no name or address. Deleted when stopped or 3 h after the night.
   homeReminders: defineTable({

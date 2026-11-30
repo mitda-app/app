@@ -8,7 +8,7 @@ const BUSY_WAITS = [10_000, 20_000, 40_000]; // after a 429 or 5xx of the model:
 export const MAX_MARKUP = 100_000; // of the page with its links and pictures, sent to the model
 const READER = 'v4:'; // part of a page's hash: raise it when the prompt changes, and every page is read once more
 
-const sha = async (s: string) =>
+export const sha = async (s: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 // --- Gemini (Interactions API, https://aistudio.google.com/docs/structured-output) ---
@@ -78,7 +78,7 @@ export type Model = { model?: string; thinkingLevel?: string; timeoutMs?: number
 let turn = 0; // the key in use; it moves on when one is at its limit, and stays there for the reads that follow
 
 /** GEMINI_API_KEY may hold several keys, comma-separated (each of its own Google project: keys of one project share a limit). */
-export async function gemini(system: string, input: string, schema: object, use: Model = {}, attempt = 0, tried = 1): Promise<unknown> {
+export async function gemini(system: string, input: string | object[], schema: object, use: Model = {}, attempt = 0, tried = 1): Promise<unknown> {
   const keys = (env.GEMINI_API_KEY ?? '').split(',').map((k) => k.trim()).filter(Boolean);
   if (keys.length === 0) throw new Error('no key');
   const at = turn % keys.length;

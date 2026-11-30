@@ -171,6 +171,7 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 - `expo-image` always. A `placeholder` (blurhash/thumbhash from the backend) plus a `transition={200}` crossfade. No blank boxes.
 - Aspect ratios (built 2026-11-26): feed card **2:1**, detail hero **16:9** with rounded corners below the bar, venue avatar 1:1. An entry can switch its picture off (`noImage`): then there is no picture area at all, and the kind pill moves into the text.
+- **Photos of any shape** (owner, 2026-11-30): frames keep their aspect, photos never resize them. Every remote photo goes through `Photo` (`src/components/media.tsx`): close to the frame's shape it is cropped to fill; if filling would cut off more than 40 % (`showsWhole`, `src/utils/photo-fit.ts`: portrait flyers, square logos, panoramas) it shows whole over a blurred, zoomed copy of itself (`photoBackdrop`). The shape is learned on first load and remembered per URL.
 - Text over images: bottom gradient scrim (`experimental_backgroundImage: 'linear-gradient(transparent, rgba(0,0,0,0.6))'`), white text. Never bake text into images.
 - Missing image → brand fallback (accent-container color + category symbol), never a gray box.
 

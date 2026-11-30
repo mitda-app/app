@@ -1,5 +1,7 @@
 import { pickStep } from '@convex/lib/picks';
 import type { FUNNEL_STEPS } from '@convex/lib/plan';
+import type { UseStep } from '@convex/lib/pulse';
+import { savedCity } from '@/hooks/use-city';
 import { CONVEX_HTTP as SITE } from '@/utils/origins';
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
@@ -7,11 +9,12 @@ export type FunnelStep = (typeof FUNNEL_STEPS)[number];
 
 /**
  * One anonymous count for a step of the vote page's funnel (docs/tech/CONVERSION.md). Fire and forget: never throws,
- * nothing to await. `keepalive` lets it finish when the page is left right after (the way to a store).
+ * nothing to await. `keepalive` lets it finish when the page is left right after (the way to a store). `city`: a region's
+ * slug, for the steps counted per region (`trackUse`).
  */
-export function track(step: FunnelStep): void {
+export function track(step: FunnelStep, city?: string): void {
   try {
-    fetch(`${SITE}/funnel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step }), keepalive: true }).catch(() => {});
+    fetch(`${SITE}/funnel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, city }), keepalive: true }).catch(() => {});
   } catch {
     // No fetch, no base URL: a missing count is fine.
   }
@@ -42,4 +45,20 @@ export function trackPickOpen(kind: string | undefined): void {
   if (!step || opens >= MAX_OPENS) return;
   opens += 1;
   track(step);
+}
+
+const used = new Set<UseStep>();
+
+/**
+ * Something people do that writes nothing (docs/tech/NUMBERS.md, `USE_STEPS`): one anonymous count per step and app
+ * session, with the region being browsed (this device's, unless given). Call from a handler or an effect. Never throws.
+ */
+export function trackUse(step: UseStep, city?: string): void {
+  if (used.has(step)) return;
+  used.add(step);
+  try {
+    track(`use_${step}`, city ?? savedCity());
+  } catch {
+    // No storage to read the region from: a missing count is fine.
+  }
 }
