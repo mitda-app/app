@@ -16,7 +16,7 @@ import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
 import { hoursLabel, HoursLookUpRow, HoursSection } from '@/components/hours';
 import { reportItem } from '@/components/legal';
-import { LinkRail } from '@/components/link-card';
+import { LinkRail, openLink } from '@/components/link-card';
 import { PhotoCredit } from '@/components/media';
 import { Appear, slide, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
@@ -210,6 +210,9 @@ export function PlaceDetail({ id }: { id: string }) {
           {/* The facts, each a row with its own action. The distance is in the deciding line, not repeated here. */}
           <Section>
             <ListRow accessibilityRole="link" icon="place" title={place.address} accessory="external" onPress={route.open} />
+            {place.website ? (
+              <ListRow accessibilityRole="link" icon="link" title={new URL(place.website).host.replace(/^www\./, '')} accessory="external" onPress={() => openLink({ url: place.website!, platform: 'web' })} />
+            ) : null}
             {place.hours ? null : <HoursLookUpRow place={place} />}
             {/* Kneipentour stays subtle (PRODUCT §7): a plain row on bar pages, no own entry anywhere else. */}
             {place.categories.includes('bar') ? (

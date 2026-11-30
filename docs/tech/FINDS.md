@@ -32,7 +32,7 @@ Per web source: an optional **place** (a venue's own calendar: every event happe
 
 ## Reading a source (`convex/finder.ts`, `convex/lib/extract.ts`)
 
-`finder.tick` (cron, minute 35) schedules one `finder.read` per active source, 6 s apart. The Funde screen shows each source's next read ("Nächstes Lesen 21:35", computed on the client from this schedule: keep `nextLine` in `finds.tsx` in step with it). Pages are asked the way a browser asks (owner, 2026-11-29: browser `User-Agent`, `Accept`, `Accept-Language`), because many sites, chemnitz.de among them, refuse every other client; one retry after 3 s when there is no answer, a 5xx or a 429. Nothing beyond that: no cookies, no challenge solving, no rendering of JavaScript-built pages (a render service is the next step when a source needs it). A read that fails touches nothing but the source's own `fails` and `error`.
+`finder.tick` (cron, minute 35) schedules one `finder.read` per active source, 1 s apart (they may share a site). Reads run side by side: nothing waits for the model's per-minute limit in advance; a model that answers 429 or 5xx is asked again after 10, 20 and 40 s (`gemini`, with some spread), and only then is the read a failed one. The Funde screen shows each source's next read ("Nächstes Lesen 21:35", computed on the client from this schedule: keep `nextLine` in `finds.tsx` in step with it). Pages are asked the way a browser asks (owner, 2026-11-29: browser `User-Agent`, `Accept`, `Accept-Language`), because many sites, chemnitz.de among them, refuse every other client; one retry after 3 s when there is no answer, a 5xx or a 429. Nothing beyond that: no cookies, no challenge solving, no rendering of JavaScript-built pages (a render service is the next step when a source needs it). A read that fails touches nothing but the source's own `fails` and `error`.
 
 1. **iCal** (`BEGIN:VCALENDAR`): every `VEVENT`. A repeating event is read as its first date only (shortcut).
 2. **JSON-LD**: every schema.org `Event` in the page's `application/ld+json` blocks, also inside `@graph` and lists.
@@ -45,6 +45,8 @@ Only events of the next 6 weeks are taken (a venue's whole season would flood th
 
 ### The check on what the model says (`backed`)
 
+Soft hyphens and zero-width marks inside words (transit-club.de writes "Dou­ble Trou­ble") are taken out of the page and of what the model says before anything is compared: the model drops them, and five real events were dropped for it (2026-11-30).
+
 All checks run on the visible text (`pageText`), never on the markup: an address holds numbers and words the page does not show. For every event the model must return a **quote** from the page. Code drops the event unless the quote and the title stand on the page word for word, the quote holds the day and (when a time is claimed) the hour, and the month is in the quote or at least on the page. An invented event or a misread day fails this and never reaches the queue. What it cannot catch: a right day read under the wrong month heading; that is what review is for.
 
 Gemini: Interactions API (`POST /v1beta/interactions`, `Api-Revision: 2026-05-20`), structured output, `thinking_level: minimal`, `store: false`. Model: `GEMINI_MODEL`, default `gemini-3.5-flash-lite`. The page text is untrusted: the prompt says so, and the answer is only ever used as facts that pass the check. On AI Studio's free tier Google may use requests to improve its products; we only send public page text, never anything about our users.
@@ -53,7 +55,7 @@ Env: `GEMINI_API_KEY` (required for pages without structured data; those sources
 
 ## Details: the event's own page
 
-A listing rarely says everything: the age limit, the ticket shop and the poster are on the page behind it. So every new event gets one more read, a few seconds apart (`finds.askDetail` → `finder.detail`):
+A listing rarely says everything: the age limit, the ticket shop and the poster are on the page behind it. So every new event gets one more read, 1 s apart and side by side (`finds.askDetail` → `finder.detail`):
 
 1. The event's own page, when the source links one (`url`), is fetched once.
 2. **Code first:** the schema.org `Event` on that page (the one of that day, or the only one) gives picture, age, price and ticket link (`offers.url`); else the page's preview picture (`og:image`), unless it is the listing page's own (`sources.siteImage`: that one is the site's logo).
@@ -62,7 +64,7 @@ A listing rarely says everything: the age limit, the ticket shop and the poster 
 
 **Minimum age at a bar or club** (owner, 2026-11-30): what a source finds at a place with the category bar or club is from 16 (`finds.nightAge`), set when the event is made. An age a page states wins: the listing's at once, the event's own page when the detail read finds one.
 
-`finder.setDetail` **fills gaps only** (the one exception: a stated age replaces that 16): what the listing said, or an admin entered meanwhile, is never overwritten, and nothing here notifies anyone. A busy model (429, 5xx) is asked again after 10 minutes, three tries in all. The same read runs for an event we already have once its source starts to link its page. `npx convex run finds:redetail` runs it once for every upcoming found event (after a change to this step).
+`finder.setDetail` **fills gaps only** (the one exception: a stated age replaces that 16): what the listing said, or an admin entered meanwhile, is never overwritten, and nothing here notifies anyone. A model still busy after those waits is asked again after 10 minutes, three tries in all. The same read runs for an event we already have once its source starts to link its page. `npx convex run finds:redetail` runs it once for every upcoming found event (after a change to this step).
 
 The **ticket link** is a real one (a ticket shop, "Tickets", "VVK"), never the event's page: that is `sourceUrl` and shows as "Quelle".
 
@@ -136,7 +138,21 @@ Off for every new source. *Quelle → "Ab jetzt automatisch veröffentlichen"* (
 
 ## Places
 
-The OSM source asks "Neuer Ort" for every place it has and we don't (the first run is long: it is the city's whole nightlife). "Aufnehmen" creates a published place of the house organizer with name, pin, address and category; the rest is filled in on the place's own page. "Nicht aufnehmen" is remembered. A place OSM stops listing becomes "Verschwunden" ("Ausblenden" / "Bleibt").
+The OSM source takes in **bars, pubs, clubs and beer gardens unasked** (owner, 2026-11-30; `NIGHT_PLACES` in `finds.ts`; 64 in Chemnitz that day) and asks "Neuer Ort" for every other place it has and we don't. A place that looks like one we have is always a "Doppelt?", never taken in. "Aufnehmen" creates a published place of the house organizer with name, pin, address and category. "Nicht aufnehmen" is remembered. A place OSM stops listing becomes "Verschwunden" ("Ausblenden" / "Bleibt").
+
+**Details and sync** (owner, 2026-11-30; `finds.fillPlace`, run on every daily read for each place we have that OSM lists, and when one is taken in). Measured that day for Chemnitz: 521 places, 72 % with `opening_hours`, 46 % with a website.
+
+- **Gaps are filled unasked:** opening hours (`lib/osmHours.ts`, only what it reads for sure, `source: 'osm'`), an empty address, the website (`places.website`, shown on the place page). Nothing a person entered is overwritten.
+- **Hours that came from OSM and nobody edited since follow OSM.** Edited hours are ours and stay.
+- **A new name or address at OSM is a question** ("Änderung", `ask: 'change'` on the place's find), and only when the place still reads as OSM had it before. "Übernehmen" takes both from OSM; "So lassen" is asked again only when OSM changes once more.
+
+**The venue's own website** (`finder.website`, once per place, 5 s apart; `places.websiteAt`):
+
+1. Its preview picture becomes the place's picture when it has none of its own (not one whose address says logo or icon), credited to the venue with a link.
+2. The model reads the page for the weekly hours (in OSM's syntax, so the same parser checks them; every hour must stand on the page) and for the link to the venue's list of events. Hours are taken only when the place has none.
+3. The events page is fetched and must really list events (calendar data, or two dates in its text: `listsEvents`). Then it **becomes a source of its own**, tied to the place, unless the place or that page already has one. Its events wait in the queue like any source's; admins hear "Neue Quelle".
+
+shortcut: a website is read once; a place whose site changes is not read again (clear `websiteAt` to do so). No phone number, no description, no Instagram: places have no field for them.
 
 ## Merging (`convex/merge.ts`)
 

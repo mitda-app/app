@@ -94,6 +94,8 @@ export const spot = v.object({
   lng: v.number(),
   address: v.optional(v.string()),
   category: v.optional(v.string()),
+  hours: v.optional(v.string()), // its `opening_hours`, as written there
+  website: v.optional(v.string()),
 });
 
 export default defineSchema({
@@ -140,6 +142,8 @@ export default defineSchema({
     pendingChange: v.optional(v.object({ name: v.string(), address: v.string() })),
     reviewNote: v.optional(v.string()), // why the last name/address change was rejected
     hours: v.optional(hours), // unset = unknown
+    website: v.optional(v.string()), // the venue's own site, from OpenStreetMap (docs/tech/FINDS.md "Places")
+    websiteAt: v.optional(v.number()), // when the finder read that site (`finder.website`): once
     ...awarenessFields,
   })
     .index('by_city_status', ['cityId', 'status']) // also every status of a city (cityId prefix)

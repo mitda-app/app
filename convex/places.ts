@@ -33,6 +33,7 @@ export const get = query({
       _id: place._id,
       name: place.name,
       address: place.address,
+      website: place.website ?? null,
       town: await townName(ctx, place),
       ...siteOf(place),
       categories: place.categories,

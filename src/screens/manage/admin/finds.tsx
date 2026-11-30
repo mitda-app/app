@@ -43,7 +43,9 @@ const web = (url: string) => () => openLink({ url, platform: 'web' });
 const editPath = (e: { _id: string; organizerId: string | null }) => (e.organizerId ? `/manage/${e.organizerId}/event/${e._id}` : undefined);
 
 /** 'change': one line per field, "ours → the source's". */
-function changes({ event: e, fact, fields }: Row) {
+function changes({ event: e, fact, fields, place, spot }: Row) {
+  // A place: what OpenStreetMap now calls it, and where it now is.
+  if (!e && place && spot) return ([['title', place.name, spot.name], ['address', place.address, spot.address ?? place.address]] as const).filter(([, ours, theirs]) => ours !== theirs).map(([k, ours, theirs]) => `${field(k)}: ${ours || '–'} → ${theirs}`);
   if (!e || !fact) return [];
   const state = (off: boolean) => f(off ? 'cancelled' : 'takesPlace');
   const age = (a: number | null | undefined) => a != null && t('feed.age', { age: a });
@@ -86,7 +88,7 @@ function FindCard({ r }: { r: Row }) {
 
   const [title, lines]: [string, Line[]] =
     r.ask === 'change'
-      ? [f('change', { name }), [...changes(r), f('changeHint')]]
+      ? [f('change', { name }), [...changes(r), r.kind === 'event' && f('changeHint')]]
       : r.ask === 'gone'
         ? [f('gone', { name }), [r.source && f('goneAt', { source: r.source.name })]]
         : r.ask === 'new'

@@ -241,6 +241,14 @@ export const de = {
   // /hallo/testflight (src/screens/site/testflight.tsx): the iPhone beta, for testers we send the link to.
   beta: {
     pageTitle: 'iPhone-Beta',
+    intro: {
+      skip: 'Überspringen',
+      step: 'Schritt %{n} von %{count}',
+      done: 'Hab ich, weiter',
+      what: { title: 'mitda ist dein Abend in Chemnitz.', body: 'mitda zeigt dir, was heute in Chemnitz geht, wo deine Gruppe einen Deal bekommt und wie du nachts wieder heimkommst. Du bist eine der Ersten, die es testen.', cta: 'Los geht’s' },
+      get: { title: 'Lade dir TestFlight.', body: 'Die Beta läuft über TestFlight, Apples kostenlose App zum Testen neuer Apps. Tipp unten, der App Store geht auf, dann auf Laden. Danach komm hierher zurück.', cta: 'TestFlight laden' },
+      join: { title: 'Tipp auf diesen Link.', body: 'TestFlight geht auf. Tipp auf Akzeptieren, dann auf Installieren. mitda liegt danach auf deinem Home-Bildschirm.', cta: 'Bei mitda mitmachen' },
+    },
     title: 'Sei vor allen anderen mitda.',
     lead: 'Die Beta läuft über TestFlight, Apples kostenlose App zum Testen neuer Apps. Zwei Tipps unten, dann bist du drin. Dauert etwa zwei Minuten.',
     android: 'Die Beta gibt’s erst mal nur fürs iPhone, und du bist auf Android. Öffne die Seite auf einem iPhone oder warte auf die Android-Version.',
@@ -493,6 +501,14 @@ export const en: typeof de = {
   },
   beta: {
     pageTitle: 'iPhone beta',
+    intro: {
+      skip: 'Skip',
+      step: 'Step %{n} of %{count}',
+      done: 'Done, next',
+      what: { title: 'mitda is your night out in Chemnitz.', body: 'mitda shows you what’s on in Chemnitz tonight, where your group gets a deal and how you get home at night. You’re one of the first to try it.', cta: 'Let’s go' },
+      get: { title: 'Get TestFlight.', body: 'The beta runs through TestFlight, Apple’s free app for testing new apps. Tap below, the App Store opens, then tap Get. Then come back here.', cta: 'Get TestFlight' },
+      join: { title: 'Tap this link.', body: 'TestFlight opens. Tap Accept, then Install. mitda is then on your home screen.', cta: 'Join the mitda beta' },
+    },
     title: 'Try mitda before everyone else.',
     lead: 'The beta runs through TestFlight, Apple’s free app for testing new apps. Two taps below and you’re in. It takes about two minutes.',
     android: 'The beta is iPhone-only for now, and you are on Android. Open this page on an iPhone, or wait for the Android version.',

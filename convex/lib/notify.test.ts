@@ -65,3 +65,9 @@ test('kinds with a reason show it', () => {
 test('unknown kind falls back instead of throwing', () => {
   assert.deepEqual(copyOf({ kind: 'toString' }), { title: 'Neues in deinem Dashboard', body: 'Schau kurz rein.' });
 });
+
+test('admin pushes carry the admin badge, venue pushes do not', () => {
+  assert.equal(copyOf({ kind: 'admin.digest', detail: '3 neue Funde' }).title, '🛠️ Admin · mitda heute');
+  assert.equal(copyOf({ kind: 'admin.message', title: 'Bar Nord' }).title, '🛠️ Admin · Bar Nord hat geschrieben');
+  assert.ok(!copyOf({ kind: 'message.new' }).title.includes('Admin'));
+});

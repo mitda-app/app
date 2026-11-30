@@ -1,6 +1,8 @@
 // Reading events out of a source's page (docs/tech/FINDS.md "Reading a source"). Pure, so node:test loads it.
 // Structured data first (iCal, schema.org JSON-LD); an LLM only reads pages that have neither, and every fact it
 // returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
+import type { Range } from './hours.ts';
+import { parseOpeningHours } from './osmHours.ts';
 import { fold } from './search.ts';
 import { DAY, fromWallClock, localDate } from './time.ts';
 
@@ -35,7 +37,10 @@ const TYPE_CATEGORY: Record<string, string> = {
   ...{ TheaterEvent: 'culture', ScreeningEvent: 'film', ExhibitionEvent: 'culture', VisualArtsEvent: 'culture', LiteraryEvent: 'culture', ComedyEvent: 'comedy', FoodEvent: 'food' },
 };
 
-const clean = (s: unknown) => (typeof s === 'string' ? s.replace(/\s+/g, ' ').trim() : '');
+// Characters nobody sees: soft hyphens and zero-width marks a page puts inside words ("Dou­ble"). The model drops
+// them, so a title with them would never be found on the page; out of everything we read and everything it says.
+const HIDDEN = /[­​‌⁠﻿]/g;
+const clean = (s: unknown) => (typeof s === 'string' ? s.replace(HIDDEN, '').replace(/\s+/g, ' ').trim() : '');
 const link = (s: unknown) => (/^https?:\/\/[^\s/]+\.[^\s]+$/i.test(clean(s)) && clean(s).length <= 500 ? clean(s) : undefined);
 const cents = (euros: unknown) => {
   const n = typeof euros === 'string' ? Number(euros.replace(',', '.')) : euros;
@@ -66,11 +71,14 @@ const ENTITIES: Record<string, string> = {
   ...{ auml: 'ä', ouml: 'ö', uuml: 'ü', Auml: 'Ä', Ouml: 'Ö', Uuml: 'Ü', szlig: 'ß', eacute: 'é', egrave: 'è' },
 };
 const decode = (s: string) =>
-  s.replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
-    if (e[0] !== '#') return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? all;
-    const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
-    return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : all;
-  });
+  s
+    .replace(/&(#x?[0-9a-f]+|\w+);/gi, (all, e: string) => {
+      if (e === 'shy') return '';
+      if (e[0] !== '#') return ENTITIES[e] ?? ENTITIES[e.toLowerCase()] ?? all;
+      const code = e[1].toLowerCase() === 'x' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10);
+      return code > 0 && code < 0x110000 ? String.fromCodePoint(code) : all;
+    })
+    .replace(HIDDEN, '');
 
 /** What a visitor reads on the page: no scripts, styles or tags, one space between words. */
 export const pageText = (html: string) =>
@@ -319,7 +327,7 @@ export type Read = {
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dez'];
 const EN_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
-const squash = (s: string) => fold(s).replace(/\s+/g, ' ').trim(); // fold turns "März" into "marz": MONTHS is written that way
+const squash = (s: string) => fold(s.replace(HIDDEN, '')).replace(/\s+/g, ' ').trim(); // fold turns "März" into "marz": MONTHS is written that way
 
 /**
  * Is what the model says on the page? Its quote and the title must be there word for word, the quote must hold the day
@@ -421,6 +429,27 @@ export function detailFacts(d: Detail, text: string, markup: string, base: strin
   const [from, to] = [age(d.fitAgeMin), age(d.fitAgeMax)];
   const fit = (from !== undefined || to !== undefined) && (from === undefined || to === undefined || from <= to);
   return { ...extras(d, text, marks(markup), base), ...(fit && { fitAgeMin: from, fitAgeMax: to }) };
+}
+
+// --- A venue's own website (convex/finder.ts `website`) ---
+
+/** Does this page list events? Calendar data, or at least two dates in what it shows ("12.12.", "5. Dez"). */
+export function listsEvents(body: string, tz: string, base: string) {
+  if (isIcal(body) || jsonLdEvents(body, tz).length > 0 || dataEvents(body, tz, base).length > 0) return true;
+  return (squash(pageText(body)).match(new RegExp(`\\b\\d{1,2}\\.\\s?(\\d{1,2}\\.|${MONTHS.join('|')})`, 'g')) ?? []).length >= 2;
+}
+
+/**
+ * What the model says about a venue's website, checked: its weekly hours (OpenStreetMap syntax) must be ones we can
+ * read for sure and every hour in them must stand on the page; the events page must be this page or one it links to.
+ */
+export function websiteFacts(said: { openingHours?: string | null; eventsUrl?: string | null }, text: string, markup: string, base: string): { week?: Range[][]; eventsUrl?: string } {
+  const hours = clean(said.openingHours);
+  const week = hours ? parseOpeningHours(hours) : null;
+  const stated = (hours.match(/\d{1,2}(?=:)/g) ?? []).every((h) => +h === 24 || new RegExp(`(^|\\D)0?${+h}(\\D|$)`).test(text));
+  const u = clean(said.eventsUrl) ? abs(said.eventsUrl, base) : undefined; // an empty address would resolve to the page itself
+  const own = u !== undefined && (u === abs(base, base) || marks(markup).links.has(u)) && !/\/\/[^/]*(facebook|instagram)\.com\//.test(u);
+  return { ...(week && stated && { week }), ...(own && { eventsUrl: u }) };
 }
 
 /** One fact per key (a page that lists an event twice), soonest first. */

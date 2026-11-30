@@ -103,10 +103,17 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
   },
 };
 
+/** Marks a push as one for us admins, so it never reads like a guest's or venue's push on the same phone. */
+export const adminTitle = (title: string) => `🛠️ Admin · ${title}`;
+
 /** Pure: push/email text for a notice. `kind` is a plain string because that is what the table stores. */
 export function copyOf(n: { kind: string; title?: string; detail?: string }, lang: Lang = 'de'): Copy {
   const make = Object.hasOwn(COPY[lang], n.kind) ? COPY[lang][n.kind as NotifyKind] : undefined;
   const clean = (s?: string) => s?.trim() || undefined;
+  if (make && n.kind.startsWith('admin.')) {
+    const c = make(clean(n.title), clean(n.detail));
+    return { ...c, title: adminTitle(c.title) };
+  }
   return make
     ? make(clean(n.title), clean(n.detail))
     : { title: 'Neues in deinem Dashboard', body: clean(n.detail) ?? 'Schau kurz rein.' };

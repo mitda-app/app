@@ -9,19 +9,20 @@ import { internalAction, internalMutation, internalQuery } from './_generated/se
 import { allPlaces } from './admin';
 import { markGone, nightAge, takeFact, takeSpot, tellAdmins, type Spot } from './finds';
 import { env } from './lib/env';
-import { dataEvents, detailFacts, EVENT_CATEGORIES, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, readFacts, uniqueFacts, type Detail, type Fact, type Read } from './lib/extract';
+import { dataEvents, detailFacts, EVENT_CATEGORIES, icalEvents, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, readFacts, uniqueFacts, type Detail, type Fact, type Read } from './lib/extract';
 import { fetchChecked } from './lib/fetchChecked';
-import { readPreview } from './lib/links';
+import { cleanLink, readPreview } from './lib/links';
 import { fold } from './lib/search';
 import { CITY_TZ, DAY, HOUR, localDate } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
-import { fact as factV, spot as spotV } from './schema';
+import { fact as factV, hours as hoursV, spot as spotV } from './schema';
 
-const GAP_MS = 6000; // between two sources: gentle on the sites and inside Gemini's per-minute limits
+const GAP_MS = 1000; // between two sources: they may share a site. The model's limits are not kept by waiting: `gemini` backs off when told
+const BUSY_WAITS = [10_000, 20_000, 40_000]; // after a 429 or 5xx of the model: together longer than its per-minute window
 const OSM_EVERY = 23 * HOUR;
 const MAX_PAGE_BYTES = 2 * 1024 * 1024;
 const MAX_MARKUP = 100_000; // of the page with its links and pictures, sent to the model
-const READER = 'v3:'; // part of a page's hash: raise it when the prompt changes, and every page is read once more
+const READER = 'v4:'; // part of a page's hash: raise it when the prompt changes, and every page is read once more
 const DETAIL_RETRY = 10 * 60_000; // after the model was busy (429, 5xx); three tries
 const MAX_FACTS = 200;
 const AHEAD = 42 * DAY; // further out is picked up when it comes into view: a venue's whole season would flood the queue
@@ -153,10 +154,20 @@ const DETAIL_SCHEMA = {
   },
 };
 
+const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
+Report two things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
+- openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
+- eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.`;
+
+const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' } } };
+
 type Step = { type?: string; content?: { type?: string; text?: string }[] };
 
-/** The model's answer in the shape of `schema`, parsed. Throws `no key` and `gemini <status>`. */
-async function gemini(system: string, input: string, schema: object): Promise<unknown> {
+/**
+ * The model's answer in the shape of `schema`, parsed. Throws `no key` and `gemini <status>`. Reads run side by side and
+ * ask at once; a busy model (429, 5xx) is asked again after a wait, so nothing waits that does not have to.
+ */
+async function gemini(system: string, input: string, schema: object, attempt = 0): Promise<unknown> {
   if (!env.GEMINI_API_KEY) throw new Error('no key');
   const res = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
     method: 'POST',
@@ -171,6 +182,10 @@ async function gemini(system: string, input: string, schema: object): Promise<un
     }),
     signal: AbortSignal.timeout(90_000),
   });
+  if ((res.status === 429 || res.status >= 500) && attempt < BUSY_WAITS.length) {
+    await new Promise((r) => setTimeout(r, BUSY_WAITS[attempt] * (1 + Math.random() / 2))); // spread, so they don't all come back together
+    return gemini(system, input, schema, attempt + 1);
+  }
   if (!res.ok) throw new Error(`gemini ${res.status}`);
   const steps = ((await res.json()) as { steps?: Step[] }).steps ?? [];
   const out = steps
@@ -207,7 +222,16 @@ async function overpass(city: { lat: number; lng: number }): Promise<Spot[]> {
     if (!at || !t.name) return [];
     const street = [t['addr:street'], t['addr:housenumber']].filter(Boolean).join(' ');
     const address = [street, [t['addr:postcode'], t['addr:city']].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-    return [{ key: `${el.type}/${el.id}`, name: t.name.trim().slice(0, 80), lat: at.lat, lng: at.lon, ...(address && { address }), category: OSM_CATEGORY[t.amenity] }];
+    const site = (t.website ?? t['contact:website'] ?? '').trim();
+    const website = site ? cleanLink(/^https?:\/\//i.test(site) ? site : `https://${site}`) : undefined;
+    const hours = t.opening_hours?.trim();
+    return [
+      {
+        ...{ key: `${el.type}/${el.id}`, name: t.name.trim().slice(0, 80), lat: at.lat, lng: at.lon, ...(address && { address }), category: OSM_CATEGORY[t.amenity] },
+        ...(hours && hours.length <= 300 && { hours }),
+        ...(website && { website }),
+      },
+    ];
   });
 }
 
@@ -346,6 +370,63 @@ export const setDetail = internalMutation({
   },
 });
 
+/**
+ * Once per place that has a website (docs/tech/FINDS.md "Places"): its picture, its hours when we have none, and the
+ * page where it lists its events, which becomes a source of its own. A site that cannot be read is not asked again.
+ * A busy model fails the read: the next OpenStreetMap run asks again.
+ */
+export const website = internalAction({
+  args: { placeId: v.id('places'), name: v.string(), url: v.string() },
+  handler: async (ctx, { placeId, name, url }) => {
+    const got = await fetchChecked(url, BROWSER).catch(() => null);
+    const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
+    if (!got || !html) return void (await ctx.runMutation(internal.finder.setWebsite, { placeId, url }));
+    const preview = readPreview(html, got.url).image;
+    const image = preview && preview.length <= 500 && preview.startsWith('https://') && !/logo|icon|favicon/i.test(preview) ? preview : undefined;
+    const [text, markup] = [pageText(html), pageMarkup(html, got.url).slice(0, MAX_MARKUP)];
+    let said: ReturnType<typeof websiteFacts> = {};
+    try {
+      said = websiteFacts((await gemini(WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA)) as { openingHours?: string; eventsUrl?: string }, text, markup, got.url);
+    } catch (e) {
+      if (/gemini (429|5\d\d)/.test(String(e))) throw e;
+      console.warn(`finder: website of "${name}" not read by the model`, e);
+    }
+    // A source only for a page that really lists events: it is read every hour from then on.
+    let eventsUrl = said.eventsUrl;
+    if (eventsUrl) {
+      const page = eventsUrl === got.url ? html : await fetchChecked(eventsUrl, BROWSER).then((r) => (r?.res.ok ? htmlOf(r.res) : null)).catch(() => null);
+      if (!page || !listsEvents(page, CITY_TZ, eventsUrl)) eventsUrl = undefined;
+    }
+    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.week && { week: said.week }, eventsUrl });
+  },
+});
+
+/** What `website` found, into the place's gaps only; the events page becomes a source unless the place or the page has one. */
+export const setWebsite = internalMutation({
+  args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()) },
+  handler: async (ctx, { placeId, url, image, hours, eventsUrl }) => {
+    const p = await ctx.db.get(placeId);
+    if (!p) return;
+    const noPicture = !p.imageId && !p.imageUrl && !p.imageHidden;
+    await ctx.db.patch(placeId, {
+      websiteAt: Date.now(),
+      ...(image && noPicture && { imageUrl: image, imageCredit: { creator: p.name, pageUrl: url } }),
+      ...(hours && !p.hours && { hours }),
+    });
+    if (image && noPicture) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
+    if (!eventsUrl) return;
+    const sources = await ctx.db
+      .query('sources')
+      .withIndex('by_city', (q) => q.eq('cityId', p.cityId))
+      .take(500);
+    if (sources.some((s) => s.url === eventsUrl || s.placeId === placeId)) return;
+    // Paused never, published never: its events wait in the queue like every other source's (`auto` is the admins' switch).
+    const sourceId = await ctx.db.insert('sources', { cityId: p.cityId, kind: 'web', name: p.name.slice(0, 60), url: eventsUrl, placeId, categories: [], active: true, auto: false, fails: 0 });
+    await ctx.scheduler.runAfter(0, internal.finder.read, { sourceId });
+    await tellAdmins(ctx, `Neue Quelle: ${p.name} zeigt Events auf seiner Seite.`, false);
+  },
+});
+
 export const unchanged = internalMutation({
   args: { sourceId: v.id('sources'), at: v.number() },
   handler: async (ctx, { sourceId, at }) => {
@@ -402,11 +483,17 @@ export const ingestSpots = internalMutation({
       return;
     }
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
-    let asked = 0;
-    for (const spot of spots) asked += Number(await takeSpot(ctx, s, spot, places));
+    let [asked, added] = [0, 0];
+    for (const spot of spots) {
+      const did = await takeSpot(ctx, s, spot, places);
+      places.push(...(did === 'added' ? await ctx.db.query('places').order('desc').take(1) : [])); // so a second spot of the same bar matches it
+      asked += Number(did === 'asked');
+      added += Number(did === 'added');
+    }
     const gone = await markGone(ctx, s, at);
     await ctx.db.patch(sourceId, { checkedAt: at, okAt: at, fails: 0, error: undefined, count: spots.length, reader: 'osm' });
     const n = asked + gone.gone;
-    if (n > 0) await tellAdmins(ctx, `OpenStreetMap: ${n} ${n === 1 ? 'Ort wartet' : 'Orte warten'}.`, false);
+    const news = [added > 0 && `${added} ${added === 1 ? 'Ort' : 'Orte'} neu aufgenommen`, n > 0 && `${n} ${n === 1 ? 'Ort wartet' : 'Orte warten'}`].filter(Boolean);
+    if (news.length > 0) await tellAdmins(ctx, `OpenStreetMap: ${news.join(', ')}.`, false);
   },
 });

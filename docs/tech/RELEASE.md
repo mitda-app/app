@@ -49,6 +49,10 @@ reaches a build with other native code: the fingerprint differs, so it keeps its
 | JS/TS in `src/`, assets | `npm run deploy:backend` if `convex/` changed, then `eas update --channel production --environment production --message "…"` |
 | Native (a new native module, config plugin, `app.json` native keys, Expo SDK) | `npm run deploy:backend`, then `eas build --profile production` + `eas submit`. Not sure? `eas fingerprint:compare` against the last build: a different fingerprint needs a build |
 
+**TestFlight builds** use the `testflight` profile, which is on the `preview` channel with the `preview` environment.
+To update them: `eas update --channel preview --environment preview --platform ios --message "…"`. A production
+update does not reach them.
+
 `--environment production` matters: an update is bundled on your machine or EAS with the `EXPO_PUBLIC_*` vars of that
 environment (the prod Convex URL), exactly like a build.
 

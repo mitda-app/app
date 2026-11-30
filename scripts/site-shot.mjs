@@ -1,8 +1,9 @@
 // Screenshot a page of the running dev server at a real phone width (headless Chrome alone never goes below ~500 px).
-// Run: node scripts/site-shot.mjs hallo out.png [--w 390] [--h 844] [--scale 2] [--y 1200] [--full] [--dark] [--reduce] [--wait 5000]
+// Run: node scripts/site-shot.mjs hallo out.png [--w 390] [--h 844] [--scale 2] [--y 1200] [--full] [--dark] [--reduce] [--wait 5000] [--ua iphone|android]
 //   --scale device pixels per CSS pixel (393 × 852 at 3 is an iPhone's 1179 × 2556 screenshot)
 //   The path has no leading slash: Git Bash would turn "/hallo" into a Windows path.
 //   --y     scroll the page's scroller to this offset first (sticky and scroll-linked motion show their real state)
+//   --ua    pose as that phone (pages that read the visitor's platform: /hallo/testflight)
 //   --full  one tall picture of the whole page (the viewport grows to the page; sticky things sit where they start)
 // One run at a time (a lock in the temp folder): two Chromes at once make Metro answer "Requiring unknown module".
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -37,6 +38,8 @@ try {
   const { ws, send } = await connect(tab.webSocketDebuggerUrl);
   const metrics = (height, scale) => send('Emulation.setDeviceMetricsOverride', { width: w, height, deviceScaleFactor: scale, mobile: w < 700 });
   await metrics(h, scale);
+  const ua = { iphone: 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1', android: 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0 Mobile Safari/537.36' }[rest.includes('--ua') ? rest[rest.indexOf('--ua') + 1] : ''];
+  if (ua) await send('Emulation.setUserAgentOverride', { userAgent: ua });
   await send('Emulation.setEmulatedMedia', {
     features: [
       { name: 'prefers-color-scheme', value: flag('dark') ? 'dark' : 'light' },

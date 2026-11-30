@@ -38,6 +38,12 @@
             },
             "optional": true
           },
+          "publish": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
           "requestId": {
             "fieldType": {
               "tableName": "requests",
@@ -57,6 +63,12 @@
             "fieldType": {
               "tableName": "users",
               "type": "id"
+            },
+            "optional": true
+          },
+          "limit": {
+            "fieldType": {
+              "type": "number"
             },
             "optional": true
           },
@@ -102,6 +114,10 @@
                 {
                   "type": "literal",
                   "value": "place"
+                },
+                {
+                  "type": "literal",
+                  "value": "series"
                 }
               ]
             },
@@ -118,13 +134,6 @@
       "type": "mutation"
     },
     "admin:organizers": {
-      "args": {
-        "type": "object",
-        "value": {}
-      },
-      "type": "query"
-    },
-    "admin:queue": {
       "args": {
         "type": "object",
         "value": {}
@@ -331,6 +340,44 @@
       },
       "type": "mutation"
     },
+    "admin:setTrust": {
+      "args": {
+        "type": "object",
+        "value": {
+          "organizerId": {
+            "fieldType": {
+              "tableName": "organizers",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "trust": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "new"
+                },
+                {
+                  "type": "literal",
+                  "value": "trusted"
+                },
+                {
+                  "type": "literal",
+                  "value": "partner"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
     "admin:stale": {
       "args": {
         "type": "object",
@@ -393,6 +440,104 @@
             },
             "optional": true
           },
+          "hours": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "object",
+                  "value": {
+                    "exceptions": {
+                      "fieldType": {
+                        "type": "array",
+                        "value": {
+                          "type": "object",
+                          "value": {
+                            "date": {
+                              "fieldType": {
+                                "type": "string"
+                              },
+                              "optional": false
+                            },
+                            "ranges": {
+                              "fieldType": {
+                                "type": "array",
+                                "value": {
+                                  "type": "object",
+                                  "value": {
+                                    "from": {
+                                      "fieldType": {
+                                        "type": "number"
+                                      },
+                                      "optional": false
+                                    },
+                                    "to": {
+                                      "fieldType": {
+                                        "type": "number"
+                                      },
+                                      "optional": false
+                                    }
+                                  }
+                                }
+                              },
+                              "optional": false
+                            }
+                          }
+                        }
+                      },
+                      "optional": true
+                    },
+                    "source": {
+                      "fieldType": {
+                        "type": "literal",
+                        "value": "osm"
+                      },
+                      "optional": true
+                    },
+                    "unset": {
+                      "fieldType": {
+                        "type": "array",
+                        "value": {
+                          "type": "number"
+                        }
+                      },
+                      "optional": true
+                    },
+                    "week": {
+                      "fieldType": {
+                        "type": "array",
+                        "value": {
+                          "type": "array",
+                          "value": {
+                            "type": "object",
+                            "value": {
+                              "from": {
+                                "fieldType": {
+                                  "type": "number"
+                                },
+                                "optional": false
+                              },
+                              "to": {
+                                "fieldType": {
+                                  "type": "number"
+                                },
+                                "optional": false
+                              }
+                            }
+                          }
+                        }
+                      },
+                      "optional": false
+                    }
+                  }
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "optional": true
+          },
           "hypeOverride": {
             "fieldType": {
               "type": "union",
@@ -422,6 +567,33 @@
                   "type": "null"
                 }
               ]
+            },
+            "optional": true
+          },
+          "image": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "imageHidden": {
+                  "fieldType": {
+                    "type": "boolean"
+                  },
+                  "optional": true
+                },
+                "imageId": {
+                  "fieldType": {
+                    "tableName": "_storage",
+                    "type": "id"
+                  },
+                  "optional": true
+                },
+                "imageUrl": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": true
+                }
+              }
             },
             "optional": true
           },
@@ -1007,20 +1179,6 @@
       },
       "type": "query"
     },
-    "adminContent:organizer": {
-      "args": {
-        "type": "object",
-        "value": {
-          "organizerId": {
-            "fieldType": {
-              "type": "string"
-            },
-            "optional": false
-          }
-        }
-      },
-      "type": "query"
-    },
     "adminContent:overview": {
       "args": {
         "type": "object",
@@ -1028,6 +1186,26 @@
           "now": {
             "fieldType": {
               "type": "number"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
+    "adminContent:place": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "placeId": {
+            "fieldType": {
+              "type": "string"
             },
             "optional": false
           }
@@ -1085,6 +1263,12 @@
                   "optional": true
                 }
               }
+            },
+            "optional": true
+          },
+          "gaps": {
+            "fieldType": {
+              "type": "boolean"
             },
             "optional": true
           },
@@ -1235,20 +1419,6 @@
               "type": "id"
             },
             "optional": false
-          },
-          "trusted": {
-            "fieldType": {
-              "type": "union",
-              "value": [
-                {
-                  "type": "boolean"
-                },
-                {
-                  "type": "null"
-                }
-              ]
-            },
-            "optional": true
           }
         }
       },
@@ -1263,6 +1433,72 @@
               "type": "string"
             },
             "optional": true
+          }
+        }
+      },
+      "type": "query"
+    },
+    "adminContent:venue": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
+    "adminContent:venues": {
+      "args": {
+        "type": "object",
+        "value": {
+          "citySlug": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "text": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "query"
+    },
+    "adminSearch:find": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "text": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
           }
         }
       },
@@ -1411,6 +1647,13 @@
       },
       "type": "query"
     },
+    "auth:refreshAppleKeys": {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "type": "action"
+    },
     "auth:refreshSession": {
       "args": {
         "type": "object",
@@ -1434,6 +1677,26 @@
               "type": "string"
             },
             "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "auth:signInWithAppleNative": {
+      "args": {
+        "type": "object",
+        "value": {
+          "identityToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "name": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
           }
         }
       },
@@ -1557,6 +1820,55 @@
       },
       "type": "query"
     },
+    "crew:again": {
+      "args": {
+        "type": "object",
+        "value": {
+          "eventId": {
+            "fieldType": {
+              "tableName": "events",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "mateId": {
+            "fieldType": {
+              "tableName": "users",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "yes": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "crew:joinOut": {
+      "args": {
+        "type": "object",
+        "value": {
+          "on": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": false
+          },
+          "userId": {
+            "fieldType": {
+              "tableName": "users",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
     "crew:list": {
       "args": {
         "type": "object",
@@ -1578,6 +1890,20 @@
       },
       "type": "mutation"
     },
+    "crew:out": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "query"
+    },
     "crew:remove": {
       "args": {
         "type": "object",
@@ -1593,10 +1919,45 @@
       },
       "type": "mutation"
     },
+    "crew:setOut": {
+      "args": {
+        "type": "object",
+        "value": {
+          "eventId": {
+            "fieldType": {
+              "tableName": "events",
+              "type": "id"
+            },
+            "optional": true
+          },
+          "on": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
     "crew:signals": {
       "args": {
         "type": "object",
         "value": {}
+      },
+      "type": "query"
+    },
+    "crew:upcoming": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          }
+        }
       },
       "type": "query"
     },
@@ -1633,6 +1994,20 @@
         }
       },
       "type": "mutation"
+    },
+    "digest:today": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
     },
     "drop:adminGet": {
       "args": {
@@ -2248,6 +2623,24 @@
               ]
             },
             "optional": true
+          },
+          "towns": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "union",
+                "value": [
+                  {
+                    "tableName": "towns",
+                    "type": "id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "optional": true
           }
         }
       },
@@ -2335,6 +2728,378 @@
                   "type": "null"
                 }
               ]
+            },
+            "optional": true
+          },
+          "towns": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "union",
+                "value": [
+                  {
+                    "tableName": "towns",
+                    "type": "id"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              }
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "query"
+    },
+    "finds:autoLog": {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "type": "query"
+    },
+    "finds:checkNow": {
+      "args": {
+        "type": "object",
+        "value": {
+          "sourceId": {
+            "fieldType": {
+              "tableName": "sources",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "finds:decide": {
+      "args": {
+        "type": "object",
+        "value": {
+          "findId": {
+            "fieldType": {
+              "tableName": "finds",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "keepThis": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
+          "yes": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "finds:discard": {
+      "args": {
+        "type": "object",
+        "value": {
+          "eventId": {
+            "fieldType": {
+              "tableName": "events",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "mode": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "once"
+                },
+                {
+                  "type": "literal",
+                  "value": "kind"
+                },
+                {
+                  "type": "literal",
+                  "value": "reread"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "note": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "finds:newEvents": {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "type": "query"
+    },
+    "finds:queue": {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "type": "query"
+    },
+    "finds:removeSource": {
+      "args": {
+        "type": "object",
+        "value": {
+          "sourceId": {
+            "fieldType": {
+              "tableName": "sources",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "finds:saveEvent": {
+      "args": {
+        "type": "object",
+        "value": {
+          "ageMin": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "categories": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            },
+            "optional": false
+          },
+          "cityId": {
+            "fieldType": {
+              "tableName": "cities",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "endsAt": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "eventId": {
+            "fieldType": {
+              "tableName": "events",
+              "type": "id"
+            },
+            "optional": true
+          },
+          "isFree": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": false
+          },
+          "placeId": {
+            "fieldType": {
+              "tableName": "places",
+              "type": "id"
+            },
+            "optional": true
+          },
+          "priceMax": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "priceMin": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "publish": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": false
+          },
+          "startsAt": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "ticketUrl": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "title": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "finds:saveSource": {
+      "args": {
+        "type": "object",
+        "value": {
+          "active": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
+          "categories": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            },
+            "optional": true
+          },
+          "cityId": {
+            "fieldType": {
+              "tableName": "cities",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "kind": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "web"
+                },
+                {
+                  "type": "literal",
+                  "value": "osm"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "name": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "notes": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "placeId": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "tableName": "places",
+                  "type": "id"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "optional": true
+          },
+          "skip": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            },
+            "optional": true
+          },
+          "sourceId": {
+            "fieldType": {
+              "tableName": "sources",
+              "type": "id"
+            },
+            "optional": true
+          },
+          "url": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "finds:setAuto": {
+      "args": {
+        "type": "object",
+        "value": {
+          "auto": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": false
+          },
+          "sourceId": {
+            "fieldType": {
+              "tableName": "sources",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "finds:sources": {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "type": "query"
+    },
+    "follows:crew": {
+      "args": {
+        "type": "object",
+        "value": {
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "placeId": {
+            "fieldType": {
+              "type": "string"
             },
             "optional": true
           }
@@ -2469,6 +3234,12 @@
             },
             "optional": false
           },
+          "guestToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
           "home": {
             "fieldType": {
               "type": "object",
@@ -2562,6 +3333,204 @@
           "id": {
             "fieldType": {
               "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "inbound:attach": {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "inboundMail",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "organizerId": {
+            "fieldType": {
+              "tableName": "organizers",
+              "type": "id"
+            },
+            "optional": true
+          },
+          "threadId": {
+            "fieldType": {
+              "tableName": "threads",
+              "type": "id"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "inbound:dismiss": {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "inboundMail",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "inbox:claim": {
+      "args": {
+        "type": "object",
+        "value": {
+          "key": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "takeOver": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "inbox:list": {
+      "args": {
+        "type": "object",
+        "value": {
+          "lane": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "report"
+                },
+                {
+                  "type": "literal",
+                  "value": "message"
+                },
+                {
+                  "type": "literal",
+                  "value": "request"
+                },
+                {
+                  "type": "literal",
+                  "value": "review"
+                },
+                {
+                  "type": "literal",
+                  "value": "look"
+                },
+                {
+                  "type": "literal",
+                  "value": "mail"
+                }
+              ]
+            },
+            "optional": true
+          },
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
+    "inbox:pull": {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "kind": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "event"
+                },
+                {
+                  "type": "literal",
+                  "value": "deal"
+                },
+                {
+                  "type": "literal",
+                  "value": "series"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "reason": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "inbox:release": {
+      "args": {
+        "type": "object",
+        "value": {
+          "key": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "inbox:seen": {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "kind": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "event"
+                },
+                {
+                  "type": "literal",
+                  "value": "deal"
+                },
+                {
+                  "type": "literal",
+                  "value": "series"
+                }
+              ]
             },
             "optional": false
           }
@@ -2983,6 +3952,26 @@
           "now": {
             "fieldType": {
               "type": "number"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
+    "manage:checklist": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
             },
             "optional": false
           }
@@ -3580,6 +4569,20 @@
       },
       "type": "query"
     },
+    "manage:places": {
+      "args": {
+        "type": "object",
+        "value": {
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
     "manage:setDealStatus": {
       "args": {
         "type": "object",
@@ -4165,6 +5168,15 @@
                       },
                       "optional": true
                     },
+                    "unset": {
+                      "fieldType": {
+                        "type": "array",
+                        "value": {
+                          "type": "number"
+                        }
+                      },
+                      "optional": true
+                    },
                     "week": {
                       "fieldType": {
                         "type": "array",
@@ -4627,6 +5639,13 @@
               "type": "number"
             },
             "optional": false
+          },
+          "organizerId": {
+            "fieldType": {
+              "tableName": "organizers",
+              "type": "id"
+            },
+            "optional": true
           }
         }
       },
@@ -4798,6 +5817,88 @@
       },
       "type": "query"
     },
+    "replies:list": {
+      "args": {
+        "type": "object",
+        "value": {
+          "kind": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "return"
+                },
+                {
+                  "type": "literal",
+                  "value": "message"
+                }
+              ]
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "query"
+    },
+    "replies:remove": {
+      "args": {
+        "type": "object",
+        "value": {
+          "id": {
+            "fieldType": {
+              "tableName": "savedReplies",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "replies:save": {
+      "args": {
+        "type": "object",
+        "value": {
+          "body": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "id": {
+            "fieldType": {
+              "tableName": "savedReplies",
+              "type": "id"
+            },
+            "optional": true
+          },
+          "kind": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "return"
+                },
+                {
+                  "type": "literal",
+                  "value": "message"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "title": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
     "reports:forOrganizer": {
       "args": {
         "type": "object",
@@ -4830,6 +5931,12 @@
               "type": "id"
             },
             "optional": false
+          },
+          "upheld": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
           }
         }
       },
@@ -4844,6 +5951,12 @@
               "type": "string"
             },
             "optional": false
+          },
+          "category": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
           },
           "citySlug": {
             "fieldType": {
@@ -4862,6 +5975,18 @@
               "type": "string"
             },
             "optional": false
+          },
+          "lat": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "lng": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
           },
           "message": {
             "fieldType": {
@@ -4891,6 +6016,20 @@
       },
       "type": "mutation"
     },
+    "requests:cancel": {
+      "args": {
+        "type": "object",
+        "value": {
+          "requestId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
     "requests:claimState": {
       "args": {
         "type": "object",
@@ -4906,6 +6045,27 @@
       "type": "query"
     },
     "requests:mine": {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "type": "query"
+    },
+    "requests:nudge": {
+      "args": {
+        "type": "object",
+        "value": {
+          "requestId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "requests:prefill": {
       "args": {
         "type": "object",
         "value": {}
@@ -4954,6 +6114,12 @@
             },
             "optional": false
           },
+          "category": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
           "cityId": {
             "fieldType": {
               "tableName": "cities",
@@ -4979,6 +6145,18 @@
             },
             "optional": false
           },
+          "lat": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "lng": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
           "message": {
             "fieldType": {
               "type": "string"
@@ -4988,6 +6166,83 @@
           "venueName": {
             "fieldType": {
               "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "requests:update": {
+      "args": {
+        "type": "object",
+        "value": {
+          "address": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "category": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "contact": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "contactName": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "lat": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "lng": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "message": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "requestId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "venueName": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "rounds:adminClose": {
+      "args": {
+        "type": "object",
+        "value": {
+          "roundId": {
+            "fieldType": {
+              "tableName": "rounds",
+              "type": "id"
             },
             "optional": false
           }
@@ -5036,6 +6291,26 @@
       },
       "type": "query"
     },
+    "rounds:get": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "roundId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
     "rounds:join": {
       "args": {
         "type": "object",
@@ -5066,6 +6341,85 @@
       },
       "type": "mutation"
     },
+    "rounds:live": {
+      "args": {
+        "type": "object",
+        "value": {
+          "activityToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "platform": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "literal",
+                  "value": "ios"
+                },
+                {
+                  "type": "literal",
+                  "value": "android"
+                }
+              ]
+            },
+            "optional": false
+          },
+          "pushToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "roundId": {
+            "fieldType": {
+              "tableName": "rounds",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "rounds:liveEnd": {
+      "args": {
+        "type": "object",
+        "value": {
+          "pushToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "roundId": {
+            "fieldType": {
+              "tableName": "rounds",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "rounds:meetPlaces": {
+      "args": {
+        "type": "object",
+        "value": {
+          "roundId": {
+            "fieldType": {
+              "tableName": "rounds",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
     "rounds:mine": {
       "args": {
         "type": "object",
@@ -5084,6 +6438,12 @@
       "args": {
         "type": "object",
         "value": {
+          "crewOnly": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
           "eventId": {
             "fieldType": {
               "tableName": "events",
@@ -5102,6 +6462,15 @@
               "type": "number"
             },
             "optional": false
+          },
+          "tags": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            },
+            "optional": true
           }
         }
       },
@@ -5111,6 +6480,18 @@
       "args": {
         "type": "object",
         "value": {
+          "note": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "reason": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
           "roundId": {
             "fieldType": {
               "tableName": "rounds",
@@ -5122,6 +6503,91 @@
             "fieldType": {
               "tableName": "users",
               "type": "id"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "rounds:say": {
+      "args": {
+        "type": "object",
+        "value": {
+          "roundId": {
+            "fieldType": {
+              "tableName": "rounds",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "say": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "rounds:update": {
+      "args": {
+        "type": "object",
+        "value": {
+          "crewOnly": {
+            "fieldType": {
+              "type": "literal",
+              "value": false
+            },
+            "optional": true
+          },
+          "meet": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "meetLead": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "meetPlaceId": {
+            "fieldType": {
+              "tableName": "places",
+              "type": "id"
+            },
+            "optional": true
+          },
+          "roundId": {
+            "fieldType": {
+              "tableName": "rounds",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "sign": {
+            "fieldType": {
+              "type": "union",
+              "value": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "optional": true
+          },
+          "tags": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
             },
             "optional": true
           }
@@ -5651,6 +7117,15 @@
             },
             "optional": false
           },
+          "keep": {
+            "fieldType": {
+              "type": "array",
+              "value": {
+                "type": "string"
+              }
+            },
+            "optional": true
+          },
           "now": {
             "fieldType": {
               "type": "number"
@@ -5892,6 +7367,287 @@
       },
       "type": "mutation"
     },
+    "threads:adminGet": {
+      "args": {
+        "type": "object",
+        "value": {
+          "before": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "requestId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "threadId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "query"
+    },
+    "threads:adminList": {
+      "args": {
+        "type": "object",
+        "value": {
+          "unreadOnly": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "query"
+    },
+    "threads:adminMove": {
+      "args": {
+        "type": "object",
+        "value": {
+          "organizerId": {
+            "fieldType": {
+              "tableName": "organizers",
+              "type": "id"
+            },
+            "optional": false
+          },
+          "threadId": {
+            "fieldType": {
+              "tableName": "threads",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "threads:adminRead": {
+      "args": {
+        "type": "object",
+        "value": {
+          "done": {
+            "fieldType": {
+              "type": "boolean"
+            },
+            "optional": true
+          },
+          "threadId": {
+            "fieldType": {
+              "tableName": "threads",
+              "type": "id"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "threads:adminSend": {
+      "args": {
+        "type": "object",
+        "value": {
+          "about": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "id": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "kind": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "title": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": true
+          },
+          "body": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "requestId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "threadId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "threads:forRequest": {
+      "args": {
+        "type": "object",
+        "value": {
+          "before": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "requestId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
+    "threads:mine": {
+      "args": {
+        "type": "object",
+        "value": {
+          "before": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
+    "threads:read": {
+      "args": {
+        "type": "object",
+        "value": {
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "threads:send": {
+      "args": {
+        "type": "object",
+        "value": {
+          "about": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "id": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "kind": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                },
+                "title": {
+                  "fieldType": {
+                    "type": "string"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": true
+          },
+          "body": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "threads:sendForRequest": {
+      "args": {
+        "type": "object",
+        "value": {
+          "body": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          },
+          "requestId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "mutation"
+    },
+    "threads:unread": {
+      "args": {
+        "type": "object",
+        "value": {
+          "organizerId": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
     "transit:here": {
       "args": {
         "type": "object",
@@ -5915,6 +7671,12 @@
               }
             },
             "optional": false
+          },
+          "guestToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
           }
         }
       },
@@ -5949,6 +7711,12 @@
               }
             },
             "optional": false
+          },
+          "guestToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
           },
           "home": {
             "fieldType": {
@@ -6004,6 +7772,12 @@
             },
             "optional": false
           },
+          "guestToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
           "mode": {
             "fieldType": {
               "type": "union",
@@ -6048,10 +7822,102 @@
       },
       "type": "action"
     },
+    "transit:legOptions": {
+      "args": {
+        "type": "object",
+        "value": {
+          "arriveBy": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": false
+          },
+          "from": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "lat": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                },
+                "lng": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": false
+          },
+          "guestToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "leaveAfter": {
+            "fieldType": {
+              "type": "number"
+            },
+            "optional": true
+          },
+          "to": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "lat": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                },
+                "lng": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "action"
+    },
     "transit:search": {
       "args": {
         "type": "object",
         "value": {
+          "guestToken": {
+            "fieldType": {
+              "type": "string"
+            },
+            "optional": true
+          },
+          "near": {
+            "fieldType": {
+              "type": "object",
+              "value": {
+                "lat": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                },
+                "lng": {
+                  "fieldType": {
+                    "type": "number"
+                  },
+                  "optional": false
+                }
+              }
+            },
+            "optional": true
+          },
           "text": {
             "fieldType": {
               "type": "string"
@@ -6077,6 +7943,13 @@
       "type": "mutation"
     },
     "users:deleteAccount": {
+      "args": {
+        "type": "object",
+        "value": {}
+      },
+      "type": "mutation"
+    },
+    "users:forgetOrphan": {
       "args": {
         "type": "object",
         "value": {}
@@ -6246,6 +8119,10 @@
                 {
                   "type": "literal",
                   "value": "near"
+                },
+                {
+                  "type": "literal",
+                  "value": "away"
                 }
               ]
             },
@@ -6277,6 +8154,20 @@
               "value": {
                 "type": "string"
               }
+            },
+            "optional": false
+          }
+        }
+      },
+      "type": "query"
+    },
+    "visits:tonight": {
+      "args": {
+        "type": "object",
+        "value": {
+          "now": {
+            "fieldType": {
+              "type": "number"
             },
             "optional": false
           }

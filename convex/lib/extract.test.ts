@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -22,6 +22,28 @@ test('parseWhen: instants, the city wall clock, days alone, iCal shapes', () => 
 
 test('pageText drops scripts and tags and decodes entities', () => {
   assert.equal(pageText('<h1>Caf&eacute; &amp; B&auml;r</h1><script>var x = "<p>no</p>"</script><p>Sa&nbsp;22&#58;00</p>'), 'Café & Bär Sa 22:00');
+});
+
+test('soft hyphens inside words do not hide a title from the check', () => {
+  const html = '<h2>Dou&shy;ble Trou­ble</h2><p>Samstag, 28. November 2026 23.00-5.00 Uhr</p>';
+  const text = pageText(html);
+  assert.equal(text, 'Double Trouble Samstag, 28. November 2026 23.00-5.00 Uhr');
+  for (const title of ['Double Trouble', 'Dou­ble Trou­ble'])
+    assert.equal(readFacts([{ title, date: '2026-11-28', time: '23:00', quote: 'Samstag, 28. November 2026 23.00' }], text, pageMarkup(html, 'https://c.example/'), TZ, 'https://c.example/')[0]?.title, 'Double Trouble');
+});
+
+test('a venue website: hours and the events page are checked against the page', () => {
+  const html = '<p>Geöffnet Mi bis Sa 18 bis 2 Uhr</p><a href="/programm">Programm</a><a href="https://www.facebook.com/bar/events">Facebook</a>';
+  const [text, markup, base] = [pageText(html), pageMarkup(html, 'https://bar.example/'), 'https://bar.example/'];
+  const got = websiteFacts({ openingHours: 'We-Sa 18:00-02:00', eventsUrl: '/programm' }, text, markup, base);
+  assert.deepEqual(got.week?.map((d) => d.length), [0, 0, 1, 1, 1, 1, 0]);
+  assert.equal(got.eventsUrl, 'https://bar.example/programm');
+  assert.deepEqual(websiteFacts({ openingHours: 'We-Sa 19:00-02:00', eventsUrl: 'https://www.facebook.com/bar/events' }, text, markup, base), {}); // 19 is not on the page; not Facebook
+  assert.deepEqual(websiteFacts({}, text, markup, base), {});
+  assert.deepEqual(websiteFacts({ openingHours: 'täglich abends', eventsUrl: 'https://bar.example/invented' }, text, markup, base), {});
+  assert.equal(websiteFacts({ eventsUrl: 'https://bar.example/' }, text, markup, base).eventsUrl, 'https://bar.example/'); // the page itself
+  assert.equal(listsEvents('<p>Fr 12.12. Quiz</p><p>Sa 5. Dezember Konzert</p>', TZ, base), true);
+  assert.equal(listsEvents('<p>Seit 12.12.1999 für euch da</p>', TZ, base), false);
 });
 
 test('dataEvents reads events a shop keeps in embedded data', () => {
