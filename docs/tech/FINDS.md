@@ -49,6 +49,14 @@ Soft hyphens and zero-width marks inside words (transit-club.de writes "Dou­ble
 
 All checks run on the visible text (`pageText`), never on the markup: an address holds numbers and words the page does not show. For every event the model must return a **quote** from the page. Code drops the event unless the quote and the title stand on the page word for word, the quote holds the day and (when a time is claimed) the hour, and the month is in the quote or at least on the page. An invented event or a misread day fails this and never reaches the queue. What it cannot catch: a right day read under the wrong month heading; that is what review is for.
 
+Two things the scoreboard showed (2026-11-30) and the check now allows: brackets in a quote are the markup's and are ignored (fritz-theater.de, 40 of 40 real events were dropped), and a list under day headings states the day once and the hour per event, so a quote may be two pieces of the page, the second standing after the first (weltecho.eu, 74 dropped); and a long title the page shows cut off ("FLOWERS & FABINI feat. Babett Niclas & ...") counts when a link's or picture's description spells it out, the one thing the check takes from the markup.
+
+### The scoreboard (`npm run reader:check`)
+
+`scripts/reader-check.mjs` runs the listing read (`convex/lib/reader.ts` `readPage`, the same code `finder.read` uses) on saved real pages in `convex/lib/fixtures/reader/` and counts, per page and in total, the events expected, found, missed and invented, the reads our check dropped, and for each field (time, end, price, age, link, ticket link, picture, cancelled) how many were right, wrong, missing or said without the page saying it. Pages with JSON-LD or iCal are their own ground truth: they are scored as code reads them and again as the model reads them with the structured data taken out. The other pages were labelled by Claude (`"labelled": "claude"`: not yet checked by a person); `ignore` lists titles whose status as an event is unclear and `note` says why. Both sides are cut to the reader's 6-week window. Every change to the prompt, the model or the extraction code is judged by it: run it before and after (`--json` to compare, `--model`/`--thinking` to try another model, `--jobs 1` for low rate limits). Answers vary a lot between runs (the same page gave 0, 103 and 112 events), so compare several runs. It is a report and always exits 0. Pages needing no model run without a key.
+
+First run, 15 pages, 291 events expected on model-read pages, default model: 223 found, 68 missed, 0 invented, 116 dropped by our own check; no start, price, age or link was wrong. The losses were ours, not the model's: the two cases above and second showings on one day (below). With those fixed, the same day: 290 of 291 found, 0 invented, 2 dropped (one run; what is left is a title in other quotation marks than the page's). `dropped` lines in the output show each read the check refused, with its quote. A full comparison of models needs a key on the paid tier: the free one allows 20 requests a day on the stronger models.
+
 Gemini: Interactions API (`POST /v1beta/interactions`, `Api-Revision: 2026-05-20`), structured output, `thinking_level: minimal`, `store: false`. Model: `GEMINI_MODEL`, default `gemini-3.5-flash-lite`. The page text is untrusted: the prompt says so, and the answer is only ever used as facts that pass the check. On AI Studio's free tier Google may use requests to improve its products; we only send public page text, never anything about our users.
 
 Env: `GEMINI_API_KEY` (required for pages without structured data; those sources fail with a clear error without it), `GEMINI_MODEL` (optional).
@@ -72,7 +80,7 @@ The **ticket link** is a real one (a ticket shop, "Tickets", "VVK"), never the e
 
 Three layers, so nothing is listed twice:
 
-1. **The source's own handle** (`key`: iCal UID, the event's link, else title + day; always title + day for pages the model reads, so finds made before it saw links keep their handle). Seen again = the same find, updated, never a second entry. An admin's "no" is remembered the same way: a rejected draft and a "nicht aufnehmen" keep their find.
+1. **The source's own handle** (`key`: iCal UID, the event's link, else title + day; always title + day for pages the model reads, so finds made before it saw links keep their handle). Seen again = the same find, updated, never a second entry. A later showing of the same title on the same day carries its start in the handle (the theatre plays a piece at 10:00 and 13:00: 21 of 159 performances were lost before), the earliest keeps the plain one. An admin's "no" is remembered the same way: a rejected draft and a "nicht aufnehmen" keep their find.
 2. **Across sources and hand-made entries**, in plain code:
 
 | | Sure (`same`) | A question (`maybe`) |
@@ -135,6 +143,15 @@ Off for every new source. *Quelle → "Ab jetzt automatisch veröffentlichen"* (
 - what already waits stays in the queue. Switching it off takes effect with the next read.
 
 *Funde → "Automatisch veröffentlicht"* (`finds.autoLog`) lists the newest 100 entries that went live or were corrected that way, with the source, for the occasional look. Places are never listed unseen.
+
+## How right a source is (`sources.stats`, `convex/lib/findStats.ts`)
+
+Owner, 2026-11-30: accuracy of what is found comes first; this is the live error rate an admin looks at before "automatisch veröffentlichen" (still the admin's own decision, nothing suggests or flips it). On the source's page: "Seit 30.11.: 38 freigegeben, davon 33 unverändert · korrigiert: Uhrzeit 2, Preis 1 · ergänzt: Alter 12, Ticketlink 9 · falsch gelesen 1"; the list shows the share approved unchanged.
+
+- Each admin save of a found draft (`finds.saveEvent`, the venue form) is compared with the event just before it; the changed fields are kept on its find (`finds.edits`). A field that had a value is **corrected**; one that was empty, or held only our stand-in (a start without a time, the source's default categories), is **filled in**. Each field once.
+- Counted once per event (`finds.counted`), for the source that brought it: at approval (`admin.decide`, `approvedEdit`) with its fields; at "Verwerfen" as misread ("Falsch gelesen, neu lesen") or discarded. An event published on its own counts as approved at once; an admin's later edits to it are counted as they happen.
+- Fields: title, time, end, place, price, age, ticket link, categories, picture. What the event-page read filled is not the admin's; changing it counts as corrected. "Übernehmen" and venues' own edits are not counted.
+- Counting started 2026-11-30, no backfill. `dropped` is not summed up: it is per read, and the same unbacked event would count again every hour.
 
 ## Places
 

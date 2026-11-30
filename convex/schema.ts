@@ -786,6 +786,18 @@ export default defineSchema({
     count: v.optional(v.number()), // events (places) on the last good read
     reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went
     siteImage: v.optional(v.string()), // the page's own preview picture at the last good read: the site's, never an event's
+    // How often admins had to correct what it found, since `since` (convex/lib/findStats.ts): live = approved or published
+    // on its own, fixed = of those, corrected; fields: 'time' corrected, '+age' filled in, per event.
+    stats: v.optional(
+      v.object({
+        since: v.number(),
+        live: v.number(),
+        fixed: v.number(),
+        fields: v.record(v.string(), v.number()),
+        misread: v.number(),
+        discarded: v.number(),
+      }),
+    ),
   })
     .index('by_city', ['cityId'])
     .index('by_active', ['active']),
@@ -813,6 +825,8 @@ export default defineSchema({
     checkedAt: v.optional(v.number()), // a place OSM brought: an admin looked at what was found (finds.checkPlace)
     autoAt: v.optional(v.number()), // published or corrected without review, last at (finds.autoLog)
     autoWhat: v.optional(v.string()), // 'new', or the fields that were corrected
+    edits: v.optional(v.array(v.string())), // what admins changed of the event it brought ('time', '+age': lib/findStats.ts)
+    counted: v.optional(v.union(v.literal('review'), v.literal('auto'), v.literal('no'))), // in its source's `stats`: how it went
   })
     .index('by_source_key', ['sourceId', 'key'])
     .index('by_ask', ['ask', 'askedAt'])

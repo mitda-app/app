@@ -334,11 +334,20 @@ const squash = (s: string) => fold(s.replace(HIDDEN, '')).replace(/\s+/g, ' ').t
  * and (if a time is claimed) the hour, and the month must be in the quote or at least on the page (a "Dezember" heading).
  * A model that invents an event, or reads the wrong day, fails here and the event is dropped.
  */
-export function backed(r: Read, text: string) {
-  const hay = squash(text);
-  const quote = squash(unlink(r.quote ?? ''));
+export function backed(r: Read, text: string, markup = '') {
+  // Brackets are the markup's, not the page's: the model copies them into a quote ("[ Loriot Abend ]", fritz-theater).
+  const bare = (s: string) => squash(s.replace(/[[\]]/g, ' '));
+  const hay = bare(text);
+  const quote = bare(unlink(r.quote ?? ''));
   const date = /^(\d{4})-(\d{2})-(\d{2})$/.exec(r.date ?? '');
-  if (!date || quote.length < 5 || !hay.includes(quote) || !hay.includes(squash(unlink(r.title ?? '')))) return false;
+  // A list under day headings states the day once and the hour per event: the model quotes both as one. Such a quote
+  // holds when it splits into two pieces of the page, the second standing after the first (weltecho.eu, 74 events).
+  const cut = (at: number) => at > 2 && quote.length - at > 3 && hay.includes(quote.slice(0, at)) && hay.indexOf(quote.slice(at + 1), hay.indexOf(quote.slice(0, at))) >= 0;
+  const quoted = hay.includes(quote) || [...quote].some((c, i) => c === ' ' && cut(i));
+  // A long title the page shows cut off ("FLOWERS & FABINI feat. Babett Niclas & ...", weltecho.eu) stands whole in a
+  // link's or picture's description: that counts for the title, and only for it.
+  const title = bare(unlink(r.title ?? ''));
+  if (!date || quote.length < 5 || !quoted || !(hay.includes(title) || bare(markup).includes(title))) return false;
   const nums = (s: string) => (s.match(/\d+/g) ?? []).map(Number);
   const [month, day] = [+date[2], +date[3]];
   if (!nums(quote).includes(day)) return false;
@@ -380,8 +389,8 @@ function extras(r: Pick<Read, 'url' | 'ticketUrl' | 'image' | 'free' | 'priceMin
  */
 export function readFacts(reads: Read[], text: string, markup: string, tz: string, base: string): Fact[] {
   const page = marks(markup);
-  return reads.flatMap((r): Fact[] => {
-    if (!backed(r, text)) return [];
+  const facts = reads.flatMap((r): Fact[] => {
+    if (!backed(r, text, markup)) return [];
     const start = parseWhen(r.time ? `${r.date}T${r.time}` : r.date, tz);
     const title = clean(unlink(r.title));
     if (!start || title.length < 2) return [];
@@ -415,6 +424,13 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
       },
     ];
   });
+  // A second showing on the same day (theater: "Der Feuervogel" at 10:00 and 13:00) is an event of its own: the earliest
+  // keeps the plain handle, so finds made before this keep theirs, and each later one carries its start.
+  // shortcut: once the page stops listing the earlier showing, the later one takes the plain handle and reads as a moved
+  // start ("Änderung", always asked); key by the link when that hurts.
+  const first = new Map<string, number>();
+  for (const f of [...facts].sort((a, b) => a.startsAt - b.startsAt)) if (!first.has(f.key)) first.set(f.key, f.startsAt);
+  return facts.map((f) => (f.startsAt === first.get(f.key) ? f : { ...f, key: `${f.key}|${f.startsAt}` }));
 }
 
 /** What the model reports about one event from the event's own page (convex/finder.ts `detail`). */

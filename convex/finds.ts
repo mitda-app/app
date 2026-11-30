@@ -15,6 +15,7 @@ import { claimKey, clearClaim } from './lib/inbox';
 import { deleteLinksOf } from './links';
 import type { Fact } from './lib/extract';
 import { fetchableUrl } from './lib/images';
+import { countFind, noteEdit } from './lib/findStats';
 import { checkEvent, labels, text } from './lib/manage';
 import { parseOpeningHours } from './lib/osmHours';
 import { applied, bestEvent, bestPlace, CLOSE_MS, differs, placeByName, wouldNotify, type Field } from './lib/match';
@@ -200,6 +201,7 @@ export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places
   const publish = source.auto && complete(source, f, place);
   const eventId = await eventFromFact(ctx, source, f, place, publish);
   await ctx.db.insert('finds', { ...base, eventId, settled: f, ...(publish && { autoAt: Date.now(), autoWhat: 'new' }) });
+  if (publish) await countFind(ctx, eventId, 'auto');
   return out(!publish, publish);
 }
 
@@ -463,6 +465,7 @@ export const discard = mutation({
     const user = await requireAdmin(ctx);
     const e = await ctx.db.get(eventId);
     if (!e || OWN_SOURCES.includes(e.source) || e.status !== 'draft') throw new ConvexError('not a find');
+    await countFind(ctx, eventId, mode === 'reread' ? 'misread' : 'discarded');
     const mine = await findsOf(ctx, eventId);
     await dropDraft(ctx, e);
     const said = note?.trim().slice(0, 120) || e.title;
@@ -657,6 +660,7 @@ export const saveEvent = mutation({
       return id;
     }
     await ctx.db.patch(old._id, fields);
+    await noteEdit(ctx, old);
     if (publish && old.review === 'pending') await review(ctx, user, 'event', old._id, true);
     else await eventChanged(ctx, old);
     await audit(ctx, { user }, 'admin.event.update', { organizerId: fields.organizerId, target: old._id });
@@ -725,8 +729,10 @@ export const decide = mutation({
           const places = await allPlaces(ctx, [{ _id: find.cityId }]);
           const place = (source.placeId ? await ctx.db.get(source.placeId) : null) ?? (find.fact.venue ? (placeByName(find.fact.venue, places) ?? null) : null);
           // Not the same, so it is new: live at once only where the source may publish, else it waits in the events queue.
-          const eventId = await eventFromFact(ctx, source, find.fact, place, source.auto && complete(source, find.fact, place));
+          const publish = source.auto && complete(source, find.fact, place);
+          const eventId = await eventFromFact(ctx, source, find.fact, place, publish);
           await ctx.db.patch(findId, { ...noAsk, eventId, otherEventId: undefined, settled: find.fact });
+          if (publish) await countFind(ctx, eventId, 'auto');
           target = eventId;
         }
       } else if (find.spot) {
@@ -808,6 +814,7 @@ export const sources = query({
         dropped: s.dropped ?? 0, // events the model reported that the page did not back
         count: s.count ?? null,
         reader: s.reader ?? null, // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went
+        stats: s.stats ?? null, // how often admins had to correct what it found (lib/findStats.ts)
       })),
     );
   },

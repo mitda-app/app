@@ -1,0 +1,41 @@
+{
+  "url": "https://www.industriemuseum-chemnitz.de/veranstaltungen/",
+  "fetchedAt": "2026-11-30T14:14:45.028Z",
+  "today": "2026-11-30",
+  "labelled": "claude",
+  "expected": [
+    {
+      "title": "SCHALOM IM INDUSTRIEMUSEUM",
+      "start": "2026-12-10T19:00",
+      "end": "2026-12-10T21:00",
+      "url": "https://www.industriemuseum-chemnitz.de/veranstaltung/schalom-im-industriemuseum-1267",
+      "image": true
+    },
+    {
+      "title": "„Make your own …“",
+      "start": "2026-12-12T10:00",
+      "end": "2026-12-12T17:00",
+      "url": "https://www.industriemuseum-chemnitz.de/veranstaltung/make-your-own-1265",
+      "image": true
+    },
+    {
+      "title": "Strümpfe, Guss und Gasanstalt",
+      "start": "2026-12-13T14:00",
+      "end": "2026-12-13T16:00",
+      "url": "https://www.industriemuseum-chemnitz.de/veranstaltung/struempfe-guss-und-gasanstalt-759?date=13.12.2026&cHash=b9504e824143b4d8ed325f4a7bf64a70",
+      "image": true
+    },
+    {
+      "title": "Sächsische Industriekultur aus drei Jahrhunderten erleben",
+      "start": "2026-12-20T14:00",
+      "end": "2026-12-20T15:00",
+      "url": "https://www.industriemuseum-chemnitz.de/veranstaltung/saechsische-industriegeschichte-aus-drei-jahrhunderten-erleben-637?date=20.12.2026&cHash=09d48884490109c80e33f72b873f3d12",
+      "image": true
+    }
+  ],
+  "ignore": [
+    "Faszination Maschine unter Dampf",
+    "AG Robot Revolution"
+  ],
+  "note": "Not scored (`ignore`): the steam engine shown three times a day (one event or three is unclear) and a weekly school club. \"Make your own\" runs 12 to 13 Dec, 10 to 17 h: labelled as starting the 12th, ending 17:00 that day."
+}

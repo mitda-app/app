@@ -1,0 +1,8 @@
+{
+  "url": "https://www.smac.sachsen.de/veranstaltungen.html",
+  "fetchedAt": "2026-11-30T14:10:18.412Z",
+  "today": "2026-11-30",
+  "labelled": "claude",
+  "expected": [],
+  "note": "The listing gives no dates (only \"Details und Termine\" links): nothing to find, so every find is invented."
+}

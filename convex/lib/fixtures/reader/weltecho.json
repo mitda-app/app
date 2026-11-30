@@ -1,0 +1,1302 @@
+{
+  "url": "https://weltecho.eu/",
+  "fetchedAt": "2026-11-30T14:10:10.374Z",
+  "today": "2026-11-30",
+  "truth": "structured",
+  "expected": [
+    {
+      "title": "MONTAGSKNEIPE",
+      "start": "2026-11-30T18:00",
+      "end": "2026-11-30T22:00",
+      "url": "https://weltecho.eu/veranstaltung/montagskneipe-2/2026-11-30/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-11-30T18:00",
+      "end": "2026-11-30T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-11-30/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2026-12-02T18:00",
+      "end": "2026-12-02T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2026-12-02/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-02T18:00",
+      "end": "2026-12-02T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-02/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2026-12-02T20:00",
+      "end": "2026-12-02T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-5/2026-12-02/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2026-12-03T19:00",
+      "end": "2026-12-03T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2026-12-03/",
+      "image": true
+    },
+    {
+      "title": "Spektakel Poetry Slam",
+      "start": "2026-12-03T19:00",
+      "end": "2026-12-03T22:30",
+      "url": "https://weltecho.eu/veranstaltung/spektakel-poetry-slam-11/",
+      "image": true
+    },
+    {
+      "title": "FLOWERS & FABINI feat. Babett Niclas & Johannes Moritz",
+      "start": "2026-12-03T20:00",
+      "end": "2026-12-03T23:00",
+      "url": "https://weltecho.eu/veranstaltung/flowers-fabini-huge-stream-patterns/",
+      "image": true
+    },
+    {
+      "title": "Avelo »Frau in Feindlichkeit«",
+      "start": "2026-12-04T20:00",
+      "end": "2026-12-04T23:00",
+      "url": "https://weltecho.eu/veranstaltung/avelo-frau-in-feindlichkeit/",
+      "image": true
+    },
+    {
+      "title": "Stoner und Kraut mit Zhaat + Quantenfett + Goat Generator",
+      "start": "2026-12-04T20:30",
+      "end": "2026-12-04T23:30",
+      "url": "https://weltecho.eu/veranstaltung/konzert-zhaat-quantenfett-goat-generator/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Vernissage",
+      "start": "2026-12-05T19:00",
+      "end": "2026-12-05T23:30",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Winter",
+      "start": "2026-12-06T14:00",
+      "end": "2026-12-06T18:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-winter/",
+      "image": true
+    },
+    {
+      "title": "Marina Schlagintweit LARGE ENSEMBLE",
+      "start": "2026-12-06T18:00",
+      "end": "2026-12-06T21:00",
+      "url": "https://weltecho.eu/veranstaltung/all-that-jazz-2/",
+      "image": true
+    },
+    {
+      "title": "MONTAGSKNEIPE",
+      "start": "2026-12-07T18:00",
+      "end": "2026-12-07T22:00",
+      "url": "https://weltecho.eu/veranstaltung/montagskneipe-2/2026-12-07/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2026-12-07T18:00",
+      "end": "2026-12-07T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2026-12-07/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-07T18:00",
+      "end": "2026-12-07T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-07/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-08T17:00",
+      "end": "2026-12-08T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-08/",
+      "image": true
+    },
+    {
+      "title": "DREI AUF EINS – MUSIK & FOTOGRAFIE + Lukas Diller",
+      "start": "2026-12-08T19:00",
+      "end": "2026-12-08T21:00",
+      "url": "https://weltecho.eu/veranstaltung/drei-auf-eins-lukas-diller/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-09T17:00",
+      "end": "2026-12-09T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-09/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2026-12-09T18:00",
+      "end": "2026-12-09T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2026-12-09/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-09T18:00",
+      "end": "2026-12-09T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-09/",
+      "image": true
+    },
+    {
+      "title": "Stefans Geige – Eine Spurensuche mit Dieter Beckert und dem Ensemble El Perro Andaluz",
+      "start": "2026-12-09T20:00",
+      "end": "2026-12-09T23:30",
+      "url": "https://weltecho.eu/veranstaltung/stefans-geige-ensemble-el-perro-andaluz/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-10T17:00",
+      "end": "2026-12-10T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-10/",
+      "image": true
+    },
+    {
+      "title": "Dodge Boogie feat. Chris Harp – Bluestime",
+      "start": "2026-12-10T20:00",
+      "end": "2026-12-10T23:00",
+      "url": "https://weltecho.eu/veranstaltung/bluestime-dodge-boogie-chris-harp/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-11T17:00",
+      "end": "2026-12-11T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-11/",
+      "image": true
+    },
+    {
+      "title": "Lukas Heinig und Freunde · Chemnitzer Jazzclub JAZZ JAM",
+      "start": "2026-12-11T20:00",
+      "end": "2026-12-11T23:00",
+      "url": "https://weltecho.eu/veranstaltung/chemnitzer-jazzclub-3-2/",
+      "image": true
+    },
+    {
+      "title": "Salsa del Mundo",
+      "start": "2026-12-12T21:00",
+      "end": "2026-12-12T23:30",
+      "url": "https://weltecho.eu/veranstaltung/salsa-2-2026-02-06/2026-12-12/",
+      "image": true
+    },
+    {
+      "title": "Spielvereinigung Sued – „Nutcracker Suite“ von Duke Ellington und Billy Strayhorn",
+      "start": "2026-12-13T16:00",
+      "end": "2026-12-13T18:00",
+      "url": "https://weltecho.eu/veranstaltung/svs-spielvereinigung-nussknacker/",
+      "image": true
+    },
+    {
+      "title": "MONTAGSKNEIPE",
+      "start": "2026-12-14T18:00",
+      "end": "2026-12-14T22:00",
+      "url": "https://weltecho.eu/veranstaltung/montagskneipe-2/2026-12-14/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-14T18:00",
+      "end": "2026-12-14T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-14/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-15T17:00",
+      "end": "2026-12-15T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-15/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-16T17:00",
+      "end": "2026-12-16T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-16/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2026-12-16T18:00",
+      "end": "2026-12-16T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2026-12-16/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-16T18:00",
+      "end": "2026-12-16T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-16/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-17T17:00",
+      "end": "2026-12-17T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-17/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Kneipenquiz",
+      "start": "2026-12-17T19:00",
+      "end": "2026-12-17T22:30",
+      "url": "https://weltecho.eu/veranstaltung/das-kneipenquiz-im-weltecho-2-2-2/2026-12-17/",
+      "image": true
+    },
+    {
+      "title": "Jindrich Staidel präsentiert ADVENT, ADVENT – ZEIT RENNT !",
+      "start": "2026-12-17T20:00",
+      "end": "2026-12-17T23:00",
+      "url": "https://weltecho.eu/veranstaltung/all-that-jazz-jindrich-staidel-combo-advent/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-18T17:00",
+      "end": "2026-12-18T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-18/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Live-Milonga mit Dúo Tango Pianissimo",
+      "start": "2026-12-18T20:00",
+      "end": "2026-12-18T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-3-2026-12-18/",
+      "image": true
+    },
+    {
+      "title": "MONTAGSKNEIPE",
+      "start": "2026-12-21T18:00",
+      "end": "2026-12-21T22:00",
+      "url": "https://weltecho.eu/veranstaltung/montagskneipe-2/2026-12-21/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-21T18:00",
+      "end": "2026-12-21T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-21/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-22T17:00",
+      "end": "2026-12-22T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-22/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2026-12-23T17:00",
+      "end": "2026-12-23T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2026-12-23/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2026-12-23T18:00",
+      "end": "2026-12-23T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2026-12-23/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-23T18:00",
+      "end": "2026-12-23T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-23/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2026-12-25T21:00",
+      "end": "2026-12-26T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2026-12-25/",
+      "image": true
+    },
+    {
+      "title": "Merry MoTown Weihnachtsparty",
+      "start": "2026-12-25T22:00",
+      "end": "2026-12-25T23:30",
+      "url": "https://weltecho.eu/veranstaltung/merry-motown-weihnachtsparty/",
+      "image": true
+    },
+    {
+      "title": "MONTAGSKNEIPE",
+      "start": "2026-12-28T18:00",
+      "end": "2026-12-28T22:00",
+      "url": "https://weltecho.eu/veranstaltung/montagskneipe-2/2026-12-28/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-28T18:00",
+      "end": "2026-12-28T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-28/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2026-12-30T18:00",
+      "end": "2026-12-30T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2026-12-30/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2026-12-30T18:00",
+      "end": "2026-12-30T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2026-12-30/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-01-04T18:00",
+      "end": "2027-01-04T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-01-04/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2027-01-04T18:00",
+      "end": "2027-01-04T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2027-01-04/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-05T17:00",
+      "end": "2027-01-05T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-05/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-06T17:00",
+      "end": "2027-01-06T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-06/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-01-06T18:00",
+      "end": "2027-01-06T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-01-06/",
+      "image": true
+    },
+    {
+      "title": "Fotoausstellung: Victoria Kämpfe »Serviert« – Eine künstlerische Auseinandersetzung zum Neunerlei",
+      "start": "2027-01-06T18:00",
+      "end": "2027-01-06T23:00",
+      "url": "https://weltecho.eu/veranstaltung/fotoausstellung-victoria-kaempfe-serviert-eine-kuenstlerische-auseinandersetzung-zum-neunerlei/2027-01-06/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-01-06T20:00",
+      "end": "2027-01-06T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-8/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-07T17:00",
+      "end": "2027-01-07T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-07/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-01-07T19:00",
+      "end": "2027-01-07T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-01-07/",
+      "image": true
+    },
+    {
+      "title": "LAMMEL | LAUER | MEINIG + LISA BUCHHOLZ",
+      "start": "2027-01-07T20:00",
+      "end": "2027-01-07T22:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-08T17:00",
+      "end": "2027-01-08T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-08/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-12T17:00",
+      "end": "2027-01-12T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-12/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-13T17:00",
+      "end": "2027-01-13T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-13/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-01-13T18:00",
+      "end": "2027-01-13T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-01-13/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-14T17:00",
+      "end": "2027-01-14T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-14/",
+      "image": true
+    },
+    {
+      "title": "G L U T · Ausstellung",
+      "start": "2027-01-15T17:00",
+      "end": "2027-01-15T20:00",
+      "url": "https://weltecho.eu/veranstaltung/vernissage-38-2/2027-01-15/",
+      "image": true
+    },
+    {
+      "title": "JANIZ | Albumrelease",
+      "start": "2027-01-16T20:00",
+      "end": "2027-01-16T21:30",
+      "url": "https://weltecho.eu/veranstaltung/janiz-albumrelease/",
+      "image": true
+    },
+    {
+      "title": "TRANSMISSION THE SOUND OF JOY DIVISION (UK) – LOVE WILL TEAR US APART TOUR 2027",
+      "start": "2027-01-19T20:00",
+      "end": "2027-01-19T23:30",
+      "url": "https://weltecho.eu/veranstaltung/transmission-the-sound-of-joy-division-love-will-tear-us-apart/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-01-20T18:00",
+      "end": "2027-01-20T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-01-20/",
+      "image": true
+    },
+    {
+      "title": "Stefan Schöler Trio »Psalm B«",
+      "start": "2027-01-21T20:00",
+      "end": "2027-01-21T23:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-3/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-01-22T20:00",
+      "end": "2027-01-22T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-01-22/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-01-27T18:00",
+      "end": "2027-01-27T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-01-27/",
+      "image": true
+    },
+    {
+      "title": "Karl die Große »Platz für eigene Notizen« Tour",
+      "start": "2027-01-27T20:00",
+      "end": "2027-01-27T23:00",
+      "url": "https://weltecho.eu/veranstaltung/karl-die-grosse-platz-fuer-eigene-notizen-tour/",
+      "image": true
+    },
+    {
+      "title": "Ana Lucía – Gewinner",
+      "start": "2027-01-28T20:00",
+      "end": "2027-01-28T23:00",
+      "url": "https://weltecho.eu/veranstaltung/ana-lucia-gewinner/",
+      "image": true
+    },
+    {
+      "title": "Bigband FMB Leipzig – Jazzclub",
+      "start": "2027-01-28T20:00",
+      "end": "2027-01-28T23:00",
+      "url": "https://weltecho.eu/veranstaltung/bigband-fmb-leipzig-jazzclub/",
+      "image": true
+    },
+    {
+      "title": "BSK – Keine Kappas wegen Tour – Tour",
+      "start": "2027-01-29T20:00",
+      "end": "2027-01-29T23:30",
+      "url": "https://weltecho.eu/veranstaltung/bsk-keine-kappas-wegen-tour/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-01-29T21:00",
+      "end": "2027-01-30T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-01-29/",
+      "image": true
+    },
+    {
+      "title": "Christoph Strasser »Weiterkommen«",
+      "start": "2027-01-30T20:00",
+      "end": "2027-01-30T23:00",
+      "url": "https://weltecho.eu/veranstaltung/christoph-strasser-weiterkommen/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-02-01T18:00",
+      "end": "2027-02-01T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-02-01/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-02-03T18:00",
+      "end": "2027-02-03T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-02-03/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-02-03T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-02-03/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-02-04T19:00",
+      "end": "2027-02-04T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-02-04/",
+      "image": true
+    },
+    {
+      "title": "Future Backup",
+      "start": "2027-02-04T20:00",
+      "end": "2027-02-04T23:00",
+      "url": "https://weltecho.eu/veranstaltung/all-that-jazz-29-1/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-02-10T18:00",
+      "end": "2027-02-10T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-02-10/",
+      "image": true
+    },
+    {
+      "title": "Rebecca Pap: Azizam",
+      "start": "2027-02-11T20:00",
+      "end": "2027-02-11T23:00",
+      "url": "https://weltecho.eu/veranstaltung/rebecca-pap-azizam/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-02-17T18:00",
+      "end": "2027-02-17T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-02-17/",
+      "image": true
+    },
+    {
+      "title": "Vincent Meissner Trio",
+      "start": "2027-02-18T20:00",
+      "end": "2027-02-18T22:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-1802-2/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-02-19T20:00",
+      "end": "2027-02-19T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-02-19/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-02-24T18:00",
+      "end": "2027-02-24T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-02-24/",
+      "image": true
+    },
+    {
+      "title": "Three For Silver (US) Europa Tour 27",
+      "start": "2027-02-25T20:00",
+      "end": "2027-02-25T23:30",
+      "url": "https://weltecho.eu/veranstaltung/three-for-silver-us-voe-am-28-9/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-02-26T21:00",
+      "end": "2027-02-27T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-02-26/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-03-01T18:00",
+      "end": "2027-03-01T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-03-01/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-03-03T18:00",
+      "end": "2027-03-03T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-03-03/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-03-03T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-03-03/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-03-04T19:00",
+      "end": "2027-03-04T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-03-04/",
+      "image": true
+    },
+    {
+      "title": "TEKK-Trio",
+      "start": "2027-03-04T20:00",
+      "end": "2027-03-04T23:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-0403/",
+      "image": true
+    },
+    {
+      "title": "MELANCHOLIC BLOOM TOUR – Freitod + Weltenbrandt + Everything Dies",
+      "start": "2027-03-06T20:00",
+      "end": "2027-03-06T23:30",
+      "url": "https://weltecho.eu/veranstaltung/melancholic-bloom-freitod-weltenbrandt-everything-dies/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-03-10T18:00",
+      "end": "2027-03-10T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-03-10/",
+      "image": true
+    },
+    {
+      "title": "Spielvereinigung Sued Feat: Carla Köllner",
+      "start": "2027-03-11T20:00",
+      "end": "2027-03-11T23:00",
+      "url": "https://weltecho.eu/veranstaltung/svs-carla-koellner/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-03-12T20:00",
+      "end": "2027-03-12T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-03-12/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-03-17T18:00",
+      "end": "2027-03-17T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-03-17/",
+      "image": true
+    },
+    {
+      "title": "Trio Cheel – Luise Volkmann",
+      "start": "2027-03-18T20:00",
+      "end": "2027-03-18T22:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-1803/",
+      "image": true
+    },
+    {
+      "title": "Şeyda Kurt – Zeit der Monster",
+      "start": "2027-03-19T19:00",
+      "end": "2027-03-19T23:00",
+      "url": "https://weltecho.eu/veranstaltung/seyda-kurt-zeit-der-monster/",
+      "image": true
+    },
+    {
+      "title": "Konzert Pentastone x Onexx",
+      "start": "2027-03-19T20:30",
+      "end": "2027-03-19T23:30",
+      "url": "https://weltecho.eu/veranstaltung/konzert-onexx-pentastone/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-03-24T18:00",
+      "end": "2027-03-24T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-03-24/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-03-26T21:00",
+      "end": "2027-03-27T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-03-26/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-03-31T18:00",
+      "end": "2027-03-31T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-03-31/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-04-01T19:00",
+      "end": "2027-04-01T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-04-01/",
+      "image": true
+    },
+    {
+      "title": "Hot Club Dresden",
+      "start": "2027-04-01T20:00",
+      "end": "2027-04-01T23:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-4/",
+      "image": true
+    },
+    {
+      "title": "Jean-Philippe Kindler: Hotel Atze – Controversial Comedy Tour",
+      "start": "2027-04-03T20:00",
+      "end": "2027-04-03T23:00",
+      "url": "https://weltecho.eu/veranstaltung/jean-philippe-kindler-hotel-atze-controversial-comedy-tour/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-04-05T18:00",
+      "end": "2027-04-05T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-04-05/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-04-07T18:00",
+      "end": "2027-04-07T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-04-07/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-04-07T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-04-07/",
+      "image": true
+    },
+    {
+      "title": "Jan-Philipp Zymny – Illegale Straßentherapie",
+      "start": "2027-04-08T20:00",
+      "end": "2027-04-08T23:30",
+      "url": "https://weltecho.eu/veranstaltung/jan-philipp-zymny-illegale-strassentherapie/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-04-14T18:00",
+      "end": "2027-04-14T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-04-14/",
+      "image": true
+    },
+    {
+      "title": "Slow Loris Quartet",
+      "start": "2027-04-15T20:00",
+      "end": "2027-04-15T23:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-0104/",
+      "image": true
+    },
+    {
+      "title": "Konzert Anna Margolina Quartett im Rahmen der 36. Tage der jüdischen Kultur",
+      "start": "2027-04-18T18:00",
+      "end": "2027-04-18T21:30",
+      "url": "https://weltecho.eu/veranstaltung/anna-margolina-quartett-36-tdjk-konzert/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-04-21T18:00",
+      "end": "2027-04-21T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-04-21/",
+      "image": true
+    },
+    {
+      "title": "Hinnerk Köhn – Noir",
+      "start": "2027-04-22T20:00",
+      "end": "2027-04-22T23:00",
+      "url": "https://weltecho.eu/veranstaltung/hinnerk-koehn-noir/",
+      "image": true
+    },
+    {
+      "title": "Umsonst & Drinnen",
+      "start": "2027-04-28T18:00",
+      "end": "2027-04-28T23:00",
+      "url": "https://weltecho.eu/veranstaltung/umsonst-drinnen-2/2027-04-28/",
+      "image": true
+    },
+    {
+      "title": "Luž – Duo Antonia Hausmann + Werner Neumann",
+      "start": "2027-04-29T20:00",
+      "end": "2027-04-29T23:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-2904/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-04-30T21:00",
+      "end": "2027-05-01T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-04-30/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-05-03T18:00",
+      "end": "2027-05-03T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-05-03/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-05-06T19:00",
+      "end": "2027-05-06T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-05-06/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-05-12T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-05-12/",
+      "image": true
+    },
+    {
+      "title": "Die Zeugen Amigas",
+      "start": "2027-05-13T20:00",
+      "end": "2027-05-13T23:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-1305/",
+      "image": true
+    },
+    {
+      "title": "Teresa Reichl: Grober Unfug",
+      "start": "2027-05-19T19:30",
+      "end": "2027-05-19T23:00",
+      "url": "https://weltecho.eu/veranstaltung/teresa-reichl-grober-unfug/",
+      "image": true
+    },
+    {
+      "title": "SUBSYSTEM",
+      "start": "2027-05-27T20:00",
+      "end": "2027-05-27T22:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-2705/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-05-28T20:00",
+      "end": "2027-05-28T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-05-28/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-05-28T21:00",
+      "end": "2027-05-29T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-05-28/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-06-02T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-06-02/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-06-03T19:00",
+      "end": "2027-06-03T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-06-03/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-06-07T18:00",
+      "end": "2027-06-07T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-06-07/",
+      "image": true
+    },
+    {
+      "title": "Supersalad",
+      "start": "2027-06-10T20:00",
+      "end": "2027-06-10T22:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-0212/",
+      "image": true
+    },
+    {
+      "title": "Spielvereinigung Sued. feat: CALAMITE",
+      "start": "2027-06-17T20:00",
+      "end": "2027-06-17T23:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-2406/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-06-18T20:00",
+      "end": "2027-06-18T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-06-18/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-06-25T21:00",
+      "end": "2027-06-26T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-06-25/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-07-01T19:00",
+      "end": "2027-07-01T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-07-01/",
+      "image": true
+    },
+    {
+      "title": "Paul Peuker · Lichtung",
+      "start": "2027-07-01T20:00",
+      "end": "2027-07-01T22:00",
+      "url": "https://weltecho.eu/veranstaltung/allthatjazz-0807/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-07-05T18:00",
+      "end": "2027-07-05T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-07-05/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-07-30T21:00",
+      "end": "2027-07-31T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-07-30/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-08-02T18:00",
+      "end": "2027-08-02T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-08-02/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-08-05T19:00",
+      "end": "2027-08-05T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-08-05/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-08-27T21:00",
+      "end": "2027-08-28T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-08-27/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-09-02T19:00",
+      "end": "2027-09-02T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-09-02/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-09-06T18:00",
+      "end": "2027-09-06T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-09-06/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-09-17T20:00",
+      "end": "2027-09-17T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-09-17/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-09-24T21:00",
+      "end": "2027-09-25T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-09-24/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-10-04T18:00",
+      "end": "2027-10-04T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-10-04/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-10-06T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-10-06/",
+      "image": true
+    },
+    {
+      "title": "#redebedarf | ein feministisches Talk- und Showformat mit Gabi Reinhardt Superstar",
+      "start": "2027-10-07T19:00",
+      "end": "2027-10-07T21:00",
+      "url": "https://weltecho.eu/veranstaltung/redebedarf-ein-feministisches-talk-und-showformat-mit-gabi-reinhardt-superstar/2027-10-07/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-10-22T20:00",
+      "end": "2027-10-22T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-10-22/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-10-29T21:00",
+      "end": "2027-10-30T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-10-29/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-11-01T18:00",
+      "end": "2027-11-01T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-11-01/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-11-03T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-11-03/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-11-19T20:00",
+      "end": "2027-11-19T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-11-19/",
+      "image": true
+    },
+    {
+      "title": "Seraphina Kalze – Jetzt Fetzt!",
+      "start": "2027-11-20T20:00",
+      "end": "2027-11-20T23:00",
+      "url": "https://weltecho.eu/veranstaltung/seraphina-kalze-jetzt-fetzt/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-11-26T21:00",
+      "end": "2027-11-27T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-11-26/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Mittwochsmilonga",
+      "start": "2027-12-01T20:00",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-mittwochsmilonga-6/2027-12-01/",
+      "image": true
+    },
+    {
+      "title": "Robert Alan: AUA – Das war schön",
+      "start": "2027-12-01T20:00",
+      "end": "2027-12-01T23:00",
+      "url": "https://weltecho.eu/veranstaltung/robert-alan-aua-das-war-schoen/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2027-12-06T18:00",
+      "end": "2027-12-06T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2027-12-06/",
+      "image": true
+    },
+    {
+      "title": "Tangoecho – Freitagsmilonga",
+      "start": "2027-12-17T20:00",
+      "end": "2027-12-17T23:30",
+      "url": "https://weltecho.eu/veranstaltung/tangoecho-freitagsmilonga-4/2027-12-17/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2027-12-31T21:00",
+      "end": "2028-01-01T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2027-12-31/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-01-03T18:00",
+      "end": "2028-01-03T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-01-03/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-01-28T21:00",
+      "end": "2028-01-29T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-01-28/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-02-07T18:00",
+      "end": "2028-02-07T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-02-07/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-02-25T21:00",
+      "end": "2028-02-26T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-02-25/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-03-06T18:00",
+      "end": "2028-03-06T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-03-06/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-03-31T21:00",
+      "end": "2028-04-01T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-03-31/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-04-03T18:00",
+      "end": "2028-04-03T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-04-03/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-04-28T21:00",
+      "end": "2028-04-29T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-04-28/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-05-01T18:00",
+      "end": "2028-05-01T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-05-01/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-05-26T21:00",
+      "end": "2028-05-27T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-05-26/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-06-05T18:00",
+      "end": "2028-06-05T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-06-05/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-06-30T21:00",
+      "end": "2028-07-01T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-06-30/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-07-03T18:00",
+      "end": "2028-07-03T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-07-03/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-07-28T21:00",
+      "end": "2028-07-29T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-07-28/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-08-07T18:00",
+      "end": "2028-08-07T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-08-07/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-08-25T21:00",
+      "end": "2028-08-26T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-08-25/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-09-04T18:00",
+      "end": "2028-09-04T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-09-04/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-09-29T21:00",
+      "end": "2028-09-30T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-09-29/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-10-02T18:00",
+      "end": "2028-10-02T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-10-02/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-10-27T21:00",
+      "end": "2028-10-28T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-10-27/",
+      "image": true
+    },
+    {
+      "title": "Stammtisch “Teilhabe Kultur: Kulturbegleitung & Ehrenamt inklusiv” bei der Monatgskneipe",
+      "start": "2028-11-06T18:00",
+      "end": "2028-11-06T21:00",
+      "url": "https://weltecho.eu/veranstaltung/stammtisch-teilhabe-kultur-kulturbegleitung-ehrenamt-inklusiv-bei-der-monatgskneipe/2028-11-06/",
+      "image": true
+    },
+    {
+      "title": "Weltecho Karaoke",
+      "start": "2028-11-24T21:00",
+      "end": "2028-11-25T01:00",
+      "url": "https://weltecho.eu/veranstaltung/weltecho-karaoke-3-2-2/2028-11-24/",
+      "image": true
+    }
+  ]
+}

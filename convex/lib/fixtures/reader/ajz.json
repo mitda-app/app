@@ -1,0 +1,27 @@
+{
+  "url": "https://www.ajz-chemnitz.de/",
+  "fetchedAt": "2026-11-30T14:13:26.878Z",
+  "today": "2026-11-30",
+  "labelled": "claude",
+  "expected": [
+    {
+      "title": "KODDER",
+      "start": "2026-12-19T19:30",
+      "url": "https://www.ajz-chemnitz.de/event-detail/kodder-2.html",
+      "image": true
+    },
+    {
+      "title": "Weihnachtspogo Nr. 32",
+      "start": "2026-12-25T18:30",
+      "url": "https://www.ajz-chemnitz.de/event-detail/weihnachtspogo-nr-32.html",
+      "image": true
+    },
+    {
+      "title": "TV Cult + Cold Summer + Splin",
+      "start": "2027-01-16T19:30",
+      "url": "https://www.ajz-chemnitz.de/event-detail/tv-cult-cold-summer-splin.html",
+      "image": true
+    }
+  ],
+  "note": "Labelled up to 16 Jan 2027 (past the window); later concerts are out of the window. The dated news items (job offers, statements) are not events."
+}

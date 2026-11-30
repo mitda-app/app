@@ -274,6 +274,27 @@ function problem(s: Source) {
   return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.fails > 1 && f('problem.since', { count: s.fails }));
 }
 
+/**
+ * How often admins had to correct what a source found (convex/lib/findStats.ts): "Seit 30.11.: 38 freigegeben, davon 33
+ * unverändert", then per field what was corrected and what was filled in. What an admin looks at before "automatisch".
+ */
+function statsBlock(s: NonNullable<Source['stats']>) {
+  const g = (key: string, options?: Record<string, unknown>) => f(`stats.${key}`, options);
+  const list = (filled: boolean) =>
+    Object.entries(s.fields)
+      .filter(([k]) => k.startsWith('+') === filled)
+      .sort(([, a], [, b]) => b - a)
+      .map(([k, n]) => `${g(`field.${k.replace('+', '')}`, { defaultValue: k })} ${n}`)
+      .join(', ');
+  const [fixed, filled] = [list(false), list(true)];
+  const title = g('live', { count: s.live, date: formatDate(s.since), same: s.live - s.fixed });
+  const lines = [fixed && g('fixed', { list: fixed }), filled && g('filled', { list: filled }), dots(s.misread > 0 && g('misread', { count: s.misread }), s.discarded > 0 && g('discarded', { count: s.discarded }))];
+  return { title, subtitle: lines.filter(Boolean).join('\n') || undefined };
+}
+
+/** The list's short figure: "87 % unverändert". */
+const unchanged = (s: Source) => (s.stats?.live ? f('stats.share', { share: Math.round((100 * (s.stats.live - s.stats.fixed)) / s.stats.live) }) : undefined);
+
 /** /manage/admin/source/<id | new>: add or edit a source. A page, not a sheet: the form is long and must scroll. */
 export function AdminSource({ id }: { id: string }) {
   const router = useRouter();
@@ -328,6 +349,13 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
         <Section>
           <ListRow icon="time" title={f('status')} subtitle={[sourceLine(source, now)?.split('\n')[0], nextLine(source)].filter(Boolean).join('\n') || undefined} />
         </Section>
+      ) : null}
+      {source?.stats ? (
+        <Appear>
+          <Section>
+            <ListRow icon="chart" {...statsBlock(source.stats)} />
+          </Section>
+        </Appear>
       ) : null}
       <Section>
         {source ? null : (
@@ -459,7 +487,7 @@ export function AdminFinds() {
             key={s._id}
             icon={problem(s) ? 'warning' : s.kind === 'osm' ? 'place' : 'link'}
             title={s.name}
-            subtitle={sourceLine(s, now) || undefined}
+            subtitle={[sourceLine(s, now), unchanged(s)].filter(Boolean).join('\n') || undefined}
             badges={[s.auto && { label: f('auto'), tone: 'default' }, !s.active && { label: t('manage.shell.paused'), tone: 'muted' }].filter((b): b is BadgeSpec => !!b)}
             onPress={open(s._id)}
           />

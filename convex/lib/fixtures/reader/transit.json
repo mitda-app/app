@@ -1,0 +1,57 @@
+{
+  "url": "https://www.transit-club.de/events",
+  "fetchedAt": "2026-11-30T14:10:12.908Z",
+  "today": "2026-11-30",
+  "labelled": "claude",
+  "expected": [
+    {
+      "title": "Double Trouble X Bass In Ya Face",
+      "start": "2026-11-28T23:00",
+      "end": "2026-11-29T05:00",
+      "ageMin": 18,
+      "url": "https://www.transit-club.de/events/doubletroublexbassinyaface",
+      "image": true
+    },
+    {
+      "title": "Good Feeling - Die 2010er Party Dez 26",
+      "start": "2026-12-04T23:00",
+      "priceMin": 8,
+      "priceMax": 10,
+      "url": "https://www.transit-club.de/events/goodfeelingdez26",
+      "image": true
+    },
+    {
+      "title": "SUBØHM DEZ 26",
+      "start": "2026-12-05T23:00",
+      "ageMin": 18,
+      "url": "https://www.transit-club.de/events/subohmdez26",
+      "image": true
+    },
+    {
+      "title": "Beso de Tres",
+      "start": "2026-12-19",
+      "url": "https://www.transit-club.de/events/besodetres26",
+      "image": true
+    },
+    {
+      "title": "Popsugars Betriebsweihnacht 26",
+      "start": "2026-12-25",
+      "url": "https://www.transit-club.de/events/popsugarsbetriebsweihnacht26",
+      "image": true
+    },
+    {
+      "title": "XMAS MEMORIEZ PARTY",
+      "start": "2026-12-26T23:00",
+      "ageMin": 16,
+      "url": "https://www.transit-club.de/events/xmasmemoriezparty26",
+      "image": true
+    },
+    {
+      "title": "POLY:KOSMOS PRESENTS: JAZZY",
+      "start": "2027-04-10T23:00",
+      "ageMin": 18,
+      "url": "https://www.transit-club.de/events/polykosmospresentsjazzy",
+      "image": true
+    }
+  ]
+}

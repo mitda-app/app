@@ -1,0 +1,62 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "convex/lib/fixtures/reader/smac.html"
+        ],
+        "createdAt": "2026-11-30T14:11:12.836Z",
+        "reason": "agent decided: saved copy of a third-party web page used as a test fixture for the event reader, must stay byte-for-byte as fetched"
+      },
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          "convex/lib/fixtures/reader/smac.html"
+        ],
+        "createdAt": "2026-11-30T14:11:13.043Z",
+        "reason": "agent decided: saved copy of a third-party web page used as a test fixture for the event reader, must stay byte-for-byte as fetched"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "convex/lib/fixtures/reader/ajz.html"
+        ],
+        "createdAt": "2026-11-30T14:14:42.519Z",
+        "reason": "agent decided: saved copy of a third-party web page used as a test fixture for the event reader, must stay byte-for-byte as fetched"
+      },
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          "convex/lib/fixtures/reader/ajz.html"
+        ],
+        "createdAt": "2026-11-30T14:14:42.757Z",
+        "reason": "agent decided: saved copy of a third-party web page used as a test fixture for the event reader, must stay byte-for-byte as fetched"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "convex/lib/fixtures/reader/esche-museum.html"
+        ],
+        "createdAt": "2026-11-30T14:15:48.659Z",
+        "reason": "Claude: test fixture, a saved copy of a third-party venue website used as reader input, not our UI"
+      },
+      {
+        "rule": "skipped-heading",
+        "value": "*",
+        "files": [
+          "convex/lib/fixtures/reader/esche-museum.html"
+        ],
+        "createdAt": "2026-11-30T14:15:48.857Z",
+        "reason": "Claude: test fixture, a saved copy of a third-party venue website used as reader input, not our UI"
+      }
+    ]
+  }
+}

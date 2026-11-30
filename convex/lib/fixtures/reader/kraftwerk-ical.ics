@@ -1,0 +1,148 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Kraftwerk Chemnitz - ECPv6.18.3//NONSGML v1.0//EN
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Kraftwerk Chemnitz
+X-ORIGINAL-URL:https://kraftwerk-chemnitz.de
+X-WR-CALDESC:Veranstaltungen für Kraftwerk Chemnitz
+REFRESH-INTERVAL;VALUE=DURATION:PT1H
+X-Robots-Tag:noindex
+X-PUBLISHED-TTL:PT1H
+BEGIN:VTIMEZONE
+TZID:Europe/Berlin
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:20250330T010000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:20251026T010000
+END:STANDARD
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:20260329T010000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:20261025T010000
+END:STANDARD
+BEGIN:DAYLIGHT
+TZOFFSETFROM:+0100
+TZOFFSETTO:+0200
+TZNAME:CEST
+DTSTART:20270328T010000
+END:DAYLIGHT
+BEGIN:STANDARD
+TZOFFSETFROM:+0200
+TZOFFSETTO:+0100
+TZNAME:CET
+DTSTART:20271031T010000
+END:STANDARD
+END:VTIMEZONE
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20261203T150000
+DTEND;TZID=Europe/Berlin:20261203T163000
+DTSTAMP:20261014T093432Z
+CREATED:20261007T115724Z
+LAST-MODIFIED:20261014T093432Z
+UID:8074-1796310000-1796315400@kraftwerk-chemnitz.de
+SUMMARY:Musikcafé Da Capo
+DESCRIPTION:Rhythmus für den Alltag! \nMusik für Senioren in Chemnitz präsentiert: \n„Jugend musiziert“\n  \nmit Musikschüler|innen der Städtischen Musikschule Chemnitz\, \ndie am Musikwettbewerb „Jugend musiziert“ 2027 teilnehmen werden. \n  \nKartenverkauf ab 14:00 Uhr \nEintritt: 7\,00 € inklusive Kaffee und Kuchen ab 14:00 Uhr
+URL:https://kraftwerk-chemnitz.de/event/musikcafe-da-capo-14/
+LOCATION:Kraftwerk e.V. – Saal
+CATEGORIES:Veranstaltungen
+ORGANIZER;CN="Kraftwerk e.V.":MAILTO:kraftwerk-chemnitz@t-online.de
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20261205T110000
+DTEND;TZID=Europe/Berlin:20261205T170000
+DTSTAMP:20261105T104440Z
+CREATED:20261105T102806Z
+LAST-MODIFIED:20261105T104440Z
+UID:8177-1796468400-1796490000@kraftwerk-chemnitz.de
+SUMMARY:Geflickt\, genäht und zugeknöpft
+DESCRIPTION:Näh-Workshop (für Jugendliche ab 18 Jahre und Erwachsene) \nMitzubringen: Textilien zum Reparieren oder alte Kleidungsstücke \nNähmaschinen\, Nähutensilien\, diverse Stoffe und Anleitung vor Ort \nKosten: 6\,00 € (inkl. Snacks und Getränke) \n  \nAnmeldung unter kraftwerk-chemnitz@t-online.de oder Tel. 0371 383903-0 \nAnmeldeschluss: 01.12.26
+URL:https://kraftwerk-chemnitz.de/event/geflickt-genaeht-und-zugeknoepft/
+LOCATION:Kraftwerk e.V.\, Kaßbergstraße 36\, 09112 Chemnitz
+CATEGORIES:Workshop
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20261206T120000
+DTEND;TZID=Europe/Berlin:20261206T190000
+DTSTAMP:20261007T115943Z
+CREATED:20261007T115943Z
+LAST-MODIFIED:20261007T115943Z
+UID:8076-1796558400-1796583600@kraftwerk-chemnitz.de
+SUMMARY:Chemnitzer Anime Treff
+DESCRIPTION:Cosplayer\, Spielinteressierte und Freunde der Verkleidung treffen sich und tauschen Erfahrungen. \nEintritt: frei \nBeginn: 12:00 Uhr
+URL:https://kraftwerk-chemnitz.de/event/chemnitzer-anime-treff-69/
+LOCATION:Kraftwerk e.V. Jugendklub\, Kaßbergstraße 36\, Chemnitz\, 09112\, Deutschland
+CATEGORIES:für Kinder und Jugendliche
+ORGANIZER;CN="Kraftwerk e.V.":MAILTO:kraftwerk-chemnitz@t-online.de
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20261209T150000
+DTEND;TZID=Europe/Berlin:20261209T170000
+DTSTAMP:20261113T171434Z
+CREATED:20260925T112039Z
+LAST-MODIFIED:20261113T171434Z
+UID:7984-1796828400-1796835600@kraftwerk-chemnitz.de
+SUMMARY:In Chemnitz entdeckt
+DESCRIPTION:Das Kulturhauptstadtjahr 2025 mag zwar vorbei sein\, \ndoch das Leben direkt vor unserer Haustür bleibt spannend\, dynamisch und \nvoller kleiner Herausforderungen im Alltag. \n„In Chemnitz entdeckt“ greift Ende des Jahres 2026 genau das auf\, \nwas uns im täglichen Miteinander bewegt und schafft eine Bühne dafür\, \nsich aus erster Hand zu informieren und aktiv mitzureden. \nDazu laden Kraftwerk e.V. und die Moderatorin Conny Hartmann herzlich ein. \n  \nHeizung an\, Kosten runter: Clevere Spartipps\nfür Heizung\, Strom und Haushaltskasse\nmit der Energieberatung der Verbraucherzentrale Sachsen \n  \nBeginn: 15:00 Uhr \nEintritt: 5\,00 €
+URL:https://kraftwerk-chemnitz.de/event/in-chemnitz-entdeckt-32/
+LOCATION:Kraftwerk e.V. – Salon Hartmann\, Kaßbergstraße 36\, Chemnitz\, 09112
+CATEGORIES:Vortragsreihe
+ORGANIZER;CN="Kraftwerk e.V.":MAILTO:kraftwerk-chemnitz@t-online.de
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20261213T150000
+DTEND;TZID=Europe/Berlin:20261213T190000
+DTSTAMP:20261006T132933Z
+CREATED:20260925T112447Z
+LAST-MODIFIED:20261006T132933Z
+UID:7988-1797174000-1797188400@kraftwerk-chemnitz.de
+SUMMARY:Tanztee 50plus
+DESCRIPTION:Wir bitten zum Tanz in den Saal des Kraftwerkes\, Kaßbergstr. 36.\nFür einen kleinen Imbiss mit Getränken und Kuchen ist gesorgt.\nJürgen Grubert spielt Livemusik. \nEinlass und Kartenverkauf: 14:00 Uhr\, Tanzveranstaltung 15:00 bis 19:00 Uhr\nEintritt: 7\,00 €
+URL:https://kraftwerk-chemnitz.de/event/tanztee-50plus-75/
+LOCATION:Kraftwerk e.V. – Saal
+CATEGORIES:Seniorentanz
+ORGANIZER;CN="Kraftwerk e.V.":MAILTO:kraftwerk-chemnitz@t-online.de
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20261214T180000
+DTEND;TZID=Europe/Berlin:20261214T190000
+DTSTAMP:20261016T093717Z
+CREATED:20261016T093717Z
+LAST-MODIFIED:20261016T093717Z
+UID:8125-1797271200-1797274800@kraftwerk-chemnitz.de
+SUMMARY:Es ist Spielzeit
+DESCRIPTION:Es ist wieder „Spielzeit“.\nDie Kammerkonzertreihe für Freunde der klassischen Musik\nund Solche\, die es schon immer einmal hören wollten.\nDas Programm:\nweitere Informationen folgen\nEs spielen:\nweitere Informationen folgen\nDer Eintritt ist frei. Wir bitten um eine Spende\, freiwillige Kasse am Ausgang.
+URL:https://kraftwerk-chemnitz.de/event/es-ist-spielzeit-36/
+LOCATION:Kraftwerk e.V. – Saal
+CATEGORIES:Konzert
+ORGANIZER;CN="Kraftwerk e.V.":MAILTO:kraftwerk-chemnitz@t-online.de
+END:VEVENT
+BEGIN:VEVENT
+DTSTART;TZID=Europe/Berlin:20261216T170000
+DTEND;TZID=Europe/Berlin:20261216T190000
+DTSTAMP:20261016T094115Z
+CREATED:20261016T094115Z
+LAST-MODIFIED:20261016T094115Z
+UID:8127-1797440400-1797447600@kraftwerk-chemnitz.de
+SUMMARY:Cosplay Werkstatt
+DESCRIPTION:Cosplay Werkstatt mit Miss Nero \nTeilnahmegebühr pro Workshop: 15\,00 € \nAnmeldung unter info@missnero.com oder kraftwerk-chemnitz@t-online.de
+URL:https://kraftwerk-chemnitz.de/event/cosplay-werkstatt-4/
+LOCATION:Kraftwerk e.V.\, Kaßbergstraße 36\, 09112 Chemnitz
+CATEGORIES:Workshop
+ORGANIZER;CN="Kraftwerk e.V.":MAILTO:kraftwerk-chemnitz@t-online.de
+END:VEVENT
+END:VCALENDAR

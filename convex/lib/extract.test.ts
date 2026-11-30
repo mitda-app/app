@@ -267,3 +267,30 @@ test('readFacts: what the model leaves out, code finds by the title', () => {
   assert.deepEqual([two.url, two.image, two.ticketUrl], ['https://club.example/e/1', 'https://club.example/1.jpg', undefined]); // "Tickets" to the event's own page is no ticket link
   assert.equal(one('<p>Techno Keller Sa 05.12. 22 Uhr</p><a href="/x">Anderes</a>').url, undefined);
 });
+
+test('backed: brackets in a quote, and a day heading quoted with the hour of the event', () => {
+  const page = '<h2>Mi. 02.12.2026</h2><p>Tür 19:00</p><p>20:00 Uhr Loriot Abend</p><h2>Do. 03.12.2026</h2><p>21:00 Uhr Jazz Session</p>';
+  const text = pageText(page);
+  assert.equal(backed({ title: 'Loriot Abend', date: '2026-12-02', time: '20:00', quote: '20:00 Uhr [ Loriot Abend ]' }, text), false); // no day in it
+  assert.equal(backed({ title: 'Loriot Abend', date: '2026-12-02', time: '20:00', quote: 'Mi. 02.12.2026 [ 20:00 Uhr Loriot Abend ]' }, text), true);
+  assert.equal(backed({ title: 'Jazz Session', date: '2026-12-03', time: '21:00', quote: 'Do. 03.12.2026 21:00 Uhr' }, text), true);
+  assert.equal(backed({ title: 'Loriot Abend', date: '2026-12-03', time: '20:00', quote: 'Do. 03.12.2026 20:00 Uhr' }, text), false); // the hour stands before that day, not under it
+  assert.equal(backed({ title: 'Jazz Session', date: '2026-12-04', time: '21:00', quote: 'Fr. 04.12.2026 21:00 Uhr' }, text), false); // a day the page does not have
+});
+
+test('readFacts: two showings on one day are two events, the earliest keeps the plain handle', () => {
+  const html = '<p>02.12.2026 10:00 Uhr Der Feuervogel</p><p>02.12.2026 13:00 Uhr Der Feuervogel</p>';
+  const read = (time: string) => ({ title: 'Der Feuervogel', date: '2026-12-02', time, quote: `02.12.2026 ${time} Uhr` });
+  const facts = uniqueFacts(readFacts([read('13:00'), read('10:00'), read('10:00')], pageText(html), pageMarkup(html, 'https://t.example/'), 'Europe/Berlin', 'https://t.example/'));
+  assert.equal(facts.length, 2);
+  assert.equal(facts[0].key, 'derfeuervogel|2026-12-02');
+  assert.notEqual(facts[1].key, facts[0].key);
+});
+
+test('backed: a title the page shows cut off counts when a link spells it out', () => {
+  const html = '<p>Do. 03.12.2026 20:00 Uhr <a href="/e/1" title="x">FLOWERS feat. Babett ...</a><img src="/a.jpg" alt="FLOWERS feat. Babett Niclas"></p>';
+  const r = { title: 'FLOWERS feat. Babett Niclas', date: '2026-12-03', time: '20:00', quote: 'Do. 03.12.2026 20:00 Uhr' };
+  assert.equal(backed(r, pageText(html)), false);
+  assert.equal(backed(r, pageText(html), pageMarkup(html, 'https://w.example/')), true);
+  assert.equal(backed({ ...r, title: 'FLOWERS feat. Someone Else' }, pageText(html), pageMarkup(html, 'https://w.example/')), false);
+});

@@ -1,0 +1,66 @@
+{
+  "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen",
+  "fetchedAt": "2026-11-30T14:13:27.742Z",
+  "today": "2026-11-30",
+  "labelled": "claude",
+  "expected": [
+    {
+      "title": "Kaßberg Tour",
+      "start": "2026-11-30T14:00",
+      "end": "2026-11-30T15:30",
+      "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen/details?tx_sfeventmgt_pieventdetail%5Baction%5D=detail&tx_sfeventmgt_pieventdetail%5Bcontroller%5D=Event&tx_sfeventmgt_pieventdetail%5Bevent%5D=169193&cHash=f3b918ef7705062944da196a3a51ecca",
+      "image": true
+    },
+    {
+      "title": "Weihnachtskonzert der Chöre",
+      "start": "2026-11-30T17:00",
+      "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen/details?tx_sfeventmgt_pieventdetail%5Baction%5D=detail&tx_sfeventmgt_pieventdetail%5Bcontroller%5D=Event&tx_sfeventmgt_pieventdetail%5Bevent%5D=202215&cHash=36e6656e0d7e57047b53fc21ff60c2a5",
+      "image": true
+    },
+    {
+      "title": "Kindern ein Zuhause geben - Pflegeeltern werden ...",
+      "start": "2026-11-30T19:00",
+      "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen/details?tx_sfeventmgt_pieventdetail%5Baction%5D=detail&tx_sfeventmgt_pieventdetail%5Bcontroller%5D=Event&tx_sfeventmgt_pieventdetail%5Bevent%5D=182078&cHash=82b64b59075403e8d277399e60a73470",
+      "image": true
+    },
+    {
+      "title": "Zarah 47",
+      "start": "2026-11-30T19:30",
+      "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen/details?tx_sfeventmgt_pieventdetail%5Baction%5D=detail&tx_sfeventmgt_pieventdetail%5Bcontroller%5D=Event&tx_sfeventmgt_pieventdetail%5Bevent%5D=194089&cHash=71ad11016f8af10d637a12492f63ea08",
+      "image": true
+    },
+    {
+      "title": "Das Grand Hotel der Gefühle",
+      "start": "2026-12-01T09:30",
+      "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen/details?tx_sfeventmgt_pieventdetail%5Baction%5D=detail&tx_sfeventmgt_pieventdetail%5Bcontroller%5D=Event&tx_sfeventmgt_pieventdetail%5Bevent%5D=195426&cHash=6c41816844c4b89d76742db3d0569d5c",
+      "image": true
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-01T10:00",
+      "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen/details?tx_sfeventmgt_pieventdetail%5Baction%5D=detail&tx_sfeventmgt_pieventdetail%5Bcontroller%5D=Event&tx_sfeventmgt_pieventdetail%5Bevent%5D=177004&cHash=034f5f71978e01398fde8b0242e5b4b3",
+      "image": true
+    },
+    {
+      "title": "Workshop: Die etwas andere Puppenschau",
+      "start": "2026-12-01T10:30",
+      "url": "https://www.chemnitz.de/de/aktuell/veranstaltungen/details?tx_sfeventmgt_pieventdetail%5Baction%5D=detail&tx_sfeventmgt_pieventdetail%5Bcontroller%5D=Event&tx_sfeventmgt_pieventdetail%5Bevent%5D=200581&cHash=26358a5b5532b2ca4fdcdc57ec54160f",
+      "image": true
+    }
+  ],
+  "ignore": [
+    "Maker-Advent 2026",
+    "Die Kunst des Faltens – Origami entdecken",
+    "Weihnachts- und Krippenausstellung",
+    "KÖRPERWELTEN der Tiere",
+    "Öffentliches Eislaufen in der Eissporthalle",
+    "Gewürze neu entdecken – was Zimt, Kardamom & Co. können",
+    "Made in Germany",
+    "Erfolgsspuren. Jüdische Unternehmer in Chemnitz",
+    "Die Etrusker",
+    "Festgehalten in Bewegung: Historische Kamera-, Fotografie- und Fahrzeuggeschichten",
+    "Smartphone Einstiegshilfe Teil3",
+    "Allegorien des Lebens"
+  ],
+  "note": "Page 1 of 148 of the city calendar. Not scored either way (`ignore`): exhibitions listed day by day with their opening hours, public skating, adult-education courses, and runs that began before the page was read; whether those belong in the queue is a product question, not a reading one."
+}

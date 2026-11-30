@@ -18,9 +18,9 @@
     "semantic_hash": ""
   },
   "app.json": {
-    "mtime": 1796041471.4562473,
-    "seen": 1796041616.57653,
-    "ast_hash": "7d03c45934c2ea49ec9653b3a76be6ae",
+    "mtime": 1796050144.4748974,
+    "seen": 1796050195.4218953,
+    "ast_hash": "691cae28953361429f3f2c1ec2b05855",
     "semantic_hash": ""
   },
   "assets/expo.icon/icon.json": {
@@ -30,9 +30,9 @@
     "semantic_hash": ""
   },
   "convex/_generated/api.d.ts": {
-    "mtime": 1795990369.9939258,
-    "seen": 1795990731.5843403,
-    "ast_hash": "2d8029397b094a30c93f170f02f29e7c",
+    "mtime": 1796047881.2381046,
+    "seen": 1796048136.6974893,
+    "ast_hash": "4aa41e8e620874055b6e5efd06d7078c",
     "semantic_hash": ""
   },
   "convex/_generated/api.js": {
@@ -78,9 +78,9 @@
     "semantic_hash": ""
   },
   "convex/schema.ts": {
-    "mtime": 1796041400.4390845,
-    "seen": 1796041616.5770354,
-    "ast_hash": "fdc3fa75ba7a8d9d1a755b64b4816fcc",
+    "mtime": 1796047729.5513067,
+    "seen": 1796048136.697995,
+    "ast_hash": "d016662d8098b2050f6cd0f8a2006a71",
     "semantic_hash": ""
   },
   "convex/seed.ts": {
@@ -102,9 +102,9 @@
     "semantic_hash": ""
   },
   "package.json": {
-    "mtime": 1796041471.4535842,
-    "seen": 1796041616.5770354,
-    "ast_hash": "79d1824dd3fae22df9ff0cbe5e0737c3",
+    "mtime": 1796050144.4748974,
+    "seen": 1796050195.4218953,
+    "ast_hash": "4483360095e4e9d2fbf83aa6212b74c7",
     "semantic_hash": ""
   },
   "src/app/_layout.tsx": {
@@ -1158,9 +1158,9 @@
     "semantic_hash": ""
   },
   "convex/admin.ts": {
-    "mtime": 1796037006.5156722,
-    "seen": 1796037311.0299323,
-    "ast_hash": "b16fb25379b8788ed73aa9344f9ab3fe",
+    "mtime": 1796047741.6884742,
+    "seen": 1796048136.6974893,
+    "ast_hash": "3df80049e96490a2f50e17e60f6b218d",
     "semantic_hash": ""
   },
   "convex/lib/access.test.ts": {
@@ -1212,9 +1212,9 @@
     "semantic_hash": ""
   },
   "convex/manage.ts": {
-    "mtime": 1796037006.515165,
-    "seen": 1796037311.0299323,
-    "ast_hash": "e7b2aa8b3b78d51c36c145b1efb46c5e",
+    "mtime": 1796047745.4873507,
+    "seen": 1796048136.697995,
+    "ast_hash": "64b636226d4215cbdc8932a849f1a3e1",
     "semantic_hash": ""
   },
   "convex/requests.ts": {
@@ -1272,9 +1272,9 @@
     "semantic_hash": ""
   },
   "src/i18n/manage/admin.ts": {
-    "mtime": 1796041435.8250694,
-    "seen": 1796041616.5770354,
-    "ast_hash": "ab876672f19e7f97410ec5f0a08b9229",
+    "mtime": 1796047814.2939358,
+    "seen": 1796048136.6985,
+    "ast_hash": "c575ab6722804417d26046703df8e4f7",
     "semantic_hash": ""
   },
   "src/i18n/manage/content.ts": {
@@ -5190,27 +5190,27 @@
     "semantic_hash": ""
   },
   "convex/finder.ts": {
-    "mtime": 1796041435.8239174,
-    "seen": 1796041616.57653,
-    "ast_hash": "d2807c4c297e69279b3bc9bd7f558307",
+    "mtime": 1796047615.3193488,
+    "seen": 1796048136.6974893,
+    "ast_hash": "d1fb65f957ed59d81c38f055aa1d9739",
     "semantic_hash": ""
   },
   "convex/finds.ts": {
-    "mtime": 1796041400.4402297,
-    "seen": 1796041616.57653,
-    "ast_hash": "cf6e7946088f5876e441bbe47dfb220f",
+    "mtime": 1796047758.981852,
+    "seen": 1796048136.6974893,
+    "ast_hash": "a4816f6c631757bdf773486c1d0c3b5e",
     "semantic_hash": ""
   },
   "convex/lib/extract.test.ts": {
-    "mtime": 1796039160.301855,
-    "seen": 1796039315.0476086,
-    "ast_hash": "6d2b805389c2a7c2b1f959ce3895074f",
+    "mtime": 1796050971.3080523,
+    "seen": 1796051095.8747745,
+    "ast_hash": "a11530afaae5b976a40692feffd2188a",
     "semantic_hash": ""
   },
   "convex/lib/extract.ts": {
-    "mtime": 1796039160.3017058,
-    "seen": 1796039315.0476086,
-    "ast_hash": "aec58741d084d2326b654788ed486ea4",
+    "mtime": 1796050971.3080523,
+    "seen": 1796051095.8747745,
+    "ast_hash": "b4baf167aec89b3fb4ec70fb1101b330",
     "semantic_hash": ""
   },
   "convex/lib/match.test.ts": {
@@ -5310,9 +5310,9 @@
     "semantic_hash": ""
   },
   "src/screens/manage/admin/finds.tsx": {
-    "mtime": 1796041435.826582,
-    "seen": 1796041616.5770354,
-    "ast_hash": "67a37fbfd0a6c194bbd1a66de2038d51",
+    "mtime": 1796047806.0031347,
+    "seen": 1796048136.6985,
+    "ast_hash": "e7c76d6462ec35102446d428683cc6c1",
     "semantic_hash": ""
   },
   "src/screens/plans/tray.tsx": {
@@ -5370,9 +5370,9 @@
     "semantic_hash": ""
   },
   "docs/tech/FINDS.md": {
-    "mtime": 1796041471.3335826,
-    "seen": 1796041616.5781946,
-    "ast_hash": "8b57b25a3042ee7378dc0af05eeb825c",
+    "mtime": 1796051079.4654324,
+    "seen": 1796051095.876284,
+    "ast_hash": "da5c104e410bb4eb4a3e2920a50f6809",
     "semantic_hash": ""
   },
   "assets/images/brand/google-g-colour.svg": {
@@ -5544,9 +5544,9 @@
     "semantic_hash": ""
   },
   "convex/inbound.ts": {
-    "mtime": 1795992559.8306496,
-    "seen": 1795992629.03497,
-    "ast_hash": "c638d3e2fefd73755e6eef215e041b6e",
+    "mtime": 1796061274.2411299,
+    "seen": 1796061310.3792267,
+    "ast_hash": "331a16435e11e345bf70b15d26a5971d",
     "semantic_hash": ""
   },
   "convex/inbox.ts": {
@@ -5640,9 +5640,9 @@
     "semantic_hash": ""
   },
   "src/i18n/manage/inbox.ts": {
-    "mtime": 1795996664.0163217,
-    "seen": 1795996716.3962944,
-    "ast_hash": "9ea1f36ef9635a56378d3f2d9278f72f",
+    "mtime": 1796048037.8222976,
+    "seen": 1796048136.6985,
+    "ast_hash": "5d8912f10c07ca3e4c09ad7dd1386614",
     "semantic_hash": ""
   },
   "src/i18n/manage/search.ts": {
@@ -5682,9 +5682,9 @@
     "semantic_hash": ""
   },
   "docs/tech/ADMIN.md": {
-    "mtime": 1796037286.4658692,
-    "seen": 1796037311.0310004,
-    "ast_hash": "4145950fbd16abb7ce28a7d14fcb9f1b",
+    "mtime": 1796061274.2416298,
+    "seen": 1796061310.3812537,
+    "ast_hash": "c58573121316c867d23b45ddc51ce414",
     "semantic_hash": ""
   },
   "src/app/manage/[org]/messages.tsx": {
@@ -5865,6 +5865,216 @@
     "mtime": 1796037200.8213603,
     "seen": 1796037311.0310004,
     "ast_hash": "e3d7ff3c01d4bb345899b54f4269e367",
+    "semantic_hash": ""
+  },
+  ".impeccable/config.json": {
+    "mtime": 1796048148.8581595,
+    "seen": 1796050195.4218953,
+    "ast_hash": "d125378468a38e030e3ab8cf36711c07",
+    "semantic_hash": ""
+  },
+  "convex/lib/findStats.test.ts": {
+    "mtime": 1796047905.305887,
+    "seen": 1796048136.697995,
+    "ast_hash": "ccfd8e0808d23ba5a79c4ef8ea0039ff",
+    "semantic_hash": ""
+  },
+  "convex/lib/findStats.ts": {
+    "mtime": 1796047903.4870944,
+    "seen": 1796048136.697995,
+    "ast_hash": "47c0496a689c30e0b0f31fad42c60520",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/ajz.json": {
+    "mtime": 1796048018.2114818,
+    "seen": 1796048136.697995,
+    "ast_hash": "5ea6837bb31bc99a71a817322e9d87c2",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/brauclub.json": {
+    "mtime": 1796047846.64751,
+    "seen": 1796048136.697995,
+    "ast_hash": "765942e275471fd6c246c3b6190339be",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/chemnitz-de.json": {
+    "mtime": 1796048066.7343466,
+    "seen": 1796048136.697995,
+    "ast_hash": "7f70d50c2d2d2b29b7a63054c10f12bd",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/chemnitz2025.json": {
+    "mtime": 1796048084.0890408,
+    "seen": 1796048136.697995,
+    "ast_hash": "a0cbcc1053f9346a150704a50abbc24a",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/fritz-theater.json": {
+    "mtime": 1796047933.3821738,
+    "seen": 1796048136.697995,
+    "ast_hash": "1176f161606c1cbd2c4c620074a88872",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/industriemuseum.json": {
+    "mtime": 1796048102.801102,
+    "seen": 1796048136.697995,
+    "ast_hash": "b80a7be8680fba4be9af12a596083060",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/klaffenbach.json": {
+    "mtime": 1796048084.090046,
+    "seen": 1796048136.697995,
+    "ast_hash": "d5d22c80ea198f44e863ffd0c944a324",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/kraftwerk-ical.json": {
+    "mtime": 1796047811.9194925,
+    "seen": 1796048136.697995,
+    "ast_hash": "9edd9449b436d2fc6302f963041bec64",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/kraftwerk.json": {
+    "mtime": 1796047810.7941065,
+    "seen": 1796048136.697995,
+    "ast_hash": "07735ff3164b7ef68cd537b24c393e26",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/smac.json": {
+    "mtime": 1796048139.2959874,
+    "seen": 1796050195.4218953,
+    "ast_hash": "55f8df9726c72c9a0aa5f6eade98f6cb",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/theater.json": {
+    "mtime": 1796047902.1649158,
+    "seen": 1796048136.697995,
+    "ast_hash": "60a155a15e3298e3f85eb7097d251f1e",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/transit.json": {
+    "mtime": 1796047826.762175,
+    "seen": 1796048136.697995,
+    "ast_hash": "b5cf5753f63b28e351aa44dc2eea583e",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/weltecho.json": {
+    "mtime": 1796047810.4139621,
+    "seen": 1796048136.697995,
+    "ast_hash": "7405113859a39c7ef0c9f3cf97e9ef64",
+    "semantic_hash": ""
+  },
+  "convex/lib/reader.ts": {
+    "mtime": 1796050971.3080523,
+    "seen": 1796051095.8747745,
+    "ast_hash": "6d363907c21afeb90fe7804c92d1a8a5",
+    "semantic_hash": ""
+  },
+  "scripts/reader-check.mjs": {
+    "mtime": 1796050888.3098214,
+    "seen": 1796051095.8747745,
+    "ast_hash": "acdba202d7b4aeeb8e9e24b0dbe82907",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/ajz.html": {
+    "mtime": 1796048006.8795333,
+    "seen": 1796048136.6990035,
+    "ast_hash": "e84819150e500fa8589f0f5e96d841c9",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/brauclub.html": {
+    "mtime": 1796047813.8991916,
+    "seen": 1796048136.6990035,
+    "ast_hash": "4eeb52757db29cd379eb379a6b44296a",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/chemnitz-de.html": {
+    "mtime": 1796048007.7432632,
+    "seen": 1796048136.6990035,
+    "ast_hash": "f8dfd47e46362b65d90fd3d290e94812",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/chemnitz2025.html": {
+    "mtime": 1796047817.2032833,
+    "seen": 1796048136.6990035,
+    "ast_hash": "b33d4accd3cf7643413e8a0aeda29718",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/fritz-theater.html": {
+    "mtime": 1796047815.933957,
+    "seen": 1796048136.6990035,
+    "ast_hash": "2c2ab217903050db09e5d7d5d0e6bd45",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/industriemuseum.html": {
+    "mtime": 1796048085.0303695,
+    "seen": 1796048136.6990035,
+    "ast_hash": "a64b8ed529e914a126b18ec29fd1adfa",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/klaffenbach.html": {
+    "mtime": 1796047817.7362907,
+    "seen": 1796048136.6990035,
+    "ast_hash": "b4cdcddf9ec98cf41723e45e5b50fd1f",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/kraftwerk.html": {
+    "mtime": 1796047810.7686028,
+    "seen": 1796048136.6990035,
+    "ast_hash": "a4c392f056154dac94a56202df3b372d",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/smac.html": {
+    "mtime": 1796047818.413987,
+    "seen": 1796048136.6990035,
+    "ast_hash": "259e8900972f31102849d0085cf3750b",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/theater.html": {
+    "mtime": 1796047856.1115224,
+    "seen": 1796048136.6990035,
+    "ast_hash": "817fdda72e1c90b8a79b0cfa4f7705ac",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/transit.html": {
+    "mtime": 1796047812.908771,
+    "seen": 1796048136.6990035,
+    "ast_hash": "12301c34fc147dd659f7ed3605e4a2e7",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/weltecho.html": {
+    "mtime": 1796047810.376474,
+    "seen": 1796048136.6990035,
+    "ast_hash": "0276dd5dd4dd5712d1a29cababdf431f",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/esche-museum.json": {
+    "mtime": 1796048139.2959874,
+    "seen": 1796050195.4218953,
+    "ast_hash": "61df8bba6548764e981d72697d1383fa",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/subbotnik.json": {
+    "mtime": 1796048139.294476,
+    "seen": 1796050195.4218953,
+    "ast_hash": "b37946fb8c516f4261dffc3bc57e43a4",
+    "semantic_hash": ""
+  },
+  "convex/lib/reader.test.ts": {
+    "mtime": 1796049302.329417,
+    "seen": 1796050195.4218953,
+    "ast_hash": "ec1efcbfb1692592dc69d9af8ad34083",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/esche-museum.html": {
+    "mtime": 1796048127.8651087,
+    "seen": 1796050195.4234045,
+    "ast_hash": "c9ecfc81ed9169ede0c5bcba5d28f12a",
+    "semantic_hash": ""
+  },
+  "convex/lib/fixtures/reader/subbotnik.html": {
+    "mtime": 1796048127.33981,
+    "seen": 1796050195.4234045,
+    "ast_hash": "01a621ea9930fa1d075e699862f169c7",
     "semantic_hash": ""
   },
   "package-lock.json": {

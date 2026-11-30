@@ -7,6 +7,7 @@ import { approvedEdit } from './admin';
 import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
 import { claim, formState } from './lib/awareness';
 import { publicDeal } from './lib/deals';
+import { noteEdit } from './lib/findStats';
 import { cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
 import { flagDuplicate } from './finds';
 import { mirrorImages } from './mirror';
@@ -448,6 +449,7 @@ export const updateEvent = mutation({
       ...(approving && { unseen: undefined }),
       verifiedAt: Date.now(),
     });
+    if (access.asAdmin) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
     await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
     await announce(ctx, 'events', e._id);
     await eventChanged(ctx, e);

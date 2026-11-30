@@ -1,0 +1,59 @@
+{
+  "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach",
+  "fetchedAt": "2026-11-30T14:10:17.735Z",
+  "today": "2026-11-30",
+  "labelled": "claude",
+  "expected": [
+    {
+      "title": "Rattenscharfe Weihnacht - mit Cornelia Fritzsche",
+      "start": "2026-12-04T20:00",
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/rattenscharfe-weihnacht-mit-cornelia-fritzsche"
+    },
+    {
+      "title": "Rolf Lieberknecht - Ein Portrait. Ein Film von Klaus Reinelt",
+      "start": "2026-12-05T17:00",
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/rolf-lieberknecht-ein-portrait-ein-film-von-klaus-reinelt"
+    },
+    {
+      "title": "Weihnachtsmarkt der Klaffenbacher Vereine",
+      "start": "2026-12-06T11:00",
+      "free": true,
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/weihnachtsmarkt-der-klaffenbacher-vereine"
+    },
+    {
+      "title": "Puppentheater ABGESAGT - \"Frau Holle\"",
+      "start": "2026-12-06T15:00",
+      "cancelled": true,
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/puppentheater-1"
+    },
+    {
+      "title": "Chemnitzer Hundeweihnachtsmarkt",
+      "start": "2026-12-12T11:00",
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/chemnitzer-hundeweihnachtsmarkt"
+    },
+    {
+      "title": "Workshop \"Besinnliche Flächenwelten - Flächendesign\"",
+      "start": "2026-12-12T14:00",
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/workshop-besinnliche-flaechenwelten-flaechendesign"
+    },
+    {
+      "title": "Adventswunschkonzert",
+      "start": "2026-12-12T15:00",
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/adventswunschkonzert"
+    },
+    {
+      "title": "Öffentliche historische Schlossführung",
+      "start": "2026-12-13T11:00",
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/oeffentliche-historische-schlossfuehrung-2"
+    },
+    {
+      "title": "Schlossgeflüster",
+      "start": "2026-12-13T15:00",
+      "url": "https://www.c3-chemnitz.de/unsere-haeuser/wasserschloss-klaffenbach/veranstaltungen/veranstaltungsdetail/schlossgefluester-1"
+    }
+  ],
+  "note": "The exhibition \"7 RÄUME - 10 KÖPFE\" (21 Nov to 31 Jan) is not scored (`ignore`). Each card is one link, its \"Tickets\" word included: no separate ticket links.",
+  "ignore": [
+    "7 RÄUME - 10 KÖPFE"
+  ]
+}

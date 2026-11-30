@@ -1,0 +1,929 @@
+{
+  "url": "https://www.theater-chemnitz.de/spielplan?tx_ccrepertoire_list%5Baction%5D=list&tx_ccrepertoire_list%5Bcontroller%5D=Repertoire&tx_ccrepertoire_list%5Bmonth%5D=12&tx_ccrepertoire_list%5Btype%5D=alle&tx_ccrepertoire_list%5Byear%5D=2026&cHash=ca403115f220709f7b3c46e08862e080",
+  "fetchedAt": "2026-11-30T14:10:56.110Z",
+  "today": "2026-11-30",
+  "labelled": "claude",
+  "expected": [
+    {
+      "title": "Das Grand Hotel der Gefühle",
+      "start": "2026-12-01T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-grand-hotel-der-gefuehle/13525",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=592"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-01T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13526",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=305"
+    },
+    {
+      "title": "Workshop: Die etwas andere Puppenschau",
+      "start": "2026-12-01T10:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/workshop-die-etwas-andere-puppenschau/13527"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-01T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13865",
+      "free": true
+    },
+    {
+      "title": "In der Strafkolonie",
+      "start": "2026-12-01T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/in-der-strafkolonie/13528"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-02T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13529",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=306"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-02T13:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13530",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=314"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-02T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13866",
+      "free": true
+    },
+    {
+      "title": "Workshop: Spurensuche",
+      "start": "2026-12-02T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/workshop-spurensuche/13531",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=628"
+    },
+    {
+      "title": "Wir werden nachkommen",
+      "start": "2026-12-02T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/wir-werden-nachkommen-at/13532",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=594"
+    },
+    {
+      "title": "Offenes Foyer",
+      "start": "2026-12-02T21:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/offenes-foyer/13533",
+      "free": true
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-03T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13534",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=307"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-03T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13867",
+      "free": true
+    },
+    {
+      "title": "Hänsel und Gretel",
+      "start": "2026-12-03T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/haensel-und-gretel/13535",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=75"
+    },
+    {
+      "title": "Wunderkinder",
+      "start": "2026-12-03T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/wunderkinder-at/13536",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=595"
+    },
+    {
+      "title": "Radikal dinglich!",
+      "start": "2026-12-03T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/radikal-dinglich/13537",
+      "free": true
+    },
+    {
+      "title": "Amerika",
+      "start": "2026-12-03T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/amerika/13538",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=581"
+    },
+    {
+      "title": "Offenes Foyer",
+      "start": "2026-12-03T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/offenes-foyer/13539",
+      "free": true
+    },
+    {
+      "title": "Wunderkinder",
+      "start": "2026-12-04T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/wunderkinder-at/13540",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=596"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-04T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13541",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=402"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-04T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13868",
+      "free": true
+    },
+    {
+      "title": "Hoch die Tassen!",
+      "start": "2026-12-04T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13861"
+    },
+    {
+      "title": "Der Nussknacker",
+      "start": "2026-12-04T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-nussknacker/13542",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=124"
+    },
+    {
+      "title": "Paul und Paula – Eine Legende",
+      "start": "2026-12-04T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/paul-und-paula-eine-legende/13543"
+    },
+    {
+      "title": "Offenes Foyer",
+      "start": "2026-12-04T21:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/offenes-foyer/13544",
+      "free": true
+    },
+    {
+      "title": "Offenes Foyer",
+      "start": "2026-12-05T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/offenes-foyer/13545",
+      "free": true
+    },
+    {
+      "title": "Unter Wasser",
+      "start": "2026-12-05T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/unter-wasser/13546",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=611"
+    },
+    {
+      "title": "Bremer Stadtmusikanten",
+      "start": "2026-12-05T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/bremer-stadtmusikanten/13547",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=635"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-05T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13869",
+      "free": true
+    },
+    {
+      "title": "Offenes Foyer",
+      "start": "2026-12-05T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/offenes-foyer/13548",
+      "free": true
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-05T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13549"
+    },
+    {
+      "title": "Il Trovatore",
+      "start": "2026-12-05T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/il-trovatore/13550",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=33"
+    },
+    {
+      "title": "Orlac's Hände",
+      "start": "2026-12-05T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/orlacs-haende/13551",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=638"
+    },
+    {
+      "title": "Prima Facie",
+      "start": "2026-12-05T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/prima-facie-1/13552",
+      "cancelled": true
+    },
+    {
+      "title": "Titten Thesen Temperamente",
+      "start": "2026-12-05T21:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/titten-thesen-temperamente/13553",
+      "free": true
+    },
+    {
+      "title": "Hänsel und Gretel",
+      "start": "2026-12-06T14:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/haensel-und-gretel/13554",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=76"
+    },
+    {
+      "title": "Offenes Foyer",
+      "start": "2026-12-06T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/offenes-foyer/13555",
+      "free": true
+    },
+    {
+      "title": "DING. Was Sachen machen",
+      "start": "2026-12-06T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/ding/13556",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=641"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-06T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13870",
+      "free": true
+    },
+    {
+      "title": "Offenes Foyer",
+      "start": "2026-12-06T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/offenes-foyer/13557",
+      "free": true
+    },
+    {
+      "title": "Hänsel und Gretel",
+      "start": "2026-12-06T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/haensel-und-gretel/13558",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=77"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-07T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13871",
+      "free": true
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-08T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13559",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=267"
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-08T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13560",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=392"
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-08T13:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13561"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-08T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13872",
+      "free": true
+    },
+    {
+      "title": "Ein nacktes Ohr am Hasenbein der Liebe",
+      "start": "2026-12-08T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/ein-nacktes-ohr-am-hasenbein-der-liebe/13562"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-09T09:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13563",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=268"
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-09T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13564",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=394"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-09T11:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13565",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=269"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-09T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13873",
+      "free": true
+    },
+    {
+      "title": "Glanzvolle Akzente",
+      "start": "2026-12-09T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/glanzvolle-akzente/13566",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=181"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-10T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13567",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=270"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-10T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13568",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=308"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-10T13:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13569",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=315"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-10T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13874",
+      "free": true
+    },
+    {
+      "title": "Glanzvolle Akzente",
+      "start": "2026-12-10T19:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/glanzvolle-akzente/13570",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=182"
+    },
+    {
+      "title": "Amerika",
+      "start": "2026-12-10T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/amerika/13571",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=582"
+    },
+    {
+      "title": "Sugar Pill",
+      "start": "2026-12-10T20:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/sugar-pill/13572",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=432"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-11T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13573",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=252"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-11T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13574"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-11T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13875",
+      "free": true
+    },
+    {
+      "title": "Jazz Up I",
+      "start": "2026-12-11T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/jazz-up-i/13575",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=602"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-12T14:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13576",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=257"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-12T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13876",
+      "free": true
+    },
+    {
+      "title": "Der fliegende Holländer",
+      "start": "2026-12-12T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-fliegende-hollaender/13577",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=74"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-12T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13578",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=253"
+    },
+    {
+      "title": "Frankenstein",
+      "start": "2026-12-12T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/frankenstein/13579",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=417"
+    },
+    {
+      "title": "Bonnie und Clyde",
+      "start": "2026-12-12T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/bonnie-und-clyde/13580"
+    },
+    {
+      "title": "Der Nussknacker",
+      "start": "2026-12-13T14:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-nussknacker/13581"
+    },
+    {
+      "title": "Adventsflimmern",
+      "start": "2026-12-13T14:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/adventsflimmern/13582",
+      "free": true
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-13T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13583"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-13T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13584",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=254"
+    },
+    {
+      "title": "Weihnachtssingen auf dem Theaterplatz",
+      "start": "2026-12-13T17:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/weihnachtssingen-auf-dem-theaterplatz/13585",
+      "free": true
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-13T17:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13877",
+      "free": true
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-13T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13586"
+    },
+    {
+      "title": "Ein nacktes Ohr am Hasenbein der Liebe",
+      "start": "2026-12-13T19:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/ein-nacktes-ohr-am-hasenbein-der-liebe/13587",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=587"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-14T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13588",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=255"
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-14T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13589",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=538"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-14T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13878",
+      "free": true
+    },
+    {
+      "title": "Hänsel und Gretel",
+      "start": "2026-12-15T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/haensel-und-gretel/13590",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=78"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-15T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13591",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=310"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-15T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13879",
+      "free": true
+    },
+    {
+      "title": "Tschaikowskys \"Nussknacker\" in der Villa Esche",
+      "start": "2026-12-15T18:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/tschaikowskys-nussknacker-in-der-villa-esche/13592",
+      "ticketUrl": "https://www.c3-chemnitz.de/unsere-haeuser/villa-esche/veranstaltungen/veranstaltungsdetail/tschaikowskys-nussknacker-1"
+    },
+    {
+      "title": "Festliche Bläsermusik zum Advent",
+      "start": "2026-12-15T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/festliche-blaesermusik-zum-advent/13593",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=332"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-16T09:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13594",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=271"
+    },
+    {
+      "title": "Hänsel und Gretel",
+      "start": "2026-12-16T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/haensel-und-gretel/13595",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=79"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-16T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13596",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=311"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-16T11:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13597",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=272"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-16T13:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13598"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-16T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13880",
+      "free": true
+    },
+    {
+      "title": "Blond – Da muss man dabei gewesen sein",
+      "start": "2026-12-16T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/blond-da-muss-man-dabei-gewesen-sein/13599",
+      "ticketUrl": "https://landstreicher-konzerte.de/konzerte/dmmdgs-c-26"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-17T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13600",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=273"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-17T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13601",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=312"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-17T13:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13602",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=317"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-17T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13881",
+      "free": true
+    },
+    {
+      "title": "Rummelplatz",
+      "start": "2026-12-17T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/rummelplatz/13603"
+    },
+    {
+      "title": "Amerika",
+      "start": "2026-12-17T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/amerika/13604",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=583"
+    },
+    {
+      "title": "Das hässliche Entlein",
+      "start": "2026-12-18T09:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-haessliche-entlein/13605",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=598"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-18T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13606",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=313"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-18T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13882",
+      "free": true
+    },
+    {
+      "title": "Der Nussknacker",
+      "start": "2026-12-18T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-nussknacker/13607"
+    },
+    {
+      "title": "Wir werden nachkommen",
+      "start": "2026-12-18T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/wir-werden-nachkommen-at/13608",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=284"
+    },
+    {
+      "title": "Der Krieg mit den Molchen",
+      "start": "2026-12-18T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-krieg-mit-den-molchen/13609"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-19T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13610",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=274"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-19T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13883",
+      "free": true
+    },
+    {
+      "title": "Der Nussknacker",
+      "start": "2026-12-19T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-nussknacker/13611"
+    },
+    {
+      "title": "Der Parasit",
+      "start": "2026-12-19T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-parasit-oder-die-kunst-sein-glueck-zu-machen/13612",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=418"
+    },
+    {
+      "title": "Willkommen im Grand Hotel Deutschland",
+      "start": "2026-12-19T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/willkommen-im-grand-hotel-deutschland/13613"
+    },
+    {
+      "title": "Führung durch das Opernhaus",
+      "start": "2026-12-20T09:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/fuehrung-durch-das-opernhaus/13614"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-20T14:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13615",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=275"
+    },
+    {
+      "title": "Adventsflimmern",
+      "start": "2026-12-20T14:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/adventsflimmern/13616",
+      "free": true
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-20T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13617"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-20T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13884",
+      "free": true
+    },
+    {
+      "title": "Il Trovatore",
+      "start": "2026-12-20T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/il-trovatore/13618",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=37"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-20T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13619",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=276"
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-20T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13620"
+    },
+    {
+      "title": "Bonnie und Clyde",
+      "start": "2026-12-20T19:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/bonnie-und-clyde/13621"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-21T09:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13622",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=277"
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-21T10:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13623",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=399"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-21T11:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13624",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=278"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-21T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13885",
+      "free": true
+    },
+    {
+      "title": "Die Reise von der Erde zum Mond",
+      "start": "2026-12-21T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/die-reise-von-der-erde-zum-mond/13625",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=590"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-22T09:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13626",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=258"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-22T11:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13627",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=259"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-22T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13628",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=539"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-22T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13886",
+      "free": true
+    },
+    {
+      "title": "Hänsel und Gretel",
+      "start": "2026-12-22T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/haensel-und-gretel/13629",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=80"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-22T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13630"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-23T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13631",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=319"
+    },
+    {
+      "title": "Dornröschen oder Das Märchen vom Erwachen",
+      "start": "2026-12-23T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/dornroeschen/13632",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=256"
+    },
+    {
+      "title": "Adventskalender",
+      "start": "2026-12-23T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/13887",
+      "free": true
+    },
+    {
+      "title": "Der Nussknacker",
+      "start": "2026-12-23T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-nussknacker/13633"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-23T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13634"
+    },
+    {
+      "title": "Der Nussknacker",
+      "start": "2026-12-25T14:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-nussknacker/13635"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-25T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13636",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=279"
+    },
+    {
+      "title": "A Christmas Carol",
+      "start": "2026-12-25T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/a-christmas-carol/13637"
+    },
+    {
+      "title": "Der Nussknacker",
+      "start": "2026-12-25T19:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-nussknacker/13638"
+    },
+    {
+      "title": "Hänsel und Gretel",
+      "start": "2026-12-26T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/haensel-und-gretel/13639",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=82"
+    },
+    {
+      "title": "Das Mädchen von weither",
+      "start": "2026-12-26T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-maedchen-von-weither/13640",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=280"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-26T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13641"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-27T15:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13642"
+    },
+    {
+      "title": "Titanic",
+      "start": "2026-12-27T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/titanic/13643"
+    },
+    {
+      "title": "Das hässliche Entlein",
+      "start": "2026-12-27T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-haessliche-entlein/13644",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=238"
+    },
+    {
+      "title": "Der Feuervogel",
+      "start": "2026-12-27T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/der-feuervogel/13645",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=164"
+    },
+    {
+      "title": "Das hässliche Entlein",
+      "start": "2026-12-28T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-haessliche-entlein/13646",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=239"
+    },
+    {
+      "title": "Frankenstein",
+      "start": "2026-12-28T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/frankenstein/13647",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=578"
+    },
+    {
+      "title": "Amerika",
+      "start": "2026-12-28T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/amerika/13648",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=584"
+    },
+    {
+      "title": "Hey, hey, hey, Taxi!",
+      "start": "2026-12-29T16:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/hey-hey-hey-taxi/13649",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=236"
+    },
+    {
+      "title": "Die Fledermaus",
+      "start": "2026-12-29T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/die-fledermaus/13650",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=83"
+    },
+    {
+      "title": "Reineke Fuchs",
+      "start": "2026-12-29T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/reinecke-fuchs/13651",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=579"
+    },
+    {
+      "title": "Blind",
+      "start": "2026-12-29T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/blind/13652",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=585"
+    },
+    {
+      "title": "Das Bildnis des Dorian Gray",
+      "start": "2026-12-30T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/das-bildnis-des-dorian-gray/13653",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=580"
+    },
+    {
+      "title": "Zarah 47",
+      "start": "2026-12-30T19:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/zarah-47/13654",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=599"
+    },
+    {
+      "title": "Die Reise von der Erde zum Mond",
+      "start": "2026-12-30T20:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/die-reise-von-der-erde-zum-mond/13655",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=591"
+    },
+    {
+      "title": "Kleine Verbrechen unter Liebenden",
+      "start": "2026-12-31T17:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/kleine-verbrechen-unter-liebenden/13656"
+    },
+    {
+      "title": "Konzert zum Jahreswechsel",
+      "start": "2026-12-31T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/konzert-zum-jahreswechsel/13657",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=329"
+    },
+    {
+      "title": "Internationale Ballettgala",
+      "start": "2026-12-31T18:00",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/internationale-ballettgala/13658",
+      "ticketUrl": "https://ticket.theater-chemnitz.de/webshop/webticket/shop?event=400"
+    },
+    {
+      "title": "Kleine Verbrechen unter Liebenden",
+      "start": "2026-12-31T20:30",
+      "url": "https://www.theater-chemnitz.de/spielplan/detailseite/kleine-verbrechen-unter-liebenden/13659"
+    }
+  ]
+}

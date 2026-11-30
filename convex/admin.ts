@@ -9,6 +9,7 @@ import { eventChanged } from './changes';
 import { audit, claimable, countApproval, demote, isTrusted, requireAdmin, tellLevel } from './lib/access';
 import { dealAgeMin } from './lib/age';
 import { cached } from './lib/cache';
+import { countFind } from './lib/findStats';
 import { cleanImageUrl, imageFor } from './lib/images';
 import { checkCoords, checkPriceLevel, checkReason, checkSite, labels, text } from './lib/manage';
 import { validHours } from './lib/hours';
@@ -533,6 +534,7 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
           }
         : { review: 'rejected', reviewNote },
     );
+    await countFind(ctx, event._id, approve ? 'review' : 'discarded');
     await announce(ctx, 'events', event._id);
     await eventChanged(ctx, event); // a live event that was edited and reviewed is back: people hear what changed
   } else if (kind === 'deal') {
@@ -588,6 +590,8 @@ export async function approvedEdit(
   changed: string[],
 ) {
   const detail = changed.join(', ') || undefined;
+  const eventId = kind === 'event' ? ctx.db.normalizeId('events', id) : null;
+  if (eventId) await countFind(ctx, eventId, 'review');
   if (organizerId) await countApproval(ctx, organizerId);
   await clearClaim(ctx, claimKey('review', id));
   await audit(ctx, { user, asAdmin: true }, `admin.${kind}.approve`, { organizerId, target: id, detail });
