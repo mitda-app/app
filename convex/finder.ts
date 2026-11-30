@@ -155,11 +155,13 @@ const DETAIL_SCHEMA = {
 };
 
 const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
-Report two things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
+Report three things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
 - openingHours: the venue's regular weekly opening hours in OpenStreetMap syntax: days as Mo Tu We Th Fr Sa Su, 24 h times, rules separated by "; ", a closed day as "off". Example: "Mo-Th 18:00-01:00; Fr,Sa 18:00-03:00; Su off". Only regular hours for the week: not the time of one event, not kitchen hours, not holidays. Leave it out when the text gives none or only "nach Veranstaltung".
-- eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.`;
+- eventsUrl: the address of the link to the venue's own list of upcoming events ("Programm", "Events", "Veranstaltungen", "Termine", "Kalender", "Spielplan"), copied exactly from a [...](address). When this page itself lists upcoming events with their dates, give this page's address instead. Leave it out when the venue shows no events.
+- kind: what the venue mainly is, by what the text says about itself: bar (also a pub), club, beergarden, cafe, food (a restaurant or snack bar), film (a cinema), culture (a stage, a gallery, an arts centre). Leave it out when the text does not make it plain.`;
 
-const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' } } };
+const PLACE_KINDS = ['bar', 'club', 'beergarden', 'cafe', 'food', 'film', 'culture']; // the kinds `OSM_CATEGORY` below maps to
+const WEBSITE_SCHEMA = { type: 'object', properties: { openingHours: { type: 'string' }, eventsUrl: { type: 'string' }, kind: { type: 'string', enum: PLACE_KINDS } } };
 
 type Step = { type?: string; content?: { type?: string; text?: string }[] };
 
@@ -198,7 +200,8 @@ async function gemini(system: string, input: string, schema: object, attempt = 0
 
 // --- OpenStreetMap: the places of the night ---
 
-const OVERPASS = 'https://overpass-api.de/api/interpreter';
+// The public Overpass servers are often busy (502, 504, 429): the next one is asked, in this order.
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter', 'https://overpass.kumi.systems/api/interpreter'];
 // shortcut: 7 km around the city's centre, so the towns of the region are not covered; add a query per town when they matter.
 const OSM_RADIUS = 7000;
 const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'bar', nightclub: 'club', biergarten: 'beergarden', cafe: 'cafe', restaurant: 'food', fast_food: 'food', cinema: 'film', theatre: 'culture', arts_centre: 'culture' };
@@ -206,15 +209,25 @@ const OSM_CATEGORY: Record<string, string> = { bar: 'bar', pub: 'bar', nightclub
 type Element = { type: string; id: number; lat?: number; lon?: number; center?: { lat: number; lon: number }; tags?: Record<string, string> };
 
 async function overpass(city: { lat: number; lng: number }): Promise<Spot[]> {
-  const query = `[out:json][timeout:25];nwr(around:${OSM_RADIUS},${city.lat},${city.lng})[amenity~"^(${Object.keys(OSM_CATEGORY).join('|')})$"][name];out tags center;`;
-  const res = await fetch(OVERPASS, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
-    body: `data=${encodeURIComponent(query)}`,
-    signal: AbortSignal.timeout(40_000),
-  });
-  if (!res.ok) throw new Error(`overpass ${res.status}`);
-  const elements = ((await res.json()) as { elements?: Element[] }).elements ?? [];
+  const query = `[out:json][timeout:90];nwr(around:${OSM_RADIUS},${city.lat},${city.lng})[amenity~"^(${Object.keys(OSM_CATEGORY).join('|')})$"][name];out tags center;`;
+  let elements: Element[] | undefined;
+  let error = 'unreachable';
+  for (const server of OVERPASS) {
+    try {
+      const res = await fetch(server, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/x-www-form-urlencoded', 'User-Agent': UA },
+        body: `data=${encodeURIComponent(query)}`,
+        signal: AbortSignal.timeout(120_000),
+      });
+      if (res.ok) elements = ((await res.json()) as { elements?: Element[] }).elements ?? [];
+      else error = `overpass ${res.status}`;
+    } catch {
+      // no answer, or not JSON (a busy server's error page): the next one
+    }
+    if (elements) break;
+  }
+  if (!elements) throw new Error(error);
   return elements.flatMap((el): Spot[] => {
     const at = el.center ?? (el.lat != null && el.lon != null ? { lat: el.lat, lon: el.lon } : null);
     const t = el.tags ?? {};
@@ -385,8 +398,11 @@ export const website = internalAction({
     const image = preview && preview.length <= 500 && preview.startsWith('https://') && !/logo|icon|favicon/i.test(preview) ? preview : undefined;
     const [text, markup] = [pageText(html), pageMarkup(html, got.url).slice(0, MAX_MARKUP)];
     let said: ReturnType<typeof websiteFacts> = {};
+    let kind: string | undefined;
     try {
-      said = websiteFacts((await gemini(WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA)) as { openingHours?: string; eventsUrl?: string }, text, markup, got.url);
+      const raw = (await gemini(WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA)) as { openingHours?: string; eventsUrl?: string; kind?: string };
+      said = websiteFacts(raw, text, markup, got.url);
+      kind = PLACE_KINDS.find((k) => k === raw.kind);
     } catch (e) {
       if (/gemini (429|5\d\d)/.test(String(e))) throw e;
       console.warn(`finder: website of "${name}" not read by the model`, e);
@@ -397,19 +413,20 @@ export const website = internalAction({
       const page = eventsUrl === got.url ? html : await fetchChecked(eventsUrl, BROWSER).then((r) => (r?.res.ok ? htmlOf(r.res) : null)).catch(() => null);
       if (!page || !listsEvents(page, CITY_TZ, eventsUrl)) eventsUrl = undefined;
     }
-    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.week && { week: said.week }, eventsUrl });
+    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.week && { week: said.week }, eventsUrl, kind });
   },
 });
 
 /** What `website` found, into the place's gaps only; the events page becomes a source unless the place or the page has one. */
 export const setWebsite = internalMutation({
-  args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()) },
-  handler: async (ctx, { placeId, url, image, hours, eventsUrl }) => {
+  args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()), kind: v.optional(v.string()) },
+  handler: async (ctx, { placeId, url, image, hours, eventsUrl, kind }) => {
     const p = await ctx.db.get(placeId);
     if (!p) return;
     const noPicture = !p.imageId && !p.imageUrl && !p.imageHidden;
     await ctx.db.patch(placeId, {
       websiteAt: Date.now(),
+      websiteKind: kind, // never applied: admins see it next to the place's categories (finds.foundPlaces)
       ...(image && noPicture && { imageUrl: image, imageCredit: { creator: p.name, pageUrl: url } }),
       ...(hours && !p.hours && { hours }),
     });

@@ -299,6 +299,61 @@ async function placeFromSpot(ctx: MutationCtx, cityId: Id<'cities'>, spot: Spot,
   return placeId;
 }
 
+/**
+ * The places OpenStreetMap brought that no admin has looked at yet (Funde, "Neue Orte prüfen"): what was found for each,
+ * what is still missing, and what its website makes it sound like. Newest first.
+ * shortcut: reads all of the OSM source's finds on every change; give `finds` a `by_checked` index when a region has thousands.
+ */
+export const foundPlaces = query({
+  args: {},
+  handler: async (ctx) => {
+    await requireAdmin(ctx);
+    const out = [];
+    for (const source of (await ctx.db.query('sources').take(500)).filter((s) => s.kind === 'osm')) {
+      const mine = await ctx.db
+        .query('finds')
+        .withIndex('by_source_key', (q) => q.eq('sourceId', source._id))
+        .order('desc')
+        .take(2000);
+      const withSource = new Set((await ctx.db.query('sources').withIndex('by_city', (q) => q.eq('cityId', source.cityId)).take(500)).map((s) => s.placeId));
+      for (const find of mine.filter((f) => f.placeId && f.spot && !f.ask && !f.checkedAt)) {
+        const p = await ctx.db.get(find.placeId!);
+        if (!p || p.status !== 'published') continue;
+        const photo = p.imageId || p.imageUrl ? ('own' as const) : p.stockImage ? ('stock' as const) : null;
+        out.push({
+          ...{ findId: find._id, osm: find.spot!.key, _id: p._id, name: p.name, address: p.address, lat: p.lat, lng: p.lng, categories: p.categories },
+          ...{ hours: p.hours ? (p.hours.source ?? 'site') : null, photo, website: p.website ?? null, websiteRead: !!p.websiteAt, events: withSource.has(p._id) },
+          sounds: p.websiteKind && !p.categories.includes(p.websiteKind) ? p.websiteKind : null,
+        });
+      }
+    }
+    return { total: out.length, places: out.slice(0, 15) };
+  },
+});
+
+/** "Passt" / "Ausblenden" on a place OpenStreetMap brought: looked at, not listed for checking again. */
+export const checkPlace = mutation({
+  args: { findId: v.id('finds'), hide: v.optional(v.boolean()) },
+  handler: async (ctx, { findId, hide }) => {
+    const user = await requireAdmin(ctx);
+    const find = await ctx.db.get(findId);
+    if (!find?.placeId || !find.spot) throw new ConvexError('not found');
+    await ctx.db.patch(findId, { checkedAt: Date.now(), quiet: hide || undefined });
+    if (hide) await ctx.db.patch(find.placeId, { status: 'hidden' });
+    await audit(ctx, { user }, hide ? 'admin.place.hide' : 'admin.place.check', { target: find.placeId });
+  },
+});
+
+/** One-off: has every place's website read again at the next OpenStreetMap run (`npx convex run finds:rewebsite`), after a change to that read. */
+export const rewebsite = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const read = (await ctx.db.query('places').take(5000)).filter((p) => p.websiteAt);
+    for (const p of read) await ctx.db.patch(p._id, { websiteAt: undefined });
+    return read.length;
+  },
+});
+
 // --- The duplicate check for entries saved by hand ---
 
 /** Is there an answered or open "Doppelt?" for this pair already (either way round)? */

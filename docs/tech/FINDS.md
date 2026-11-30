@@ -138,6 +138,8 @@ Off for every new source. *Quelle → "Ab jetzt automatisch veröffentlichen"* (
 
 ## Places
 
+The public Overpass server is often busy (502 on 2026-11-30): two mirrors are asked after it, in turn (`OVERPASS` in `finder.ts`).
+
 The OSM source takes in **bars, pubs, clubs and beer gardens unasked** (owner, 2026-11-30; `NIGHT_PLACES` in `finds.ts`; 64 in Chemnitz that day) and asks "Neuer Ort" for every other place it has and we don't. A place that looks like one we have is always a "Doppelt?", never taken in. "Aufnehmen" creates a published place of the house organizer with name, pin, address and category. "Nicht aufnehmen" is remembered. A place OSM stops listing becomes "Verschwunden" ("Ausblenden" / "Bleibt").
 
 **Details and sync** (owner, 2026-11-30; `finds.fillPlace`, run on every daily read for each place we have that OSM lists, and when one is taken in). Measured that day for Chemnitz: 521 places, 72 % with `opening_hours`, 46 % with a website.
@@ -151,6 +153,8 @@ The OSM source takes in **bars, pubs, clubs and beer gardens unasked** (owner, 2
 1. Its preview picture becomes the place's picture when it has none of its own (not one whose address says logo or icon), credited to the venue with a link.
 2. The model reads the page for the weekly hours (in OSM's syntax, so the same parser checks them; every hour must stand on the page) and for the link to the venue's list of events. Hours are taken only when the place has none.
 3. The events page is fetched and must really list events (calendar data, or two dates in its text: `listsEvents`). Then it **becomes a source of its own**, tied to the place, unless the place or that page already has one. Its events wait in the queue like any source's; admins hear "Neue Quelle".
+
+**Checking what came in** (Funde, "Neue Orte prüfen"; `finds.foundPlaces`, `finds.checkPlace`): every place OSM brought that no admin has looked at, 15 at a time, with what was found (hours and where from, address, website, photo, events page as a source), what is missing (a stock photo counts as a missing photo), and links to prove it: Google Maps (a search for name and address), the website, the OSM object. The website read also asks the model what kind of place the site makes it sound like (`places.websiteKind`); when that is none of the place's categories the card says so. It is never applied: the admin edits the place. "Passt" takes the place off the list (`finds.checkedAt`), "Ausblenden" hides it and is remembered. The "Neuer Ort" cards carry the same Google Maps and website links and OSM's hours. The model is asked once per place, 5 s apart, with the back-off of `gemini`; a place without a website is not judged by it at all. `npx convex run finds:rewebsite` has every website read again at the next OSM run.
 
 shortcut: a website is read once; a place whose site changes is not read again (clear `websiteAt` to do so). No phone number, no description, no Instagram: places have no field for them.
 

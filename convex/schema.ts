@@ -144,6 +144,7 @@ export default defineSchema({
     hours: v.optional(hours), // unset = unknown
     website: v.optional(v.string()), // the venue's own site, from OpenStreetMap (docs/tech/FINDS.md "Places")
     websiteAt: v.optional(v.number()), // when the finder read that site (`finder.website`): once
+    websiteKind: v.optional(v.string()), // what kind of place that site makes it sound like (the model's view, shown to admins only)
     ...awarenessFields,
   })
     .index('by_city_status', ['cityId', 'status']) // also every status of a city (cityId prefix)
@@ -809,6 +810,7 @@ export default defineSchema({
     ask: v.optional(v.union(v.literal('new'), v.literal('change'), v.literal('gone'), v.literal('duplicate'))),
     askedAt: v.optional(v.number()),
     quiet: v.optional(v.boolean()), // answered with "no": not asked again
+    checkedAt: v.optional(v.number()), // a place OSM brought: an admin looked at what was found (finds.checkPlace)
     autoAt: v.optional(v.number()), // published or corrected without review, last at (finds.autoLog)
     autoWhat: v.optional(v.string()), // 'new', or the fields that were corrected
   })

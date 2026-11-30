@@ -38,6 +38,9 @@ const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.fi
 const category = (c: string) => t(`category.${c}`, { defaultValue: c });
 const field = (k: string) => f(`field.${k}`, { defaultValue: k });
 const grow = { flexGrow: 1 } as const;
+// Cards on the page at once, per list. Every row of a card animates its place, so an answer moves all that follow:
+// with a few hundred questions open (the first OpenStreetMap run) the page froze. The next ones move up as these go.
+const SHOWN = 15;
 const saved = () => t('manage.admin.saved');
 const web = (url: string) => () => openLink({ url, platform: 'web' });
 const editPath = (e: { _id: string; organizerId: string | null }) => (e.organizerId ? `/manage/${e.organizerId}/event/${e._id}` : undefined);
@@ -72,6 +75,50 @@ function sides(r: Row) {
   return [a, b].filter((x) => !!x);
 }
 
+const More = () => (
+  <Section>
+    <ListRow icon="time" title={f('more')} />
+  </Section>
+);
+
+const mapsUrl = (p: { name: string; address?: string | null; lat: number; lng: number }) => `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${p.name}, ${p.address || `${p.lat},${p.lng}`}`)}`;
+
+/**
+ * A place OpenStreetMap brought: what was found for it, what is missing, what its website makes it sound like, and the
+ * ways to check it oneself. "Passt" takes it off this list.
+ */
+function FoundPlace({ p }: { p: FunctionReturnType<typeof api.finds.foundPlaces>['places'][number] }) {
+  const router = useRouter();
+  const run = useRowAction();
+  const check = useMutation(api.finds.checkPlace).withOptimisticUpdate((store, { findId }) => {
+    const q = store.getQuery(api.finds.foundPlaces, {});
+    if (q) store.setQuery(api.finds.foundPlaces, {}, { total: q.total - 1, places: q.places.filter((x) => x.findId !== findId) });
+  });
+  const g = (key: string, options?: Record<string, unknown>) => f(`osmPlace.${key}`, options);
+  const have = [p.hours && g(p.hours === 'osm' ? 'hoursOsm' : 'hoursSite'), p.address && g('address'), p.website && g('website'), p.photo === 'own' && g('photo'), p.events && g('events')].filter(Boolean);
+  const missing = [!p.hours && g('hours'), !p.address && g('address'), !p.website && g('website'), p.photo !== 'own' && g(p.photo === 'stock' ? 'photoStock' : 'photo')].filter(Boolean);
+  const lines = [
+    dots(p.categories.map(category).join(', ') || g('noCategory'), p.address),
+    have.length > 0 && g('have', { list: have.join(', ') }),
+    missing.length > 0 && g('missing', { list: missing.join(', ') }),
+    p.sounds && g('sounds', { kind: category(p.sounds) }),
+    p.website && !p.websiteRead && g('reading'),
+  ];
+  return (
+    <Section>
+      <ListRow icon={p.sounds ? 'warning' : undefined} title={p.name} subtitle={lines.filter(Boolean).join('\n')} />
+      <ListRow icon="place" title={g('maps')} accessory="external" accessibilityRole="link" onPress={web(mapsUrl(p))} />
+      {p.website ? <ListRow icon="link" title={g('website')} accessory="external" accessibilityRole="link" onPress={web(p.website)} /> : null}
+      <ListRow icon="link" title="OpenStreetMap" accessory="external" accessibilityRole="link" onPress={web(`https://www.openstreetmap.org/${p.osm}`)} />
+      <Actions style={{ padding: space.lg }}>
+        <Button variant="tonal" icon="check" label={g('ok')} style={grow} onPress={() => run(() => check({ findId: p.findId }), saved())} />
+        <Button variant="plain" label={f('hide')} style={grow} onPress={() => run(() => check({ findId: p.findId, hide: true }), saved())} />
+        <Button variant="plain" icon="edit" label={t('manage.admin.edit')} style={grow} onPress={() => router.push(`/manage/admin/place/${p._id}` as Href)} />
+      </Actions>
+    </Section>
+  );
+}
+
 /** One question: what it is about, both sides where two things are compared, and the answers. */
 function FindCard({ r }: { r: Row }) {
   const router = useRouter();
@@ -92,7 +139,7 @@ function FindCard({ r }: { r: Row }) {
       : r.ask === 'gone'
         ? [f('gone', { name }), [r.source && f('goneAt', { source: r.source.name })]]
         : r.ask === 'new'
-          ? [f('newPlace', { name }), [r.spot?.address, r.spot?.category && category(r.spot.category)]]
+          ? [f('newPlace', { name }), [r.spot?.address, r.spot?.category && category(r.spot.category), r.spot?.hours && f('osmPlace.osmHours', { hours: r.spot.hours })]]
           : [f('duplicate'), [!r.source && f('ours')]];
 
   return (
@@ -105,6 +152,8 @@ function FindCard({ r }: { r: Row }) {
         badge={r.urgent ? { label: f('urgent'), tone: 'default' } : undefined}
       />
       {r.ask === 'duplicate' ? sides(r).map((side, i) => <ListRow key={i} title={side.title} subtitle={side.line || undefined} />) : null}
+      {r.ask === 'new' && r.spot ? <ListRow icon="place" title={f('osmPlace.maps')} accessory="external" accessibilityRole="link" onPress={web(mapsUrl(r.spot))} /> : null}
+      {r.ask === 'new' && r.spot?.website ? <ListRow icon="link" title={f('osmPlace.website')} accessory="external" accessibilityRole="link" onPress={web(r.spot.website)} /> : null}
       {r.source ? <ListRow icon="link" title={r.source.name} accessory="external" accessibilityRole="link" onPress={r.source.url ? web(r.source.url) : undefined} /> : null}
       <Actions style={{ padding: space.lg }}>
         {r.ask === 'change' ? (
@@ -356,6 +405,7 @@ export function AdminFinds() {
   const sources = useQuery(api.finds.sources, {});
   const log = useQuery(api.finds.autoLog, {});
   const found = useQuery(api.finds.newEvents, {});
+  const places = useQuery(api.finds.foundPlaces, {});
   // shortcut: "vor 20 Min." counts from when the screen opened; tick it when admins keep this screen open for hours.
   const [now] = useState(() => Date.now());
   const title = t('manage.admin.nav.finds');
@@ -386,15 +436,13 @@ export function AdminFinds() {
         </Appear>
       ) : null}
       <Group title={f('decide')}>
-        {queue.map((r) => (
-          <FindCard key={r._id} r={r} />
-        ))}
+        {[...queue.slice(0, SHOWN).map((r) => <FindCard key={r._id} r={r} />), ...(queue.length > SHOWN ? [<More key="more" />] : [])]}
       </Group>
 
+      <Group title={f('osmPlace.title')}>{[...(places?.places ?? []).map((p) => <FoundPlace key={p.findId} p={p} />), ...((places?.total ?? 0) > (places?.places.length ?? 0) ? [<More key="more" />] : [])]}</Group>
+
       <Group title={f('newEvents')}>
-        {(found ?? []).map((e) => (
-          <FoundEvent key={e._id} e={e} />
-        ))}
+        {[...(found ?? []).slice(0, SHOWN).map((e) => <FoundEvent key={e._id} e={e} />), ...((found?.length ?? 0) > SHOWN ? [<More key="more" />] : [])]}
       </Group>
 
       {troubled.length > 0 ? (
