@@ -1,15 +1,20 @@
+import { useAction } from 'convex/react';
 import { useState } from 'react';
 import { View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
+import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
 import { Field, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { Appear } from '@/components/motion';
 import { PinPicker, type LatLng } from '@/components/pin-picker';
 import { ThemedText } from '@/components/themed-text';
+import { useToast } from '@/components/toast';
 import { colors, manageLayout, radius, space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
+import { guestToken } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 
 const mapStyle = { height: manageLayout.map, borderRadius: radius.lg, borderCurve: 'continuous', overflow: 'hidden' } as const;
@@ -44,12 +49,36 @@ function Typed({ value, onChange }: { value: LatLng | null; onChange: (value: La
   );
 }
 
+/** The position of the first address the search finds for `address` (the address field's search), or null. */
+function useLocate(address: string | undefined) {
+  const search = useAction(api.transit.search);
+  const { city } = useCity();
+  const [busy, setBusy] = useState(false);
+  const q = address?.trim() ?? '';
+  const locate = async () => {
+    setBusy(true);
+    const spots = await search({ text: q.slice(0, 80), near: city ? { lat: city.lat, lng: city.lng } : undefined, guestToken: guestToken() }).catch(() => []);
+    setBusy(false);
+    const hit = spots.find((s) => s.kind === 'address');
+    return hit ? { lat: hit.lat, lng: hit.lng } : null;
+  };
+  return { locate: q.length >= 5 ? locate : undefined, busy };
+}
+
 /**
  * Form row to set a place's pin: the map, the coordinates as text, and typed coordinates behind a disclosure in case the map doesn't load.
- * `radiusM`: the size of a big site, drawn around the pin as it is typed.
+ * `radiusM`: the size of a big site, drawn around the pin as it is typed. `address`: offers "Pin auf die Adresse".
  */
-export function PinField({ value, onChange, radiusM }: { value: LatLng | null; onChange: (value: LatLng) => void; radiusM?: number }) {
+export function PinField({ value, onChange, radiusM, address }: { value: LatLng | null; onChange: (value: LatLng) => void; radiusM?: number; address?: string }) {
   const [typed, setTyped] = useState(false);
+  const toast = useToast();
+  const { locate, busy } = useLocate(address);
+  const toAddress = async () => {
+    const at = await locate?.();
+    if (!at) return toast.show(t('manage.admin.pinNoAddress'));
+    haptic.select();
+    onChange(at);
+  };
   return (
     <View>
       <View style={{ padding: space.lg, gap: space.sm }}>
@@ -65,6 +94,7 @@ export function PinField({ value, onChange, radiusM }: { value: LatLng | null; o
         <ThemedText variant="caption" tone="secondaryLabel" accessibilityLiveRegion="polite" style={{ fontVariant: ['tabular-nums'] }}>
           {value ? t('manage.admin.pinAt', { lat: value.lat.toFixed(5), lng: value.lng.toFixed(5) }) : t('manage.admin.pinHint')}
         </ThemedText>
+        {locate ? <Button variant="tonal" icon="place" label={t('manage.admin.pinToAddress')} busy={busy} onPress={toAddress} style={{ alignSelf: 'flex-start' }} /> : null}
         <Button
           variant="plain"
           tone="secondaryLabel"

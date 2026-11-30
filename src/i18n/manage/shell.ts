@@ -207,6 +207,8 @@ export const de = {
   savedPending: 'Gespeichert. Name und Adresse prüfen wir noch kurz.',
   categories: 'Kategorien',
   tags: 'Gut zu wissen',
+  presetTitle: 'Vorlage',
+  preset: { bar: 'Bar', studentBar: 'Studi-Kneipe', club: 'Club', beergarden: 'Biergarten', cafe: 'Café', culture: 'Kulturort' },
   setting: 'Drinnen oder draußen',
   accountJoin: 'Du hast einen Place? Trag ihn ein',
   // The "Bild" group of the place and event forms (src/screens/manage/image.tsx)
@@ -432,6 +434,8 @@ export const en: typeof de = {
   savedPending: 'Saved. We’ll briefly review name and address.',
   categories: 'Categories',
   tags: 'Good to know',
+  presetTitle: 'Template',
+  preset: { bar: 'Bar', studentBar: 'Student pub', club: 'Club', beergarden: 'Beer garden', cafe: 'Café', culture: 'Culture venue' },
   setting: 'Indoor or outdoor',
   accountJoin: 'Got a Place? Add it',
   image: {

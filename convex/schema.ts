@@ -776,6 +776,7 @@ export default defineSchema({
     okAt: v.optional(v.number()), // the last read that worked
     fails: v.number(), // failed reads in a row
     error: v.optional(v.string()), // a code the admin screen explains: 'http 403', 'unreachable', 'gemini 429', 'no key', 'no events', …
+    later: v.optional(v.number()), // events of the last good read further out than the window (`AHEAD` in finder.ts): they come when nearer
     dropped: v.optional(v.number()), // events of the last good read the model reported but the page did not back
     count: v.optional(v.number()), // events (places) on the last good read
     reader: v.optional(v.string()), // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went

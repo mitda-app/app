@@ -455,7 +455,7 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
         />
         {join ? (
           <>
-            <PinField value={pin} onChange={movePin} />
+            <PinField value={pin} onChange={movePin} address={r.address} />
             <View style={{ paddingHorizontal: space.lg }}>
               <ThemedText variant="subhead" tone="secondaryLabel">
                 {t(r.located ? 'manage.inbox.pinLocated' : 'manage.inbox.pinGuessed')}
@@ -465,7 +465,7 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
           </>
         ) : mapOpen ? (
           <Appear>
-            <PinField value={pin} onChange={movePin} />
+            <PinField value={pin} onChange={movePin} address={r.address} />
           </Appear>
         ) : (
           <ExpandRow icon="place" title={t('manage.admin.fixPin')} open={false} onToggle={locked ? undefined : () => setMapOpen(true)} />

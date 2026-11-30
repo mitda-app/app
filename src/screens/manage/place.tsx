@@ -14,6 +14,7 @@ import { de } from '@/i18n/de';
 import { copyLink } from '@/utils/share';
 
 import { CATEGORIES as ALL_CATEGORIES, VENUE_KINDS } from '@/utils/categories';
+import { PLACE_PRESETS, presetOf } from '@/utils/presets';
 import { AwarenessSection } from './awareness';
 import { gapHint, gapLabel } from './gaps';
 import { useHours } from './hours';
@@ -27,6 +28,7 @@ type Place = NonNullable<FunctionReturnType<typeof api.manage.place>>;
 /** A place: its kind first, then what goes on there. */
 const CATEGORIES: string[] = [...VENUE_KINDS, ...ALL_CATEGORIES.filter((c) => !VENUE_KINDS.includes(c))];
 export const SETTINGS = (['indoor', 'outdoor', 'mixed'] as const).map((value) => ({ value, label: t(`setting.${value}`) }));
+const PRESETS = Object.keys(PLACE_PRESETS).map((value) => ({ value, label: t(`manage.shell.preset.${value}`) }));
 const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repeat(Number(value)) }));
 
 /** Known keys plus whatever the place already has, so saving never drops a label we have no copy for. */
@@ -46,6 +48,22 @@ export function usePlaceFields(place?: Pick<Doc<'places'>, 'categories' | 'tags'
     values: { categories, tags, setting, priceLevel },
     what: (
       <>
+        {/* A template sets kind, tags, setting and price level in one tap; the chips below fine-tune. */}
+        <Section title={t('manage.shell.presetTitle')}>
+          <ChoiceChips
+            single
+            options={PRESETS}
+            value={[presetOf(PLACE_PRESETS, categories)].filter((k): k is string => !!k)}
+            onChange={([key]) => {
+              const p = key && PLACE_PRESETS[key];
+              if (!p) return;
+              setCategories([...p.categories]);
+              setTags([...(p.tags ?? [])]);
+              if (p.setting) setSetting(p.setting);
+              if (p.priceLevel) setPriceLevel(p.priceLevel);
+            }}
+          />
+        </Section>
         <Section title={t('manage.shell.categories')}>
           <ChoiceChips options={options('category', CATEGORIES, place?.categories ?? [])} value={categories} onChange={setCategories} />
         </Section>

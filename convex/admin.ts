@@ -11,9 +11,11 @@ import { dealAgeMin } from './lib/age';
 import { cached } from './lib/cache';
 import { cleanImageUrl, imageFor } from './lib/images';
 import { checkCoords, checkPriceLevel, checkReason, checkSite, labels, text } from './lib/manage';
+import { validHours } from './lib/hours';
 import { notifyOrganizer, notifyUser } from './lib/notify';
 import { placeGaps } from './lib/placeGaps';
-import { entrance, hypeOverride, setting, tier } from './schema';
+import { entrance, hours as hoursValidator, hypeOverride, setting, tier } from './schema';
+import { imageArgs, imageDoc } from './manage';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { townIdFor } from './cities';
@@ -493,7 +495,7 @@ export const rejectRequest = mutation({
 type ReviewKind = 'event' | 'deal' | 'series' | 'placeChange';
 
 /** One review decision: the item, the venue's trust count, the audit row and the venue's activity row. */
-async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id: string, approve: boolean, reason?: string) {
+export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewKind, id: string, approve: boolean, reason?: string) {
   const reviewNote = approve ? undefined : reason; // approval clears the last reason
   let organizerId: Id<'organizers'> | undefined;
   let title: string;
@@ -747,10 +749,13 @@ export const updatePlace = mutation({
     imageHidden: v.optional(v.boolean()),
     tier,
     hypeOverride: v.optional(v.union(hypeOverride, v.null())), // null = automatic (docs/tech/HYPE.md)
+    hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown (as manage.updatePlace)
+    image: v.optional(v.object(imageArgs)), // upload, link and switch as the venue form sends them; wins over imageUrl / imageHidden
   },
-  handler: async (ctx, { placeId, lat, lng, radiusM, entrances, status, verified, ...args }) => {
+  handler: async (ctx, { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, ...args }) => {
     const user = await requireAdmin(ctx);
     checkCoords(lat, lng);
+    if (hours && !validHours(hours)) throw new ConvexError('bad hours');
     const place = await ctx.db.get(placeId);
     if (!place) throw new ConvexError('no place');
     // Checked against the pin this save leaves; what wasn't sent stays.
@@ -759,6 +764,7 @@ export const updatePlace = mutation({
         ? null
         : checkSite({ lat: lat ?? place.lat, lng: lng ?? place.lng }, radiusM ?? place.radiusM, entrances ?? place.entrances);
     const imageUrl = imageLink(args.imageUrl ?? undefined);
+    const pictured = image && (await imageDoc(ctx, image, place));
     const identity = placeText(args);
     const town = identity.address !== undefined && {
       townId: await townIdFor(ctx, place.cityId, identity.address),
@@ -794,9 +800,13 @@ export const updatePlace = mutation({
       ...(args.hypeOverride !== undefined && {
         hypeOverride: args.hypeOverride ?? undefined,
       }),
+      // Edited hours lose the OSM source mark, as in the venue form.
+      ...pictured,
+      ...(hours !== undefined && { hours: hours ? { week: hours.week, ...(hours.unset?.length && { unset: hours.unset }), ...(hours.exceptions?.length && { exceptions: hours.exceptions }) } : undefined }),
     };
     await ctx.db.patch(placeId, patch);
-    if ('imageCopyId' in patch) {
+    if (pictured) await mirrorImages(ctx, [{ table: 'places', id: placeId }]); // imageDoc already dropped a replaced copy
+    else if ('imageCopyId' in patch) {
       if (place.imageCopyId) await ctx.storage.delete(place.imageCopyId);
       await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
     }

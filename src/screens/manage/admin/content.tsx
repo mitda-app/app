@@ -44,6 +44,8 @@ type Row = {
   page?: string;
   hide?: 'event' | 'deal' | 'place';
   place?: { hidden: boolean };
+  /** The place an event or deal is at: the sheet jumps there. */
+  placeId?: string | null;
 };
 
 const TABS = (['places', 'events', 'deals', 'series'] as const).map((value) => ({ value, label: t(`manage.admin.tab.${value}`) }));
@@ -73,10 +75,12 @@ function RowSheet({ row, onClose }: { row: Row; onClose: () => void }) {
     onClose();
     run(action, done);
   };
-  const actions: (false | undefined | { icon: keyof typeof icons; label: string; onPress: () => void })[] = [
+  const actions: (false | null | undefined | { icon: keyof typeof icons; label: string; onPress: () => void })[] = [
     row.place && { icon: 'shield', label: t('manage.admin.stillRight'), onPress: act(() => updatePlace({ placeId, verified: true }), t('manage.admin.verifiedDone')) },
     row.place?.hidden && { icon: 'eye', label: t('manage.admin.publish'), onPress: act(() => updatePlace({ placeId, status: 'published' }), t('manage.admin.published')) },
     row.hide && !row.place?.hidden && { icon: 'eyeOff', label: t('manage.admin.hide'), onPress: () => setAsking(true) },
+    !!row.place && !!row.organizerId && { icon: 'add', label: t('manage.admin.eventHere'), onPress: go(`/manage/${row.organizerId}/event/new?place=${row.id}`) },
+    row.placeId ? { icon: 'place', label: t('manage.admin.openPlace'), onPress: go(`/manage/admin/place/${row.placeId}`) } : undefined,
     row.page ? { icon: 'external', label: t('manage.admin.openPage'), onPress: go(row.page) } : undefined,
     row.organizerId ? { icon: 'store', label: t('manage.admin.openVenue'), onPress: go(`/manage/admin/organizer/${row.organizerId}`) } : undefined,
     { icon: 'history', label: t('manage.admin.history'), onPress: go(`/manage/admin/log?target=${row.id}`) },
@@ -189,7 +193,14 @@ function List({ initial, filter }: { initial?: string; filter?: string }) {
               title: e.title,
               subtitle: dots(`${formatDate(e.startsAt)}, ${formatTime(e.startsAt)}`, e.placeName, e.organizerName),
               thumb: <Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} />,
-              badges: [reviewBadge(e.review, e.status), !e.organizerId && muted(t('manage.admin.noVenue'))],
+              // What the feed would miss, at a glance: the sheet's "Ort bearbeiten" or the form fills it.
+              badges: [
+                reviewBadge(e.review, e.status),
+                !e.organizerId && muted(t('manage.admin.noVenue')),
+                !e.placeId && muted(t('manage.admin.noPlace')),
+                e.categories.length === 0 && muted(t('manage.admin.noCategory')),
+              ],
+              placeId: e.placeId,
               organizerId: e.organizerId,
               edit: e.organizerId ? `/manage/${e.organizerId}/event/${e._id}` : undefined,
               page: `/e/${e._id}`,
@@ -202,6 +213,7 @@ function List({ initial, filter }: { initial?: string; filter?: string }) {
                 subtitle: dots(d.placeName, d.organizerName),
                 thumb: <ThumbIcon icon="deal" />,
                 badges: [reviewBadge(d.review, d.status)],
+                placeId: d.placeId,
                 organizerId: d.organizerId,
                 edit: d.organizerId ? `/manage/${d.organizerId}/deal/${d._id}` : undefined,
                 page: `/p/${d.placeId}`,

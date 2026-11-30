@@ -205,6 +205,56 @@ export function jsonLdEvents(html: string, tz: string): Fact[] {
   });
 }
 
+/**
+ * Events a page keeps in embedded data instead of in what it shows (a ticket shop built on Next.js, any
+ * <script type="application/json">): every object with a name and a start date. Its page is the link the object
+ * gives, or the page's own link that ends in its slug.
+ * shortcut: the field names seen so far (vivenu); add a name here when a shop calls them something else.
+ */
+export function dataEvents(html: string, tz: string, base: string): Fact[] {
+  const when = (n: Json) => parseWhen(clean(n.start ?? n.startDate ?? n.startsAt ?? n.start_date), tz);
+  const named = (x: unknown) => decode(clean(x && typeof x === 'object' ? (x as Json).name : x));
+  const nodes: Json[] = [];
+  const walk = (x: unknown, depth = 0) => {
+    if (depth > 12 || !x || typeof x !== 'object' || nodes.length >= 500) return;
+    if (Array.isArray(x)) return x.forEach((y) => walk(y, depth + 1));
+    const node = x as Json;
+    if (named(node.name ?? node.title) && when(node)) return void nodes.push(node); // not into it: its child events are its own dates
+    Object.values(node).forEach((y) => walk(y, depth + 1));
+  };
+  for (const [, body] of html.matchAll(/<script[^>]*type=["']?application\/json["']?[^>]*>([\s\S]*?)<\/script>/gi)) {
+    try {
+      walk(JSON.parse(body));
+    } catch {
+      // one broken block doesn't hide the others
+    }
+  }
+  if (nodes.length === 0) return [];
+  const links = [...marks(pageMarkup(html, base)).links];
+  return nodes.map((n): Fact => {
+    const title = named(n.name ?? n.title);
+    const start = when(n)!;
+    const noTime = start.noTime || n.showStartTime === false; // the shop hides the hour: not set yet
+    const end = noTime ? null : parseWhen(clean(n.end ?? n.endDate ?? n.endsAt ?? n.end_date), tz);
+    const slug = clean(n.url ?? n.slug);
+    const url = link(slug) ?? (slug.length >= 4 ? links.find((u) => u.endsWith(`/${slug}`)) : undefined);
+    const venue = named(n.locationName ?? n.venue ?? n.location);
+    const price = cents(n.startingPrice ?? n.minPrice ?? n.priceMin);
+    const image = picture(n.image ?? n.imageUrl);
+    return {
+      key: url || madeKey(title, start.at, tz),
+      title,
+      startsAt: start.at,
+      ...(noTime && { noTime: true }),
+      ...(end && !end.noTime && end.at > start.at && { endsAt: end.at }),
+      ...(venue && { venue }),
+      ...(url && { url }),
+      ...(price !== undefined && price > 0 && { isFree: false, priceMin: price, priceMax: price }),
+      ...(image && { image }),
+    };
+  });
+}
+
 export const isIcal = (body: string) => /^\s*BEGIN:VCALENDAR/i.test(body);
 
 /**

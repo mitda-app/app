@@ -16,6 +16,7 @@ import { confirm } from '@/utils/confirm';
 import { formatWeekdays } from '@/utils/format';
 
 import { EVENT_CATEGORIES } from '@/utils/categories';
+import { EVENT_PRESETS, presetOf } from '@/utils/presets';
 import { DangerButton, InfoCard, Page, SegmentedRow } from '../page';
 import { options, SETTINGS } from '../place';
 
@@ -187,6 +188,29 @@ export const detailArgs = (d: Details) => ({ ...d, ticketUrl: d.ticketUrl.trim()
 const CATEGORIES = EVENT_CATEGORIES;
 const AGES = [16, 18, 21];
 const MAX_AGES = [15, 17, 20];
+
+const PRESETS = Object.keys(EVENT_PRESETS).map((value) => ({ value, label: t(`manage.content.eventPreset.${value}`) }));
+
+/**
+ * "Was für ein Event?": templates that set the categories (and the age, setting and entry that usually go with them) in
+ * one tap. Always in sight, above "Mehr Angaben"; the chip of the template the categories match shows as picked.
+ */
+export function EventPresets({ d, set }: { d: Pick<Details, 'categories'>; set: (patch: Partial<Details>) => void }) {
+  const picked = presetOf(EVENT_PRESETS, d.categories);
+  return (
+    <Section title={t('manage.content.presetTitle')} footer={t('manage.content.presetHint')}>
+      <ChoiceChips
+        single
+        options={PRESETS}
+        value={picked ? [picked] : []}
+        onChange={([key]) => {
+          const p = key && EVENT_PRESETS[key];
+          if (p) set({ categories: [...p.categories], ...(p.ageMin !== undefined && { ageMin: p.ageMin }), ...(p.setting && { setting: p.setting }), ...(p.isFree && { isFree: true }) });
+        }}
+      />
+    </Section>
+  );
+}
 
 /** The optional event fields behind "Mehr Angaben". */
 export function MoreDetails({ d, set }: { d: Details; set: (patch: Partial<Details>) => void }) {

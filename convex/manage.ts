@@ -119,13 +119,13 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
 // --- Images (docs/tech/DATA_MODEL.md#images) ---
 
 const { imageUrl, imageId, imageHidden } = imageFields;
-const imageArgs = { imageUrl, imageId, imageHidden }; // the copies (imageCopyId, stockImage) are ours, never sent
+export const imageArgs = { imageUrl, imageId, imageHidden }; // the copies (imageCopyId, stockImage) are ours, never sent
 type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden'>;
 
 const UPLOAD_FRESH_MS = DAY;
 
 /** Checked image fields; like every other field the form sends all three, so an unset one is cleared. Deletes the upload it replaces. */
-async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId' | 'imageCredit'>) {
+export async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId' | 'imageCredit'>) {
   const imageUrl = cleanImageUrl(args.imageUrl);
   if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
   if (args.imageId !== old?.imageId) {

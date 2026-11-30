@@ -26,6 +26,7 @@ import {
   detailArgs,
   detailsOf,
   Done,
+  EventPresets,
   MoreDetails,
   outcomeOf,
   PickOne,
@@ -235,6 +236,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
         <Field label={t('manage.content.title')} value={d.title} onChangeText={(next) => set({ title: next })} placeholder={t('manage.content.eventPlaceholder')} maxLength={120} />
       </Section>
       {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(next) => set({ placeId: next })} /> : null}
+      <EventPresets d={d} set={set} />
 
       <Section title={t('manage.content.repeat')} footer={ruleText({ freq, weekday, nth, startTime: startTime === undefined ? '' : toHHMM(startTime) }).replace(/, $/, '')}>
         <SegmentedRow options={FREQS} value={freq} onChange={setFreq} />

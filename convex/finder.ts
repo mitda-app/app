@@ -7,11 +7,12 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation, internalQuery } from './_generated/server';
 import { allPlaces } from './admin';
-import { markGone, takeFact, takeSpot, tellAdmins, type Spot } from './finds';
+import { markGone, nightAge, takeFact, takeSpot, tellAdmins, type Spot } from './finds';
 import { env } from './lib/env';
-import { detailFacts, EVENT_CATEGORIES, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, readFacts, uniqueFacts, type Detail, type Fact, type Read } from './lib/extract';
+import { dataEvents, detailFacts, EVENT_CATEGORIES, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, readFacts, uniqueFacts, type Detail, type Fact, type Read } from './lib/extract';
 import { fetchChecked } from './lib/fetchChecked';
 import { readPreview } from './lib/links';
+import { fold } from './lib/search';
 import { CITY_TZ, DAY, HOUR, localDate } from './lib/time';
 import { mirrorImages, readCapped } from './mirror';
 import { fact as factV, spot as spotV } from './schema';
@@ -237,6 +238,7 @@ export const read = internalAction({
       if (isIcal(body)) [facts, reader] = [icalEvents(body, CITY_TZ), 'ical'];
       else {
         [facts, reader] = [jsonLdEvents(body, CITY_TZ), 'jsonld'];
+        if (facts.length === 0) facts = dataEvents(body, CITY_TZ, got.url); // a shop that keeps its events in embedded data
         if (facts.length === 0) {
           // No structured data: the model reads the page, but only when its text changed since the last good read.
           const text = pageText(body);
@@ -257,8 +259,11 @@ export const read = internalAction({
           dropped = reads.length - facts.length;
         }
       }
-      const upcoming = uniqueFacts(facts).filter((f) => f.startsAt > at - 6 * HOUR && f.startsAt < at + AHEAD && f.title.length >= 2);
-      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: upcoming.slice(0, MAX_FACTS), reader, hash, dropped, siteImage, at });
+      // What the admins discarded here by a word ("Parkscheine") also holds for what code reads: a title with that word is left out.
+      const skip = (s.skip ?? []).map(fold);
+      const wanted = uniqueFacts(facts).filter((f) => f.startsAt > at - 6 * HOUR && f.title.length >= 2 && !skip.some((x) => fold(f.title).includes(x)));
+      const upcoming = wanted.filter((f) => f.startsAt < at + AHEAD);
+      await ctx.runMutation(internal.finder.ingest, { sourceId, facts: upcoming.slice(0, MAX_FACTS), reader, hash, dropped, later: wanted.length - upcoming.length, siteImage, at });
     } catch (e) {
       console.warn(`finder: ${s.name} failed`, e);
       await ctx.runMutation(internal.finder.failed, { sourceId, error: String(e instanceof Error ? e.message : e).slice(0, 200), at });
@@ -324,9 +329,13 @@ export const setDetail = internalMutation({
     if (!e) return;
     const noPicture = !e.imageId && !e.imageUrl && !e.imageHidden; // else someone gave it one, or wants none
     const noPrice = !e.isFree && e.priceMin === undefined;
+    // What the event's page states wins over the house rule for a night at a bar or club (`nightAge`).
+    const place = e.placeId ? await ctx.db.get(e.placeId) : null;
+    const age = ageMin ?? nightAge(place);
+    const noAge = e.ageMin === undefined || (ageMin !== undefined && e.ageMin === nightAge(place));
     const patch = {
       ...(image && pageUrl && noPicture && { imageUrl: image, imageCredit: { creator, pageUrl } }),
-      ...(ageMin !== undefined && e.ageMin === undefined && (e.ageMax === undefined || ageMin <= e.ageMax) && { ageMin }),
+      ...(age !== undefined && age !== e.ageMin && noAge && (e.ageMax === undefined || age <= e.ageMax) && { ageMin: age }),
       ...(ticketUrl && !e.ticketUrl && { ticketUrl }),
       ...(noPrice && (isFree ? { isFree: true } : priceMin !== undefined && { priceMin, priceMax: priceMax ?? priceMin })),
       ...((fitAgeMin ?? fitAgeMax) !== undefined && e.fitAgeMin === undefined && e.fitAgeMax === undefined && { fitAgeMin, fitAgeMax }),
@@ -355,8 +364,8 @@ export const failed = internalMutation({
 });
 
 export const ingest = internalMutation({
-  args: { sourceId: v.id('sources'), facts: v.array(factV), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), siteImage: v.optional(v.string()), at: v.number() },
-  handler: async (ctx, { sourceId, facts, reader, hash, dropped, siteImage, at }) => {
+  args: { sourceId: v.id('sources'), facts: v.array(factV), reader: v.string(), hash: v.optional(v.string()), dropped: v.optional(v.number()), later: v.optional(v.number()), siteImage: v.optional(v.string()), at: v.number() },
+  handler: async (ctx, { sourceId, facts, reader, hash, dropped, later, siteImage, at }) => {
     const s = await ctx.db.get(sourceId);
     if (!s) return;
     // A page that listed events and now lists none is broken, not empty: nothing is marked as gone.
@@ -376,7 +385,7 @@ export const ingest = internalMutation({
       published += Number(got.published);
     }
     const gone = facts.length > 0 ? await markGone(ctx, s, at) : { gone: 0, urgent: 0 };
-    await ctx.db.patch(sourceId, { checkedAt: at, okAt: at, fails: 0, error: undefined, count: facts.length, reader, hash, dropped: dropped || undefined });
+    await ctx.db.patch(sourceId, { checkedAt: at, okAt: at, fails: 0, error: undefined, count: facts.length, reader, hash, dropped: dropped || undefined, later: later || undefined });
     const n = asked + gone.gone;
     if (n > 0) await tellAdmins(ctx, `${s.name}: ${n} ${n === 1 ? 'neuer Fund wartet' : 'neue Funde warten'}.`, urgent + gone.urgent > 0);
     if (published > 0) console.log(`finder: ${s.name} published ${published} on its own`);

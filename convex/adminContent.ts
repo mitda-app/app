@@ -236,6 +236,7 @@ async function placeRow(ctx: QueryCtx, p: Doc<'places'>, stale: boolean, get: Re
     setting: p.setting,
     priceLevel: p.priceLevel,
     tags: p.tags,
+    hours: p.hours ?? null,
     status: p.status,
     tier: p.tier ?? 'normal',
     hype: p.hype ?? null,
@@ -305,7 +306,8 @@ export const place = query({
     await requireAdmin(ctx);
     const id = ctx.db.normalizeId('places', placeId);
     const p = id && (await ctx.db.get(id));
-    return p ? placeRow(ctx, p, isStale(p, now), cached(ctx)) : null;
+    // The editor's picture group needs the upload itself, which the list rows leave out.
+    return p ? { ...(await placeRow(ctx, p, isStale(p, now), cached(ctx))), imageId: p.imageId ?? null, imageHidden: p.imageHidden ?? false, imagePreview: p.imageId ? await ctx.storage.getUrl(p.imageId) : null } : null;
   },
 });
 

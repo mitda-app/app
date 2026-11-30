@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backed, detailFacts, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -22,6 +22,35 @@ test('parseWhen: instants, the city wall clock, days alone, iCal shapes', () => 
 
 test('pageText drops scripts and tags and decodes entities', () => {
   assert.equal(pageText('<h1>Caf&eacute; &amp; B&auml;r</h1><script>var x = "<p>no</p>"</script><p>Sa&nbsp;22&#58;00</p>'), 'Café & Bär Sa 22:00');
+});
+
+test('dataEvents reads events a shop keeps in embedded data', () => {
+  const data = {
+    props: {
+      i18n: { name: 'not an event' },
+      events: [
+        { name: 'Hallencup', url: 'hallencup-ab12', start: '2027-01-16T08:30:00.000Z', end: '2027-01-16T20:00:00.000Z', locationName: 'Halle', startingPrice: 3.5, image: 'https://cdn.example/a.png', childEvents: [{ name: 'x', start: '2027-01-17T08:30:00.000Z' }] },
+        { name: 'Heimspiel', url: 'heimspiel-cd34', start: '2027-02-16T18:00:00.000Z', end: '2027-02-17T22:59:00.000Z', showStartTime: false, startingPrice: 0 },
+      ],
+    },
+  };
+  const html = `<a href="/event/hallencup-ab12">Hallencup</a><script id="__NEXT_DATA__" type="application/json">${JSON.stringify(data)}</script>`;
+  const [a, b, ...rest] = dataEvents(html, TZ, 'https://shop.example/section/x');
+  assert.equal(rest.length, 0);
+  assert.deepEqual(a, {
+    key: 'https://shop.example/event/hallencup-ab12',
+    title: 'Hallencup',
+    startsAt: Date.UTC(2027, 0, 16, 8, 30),
+    endsAt: Date.UTC(2027, 0, 16, 20),
+    venue: 'Halle',
+    url: 'https://shop.example/event/hallencup-ab12',
+    isFree: false,
+    priceMin: 350,
+    priceMax: 350,
+    image: 'https://cdn.example/a.png',
+  });
+  assert.deepEqual(b, { key: 'heimspiel|2027-02-16', title: 'Heimspiel', startsAt: Date.UTC(2027, 1, 16, 18), noTime: true }); // no link on the page, hour hidden, 0 is not a price
+  assert.deepEqual(dataEvents('<p>nichts</p>', TZ, 'https://shop.example/'), []);
 });
 
 test('jsonLdEvents reads events from blocks, @graph and lists', () => {

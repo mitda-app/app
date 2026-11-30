@@ -20,7 +20,9 @@ import { formatDate } from '@/utils/format';
 
 import { HypeSection } from '../content/rank';
 import { gapLabel } from '../gaps';
-import { isImageLink } from '../image';
+import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
+import { AddressField } from '../address-field';
+import { useHours } from '../hours';
 import { LinksSection } from '../links';
 import { InfoCard, ListSkeleton, NotFound, SegmentedRow } from '../page';
 import { usePlaceFields } from '../place';
@@ -28,7 +30,7 @@ import { useRowAction } from './actions';
 import { Submit, VenueFilter, type PaneProps } from './panes';
 import { EntrancesSection, PinField, type Entrance } from './pin';
 
-type Place = FunctionReturnType<typeof api.adminContent.places>[number];
+type Place = NonNullable<FunctionReturnType<typeof api.adminContent.place>>;
 
 const TIER_OPTIONS = TIERS.map((value) => ({ value, label: t(`manage.admin.tier.${value}`) }));
 const STATUSES = (['published', 'hidden'] as const).map((value) => ({ value, label: t(`manage.admin.status.${value}`) }));
@@ -53,13 +55,14 @@ function useFields(place?: Place) {
     identity: (
       <Section>
         <Field label={t('manage.shell.name')} value={name} onChangeText={setName} maxLength={80} />
-        <Field label={t('manage.shell.address')} value={address} onChangeText={setAddress} maxLength={200} />
+        {/* Picking a suggestion also sets the pin: no separate trip to the map for a new place. */}
+        <AddressField label={t('manage.shell.address')} value={address} onChangeText={setAddress} onPick={(at) => at && setPin(at)} />
       </Section>
     ),
     rest: (
       <>
         <Section title={t('manage.admin.pin')}>
-          <PinField value={pin} onChange={setPin} radiusM={radiusM} />
+          <PinField value={pin} onChange={setPin} radiusM={radiusM} address={address} />
         </Section>
         <Section title={t('manage.admin.site')} footer={t('manage.admin.siteHint')}>
           <Field label={t('manage.admin.siteRadius')} value={radius} onChangeText={(text) => setRadius(text.replace(/\D/g, ''))} placeholder="0" keyboardType="number-pad" maxLength={4} />
@@ -67,6 +70,11 @@ function useFields(place?: Place) {
         <EntrancesSection pin={pin} radiusM={radiusM} value={entrances} onChange={setEntrances} />
         {fields.what}
         {fields.kind}
+      </>
+    ),
+    /** The picture as a link only: a place without a venue has nowhere to upload to. */
+    link: (
+      <>
         <Section title={t('manage.shell.image.title')} footer={t('manage.admin.imageHint')}>
           <Field
             label={t('manage.shell.image.link')}
@@ -117,6 +125,7 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
         </View>
       </Section>
       {form.rest}
+      {form.link}
       <Submit label={t('manage.admin.createPlace')} onPress={submit} busy={busy} error={error} />
     </>
   );
@@ -130,8 +139,13 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
   const [status, setStatus] = useState(place.status);
   const [tier, setTier] = useState(place.tier);
   const [hype, setHype] = useState(place.hypeOverride ?? ('auto' as const));
-  const [imageHidden, setImageHidden] = useState(place.noImage);
-  const { busy, error, run } = useRun();
+  const [imageHidden, setImageHidden] = useState(place.imageHidden);
+  // With a venue the picture group is the venue form's (upload, link, switch); without one, a link only.
+  const org = place.organizerId;
+  const [image, setImage] = useState(() => imageOf(place));
+  const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
+  const hours = useHours(place.hours);
+  const { busy, error, run, fail } = useRun();
   const gaps = place.gaps.map(gapLabel).join(' · ');
   const venueForm = place.organizerId ? () => router.push(`/manage/${place.organizerId}/place/${place._id}` as Href) : undefined;
   // A notice, never a block: the admin may publish a thin profile on purpose.
@@ -139,6 +153,8 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
 
   const submit = async () => {
     const { pin, imageUrl, name, address, ...values } = form.values;
+    if (image.uploading) return fail(t('manage.shell.image.wait'));
+    if (hours.bad) return fail(t('hours.formError'));
     const saved = await run(
       () =>
         updatePlace({
@@ -151,8 +167,8 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
           status,
           tier,
           hypeOverride: hype === 'auto' ? null : hype,
-          imageUrl: imageUrl || null,
-          imageHidden,
+          ...(org ? { image: imageArgs(image) } : { imageUrl: imageUrl || null, imageHidden }),
+          hours: hours.value,
         }),
       t('manage.admin.saved'),
     );
@@ -161,7 +177,10 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
 
   return (
     <>
-      <PlacePreview name={form.values.name} image={form.values.imageUrl && !form.linkBad ? form.values.imageUrl : place.image} noImage={imageHidden} categories={form.values.categories} priceLevel={form.values.priceLevel} />
+      <PlacePreview
+        name={form.values.name}
+        image={org ? (image.preview ?? (isImageLink(image.imageUrl.trim()) ? image.imageUrl.trim() : place.image)) : form.values.imageUrl && !form.linkBad ? form.values.imageUrl : place.image}
+        noImage={org ? image.imageHidden : imageHidden} categories={form.values.categories} priceLevel={form.values.priceLevel} />
       {place.pendingChange ? (
         <ThemedText variant="subhead" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
           {t('manage.shell.pendingChange', place.pendingChange)}
@@ -173,8 +192,7 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
             icon="warning"
             title={t('manage.admin.gapsTitle')}
             body={gaps}
-            hint={venueForm ? t(place.isHouse ? 'manage.admin.gapsHouseHint' : 'manage.admin.gapsVenueHint') : undefined}
-            action={venueForm && { label: t('manage.admin.gapsOpenForm'), onPress: venueForm }}
+            hint={t(venueForm && !place.isHouse ? 'manage.admin.gapsVenueHint' : 'manage.admin.gapsHere')}
           />
         </Appear>
       ) : null}
@@ -193,16 +211,25 @@ function Edit({ place, done }: { place: Place; done: PaneProps['done'] }) {
         <SegmentedRow options={TIER_OPTIONS} value={tier} onChange={setTier} />
       </Section>
       <HypeSection computed={place.hype} value={hype} onChange={setHype} />
+      {hours.section}
       {form.rest}
-      <Section>
-        <SwitchRow label={t('manage.shell.image.hidden')} hint={t('manage.shell.image.hiddenHint')} value={imageHidden} onValueChange={setImageHidden} />
-      </Section>
+      {org ? (
+        <ImageSection org={org} image={image} set={patchImage} />
+      ) : (
+        <>
+          {form.link}
+          <Section>
+            <SwitchRow label={t('manage.shell.image.hidden')} hint={t('manage.shell.image.hiddenHint')} value={imageHidden} onValueChange={setImageHidden} />
+          </Section>
+        </>
+      )}
       <Submit label={t('manage.shell.save')} onPress={submit} busy={busy} error={error} />
       <LinksSection placeId={place._id} />
       <Section title={t('manage.admin.moreSection')}>
-        {place.organizerId ? (
-          <ListRow icon="store" title={place.organizerName ?? t('manage.admin.venue')} subtitle={t('manage.admin.venueFormHint')} onPress={venueForm} />
-        ) : null}
+        {/* A → B: what happens here, and the venue behind it. */}
+        {org ? <ListRow icon="add" title={t('manage.admin.eventHere')} onPress={() => router.push(`/manage/${org}/event/new?place=${place._id}` as Href)} /> : null}
+        {org ? <ListRow icon="store" title={place.organizerName ?? t('manage.admin.venue')} subtitle={t('manage.admin.venueFormHint')} onPress={() => router.push(`/manage/admin/organizer/${org}` as Href)} /> : null}
+        {venueForm ? <ListRow icon="edit" title={t('manage.admin.asVenue')} subtitle={t('manage.admin.asVenueHint')} onPress={venueForm} /> : null}
         <ListRow icon="external" title={t('manage.admin.openPage')} onPress={() => router.push(`/p/${place._id}` as Href)} />
         <ListRow icon="history" title={t('manage.admin.history')} onPress={() => router.push(`/manage/admin/log?target=${place._id}` as Href)} />
       </Section>

@@ -36,11 +36,12 @@ Per web source: an optional **place** (a venue's own calendar: every event happe
 
 1. **iCal** (`BEGIN:VCALENDAR`): every `VEVENT`. A repeating event is read as its first date only (shortcut).
 2. **JSON-LD**: every schema.org `Event` in the page's `application/ld+json` blocks, also inside `@graph` and lists.
-3. **Neither:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `finder.ts`): raising it makes every page be read once more.
+3. **Embedded data** (`dataEvents`): a ticket shop that builds its page in the browser shows almost nothing to read but ships its events as JSON (`<script type="application/json">`, Next.js). Every object with a name and a start date is an event; its page is the page's own link that ends in the object's slug. Seen 2026-11-30 on tickets.chemnitzerfc.de (vivenu). Shown as "Strukturierte Daten" like JSON-LD.
+4. **None of these:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `finder.ts`): raising it makes every page be read once more.
 
    The model tends to leave the addresses out after the first events of a long list (seen 2026-11-30 on brauclub.de: 2 of 23). The prompt asks for them for every event, and code fills what is still missing (`readFacts`): the link whose text is exactly the title, and the picture described as the title or sitting inside that link.
 
-Only events of the next 6 weeks are taken (a venue's whole season would flood the queue); later ones come in as they get nearer. Times without an offset are the city's wall clock. A day without a time is kept as `noTime` and never changes a start we have.
+Only events of the next 6 weeks are taken (a venue's whole season would flood the queue); later ones come in as they get nearer, and the source's row says how many are waiting (`sources.later`). Times without an offset are the city's wall clock. A day without a time is kept as `noTime` and never changes a start we have.
 
 ### The check on what the model says (`backed`)
 
@@ -59,7 +60,9 @@ A listing rarely says everything: the age limit, the ticket shop and the poster 
 3. **Then the model**, with that page's text, links and pictures: minimum age, price, ticket link, the event's picture, checked like a listing's (a number that is not on the page, a link or picture that is not one of the page's, is dropped).
 4. **"Passt am besten für"** (`fitAgeMin` / `fitAgeMax`, [RANKING.md](RANKING.md)): the model's own judgement from what kind of event it is, the one thing here that is not a fact. An event without a page of its own gets only this, from its title. Admins correct it in the event form.
 
-`finder.setDetail` **fills gaps only**: what the listing said, or an admin entered meanwhile, is never overwritten, and nothing here notifies anyone. A busy model (429, 5xx) is asked again after 10 minutes, three tries in all. The same read runs for an event we already have once its source starts to link its page. `npx convex run finds:redetail` runs it once for every upcoming found event (after a change to this step).
+**Minimum age at a bar or club** (owner, 2026-11-30): what a source finds at a place with the category bar or club is from 16 (`finds.nightAge`), set when the event is made. An age a page states wins: the listing's at once, the event's own page when the detail read finds one.
+
+`finder.setDetail` **fills gaps only** (the one exception: a stated age replaces that 16): what the listing said, or an admin entered meanwhile, is never overwritten, and nothing here notifies anyone. A busy model (429, 5xx) is asked again after 10 minutes, three tries in all. The same read runs for an event we already have once its source starts to link its page. `npx convex run finds:redetail` runs it once for every upcoming found event (after a change to this step).
 
 The **ticket link** is a real one (a ticket shop, "Tickets", "VVK"), never the event's page: that is `sourceUrl` and shows as "Quelle".
 
@@ -95,6 +98,15 @@ A page that listed events and now lists none counts as a failed read, not as "ev
 
 Found events belong to the place's organizer when a venue runs the place (so the venue sees and manages them and does not enter them again), else to the house organizer. Approving one gives the venue no trust point and no "approved" notice: it was not their submission.
 
+## Filling in and adding by hand (`finds.saveEvent`)
+
+Owner, 2026-11-30: "add events quickly, see what is missing in found events and edit it quickly". Each found event in *Funde → Neue Events* has **"Ergänzen"**: a short form opens under its card (title, start, place, template, categories, entry, age, ticket link) with what is still missing on top, shrinking as it is filled. "Speichern & freigeben" saves and approves in one go; "Nur speichern" keeps it waiting. *Funde → Event hinzufügen* is the same form for a new event, live on save (`source: 'manual'`).
+
+- The place is searched among **all** places of the city, not only the house venue's (the venue form can't offer more): the event moves to the picked place's venue, else to the house organizer.
+- A start the source gave without a time is flagged until the date field is touched.
+- "Freigeben" on a found event with gaps asks first.
+- Not in the quick form (end age, programme, solo, picture, awareness) stays as it is; "Ganzes Formular" opens the venue form. Shortcut: the programme is not re-checked when the start moves here.
+
 ## Discarding a find (`finds.discard`)
 
 Owner, 2026-11-30: saying no to what a source found must not feel like rejecting a venue. A found draft therefore has **"Verwerfen"** instead of "Ablehnen" / "Zurückgeben", in *Funde → Neue Events* and in the inbox (`DiscardSheet`). Nobody is notified and the draft is deleted, not kept as rejected. The sheet has three answers:
@@ -107,7 +119,7 @@ Owner, 2026-11-30: saying no to what a source found must not feel like rejecting
 
 ### Teaching the reader
 
-Per web source, on its page: **"Hinweise für die KI"** (`sources.notes`, free text) and under it the skip list (`sources.skip`, the newest 20; tap one to take it back). Both are put in front of the page text as the editors' own words, and both are part of the page's hash, so a change makes the next read ask the model again. Saving a source reads it at once.
+Per web source, on its page: **"Hinweise für die KI"** (`sources.notes`, free text) and under it the skip list (`sources.skip`, the newest 20; tap one to take it back). Both are put in front of the page text as the editors' own words, and both are part of the page's hash, so a change makes the next read ask the model again. Saving a source reads it at once. The skip list also holds for what code reads (iCal, JSON-LD, embedded data): a title that contains one of its entries is left out, so "Parkscheine" keeps a shop's parking tickets away.
 
 `npx convex run finds:clearRejected` deletes every found draft that was rejected the old way, with its finds, so the sources bring them again (one-off, run 2026-11-30).
 

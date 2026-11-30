@@ -31,6 +31,7 @@ import {
   detailArgs,
   detailsOf,
   Done,
+  EventPresets,
   MoreDetails,
   outcomeOf,
   PlaceChips,
@@ -45,8 +46,11 @@ import {
 
 type EventData = NonNullable<FunctionReturnType<typeof api.manage.event>>;
 
-/** Create (`id` unset; `date` = 'YYYY-MM-DD' picked in the week view), duplicate (`from` = the event to copy) and edit (`id`) in one form. */
-export function ManageEvent({ org, id, from, date }: { org: string; id?: string; from?: string; date?: string }) {
+/**
+ * Create (`id` unset; `date` = 'YYYY-MM-DD' picked in the week view, `place` = the place it starts at), duplicate (`from` =
+ * the event to copy) and edit (`id`) in one form.
+ */
+export function ManageEvent({ org, id, from, date, place }: { org: string; id?: string; from?: string; date?: string; place?: string }) {
   const router = useRouter();
   const places = usePlaces(org);
   const sourceId = id ?? from;
@@ -64,7 +68,7 @@ export function ManageEvent({ org, id, from, date }: { org: string; id?: string;
     );
   }
   // Mounted once the data has loaded (and again per template), so the fields can start from its values.
-  return <EventForm key={sourceId} org={org} places={places} source={source ?? undefined} edit={!!id} date={date} onDeleting={setDeleting} />;
+  return <EventForm key={sourceId} org={org} places={places} source={source ?? undefined} edit={!!id} date={date} place={place} onDeleting={setDeleting} />;
 }
 
 /** "Aus früherem Event": past events are the templates. */
@@ -100,6 +104,7 @@ function EventForm({
   source,
   edit,
   date,
+  place,
   onDeleting,
 }: {
   org: string;
@@ -107,6 +112,7 @@ function EventForm({
   source: EventData | undefined;
   edit: boolean;
   date?: string;
+  place?: string;
   onDeleting: (deleting: boolean) => void;
 }) {
   const router = useRouter();
@@ -118,7 +124,7 @@ function EventForm({
   const [now] = useState(() => Date.now());
   const existing = edit ? source : undefined;
 
-  const [d, setD] = useState(() => detailsOf(source, places));
+  const [d, setD] = useState(() => ({ ...detailsOf(source, places), ...(!source && places.some((p) => p._id === place) && { placeId: place }) }));
   const set = (patch: Partial<Details>) => setD((prev) => ({ ...prev, ...patch }));
   const [image, setImage] = useState(() => imageOf(source, !edit));
   const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
@@ -245,6 +251,7 @@ function EventForm({
         {endsAt === undefined ? null : <DateTimeField label={t('manage.content.end')} mode="datetime" value={endsAt} onChange={setEndsAt} />}
       </Section>
       {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(placeId) => set({ placeId })} /> : null}
+      <EventPresets d={d} set={set} />
       <ImageSection org={org} image={image} set={patchImage} />
       {existing ? null : (
         <Section>

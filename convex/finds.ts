@@ -6,7 +6,7 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { allPlaces, eventOut } from './admin';
+import { allPlaces, decide as review, eventOut } from './admin';
 import { eventChanged } from './changes';
 import { townIdFor } from './cities';
 import { announce } from './follows';
@@ -15,7 +15,7 @@ import { claimKey, clearClaim } from './lib/inbox';
 import { deleteLinksOf } from './links';
 import type { Fact } from './lib/extract';
 import { fetchableUrl } from './lib/images';
-import { labels, text } from './lib/manage';
+import { checkEvent, labels, text } from './lib/manage';
 import { applied, bestEvent, bestPlace, CLOSE_MS, differs, placeByName, wouldNotify, type Field } from './lib/match';
 import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
@@ -87,6 +87,9 @@ async function askDetail(ctx: MutationCtx, source: Source, eventId: Id<'events'>
   });
 }
 
+/** The house rule: what a source finds at a bar or a club is from 16, unless a page states another age. */
+export const nightAge = (place: { categories: string[] } | null) => (place?.categories.some((c) => c === 'bar' || c === 'club') ? 16 : undefined);
+
 async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: Doc<'places'> | null, publish: boolean) {
   const pageUrl = f.url ?? source.url;
   const eventId = await ctx.db.insert('events', {
@@ -102,7 +105,7 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
     isFree: f.isFree ?? false,
     priceMin: f.isFree ? undefined : f.priceMin,
     priceMax: f.isFree ? undefined : f.priceMax,
-    ageMin: f.ageMin,
+    ageMin: f.ageMin ?? nightAge(place),
     ticketUrl: f.ticketUrl,
     source: source.name,
     sourceUrl: pageUrl,
@@ -515,6 +518,60 @@ export const newEvents = query({
   },
 });
 
+/**
+ * Funde's quick form: add an event, or fill in what a found one lacks, at any place of the city (the venue form offers
+ * only its own venue's places). The event belongs to the place's venue, else to the house organizer. A new event goes
+ * live at once; `publish` approves a waiting one like "Freigeben". The fields not in the form (end age, programme, solo)
+ * stay as they are.
+ */
+export const saveEvent = mutation({
+  args: {
+    eventId: v.optional(v.id('events')),
+    cityId: v.id('cities'),
+    title: v.string(),
+    startsAt: v.number(),
+    endsAt: v.optional(v.number()),
+    placeId: v.optional(v.id('places')),
+    categories: v.array(v.string()),
+    isFree: v.boolean(),
+    priceMin: v.optional(v.number()),
+    priceMax: v.optional(v.number()),
+    ageMin: v.optional(v.number()),
+    ticketUrl: v.optional(v.string()),
+    publish: v.boolean(),
+  },
+  handler: async (ctx, { eventId, cityId, placeId, publish, ...input }) => {
+    const user = await requireAdmin(ctx);
+    const old = eventId ? await ctx.db.get(eventId) : null;
+    if (eventId && !old) throw new ConvexError('not found');
+    const city = old?.cityId ?? cityId;
+    const place = placeId ? await ctx.db.get(placeId) : null;
+    if (placeId && place?.cityId !== city) throw new ConvexError('bad place');
+    // shortcut: the programme is not re-checked against a moved start; the full form does that.
+    const { program: _, ageMax: __, solo: ___, ...checked } = checkEvent({ ...input, ageMax: old?.ageMax });
+    const fields = {
+      ...checked,
+      placeId: place?._id,
+      organizerId: place?.organizerId ?? (await ensureHouse(ctx, city)),
+      // A new place brings its setting; otherwise the event keeps its own.
+      setting: place && place._id !== old?.placeId ? place.setting : (old?.setting ?? place?.setting ?? 'indoor'),
+      verifiedAt: Date.now(),
+    };
+    if (!old) {
+      const id = await ctx.db.insert('events', { cityId: city, ...fields, source: 'manual', status: 'published' });
+      await findStockPhoto(ctx, [{ table: 'events', id }]);
+      await announce(ctx, 'events', id);
+      await audit(ctx, { user }, 'admin.event.create', { organizerId: fields.organizerId, target: id });
+      return id;
+    }
+    await ctx.db.patch(old._id, fields);
+    if (publish && old.review === 'pending') await review(ctx, user, 'event', old._id, true);
+    else await eventChanged(ctx, old);
+    await audit(ctx, { user }, 'admin.event.update', { organizerId: fields.organizerId, target: old._id });
+    return old._id;
+  },
+});
+
 /** How many questions wait (the overview's tile). */
 export async function openFinds(ctx: QueryCtx) {
   const rows = await ctx.db
@@ -649,6 +706,7 @@ export const sources = query({
         error: s.error ?? null, // a code: 'http 403', 'unreachable', 'gemini 429', 'no key', 'no events', 'no places', 'overpass 504'
         notes: s.notes ?? '',
         skip: s.skip ?? [],
+        later: s.later ?? 0,
         dropped: s.dropped ?? 0, // events the model reported that the page did not back
         count: s.count ?? null,
         reader: s.reader ?? null, // 'ical' | 'jsonld' | 'llm' | 'osm': how the last good read went

@@ -1,9 +1,11 @@
 // "Funde" (docs/tech/FINDS.md): what the sources ask an admin, the sources themselves, and what went live unseen.
-// New events a source found are not here: they wait as pending events in the queue.
+// New events a source found are here too ("Neue Events"), each with an in-place form for what it lacks; new ones are
+// added with the same form (quick-event.tsx).
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -24,6 +26,7 @@ import { formatDate, formatLong, formatPrice, formatShort, formatTime } from '@/
 
 import { Actions, DangerButton, Submit } from '../page';
 import { DiscardSheet, useRowAction } from './actions';
+import { PlacePicker, QuickEvent } from './quick-event';
 import { AdminScreen, dots, ListSkeleton, type Line } from './panes';
 import { Decide, Group } from './inbox/legacy';
 
@@ -142,26 +145,45 @@ function FindCard({ r }: { r: Row }) {
   );
 }
 
-/** A new event a source found: the same decision as in the queue, with how it was read and what is still missing. */
+/**
+ * A new event a source found: the same decision as in the queue, with how it was read and what is still missing.
+ * "Ergänzen" opens the quick form under it (opened at once when something is missing), so nothing needs another page.
+ */
 function FoundEvent({ e }: { e: Found }) {
+  const [open, setOpen] = useState(false);
   const review = useMutation(api.admin.reviewItem).withOptimisticUpdate((store, { id }) => {
     const q = store.getQuery(api.finds.newEvents, {});
     if (q) store.setQuery(api.finds.newEvents, {}, q.filter((x) => x._id !== id));
   });
+  // A gap in an otherwise good entry: "Freigeben" asks first, since the feed would show it as it is.
+  const gaps = e.missing.length ? f('missing', { fields: e.missing.map((m) => f(`missingField.${m}`)).join(', ') }) : undefined;
+  const gate = gaps ? (go: () => void) => confirm({ title: f('approveGaps'), body: gaps, action: t('manage.admin.approve'), destructive: false, onConfirm: go }) : undefined;
   return (
-    <Decide
-      approve={() => review({ kind: 'event', id: e._id, approve: true })}
-      reject={(reason) => review({ kind: 'event', id: e._id, approve: false, reason })}
-      discard={(close) => <DiscardSheet eventId={e._id} onClose={close} />}
-      edit={editPath(e)}
-      facts={[
-        dots(formatLong(e.startsAt), e.placeName),
-        dots(f('foundAt', { source: e.source }), e.reader && f(`reader.${e.reader}`, { defaultValue: e.reader })),
-        e.missing.length > 0 && f('missing', { fields: e.missing.map((m) => f(`missingField.${m}`)).join(', ') }),
-      ]}
-      more={e.sourceUrl ? <Button variant="tonal" icon="external" label={f('openSource')} style={grow} onPress={web(e.sourceUrl)} /> : null}>
-      <EventPreview {...e} />
-    </Decide>
+    <View style={{ gap: space.md }}>
+      <Decide
+        approve={() => review({ kind: 'event', id: e._id, approve: true })}
+        gate={gate}
+        reject={(reason) => review({ kind: 'event', id: e._id, approve: false, reason })}
+        discard={(close) => <DiscardSheet eventId={e._id} onClose={close} />}
+        facts={[
+          dots(formatLong(e.startsAt), e.placeName),
+          dots(f('foundAt', { source: e.source }), e.reader && f(`reader.${e.reader}`, { defaultValue: e.reader })),
+          gaps,
+        ]}
+        more={
+          <>
+            <Button variant="tonal" icon="edit" label={f(e.missing.length ? 'fill' : 'fix')} style={grow} accessibilityState={{ expanded: open }} onPress={() => setOpen(!open)} />
+            {e.sourceUrl ? <Button variant="tonal" icon="external" label={f('openSource')} style={grow} onPress={web(e.sourceUrl)} /> : null}
+          </>
+        }>
+        <EventPreview {...e} />
+      </Decide>
+      {open ? (
+        <Appear style={{ gap: space.md }}>
+          <QuickEvent event={e} cityId={e.cityId} onDone={() => setOpen(false)} />
+        </Appear>
+      ) : null}
+    </View>
   );
 }
 
@@ -191,6 +213,7 @@ const PROBLEMS: Record<string, string> = { unreachable: 'unreachable', 'no key':
 /** What went wrong with a source, in words; undefined when all is well. The backend sends codes (convex/finder.ts). */
 function problem(s: Source) {
   if (s.fails === 0) {
+    if (s.later > 0) return f('later', { count: s.later }); // not a problem, but the answer to "why so few?"
     if (s.okAt != null && s.count === 0) return f('problem.nothing');
     return s.dropped > 0 ? f('problem.dropped', { count: s.dropped }) : undefined;
   }
@@ -233,8 +256,6 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
   const [now] = useState(() => Date.now());
   // The place every event of this source happens at. undefined = untouched (a new source gets the place it is named after).
   const [place, setPlace] = useState<{ _id: Id<'places'>; name: string } | null | undefined>(source?.placeId ? { _id: source.placeId, name: source.placeName ?? '' } : undefined);
-  const [search, setSearch] = useState('');
-  const hits = useQuery(api.adminContent.places, search.trim().length >= 2 ? { search: search.trim() } : 'skip');
   const submit = async () => {
     const args = { sourceId: source?._id, cityId, kind, name, url: kind === 'web' ? url : undefined, placeId: place === undefined ? (source ? null : undefined) : (place?._id ?? null), categories, active, notes, skip };
     if (await run(() => save(args), saved())) onClose();
@@ -274,28 +295,7 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
       </Section>
       {kind === 'web' ? (
         <Section title={f('placeTitle')} footer={f('placeHint')}>
-          {place ? (
-            <ListRow icon="place" title={place.name} subtitle={f('placeClear')} onPress={() => setPlace(null)} />
-          ) : (
-            <>
-              <Field label={f('placeSearch')} value={search} onChangeText={setSearch} autoCapitalize="none" maxLength={60} />
-              {(hits ?? [])
-                .filter((p) => p.cityId === cityId)
-                .slice(0, 5)
-                .map((p) => (
-                  <ListRow
-                    key={p._id}
-                    icon="place"
-                    title={p.name}
-                    subtitle={p.address}
-                    onPress={() => {
-                      setPlace({ _id: p._id, name: p.name });
-                      setSearch('');
-                    }}
-                  />
-                ))}
-            </>
-          )}
+          <PlacePicker cityId={cityId} value={place ?? null} onChange={setPlace} />
         </Section>
       ) : null}
       {kind === 'web' ? (
@@ -348,6 +348,8 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
 
 export function AdminFinds() {
   const router = useRouter();
+  const { city } = useCity(); // a new event goes to the admin's current region
+  const [adding, setAdding] = useState(false);
   const queue = useQuery(api.finds.queue, {});
   const sources = useQuery(api.finds.sources, {});
   const log = useQuery(api.finds.autoLog, {});
@@ -367,7 +369,15 @@ export function AdminFinds() {
   const troubled = sources.filter((s) => s.active && problem(s));
 
   return (
-    <AdminScreen title={title} section="finds">
+    <AdminScreen
+      title={title}
+      section="finds"
+      accessory={city ? <Button variant="tonal" icon="add" label={f('addEvent')} accessibilityState={{ expanded: adding }} onPress={() => setAdding(!adding)} /> : null}>
+      {adding && city ? (
+        <Appear style={{ gap: space.md }}>
+          <QuickEvent cityId={city._id} onDone={() => setAdding(false)} />
+        </Appear>
+      ) : null}
       {queue.length === 0 && !found?.length ? (
         <Appear>
           <Message icon="checked" title={f('emptyTitle')} body={f('empty')} />
