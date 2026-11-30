@@ -56,6 +56,15 @@
         ],
         "createdAt": "2026-11-30T14:15:48.857Z",
         "reason": "Claude: test fixture, a saved copy of a third-party venue website used as reader input, not our UI"
+      },
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "convex/lib/fixtures/reader/klaffenbach.html"
+        ],
+        "createdAt": "2026-11-30T18:25:59.317Z",
+        "reason": "Claude: test fixture, a saved copy of a third-party venue page the event reader parses; not our UI"
       }
     ]
   }
