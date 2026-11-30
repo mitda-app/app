@@ -5,25 +5,28 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Field, Section, SwitchRow } from '@/components/form';
-import { Photo } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
-import { colors, radius, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { errorText } from '@/utils/manage-error';
+import type { Crop } from '@/utils/photo-fit';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 
 import { DangerButton, Submit } from './page';
+import { PhotoCrop } from './photo-crop';
 
 export type ImageState = {
   imageUrl: string;
   imageId: Id<'_storage'> | undefined;
   imageHidden: boolean;
+  /** How the picture is framed; null = never framed. A new picture starts unframed. */
+  crop: Crop | null;
   /** Where the upload can be shown: the server's URL, or the local file right after picking. */
   preview: string | null;
   uploading: boolean;
 };
-type Source = { imageUrl: string | null; imageId: Id<'_storage'> | null; imageHidden: boolean; imagePreview: string | null };
+type Source = { imageUrl: string | null; imageId: Id<'_storage'> | null; imageHidden: boolean; imageCrop?: Crop | null; imagePreview: string | null };
 
 /**
  * Form state from `api.manage.place` / `event`, or the empty form.
@@ -33,12 +36,14 @@ export const imageOf = (s: Source | undefined, copy = false): ImageState => ({
   imageUrl: s?.imageUrl ?? '',
   imageId: copy ? undefined : (s?.imageId ?? undefined),
   imageHidden: s?.imageHidden ?? false,
+  // A copy without the upload shows the link: that crop was the upload's.
+  crop: copy && s?.imageId ? null : (s?.imageCrop ?? null),
   preview: copy ? null : (s?.imagePreview ?? null),
   uploading: false,
 });
 
 /** Mutation args: unset optionals are undefined, which Convex leaves out. */
-export const imageArgs = (i: ImageState) => ({ imageUrl: i.imageUrl.trim() || undefined, imageId: i.imageId, imageHidden: i.imageHidden || undefined });
+export const imageArgs = (i: ImageState) => ({ imageUrl: i.imageUrl.trim() || undefined, imageId: i.imageId, imageHidden: i.imageHidden || undefined, imageCrop: i.crop });
 
 /** Rough check for the hint and the preview; the server decides (convex/lib/images.ts). */
 export const isImageLink = (link: string) => /^https:\/\/\S+$/.test(link);
@@ -58,19 +63,13 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
     if (!IMAGE_TYPES.includes(file.type)) return fail(t('manage.shell.image.badType'));
     if (file.size > MAX_IMAGE_BYTES) return fail(t('manage.shell.image.tooBig'));
     set({ uploading: true });
-    await run(async () => set({ imageId: await file.upload(await generateUploadUrl({ organizerId: org })), preview: file.uri }));
+    await run(async () => set({ imageId: await file.upload(await generateUploadUrl({ organizerId: org })), preview: file.uri, crop: null }));
     set({ uploading: false });
   };
 
   return (
     <Section title={t('manage.shell.image.title')} footer={t('manage.shell.image.inherit')}>
-      {shown ? (
-        <View style={{ padding: space.lg }}>
-          <View style={{ width: '100%', aspectRatio: 16 / 9, overflow: 'hidden', borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}>
-            <Photo uri={shown} frame={16 / 9} alt={t('manage.shell.image.current')} />
-          </View>
-        </View>
-      ) : null}
+      {shown && !image.imageHidden ? <PhotoCrop uri={shown} crop={image.crop} onChange={(crop) => set({ crop })} /> : null}
       <View style={{ padding: space.lg }}>
         <Submit variant="tonal" icon="image" label={t('manage.shell.image.upload')} busyLabel={t('manage.shell.image.uploading')} onPress={upload} busy={image.uploading} error={error}>
           <ThemedText variant="caption" tone="secondaryLabel">
@@ -81,7 +80,8 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
       <Field
         label={t('manage.shell.image.link')}
         value={image.imageUrl}
-        onChangeText={(imageUrl) => set({ imageUrl })}
+        // The link is the picture only without an upload: then a new link starts unframed.
+        onChangeText={(imageUrl) => set({ imageUrl, ...(!image.imageId && { crop: null }) })}
         placeholder="https://"
         keyboardType="url"
         autoCapitalize="none"
@@ -90,7 +90,7 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
         hint={t('manage.shell.image.linkHint')}
       />
       {image.imageId || link ? (
-        <DangerButton label={t('manage.shell.image.remove')} onPress={() => set({ imageUrl: '', imageId: undefined, preview: null })} />
+        <DangerButton label={t('manage.shell.image.remove')} onPress={() => set({ imageUrl: '', imageId: undefined, preview: null, crop: null })} />
       ) : null}
       <SwitchRow
         label={t('manage.shell.image.hidden')}

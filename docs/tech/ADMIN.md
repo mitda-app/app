@@ -123,8 +123,66 @@ Where the build chose inside the spec, or left something out.
 - **Inhalte:** an event row says what the feed lacks (*Ohne Ort*, *Ohne Kategorie*); the row sheet jumps to the place of an event or deal and starts an event at a place.
 - **Templates:** "Was für ein Event?" above the event and series fields, "Vorlage" above the place categories (`src/utils/presets.ts`). A template sets categories (and age, entry, setting, price level, tags where they fit); the chip of the template the categories match shows as picked.
 
+### Rework v4: tiles, four destinations, one page per thing (decided with the owner on 2026-11-30)
+
+Why again: v2 and v3 were written as prose and built unseen, and came out as settings lists that follow the tables. This one was agreed on mock-ups first: [admin-rework.html](../design/mockups/admin-rework.html) (tile, Eingang, Programm, desk) and [admin-rework-2.html](../design/mockups/admin-rework-2.html) (venues, the venue's own dashboard). Where they differ from the text above, the mock-ups win. Admins work on the phone and at the desk; each gets its own layout.
+
+- **The tile** (`src/screens/manage/tile.tsx`: `Tile`, `Facts`, `Fact`, `Diff`): a thing with its facts as cells. A cell is *there* (check), *missing* (plus, dashed) or a *guess* nobody checked (question mark); a tap edits that one fact in the tile. A change is a before / after, not a line of text. No tile is a block of joined text lines.
+- **Four destinations:** Eingang, Programm, Venues, Zahlen: tabs on the phone, a sidebar at the desk. Users, log, saved replies, sources and setup tools go under "Mehr" and into search.
+- **Funde dissolves:** what the sources ask is a lane of the Eingang, found events also sit on their day in Programm, sources live under "Mehr".
+- **Programm:** the week as days in rows, thin days flagged, finds as dashed suggestions; events, deals and places are a switch on the same page.
+- **Venue and place are one page** (a switch at the top for several places): next step first with its button, the profile as fact cells, programme, conversation; trust, notes, team and suspend under "Intern". The list sorts by whose move it is and carries the next action on the tile.
+- **The venue's own dashboard** uses the same blocks, with tabs Heute, Programm, Nachrichten, Place.
+- **Desk:** the picked thing opens beside the list and the selection is in the address.
+
+Build order, each step looked at on a device before the next: 1 tile kit, 2 Eingang with the Funde lane, 3 the shell (tabs, desk layout), 4 Programm, 5 the venue page, 6 the venue's dashboard.
+
+#### The fact contract (owner, 2026-11-30: "quick edit, and I must be able to press save safely")
+
+The owner's questions, and the rule that answers each. Every tile and page in the dashboard follows these; the code is `convex/facts.ts`, `convex/lib/facts.ts`, `src/screens/manage/facts/` and `src/screens/manage/tile.tsx`.
+
+1. **Quick edit.** A tap on a cell opens the editor of that one fact inside the tile, under the cells, with its control ready. One editor per tile at a time. No page, no long form, no search for the field.
+2. **A save sends one fact.** `facts.patchPlace` / `facts.patchEvent` change only what is sent, so a save can never overwrite another fact. A single choice (inside / outside, price level) saves on the tap; text, hours, a picture and several chips have "Speichern" in the editor.
+3. **You cannot overwrite what you have not seen.** The editor sends what it showed (`expect`, `expectOf`); if the stored value is no longer that, the server refuses ('changed') and the editor shows the new value with "Trotzdem speichern".
+4. **After a save the tile stays.** The editor closes, the cell shows the new value and its mark, a toast says "Gespeichert" with undo (the old value is patched back). A tile leaves a list only on a decision (Freigeben, Passt, Verwerfen), never on a save.
+5. **Tiles are live.** They read `facts.place` / `facts.event`, so there is no old data on a card: someone else's change appears in the cell while you look at it.
+6. **A decision is about what you see.** While an editor holds unsaved changes the tile's decision buttons are disabled.
+7. **Everything a guest will see is a cell, always, in a fixed order** (`PLACE_FACTS`, `EVENT_FACTS`): a tile never leaves a fact out because it is empty. Description and tags are wide cells with their text.
+8. **Each cell says where its value came from** (`Origin`: Venue, Wir, Quelle, KI, Symbolbild, Standard) and its state: *there* (a person set or confirmed it), *ungeprüft* (a source, the model, stock or a rule set it and nobody confirmed), *fehlt*, or *wartet* (a venue's change waits for review; the proposed value shows in the editor). A missing fact says why when we know (`Why`: not read yet, the source had none, the model wrote none). "Stimmt so" in an editor confirms a guess without changing it (`confirm`).
+9. **Approving with gaps asks first** and names them.
+10. **Where to show what.** A thing you decide about or work on is a full tile (every cell). A thing in a long list you browse (the week, the venue list) is a summary row with its count of gaps; opening it shows the full tile beside the list (desk) or as its page (phone).
+
+Origins are stored per fact (`places.origins`, `events.origins`) from now on and inferred for older rows from what the data has (`hours.source`, `imageCredit`, `stockImage`, `events.source`, the source's `fact`, `finds.edits`); where nothing tells, a value on a row no source brought counts as a person's.
+
+#### Routes and who owns what (the parallel build of 2026-11-30)
+
+| Destination | Route | Screen (file) |
+|---|---|---|
+| Eingang | `/manage/admin` (`?venue=`, `?lane=`) | `AdminInbox` (`admin/index.tsx`, `admin/inbox/`); the Funde lane holds what the sources ask, found places and found events |
+| Programm | `/manage/admin/program` (`?view=events\|deals\|places`), `/manage/admin/event/[id]` | `AdminProgram`, `AdminEvent`, `EventPane` (`admin/program/`), queries in `convex/program.ts` |
+| Venues | `/manage/admin/organizers`, `…/organizer/[id]`, `/manage/admin/place/[id]` | `AdminOrganizers` (`admin/organizers.tsx`, `admin/venues/`), `AdminPlace`, `PlacePane` (`admin/place.tsx`) |
+| Zahlen | `/manage/admin/numbers` | `AdminNumbers` |
+| Mehr | `/manage/admin/more`, then `users`, `drop`, `links`, `replies`, `log`, `sources`, `source/[id]` | `AdminMore` (`admin/more.tsx`: the hub and the setup tools), `AdminSources` / `AdminSource` (`admin/sources.tsx`), the rest as before |
+| Venue | `/manage/[org]` with tabs Heute, Programm, Nachrichten, Place | `src/screens/manage/*.tsx`, routes `src/app/manage/[org]/` |
+
+Old addresses redirect: `content` → `program`, `finds` → `/manage/admin?lane=find`, `stale` → `program?view=places`.
+
+#### As built (2026-11-30, all six steps; nothing of it has been looked at in the app yet)
+
+- **Facts.** `facts.place` / `facts.event` return the card; `facts.patchPlace` / `facts.patchEvent` change single facts. The pure rules (state, origin, why) are `placeFacts` / `eventFacts` in `convex/lib/facts.ts` (tested). `origins` on places and events holds who set a fact, or `none:source` / `none:ai` for one that was looked for and not found ([DATA_MODEL.md](DATA_MODEL.md#origins)). The finder, the forms and every patch write it through `noteOrigins`. The cells and editors are `src/screens/manage/facts/` (`kit.tsx`: the one editor frame and `useFactEdit`; `place.tsx`, `event.tsx`: one spec per fact).
+  - An optional fact that is empty (a place's website and awareness; an event's end, age, ticket link, programme, awareness) is *there* without an origin, not *fehlt*: an approval does not nag about it. A stock picture is always *ungeprüft*.
+  - A venue's patch of a draft leaves it a draft; only a live event of a venue at level *Neu* goes back to review. An admin's patch of a waiting event does not approve it.
+  - Moving an event's start without its end moves the end and the programme along. An admin who changes a place's website has it read again.
+  - A template in the kind editor sets only the categories (a save is one fact). The programme opens the venue's event form (the one jump left for an event). The picture is saved without the overwrite check and without undo.
+- **Frame** (`admin/panes.tsx`, routes `src/app/manage/admin/`): five tabs on phones (`_layout.tsx`, one route group and stack per tab), the sidebar on wide web, the selection in the address (`?id=` on a list route, the segment on `…/[id]`; a pick replaces the address). `AdminMore` (`admin/more.tsx`) is the hub with the setup tools. A page opened from another tab gets a leading button to that tab's first screen.
+- **Eingang** (`admin/index.tsx`, `admin/inbox/`): every kind is a tile (`cards.tsx`, shared `kit.tsx`); deals and series show read-only cells and open their form. The Funde lane is put together on the client: found events are the inbox's own waiting events from a source, the sources' questions come from `finds.queue` (duplicates side by side with the differing cells marked), found places from `finds.foundPlaces`. The tab's badge still counts the digest only. Quellen: `admin/sources.tsx`.
+- **Programm** (`admin/program/`, `convex/program.ts`): `program.week` gives a city's week as day summaries (thin = the digest's rule); `?day=YYYY-MM-DD` opens a week on a day (Zahlen links it). Series, deals and places are summary lists; an event opens `EventPane` (tile, decisions, ranking, links).
+- **Venues** (`admin/organizers.tsx`, `admin/venues/`): `nextStep` (`venues/status.ts`, tested) decides whose move it is and the tile's button; "Erinnern" posts a message about the profile gaps into the venue's conversation. The venue page is `VenuePane` (phone: Überblick, Programm, Gespräch, Intern; desk: two columns from about 1160 px). The place page (`admin/place.tsx`) is `PlaceTile` plus what only we set; only a new place has a short form.
+- **Zahlen and the pages under Mehr** (`numbers.tsx`, `users.tsx`, `drop.tsx`, `links.tsx`, `replies.tsx`, `log.tsx`): reworked in the same language; the log shows a change as before / after.
+
 ### Known limits
 
+- Rework v4: no patch API for deals and series yet (their tiles are read-only and open the form). The next-step button for a profile gap opens the profile, not the missing cell. A found place's and a source question's row does not say who has it. Zahlen's day link carries no city. The log cannot name its target (`admin.auditLog` returns no title).
 - Nothing here has run against real inbound mail or been looked at on a device yet.
 - A requester (no venue yet) cannot mark its conversation read and cannot attach an item to a message.
 - The `mail` card files a mail under a venue; it does not offer the conversation the mail claimed.
@@ -155,5 +213,8 @@ Where the build chose inside the spec, or left something out.
 | `src/screens/manage/admin/index.tsx`, `admin/inbox/` | The inbox: rows, one card per kind, decisions, keys, claims |
 | `src/screens/manage/admin/organizers.tsx`, `admin/venues/` | Venues list, a venue's page, create |
 | `src/screens/manage/admin/thread.tsx`, `admin/replies.tsx`, `src/screens/manage/thread/`, `messages.tsx` | Conversations on both sides, saved replies |
-| `src/screens/manage/admin/panes.tsx`, `admin/search/` | The frame: grouped nav, section menu on phones, search everywhere |
+| `src/screens/manage/admin/panes.tsx`, `admin/more.tsx`, `admin/search/`, `src/app/manage/admin/` | The frame: tabs on phones, sidebar at the desk, the Mehr hub, search everywhere |
+| `convex/facts.ts`, `convex/lib/facts.ts`, `src/screens/manage/facts/`, `src/screens/manage/tile.tsx` | Fact cells: cards, single-fact patches, origins, the editors |
+| `src/screens/manage/admin/program/`, `convex/program.ts` | Programm |
+| `src/screens/manage/admin/sources.tsx` | Quellen |
 | `src/screens/manage/admin/numbers.tsx` | Zahlen |

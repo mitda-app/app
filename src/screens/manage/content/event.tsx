@@ -20,6 +20,7 @@ import { formatLong } from '@/utils/format';
 import { fromHHMM, fromYmd, nextWeekSameTime, shiftSlots, slotFits } from '@/utils/manage-dates';
 
 import { AwarenessSection } from '../awareness';
+import { DescriptionField } from '../description';
 import { imageArgs, imageOf, ImageSection, isImageLink, type ImageState } from '../image';
 import { LinksSection } from '../links';
 import { ExpandRow, ListSkeleton, PageState } from '../page';
@@ -143,7 +144,7 @@ function EventForm({
   const [done, setDone] = useState<Outcome>();
   const [reason, setReason] = useState('');
   const [awareness, setAwareness] = useState(source?.awareness ?? []);
-  const dirty = useDirty(JSON.stringify([d, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, awareness, acts]));
+  const dirty = useDirty(JSON.stringify([d, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
   const allowLeave = useLeaveGuard(dirty && !done);
   const back = () => {
     allowLeave();
@@ -167,7 +168,7 @@ function EventForm({
       setOpenAct(badAct.key);
       return fail(t('manage.error.badProgram'));
     }
-    const args = { organizerId: org, ...detailArgs(d), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined };
+    const args = { organizerId: org, ...detailArgs(d, existing?.description), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined };
     run(
       () => (existing ? updateEvent({ ...args, eventId: existing._id }) : createEvent(args)),
       // A new event ends on its closing page; an edit says what became of it and goes back.
@@ -208,6 +209,7 @@ function EventForm({
           placeName={places.find((p) => p._id === d.placeId)?.name}
           // Same rule as ImageSection: the upload (also the local file right after picking) wins over the link.
           image={image.preview ?? (isImageLink(link) ? link : null)}
+          crop={image.crop}
           noImage={image.imageHidden}
           categories={d.categories}
           isFree={d.isFree}
@@ -215,6 +217,7 @@ function EventForm({
           priceMax={d.priceMax}
           ageMin={d.ageMin}
           ageMax={d.ageMax}
+          description={d.description}
         />
       }>
       <ReviewNotice review={existing?.review} note={existing?.reviewNote} />
@@ -250,6 +253,23 @@ function EventForm({
         />
         {endsAt === undefined ? null : <DateTimeField label={t('manage.content.end')} mode="datetime" value={endsAt} onChange={setEndsAt} />}
       </Section>
+      <DescriptionField
+        value={d.description}
+        onChange={(description) => set({ description })}
+        facts={{
+          kind: 'event',
+          title: d.title,
+          categories: d.categories,
+          placeName: places.find((p) => p._id === d.placeId)?.name,
+          startsAt,
+          program: acts.map((a) => a.title.trim()).filter(Boolean),
+          isFree: d.isFree,
+          priceMin: d.priceMin,
+          priceMax: d.priceMax,
+          ageMin: d.ageMin,
+          setting: d.setting,
+        }}
+      />
       {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(placeId) => set({ placeId })} /> : null}
       <EventPresets d={d} set={set} />
       <ImageSection org={org} image={image} set={patchImage} />

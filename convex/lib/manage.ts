@@ -2,6 +2,7 @@
 import { ConvexError } from 'convex/values';
 
 import { metersBetween, type LatLng } from '../../src/utils/near.ts';
+import { checkDescription } from './description.ts';
 import type { Slot } from './program.ts';
 import { DAY, endOf, isHHMM } from './time.ts';
 
@@ -59,6 +60,13 @@ export function checkReason(raw: string | undefined) {
   return reason;
 }
 
+/** A link someone typed (ticket shop, website): trimmed, undefined when empty; throws 'bad url' for anything but http(s). */
+export function checkUrl(raw: string | undefined) {
+  const url = raw?.trim() || undefined;
+  if (url !== undefined && !(url.length <= 500 && /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(url))) throw new ConvexError('bad url');
+  return url;
+}
+
 const cents = (n: number | undefined) => n === undefined || (Number.isSafeInteger(n) && n >= 0);
 const time = (s: string | undefined) => s === undefined || isHHMM(s);
 
@@ -75,6 +83,7 @@ export type EventInput = {
   ticketUrl?: string;
   solo?: boolean;
   program?: Slot[];
+  description?: string; // unset = not sent (builds before descriptions): left alone; '' clears
 };
 
 export const MAX_SLOTS = 150;
@@ -98,7 +107,7 @@ export function checkProgram(raw: Slot[] | undefined, event: { startsAt: number;
     .sort((a, b) => a.startsAt - b.startsAt);
 }
 
-/** Checked event fields. Optional keys are always present (undefined = unset), so a patch clears them. */
+/** Checked event fields. Optional keys are always present (undefined = unset), so a patch clears them; `description` only when sent. */
 export function checkEvent(e: EventInput) {
   if (!Number.isSafeInteger(e.startsAt)) throw new ConvexError('bad start');
   if (e.endsAt !== undefined && !(Number.isSafeInteger(e.endsAt) && e.endsAt > e.startsAt)) throw new ConvexError('bad end');
@@ -106,10 +115,7 @@ export function checkEvent(e: EventInput) {
   if (e.priceMin !== undefined && e.priceMax !== undefined && e.priceMax < e.priceMin) throw new ConvexError('bad price');
   if (e.ageMin !== undefined && !(Number.isInteger(e.ageMin) && e.ageMin >= 0 && e.ageMin <= 21)) throw new ConvexError('bad age');
   if (e.ageMax !== undefined && !(Number.isInteger(e.ageMax) && e.ageMax >= (e.ageMin ?? 0) && e.ageMax <= 99)) throw new ConvexError('bad age');
-  const ticketUrl = e.ticketUrl?.trim() || undefined;
-  if (ticketUrl !== undefined && !(ticketUrl.length <= 500 && /^https?:\/\/[^\s/]+\.[^\s]+$/i.test(ticketUrl))) {
-    throw new ConvexError('bad url');
-  }
+  const ticketUrl = checkUrl(e.ticketUrl);
   return {
     title: text(e.title, 2, 120, 'bad title'),
     startsAt: e.startsAt,
@@ -123,7 +129,27 @@ export function checkEvent(e: EventInput) {
     ticketUrl,
     solo: e.solo || undefined,
     program: checkProgram(e.program, e),
+    ...(e.description !== undefined && { description: checkDescription(e.description) }),
   };
+}
+
+/** True when a save sets a description other than the stored one: its translation is dropped and made again (convex/descriptions.ts). */
+export const newDescription = (old: { description?: string }, next: { description?: string }) => 'description' in next && next.description !== old.description;
+
+export type PlaceChange = { name: string; address: string; description?: string };
+
+/**
+ * What of a place waits for an admin after a save. `next.name` / `next.address`: a new identity to review; `next.description`:
+ * a new text to review, null = the description went live (the waiting one is done), unset = untouched. Each part replaces
+ * what waited for it; a waiting change always carries a name and address (the current ones when only the text waits).
+ * undefined = nothing waits.
+ */
+export function placeChange(live: { name: string; address: string }, waiting: PlaceChange | undefined, next: { name?: string; address?: string; description?: string | null }): PlaceChange | undefined {
+  const name = next.name ?? waiting?.name ?? live.name;
+  const address = next.address ?? waiting?.address ?? live.address;
+  const description = next.description === null ? undefined : (next.description ?? waiting?.description);
+  if (name === live.name && address === live.address && description === undefined) return undefined;
+  return { name, address, ...(description !== undefined && { description }) };
 }
 
 export type DealInput = {

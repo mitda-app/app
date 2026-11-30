@@ -13,6 +13,9 @@ const underline = { textDecorationLine: 'underline' } as const;
 /**
  * A muted line with inline links to /legal/*. `note`: a `legal.*` text whose %{privacy} / %{terms} / %{partners} /
  * %{imprint} become links; default is the plain footer (with the imprint on web pages).
+ * @use The muted legal line with inline links to `/legal/*`: under a sign-in, guest or request form, and as the footer of public pages.
+ * @not Any other footnote or hint (`ThemedText`, `caption`). "Stimmt was nicht?" (`reportItem` in the page's `PageMenu`). The way to a legal page from settings (`ListRow` with `href`).
+ * @limit The wording comes from the `legal.*` strings: another wording is a new `note`, never text passed in.
  */
 export function LegalNote({ note, style }: { note?: 'signIn' | 'partnerRequest'; style?: StyleProp<TextStyle> }) {
   const key = note ?? (process.env.EXPO_OS === 'web' ? 'footerWeb' : 'footer');

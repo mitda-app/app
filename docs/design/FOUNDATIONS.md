@@ -4,9 +4,10 @@
 
 ## Where tokens live
 
+- The colours as plain values and the pairing allow-list are in `src/constants/palette.ts` (no imports, so the check and its test can read it). The app still imports everything from the theme.
 - **One entry point: `src/constants/theme.ts`** (implemented 2026-11-25). Don't add a second `src/theme/` folder. If it grows past ~200 lines, split it into `src/constants/theme/{colors,type,space,motion}.ts` with an `index.ts`, keeping the same import path.
-- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `brandArt`, `brandSurface`, `usePoster()`, `type`, `space`, `radius`, `shadow`, `touchTarget`, `control`, `titleBar`, `MaxContentWidth`, `icons`, `iconSize`, `filledIcons`, `withAlpha`, `stateLayer`, `detailHeroMax`, `mapRoads`; chrome: `stackScreenOptions` / `useStackScreenOptions()`, `navigationTheme()`, `noBarTitle`, `sheetScreenOptions`, `sheetFrame`, `liquidGlass` / `glassSheet`; motion ([MOTION.md](MOTION.md#2-tokens)): `spring`, `ease`, `duration`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`.
-- Web: semantic colors are CSS variables (`var(--label)` …) defined in `src/global.css` with a `prefers-color-scheme` block, so they need no hook and survive static rendering. The brand and poster palettes are CSS variables too (`src/global.css` "Brand palette"); keep them in sync with `brandPalette` / `posterPalette` in the theme.
+- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `brandArt`, `brandSurface`, `usePoster()`, `type`, `space`, `radius`, `shadow`, `touchTarget`, `control`, `titleBar`, `MaxContentWidth`, `icons`, `iconSize`, `filledIcons`, `withAlpha`, `stateLayer`, `detailHeroMax`, `mapBase` (the MapLibre base map's colours, Apple Maps look); chrome: `stackScreenOptions` / `useStackScreenOptions()`, `navigationTheme()`, `noBarTitle`, `sheetScreenOptions`, `sheetFrame`, `liquidGlass` / `glassSheet`; motion ([MOTION.md](MOTION.md#2-tokens)): `spring`, `ease`, `duration`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`.
+- Web: semantic colors are CSS variables (`var(--label)` …) defined in `src/global.css` with a `prefers-color-scheme` block, so they need no hook and survive static rendering. The brand and poster palettes are CSS variables too (`src/global.css` "Brand palette"); the palette test fails when they differ from `canvas`, `brandPalette` or `posterPalette`.
 - `withAlpha(color, alpha)` is the one way to tint a palette colour (hex gets an alpha suffix; on web the colour is a CSS variable and is mixed). No hand-written `rgba` or hex-plus-alpha strings for palette colours.
 - Shared components: the catalogue is [COMPONENTS.md](COMPONENTS.md). A thing that appears twice is one shared component; screens compose them. Helpers: `utils/haptics.ts` (`haptic.*`), `utils/confirm.ts` (`confirm`), `utils/share.ts` (`shareLink`, `openInMaps`).
 - Text goes through `ThemedText` with a `variant` from the type roles below. Screens never set `fontSize`.
@@ -64,6 +65,29 @@ Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand
 - **Brand art** (`brandArtFor(kind, categories)` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in the category's colours, the same in light and dark. Events have the soft colour as ground, places are ink with the strong colour as the circle, so the kind still reads from the picture. The kind pill on top: Event = ink, Ort = flamingo. The deal sticker (`DealSticker`): a plum pill with a white edge, tilted 4°.
 - iOS and web: the tab bar's selected tint is `selected`; toolbar/header icons stay monochrome (Liquid Glass rule).
 - Android: native controls use dynamic `primary`. The accent appears only on our own content components and the FAB.
+
+### Pairings: which colour on which
+
+An allow-list (owner, 2026-11-30): a text or icon colour may sit on a surface only when it is listed for it. Contrast alone is not enough: blue on flamingo is wrong whatever it measures. The list is `pairings` in `src/constants/palette.ts`, and this table mirrors it. `npm run design:check` enforces it, and the palette test measures every pair in light and dark (4.5:1).
+
+| Surface | Text and icons allowed on it |
+|---|---|
+| Page: `background`, `groupedBackground` | `label`, `secondaryLabel`, `tertiaryLabel` (placeholder, disabled), `destructive`, `accent` (links), `dealText`, `selected` |
+| Raised: `surface`, `surfaceRaised`, `fill` | The same without `accent`: the dark blue is 3.7:1 on a dark card. Fill a button instead |
+| `accentContainer` | `onAccentContainer` |
+| `selected` | `onSelected` |
+| `accent` (blue fill) | `onAccent` (white) |
+| `deal` (plum fill), the deal sticker | `onDeal` (white) |
+| Soft: flamingo, a category's `soft`, the proof sticker | Ink only: `brandSurface.ink`, `categoryColors.on`, `onSoft.*`. Never blue, plum or the canvas labels |
+| The sign of the night (`signColors`) | Full ink only |
+| Ink: `brandSurface.ink`, the event kind pill | Flamingo, a category's `soft`, `onInk` / `onInkMuted` |
+| Poster (`usePoster().bg`) | `poster.fg`, `poster.muted`, and the canvas labels |
+| A category's `strong` | Nothing: it is a shape or a pin |
+
+- Plain `ThemedText` takes the canvas `label`, which turns light in dark mode. On a fixed soft colour wrap the block in `<OnSoft.Provider value>` (labels turn ink) or give the text a colour from the list.
+- A text colour that has a tone is set with `tone`, not through `style`.
+- Known pairs under 4.5:1, accepted and listed in `palette.test.ts`: the system red on the light canvas (2.9 to 3.6:1; an error always comes with words), links in dark mode (4.3:1; a lighter blue would fail white on the filled button), quiet white on plum in the site's live-screen mock (4.2:1).
+- A new pair is an owner decision: add it to `pairings` and to this table in the same change.
 
 ## Typography
 
@@ -171,9 +195,13 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 - `expo-image` always. A `placeholder` (blurhash/thumbhash from the backend) plus a `transition={200}` crossfade. No blank boxes.
 - Aspect ratios (built 2026-11-26): feed card **2:1**, detail hero **16:9** with rounded corners below the bar, venue avatar 1:1. An entry can switch its picture off (`noImage`): then there is no picture area at all, and the kind pill moves into the text.
-- **Photos of any shape** (owner, 2026-11-30): frames keep their aspect, photos never resize them. Every remote photo goes through `Photo` (`src/components/media.tsx`): close to the frame's shape it is cropped to fill; if filling would cut off more than 40 % (`showsWhole`, `src/utils/photo-fit.ts`: portrait flyers, square logos, panoramas) it shows whole over a blurred, zoomed copy of itself (`photoBackdrop`). The shape is learned on first load and remembered per URL.
+- **Photos of any shape** (owner, 2026-11-30): frames keep their aspect, photos never resize them. Every remote photo goes through `Photo` (`src/components/media.tsx`): close to the frame's shape it is cropped to fill; if filling would cut off more than 40 % (`showsWhole`, `src/utils/photo-fit.ts`: portrait flyers, square logos, panoramas) it shows whole over a blurred, zoomed copy of itself (`photoBackdrop`). The shape is learned on first load and remembered per URL. The owner can frame their picture (`crop`: focus point, zoom, fit; editor `photo-crop.tsx` with live feed / page / tile previews): a framed photo is placed so the focus sits as near the middle as the edges allow, never leaving a gap.
 - Text over images: bottom gradient scrim (`experimental_backgroundImage: 'linear-gradient(transparent, rgba(0,0,0,0.6))'`), white text. Never bake text into images.
 - Missing image → brand fallback (accent-container color + category symbol), never a gray box.
+
+### Widgets
+
+A home-screen widget can't read the theme at runtime, so its values are one plain object, `widgetPaint`: the poster pair (flamingo and ink, swapped in dark) for a card without a photo, white on an ink scrim for a card with one, plum for the deal burst. Text uses system text styles only. Detail: [SYSTEM_INTEGRATION.md](SYSTEM_INTEGRATION.md#home-screen-widgets).
 
 ## Brand layer: where "playful" lives
 

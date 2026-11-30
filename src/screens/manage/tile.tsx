@@ -1,0 +1,147 @@
+// The dashboard's tile (docs/design/mockups/admin-rework.html): a thing with its facts as cells, so what is there, what
+// is missing and what is only a guess shows at a glance, and a tap on one fact fixes that fact where it is.
+import type { ReactNode } from 'react';
+import { View } from 'react-native';
+
+import { Badge } from '@/components/badge';
+import { Card } from '@/components/card';
+import { Icon } from '@/components/icon';
+import { Swap } from '@/components/motion';
+import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
+import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { t } from '@/i18n';
+
+/** `ok`: we have it. `missing`: nobody gave it. `guess`: a source or the model said so, nobody checked. `waiting`: a venue's change waits for review. */
+export type FactState = 'ok' | 'missing' | 'guess' | 'waiting';
+// The state is a mark and a border, never colour alone.
+const MARK = { ok: 'check', missing: 'add', guess: 'help', waiting: 'time' } as const;
+
+/** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts, editors and actions. */
+export function Tile({ leading, title, subtitle, kind, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; children?: ReactNode }) {
+  return (
+    <Card>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        {leading}
+        <View style={{ flex: 1, gap: space.xxs }}>
+          <ThemedText variant="headline" accessibilityRole="header" aria-level={3}>
+            {title}
+          </ThemedText>
+          {subtitle ? (
+            <ThemedText variant="subhead" tone="secondaryLabel">
+              {subtitle}
+            </ThemedText>
+          ) : null}
+        </View>
+        {kind ? (
+          <View style={{ alignSelf: 'flex-start' }}>
+            <Badge label={kind} />
+          </View>
+        ) : null}
+      </View>
+      {children}
+    </Card>
+  );
+}
+
+/** The facts of a tile: two to a row, wrapping. */
+export function Facts({ children }: { children: ReactNode }) {
+  return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>{children}</View>;
+}
+
+/**
+ * One fact as a cell. `value` of a missing fact is what a tap does ("Eintragen"). `open`: its editor shows under the
+ * facts right now. Without `onPress` it only says what is there. `origin`: who or what set it, in a word ("KI"), or
+ * why it is missing ("Quelle hatte nichts"); it follows the label. `wide`: a row of its own with up to `lines` lines
+ * (a description, tags). An `ok` cell is calm; a missing one is dashed, a guess and a waiting one are outlined.
+ */
+export function Fact({
+  label,
+  value,
+  state = 'ok',
+  origin,
+  wide,
+  lines = wide ? 4 : 2,
+  open,
+  onPress,
+}: {
+  label: string;
+  value: string;
+  state?: FactState;
+  origin?: string;
+  wide?: boolean;
+  lines?: number;
+  open?: boolean;
+  onPress?: () => void;
+}) {
+  const missing = state === 'missing';
+  const style = {
+    flexGrow: 1,
+    flexBasis: wide ? '100%' : '45%',
+    minHeight: touchTarget,
+    justifyContent: 'center',
+    gap: space.xxs,
+    paddingHorizontal: space.md,
+    paddingVertical: space.sm,
+    borderRadius: radius.md,
+    borderCurve: 'continuous',
+    borderWidth: 1,
+    borderStyle: missing && !open ? 'dashed' : 'solid',
+    // Only what a person set or confirmed is calm: everything else has an outline, so the open work shows at a glance.
+    borderColor: open ? colors.label : state === 'ok' ? 'transparent' : colors.tertiaryLabel,
+    backgroundColor: missing ? 'transparent' : colors.fill,
+  } as const;
+  const body = (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+        <Icon name={MARK[state]} size="inline" color={colors.secondaryLabel} />
+        <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={2} style={{ flex: 1 }}>
+          {origin ? `${label} · ${origin}` : label}
+        </ThemedText>
+      </View>
+      {/* A live value that changes while you look at it cross-fades. */}
+      <Swap id={value}>
+        <ThemedText variant="label" numberOfLines={lines}>
+          {value}
+        </ThemedText>
+      </Swap>
+    </>
+  );
+  const spoken = [label, value, state === 'ok' ? null : t(`manage.facts.state.${state}`), origin].filter(Boolean).join(', ');
+  if (!onPress) {
+    return (
+      <View accessible accessibilityLabel={spoken} style={style}>
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Touchable accessibilityRole="button" accessibilityLabel={spoken} accessibilityState={open === undefined ? undefined : { expanded: open }} onPress={onPress} style={style}>
+      {body}
+    </Touchable>
+  );
+}
+
+/** What changed, field by field: the old value struck through, the new one set off. */
+export function Diff({ rows }: { rows: { label: string; from: string; to: string }[] }) {
+  return (
+    <View style={{ gap: space.sm }}>
+      {rows.map((r) => (
+        <View key={r.label} accessible accessibilityLabel={`${r.label}: ${r.from} → ${r.to}`} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+          <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexBasis: '25%' }}>
+            {r.label}
+          </ThemedText>
+          <ThemedText variant="subhead" tone="secondaryLabel" style={{ textDecorationLine: 'line-through' }}>
+            {r.from}
+          </ThemedText>
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            →
+          </ThemedText>
+          <View style={{ paddingHorizontal: space.sm, paddingVertical: space.xxs, borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: colors.fill }}>
+            <ThemedText variant="label">{r.to}</ThemedText>
+          </View>
+        </View>
+      ))}
+    </View>
+  );
+}

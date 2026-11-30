@@ -34,6 +34,8 @@ export const get = query({
       name: place.name,
       address: place.address,
       website: place.website ?? null,
+      description: place.description, // descriptionAlt: its translation, shown when its lang is the viewer's
+      descriptionAlt: place.descriptionAlt,
       town: await townName(ctx, place),
       ...siteOf(place),
       categories: place.categories,

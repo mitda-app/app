@@ -102,6 +102,7 @@ Low numbers ("2 votes", "1 comment") make the app look dead. Rules:
 | **Places in a plan** | ✅ Approved 2026-11-27, v1 built 2026-11-28 | A vote can hold places as well as events; the plan then carries the evening's day and time ("Wann?"). Design: [tech/SHARING.md](tech/SHARING.md). |
 | Evening cost estimate, a feed for 14–17, guest interests / swipe deck, a status entered by venues | ❌ Not building (owner, 2026-11-27) | Price levels and event prices are enough; the others were dropped after review. |
 | **Presse & Posts** | ✅ Approved 2026-11-27, v1 built | Articles and Instagram/TikTok posts linked to events, places and the city: a rail on their pages and "Aus Chemnitz" in Entdecken. Venues add to their own items, admins to anything. Preview with picture, read without an API key. Design: [tech/LINKS.md](tech/LINKS.md). |
+| **Beschreibungen** | ✅ Approved 2026-11-30, v1 built | "Worum geht's?" on events, series and places. One voice: the venue writes it, admins can edit. Same review as everything else. "Entwurf schreiben" drafts it from the entry's facts; found events arrive with a draft the model wrote in its own words, live only when an admin accepts. Translated into English from v1. Design: [tech/DESCRIPTIONS.md](tech/DESCRIPTIONS.md). |
 | ~~Stammtisch mode~~ | ❌ Rejected | The owner doesn't expect it to work. |
 
 ### 7.1 Chemnitz-Pass: what makes people collect?
@@ -123,8 +124,8 @@ Owner decision 2026-11-26. Six features, each useful to one person on day one an
 | Feature | In one line |
 |---|---|
 | **Auch solo** | Badge and filter for things you can go to alone. Needs no other users. |
-| **Offene Runde** | A group at an event takes people in ("Wir sind 3, noch 2 Plätze"). The group deal is the hook: "Noch 2 bis zur Freirunde". **Under-18s only meet under-18s, adults only adults.** No chat; the host answers each request. Since 2026-11-29 (round v2): its own page with who comes (preset tags), where and when to meet (spot, time, a sign), preset quick messages on the night ("Bin da", "10 Min später") and a live surface on the lock screen. |
-| **Crew** | The people you plan with, found by themselves from vote links, and since 2026-11-29 from rounds: two people who both say "Gerne wieder" the morning after are crew. No search, no friend requests. The crew's home is a group in Pläne: "Ich bin heute unterwegs" / "Bin dabei", the crew's plans of the week, and crew-only rounds. |
+| **Offene Runde** | A group at an event takes people in ("Wir sind 3, noch 2 Plätze"). Since 2026-11-30 Pläne lists the rounds in town that still have a seat. The group deal is the hook: "Noch 2 bis zur Freirunde". **Under-18s only meet under-18s, adults only adults.** No chat; the host answers each request. Since 2026-11-29 (round v2): its own page with who comes (preset tags), where and when to meet (spot, time, a sign), preset quick messages on the night ("Bin da", "10 Min später") and a live surface on the lock screen. |
+| **Crew** | The people you plan with, found by themselves from vote links, and since 2026-11-29 from rounds: two people who both say "Gerne wieder" the morning after are crew. Since 2026-11-30 also by a crew link or QR code that the other person accepts. No search, no friend requests. The crew's home is a group in Pläne: "Ich bin heute unterwegs" / "Bin dabei", the crew's plans of the week, and crew-only rounds. |
 | **Friend signals** | "Lena und Max haben’s auf dem Schirm" on cards, from the crew's saves and votes. Can be switched off. |
 | **Folgen** | Follow a place; one push per new event and deal there. |
 | **Listen** | Save events and places; share a list by link, readable without an account. |
@@ -139,7 +140,7 @@ Validate every idea with real users before building.
 2. Organizer self-service.
 3. Permitted structured feeds (venue iCal/RSS, public city data).
 4. **No blind scraping** of other platforms, because texts/images are copyrighted. Store facts only and link to the source.
-5. **Funde** (owner, 2026-11-29): the backend reads a list of sources every hour (venue and city pages, iCal feeds, OpenStreetMap for places), finds new events, new places, changes and cancellations, and never lists anything twice. Admins decide in a queue; a source publishes on its own only after an admin switched that on for it. Facts only, as in 4, with one exception the owner decided the same day: the event's own picture from the source, always with its credit and a link. Design: [tech/FINDS.md](tech/FINDS.md).
+5. **Funde** (owner, 2026-11-29): the backend reads a list of sources every hour (venue and city pages, iCal feeds, OpenStreetMap for places), finds new events, new places, changes and cancellations, and never lists anything twice. Admins decide in a queue; a source publishes on its own only after an admin switched that on for it. Facts only, as in 4, with one exception the owner decided the same day: the event's own picture from the source, always with its credit and a link. And one addition (owner, 2026-11-30): the model may write a short description of a found event in its own words, as a draft an admin accepts; the source's wording is never kept ([tech/DESCRIPTIONS.md](tech/DESCRIPTIONS.md)). Design: [tech/FINDS.md](tech/FINDS.md).
 
 Every event has: source, last-verified timestamp, cancel/hide flag.
 
@@ -223,6 +224,7 @@ Gate for monetisation and city #2 (initial guess, revise with data): consistent 
 
 - [x] Places dashboard (decided 2026-11-29): the application stays short (plus the kind of place) and a guided setup follows after acceptance; a weekday without an answer saves but is flagged to the venue and to us, and guests see no times for it instead of "closed"; the dashboard's home carries the brand (status card, guide), forms stay calm but assisted. Detail: [tech/MANAGE.md](tech/MANAGE.md) "Rework v3".
 - [x] Admin area v3 (decided 2026-11-29): one inbox by urgency instead of a queue per table, for several admins on phone and desk; three trust levels (Neu, Vertraut, Partner) with automatic demotion; real conversations with venues, answered in the app or by replying to the mail; a venue page that mirrors the venue's own journey; a daily digest in the app and as a push, no mail; search everywhere. Detail: [tech/ADMIN.md](tech/ADMIN.md).
+- [x] Framing pictures (decided and built 2026-11-30): venues and admins frame an entry's own picture (upload or link) without cutting the file: a focus point that always stays in view, a zoom, and Automatisch / Füllen / Ganz zeigen. One framing serves every shape the app shows (feed 2:1, page 4:3, tiles 1:1), with live previews of all three in the form. Detail: [tech/DATA_MODEL.md](tech/DATA_MODEL.md#images).
 
 ## 15. Research notes (2026-11-25)
 

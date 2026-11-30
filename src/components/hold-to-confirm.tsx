@@ -30,6 +30,9 @@ const ask = ({ title, body, yes, cancel }: HoldAsk, destructive: boolean, onConf
  * The deliberate gesture before something that can't be taken back (MOTION.md §4): redeeming a deal, deleting the
  * account. Hold until the bar is full; letting go early cancels. Screen reader, Reduce Motion and web get a normal
  * button with a confirm dialog instead. Purpose: feedback.
+ * @use The last step before something that can't be taken back: redeeming a deal at the bar, deleting the account. Hold until the bar is full; letting go early cancels.
+ * @not Delete, remove or cancel in general (`confirm()`). Anything with an undo (do it, then a toast with undo: `useToast()`). An ordinary submit (`Button`).
+ * @limit Screen reader, Reduce Motion and web get a button with the confirm sheet, so `ask` is always needed. It fires no haptic: the outcome brings it (`useRun`, or the caller).
  */
 export function HoldToConfirm({
   holdLabel,

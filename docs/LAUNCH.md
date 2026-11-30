@@ -88,7 +88,6 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
   - the age pools in rounds ([SOCIAL.md](tech/SOCIAL.md)).
 - [ ] Sign the processing agreements (Art. 28 DSGVO) the privacy text claims:
   - Hetzner: AVV in the console.
-  - Cloudflare: DPA (with SCCs) in its self-serve terms; check it covers the account.
   - Resend: DPA.
   - Expo: DPA (push).
   - Apple and Google: covered by their developer agreements. Check that the privacy text names APNs and FCM; § 10 currently names Expo, Apple and Google.
@@ -205,7 +204,7 @@ With store-signed builds (TestFlight and a Play internal test), on one iPhone an
 
 ## 9. Can wait until after launch
 
-- Home-screen widgets (decided: not now).
+- Home-screen widgets on Android (iOS has three: [SYSTEM_INTEGRATION.md](design/SYSTEM_INTEGRATION.md#home-screen-widgets)).
 - Starting the Live Activity from the server (push-to-start), so it appears without opening the app ([TRANSIT.md](tech/TRANSIT.md#later)).
 - Analytics (needs an age check if it relies on consent, [LEGAL.md](tech/LEGAL.md)).
 - English store listing, more cities, the paid venue tier.

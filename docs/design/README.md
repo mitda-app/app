@@ -71,13 +71,32 @@ Every UI change must satisfy these. They're ordered by how often they get broken
 12. **Every data screen has four states:** loading (skeleton matching the layout), error (with retry), empty (with a next step), content. Never flash "empty" during the first load.
 13. **Both color schemes, both platforms.** Check dark mode first. It's the evening, going-out use case.
 
+## The check
+
+The rules a machine can read are code: `npm run design:check` (`scripts/design-check.mjs`). It runs by itself after every edit a coding agent makes to a UI file and stops the agent on a finding, with what to use instead. The baseline is zero findings; keep it there.
+
+| Rule | Catches |
+|---|---|
+| `pairing`, `bare-text` | A text or icon colour that is not on the allow-list of the surface under it ([FOUNDATIONS.md](FOUNDATIONS.md#pairings-which-colour-on-which)): blue on flamingo, canvas labels on a fixed brand colour |
+| `raw-color`, `raw-space`, `raw-radius`, `raw-type`, `raw-motion` | A value written out instead of a token (rule 4), and a spacing token plus or minus a number |
+| `raw-text`, `tone` | `Text` instead of `ThemedText`; a text colour through `style` where a `tone` exists |
+| `banned-api` | Native alerts and modals, spinners, other icon sets, `Pressable` and `SymbolView` in a screen, legacy shadows, `allowFontScaling={false}` |
+| `filled-pair` | Two filled buttons side by side |
+| `usage-card`, `usage-index` | A shared component without its usage card, a stale index ([COMPONENTS.md](COMPONENTS.md#usage-cards-which-component-when)) |
+
+- **A real exception** is a comment with the reason, on that line or the one above: `// design-ok: a mask, where black means opaque`. No reason, no exception. `npm run design:check -- --exceptions` lists them all for review. An exception is for code that is right where the check cannot see that it is right. A design that needs a new colour pair or token changes the system instead (ask the owner).
+- **What it cannot see:** a colour and its ground in different files, whether the *right* spacing step or type role was picked, layout, how motion feels, the rendered result. The review checklist below still applies.
+- `npm run design:test` runs the checker's own tests and the palette test: every allowed colour pair is measured for contrast in light and dark, and the web stylesheet is compared with the palette.
+- A new rule: add it to `RULES` in the script with a test, and to the table above.
+
 ## Review checklist (before calling a screen done)
 
 Take screenshots on **iOS and Android, light and dark**, and run through:
 
 - [ ] Chrome is native: header, tab bar, sheets, menus, controls (rule 1–2)
 - [ ] No glass in the content layer; custom glass has a Reduce Transparency fallback (rule 3)
-- [ ] No hex/px literals outside the theme; accent used ≤ 2 times (rules 4–5)
+- [ ] `npm run design:check` is clean, with no new `design-ok` that isn't a real exception
+- [ ] Accent used ≤ 2 times (rule 5)
 - [ ] Largest text size: nothing clipped, primary action reachable (rule 6)
 - [ ] Nothing rebuilt that COMPONENTS.md already has (rows, cards, sheet body, stepper, confirm, error line)
 - [ ] Reduce Motion on: no translation/scale/overshoot, state changes still visible (rule 7)
@@ -108,4 +127,5 @@ Take screenshots on **iOS and Android, light and dark**, and run through:
 
 - Expo skills (installed plugin): `expo:expo-native-ui`, `expo:expo-ui`, `expo:expo-router`, `expo:expo-animation`, `expo:expo-design-system`. Load the matching one before building. **This folder overrides them where they differ** (e.g. our brand layer, Android dynamic color).
 - Project skill `.claude/skills/design-rules/` loads these docs automatically for UI work.
+- `npm run design:check` ([The check](#the-check)): `-- --rules` prints the rules, `-- <file>` checks one file.
 - Sources: [Adopting Liquid Glass](https://developer.apple.com/documentation/technologyoverviews/adopting-liquid-glass), [HIG Materials](https://developer.apple.com/design/human-interface-guidelines/materials), [HIG Typography](https://developer.apple.com/design/human-interface-guidelines/typography), [HIG Motion](https://developer.apple.com/design/human-interface-guidelines/motion), [HIG Haptics](https://developer.apple.com/design/human-interface-guidelines/playing-haptics), [M3 Expressive](https://m3.material.io/blog/building-with-m3-expressive), [M3 motion tokens](https://github.com/material-components/material-components-android/blob/master/lib/java/com/google/android/material/motion/res/values/tokens.xml), [M3 shape tokens](https://github.com/material-components/material-components-android/blob/master/lib/java/com/google/android/material/shape/res/values/tokens.xml), [Android haptics principles](https://developer.android.com/develop/ui/views/haptics/haptics-principles), [Edge-to-edge](https://developer.android.com/develop/ui/views/layout/edge-to-edge), [Predictive back](https://developer.android.com/guide/navigation/custom-back/predictive-back-gesture).

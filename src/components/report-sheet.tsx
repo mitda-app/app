@@ -25,6 +25,9 @@ import { postReport } from '@/utils/site';
 /**
  * The /report page. Sent: the form gives way to a thank-you line. `kind: 'round'`: about one person in the round
  * (`about`, the host when unset; `name` for the title), with the round's reasons and no DSA notice.
+ * @use The body of the pushed page `/report` (`src/app/report.tsx`). Screens open that route: `reportItem` in a page's ··· menu, "Melden" on a round page.
+ * @not Rendered inside another screen or in a sheet: a sheet can't scroll, so the keyboard covers the send button. A second report form: add the kind here.
+ * @limit A pushed page despite its name: it brings its own `Page`.
  */
 export function ReportSheet(props: { kind: ReportKind; id: string } | { kind: 'round'; id: string; about?: string; name: string }) {
   const { kind, id } = props;

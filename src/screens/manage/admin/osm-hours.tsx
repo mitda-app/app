@@ -10,7 +10,7 @@ import { t } from '@/i18n';
 import { Actions } from '../page';
 import { useRowAction } from './actions';
 
-/** Under the admin's place list: fills in opening hours from OpenStreetMap for places that have none (convex/hours.ts). */
+/** Under "Mehr", Einrichtung: fills in opening hours from OpenStreetMap for places that have none (convex/hours.ts). */
 export function OsmHours() {
   const run = useRowAction();
   const importOsm = useAction(api.hours.importOsm);

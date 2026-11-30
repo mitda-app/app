@@ -25,7 +25,11 @@ const raised: ViewStyle = liveStyle({
   boxShadow: shadow.floating,
 });
 
-/** A round control over a MapLibre map (the locate button, zoom), on the raised surface. */
+/**
+ * A round control over a MapLibre map (the locate button, zoom), on the raised surface.
+ * @use The raised round surface under a button that floats over a MapLibre map (Android, web): locate, zoom. A `plain` `IconButton` goes inside.
+ * @not iOS: the locate button sits in the pinned row there (`Floating`), and Apple Maps brings its own controls. A floating button over anything but a map.
+ */
 export function MapControl({ children }: { children: ReactNode }) {
   return <View style={raised}>{children}</View>;
 }
@@ -34,6 +38,9 @@ export function MapControl({ children }: { children: ReactNode }) {
  * Our own chrome over the MapLibre maps (Android, web) in place of MapLibre's (an unthemed blue (i) with a Material 2
  * dialog on Android, a white pill on web): the map credit bottom left, `controls` stacked bottom right. `bottom`: room
  * under it (web's floating tab bar). Apple Maps brings its own.
+ * @use Inside a MapLibre map component (Android, web): the map credit bottom left, the `controls` stacked bottom right.
+ * @not In a screen: the map components mount it, and a screen hands its buttons to `EventMap`'s `controls`. Over Apple Maps: it brings its own.
+ * @limit One per map. `bottom` is the room for what floats under it (web's tab bar).
  */
 export function MapChrome({ bottom = 0, controls }: { bottom?: number; controls?: ReactNode }) {
   return (

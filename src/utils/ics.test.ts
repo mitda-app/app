@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { icsFor } from './ics.ts';
+import { icsFor, notesFor } from './ics.ts';
 
 const entry = {
   id: 'k57abc',
@@ -45,4 +45,12 @@ test('the UID is the event, whenever it is downloaded', () => {
 
 test('no place, no LOCATION line', () => {
   assert.ok(!icsFor({ ...entry, location: undefined }, stamp).includes('LOCATION'));
+});
+
+test('the description goes first in the notes, clipped, a blank line before the link', () => {
+  const lines = icsFor({ ...entry, description: 'Live, laut; gut' }, stamp).split('\r\n');
+  assert.ok(lines.includes('DESCRIPTION:Live\\, laut\\; gut\\n\\nhttps://mitda.de/e/k57abc'));
+  const notes = notesFor({ url: entry.url, description: 'Wort '.repeat(300) });
+  assert.ok(notes.endsWith('…\n\nhttps://mitda.de/e/k57abc'));
+  assert.ok(notes.length <= 600 + 2 + entry.url.length);
 });

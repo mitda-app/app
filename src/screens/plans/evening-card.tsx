@@ -26,7 +26,7 @@ export function EveningCard({ evening }: { evening: SavedEvening }) {
       }
       style={{ ...cardSurface, width: railCard }}>
       {/* shortcut: `mine` doesn't say what the first stop is, so a missing picture draws the place art; add its kind to `mine` if events look wrong. */}
-      <Media image={evening.noImage ? null : evening.image} credit={evening.credit} kind="place" seed={evening.token} categories={[]} aspect={planCard.poster} />
+      <Media image={evening.noImage ? null : evening.image} credit={evening.credit} crop={evening.crop} kind="place" seed={evening.token} categories={[]} aspect={planCard.poster} />
       <View style={{ padding: space.md, gap: space.xxs }}>
         <ThemedText variant="headline" numberOfLines={2}>
           {evening.titles.join(' → ')}

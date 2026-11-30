@@ -20,7 +20,7 @@ export const de = {
     profile: {
       title: 'Bild, Art, „Gut zu wissen“',
       body: 'Das Bild ist das Erste, was Leute von dir sehen. Die Art (Bar, Club, Café, Biergarten) sagt ihnen, was du bist. „Gut zu wissen“ steht auf deiner Seite.',
-      hint: 'Was deinem Profil noch fehlt, zeigt dir die Startseite von Mein Place.',
+      hint: 'Dein Profil steht im Tab „Place“ als einzelne Angaben. Was fehlt, ist gestrichelt: Tipp drauf, trag es ein, speichern. Jede Angabe wird für sich gespeichert.',
     },
   },
   events: {
@@ -96,7 +96,7 @@ export const de = {
     },
     always: {
       title: 'Immer geprüft',
-      body: 'Name und Adresse deines Places und neue Awareness-Angaben. Bis wir durch sind, sehen Gäste den alten Stand.',
+      body: 'Name und Adresse deines Places und neue Awareness-Angaben, in der ersten Zeit auch deine Beschreibung. Bis wir durch sind, sehen Gäste den alten Stand.',
     },
     instant: {
       title: 'Sofort live',
@@ -104,7 +104,7 @@ export const de = {
     },
     where: {
       title: 'Wo du den Stand siehst',
-      body: 'Am Eintrag steht „In Prüfung“ oder „Abgelehnt“, mit unserem Grund. Unter „Aktivität“ steht alles der Reihe nach, und du bekommst eine Mitteilung aufs Handy. Bist du per E-Mail angemeldet, kommt auch eine Mail.',
+      body: 'Am Eintrag steht „In Prüfung“ oder „Abgelehnt“, mit unserem Grund; eine Angabe deines Places sagt „wartet auf Prüfung“. Unter „Heute“ siehst du, was bei uns liegt. Unter „Aktivität“ steht alles der Reihe nach, und du bekommst eine Mitteilung aufs Handy. Bist du per E-Mail angemeldet, kommt auch eine Mail.',
     },
     action: 'Aktivität öffnen',
   },
@@ -142,7 +142,7 @@ export const en: typeof de = {
     profile: {
       title: 'Picture, kind, “Good to know”',
       body: 'The picture is the first thing people see of you. The kind (bar, club, café, beer garden) tells them what you are. “Good to know” is on your page.',
-      hint: 'The home page of My Place shows what your profile still lacks.',
+      hint: 'Your profile is in the “Place” tab, detail by detail. What is missing has a dashed border: tap it, fill it in, save. Each detail is saved on its own.',
     },
   },
   events: {
@@ -218,7 +218,7 @@ export const en: typeof de = {
     },
     always: {
       title: 'Always checked',
-      body: 'The name and address of your Place and new awareness signals. Until we’re done, guests see the previous state.',
+      body: 'The name and address of your Place and new awareness signals, and at the start your description too. Until we’re done, guests see the previous state.',
     },
     instant: {
       title: 'Live at once',
@@ -226,7 +226,7 @@ export const en: typeof de = {
     },
     where: {
       title: 'Where you see the state',
-      body: 'The entry says “In review” or “Rejected”, with our reason. “Activity” lists everything in order, and you get a notification on your phone. If you signed in by email, you get a mail too.',
+      body: 'The entry says “In review” or “Rejected”, with our reason; a detail of your Place says “waiting for review”. “Today” shows what is with us. “Activity” lists everything in order, and you get a notification on your phone. If you signed in by email, you get a mail too.',
     },
     action: 'Open activity',
   },

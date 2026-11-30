@@ -7,7 +7,7 @@ import { AdminScreen, SearchField } from './panes';
 import { hitPath } from './search/hits';
 import { SearchResults, useAdminSearch } from './search/results';
 
-/** /manage/admin/search: search everywhere on a phone, opened from the bar of every admin screen, the field focused. */
+/** /manage/admin/search: search everywhere on a phone, opened from the bar of every admin screen, the field focused. It lives in the Mehr tab. */
 export function AdminSearch() {
   const router = useRouter();
   const [text, setText] = useState('');

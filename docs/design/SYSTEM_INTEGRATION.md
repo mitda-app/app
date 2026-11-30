@@ -51,17 +51,33 @@ The "going out" moment is exactly what Live Activities are for: the planner is o
 - Heimweg build notes: the iOS layout is `src/live/heimweg-activity.tsx` (`'widget'` directive; strings, event name and tint are baked into the layout string on start, because the widget runtime has no i18n and pushes carry only the state). `expo-widgets` with `enablePushNotifications: true` (app group `group.de.mitda.app`, `aps-environment`). Push payloads and limits: [TRANSIT.md "Live surface (native)"](../tech/TRANSIT.md#live-surface-native). **Needs a new dev build** (iOS widget extension, the local module on both platforms).
 - Design: brand accent as `activityBackgroundTint`/key color, code in `tabular-nums`, at most 2 lines in compact. Don't make it a mini app.
 
-## MVP: home-screen widgets
+## Home-screen widgets
 
-| Widget | Sizes | Content | Tap |
+Built 2026-11-30 for iOS (owner: Heute Abend, Als Nächstes and Crew first; the photo fills the widget when there is one; a tap opens the app). Not yet tried on a device. Code: `src/widgets/`.
+
+| Widget | Shows | Without data | Tap |
 |---|---|---|---|
-| **Heute Abend** | small (top pick), medium (3 picks) | Tonight's picks with time + deal burst | Opens event |
-| **Wochenend-Drop** | medium, large | The 5 curated picks, updated Thursday 17:00 | Opens the Drop |
+| **Heute Abend** (`HeuteAbend`) | The feed's lead for the night: the Wochenend-Drop while it is the week's, else the best event by the feed's own ranking, with time, place and the deal burst. Medium adds the next two | "Was geht heute?" | The event, or the Drop |
+| **Als Nächstes** (`AlsNaechstes`) | The next fixed thing (a plan's winner or a round), "Heute" on its day, "Wie war's?" the morning after until the early afternoon | An open vote, else something saved, else tonight's pick | The event, place or round; the vote; Pläne |
+| **Crew** (`Crew`) | Who of the crew is out tonight, as faces and names, and where if they said | The crew's next fixed plan of the week, else "Heute noch keiner unterwegs" | The crew page |
 
-- `expo-widgets`: `createWidget(name, component)`, `updateSnapshot(props)` after the feed loads and from background refresh; iOS can use `updateTimeline` for evening schedules. `enableAndroid: true` for Android widgets.
-- Widget components use the `'widget'` directive: no hooks/state/imports, data comes in as props. Layout with `@expo/ui/swift-ui` (iOS) / `@expo/ui/jetpack-compose` (Android).
-- iOS: support **tinted and clear** home-screen modes (`widgetAccentedRenderingMode`), `containerBackground` required. Android: dynamic colors, rounded per the launcher.
-- Images: copy to `widgetsDirectory`. Keep widget data small.
+Sizes: small, medium, and on the Lock Screen the rectangle and the line. One layout serves all three (`card.ios.tsx`); what a card says and when is decided in `core.ts` (pure, tested).
+
+**Look.** With a photo: the photo full-bleed under an ink scrim, white text. Without one (none, `noImage`, the tinted Home Screen, the Lock Screen): type on the poster pair, flamingo and ink, swapped in dark. A free stock photo carries "Foto: Name" on the widget too. Values: `widgetPaint` in the theme ([FOUNDATIONS.md](FOUNDATIONS.md#widgets)). System text styles only (the display font isn't in the widget extension), so the text follows the text size setting.
+
+**How a widget stays right.** A widget can't fetch and has no session; the app hands it a timeline of cards, each with the moment it starts to apply, and iOS switches them with the app closed.
+
+- The app writes all three when the account has loaded, each time it comes to the front and once more when it leaves. The week of Heute Abend is fetched at most every 30 minutes.
+- Heute Abend: seven nights ahead. Within a night the card moves on when its event is over; after the seventh night it says "Was geht heute?" instead of something old.
+- Als Nächstes: every fixed thing in order, each to the end of its night (06:00). A vote that closes or a time that changes while the app is closed shows at the next opening.
+- Crew: who is out is shown for **30 minutes** after the server last said so, and never past the night's end (owner: at most 30 minutes behind). So that it stays while it is true, the server sends the crew's state as a silent push on every change (`setOut`) and again every 15 minutes while anyone is out (`crew.pushWidget`, cron `crew widget`); the app's push task writes the widget from the push alone, with no network and no session. iOS delivers silent pushes when it sees fit and not at all to an app the person swiped away: the widget then falls back to the crew's next plan, it never shows an old claim.
+- Pictures are downloaded into the shared widgets directory, named by their URL, and deleted once no widget shows them. A file over 1.5 MB is left out (the widget extension has little memory).
+
+**Config.** `app.json`: the three entries under `expo-widgets` → `widgets` (their `name` is what `createWidget` gets), `contentMarginsDisabled` so the photo reaches the edge; `enableBackgroundRemoteNotifications` on `expo-notifications` for the silent push. Needs a new build. Until the app has run once after install, a widget is empty (no `initialLayout`).
+
+**Android: not built.** `expo-widgets` 58 on Android can't open the app from a tap (a tap only reaches the widget's own code), has no timelines and never redraws by itself, so a widget there could neither be tapped nor change at 06:00. Either the package grows these, or we write the three widgets in Kotlin (Glance) in a local module.
+
+**Left out for now:** the last connection home on Als Nächstes, "Bin dabei" from the Crew widget, large sizes, a widget the person can configure, English names in the widget gallery.
 
 ## Post-MVP (documented, not built)
 
@@ -74,7 +90,7 @@ The "going out" moment is exactly what Live Activities are for: the planner is o
 | **Apple Wallet / Google Wallet pass** for deal codes | Good fit for redemption, but needs pass signing infrastructure |
 | **Configurable widgets** (pick category) | iOS 17+, after basic widgets |
 | **Lottie celebration** on deal redeemed | Polish |
-| **Background app refresh** for widgets | After widgets ship |
+| **Android widgets** | `expo-widgets` can't open the app from a tap there; see "Home-screen widgets" |
 
 ## Permissions etiquette
 

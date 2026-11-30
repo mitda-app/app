@@ -10,6 +10,9 @@ import { t } from '@/i18n';
 /**
  * An evening's "Merken" and "Teilen", tonal side by side, with its error right above them (the surprise screen, the
  * evening page). Without `onSave` only "Teilen" (the saver's own evening).
+ * @use Under a suggested evening, on the surprise screen and the evening page: the caller passes its own save and share handlers and their error.
+ * @not "Teilen" on an event or place page (`ShareButton`). Saving one event or place (the save icon in `DetailPage`'s action bar). Two equal buttons in a sheet: a sheet has one filled primary.
+ * @limit Both buttons are tonal, so it does not count as the screen's filled action. The caller's handlers own the haptic.
  */
 export function SaveShareRow({
   error,

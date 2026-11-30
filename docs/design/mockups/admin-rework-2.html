@@ -1,0 +1,200 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Admin rework: mock-ups, round 2</title>
+<style>
+  /* mitda light palette (src/constants/theme.ts), scoped to the mock-ups */
+  .m { --bg:#FFFCFD; --grp:#F8F3F5; --sf:#FFFFFF; --fill:#EEE6EA; --ink:#2A0A1E; --ink2:rgba(42,10,30,.64); --ink3:rgba(42,10,30,.5);
+       --sep:#E0D6DB; --blue:#004AFD; --pink:#FAC7E1; --plum:#A5467C; color:var(--ink); font:14px/1.35 system-ui,-apple-system,"Segoe UI",sans-serif; }
+  .m *{box-sizing:border-box} .m button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+  h2.cap{font:600 15px/1.3 var(--font-sans,system-ui);margin:28px 0 4px;color:var(--foreground,#111)} p.cap{margin:0 0 12px;color:var(--muted-foreground,#595959);font:13px/1.45 var(--font-sans,system-ui);max-width:70ch}
+  .row{display:flex;flex-wrap:wrap;gap:16px;align-items:flex-start}
+  .phone{width:340px;max-width:100%;background:var(--grp);border:1px solid var(--sep);border-radius:28px;padding:14px 12px 0;overflow:hidden}
+  .tag{font:600 11px/1 system-ui;letter-spacing:.04em;text-transform:uppercase;color:var(--ink2);margin:0 4px 10px}
+  .h1{font:800 26px/1.1 system-ui;letter-spacing:-.02em;margin:6px 4px 2px} .sub{color:var(--ink2);margin:0 4px 12px}
+  .chips{display:flex;gap:6px;overflow:auto;margin:0 0 12px;padding:0 2px} .chip{white-space:nowrap;padding:7px 12px;border-radius:99px;background:var(--fill);font-weight:500}
+  .chip.on{background:var(--ink);color:var(--pink)} .chip b{font-weight:700;margin-left:4px}
+  .tile{background:var(--sf);border-radius:18px;padding:12px;margin-bottom:10px;box-shadow:0 1px 0 var(--sep)}
+  .head{display:flex;gap:10px;align-items:center} .pic{width:52px;height:52px;border-radius:12px;flex:none;background:linear-gradient(135deg,#FAC7E1,#A5467C)}
+  .pic.b{background:linear-gradient(135deg,#9DB8FF,#004AFD)} .pic.g{background:linear-gradient(135deg,#CFEFC0,#3E8F5A)} .pic.none{background:var(--fill);border:1.5px dashed var(--ink3);display:grid;place-items:center;color:var(--ink2);font-size:18px}
+  .ttl{font-weight:700;font-size:16px;line-height:1.2} .meta{color:var(--ink2);font-size:13px}
+  .kind{margin-left:auto;align-self:flex-start;font:600 11px/1 system-ui;padding:5px 8px;border-radius:8px;background:var(--pink);white-space:nowrap}
+  .stub{flex:none;width:52px;text-align:center} .stub b{display:block;font:800 19px/1 system-ui;font-variant-numeric:tabular-nums} .stub span{font-size:11px;color:var(--ink2)}
+  /* facts: one cell per fact, state by mark + word, never colour alone */
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:10px 0}
+  .fact{display:flex;flex-direction:column;gap:1px;text-align:left;padding:8px 10px;border-radius:12px;background:var(--grp);min-height:48px;width:100%}
+  .fact small{font-size:11px;color:var(--ink2);display:flex;gap:4px;align-items:center} .fact span{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fact.miss{background:none;border:1.5px dashed var(--ink3)} .fact.miss span{color:var(--blue)} .fact.unsure span::after{content:" ?";color:var(--plum)}
+  .mk{width:14px;height:14px;border-radius:50%;display:inline-grid;place-items:center;font:700 9px/1 system-ui;background:var(--ink);color:#fff} .miss .mk{background:none;border:1.5px solid var(--ink2);color:var(--ink2)} .unsure .mk{background:var(--plum)}
+  .acts{display:flex;gap:8px;align-items:center} .btn{padding:10px 14px;border-radius:99px;font-weight:600;background:var(--fill)} .btn.p{background:var(--blue);color:#fff;flex:1} .btn.t{background:none;color:var(--ink2)} .dots{margin-left:auto;font-size:18px;color:var(--ink2);padding:6px 8px}
+  .src{font-size:12px;color:var(--ink2);margin:0 0 10px} .src a{color:inherit}
+  /* inline editor: opens inside the tile, only for the tapped fact */
+  .edit{display:none;margin:0 0 10px;padding:10px;border-radius:14px;background:var(--grp)} .edit.open{display:block}
+  .edit .q{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px} .edit .q button{padding:6px 10px;border-radius:99px;background:var(--sf);font-size:12px;font-weight:600;border:1px solid var(--sep)}
+  .day{display:flex;align-items:center;gap:8px;padding:5px 2px;border-top:1px solid var(--sep);font-variant-numeric:tabular-nums} .day b{width:26px} .day i{font-style:normal;color:var(--ink2);margin-left:auto;font-size:12px} .day.off span{color:var(--ink2)}
+  .tm{padding:3px 8px;border-radius:8px;background:var(--sf);border:1px solid var(--sep);font-weight:600}
+  /* diff */
+  .diff{display:grid;grid-template-columns:76px 1fr;gap:4px 10px;margin:10px 0;font-size:13px} .diff dt{color:var(--ink2)} .diff dd{margin:0} .diff s{color:var(--ink2)} .diff b{background:var(--pink);padding:1px 5px;border-radius:5px}
+  /* "today" reconstruction */
+  .old{background:var(--sf);border-radius:12px;margin-bottom:10px} .old>div{padding:11px 14px;border-top:1px solid var(--sep)} .old>div:first-child{border:0} .old .l{color:var(--ink2);white-space:pre-line;font-size:13px} .old .x{display:flex;justify-content:space-between}
+  .tabs{display:flex;margin:6px -12px 0;border-top:1px solid var(--sep);background:var(--sf)} .tabs div{flex:1;text-align:center;padding:10px 8px 12px;font-size:11px;color:var(--ink2)} .tabs .on{color:var(--ink);font-weight:700} .tabs i{display:block;font-style:normal;font-size:17px} .tabs sup{background:var(--blue);color:#fff;border-radius:99px;padding:3px 8px;font-size:10px;margin-left:3px}
+  /* desk */
+  .scroll{overflow-x:auto;padding-bottom:6px} .desk{width:1060px;display:grid;grid-template-columns:176px 1fr 330px;background:var(--bg);border:1px solid var(--sep);border-radius:16px;overflow:hidden;min-height:560px}
+  .nav{padding:16px 10px;background:var(--grp);display:flex;flex-direction:column;gap:2px} .nav .wm{font:800 20px/1 system-ui;letter-spacing:-.03em;padding:0 8px 12px} .nav .s{padding:8px 10px;border-radius:99px;background:var(--fill);color:var(--ink2);margin-bottom:10px;font-size:13px;display:flex;justify-content:space-between}
+  .nav a{padding:9px 10px;border-radius:10px;color:var(--ink2);display:flex;justify-content:space-between} .nav a.on{background:var(--fill);color:var(--ink);font-weight:700} .nav a em{font-style:normal;background:var(--blue);color:#fff;border-radius:99px;padding:0 7px;font-size:12px;font-weight:700}
+  .main{padding:18px;min-width:0} .dh{display:flex;align-items:baseline;gap:8px;margin:14px 0 6px} .dh b{font:800 15px/1 system-ui} .dh span{color:var(--ink2);font-size:12px} .dh .thin{color:var(--plum);font-weight:700}
+  .bar{height:4px;border-radius:9px;background:var(--fill);flex:1;max-width:120px;overflow:hidden} .bar i{display:block;height:100%;background:var(--ink)}
+  .cards{display:flex;gap:8px;flex-wrap:wrap} .ev{width:164px;padding:8px;border-radius:12px;background:var(--sf);box-shadow:0 0 0 1px var(--sep);display:flex;gap:8px;align-items:center;font-size:12px} .ev.sel{box-shadow:0 0 0 2px var(--ink)} .ev.sug{box-shadow:none;border:1.5px dashed var(--ink3);background:none}
+  .ev u{flex:none;width:30px;height:30px;border-radius:8px;background:linear-gradient(135deg,#FAC7E1,#A5467C)} .ev div{min-width:0} .ev b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis} .ev span{color:var(--ink2)} .ev .w{color:var(--blue);font-weight:700}
+  .pane{border-left:1px solid var(--sep);padding:16px;background:var(--grp)} .fr{display:flex;justify-content:space-between;gap:10px;padding:9px 12px;background:var(--sf);border-top:1px solid var(--sep);font-size:13px} .fr:first-child{border:0;border-radius:12px 12px 0 0} .fr:last-child{border-radius:0 0 12px 12px} .fr span{color:var(--ink2)} .fr b{font-weight:600} .fr.miss b{color:var(--blue)} .fr.ed{outline:2px solid var(--blue);border-radius:8px;position:relative}
+  .lbl{font:700 12px/1 system-ui;color:var(--ink2);margin:16px 4px 6px}
+</style>
+<style>
+  .pill{font:600 11px/1 system-ui;padding:6px 9px;border-radius:8px;background:var(--fill);white-space:nowrap} .pill.k{background:var(--ink);color:var(--pink)}
+  .seg{display:flex;background:var(--fill);border-radius:12px;padding:3px;margin:0 0 12px} .seg span{flex:1;text-align:center;padding:7px 0;border-radius:9px;font-weight:600;font-size:13px;color:var(--ink2)} .seg .on{background:var(--sf);color:var(--ink)}
+  .next{background:var(--pink);border-radius:18px;padding:14px;margin-bottom:10px} .next small{font:700 11px/1 system-ui;letter-spacing:.04em;text-transform:uppercase} .next b{display:block;font:800 19px/1.15 system-ui;margin:6px 0 4px} .next p{margin:0 0 12px;font-size:13px}
+  .steps{display:flex;gap:4px;margin:10px 0 2px} .steps i{flex:1;height:5px;border-radius:9px;background:var(--fill)} .steps i.d{background:var(--ink)} .steps i.n{background:var(--blue)}
+  .sw{margin-left:auto;flex:none;width:44px;height:26px;border-radius:99px;background:var(--fill);position:relative} .sw::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 2px rgba(0,0,0,.25)} .sw.on{background:var(--blue)} .sw.on::after{left:21px}
+  .ln{display:flex;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--sep)} .ln:first-child{border:0;padding-top:0} .ln:last-child{padding-bottom:0}
+  .bub{max-width:80%;padding:9px 12px;border-radius:16px;background:var(--sf);margin-bottom:6px;font-size:13px} .bub.me{margin-left:auto;background:var(--blue);color:#fff}
+  .sign{display:flex;gap:10px;align-items:center;background:var(--ink);color:var(--pink);border-radius:18px;padding:12px 14px;margin-bottom:10px} .sign b{display:block;font:800 18px/1.2 system-ui} .sign small{display:block} .sign u{width:34px;height:34px;border-radius:50%;background:#3A67FF;flex:none}
+  .stat{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin-bottom:10px} .stat div{background:var(--sf);border-radius:14px;padding:10px} .stat b{display:block;font:800 20px/1 system-ui} .stat span{font-size:11px;color:var(--ink2)}
+  .desk.v{grid-template-columns:176px 320px 1fr} .lst{padding:16px;border-right:1px solid var(--sep);background:var(--grp)} .two{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:start}
+  .r{margin-left:auto} .tg{margin:0 0 8px} .s15{font-size:15px}
+</style>
+<div class="m">
+
+<h2 class="cap">4 · A venue, admin side: one page, nothing to jump to</h2>
+<p class="cap">Venue and place are one page (a venue with several places gets a switch at the top). What it needs next comes first, with its button. The profile is the same fact cells as in the Eingang. Trust, notes, team and suspend sit under "Intern" and "···", not in the scroll.</p>
+<div class="row">
+  <div class="phone" style="padding-bottom:12px">
+    <div class="tag">Venues: the list</div>
+    <div class="h1">Venues</div><p class="sub">38 · 3 warten auf uns</p>
+    <div class="chips"><span class="chip on">Warten auf uns<b>3</b></span><span class="chip">Hängen<b>5</b></span><span class="chip">Alle<b>38</b></span></div>
+    <div class="tile">
+      <div class="head"><div class="pic g"></div><div><div class="ttl">Zur Alten Mühle</div><div class="meta">Angenommen vor 4 Tagen</div></div><span class="pill r" style="align-self:flex-start">Neu</span></div>
+      <div class="steps"><i class="d"></i><i class="d"></i><i class="n"></i><i></i><i></i><i></i></div>
+      <p class="src" style="margin-top:6px"><b style="color:var(--ink)">Wartet auf uns:</b> Ort ist noch nicht sichtbar</p>
+      <div class="acts"><button class="btn p">Pin prüfen &amp; veröffentlichen</button><span class="dots">···</span></div>
+    </div>
+    <div class="tile">
+      <div class="head"><div class="pic b"></div><div><div class="ttl">Klangkeller</div><div class="meta">2 Events warten · 1 Nachricht</div></div><span class="pill r" style="align-self:flex-start">Neu</span></div>
+      <div class="steps"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="n"></i><i></i></div>
+      <p class="src" style="margin-top:6px"><b style="color:var(--ink)">Wartet auf uns:</b> 2 von 3 Freigaben bis „Vertraut“</p>
+      <div class="acts"><button class="btn p">2 Events prüfen</button><button class="btn">Antworten</button></div>
+    </div>
+    <div class="tile">
+      <div class="head"><div class="pic"></div><div><div class="ttl">Hofcafé</div><div class="meta">Seit 9 Tagen keine Beschreibung</div></div><span class="pill k r" style="align-self:flex-start">Vertraut</span></div>
+      <div class="steps"><i class="d"></i><i class="n"></i><i class="d"></i><i class="d"></i><i></i><i class="d"></i></div>
+      <p class="src" style="margin-top:6px"><b style="color:var(--ink)">Wartet auf den Place:</b> Profil unvollständig</p>
+      <div class="acts"><button class="btn">Erinnern</button><button class="btn">Selbst ergänzen</button></div>
+    </div>
+  </div>
+
+  <div class="phone">
+    <div class="tag">Venues: one venue</div>
+    <div class="head" style="margin:0 2px 10px"><div class="pic b" style="width:60px;height:60px"></div><div><div class="ttl" style="font-size:20px">Klangkeller</div><div class="meta">Gewölbegasse 3 · Lena M.</div></div><span class="dots">···</span></div>
+    <div class="chips"><span class="pill">Neu · 2 von 3</span><span class="pill">sichtbar</span><span class="pill">3 Events live</span><span class="pill">1 Deal</span></div>
+    <div class="seg"><span class="on">Überblick</span><span>Programm</span><span>Gespräch · 1</span><span>Intern</span></div>
+    <div class="next"><small>Als Nächstes · bei uns</small><b>2 Events warten auf Freigabe</b><p>Rave im Gewölbe (Fr), Drum &amp; Bass Nacht (Sa). Danach ist der Klangkeller „Vertraut“.</p><div class="acts"><button class="btn p">Jetzt prüfen</button><button class="btn" style="background:rgba(255,255,255,.6)">Beide freigeben</button></div></div>
+    <div class="tile">
+      <div class="tag" style="margin:0 0 4px">Profil · 2 Lücken</div>
+      <div class="facts">
+        <button class="fact"><small><i class="mk">✓</i>Art</small><span>Club · Techno</span></button>
+        <button class="fact"><small><i class="mk">✓</i>Öffnungszeiten</small><span>Fr, Sa 22–06</span></button>
+        <button class="fact miss"><small><i class="mk">+</i>Beschreibung</small><span>Schreiben</span></button>
+        <button class="fact miss"><small><i class="mk">+</i>Awareness</small><span>Angeben</span></button>
+        <button class="fact"><small><i class="mk">✓</i>Bild</small><span>Eigenes Foto</span></button>
+        <button class="fact"><small><i class="mk">✓</i>Pin</small><span>stimmt · Karte</span></button>
+      </div>
+    </div>
+    <div class="tile">
+      <div class="tag tg">Letzte Nachricht</div>
+      <div class="bub">Können wir den Rave noch auf 22 Uhr schieben?</div>
+      <div class="acts"><button class="btn" style="flex:1;text-align:left;color:var(--ink2)">Antworten …</button></div>
+    </div>
+    <div class="tabs"><div><i>◉</i>Eingang<sup>23</sup></div><div><i>▦</i>Programm</div><div class="on"><i>⌂</i>Venues</div><div><i>◔</i>Zahlen</div></div>
+  </div>
+</div>
+
+<h2 class="cap">5 · The venue's own dashboard: the same blocks, seen from inside</h2>
+<p class="cap">A venue gets the same building blocks: the next step, its profile as fact cells (tap a gap to fill it, no long form), tonight's tiles, deal switches. Tabs replace the stack of rows: Heute, Programm, Nachrichten, Place.</p>
+<div class="row">
+  <div class="phone">
+    <div class="tag">Venue · still setting up</div>
+    <div class="h1">Klangkeller</div><p class="sub">Fast geschafft: noch 2 Schritte, dann geht alles sofort live</p>
+    <div class="next"><small>Dein nächster Schritt</small><b>Erzähl, was euch ausmacht</b><p>Zwei Sätze reichen. Gäste sehen sie auf eurer Seite.</p><div class="acts"><button class="btn p">Beschreibung schreiben</button></div></div>
+    <div class="tile">
+      <div class="tag" style="margin:0 0 4px">Dein Profil · 2 fehlen noch</div>
+      <div class="facts">
+        <button class="fact"><small><i class="mk">✓</i>Öffnungszeiten</small><span>Fr, Sa 22–06</span></button>
+        <button class="fact"><small><i class="mk">✓</i>Bild</small><span>Eigenes Foto</span></button>
+        <button class="fact miss"><small><i class="mk">+</i>Beschreibung</small><span>Schreiben</span></button>
+        <button class="fact miss"><small><i class="mk">+</i>Awareness</small><span>Angeben</span></button>
+      </div>
+    </div>
+    <div class="tile">
+      <div class="tag tg">Bei uns in Prüfung</div>
+      <div class="ln"><div class="stub"><b>21:00</b><span>Fr 4.12.</span></div><div><div class="ttl s15">Rave im Gewölbe</div><div class="meta">Eingereicht heute, 14:10</div></div></div>
+      <div class="ln"><div class="stub"><b>23:00</b><span>Sa 5.12.</span></div><div><div class="ttl s15">Drum &amp; Bass Nacht</div><div class="meta">Eingereicht vor 3 Std.</div></div></div>
+    </div>
+    <div class="acts" style="margin-bottom:12px"><button class="btn" style="flex:1">+ Event</button><button class="btn" style="flex:1">+ Deal</button></div>
+    <div class="tabs"><div class="on"><i>◉</i>Heute</div><div><i>▦</i>Programm</div><div><i>✉</i>Nachrichten<sup>1</sup></div><div><i>⌂</i>Place</div></div>
+  </div>
+
+  <div class="phone">
+    <div class="tag">Venue · running, a Friday night</div>
+    <div class="h1">Heute</div><p class="sub">Offen bis 06:00 · 1 Event · 1 Deal läuft</p>
+    <div class="sign"><u></u><div><small style="font-size:11px">Zeichen des Abends</small><b>Blauer Fuchs</b></div><span class="r" style="font-size:12px">fürs Personal</span></div>
+    <div class="stat"><div><b>14</b><span>Einlösungen heute</span></div><div><b>3,2</b><span>Ø Gruppe</span></div><div><b>61</b><span>diese Woche</span></div></div>
+    <div class="tile">
+      <div class="tag tg">Heute Abend</div>
+      <div class="ln"><div class="stub"><b>21:00</b><span>läuft</span></div><div><div class="ttl s15">Rave im Gewölbe</div><div class="meta">live</div></div><div class="pic b r" style="width:40px;height:40px"></div></div>
+    </div>
+    <div class="tile">
+      <div class="tag tg">Deals</div>
+      <div class="ln"><div><div class="ttl s15">2 für 1 Longdrinks</div><div class="meta">bis 23 Uhr · 14 von 40 eingelöst</div></div><div class="sw on"></div></div>
+      <div class="ln"><div><div class="ttl s15">Freier Eintritt vor 22 Uhr</div><div class="meta">pausiert</div></div><div class="sw"></div></div>
+    </div>
+    <div class="tile">
+      <div class="tag tg">Gerade eingelöst</div>
+      <div class="ln"><div class="stub"><b>22:41</b></div><div><div class="ttl s15">Jo… · 4 Personen</div><div class="meta">2 für 1 Longdrinks</div></div></div>
+    </div>
+    <div class="tabs"><div class="on"><i>◉</i>Heute</div><div><i>▦</i>Programm</div><div><i>✉</i>Nachrichten</div><div><i>⌂</i>Place</div></div>
+  </div>
+</div>
+
+<h2 class="cap">6 · Desk: venues beside one venue</h2>
+<p class="cap">The list keeps its place; the venue opens beside it in two columns, with the conversation always in view. (Scroll sideways if it is cut off.)</p>
+<div class="scroll"><div class="desk v">
+  <div class="nav"><div class="wm">mitda</div><div class="s"><span>Suchen, tun …</span><span>Ctrl K</span></div>
+    <a>Eingang <em>23</em></a><a>Programm</a><a class="on">Venues</a><a>Zahlen</a><div style="flex:1"></div><a>Mehr</a></div>
+  <div class="lst">
+    <div class="chips"><span class="chip on">Warten auf uns<b>3</b></span><span class="chip">Hängen<b>5</b></span><span class="chip">Alle</span></div>
+    <div class="tile"><div class="head"><div class="pic g" style="width:40px;height:40px"></div><div><div class="ttl" style="font-size:14px">Zur Alten Mühle</div><div class="meta">Ort veröffentlichen · 4 Tage</div></div></div><div class="steps"><i class="d"></i><i class="d"></i><i class="n"></i><i></i><i></i><i></i></div></div>
+    <div class="tile" style="box-shadow:0 0 0 2px var(--ink)"><div class="head"><div class="pic b" style="width:40px;height:40px"></div><div><div class="ttl" style="font-size:14px">Klangkeller</div><div class="meta">2 Events prüfen · 1 Nachricht</div></div></div><div class="steps"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="n"></i><i></i></div></div>
+    <div class="tile"><div class="head"><div class="pic" style="width:40px;height:40px"></div><div><div class="ttl" style="font-size:14px">Barfly</div><div class="meta">Namensänderung prüfen</div></div></div><div class="steps"><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i><i class="d"></i></div></div>
+  </div>
+  <div class="main">
+    <div class="head" style="margin-bottom:10px"><div class="pic b"></div><div><div class="ttl" style="font-size:20px">Klangkeller</div><div class="meta">Gewölbegasse 3 · Lena M. · 0171 …</div></div><div style="flex:1"></div><span class="pill">Neu · 2 von 3</span><span class="pill">sichtbar</span><button class="btn">Als Venue öffnen</button><span class="dots">···</span></div>
+    <div class="two">
+      <div>
+        <div class="next"><small>Als Nächstes · bei uns</small><b>2 Events warten auf Freigabe</b><div class="acts" style="margin-top:10px"><button class="btn p">Jetzt prüfen</button><button class="btn" style="background:rgba(255,255,255,.6)">Beide freigeben</button></div></div>
+        <div class="tile"><div class="tag" style="margin:0 0 4px">Profil · 2 Lücken</div><div class="facts" style="grid-template-columns:1fr 1fr 1fr">
+          <button class="fact"><small><i class="mk">✓</i>Art</small><span>Club · Techno</span></button><button class="fact"><small><i class="mk">✓</i>Zeiten</small><span>Fr, Sa 22–06</span></button><button class="fact"><small><i class="mk">✓</i>Bild</small><span>Eigenes Foto</span></button>
+          <button class="fact miss"><small><i class="mk">+</i>Beschreibung</small><span>Schreiben</span></button><button class="fact miss"><small><i class="mk">+</i>Awareness</small><span>Angeben</span></button><button class="fact"><small><i class="mk">✓</i>Pin</small><span>stimmt</span></button></div></div>
+        <div class="tile"><div class="tag tg">Programm</div>
+          <div class="ln"><div class="stub"><b>21:00</b><span>Fr 4.12.</span></div><div><div class="ttl" style="font-size:14px">Rave im Gewölbe</div><div class="meta" style="color:var(--blue);font-weight:600">wartet · Ende fehlt</div></div><button class="btn r">Freigeben</button></div>
+          <div class="ln"><div class="stub"><b>23:00</b><span>Sa 5.12.</span></div><div><div class="ttl" style="font-size:14px">Drum &amp; Bass Nacht</div><div class="meta" style="color:var(--blue);font-weight:600">wartet</div></div><button class="btn r">Freigeben</button></div>
+          <div class="ln"><div><div class="ttl" style="font-size:14px">2 für 1 Longdrinks</div><div class="meta">Deal · läuft</div></div><div class="sw on"></div></div></div>
+      </div>
+      <div>
+        <div class="tile" style="background:var(--grp)"><div class="tag tg">Gespräch</div>
+          <div class="bub me">Willkommen! Euer Ort ist jetzt sichtbar.</div><div class="bub">Danke! Können wir den Rave noch auf 22 Uhr schieben?</div>
+          <div class="acts" style="margin-top:8px"><button class="btn" style="flex:1;text-align:left;background:var(--sf);color:var(--ink2)">Antworten …</button><button class="btn p" style="flex:none">Senden</button></div></div>
+        <div class="tile"><div class="tag tg">Intern</div><div class="ln"><span class="meta">Stufe</span><b class="r">Neu ▾</b></div><div class="ln"><span class="meta">Team</span><b class="r">Lena M. + 1</b></div><div class="ln"><span class="meta">Notiz</span><b class="r" style="font-weight:500">Tel. geprüft 26.11.</b></div></div>
+      </div>
+    </div>
+  </div>
+</div></div>
+
+</div>

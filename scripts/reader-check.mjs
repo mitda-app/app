@@ -112,7 +112,9 @@ async function run(name, fx, body, mode) {
     // shortcut: 5 min instead of the deployed 90 s, so a slow model is measured rather than cut off; `s` shows the cost.
     const r = await readPage(page, fx.url, { notes: fx.notes, skip: fx.skip, today: fx.today, model, thinkingLevel, timeoutMs: 300_000 });
     const found = uniqueFacts(r.facts).filter((f) => kept(f) && f.title.length >= 2);
-    return { name, mode, reader: r.reader, dropped: r.dropped, unbacked: (r.unbacked ?? []).map((u) => `${u.date} ${u.time ?? ''} ${u.title} | ${u.quote}`), s: Math.round((Date.now() - start) / 1000), ...score(expected, found, fx.truth !== 'structured') };
+    // The model's own-words summaries (draft descriptions) are not scored, only counted and shown, for a person to judge.
+    const summaries = found.filter((f) => f.description).map((f) => `${f.title}: ${f.description}`);
+    return { name, mode, reader: r.reader, dropped: r.dropped, summaries, unbacked: (r.unbacked ?? []).map((u) => `${u.date} ${u.time ?? ''} ${u.title} | ${u.quote}`), s: Math.round((Date.now() - start) / 1000), ...score(expected, found, fx.truth !== 'structured') };
   } catch (e) {
     return { name, mode, error: String(e instanceof Error ? e.message : e), expected: expected.length };
   }
@@ -174,8 +176,9 @@ if (asJson) {
   console.log(line('TOTAL model (text + page)', totals.model));
   console.log(line('TOTAL code', totals.code));
   console.log('');
-  for (const r of results.filter((r) => !r.error && (r.missed.length || r.invented.length || r.notes.length))) {
-    console.log(`${r.name} (${r.mode})`);
+  for (const r of results.filter((r) => !r.error && (r.missed.length || r.invented.length || r.notes.length || r.summaries.length))) {
+    console.log(`${r.name} (${r.mode})  summaries ${r.summaries.length}/${r.found}`);
+    for (const d of r.summaries.slice(0, 3)) console.log(`  summary   ${d}`);
     for (const m of r.missed) console.log(`  missed    ${m}`);
     for (const u of r.unbacked ?? []) console.log(`  dropped   ${u}`);
     for (const m of r.invented) console.log(`  invented  ${m}`);

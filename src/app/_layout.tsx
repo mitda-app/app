@@ -33,6 +33,7 @@ import { RoundLiveSync } from '@/live/round-live-sync';
 import { QuickActionRoutes } from '@/utils/quick-actions';
 // Sets up the Android Heimweg push task before any push arrives (docs/tech/TRANSIT.md "Live surface (native)").
 import '@/live/heimweg';
+import { WidgetSync } from '@/widgets/sync';
 
 // Deep links (shared /e/:id, /p/:id, /v/:token) get the feed underneath, so there is always a way back.
 export const unstable_settings = { anchor: '(tabs)' };
@@ -88,6 +89,7 @@ function RootLayout() {
       {/* Push token + tapped notifications; web has no push. */}
       {process.env.EXPO_OS === 'web' ? null : <Push />}
       {process.env.EXPO_OS === 'web' ? null : <RoundLiveSync />}
+      {process.env.EXPO_OS === 'ios' ? <WidgetSync /> : null}
       <QuickActionRoutes />
       {/* Web: the tab's title follows the page (docs/tech/SEO.md). */}
       {process.env.EXPO_OS === 'web' ? <DocumentTitle /> : null}
@@ -156,6 +158,8 @@ function RootLayout() {
           />
           <Stack.Screen name="follow" options={{ title: t('social.crew.followSheetTitle'), ...sheetScreenOptions }} />
           <Stack.Screen name="crew" options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />
+          <Stack.Screen name="crew-link" options={{ title: t('social.crew.link'), ...sheetScreenOptions }} />
+          <Stack.Screen name="c/[token]" options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />
           <Stack.Screen name="following" options={{ title: t('social.crew.following'), headerTitle: noBarTitle }} />
           <Stack.Screen name="saved" options={{ title: t('social.lists.mine'), headerTitle: noBarTitle }} />
           <Stack.Screen name="settings" options={{ title: t('account.settings'), headerTitle: noBarTitle }} />

@@ -27,4 +27,4 @@ Every change to what ships (app code, `convex/`, assets, native config) bumps th
 
 ## Design
 
-Before any UI work (screens, components, styling, motion, haptics, OS integrations), read `docs/design/README.md` (or load the `design-rules` skill). Native chrome per platform (Liquid Glass on iOS, Material 3 Expressive on Android), brand only in content, all values from the theme.
+Before any UI work (screens, components, styling, motion, haptics, OS integrations), read `docs/design/README.md` (or load the `design-rules` skill). Native chrome per platform (Liquid Glass on iOS, Material 3 Expressive on Android), brand only in content, all values from the theme. `npm run design:check` is the rules as code (colour pairings, tokens, component usage cards) and must stay clean; it runs after every edit to a UI file.

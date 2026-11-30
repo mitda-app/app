@@ -9,6 +9,9 @@ import { useColorScheme } from "@/hooks/use-color-scheme";
 /**
  * Full-screen brand poster for sign-in and setup (BRAND.md "Full-screen brand moments"): flamingo with a plum corner
  * (dark: ink with a plum glow). Content scrolls so the largest text sizes still reach the buttons.
+ * @use A full-screen brand moment without chrome that is seen once: sign-in (`/welcome`) and setup (`/setup`).
+ * @not A page inside the app (`Page`, `TitledScreen`). Brand content inside a native screen (`PosterCard`, `StoryCard`). A sheet (`Sheet`).
+ * @limit Posters stay rare: no new one without the owner. Text on it takes its colours from `usePoster()`, not the canvas label.
  */
 export function Poster({ children }: { children: ReactNode }) {
   const p = usePoster();
@@ -43,7 +46,12 @@ export function Poster({ children }: { children: ReactNode }) {
   );
 }
 
-/** The same poster as a card: brand content inside a native screen (the signed-out account tab). */
+/**
+ * The same poster as a card: brand content inside a native screen (the signed-out account tab).
+ * @use The poster as a card inside a native screen: the account tab's card, the age question, the Drop. `StoryCard` is built on it.
+ * @not A card that explains or invites (`StoryCard`). An info box, a prompt or a result (`Card`). Content (`PickCard`, `EventCard`, `PlaceCard`).
+ * @limit Posters stay rare: no new one without the owner. Text on it takes its colours from `usePoster()`, not the canvas label.
+ */
 export function PosterCard({ children }: { children: ReactNode }) {
   const p = usePoster();
   const bg = {

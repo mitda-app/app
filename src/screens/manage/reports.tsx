@@ -138,7 +138,8 @@ export function VenueReports({ org }: { org: string }) {
             meta={`${reasonOf(r)} · ${formatDate(r._creationTime)}`}
             title={r.title}
             subtitle={r.note ? `„${r.note}“` : undefined}
-            onPress={() => router.push(`/manage/${org}/${r.kind}/${r.targetId}` as Href)}
+            // An event's form is a page of the Programm tab: it lands over that tab's root, so there is a way back.
+            onPress={() => router.push(`/manage/${org}/${r.kind}/${r.targetId}` as Href, { withAnchor: true })}
           />
         ))}
       </Section>

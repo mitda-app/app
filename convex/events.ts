@@ -41,6 +41,8 @@ export const get = query({
       proof: proofOf(event, event.tier ?? visiblePlace?.tier ?? 'normal'),
       tonightUntil: event.status === 'published' ? (event.tonightUntil ?? null) : null, // "Heute was los" until then (HYPE.md "Live signals")
       ticketUrl: event.ticketUrl ?? null,
+      description: event.description, // descriptionAlt: its translation, shown when its lang is the viewer's
+      descriptionAlt: event.descriptionAlt,
       source: event.source,
       sourceUrl: event.sourceUrl ?? null,
       verifiedAt: event.verifiedAt,

@@ -16,6 +16,13 @@ export type ThemedTextProps = TextProps & {
   tone?: Tone;
 };
 
+/**
+ * The one way to put text on screen: a `variant` from the type scale in a semantic `tone`.
+ * @use Every piece of text: titles, body, captions, labels. Pick `variant` from the type scale and `tone` by the text's role.
+ * @not React Native's `Text` with its own size or colour. A tone that is not allowed on the surface under the text: the allow-list is `pairings` in `src/constants/palette.ts`. A page's display title (`PageTitle`), a label above a group
+ *   (`SectionHeader`), an error line (`StatusLine`).
+ * @limit On a fixed soft colour wrap the block in `<OnSoft.Provider value>`: `label` and `secondaryLabel` turn ink in light and dark. Text always scales, never `allowFontScaling={false}`; only `display` is capped (1.6).
+ */
 export function ThemedText({ style, variant = 'body', tone = 'label', ...rest }: ThemedTextProps) {
   const brand = useBrand();
   const soft = useContext(OnSoft);

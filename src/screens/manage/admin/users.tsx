@@ -1,35 +1,49 @@
 import { useMutation, useQuery } from 'convex/react';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
-import { Section } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
+import { ThemedText } from '@/components/themed-text';
+import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 
-import { ExpandRow, Tray } from '../page';
+import { Actions } from '../page';
+import { Fact, Facts, Tile } from '../tile';
 import { ReasonSheet, useRowAction } from './actions';
 import { AdminScreen, ListSkeleton, SearchField, StaggerRow, ThumbIcon } from './panes';
 
 const BAN_REASONS = (['spam', 'fakeVotes', 'dealAbuse', 'harassment'] as const).map((k) => t(`manage.admin.banReasons.${k}`));
 
+/** Why an account is banned: the reason the admin gave, from the account's own history ("full: Spam" → "Spam"). */
+function BanReason({ userId }: { userId: Id<'users'> }) {
+  const rows = useQuery(api.admin.auditLog, { target: userId, limit: 20 });
+  const ban = rows?.find((row) => row.action === 'admin.user.ban');
+  const reason = ban?.detail?.replace(/^(full|account):\s*/, '');
+  // While it loads the cell is not there: a banned account is rare, and a placeholder would only flash.
+  if (!rows) return null;
+  return <Fact wide label={t('manage.more.users.reason')} value={reason || t('manage.more.users.noReason')} state={reason ? 'ok' : 'missing'} />;
+}
+
 /**
- * /manage/admin/users: find an account, see its venues, give or take the admin flag, ban or delete it. A tap on a row
- * opens its actions. `?q=` starts the search, `?user=<id>` opens that row (search everywhere links here with both).
+ * /manage/admin/users ("Leute"): find an account and see what it is (admin, member of which venue, banned since when
+ * and why), with what an admin does to it on the tile: give or take the admin flag, ban, unban, delete. `?q=` starts
+ * the search, `?user=<id>` puts that account first (search everywhere links here with both).
  */
 export function AdminUsers() {
   const router = useRouter();
   const run = useRowAction();
   const { q, user } = useLocalSearchParams<{ q?: string; user?: string }>();
   const [search, setSearch] = useState(q ?? '');
-  const [openId, setOpenId] = useState(user);
-  // A new search keeps the rows on screen until the new ones are in, so the list doesn't blink back to its skeleton.
-  const users = useKept(useQuery(api.adminContent.users, { search }));
+  // A new search keeps the tiles on screen until the new ones are in, so the list doesn't blink back to its skeleton.
+  const found = useKept(useQuery(api.adminContent.users, { search }));
+  const users = found && user ? [...found].sort((a, b) => Number(b._id === user) - Number(a._id === user)) : found;
   const setAdmin = useMutation(api.adminContent.setAdmin);
   const deleteUser = useMutation(api.adminContent.deleteUser);
   const banUser = useMutation(api.adminContent.banUser);
@@ -42,38 +56,40 @@ export function AdminUsers() {
       {!users ? (
         <ListSkeleton />
       ) : (
-        // Rows ↔ "nothing found": a cross-fade, not a jump.
+        // Tiles ↔ "nothing found": a cross-fade, not a jump.
         <Swap id={users.length === 0 ? 'empty' : 'rows'}>
           {users.length === 0 ? (
             <Message icon="person" title={t('manage.admin.noResults')} body={t('manage.admin.noUsers')} />
           ) : (
-            <Section footer={t(users.length >= 50 ? 'manage.admin.usersCapped' : 'manage.admin.rows', { count: users.length })}>
+            <View style={{ gap: space.md }}>
               {users.map((u, i) => {
                 const name: string = u.name ?? t('manage.admin.noName');
-                const open = u._id === openId;
                 return (
                   <StaggerRow key={u._id} index={i}>
-                    <ExpandRow
-                      leading={<ThumbIcon icon={u.isAdmin ? 'admin' : 'person'} />}
+                    <Tile
+                      // The mark and the badge say what the account is before anything is read.
+                      leading={<ThumbIcon icon={u.bannedAt ? 'shield' : u.isAdmin ? 'admin' : 'person'} />}
                       title={name}
-                      subtitle={[
-                        u.email ?? t('manage.admin.noEmail'),
-                        ...u.memberships.map((m) => `${t(`manage.team.role.${m.role}`, { defaultValue: m.role })} · ${m.organizerName ?? t('manage.admin.unknown')}`),
-                        t('manage.admin.since', { date: formatDate(u._creationTime) }),
-                        ...(u.bannedAt ? [t('manage.admin.bannedSince', { date: formatDate(u.bannedAt) })] : []),
-                      ].join('\n')}
-                      badge={
-                        u.isAdmin
-                          ? { label: t('manage.shell.admin'), tone: 'default' }
-                          : u.bannedAt
-                            ? { label: t(u.banFull ? 'manage.admin.bannedFull' : 'manage.admin.banned'), tone: 'muted' }
-                            : undefined
-                      }
-                      open={open}
-                      onToggle={() => setOpenId(open ? undefined : u._id)}
-                    />
-                    {open ? (
-                      <Tray>
+                      subtitle={u.email ?? t('manage.admin.noEmail')}
+                      kind={u.bannedAt ? t(u.banFull ? 'manage.admin.bannedFull' : 'manage.admin.banned') : u.isAdmin ? t('manage.shell.admin') : undefined}>
+                      <Facts>
+                        <Fact label={t('manage.more.users.since')} value={formatDate(u._creationTime)} />
+                        {u.memberships.map((m) => (
+                          <Fact
+                            key={m.organizerId}
+                            label={t(`manage.team.role.${m.role}`, { defaultValue: m.role })}
+                            value={m.organizerName ?? t('manage.admin.unknown')}
+                            onPress={() => router.push(`/manage/admin/organizer/${m.organizerId}` as Href)}
+                          />
+                        ))}
+                        {u.bannedAt ? (
+                          <>
+                            <Fact label={t('manage.more.users.bannedSince')} value={formatDate(u.bannedAt)} />
+                            <BanReason userId={u._id} />
+                          </>
+                        ) : null}
+                      </Facts>
+                      <Actions>
                         {/* A banned account: lifting the ban is what an admin came for. */}
                         {u.bannedAt ? (
                           <Button
@@ -91,15 +107,6 @@ export function AdminUsers() {
                             }
                           />
                         ) : null}
-                        {u.memberships.map((m) => (
-                          <Button
-                            key={m.organizerId}
-                            variant="tonal"
-                            icon="store"
-                            label={m.organizerName ?? t('manage.admin.venue')}
-                            onPress={() => router.push(`/manage/admin/organizer/${m.organizerId}` as Href)}
-                          />
-                        ))}
                         <Button
                           variant="tonal"
                           icon="admin"
@@ -137,12 +144,15 @@ export function AdminUsers() {
                             })
                           }
                         />
-                      </Tray>
-                    ) : null}
+                      </Actions>
+                    </Tile>
                   </StaggerRow>
                 );
               })}
-            </Section>
+              <ThemedText variant="caption" tone="secondaryLabel">
+                {t(users.length >= 50 ? 'manage.admin.usersCapped' : 'manage.admin.rows', { count: users.length })}
+              </ThemedText>
+            </View>
           )}
         </Swap>
       )}

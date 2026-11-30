@@ -10,6 +10,8 @@ import { internalAction, internalMutation, mutation, query, type MutationCtx, ty
 import { crewOf } from './crew';
 import { audit, authUserId, optionalUser, requireAdmin, requireUser } from './lib/access';
 import { fitsAge } from './lib/age';
+import { cached } from './lib/cache';
+import { cityBySlug } from './lib/city';
 import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
 import { isOver } from './lib/plan';
@@ -686,6 +688,72 @@ export const mine = query({
       }),
     );
     return out.filter((r) => r !== null).sort((a, b) => a.startsAt - b.startsAt);
+  },
+});
+
+const AROUND_AHEAD = 7 * DAY;
+const AROUND_MAX = 5;
+
+/**
+ * "Offene Runden" in the Pläne tab: rounds in the city's next week that still have a seat and that the viewer could
+ * ask to join (their age pool, not theirs already, host not removed, crew-only only for the crew). Guests and people
+ * without an age only learn whether there are any (`has`), as on the event page. The tab hides the group when
+ * there is nothing.
+ */
+export const around = query({
+  args: { citySlug: v.string(), now: v.number() }, // the client's clock, by the hour
+  handler: async (ctx, { citySlug, now }) => {
+    const [city, me] = await Promise.all([cityBySlug(ctx, citySlug), optionalUser(ctx)]);
+    const age = me ? ageOf(me, Date.now()) : undefined; // the server's clock picks the pool, as in `forEvent`
+    const viewer = !me ? ('guest' as const) : age === undefined ? ('noAge' as const) : ('ready' as const);
+    if (!city) return { viewer, has: false, rounds: [] };
+    // shortcut: looks at the next 100 rounds of every city and filters; give rounds a city index once there are more.
+    const all = await ctx.db
+      .query('rounds')
+      .withIndex('by_start', (q) => q.gt('startsAt', now).lt('startsAt', now + AROUND_AHEAD))
+      .take(100);
+    const get = cached(ctx);
+    const open = (
+      await Promise.all(
+        all.map(async (round) => {
+          const event = await get(round.eventId);
+          if (!event || event.status !== 'published' || event.cityId !== city._id) return null;
+          const members = await membersOf(ctx, round._id);
+          const accepted = members.filter((m) => m.status === 'accepted');
+          return accepted.length < round.spots ? { round, event, members, accepted } : null;
+        }),
+      )
+    ).filter((r) => r !== null);
+    if (!me || age === undefined) return { viewer, has: open.some((r) => !r.round.crewOnly), rounds: [] };
+
+    const pool = open.filter((r) => r.round.adult === isAdult(age) && r.round.hostId !== me._id && !r.members.some((m) => m.userId === me._id));
+    const crew = pool.length ? await crewIds(ctx, me) : new Set<string>();
+    const user = usersOf(ctx);
+    const rounds = (
+      await Promise.all(
+        pool.map(async ({ round, event, accepted }) => {
+          const host = await user(round.hostId);
+          if (!host || blocked(me, host) || !crewSees(round, me._id, crew, false)) return null;
+          // Nobody is offered a round with someone they removed (or who removed them): `join` would refuse it.
+          const ids = accepted.map((m) => m.userId);
+          if ((await visibleIds(ctx, me, ids, user)).length < ids.length) return null;
+          const place = event.placeId ? await get(event.placeId) : null;
+          return {
+            _id: round._id,
+            title: event.title,
+            startsAt: event.startsAt,
+            placeName: place?.status === 'published' ? place.name : null,
+            host: firstName(host.name),
+            people: round.groupSize + accepted.length,
+            spotsLeft: round.spots - accepted.length,
+            crew: crew.has(round.hostId),
+          };
+        }),
+      )
+    ).filter((r) => r !== null);
+    // The crew's rounds first, then by time.
+    rounds.sort((a, b) => Number(b.crew) - Number(a.crew) || a.startsAt - b.startsAt);
+    return { viewer, has: rounds.length > 0, rounds: rounds.slice(0, AROUND_MAX) };
   },
 });
 

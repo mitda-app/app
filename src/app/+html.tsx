@@ -6,6 +6,7 @@ import { Unbounded_800ExtraBold } from '@expo-google-fonts/unbounded/800ExtraBol
 import { ScrollViewStyleReset, useServerDocumentContext } from 'expo-router/html';
 import { Children, isValidElement, type PropsWithChildren, type ReactElement } from 'react';
 
+import { canvas } from '@/constants/palette';
 import { siteLd } from '@/utils/structured-data';
 
 // Static, so no title can end up in it; `<` escaped all the same, like JsonLd.
@@ -42,6 +43,7 @@ const has = (nodes: unknown, test: (node: ReactElement<{ name?: string }>) => bo
  * The web document. Expo's default with `lang="de"` (it says "en"): the site is German, and search engines and screen
  * readers go by it (docs/tech/SEO.md). Metadata from each route's `generateMetadata` arrives in `headNodes`; a route
  * without any is an app page: "mitda" and `noindex`. Icons are rendered from the logo by scripts/brand-assets.mjs.
+ * No web manifest on purpose: the site must not be installable as a web app, people should get the real app.
  * The bar colour is the app's background (`colors.background` in the theme) in light and dark.
  */
 export default function Root({ children }: PropsWithChildren) {
@@ -55,9 +57,8 @@ export default function Root({ children }: PropsWithChildren) {
         {/* viewport-fit=cover: so env(safe-area-inset-*) is real, for the tab bar above the home indicator. Zoom stays on. */}
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no, viewport-fit=cover" />
         <script dangerouslySetInnerHTML={{ __html: PAGE_LANGUAGE }} />
-        <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFCFD" />
-        <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D090B" />
-        <link rel="manifest" href="/manifest.webmanifest" />
+        <meta name="theme-color" media="(prefers-color-scheme: light)" content={canvas.light.background} />
+        <meta name="theme-color" media="(prefers-color-scheme: dark)" content={canvas.dark.background} />
         <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
         <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
         <link rel="apple-touch-icon" href="/apple-touch-icon.png" />

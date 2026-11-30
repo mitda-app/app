@@ -14,7 +14,7 @@ const MAX_TEXT = 80;
 
 /**
  * The search tab: everything upcoming and every place, whatever the feed's "Wann" and filters say.
- * `text` is matched against title, place name, address and the programme's acts and stages. `labelHits` = the categories whose (translated) label
+ * `text` is matched against title, place name, address, the description (and its translation) and the programme's acts and stages. `labelHits` = the categories whose (translated) label
  * the client found the text in, so "Musik" finds music events. `category` narrows to one category (the chips).
  * A series shows its next date only. Rows are the feed's cards, without weather.
  */
@@ -51,7 +51,7 @@ export const find = query({
       .map((event) => ({ event, place: (event.placeId && published.get(event.placeId)) || null }))
       .filter(({ event, place }) => {
         if (!inTown(place, args.town)) return false;
-        if (!hit(event.categories, [event.title, place?.name, place?.address, ...(event.program ?? []).flatMap((s) => [s.title, s.stage])])) return false;
+        if (!hit(event.categories, [event.title, place?.name, place?.address, event.description, event.descriptionAlt?.text, ...(event.program ?? []).flatMap((s) => [s.title, s.stage])])) return false;
         if (!event.seriesId) return true;
         if (series.has(event.seriesId)) return false;
         series.add(event.seriesId);
@@ -59,7 +59,7 @@ export const find = query({
       })
       .slice(0, LIMIT);
     const places = [...published.values()]
-      .filter((place) => inTown(place, args.town) && hit(place.categories, [place.name, place.address]))
+      .filter((place) => inTown(place, args.town) && hit(place.categories, [place.name, place.address, place.description, place.descriptionAlt?.text]))
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, LIMIT);
 

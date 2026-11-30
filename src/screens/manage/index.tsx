@@ -5,9 +5,12 @@ import { api } from '@convex/_generated/api';
 import { ListRow, Section } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { StaggerIn } from '@/components/stagger-in';
+import { Touchable } from '@/components/touchable';
+import { radius } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { Block, countText, Hero, Page, PageSkeleton } from './page';
+import { Block, countText, Hero, Page, PageSkeleton, ThumbIcon } from './page';
+import { Tile } from './tile';
 
 /** /manage: pick a venue (or go straight to the only one), start a join request, enter the admin area. */
 export function ManageIndex() {
@@ -35,19 +38,18 @@ export function ManageIndex() {
         <Message icon="store" title={t('manage.shell.emptyTitle')} body={t('manage.shell.empty')} action={{ label: t('manage.shell.join'), onPress: join }} />
       ) : (
         <Block title={t('manage.shell.organizers')}>
-          <Section>
-            {organizers.map((o, i) => (
-              <StaggerIn key={o._id} index={i}>
-                <ListRow
-                  icon="store"
+          {organizers.map((o, i) => (
+            <StaggerIn key={o._id} index={i}>
+              {/* A venue as a tile: its name, your role and where it stands, in the language of the pages behind it. */}
+              <Touchable accessibilityRole="link" href={`/manage/${o._id}` as Href} style={{ borderRadius: radius.xl, borderCurve: 'continuous' }}>
+                <Tile
+                  leading={<ThumbIcon icon="store" />}
                   title={o.name}
-                  subtitle={t(`manage.team.role.${o.role}`)}
-                  badge={o.trusted ? undefined : { label: t('manage.shell.inSetup'), tone: 'muted' }}
-                  onPress={() => router.push(`/manage/${o._id}` as Href)}
+                  subtitle={`${t(`manage.team.role.${o.role}`)} · ${t(`manage.shell.standing.${o.status === 'suspended' ? 'suspended' : o.trusted ? 'live' : 'setup'}`)}`}
                 />
-              </StaggerIn>
-            ))}
-          </Section>
+              </Touchable>
+            </StaggerIn>
+          ))}
         </Block>
       )}
       <Section>

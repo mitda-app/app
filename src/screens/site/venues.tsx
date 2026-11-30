@@ -44,6 +44,7 @@ export function Venues() {
       <SiteHero tone="ink" eyebrow={t('site.venues.eyebrow')} art={<EmptyTuesday hero />}>
         {/* The empty evening pale, the groups in flamingo: the picture beside it in two lines. */}
         <Pitch level={1} enter={0}>
+          {/* design-ok: a span of the Pitch headline in its second colour */}
           <Text style={{ color: onInk.muted }}>{empty}</Text>
           {'\n'}
           {groups}

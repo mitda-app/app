@@ -1,5 +1,5 @@
-// Funde's quick form (`finds.saveEvent`): add an event at any place of the city, or fill in what a found one lacks,
-// right in the list. The venue form stays one tap away for everything else (programme, picture, awareness).
+// The quick form (`finds.saveEvent`): add an event at any place of the city from the Eingang ("Event hinzufügen"), or
+// fill in what a found one lacks. The venue form stays one tap away for everything else (programme, picture, awareness).
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
@@ -18,6 +18,7 @@ import { t } from '@/i18n';
 import { EVENT_CATEGORIES } from '@/utils/categories';
 
 import { EventPresets, PickOne } from '../content/shared';
+import { DescriptionField } from '../description';
 import { Submit } from '../page';
 
 type Found = FunctionReturnType<typeof api.finds.newEvents>[number];
@@ -60,13 +61,13 @@ export function PlacePicker({ cityId, value, onChange }: { cityId: Id<'cities'>;
  * The quick form. `event`: a found event (its gaps are named on top and go as they are filled; "Speichern & freigeben"
  * publishes it); none: a new event, live on save. `onDone` closes the form.
  */
-export function QuickEvent({ event, cityId, onDone }: { event?: Found; cityId: Id<'cities'>; onDone: () => void }) {
+export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?: Found; cityId: Id<'cities'>; /** A new event's start (Programm: the day it was added on). */ startsAt?: number; onDone: () => void }) {
   const router = useRouter();
   const save = useMutation(api.finds.saveEvent);
   const { busy, error, run } = useRun();
   const [title, setTitle] = useState(event?.title ?? '');
   // A new one starts at the next full evening hour: the usual case, one tap to change.
-  const [startsAt, setStartsAt] = useState(() => event?.startsAt ?? Math.max(Math.ceil(Date.now() / HOUR) * HOUR, new Date().setHours(20, 0, 0, 0)));
+  const [startsAt, setStartsAt] = useState(() => event?.startsAt ?? start ?? Math.max(Math.ceil(Date.now() / HOUR) * HOUR, new Date().setHours(20, 0, 0, 0)));
   const [timeSet, setTimeSet] = useState(!event?.missing.includes('time'));
   const [place, setPlace] = useState<Picked | null>(event?.placeId && event.placeName ? { _id: event.placeId, name: event.placeName } : null);
   const [categories, setCategories] = useState<string[]>(event?.categories ?? []);
@@ -75,6 +76,7 @@ export function QuickEvent({ event, cityId, onDone }: { event?: Found; cityId: I
   const [priceMax, setPriceMax] = useState(event?.priceMax ?? undefined);
   const [ageMin, setAgeMin] = useState(event?.ageMin ?? undefined);
   const [ticketUrl, setTicketUrl] = useState(event?.ticketUrl ?? '');
+  const [description, setDescription] = useState(event?.description ?? '');
 
   // What still lacks, live: the line shrinks as the form fills.
   const missing = [!place && 'place', !timeSet && 'time', categories.length === 0 && 'categories', !isFree && priceMin === undefined && 'price'].filter((m): m is string => !!m);
@@ -93,6 +95,8 @@ export function QuickEvent({ event, cityId, onDone }: { event?: Found; cityId: I
       priceMax: isFree ? undefined : priceMax,
       ageMin,
       ticketUrl: ticketUrl.trim() || undefined,
+      // '' clears one it had; an empty field on a new one is left out.
+      description: description.trim() ? description : event?.description ? '' : undefined,
       publish,
     };
     if (await run(() => save(args), event ? f(publish ? 'filledLive' : 'filled') : f('added'))) onDone();
@@ -118,6 +122,11 @@ export function QuickEvent({ event, cityId, onDone }: { event?: Found; cityId: I
           }}
         />
       </Section>
+      <DescriptionField
+        value={description}
+        onChange={setDescription}
+        facts={{ kind: 'event', title, categories, placeName: place?.name, startsAt: timeSet ? startsAt : undefined, isFree, priceMin, priceMax, ageMin }}
+      />
       <Section title={t('manage.content.place')}>
         <PlacePicker cityId={cityId} value={place} onChange={setPlace} />
       </Section>

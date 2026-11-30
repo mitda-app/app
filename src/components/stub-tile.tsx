@@ -8,6 +8,9 @@ import { categoryColors, radius, space, timelineRow, type icons } from '@/consta
  * A small tile in a soft brand or category colour with one big line in the display font: the date of an event in a
  * list ("FR" over "28") and the way home's departure (a tram before "02:26", on one line). Ink text: the soft colours
  * are fixed, like a poster. It is only as wide as its content.
+ * @use The leading of a `ListRow`: an event's date on a place page ("FR" / "28", in the event's category colour), and the way home's leave time (flamingo, a tram in front, on its own line via `ListRow above`).
+ * @not A deal or social proof on a picture (`DealSticker`, `ProofSticker`). A label such as a category or solo (`Badge`). A time in running text (`ThemedText`).
+ * @limit `color` is a fixed soft brand or category colour; the text on it is ink in light and dark.
  */
 export function StubTile({ caption, big, color, icon }: { caption?: string; big: string; color: string; icon?: keyof typeof icons }) {
   return (

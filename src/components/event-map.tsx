@@ -35,7 +35,13 @@ const AREA_ALPHA = Math.round(mapArea.fill * 255)
   .toString(16)
   .padStart(2, '0');
 
-/** iOS: Apple Maps (expo-maps). Android: event-map.android.tsx, web: event-map.web.tsx (both MapLibre + OpenFreeMap). */
+/**
+ * iOS: Apple Maps (expo-maps). Android: event-map.android.tsx, web: event-map.web.tsx (both MapLibre + OpenFreeMap).
+ * @use The Karte tab's map: one pin per place with something on, in its category's colour; a tap on a pin is reported through `onPinPress`.
+ * @not Setting a coordinate by tapping (`PinPicker`). The way to one place from a page: the address row opens the maps app (`ListRow`).
+ * @limit The camera never moves on a prop change, except for a new `centre` and, on Android and web, the fit to the day's pins. Android and web take their buttons through `controls` (`MapControl`); iOS keeps the locate button in the
+ *   pinned row.
+ */
 export function EventMap({ pins: all, play, onPinPress, me, centre, focus, style }: EventMapProps) {
   const pins = useStaggeredPins(all, play);
   const brand = useBrand();

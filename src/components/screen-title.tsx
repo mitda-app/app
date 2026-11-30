@@ -17,6 +17,9 @@ import { i18n } from '@/i18n';
  * The one title style of every tab: the display font, one line, an optional control on the right.
  * A new text takes the old one's place (`Swap`; the leaving one is out of the layout, so nothing jumps). `from`: how far
  * to the side it glides in from, for a title that names a place on a line (a day).
+ * @use The display title at the top of a screen's content where `TitledScreen` or `Page` don't draw it: the search tab, the legal pages, the dashboard's overview pages.
+ * @not A tab root's title (`TitledScreen` with `title`). A pushed consumer page (`Page` with `title`, which shows `PageTitle`). A section inside a page (`SectionHeader`). A `ThemedText` with `variant="display"` typed in a screen.
+ * @limit One per screen, and never next to a native bar title. It is the page's h1 on the web.
  */
 export function ScreenTitle({ children, accessory, lines = 1, from }: { children: string; accessory?: ReactNode; lines?: number; from?: number }) {
   // The tabs stay mounted under every other page (the stack's anchor): only the screen in front holds the page's h1.
@@ -74,6 +77,9 @@ export const titleBreak = (): Pick<TextProps, 'android_hyphenationFrequency' | '
  * nothing scrolls. Scroll-linked, not an animation, so Reduce Motion keeps it. `children` gets the room to leave at the top.
  * A title that changes (`titleFrom`: see `ScreenTitle`) may wrap onto another line: the controls under it glide to their
  * new place on a spring, and so must the content (a list: `itemLayoutAnimation={slide}`).
+ * @use The frame of every tab root (Entdecken, Karte, Pläne, Konto): pass `scrollY` from `useTitleScroll()` and give the content the top room from the `inset` it is handed.
+ * @not A pushed page (`Page`, or `DetailPage` for an event or place). A sheet (`Sheet`). A full-screen brand moment (`Poster`). A header built in a screen, a panel around the title or a gradient faking a blur.
+ * @limit One per tab. Only controls go in `below`, each in a `Floating` on iOS (`DayBar` brings its own). It sets the toast clearance for the tab bar and mounts the web app banner itself.
  */
 export function TitledScreen({
   title,
@@ -220,6 +226,9 @@ export function useTitleScroll() {
  * One floating control in a tab's pinned row (the filter button, the days, the map's hints): a Liquid Glass capsule on
  * iOS (solid raised before iOS 26), plain on Android and web, where `TitledScreen`'s bar is the surface.
  * No overflow or opacity on or around the glass.
+ * @use Around each control in a `TitledScreen`'s `below` row: the filter button, the days, the map's hints.
+ * @not Cards, rows, backgrounds or anything in the content layer: glass is for controls only (`Card` for a padded surface). A button over a map (`MapControl`). Glass inside glass.
+ * @limit Only over a tab root's content, in the pinned row. iOS draws the capsule; Android and web get a plain `View`. No `overflow` or `opacity` on it or its parents.
  */
 export function Floating({ style, children }: { style?: ViewStyle; children: ReactNode }) {
   if (os !== 'ios') return <View style={style}>{children}</View>;

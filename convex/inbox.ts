@@ -5,7 +5,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query } from './_generated/server';
-import { dealOut, eventOut, hideItem, pendingChanges, pendingQueue, placeChangeOut, placesByCity, requestOut, seriesOut } from './admin';
+import { dealOut, eventOut, hideItem, pendingChanges, pendingQueue, placeChangeOut, placeLookOut, placesByCity, requestOut, seriesOut } from './admin';
 import { awarenessQueue } from './awareness';
 import { openReports, reportOut } from './reports';
 import { audit, demote, requireAdmin } from './lib/access';
@@ -21,8 +21,9 @@ const N = 100; // per source; the inbox is a working list, not an archive
 const PREVIEW = 140;
 
 const lane = v.union(...LANES.map((l) => v.literal(l)));
-const lookKind = v.union(v.literal('event'), v.literal('deal'), v.literal('series'));
-type LookKind = 'event' | 'deal' | 'series';
+// 'place': a trusted venue's new description went live (manage.updatePlace).
+const lookKind = v.union(v.literal('event'), v.literal('deal'), v.literal('series'), v.literal('place'));
+type LookKind = 'event' | 'deal' | 'series' | 'place';
 
 /** Every entry of every lane, most urgent first, with who has it open. `lane` narrows the entries; `counts` are always all. */
 export const list = query({
@@ -55,6 +56,10 @@ export const list = query({
           .take(N),
         ctx.db
           .query('eventSeries')
+          .withIndex('by_unseen', (q) => q.eq('unseen', true))
+          .take(N),
+        ctx.db
+          .query('places')
           .withIndex('by_unseen', (q) => q.eq('unseen', true))
           .take(N),
       ]),
@@ -204,6 +209,11 @@ export const list = query({
           .filter((s) => s.status === 'active' && !s.review)
           .map(async (s) => entry('look', 'series', s._id, { waitingSince: s._creationTime, title: s.title, venue: await venue(s.organizerId), card: await seriesOut(get, s) })),
       ),
+      Promise.all(
+        unseen[3]
+          .filter((p) => p.status === 'published')
+          .map(async (p) => entry('look', 'place', p._id, { waitingSince: p.verifiedAt, title: p.name, venue: await venue(p.organizerId), card: await placeLookOut(ctx, get, p) })),
+      ),
       // mail we could not put into a conversation
       Promise.all(
         mails.map((m) =>
@@ -266,8 +276,16 @@ export const release = mutation({
   },
 });
 
+async function pullDescription(ctx: Parameters<typeof clearClaim>[0], user: Doc<'users'>, id: string, reason: string) {
+  const place = (await lookItem(ctx, 'place', id)) as Doc<'places'>;
+  await ctx.db.patch(place._id, { description: undefined, descriptionAlt: undefined, unseen: undefined });
+  await clearClaim(ctx, claimKey('look', id));
+  await audit(ctx, { user }, 'admin.place.pullDescription', { organizerId: place.organizerId, target: id, detail: reason });
+  return { organizerId: place.organizerId, title: place.name };
+}
+
 async function lookItem(ctx: Parameters<typeof clearClaim>[0], kind: LookKind, id: string) {
-  const table = kind === 'event' ? 'events' : kind === 'deal' ? 'deals' : 'eventSeries';
+  const table = kind === 'event' ? 'events' : kind === 'deal' ? 'deals' : kind === 'series' ? 'eventSeries' : 'places';
   const docId = ctx.db.normalizeId(table, id);
   const doc = docId ? await ctx.db.get(docId) : null;
   if (!doc) throw new ConvexError('not found');
@@ -289,7 +307,8 @@ export const seen = mutation({
 
 /**
  * "Rausnehmen": the item is taken out of the feed (as admin.hide), leaves the `look` lane, the venue drops a trust level and
- * gets `reason` as a message about the item (that message is its notice).
+ * gets `reason` as a message about the item (that message is its notice). A place stays: what was looked at is its new
+ * description, so only that goes.
  */
 export const pull = mutation({
   args: { kind: lookKind, id: v.string(), reason: v.string() },
@@ -297,7 +316,7 @@ export const pull = mutation({
     const user = await requireAdmin(ctx);
     const body = checkReason(reason);
     if (!body) throw new ConvexError('bad reason');
-    const { organizerId, title } = await hideItem(ctx, user, kind, id, body);
+    const { organizerId, title } = kind === 'place' ? await pullDescription(ctx, user, id, body) : await hideItem(ctx, user, kind, id, body);
     if (organizerId) await post(ctx, await threadFor(ctx, { organizerId }), { from: 'admin', userId: user._id, body, about: { kind, id, title } });
     await demote(ctx, user, organizerId, `${kind}.pull ${id}`);
   },

@@ -135,7 +135,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
         // Closed then by its opening hours; unknown hours count as closed, as in the feed.
         closed: live && !!city && (!place.hours || !openAt(place.hours, wallClock(at, city.timezone))),
         deal: deal && planDeal(deal, plan.dealAge),
-        ...(live ? await imageFor(ctx, place) : { image: null, noImage: false, credit: null }),
+        ...(live ? await imageFor(ctx, place) : { image: null, noImage: false, credit: null, crop: null }),
         votes: voters.length,
         voters,
       };

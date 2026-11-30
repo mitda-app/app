@@ -1,4 +1,5 @@
-// "In den Kalender" on the web: one event as an iCalendar file (RFC 5545). No imports: runs under node:test.
+// "In den Kalender" on the web: one event as an iCalendar file (RFC 5545). Runs under node:test.
+import { clip } from './structured-data.ts';
 
 export type CalendarEntry = {
   /** The event's id: the same event always gets the same UID, so a second download updates the entry instead of doubling it. */
@@ -10,7 +11,12 @@ export type CalendarEntry = {
   location?: string;
   /** The public event link. */
   url: string;
+  /** The venue's words about it, in the viewer's language. */
+  description?: string;
 };
+
+/** The entry's notes: the description, shortened to a calendar's glance, a blank line, then the link. */
+export const notesFor = (e: Pick<CalendarEntry, 'description' | 'url'>) => (e.description ? `${clip(e.description, 600)}\n\n${e.url}` : e.url);
 
 /** 1767294000000 → "20260101T190000Z" */
 const utc = (ms: number) => new Date(ms).toISOString().replace(/[-:]|\.\d{3}/g, '');
@@ -33,7 +39,7 @@ export function icsFor(e: CalendarEntry, stamp = Date.now()) {
     `DTEND:${utc(e.endsAt)}`,
     `SUMMARY:${text(e.title)}`,
     ...(e.location ? [`LOCATION:${text(e.location)}`] : []),
-    `DESCRIPTION:${text(e.url)}`,
+    `DESCRIPTION:${text(notesFor(e))}`,
     `URL:${e.url}`,
     'END:VEVENT',
     'END:VCALENDAR',

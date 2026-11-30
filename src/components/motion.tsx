@@ -62,6 +62,8 @@ export const useHydrated = () => useSyncExternalStore(never, () => true, () => f
  * A block that is only sometimes there (an expanded tray, a tier card, a hint): it fades in and out instead of popping,
  * and siblings that are wrapped in `Appear` too slide to their new place on a spring. Purpose: state.
  * Reduce Motion: it still fades, nothing slides. Not for rows of a virtualized list (MOTION.md §7).
+ * @use A block that is only sometimes there (an expander, a tier card, a hint, a status): it fades in and out, and its `Appear` siblings slide to their new place.
+ * @not Content that changes in place (`Swap`). The first rows of a list or page arriving (`StaggerIn`). A whole list asked again (`useFadeThrough`). Rows of a virtualized list (`itemLayoutAnimation={slide}`).
  */
 export function Appear({ children, style, onLayout }: { children: ReactNode; style?: StyleProp<ViewStyle>; onLayout?: ViewProps['onLayout'] }) {
   const hydrated = useHydrated();
@@ -82,6 +84,9 @@ export const skeletonOut = fadeOut;
  * the layout, so nothing jumps. `id` says when it is new content; pass the text itself for text. Nothing on the first
  * frame: it is simply there. Purpose: state. Reduce Motion: a plain cross-fade. Web: a plain cross-fade too, as
  * Reanimated web pins a view that enters from custom start values to `position:absolute` at a stale spot once it ends.
+ * @use Text or a small block whose content changes in place: a title's day, a button's count, a live label. `id` says when it is new content.
+ * @not A number the user changes (`RollingNumber`). A block that comes and goes (`Appear`). A whole list asked again (`useFadeThrough`).
+ * @limit Web and Reduce Motion: a plain cross-fade.
  */
 export function Swap({ id, dx, children, style }: { id: string | number; dx?: number; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion();
@@ -149,6 +154,9 @@ export function useFadeThrough<T>(value: T | undefined, key: string) {
  * Arrival pop for the rare moments (MOTION.md "Delight moments"): plays each time `play` turns true.
  * Text and cards dip to `pop.from` and settle at 1, never past it (scaled-up text blurs). `art` (the hand, a sticker,
  * the logo) may overshoot to `pop.art`. Purpose: delight. Reduce Motion: nothing moves.
+ * @use The arrival pop of a rare moment: deal redeemed, plan shared, vote result, the Drop, setup done; in the dashboard the first event published, a submission approved, a deal's first redemption.
+ * @not Frequent actions, lists, menus, tab switches ("Bounce Everything"): they get `Appear`, `Swap` or nothing. A control changing state: the shared controls bring their own change.
+ * @limit Text and cards settle at 100 %, never past it; only brand art (`art`) overshoots.
  */
 export function Pop({ play, art, children, style }: { play: boolean; art?: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const reduce = useReducedMotion();
@@ -169,6 +177,9 @@ export function Pop({ play, art, children, style }: { play: boolean; art?: boole
  * Points at a block someone was sent to ("Du suchst deine Crew?"): a brand-surface halo fades in behind it, holds, and
  * fades out. Plays each time `play` changes to a new number above 0. Purpose: orientation. Opacity only, so it stays
  * under Reduce Motion (MOTION.md §6).
+ * @use Around a block someone was sent to by a link (Konto's "Du suchst deine Crew?" to Pläne, a feed link card to "Presse & Posts"): a brand-surface halo fades in, holds and fades out.
+ * @not Pointing at something nobody asked for. Teaching a control (`TipSpot`). The open row of a list (`ListRow` with `selected`).
+ * @limit The caller scrolls to the block and gives `play` a new number.
  */
 export function Spotlight({ play, children }: { play: number; children: ReactNode }) {
   const brand = useBrand();

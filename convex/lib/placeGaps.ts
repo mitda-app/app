@@ -3,11 +3,12 @@
 import type { Hours } from './hours.ts';
 
 /** `hours`: none at all. `hoursDays`: some weekdays unanswered (`days`, 0 = Mon). `picture`: no own picture (a stock photo doesn't count). */
-export type Gap = { key: 'hours' | 'picture' | 'categories' | 'tags' } | { key: 'hoursDays'; days: number[] };
-/** How many things a complete profile has: hours, picture, categories, tags. */
-export const GAP_TOTAL = 4;
+export type Gap = { key: 'hours' | 'picture' | 'categories' | 'tags' | 'description' } | { key: 'hoursDays'; days: number[] };
+/** How many things a complete profile has: hours, picture, categories, tags, description. */
+export const GAP_TOTAL = 5;
 
-type Profile = { hours?: Hours | null; categories: string[]; tags: string[]; imageId?: unknown; imageUrl?: string | null; imageHidden?: boolean };
+type Profile = { hours?: Hours | null; categories: string[]; tags: string[]; imageId?: unknown; imageUrl?: string | null; imageHidden?: boolean;
+  description?: string; pendingChange?: { description?: string } };
 
 export function placeGaps(p: Profile): Gap[] {
   const out: Gap[] = [];
@@ -17,5 +18,7 @@ export function placeGaps(p: Profile): Gap[] {
   if (!p.imageId && !p.imageUrl && !p.imageHidden) out.push({ key: 'picture' });
   if (p.categories.length === 0) out.push({ key: 'categories' });
   if (p.tags.length === 0) out.push({ key: 'tags' });
+  // A text waiting for review counts: the venue did its part.
+  if (!p.description && !p.pendingChange?.description) out.push({ key: 'description' });
   return out;
 }

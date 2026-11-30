@@ -137,6 +137,9 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
 /**
  * One tap to Apple or Google. iOS: Apple first (App Store rule 4.8: at least as prominent as Google).
  * Android: Google only (the rule doesn't apply there). Web: both, since iPhones open the vote page too.
+ * @use The Apple and Google buttons where the surface has its own layout around them: the welcome poster, the sign-in nudge sheet (`reserve`), the web vote page's offer card.
+ * @not A plain "sign in here" block on a page (`SignIn`, which adds the email link). An Apple or Google button built in a screen: order and prominence are a store rule.
+ * @limit It brings its own error line, haptic and legal note: callers add none. `scheme` on a surface that stays light or dark.
  */
 export function ProviderButtons({
   onStart,
@@ -180,7 +183,12 @@ export function ProviderButtons({
   );
 }
 
-/** The capsule text field of the brand posters (setup name, magic-link email), in the poster's colours. */
+/**
+ * The capsule text field of the brand posters (setup name, magic-link email), in the poster's colours.
+ * @use A text input on a `Poster` screen: the name in setup, the email and the code on the sign-in poster.
+ * @not A form line on a page or in a sheet (`Field`). The search field (`SearchField`). Anywhere off a poster: its colours come from `usePoster()`.
+ * @limit Poster surfaces only. Height `control.lg`. Give it an `aria-label`.
+ */
 export function BrandInput(props: Omit<TextInputProps, 'style' | 'placeholderTextColor'>) {
   const p = usePoster();
   const brand = useBrand();
@@ -266,6 +274,9 @@ function CodeEntry({ email }: { email: string }) {
  * The magic-link view of the sign-in poster (/welcome?email=1). Form: one field and one button at the top, so the
  * keyboard can never cover them. Sent: "check your inbox" and the code field at the top (same reason), the other actions at
  * the bottom, like the poster.
+ * @use Inside the welcome poster (`screens/welcome`) when it is opened with `?email=1`: the poster passes its colours and what Back does.
+ * @not Anywhere else. To offer the email link from a page, use `SignIn`: its text link opens this view. An email field for something other than sign-in (`Field`).
+ * @limit Poster surface only. It owns its haptics and its error line.
  */
 export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: string; card: string; onBack: () => void }) {
   const { sendMagicLink, pending } = useSendEmailMagicLink(api.auth);
@@ -321,6 +332,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
           </ThemedText>
           <ThemedText style={{ color: muted }}>
             {before}
+            {/* design-ok: the address stands out as a bold span inside the sentence */}
             <Text style={{ color: fg, fontWeight: '600' }}>{sentTo}</Text>
             {after}
           </ThemedText>
@@ -376,7 +388,12 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
   );
 }
 
-/** Apple + Google up front; the email link is a grey text link that opens its own screen. */
+/**
+ * Apple + Google up front; the email link is a grey text link that opens its own screen.
+ * @use The sign-in block on a page that needs an account to go on: Konto signed out, an invite, the crew link, a round page, the dashboard signed out. `intro` says why.
+ * @not The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see.
+ * @limit It brings its own error line, haptics and legal note. After sign-in `SetupGate` moves on: the screen does not navigate.
+ */
 export function SignIn({ intro }: { intro?: string }) {
   const router = useRouter();
   return (
@@ -400,6 +417,9 @@ export function SignIn({ intro }: { intro?: string }) {
 /**
  * Soft sign-up prompt for guests on the public pages (vote, list; SHARING.md, SOCIAL.md "Sign-ups"): concrete benefits,
  * never a wall. Without `onPress` the button opens the sign-in right here (web has no sheets).
+ * @use The sign-up invitation to a guest on a public page, under the content they came for: a shared list today. `rows` are the concrete benefits.
+ * @not A page that needs an account (`SignIn`, or `ScreenMessage` with the sign-in). The web vote page's offer (`NextStep`). A second story card on the same screen.
+ * @limit It is a `StoryCard` (poster surface): below the content, never in front of it.
  */
 export function SignUpPrompt({ title, rows, cta, onPress }: { title: string; rows: readonly StoryRow[]; cta: string; onPress?: () => void }) {
   const [open, setOpen] = useState(false);

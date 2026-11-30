@@ -15,6 +15,9 @@ const SIGN_IN = ['/nudge', '/welcome'];
  * screen if one is open; set up already → just close the sign-in screen. Bans ("Bans"): a full ban on this device or
  * account holds /blocked open until it is lifted; a banned account gets the /banned popup once per app start.
  * Renders nothing.
+ * @use Mounted once in the root layout (`src/app/_layout.tsx`), inside the auth provider.
+ * @not Anywhere else. A screen that routes to /setup, /blocked or /banned by itself after sign-in: this is the one place that does. Returning to an invite (`ResumeInvite`).
+ * @limit The screens it holds open (/setup, /blocked) call `useHeldOpen`.
  */
 export function SetupGate() {
   const me = useMe();

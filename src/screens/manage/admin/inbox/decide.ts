@@ -6,18 +6,40 @@ import type { FunctionReturnType } from 'convex/server';
 import { useEffect, useState } from 'react';
 
 import { api } from '@convex/_generated/api';
-import { claimKey } from '@convex/lib/inbox';
+import { claimKey, urgency } from '@convex/lib/inbox';
 import { MIN } from '@convex/lib/time';
 
 import { without } from './logic';
 
 export type Inbox = FunctionReturnType<typeof api.inbox.list>;
-export type Entry = Inbox['entries'][number];
+type Served = Inbox['entries'][number];
+/** A question a source asks (`finds.queue`) and a place OpenStreetMap brought (`finds.foundPlaces`). */
+export type Ask = FunctionReturnType<typeof api.finds.queue>[number];
+export type Spotted = FunctionReturnType<typeof api.finds.foundPlaces>['places'][number];
+type Composed<K extends string, C> = { key: string; lane: 'find'; kind: K; id: string; urgency: number; waitingSince: number | null; due: number | null; title: string; venue: null; claim: null; card: C };
+/**
+ * The Funde lane's own entries. They are composed here from the finds queries, not merged into `inbox.list` on the
+ * server (convex/finds.ts keeps its queries; the nav badge counts the digest only). Found events are `inbox.list`'s own
+ * `event` entries (`isFound` in ./logic.ts).
+ */
+export type FindEntry = Composed<'ask', Ask> | Composed<'foundPlace', Spotted>;
+export type Entry = Served | FindEntry;
 export type EntryOf<K extends Entry['kind']> = Extract<Entry, { kind: K }>;
-export type ReviewKind = 'event' | 'deal' | 'series' | 'placeChange';
+
+/** The finds as entries of the stream: a question is as urgent as a waiting item with that date; found places are live already and come last. */
+export function findEntries(queue: Ask[], places: Spotted[], now: number): FindEntry[] {
+  return [
+    ...queue.map((r) => {
+      const due = r.event?.startsAt ?? r.fact?.startsAt ?? null;
+      const title = r.event?.title ?? r.place?.name ?? r.spot?.name ?? r.fact?.title ?? '';
+      return { key: `find:${r._id}`, lane: 'find' as const, kind: 'ask' as const, id: r._id, urgency: urgency({ lane: 'review', waitingSince: r.askedAt, due }, now), waitingSince: r.askedAt, due, title, venue: null, claim: null, card: r };
+    }),
+    ...places.map((p, i) => ({ key: `find:${p.findId}`, lane: 'find' as const, kind: 'foundPlace' as const, id: p.findId, urgency: -i, waitingSince: null, due: null, title: p.name, venue: null, claim: null, card: p })),
+  ];
+}
 
 /** Every open inbox list without the entries `gone` matches. */
-function drop(store: OptimisticLocalStore, gone: (e: Entry) => boolean) {
+function drop(store: OptimisticLocalStore, gone: (e: Served) => boolean) {
   for (const { args, value } of store.getAllQueries(api.inbox.list)) if (value) store.setQuery(api.inbox.list, args, without(value, gone));
 }
 const dropKey = (store: OptimisticLocalStore, key: string) => drop(store, (e) => e.key === key);
@@ -38,6 +60,14 @@ export function useDecisions() {
     rejectRequest: useMutation(api.admin.rejectRequest).withOptimisticUpdate((s, a) => dropKey(s, claimKey('request', a.requestId))),
     attach: useMutation(api.inbound.attach).withOptimisticUpdate((s, a) => dropKey(s, claimKey('mail', a.id))),
     dismiss: useMutation(api.inbound.dismiss).withOptimisticUpdate((s, a) => dropKey(s, claimKey('mail', a.id))),
+    answer: useMutation(api.finds.decide).withOptimisticUpdate((s, { findId }) => {
+      const q = s.getQuery(api.finds.queue, {});
+      if (q) s.setQuery(api.finds.queue, {}, q.filter((x) => x._id !== findId));
+    }),
+    checkPlace: useMutation(api.finds.checkPlace).withOptimisticUpdate((s, { findId }) => {
+      const q = s.getQuery(api.finds.foundPlaces, {});
+      if (q) s.setQuery(api.finds.foundPlaces, {}, { total: q.total - 1, places: q.places.filter((x) => x.findId !== findId) });
+    }),
   };
 }
 

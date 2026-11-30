@@ -1,5 +1,5 @@
 // Admin side of the venue dashboard (docs/tech/MANAGE.md): review queue, requests, organizers, stale content.
-import { ConvexError, v } from 'convex/values';
+import { ConvexError, v, type ObjectType } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
@@ -10,8 +10,12 @@ import { audit, claimable, countApproval, demote, isTrusted, requireAdmin, tellL
 import { dealAgeMin } from './lib/age';
 import { cached } from './lib/cache';
 import { countFind } from './lib/findStats';
-import { cleanImageUrl, imageFor } from './lib/images';
-import { checkCoords, checkPriceLevel, checkReason, checkSite, labels, text } from './lib/manage';
+import { cleanCrop, cleanImageUrl, imageFor } from './lib/images';
+import { claim } from './lib/awareness';
+import { noteOrigins } from './lib/facts';
+import { checkCoords, checkPriceLevel, checkReason, checkSite, checkUrl, labels, placeChange, text } from './lib/manage';
+import { checkDescription } from './lib/description';
+import { translateLater } from './descriptions';
 import { validHours } from './lib/hours';
 import { notifyOrganizer, notifyUser } from './lib/notify';
 import { placeGaps } from './lib/placeGaps';
@@ -122,6 +126,7 @@ export async function eventOut(ctx: QueryCtx, get: Get, e: Doc<'events'>) {
     ageMin: e.ageMin ?? null,
     ageMax: e.ageMax ?? null,
     ticketUrl: e.ticketUrl ?? null,
+    description: e.description ?? null, // venue text: admins review it like the title
     source: e.source,
     sourceUrl: e.sourceUrl ?? null, // where the finder read it (docs/tech/FINDS.md)
     status: e.status,
@@ -182,6 +187,7 @@ export async function seriesOut(get: Get, s: Doc<'eventSeries'>) {
     nth: s.nth ?? null,
     startsOn: s.startsOn,
     endsOn: s.endsOn ?? null,
+    description: s.description ?? null,
     status: s.status,
     review: s.review ?? null,
     reviewNote: s.reviewNote ?? null,
@@ -248,14 +254,28 @@ export async function requestOut(get: Get, r: Doc<'requests'>, placesOf: (cityId
   };
 }
 
-/** A place whose name/address change waits, as the inbox shows it. */
+/** A place whose name/address or description change waits, as the inbox shows it: the live values and `pendingChange` (description: only when a new text waits). */
 export async function placeChangeOut(ctx: QueryCtx, get: Get, p: Doc<'places'>) {
   return {
     _id: p._id,
     name: p.name,
     address: p.address,
+    description: p.description ?? null,
     pendingChange: p.pendingChange!,
     gaps: placeGaps(p),
+    ...(await imageFor(ctx, p)),
+    organizerId: p.organizerId ?? null,
+    organizerName: await nameOf(get, p.organizerId),
+  };
+}
+
+/** A place whose new description a trusted venue put live, as the inbox's `look` lane shows it. */
+export async function placeLookOut(ctx: QueryCtx, get: Get, p: Doc<'places'>) {
+  return {
+    _id: p._id,
+    name: p.name,
+    address: p.address,
+    description: p.description ?? null,
     ...(await imageFor(ctx, p)),
     organizerId: p.organizerId ?? null,
     organizerName: await nameOf(get, p.organizerId),
@@ -507,14 +527,18 @@ export async function decide(ctx: MutationCtx, user: Doc<'users'>, kind: ReviewK
     if (!place?.pendingChange) throw new ConvexError('not pending');
     organizerId = place.organizerId;
     title = place.name;
+    const described = approve && place.pendingChange.description !== undefined && place.pendingChange.description !== place.description;
     await ctx.db.patch(place._id, {
       ...(approve && {
-        ...place.pendingChange,
+        ...place.pendingChange, // a waiting description comes with it
         townId: await townIdFor(ctx, place.cityId, place.pendingChange.address),
       }),
+      ...(described && { descriptionAlt: undefined }),
       pendingChange: undefined,
       reviewNote,
     });
+    if (described) await translateLater(ctx, 'places', place._id);
+    await noteOrigins(ctx, place, 'venue'); // what goes live now is what the venue wrote
   } else if (kind === 'event') {
     const eventId = ctx.db.normalizeId('events', id);
     const event = eventId ? await ctx.db.get(eventId) : null;
@@ -734,102 +758,130 @@ export const setTrust = mutation({
  * Every place field, for admins; only what is sent changes. Name and address apply at once (and drop a waiting change).
  * Uploaded pictures go through the venue form (manage.updatePlace as admin); here only the link and the "no picture" switch.
  */
+const placeArgs = {
+  placeId: v.id('places'),
+  lat: v.optional(v.number()),
+  lng: v.optional(v.number()),
+  radiusM: v.optional(v.number()), // a big site's reach; 0 = a point again
+  entrances: v.optional(v.array(entrance)), // every way in; [] = none
+  status: v.optional(v.union(v.literal('published'), v.literal('hidden'))),
+  verified: v.optional(v.boolean()),
+  name: v.optional(v.string()),
+  address: v.optional(v.string()),
+  categories: v.optional(v.array(v.string())),
+  setting: v.optional(setting),
+  priceLevel: v.optional(v.number()),
+  tags: v.optional(v.array(v.string())),
+  imageUrl: v.optional(v.union(v.string(), v.null())), // null removes the link
+  imageHidden: v.optional(v.boolean()),
+  imageCrop: imageArgs.imageCrop, // with imageUrl (no venue): null clears it, unset keeps it while the link stays
+  tier,
+  hypeOverride: v.optional(v.union(hypeOverride, v.null())), // null = automatic (docs/tech/HYPE.md)
+  hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown (as manage.updatePlace)
+  description: v.optional(v.string()), // live at once; '' clears
+  image: v.optional(v.object(imageArgs)), // upload, link and switch as the venue form sends them; wins over imageUrl / imageHidden
+};
+
 export const updatePlace = mutation({
-  args: {
-    placeId: v.id('places'),
-    lat: v.optional(v.number()),
-    lng: v.optional(v.number()),
-    radiusM: v.optional(v.number()), // a big site's reach; 0 = a point again
-    entrances: v.optional(v.array(entrance)), // every way in; [] = none
-    status: v.optional(v.union(v.literal('published'), v.literal('hidden'))),
-    verified: v.optional(v.boolean()),
-    name: v.optional(v.string()),
-    address: v.optional(v.string()),
-    categories: v.optional(v.array(v.string())),
-    setting: v.optional(setting),
-    priceLevel: v.optional(v.number()),
-    tags: v.optional(v.array(v.string())),
-    imageUrl: v.optional(v.union(v.string(), v.null())), // null removes the link
-    imageHidden: v.optional(v.boolean()),
-    tier,
-    hypeOverride: v.optional(v.union(hypeOverride, v.null())), // null = automatic (docs/tech/HYPE.md)
-    hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown (as manage.updatePlace)
-    image: v.optional(v.object(imageArgs)), // upload, link and switch as the venue form sends them; wins over imageUrl / imageHidden
-  },
-  handler: async (ctx, { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, ...args }) => {
-    const user = await requireAdmin(ctx);
-    checkCoords(lat, lng);
-    if (hours && !validHours(hours)) throw new ConvexError('bad hours');
-    const place = await ctx.db.get(placeId);
-    if (!place) throw new ConvexError('no place');
-    // Checked against the pin this save leaves; what wasn't sent stays.
-    const site =
-      radiusM === undefined && entrances === undefined
-        ? null
-        : checkSite({ lat: lat ?? place.lat, lng: lng ?? place.lng }, radiusM ?? place.radiusM, entrances ?? place.entrances);
-    const imageUrl = imageLink(args.imageUrl ?? undefined);
-    const pictured = image && (await imageDoc(ctx, image, place));
-    const identity = placeText(args);
-    const town = identity.address !== undefined && {
-      townId: await townIdFor(ctx, place.cityId, identity.address),
-    };
-    // patch() deletes fields passed as undefined, so only include what was sent
-    const patch = {
-      ...(lat !== undefined && { lat }),
-      ...(lng !== undefined && { lng }),
-      ...site, // unset fields are deleted: that is how a site becomes a point again
-      ...(status && { status }),
-      ...(verified && { verifiedAt: Date.now() }),
-      ...identity,
-      ...town,
-      ...(Object.keys(identity).length > 0 && {
-        pendingChange: undefined,
-        reviewNote: undefined,
-      }),
-      ...(args.categories && {
-        categories: labels(args.categories, 10, 'bad categories'),
-      }),
-      ...(args.setting && { setting: args.setting }),
-      ...(args.priceLevel !== undefined && {
-        priceLevel: checkPriceLevel(args.priceLevel),
-      }),
-      ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
-      ...(args.imageUrl !== undefined && imageUrl !== place.imageUrl && { imageUrl, imageCopyId: undefined }), // a new link gets a new copy
-      ...(args.imageHidden !== undefined && {
-        imageHidden: args.imageHidden || undefined,
-      }),
-      ...(args.tier && {
-        tier: args.tier === 'normal' ? undefined : args.tier,
-      }),
-      ...(args.hypeOverride !== undefined && {
-        hypeOverride: args.hypeOverride ?? undefined,
-      }),
-      // Edited hours lose the OSM source mark, as in the venue form.
-      ...pictured,
-      ...(hours !== undefined && { hours: hours ? { week: hours.week, ...(hours.unset?.length && { unset: hours.unset }), ...(hours.exceptions?.length && { exceptions: hours.exceptions }) } : undefined }),
-    };
-    await ctx.db.patch(placeId, patch);
-    if (pictured) await mirrorImages(ctx, [{ table: 'places', id: placeId }]); // imageDoc already dropped a replaced copy
-    else if ('imageCopyId' in patch) {
-      if (place.imageCopyId) await ctx.storage.delete(place.imageCopyId);
-      await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
-    }
-    // The venue's "you are live" moment: its hidden place goes public. Not for the house organizer's (ours).
-    if (status === 'published' && place.status === 'hidden' && place.organizerId && !(await ctx.db.get(place.organizerId))?.isHouse) {
-      await notifyOrganizer(ctx, place.organizerId, {
-        kind: 'place.published',
-        target: placeId,
-        targetKind: 'place',
-        title: identity.name ?? place.name,
-      });
-    }
-    await audit(ctx, { user }, 'admin.place.update', {
-      organizerId: place.organizerId,
-      target: placeId,
-      detail: Object.keys(patch).join(','),
-    });
-  },
+  args: placeArgs,
+  handler: async (ctx, args) => patchPlace(ctx, await requireAdmin(ctx), args),
 });
+
+/**
+ * An admin's change of a place, by the editor (`updatePlace`) or by one fact (`facts.patchPlace`, which also sends
+ * `website`: null removes it, and `awareness`: every ticked signal, live at once).
+ */
+export async function patchPlace(
+  ctx: MutationCtx,
+  user: Doc<'users'>,
+  { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, description: rawDescription, website, awareness, ...args }: ObjectType<typeof placeArgs> & { website?: string | null; awareness?: string[] },
+) {
+  checkCoords(lat, lng);
+  if (hours && !validHours(hours)) throw new ConvexError('bad hours');
+  const place = await ctx.db.get(placeId);
+  if (!place) throw new ConvexError('no place');
+  // Checked against the pin this save leaves; what wasn't sent stays.
+  const site =
+    radiusM === undefined && entrances === undefined
+      ? null
+      : checkSite({ lat: lat ?? place.lat, lng: lng ?? place.lng }, radiusM ?? place.radiusM, entrances ?? place.entrances);
+  const imageUrl = imageLink(args.imageUrl ?? undefined);
+  const pictured = image && (await imageDoc(ctx, image, place));
+  const identity = placeText(args);
+  const town = identity.address !== undefined && {
+    townId: await townIdFor(ctx, place.cityId, identity.address),
+  };
+  const description = rawDescription === undefined ? place.description : checkDescription(rawDescription);
+  const described = description !== place.description;
+  const link = website === undefined ? undefined : (checkUrl(website ?? undefined) ?? null); // null = remove it
+  // patch() deletes fields passed as undefined, so only include what was sent
+  const patch = {
+    ...(lat !== undefined && { lat }),
+    ...(lng !== undefined && { lng }),
+    ...site, // unset fields are deleted: that is how a site becomes a point again
+    ...(status && { status }),
+    ...(verified && { verifiedAt: Date.now() }),
+    ...identity,
+    ...town,
+    ...(Object.keys(identity).length > 0 && {
+      pendingChange: undefined,
+      reviewNote: undefined,
+    }),
+    // The admin's text is live; a venue's text that waited for review is settled by it (name/address keep waiting).
+    ...(described && {
+      description,
+      descriptionAlt: undefined,
+      ...(Object.keys(identity).length === 0 && { pendingChange: placeChange(place, place.pendingChange, { description: null }) }),
+    }),
+    ...(args.categories && {
+      categories: labels(args.categories, 10, 'bad categories'),
+    }),
+    ...(args.setting && { setting: args.setting }),
+    ...(args.priceLevel !== undefined && {
+      priceLevel: checkPriceLevel(args.priceLevel),
+    }),
+    ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
+    ...(args.imageUrl !== undefined && imageUrl !== place.imageUrl && { imageUrl, imageCopyId: undefined, imageCrop: undefined }), // a new link gets a new copy, unframed
+    ...(args.imageCrop !== undefined && { imageCrop: cleanCrop(args.imageCrop) }),
+    ...(args.imageHidden !== undefined && {
+      imageHidden: args.imageHidden || undefined,
+    }),
+    ...(args.tier && {
+      tier: args.tier === 'normal' ? undefined : args.tier,
+    }),
+    ...(args.hypeOverride !== undefined && {
+      hypeOverride: args.hypeOverride ?? undefined,
+    }),
+    // Edited hours lose the OSM source mark, as in the venue form.
+    ...pictured,
+    ...(hours !== undefined && { hours: hours ? { week: hours.week, ...(hours.unset?.length && { unset: hours.unset }), ...(hours.exceptions?.length && { exceptions: hours.exceptions }) } : undefined }),
+    // Another site is one nobody read yet: the finder reads it on its next round (finds.ts `fillPlace`).
+    ...(link !== undefined && link !== (place.website ?? null) && { website: link ?? undefined, websiteAt: undefined, websiteKind: undefined }),
+    ...(awareness && claim(awareness, [], true)),
+  };
+  await ctx.db.patch(placeId, patch);
+  await noteOrigins(ctx, place, 'admin');
+  if (described) await translateLater(ctx, 'places', placeId);
+  if (pictured) await mirrorImages(ctx, [{ table: 'places', id: placeId }]); // imageDoc already dropped a replaced copy
+  else if ('imageCopyId' in patch) {
+    if (place.imageCopyId) await ctx.storage.delete(place.imageCopyId);
+    await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
+  }
+  // The venue's "you are live" moment: its hidden place goes public. Not for the house organizer's (ours).
+  if (status === 'published' && place.status === 'hidden' && place.organizerId && !(await ctx.db.get(place.organizerId))?.isHouse) {
+    await notifyOrganizer(ctx, place.organizerId, {
+      kind: 'place.published',
+      target: placeId,
+      targetKind: 'place',
+      title: identity.name ?? place.name,
+    });
+  }
+  await audit(ctx, { user }, 'admin.place.update', {
+    organizerId: place.organizerId,
+    target: placeId,
+    detail: Object.keys(patch).join(','),
+  });
+}
 
 /** How an event ranks (docs/tech/RANKING.md): its own tier (null = like its place), the ages it suits best, and its social-proof override (null = automatic). */
 export const rankEvent = mutation({
@@ -913,7 +965,7 @@ export async function hideItem(ctx: MutationCtx, user: Doc<'users'>, kind: HideK
     organizerId = place.organizerId;
     title = place.name;
     // places.reviewNote belongs to name/address changes, so the reason lives in the audit and activity rows only.
-    await ctx.db.patch(place._id, { status: 'hidden' });
+    await ctx.db.patch(place._id, { status: 'hidden', unseen: undefined });
   }
   await clearClaim(ctx, claimKey('look', id));
   await audit(ctx, { user }, `admin.${kind}.hide`, {

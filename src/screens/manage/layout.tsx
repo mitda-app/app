@@ -18,7 +18,11 @@ export function ManageLayout() {
       {/* Parent (root stack) options: its header shows only while there is no nested stack to own one. */}
       <Stack.Screen options={{ headerShown: !isAuthenticated }} />
       {isAuthenticated ? (
-        <Stack screenOptions={stackScreenOptions} />
+        <Stack screenOptions={stackScreenOptions}>
+          {/* Both have tabs with a stack per tab: their bars are the only ones. */}
+          <Stack.Screen name="admin" options={{ headerShown: false }} />
+          <Stack.Screen name="[org]" options={{ headerShown: false }} />
+        </Stack>
       ) : (
         <Page title={t('manage.shell.title')}>{isLoading ? <PageSkeleton /> : <SignIn intro={t('manage.shell.signInIntro')} />}</Page>
       )}

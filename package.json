@@ -1,6 +1,6 @@
 {
   "name": "mitda",
-  "version": "1.25.0",
+  "version": "1.31.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",
@@ -77,6 +77,8 @@
     "api:check": "node scripts/api-check.mjs",
     "api:save": "node scripts/api-check.mjs --save",
     "reader:check": "node --no-warnings scripts/reader-check.mjs",
+    "design:check": "node --no-warnings scripts/design-check.mjs",
+    "design:test": "node --no-warnings --test scripts/design-check.test.mjs src/constants/palette.test.ts",
     "deploy:backend": "node scripts/version-check.mjs && node scripts/api-check.mjs && npx convex deploy",
     "postinstall": "node -e \"require('fs').mkdirSync('public',{recursive:true});for(const f of ['maplibre-gl-worker.mjs','maplibre-gl.css'])require('fs').copyFileSync('node_modules/maplibre-gl/dist/'+f,'public/'+f)\""
   },

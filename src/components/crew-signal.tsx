@@ -12,7 +12,12 @@ import { people } from '@/utils/people';
  */
 export type Names = string[] & { how?: 'super' | 'been' };
 
-/** The friend-signal line: "Lena und Max haben’s auf dem Schirm". `compact` for feed cards (one line). */
+/**
+ * The friend-signal line: "Lena und Max haben’s auf dem Schirm". `compact` for feed cards (one line).
+ * @use Which crew members have an event or place on their radar or have been there: on feed and rail cards (`compact`) and in the title block of event and place pages.
+ * @not An `AvatarStack` with a hand-written sentence beside it. Signals that are not about the crew: "Neu", "Heute was los" (the card's one label, `ProofSticker`).
+ * @limit `CardFrame` already renders it from `signal`: don't add a second. Nothing without names.
+ */
 export function CrewSignal({ names, compact }: { names: Names | undefined; compact?: boolean }) {
   if (!names?.length) return null;
   const sentence = t(names.how === 'super' ? 'visits.crew.super' : names.how === 'been' ? 'visits.crew.been' : 'social.crew.signal', { who: people(names), count: names.length });

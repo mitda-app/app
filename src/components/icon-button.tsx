@@ -7,6 +7,9 @@ import { colors, control, radius, touchTarget, type iconSize, type icons } from 
 /**
  * Round icon-only button, always a full touch target (`sm` through hitSlop). `fill` sits on a grey disc (close, stepper), `plain` has none (row
  * accessories, card corners). The label is required: it is all a screen reader gets.
+ * @use A button that is only an icon: close, a stepper's ends, a row's accessory, a card's corner. `fill` on a grey disc, `plain` without one.
+ * @not An action with room for its words (`Button`, with `icon`). A glyph that does nothing (`Icon`). The ··· of a page (`PageMenu`). A back button: the native bar draws it.
+ * @limit `label` is required. Always a full touch target; `sm` only in a row of chips.
  */
 export function IconButton({
   icon,

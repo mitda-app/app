@@ -15,9 +15,6 @@ export const FALLBACK_CENTER = { lat: 50.8322, lng: 12.9252 };
 /** Zoom after the locate button: the streets around the viewer. */
 export const ME_ZOOM = 15;
 
-// OpenFreeMap: free vector tiles, no key (web + Android). shortcut: no SLA; self-host a Protomaps extract if it gets flaky.
-export const MAP_STYLE = { light: 'https://tiles.openfreemap.org/styles/positron', dark: 'https://tiles.openfreemap.org/styles/dark' };
-
 const fromCentre = (p: Pin, c: LatLng) => Math.hypot((p.lng - c.lng) * Math.cos((c.lat * Math.PI) / 180), p.lat - c.lat);
 /** Nearest to the region's centre first: the order pins pop in. */
 export const centreOut = (pins: Pin[], centre: LatLng) => [...pins].sort((a, b) => fromCentre(a, centre) - fromCentre(b, centre));

@@ -8,6 +8,8 @@ import { pulse } from '@/utils/pulse';
 /**
  * Tells the server this install is in use (docs/tech/NUMBERS.md): on app start, on every return to the foreground and
  * while it stays there, at most every 10 minutes (`pulse`), and right away when someone signs in or out. Renders nothing.
+ * @use Mounted once in the root layout (`src/app/_layout.tsx`), inside the auth provider.
+ * @not Anywhere else: a second one sends every beat twice. A one-off beat from code calls `pulse` (`utils/pulse.ts`).
  */
 export function Pulse() {
   const { isLoading } = useConvexAuth();

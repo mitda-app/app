@@ -1,6 +1,7 @@
 // Reading events out of a source's page (docs/tech/FINDS.md "Reading a source"). Pure, so node:test loads it.
 // Structured data first (iCal, schema.org JSON-LD); an LLM only reads pages that have neither, and every fact it
 // returns must be backed by the page's own words (`backed`). Facts only, never the page's texts or pictures.
+import { checkDescription, copiedFrom } from './description.ts';
 import type { Range } from './hours.ts';
 import { parseOpeningHours } from './osmHours.ts';
 import { fold } from './search.ts';
@@ -25,6 +26,7 @@ export type Fact = {
   setting?: 'indoor' | 'outdoor' | 'mixed';
   image?: string; // the event's own picture on the source's page
   imageCredit?: string; // who the page says made it; else the source is credited
+  description?: string; // the model's own summary (`ownWords`), a draft for admins: never the source's text
 };
 
 /** What an event can be. The place kinds (bar, club, …) are for places. */
@@ -323,7 +325,19 @@ export type Read = {
   categories?: string[] | null; // of EVENT_CATEGORIES, only when the page makes it plain
   setting?: string | null; // 'outdoor' only when the page says open air
   quote: string; // the page's own words that state the day (and the time)
+  summary?: string | null; // the model's own words about the event: becomes `description` only through `ownWords`
 };
+
+/** The model's summary as a description draft, or nothing: it must pass `checkDescription` and not repeat the page word for word. */
+export function ownWords(said: unknown, text: string) {
+  if (typeof said !== 'string') return undefined;
+  try {
+    const s = checkDescription(said);
+    return s && !copiedFrom(s, text) ? s : undefined;
+  } catch {
+    return undefined; // too long or with a link: a draft is worth nothing then
+  }
+}
 
 const MONTHS = ['jan', 'feb', 'mar', 'apr', 'mai', 'jun', 'jul', 'aug', 'sep', 'okt', 'nov', 'dez'];
 const EN_MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'];
@@ -404,6 +418,7 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
     const name = squash(title);
     const url = said.url ?? link(page.byText.get(name));
     const image = said.image ?? picture(page.byAlt.get(name) ?? (url ? page.inLink.get(url) : undefined));
+    const description = ownWords(r.summary, text); // not part of `backed`: it is a draft for admins, not a fact
     return [
       {
         // shortcut: title + day, never the link, so the finds made before the model saw links keep their handle; a moved
@@ -421,6 +436,7 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
         ...(r.cancelled === true && /abgesagt|f(ä|ae)llt aus|entf(ä|ae)llt|cancel/i.test(text) && { cancelled: true }),
         ...(categories.length > 0 && { categories }),
         ...(setting && (setting === 'indoor' || /open.?air|drau(ß|ss)en|outdoor|im freien|biergarten|hof\b|garten/i.test(text)) && { setting }),
+        ...(description && { description }),
       },
     ];
   });
@@ -434,17 +450,18 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
 }
 
 /** What the model reports about one event from the event's own page (convex/finder.ts `detail`). */
-export type Detail = Pick<Read, 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin'> & {
+export type Detail = Pick<Read, 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin' | 'summary'> & {
   fitAgeMin?: number | null; // the ages it suits best: the model's judgement, not a fact (docs/tech/RANKING.md)
   fitAgeMax?: number | null;
 };
 
 /** The model's details the event's page backs (`extras`), and its "suits best" ages when they make a range. */
-export function detailFacts(d: Detail, text: string, markup: string, base: string): Pick<Fact, 'ticketUrl' | 'image' | 'isFree' | 'priceMin' | 'priceMax' | 'ageMin'> & { fitAgeMin?: number; fitAgeMax?: number } {
+export function detailFacts(d: Detail, text: string, markup: string, base: string): Pick<Fact, 'ticketUrl' | 'image' | 'isFree' | 'priceMin' | 'priceMax' | 'ageMin' | 'description'> & { fitAgeMin?: number; fitAgeMax?: number } {
   const age = (n: unknown) => (typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99 ? n : undefined);
   const [from, to] = [age(d.fitAgeMin), age(d.fitAgeMax)];
   const fit = (from !== undefined || to !== undefined) && (from === undefined || to === undefined || from <= to);
-  return { ...extras(d, text, marks(markup), base), ...(fit && { fitAgeMin: from, fitAgeMax: to }) };
+  const description = text ? ownWords(d.summary, text) : undefined; // without a page of its own there is nothing to sum up
+  return { ...extras(d, text, marks(markup), base), ...(fit && { fitAgeMin: from, fitAgeMax: to }), ...(description && { description }) };
 }
 
 // --- A venue's own website (convex/finder.ts `website`) ---

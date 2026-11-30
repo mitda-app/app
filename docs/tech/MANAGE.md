@@ -88,6 +88,15 @@ New tables: `organizers`, `memberships`, `invites`, `requests`, `eventSeries`, `
 >
 > **Venue side since then:** "Nachrichten" (`/manage/[org]/messages`, a conversation with us; also by answering our mail), a requester's conversation on its request card, and trust levels: at level *Vertraut* a new entry is live at once and we look at it afterwards.
 
+## Rework v4: tabs and fact cells (decided with the owner on 2026-11-30)
+
+Mock-up: [admin-rework-2.html](../design/mockups/admin-rework-2.html), section 5. The rules for cells and saving are ADMIN.md "The fact contract"; they hold for a venue too. This block wins over older text below.
+
+- **Tabs:** Heute, Programm, Nachrichten (unread count), Place (`src/screens/manage/venue/shell.tsx`, routes in groups under `src/app/manage/[org]/`). Staff and `/manage/all/activity` get Heute alone. A tab root has a leading button out (to the venue list, or the account) and the venue switcher as its ··· menu.
+- **Heute** (`home.tsx`): setting up = status line, the next step, the profile as fact cells, "Dein Start", what waits with us; running = the sign of the night, the numbers, tonight, deals with their switch, redemptions.
+- **Place** (`place.tsx`): the place as a tile whose facts are filled in one at a time (`facts.patchPlace`); name, address, an untrusted venue's description and new awareness claims show as *wartet* until we decide. The long place form is gone. Below: public page and share, Presse & Posts, reports, team, guide.
+- Events, deals and series keep their forms and open in the Programm tab.
+
 ## Rework v3: a venue always knows where it stands (decided with the owner on 2026-11-29)
 
 Goal: a venue knows at every moment what is going on and what to do next, enters as much as it can, and the dashboard's home feels like the app. Decided: the application stays short and a guided setup follows after acceptance; a missing weekday saves but is flagged; the home page carries the brand, forms stay calm and native but assisted. This block wins over older text above.
@@ -103,7 +112,7 @@ Goal: a venue knows at every moment what is going on and what to do next, enters
 
 ### Profile gaps
 
-`placeGaps` (`convex/lib/placeGaps.ts`, pure, tested): `hours` (none), `hoursDays` (weekdays nobody answered), `picture` (no own picture; a stock photo does not count, "Kein Bild anzeigen" does), `categories`, `tags`. `GAP_TOTAL` = 4. One list, worded by `gapLabel` (`src/screens/manage/gaps.ts`), shown in:
+`placeGaps` (`convex/lib/placeGaps.ts`, pure, tested): `hours` (none), `hoursDays` (weekdays nobody answered), `picture` (no own picture; a stock photo does not count, "Kein Bild anzeigen" does), `categories`, `tags`, `description` (none live or waiting, [DESCRIPTIONS.md](DESCRIPTIONS.md)). `GAP_TOTAL` = 5. One list, worded by `gapLabel` (`src/screens/manage/gaps.ts`), shown in:
 
 - the venue's home (status card, "Dein Start", the place row) and the top of its place form (each gap with why it matters);
 - the admin place form (a card, and a notice at the status control when a place with gaps goes public; never a block), the admin place list (badge, filter "Profil unvollständig"), the queue (place changes, claims) and the overview ("Live-Orte mit Lücken im Profil": published, venue-owned).

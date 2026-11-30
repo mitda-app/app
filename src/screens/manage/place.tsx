@@ -1,13 +1,14 @@
-import { useMutation, useQuery } from 'convex/react';
-import type { FunctionReturnType } from 'convex/server';
+import { useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Doc } from '@convex/_generated/dataModel';
-import { ChoiceChips, Field, FormScreen, ListRow, Section } from '@/components/form';
+import { ChoiceChips, ListRow, Section } from '@/components/form';
+import { Swap } from '@/components/motion';
+import { Message } from '@/components/screen-state';
 import { useToast } from '@/components/toast';
-import { useRun } from '@/hooks/use-run';
+import { space } from '@/constants/theme';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
@@ -15,14 +16,11 @@ import { copyLink } from '@/utils/share';
 
 import { CATEGORIES as ALL_CATEGORIES, VENUE_KINDS } from '@/utils/categories';
 import { PLACE_PRESETS, presetOf } from '@/utils/presets';
-import { AwarenessSection } from './awareness';
-import { gapHint, gapLabel } from './gaps';
-import { useHours } from './hours';
-import { imageArgs, imageOf, ImageSection, type ImageState } from './image';
+import { DescriptionField } from './description';
+import { PlaceTile } from './facts/place';
 import { LinksSection } from './links';
-import { InfoCard, PageState, SegmentedRow } from './page';
-
-type Place = NonNullable<FunctionReturnType<typeof api.manage.place>>;
+import { InfoCard, NotFound, Page, PageSkeleton, SegmentedRow } from './page';
+import { VenueReports } from './reports';
 
 // The lists of both place forms (this one and the admin's, admin/place.tsx), and the event forms' (content/shared.tsx).
 /** A place: its kind first, then what goes on there. */
@@ -35,17 +33,26 @@ const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repea
 export const options = (scope: 'category' | 'tag', known: string[], current: string[]) =>
   [...new Set([...known, ...current])].map((value) => ({ value, label: t(`${scope}.${value}`, { defaultValue: value }) }));
 
+type Fields = Pick<Doc<'places'>, 'categories' | 'tags' | 'setting' | 'priceLevel'> & { description?: string | null; pendingChange?: { description?: string } | null };
+
 /**
  * The fields both place forms share (this one and admin/place.tsx), from the place's values or a new place's defaults.
- * `what`: its categories and tags; `kind`: indoors or out, and how pricey.
+ * `what`: its categories and tags; `kind`: indoors or out, and how pricey; `about`: "Worum geht's?", drafted from `name`.
+ * `pending`: the venue's form shows the text that waits for review (`pendingChange.description`); the admin's the live one.
  */
-export function usePlaceFields(place?: Pick<Doc<'places'>, 'categories' | 'tags' | 'setting' | 'priceLevel'>) {
+export function usePlaceFields(place: Fields | undefined, name: string, pending = false) {
   const [categories, setCategories] = useState(place?.categories ?? []);
   const [tags, setTags] = useState(place?.tags ?? []);
   const [setting, setSetting] = useState(place?.setting ?? 'indoor');
   const [priceLevel, setPriceLevel] = useState(place?.priceLevel ?? 2);
+  const waiting = pending ? place?.pendingChange?.description : undefined;
+  const [initial] = useState(waiting ?? place?.description ?? '');
+  const [description, setDescription] = useState(initial);
   return {
-    values: { categories, tags, setting, priceLevel },
+    // Only when edited: sending it from a venue puts it up for review again, and an admin's applies it at once.
+    values: { categories, tags, setting, priceLevel, ...(description !== initial && { description }) },
+    description,
+    about: <DescriptionField value={description} onChange={setDescription} pending={waiting !== undefined && description === initial} facts={{ kind: 'place', title: name, categories, setting }} />,
     what: (
       <>
         {/* A template sets kind, tags, setting and price level in one tap; the chips below fine-tune. */}
@@ -85,46 +92,62 @@ export function usePlaceFields(place?: Pick<Doc<'places'>, 'categories' | 'tags'
   };
 }
 
-export function ManagePlace({ org, id }: { org: string; id: string }) {
+/**
+ * The tab "Place" (/manage/[org]/place) and /manage/[org]/place/[id], which opens on that place: the place as a tile of
+ * fact cells, each filled or changed where it is and saved on its own (docs/tech/ADMIN.md "The fact contract"; a cell
+ * says so when its change waits for us). Below it the public page, Presse & Posts, open reports, the team and the guide.
+ */
+export function ManagePlace({ org, id }: { org: string; id?: string }) {
   const router = useRouter();
-  const place = useQuery(api.manage.place, { organizerId: org, placeId: id });
-  if (!place) {
+  const places = useQuery(api.manage.places, { organizerId: org });
+  const [picked, setPicked] = useState(id);
+  const title = t('manage.shell.tab.place');
+  if (!places) {
     return (
-      <PageState title={t('manage.shell.placeTitle')} loading={place === undefined} back={t('manage.shell.title')} onBack={() => router.replace(`/manage/${org}` as Href)} />
+      <Page title={title}>
+        <PageSkeleton />
+        <PageSkeleton />
+      </Page>
     );
   }
-  return <PlaceForm org={org} place={place} />;
+  // An address with an id that is not (or no longer) one of this venue's places says so instead of showing another one.
+  const placeId = picked ?? (places[0]?._id as string | undefined);
+  const known = places.some((p) => p._id === placeId);
+  const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href);
+  return (
+    <Page title={title}>
+      {places.length > 1 ? (
+        <Section>
+          <ChoiceChips single options={places.map((p) => ({ value: p._id as string, label: p.name }))} value={known && placeId ? [placeId] : []} onChange={([next]) => (next ? setPicked(next) : undefined)} />
+        </Section>
+      ) : null}
+      {placeId && known ? (
+        // Another place: the page cross-fades instead of rewriting itself cell by cell.
+        <Swap id={placeId} style={{ gap: space.xl }}>
+          <OnePlace org={org} placeId={placeId} />
+        </Swap>
+      ) : places.length === 0 ? (
+        <Message icon="store" title={t('manage.shell.noPlaceTitle')} body={t('manage.shell.noPlace')} action={{ label: t('manage.shell.tab.messages'), onPress: go('messages') }} />
+      ) : (
+        <NotFound back={title} onBack={() => router.replace(`/manage/${org}/place` as Href)} />
+      )}
+      {/* What guests reported about this venue's places and events; a row opens the item. */}
+      <VenueReports org={org} />
+      <Section>
+        <ListRow icon="group" title={t('manage.shell.team')} subtitle={t('manage.shell.teamHint')} onPress={go('team')} />
+        <ListRow icon="help" title={t('manage.shell.journey.guide')} onPress={go('guide')} />
+      </Section>
+    </Page>
+  );
 }
 
-// Mounted once the place has loaded, so the fields can start from its values.
-function PlaceForm({ org, place }: { org: string; place: Place }) {
-  const router = useRouter();
+/** One place of the venue: a rejected change with its reason on top, the tile, then everything around it. */
+function OnePlace({ org, placeId }: { org: string; placeId: string }) {
   const toast = useToast();
   const shareLink = useShareLink();
-  const updatePlace = useMutation(api.manage.updatePlace);
-  const [name, setName] = useState(place.name);
-  const [address, setAddress] = useState(place.address);
-  const fields = usePlaceFields(place);
-  const [awareness, setAwareness] = useState(place.awareness);
-  const [image, setImage] = useState(() => imageOf(place));
-  const patchImage = (patch: Partial<ImageState>) => setImage((prev) => ({ ...prev, ...patch }));
-  const hours = useHours(place.hours);
-  const { busy, error, run, fail } = useRun();
-
-  const submit = () => {
-    if (image.uploading) return fail(t('manage.shell.image.wait'));
-    if (hours.bad) return fail(t('hours.formError'));
-    run(
-      () => updatePlace({ organizerId: org, placeId: place._id, name, address, ...fields.values, awareness, hours: hours.value, ...imageArgs(image) }),
-      (saved) => {
-        // The toast lives at the app root, so it stays while this screen closes.
-        router.back();
-        return t(saved.pendingChange ? 'manage.shell.savedPending' : 'manage.shell.saved');
-      },
-    );
-  };
-
-  const pending = place.pendingChange;
+  // Status, name and the reason of a rejected change. The cells load themselves (`facts.place`) and stay live.
+  const place = useQuery(api.manage.place, { organizerId: org, placeId });
+  if (!place) return <PageSkeleton />;
   const publicPath = `/p/${place._id}`;
   const share = () => shareLink(publicPath, place.name, t('manage.shell.linkCopied'));
   const copy = async () => {
@@ -132,17 +155,18 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
     toast.show(t('manage.shell.linkCopied'));
   };
   return (
-    <FormScreen title={t('manage.shell.placeTitle')} submitLabel={t('manage.shell.save')} onSubmit={submit} busy={busy} error={error}>
-      {/* The reason stays until the next name/address change is sent in. */}
-      {place.reviewNote && !pending ? (
+    <>
+      {/* The reason stays until the next name, address or description change is sent in. */}
+      {place.reviewNote && !place.pendingChange ? (
         <InfoCard
           alert
           icon="warning"
           title={t(place.status === 'hidden' ? 'manage.shell.placeHidden' : 'manage.shell.placeRejected')}
           body={place.reviewNote}
-          hint={place.status === 'hidden' ? undefined : t('manage.shell.placeRejectedHint')}
+          hint={place.status === 'hidden' ? undefined : t('manage.shell.placeRejectedCell')}
         />
       ) : null}
+      <PlaceTile placeId={placeId} />
       {place.status === 'published' ? (
         <Section>
           <ListRow icon="eye" title={t('manage.shell.viewPublic')} href={publicPath as Href} />
@@ -154,25 +178,7 @@ function PlaceForm({ org, place }: { org: string; place: Place }) {
           <ListRow icon="eyeOff" title={t('manage.shell.notPublic')} subtitle={t('manage.shell.notPublicHint')} />
         </Section>
       )}
-      {/* What the profile lacks, as it was when the form opened; the fields below are where it is filled. */}
-      {place.gaps.length > 0 ? (
-        <Section title={t('manage.shell.profile.title', { count: place.gaps.length })} footer={t('manage.shell.profile.hint')}>
-          {place.gaps.map((g) => (
-            <ListRow key={g.key} icon="unchecked" title={gapLabel(g)} subtitle={gapHint(g)} />
-          ))}
-        </Section>
-      ) : null}
-      <Section footer={pending ? `${t('manage.shell.identityHint')} ${t('manage.shell.pendingChange', pending)}` : t('manage.shell.identityHint')}>
-        <Field label={t('manage.shell.name')} value={name} onChangeText={setName} maxLength={80} />
-        <Field label={t('manage.shell.address')} value={address} onChangeText={setAddress} maxLength={200} />
-      </Section>
-      {/* What guests decide by comes first: the kind, when it is open, the picture. */}
-      {fields.what}
-      {hours.section}
-      <ImageSection org={org} image={image} set={patchImage} />
-      <AwarenessSection value={awareness} onChange={setAwareness} pending={place.awarenessPending} note={place.awarenessNote} />
-      {fields.kind}
       <LinksSection placeId={place._id} />
-    </FormScreen>
+    </>
   );
 }

@@ -7,6 +7,7 @@ import { de as manage } from './manage';
 import { de as near } from './near';
 import { de as tips } from './tips';
 import { de as visits } from './visits';
+import { de as widgets } from './widgets';
 import { de as again } from './again';
 import { de as tonight } from './tonight';
 import { de as report } from './report';
@@ -241,6 +242,14 @@ export const de = {
     program: 'Programm',
     // Acts without a stage, on a day where others have one.
     programOther: 'Außerdem',
+  },
+  // The venue's own words on event and place pages (AboutText). The translation note names what you see, then what a tap shows.
+  blurb: {
+    title: 'Worum geht’s?',
+    more: 'Mehr',
+    less: 'Weniger',
+    translated: 'Übersetzt · Original zeigen',
+    original: 'Original · Übersetzung zeigen',
   },
   place: {
     upcoming: 'Demnächst hier',
@@ -781,6 +790,8 @@ export const de = {
   report,
   // "Wie war's?": ./visits.ts
   visits,
+  // Home-screen widgets: ./widgets.ts
+  widgets,
   // "Nochmal?": ./again.ts
   again,
   // "Weniger davon": ./less.ts

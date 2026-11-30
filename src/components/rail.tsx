@@ -11,6 +11,9 @@ import { MaxContentWidth, railCard, space } from '@/constants/theme';
  * snaps card by card with the system's own scroll physics. Children are `itemWidth` wide (default `railCard`).
  * Web, wider than the content column: the screen edge is far away, so the rail stays in the column, runs out softly at
  * its edges (`EdgeMask`) and, for a mouse, the chevrons are buttons that move it one card.
+ * @use A sideways shelf of cards inside a page with `pageContent` padding: picks, saved things, links (`RailCard`, `LinkCard`).
+ * @not A hand-built horizontal `ScrollView` of cards. A scrolling row of controls such as chips or days (`DayStrip`, or `ScrollHint` with `EdgeMask`). A long list: go vertical with a virtualized list.
+ * @limit Not virtualized: cap what goes in. Children must be `itemWidth` wide. It bleeds by the page's side padding (`space.lg`), so it needs a parent with that padding.
  */
 export function Rail({ children, itemWidth = railCard }: { children: ReactNode; itemWidth?: number }) {
   const { width } = useWindowDimensions();

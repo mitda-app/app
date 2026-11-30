@@ -24,6 +24,9 @@ export type DayStripProps<T extends string> = {
  * Owns its haptic (`haptic.select`) and scrolls the picked day into view. Purpose: spatial (the highlight is one thing
  * that moves, so the days read as places on a line). Reduce Motion: nothing slides, the highlight cross-fades.
  * A chevron at either end says when days are scrolled out of view (`ScrollHint`), and the row runs out softly there (`EdgeMask`).
+ * @use Pick one of several days in one scrolling row: the day of "Wann?" in the share sheet (in a `Section`), the day switch of an event page's programme, and through `DayBar` the pinned controls of Entdecken and the map.
+ * @not Entdecken or the map directly (`DayBar`). Several picks or a filter (`Chip`). A few fixed views (`Segmented`). A date with a time (`DateTimeField`).
+ * @limit Owns its haptic: callers add none. No brand fill. `ScrollHint` and `EdgeMask` are built in: don't wrap it. Android gets M3 filter chips.
  */
 export function DayStrip<T extends string>({ options, value, onChange, label }: DayStripProps<T>) {
   const x = useSharedValue(0);

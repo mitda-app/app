@@ -14,7 +14,12 @@ export type SegmentedProps<T extends string> = {
   onChange: (value: T) => void;
 };
 
-/** Web fallback. Native: segmented.ios.tsx (SwiftUI) and segmented.android.tsx (M3 connected buttons). ≤ 3 segments. */
+/**
+ * Web fallback. Native: segmented.ios.tsx (SwiftUI) and segmented.android.tsx (M3 connected buttons). ≤ 3 segments.
+ * @use One of two or three views or modes of the same content, always one picked: the kind in the filter sheet, a team member's role, an evening's travel mode, a dashboard page's panes.
+ * @not Filters that can be off or combined (`Chip`). Picking a day (`DayStrip`). More than three options or long labels (`ChoiceChips`, or `ListRow`s with `selected`). An on/off setting (`SwitchRow`).
+ * @limit At most 3 segments. Owns its haptic: callers add none. The native control per platform, our own only on the web.
+ */
 export function Segmented<T extends string>({ options, value, onChange }: SegmentedProps<T>) {
   // The picked segment is lighter than its track, so it reads raised: dark has no surface lighter than `fill`, so there the track steps down.
   const dark = useColorScheme() === 'dark';

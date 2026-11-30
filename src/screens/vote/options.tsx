@@ -267,7 +267,7 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
               style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg, paddingBottom: actions ? (ios ? space.sm : 0) : space.lg }}>
               <Animated.View layout={slide} style={{ width: planCard.thumb, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
                 {/* A stock photo needs its credit, unreadable on a picture this small: those get the brand art (as the feed's rows do). */}
-                <Media image={o.noImage || o.credit ? null : o.image} kind={o.kind} seed={o._id} categories={o.categories} aspect={1} />
+                <Media image={o.noImage || o.credit ? null : o.image} crop={o.crop} kind={o.kind} seed={o._id} categories={o.categories} aspect={1} />
               </Animated.View>
               {/* The web's picked card is white, where the page's white fills vanish: ink tints keep the pills and the bar's track. */}
               <OnSoft.Provider value={web && on}>

@@ -9,6 +9,9 @@ export const siteUrl = (path: string, request?: { url: string }) => (WEB ? WEB +
 /** Search snippets stay whole on a phone at 140 characters: longer is cut at a word, with an ellipsis. */
 export const clip = (s: string, max = 140) => (s.length <= max ? s : `${s.slice(0, max - 1).replace(/\s+\S*$/, '').replace(/[\s,.;:·]+$/, '')}…`);
 
+/** A venue's description as one line for search: paragraphs run together, then `clip`. */
+export const snippet = (s: string, max?: number) => clip(s.replace(/\s+/g, ' ').trim(), max);
+
 const when = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CITY_TZ });
 
 type EventLike = {
@@ -24,8 +27,10 @@ type EventLike = {
   image: string | null;
   place: { name: string; address: string; lat: number; lng: number; town?: string | null } | null;
   organizer?: { name: string } | null;
+  /** The venue's own words, as written (never the translation, never deal or age info). */
+  description?: string;
 };
-type PlaceLike = { _id: string; name: string; address: string; lat: number; lng: number; image: string | null; priceLevel?: number | null; town?: string | null };
+type PlaceLike = { _id: string; name: string; address: string; lat: number; lng: number; image: string | null; priceLevel?: number | null; town?: string | null; description?: string };
 
 const priceText = (e: Pick<EventLike, 'isFree' | 'priceMin'>) => (e.isFree ? 'kostenlos' : e.priceMin != null ? `ab ${euroText(e.priceMin)}` : null);
 
@@ -42,6 +47,7 @@ export function eventLd(e: EventLike) {
     '@context': 'https://schema.org',
     '@type': 'Event',
     name: e.title,
+    ...(e.description && { description: snippet(e.description, 300) }),
     url,
     startDate: new Date(e.startsAt).toISOString(),
     ...(e.endsAt && { endDate: new Date(e.endsAt).toISOString() }),
@@ -80,6 +86,7 @@ export function placeLd(p: PlaceLike) {
     '@context': 'https://schema.org',
     '@type': 'LocalBusiness',
     name: p.name,
+    ...(p.description && { description: snippet(p.description, 300) }),
     url: siteUrl(`/p/${p._id}`),
     address: address(p),
     geo: geo(p),

@@ -9,6 +9,7 @@ import { isOver, isTonight, leading, nextUp, planState } from '@convex/lib/plan'
 import { rank } from '@convex/lib/rank';
 import { CLAIM_MS } from '@convex/lib/redeem';
 import { CITY_TZ, EVENING_H, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
+import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
@@ -131,6 +132,9 @@ export function PlansScreen() {
   const lists = useQuery(api.lists.mine, account);
   const codes = useKept(useQuery(api.redemptions.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const crew = useQuery(api.crew.list, account);
+  const { slug } = useCity();
+  // Rounds in town with a seat left, for anyone (guests learn only that there are some): hidden when there is none.
+  const open = useKept(useQuery(api.rounds.around, { citySlug: slug, now: hour }));
   const follows = useQuery(api.follows.mine, account);
   const hasCrew = !!crew?.members.length;
   const crewNow = useCrewTonight(hour, hasCrew);
@@ -144,7 +148,7 @@ export function PlansScreen() {
   const [spot, setSpot] = useState(0);
   const { height } = useWindowDimensions();
 
-  const ready = plans !== undefined && evenings !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
+  const ready = plans !== undefined && evenings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
 
   // Every plan in its state, and every round by what it asks of me. The compiler keeps each filter until `plans` or the
   // minute changes; a shared array or a helper's result it takes as mutable and skips the whole tab (`landed` below).
@@ -180,7 +184,6 @@ export function PlansScreen() {
 
   // Nothing planned, collected or saved: the tab offers a start instead (PRODUCT: useful to one person alone).
   const starter = ready && fixed.length + asking.length + waiting.length + voting.length + trayCount + savedCount + (evenings?.length ?? 0) === 0;
-  const { slug } = useCity();
   const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), starter);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
   const interests = me && !me.allInterests && me.interests?.length ? me.interests : undefined;
@@ -342,6 +345,32 @@ export function PlansScreen() {
         </Appear>
       ) : null}
     </View>
+  ));
+
+  // Rounds that still take people: useful to someone with nothing planned and nobody to go with (PRODUCT §7.2).
+  group('open', !!open?.has, () => (
+    <Section title={t('social.rounds.heading')}>
+      {open!.viewer === 'guest' ? (
+        <ListRow icon="group" title={t('social.rounds.aroundHas')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} onPress={() => gate('round')} />
+      ) : open!.viewer === 'noAge' ? (
+        <ListRow icon="group" title={t('social.rounds.aroundHas')} subtitle={t('social.rounds.ageHint')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} href={'/age?from=round' as Href} />
+      ) : (
+        open!.rounds.map((r) => (
+          // Live: a round that fills up or closes fades, the ones below slide.
+          <Appear key={r._id}>
+            <ListRow
+              accessibilityRole="link"
+              leading={<AvatarStack names={[r.host]} />}
+              meta={when(r.startsAt, r.placeName)}
+              title={r.title}
+              subtitle={[r.people > 1 ? t('social.rounds.title', { name: r.host, count: r.people - 1 }) : r.host, t('social.rounds.spots', { count: r.spotsLeft })].join(' · ')}
+              badge={r.crew ? { label: t('social.rounds.crewBadge'), tone: 'muted' } : undefined}
+              onPress={() => router.push(roundHref(r._id))}
+            />
+          </Appear>
+        ))
+      )}
+    </Section>
   ));
 
   group('saved', savedCount > 0, () => (

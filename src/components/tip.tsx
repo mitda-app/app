@@ -14,6 +14,9 @@ const SETTLE = duration.enter * 2;
  * own tip at it (iOS: TipKit, Liquid Glass on iOS 26; Android: the Material 3 rich tooltip; web: nothing). One tip on
  * screen at a time; `when` is the moment it is useful. Closing it, or doing the thing (the caller's `learn`), ends it
  * for good on this device.
+ * @use Around the one control a tip is about, to teach once how it works: "Wer ist mitda?", the deal box heading, the detail picture, the day's first feed row.
+ * @not What mitda is (`WelcomeCard`). Feedback after an action (`useToast`). What goes in an empty place (`Message`). A coach-mark tour of several tips in a row.
+ * @limit One tip on screen at a time (a shared slot). Nothing on web. A new tip needs a name in `utils/tips.ts`, title and message in `i18n/tips.ts`, an SF Symbol and the `when` it is useful.
  */
 export function TipSpot({
   tip,

@@ -156,6 +156,7 @@ export const de = {
   fromSeries: 'Teil einer Serie',
   // Funde (docs/tech/FINDS.md)
   finds: {
+    cell: { place: 'Neuer Ort', event: 'Neues Event', kind: 'Art', hours: 'Öffnungszeiten', website: 'Website', picture: 'Bild', where: 'Ort', price: 'Eintritt', time: 'Uhrzeit', fillIn: 'Eintragen', add: 'Hinzufügen', pick: 'Auswählen', own: 'Eigenes Foto', stock: 'Symbolbild', has: 'Vorhanden', noTime: 'Nur das Datum', free: 'Kostenlos', age: 'ab %{age}' },
     decide: 'Zu entscheiden',
     emptyTitle: 'Nichts zu entscheiden',
     empty: 'Die Quellen melden sich, wenn sie dich brauchen.',
@@ -728,6 +729,7 @@ export const en: typeof de = {
   takeOver: 'Take over listing',
   fromSeries: 'Part of a series',
   finds: {
+    cell: { place: 'New place', event: 'New event', kind: 'Kind', hours: 'Opening hours', website: 'Website', picture: 'Picture', where: 'Place', price: 'Entry', time: 'Time', fillIn: 'Fill in', add: 'Add', pick: 'Pick', own: 'Own photo', stock: 'Stock picture', has: 'There', noTime: 'Date only', free: 'Free', age: '%{age}+' },
     decide: 'To decide',
     emptyTitle: 'Nothing to decide',
     empty: 'The sources will ask when they need you.',

@@ -6,6 +6,7 @@ import { ConvexError } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { eventChanged } from './changes';
+import { translateLater } from './descriptions';
 import { isClaimable } from './lib/access';
 import { MAX_VOTE_ROWS } from './lib/plan';
 
@@ -90,12 +91,15 @@ export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winne
   await moveInPlans(ctx, 'event', loserId, winnerId);
   await moveFinds(ctx, 'event', loserId, winnerId);
   await ctx.db.patch(winnerId, {
-    ...gaps(winner, loser, ['placeId', 'endsAt', 'priceMin', 'priceMax', 'ageMin', 'ageMax', 'ticketUrl', 'program', 'sourceUrl']),
+    // A description comes with its translation (descriptionAlt), so nothing needs translating again.
+    ...gaps(winner, loser, ['placeId', 'endsAt', 'priceMin', 'priceMax', 'ageMin', 'ageMax', 'ticketUrl', 'program', 'sourceUrl', 'description']),
+    ...(winner.description === undefined && loser.description !== undefined && { descriptionAlt: loser.descriptionAlt }),
     ...(winner.categories.length === 0 && { categories: loser.categories }),
     // The public one stays public: a draft that wins over a live duplicate goes live with it.
     ...(loser.status === 'published' && winner.status === 'draft' && { status: 'published' as const, review: undefined }),
   });
   await ctx.db.patch(loserId, { status: 'hidden', review: undefined, reviewNote: `Doppelt: ${winner.title}` });
+  if (winner.description === undefined && loser.description !== undefined && !loser.descriptionAlt) await translateLater(ctx, 'events', winnerId);
   await eventChanged(ctx, winner);
 }
 
@@ -132,11 +136,13 @@ export async function mergePlaces(ctx: MutationCtx, loserId: Id<'places'>, winne
   await moveInPlans(ctx, 'place', loserId, winnerId);
   await moveFinds(ctx, 'place', loserId, winnerId);
   await ctx.db.patch(winnerId, {
-    ...gaps(winner, loser, ['hours', 'awareness', 'radiusM', 'entrances']),
+    ...gaps(winner, loser, ['hours', 'awareness', 'radiusM', 'entrances', 'description']),
+    ...(winner.description === undefined && loser.description !== undefined && { descriptionAlt: loser.descriptionAlt }),
     ...(winnerFree && !loserFree && { organizerId: loser.organizerId }), // the venue that runs it keeps running it
     ...(winner.categories.length === 0 && { categories: loser.categories }),
     tags: [...new Set([...winner.tags, ...loser.tags])].slice(0, 20),
     ...(loser.status === 'published' && { status: 'published' as const }),
   });
-  await ctx.db.patch(loserId, { status: 'hidden', reviewNote: `Doppelt: ${winner.name}` });
+  await ctx.db.patch(loserId, { status: 'hidden', unseen: undefined, reviewNote: `Doppelt: ${winner.name}` });
+  if (winner.description === undefined && loser.description !== undefined && !loser.descriptionAlt) await translateLater(ctx, 'places', winnerId);
 }

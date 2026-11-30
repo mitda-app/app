@@ -2,12 +2,13 @@ import type { GeoJSONSource, Map as MapLibreMap } from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
-import { mapArea, mapFont, mapPalette, mapPin, mapRoads, mapZoom, useBrand } from '@/constants/theme';
+import { mapArea, mapFont, mapPalette, mapPin, mapZoom, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { circleRing, MAP_STYLE } from '@/utils/map-pins';
+import { circleRing } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
 
 import { MapChrome } from './map-chrome';
+import { MAP_STYLE } from './map-layers';
 import { loadMapLibre, mapLocale } from './maplibre-web';
 import type { PinPickerProps } from './pin-picker';
 
@@ -52,7 +53,6 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
       // Layers need the style: the site's area, and over it the numbered marks. Both lie under the pin (a DOM marker).
       const made = created;
       made.once('style.load', () => {
-        for (const [id, color] of Object.entries(mapRoads[scheme])) if (made.getLayer(id)) made.setPaintProperty(id, 'line-color', color);
         const none: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
         made.addSource('area', { type: 'geojson', data: none });
         made.addSource('marks', { type: 'geojson', data: none });

@@ -9,6 +9,9 @@ import { type } from '@/constants/theme';
  * action it belongs to (COMPONENTS.md "Feedback"). Fades in and out; read out by screen readers when it appears.
  * `reserve` keeps the line's height while it is empty, so a fit-to-content sheet doesn't jump. Without it the line makes
  * room when it comes: what follows it must glide there (`layout={slide}`), see MOTION.md "Like a set of gears".
+ * @use The error or quiet note of an action, directly above that action: a form's send button, a sheet's primary (through `Sheet`'s `status`). `useRun` gives the `error`.
+ * @not "Saved" or "copied" while you stay on the page, and the error of a row action in a list with no form (`useToast`). Empty, not found or a failed load (`Message`). An error line hand-built from `ThemedText`.
+ * @limit Above the action, never below it. On a page what follows it must glide (`layout={slide}`); in a sheet and on glass pass `reserve`. The haptic (`haptic.error`) is the caller's or `useRun`'s.
  */
 export function StatusLine({ text, error, align = 'left', reserve }: { text?: string; error?: boolean; align?: 'left' | 'center'; reserve?: boolean }) {
   // Web: a line in the server's HTML is just there (`entering` would hide it until hydration).

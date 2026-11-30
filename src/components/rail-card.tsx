@@ -7,6 +7,7 @@ import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
 import { useLargeText } from '@/components/card-frame';
 import { CrewSignal } from '@/components/crew-signal';
 import { DealSticker, Media, type Credit, type Kind } from '@/components/media';
+import type { Crop } from '@/utils/photo-fit';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { planCard, railCard, space, unfitOpacity } from '@/constants/theme';
@@ -16,6 +17,9 @@ import { planCard, railCard, space, unfitOpacity } from '@/constants/theme';
  * iOS: the picture zooms into the detail page, long-press peeks it with its `actions` as a menu; Android opens them on a
  * long-press (`useCardMenu`). `dimmed`: outside the
  * viewer's age. `grow`: as tall as its neighbours, for a card wrapped in a `StaggerIn`.
+ * @use The card of an event or place inside a `Rail`. Screens reach it through `PickCard` (feed) and `RailPoster` (plans), which fill it from their data.
+ * @not A card in a vertical list (`EventCard`, `PlaceCard`, `FeedRow`). A link to an article or post (`LinkCard`). A poster rebuilt from `Media` and `Touchable`: extend this instead.
+ * @limit Only in a `Rail`: its width is `railCard`. No `SwipeAction` on it, the rail scrolls sideways.
  */
 export function RailCard({
   href,
@@ -24,6 +28,7 @@ export function RailCard({
   title,
   image,
   credit,
+  crop,
   noImage,
   categories,
   line,
@@ -42,6 +47,7 @@ export function RailCard({
   title: string;
   image: string | null;
   credit?: Credit | null;
+  crop?: Crop | null;
   noImage: boolean;
   categories: string[];
   line: string;
@@ -65,7 +71,7 @@ export function RailCard({
           <Touchable accessibilityRole="link" onLongPress={onLongPress} style={{ ...cardSurface, width: railCard, ...(grow && { flexGrow: 1 }) }} accessibilityLabel={label}>
             <Link.AppleZoom>
               <View style={dim}>
-                <Media image={noImage ? null : image} credit={credit} kind={kind} seed={id} categories={categories} aspect={planCard.poster}>
+                <Media image={noImage ? null : image} credit={credit} crop={crop} kind={kind} seed={id} categories={categories} aspect={planCard.poster}>
                   {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
                 </Media>
               </View>

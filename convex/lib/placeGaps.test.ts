@@ -9,12 +9,13 @@ import { placeGaps } from './placeGaps.ts';
 const week = [[{ from: 1080, to: 60 }], [], [], [], [], [], []];
 
 test('a bare place lacks everything; a full one nothing', () => {
-  assert.deepEqual(placeGaps({ categories: [], tags: [] }).map((g) => g.key), ['hours', 'picture', 'categories', 'tags']);
-  assert.deepEqual(placeGaps({ hours: { week }, categories: ['bar'], tags: ['student'], imageUrl: 'https://x/y.jpg' }), []);
+  assert.deepEqual(placeGaps({ categories: [], tags: [] }).map((g) => g.key), ['hours', 'picture', 'categories', 'tags', 'description']);
+  assert.deepEqual(placeGaps({ hours: { week }, categories: ['bar'], tags: ['student'], imageUrl: 'https://x/y.jpg', description: 'Kneipe' }), []);
+  assert.deepEqual(placeGaps({ hours: { week }, categories: ['bar'], tags: ['student'], imageUrl: 'https://x/y.jpg', pendingChange: { description: 'Kneipe' } }), []);
 });
 
 test('unanswered weekdays are named; a hidden picture is an answer', () => {
-  assert.deepEqual(placeGaps({ hours: { week, unset: [6, 2] }, categories: ['bar'], tags: ['x'], imageHidden: true }), [{ key: 'hoursDays', days: [2, 6] }]);
+  assert.deepEqual(placeGaps({ hours: { week, unset: [6, 2] }, categories: ['bar'], tags: ['x'], imageHidden: true, description: 'x' }), [{ key: 'hoursDays', days: [2, 6] }]);
 });
 
 test('validHours: an unanswered day has no times', () => {

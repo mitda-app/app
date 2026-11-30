@@ -51,7 +51,12 @@ function Caption({ error, hint }: { error?: string; hint?: string }) {
   );
 }
 
-/** Labelled text input. */
+/**
+ * Labelled text input.
+ * @use Typed text with its label above it, one line or `multiline`: a name, an email, a title, a description. In a `Section`, a `Sheet` or a pinned bar.
+ * @not A price (`MoneyField`). A date or time (`DateTimeField`). One of a few options (`ChoiceChips`). The search tab's field (`SearchField`). A bare `TextInput` in a screen: extend this instead.
+ * @limit `error` and `hint` are about this field and show under it. An error of the whole form goes in a `StatusLine` above the action.
+ */
 export function Field({
   label,
   value,
@@ -134,7 +139,12 @@ export function Field({
   );
 }
 
-/** Euro input ("12,50") ⇄ integer cents. Empty or not a price reports `undefined`. */
+/**
+ * Euro input ("12,50") ⇄ integer cents. Empty or not a price reports `undefined`.
+ * @use A price in euros in a dashboard form (a deal's price, an entry fee): typed as "12,50", reported as integer cents.
+ * @not A count (`Stepper`). Any other typed value (`Field`). Showing a price: that is text (`ThemedText`).
+ * @limit The text is seeded once: mount the form after its data has loaded.
+ */
 export function MoneyField({ label, cents, onChange }: { label: string; cents: number | undefined; onChange: (cents: number | undefined) => void }) {
   // shortcut: the text is seeded once, so a later change of `cents` from outside isn't shown; mount the form after its data has loaded.
   const [text, setText] = useState(cents === undefined ? '' : formatEuro(cents));
@@ -165,7 +175,12 @@ const switchLabel = (label: string) =>
       : undefined;
 /* eslint-enable @typescript-eslint/no-require-imports */
 
-/** `accessibilityLabel` = what the switch turns on, when the visible label alone doesn't say (e.g. one per deal). */
+/**
+ * `accessibilityLabel` = what the switch turns on, when the visible label alone doesn't say (e.g. one per deal).
+ * @use An on/off setting with its label in a `Section`: a notification, "Ich bin heute unterwegs", the switch an optional form field sits behind.
+ * @not One of several options (`ChoiceChips`, `Segmented`). A toggle that is an action on a person or thing, like follow or "Bin dabei" (`Button`, `tonal`). A hand-built switch: the native one is the only one.
+ * @limit The native switch brings the system's haptic: callers add none.
+ */
 export function SwitchRow({
   label,
   hint,
@@ -189,7 +204,12 @@ export function SwitchRow({
   );
 }
 
-/** Grouped form section: one surface, hairline between its children. Wrap anything that isn't a kit piece in a padded View. */
+/**
+ * Grouped form section: one surface, hairline between its children. Wrap anything that isn't a kit piece in a padded View.
+ * @use A group of rows, settings or form fields on one surface with hairlines between them, with an optional `group` title above and a footnote below.
+ * @not A padded box around a prompt, an info or a result (`Card`). A box per row ("Everything's a Card"): the rows share one `Section`. A content section under a display-font title (`SectionHeader`, `editorial`, over its own content).
+ * @limit Children are kit pieces (`ListRow`, `Field`, `SwitchRow`, `ChoiceChips`, `DateTimeField`); anything else goes in a padded `View`. It glides by itself when something above it changes: no `layout` around it.
+ */
 export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
   // Web: no `entering` in the server's HTML (it would hide the rows until hydration; `useHydrated`).
   const hydrated = useHydrated();
@@ -235,6 +255,9 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
  * chevron (a switch, a button, a price). `selected`: the row of a list-detail layout that is open.
  * `accessory`: the glyph at the end of a pressable row that does something other than open a page (add, external).
  * `longPress`: a second, rarer action (the way home in Google Maps on iOS); screen readers get it as a named action.
+ * @use A row in a `Section`: a setting, a fact with one action, a form line, a person, an entry of a short list.
+ * @not A feed entry with a picture (`FeedRow`). Running text (`ThemedText`). An empty state (`Message`): never a row used as text. A row hand-built from `View` and `Touchable`: extend this instead.
+ * @limit One action per row; a rarer second one goes in `longPress`. Min height is the touch target.
  */
 export function ListRow({
   title,
@@ -336,7 +359,12 @@ export function ListRow({
   );
 }
 
-/** Multi-select chips; `single` keeps exactly the tapped one. */
+/**
+ * Multi-select chips; `single` keeps exactly the tapped one.
+ * @use Picking one (`single`) or several of a few short options in a form or sheet: categories, weekdays, a reason. They wrap onto more lines.
+ * @not A filter over a list, or one chip alone (`Chip`). On/off (`SwitchRow`). Switching between views of a list (`Segmented`). The day of a tab root (`DayStrip`).
+ * @limit `Chip` owns the haptic: callers add none.
+ */
 export function ChoiceChips<T extends string | number>({
   options,
   value,
@@ -381,6 +409,9 @@ const showLocal = (ms: number, mode: Mode) => {
 /**
  * Date and/or time as epoch ms. iOS: compact SwiftUI DatePicker; Android: M3 dialogs; web: the browser's input.
  * No clear action: for an optional value, show the field behind a `SwitchRow`.
+ * @use A date, a time or both in a form, with its label: an event's start, a deal's window, the time of a plan.
+ * @not Picking one of the next days (`DayStrip`). A date typed into a `Field`. Showing a date: that is text (`ThemedText`, `StubTile`).
+ * @limit No clear action: an optional value sits behind a `SwitchRow`. iOS shows the compact native picker, Android M3 dialogs, web the browser's input.
  */
 export function DateTimeField({
   label,
@@ -493,6 +524,9 @@ export function useLeaveGuard(dirty: boolean) {
  * Form page: sets the Stack title and scrolls with the keyboard. The one filled submit button sits in a bar that
  * stays at the bottom, with the error above it and an optional quiet `secondary` action next to it.
  * `aside` is the live preview: pinned on the right from `WideBreakpoint` on, a foldable block at the top on a phone.
+ * @use A whole form page of the dashboard (an event, a deal, a place, a claim): the bar title, the fields in `Section`s, and the one filled submit pinned at the bottom with its error above it.
+ * @not A consumer page (`Page`). A short question with one or two inputs (`Sheet`, `ask`). A page that only shows things (`Page` in `screens/manage/page.tsx`).
+ * @limit One filled submit and at most one quiet `secondary`. `aside` is the live preview and nothing else.
  */
 export function FormScreen({
   title,

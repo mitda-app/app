@@ -23,6 +23,9 @@ const marks = {
 /**
  * The mitda logo. `scheme` pins the variant on fixed brand surfaces (the flamingo poster is always light).
  * `size` is the rendered width in points; the symbol is decorative unless it's the only brand cue.
+ * @use The logo as a picture on a brand surface: welcome, setup, the public site's nav, a poster, a full-screen message.
+ * @not The name set in live text (`ThemedText`): the wordmark is never typed. An icon on a control (`Icon`). Decoration on ordinary content screens.
+ * @limit Pass `scheme` on a surface that is the same in light and dark. The symbol has no screen-reader label.
  */
 export function BrandMark({ kind, size, scheme }: { kind: keyof typeof marks; size?: number; scheme?: 'light' | 'dark' }) {
   const system = useColorScheme() === 'dark' ? 'dark' : 'light';

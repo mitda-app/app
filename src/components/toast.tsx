@@ -52,6 +52,9 @@ export function useToastClearance(height: number) {
  * Mounted once in the root layout. One toast at a time: a new one replaces the old.
  * iOS: a Liquid Glass capsule (iOS 26; a raised surface before), like the system's own floating controls.
  * Android: the Material 3 snackbar itself. Web: the raised capsule.
+ * @use Once in the root layout, around the app: it draws the toast that `useToast()` shows and keeps it above the bottom chrome.
+ * @not Anywhere but the root layout. To show a toast call `useToast()`; a screen with a bar along the bottom calls `useToastClearance(height)`.
+ * @limit One toast at a time: a new one replaces the old.
  */
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
@@ -121,6 +124,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               is often skipped). Off screen; the capsule below is only what is seen. */}
           {web ? (
             <View role="status" aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 }}>
+              {/* design-ok: an unseen live region for screen readers */}
               <Text>{toast?.text}</Text>
             </View>
           ) : null}

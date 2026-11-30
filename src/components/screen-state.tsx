@@ -36,6 +36,9 @@ export type IllustrationName = keyof typeof illustrations;
 /**
  * Same visual weight for every shape: the area of an `iconSize.illustration` square, a tall one capped at 1.25× that height.
  * `scale` < 1 only where the art heads a note above more content, never down to icon size.
+ * @use The big picture of a friendly state that `Message` can't hold: a note with its own layout above more content (the feed's "nothing tonight" note). Otherwise pass the name as `Message`'s `icon`.
+ * @not An error or not-found state (`Message` with an icon). A small glyph in a row or button (`Icon`). Brand characters on a story card (`StoryCard` with `BlobCrew`).
+ * @limit Always big and alone, one per state. Decorative: the title under it carries the meaning.
  */
 export function Illustration({ name, scale = 1 }: { name: IllustrationName; scale?: number }) {
   const { src, ar } = illustrations[name];
@@ -45,7 +48,12 @@ export function Illustration({ name, scale = 1 }: { name: IllustrationName; scal
   return <Image source={src} contentFit="contain" accessible={false} style={{ width: height * ar, height, marginBottom: space.sm }} />;
 }
 
-/** Empty / error / not-found message with one next step. Witty copy lives in i18n. `hand` = the brand symbol and illustrations: friendly empty states only, never errors. */
+/**
+ * Empty / error / not-found message with one next step. Witty copy lives in i18n. `hand` = the brand symbol and illustrations: friendly empty states only, never errors.
+ * @use The empty, error or not-found state of a list or block inside a screen: an icon or illustration, one line, one next step.
+ * @not The whole screen (`ScreenMessage`). An error of an action (`StatusLine` above it). Loading (`Skeleton`). Bare grey text or a `ListRow` used as text. A tip or an invitation (`StoryCard`).
+ * @limit One action, tonal. The hand and illustrations never on errors. On every platform: no native empty state.
+ */
 export function Message({
   icon,
   title,
@@ -103,7 +111,11 @@ export function useOffline(loading: boolean) {
   return { offline: stuck && late, retry: () => setRound((r) => r + 1) };
 }
 
-/** The error of `useOffline`, with its retry. */
+/**
+ * The error of `useOffline`, with its retry.
+ * @use In place of a screen's skeleton once `useOffline(loading)` says `offline`; `onRetry` is its `retry`.
+ * @not An error that is not a missing connection (`Message` with its own words). A failed action (`StatusLine`, or a toast for row actions). A page for one entry (`DetailMissing` has it built in).
+ */
 export function OfflineMessage({ onRetry }: { onRetry: () => void }) {
   return <Message icon="offline" title={t('feed.errorTitle')} body={t('common.offline')} action={{ label: t('feed.retry'), onPress: onRetry }} />;
 }
@@ -113,6 +125,9 @@ export function OfflineMessage({ onRetry }: { onRetry: () => void }) {
  * keyboard while it is open. The height follows the keyboard frame by frame. `aboveKeyboard` is chrome that rides on
  * the keyboard (the search tab's floating field). For an empty state below other content (filters, a title, the Drop).
  * Must not sit inside a moving parent (`StaggerIn`): its start is measured once, on layout.
+ * @use Around a `Message` on a tab root when other content sits above it (the feed under its filters, the search tab under its chips), so it is centred in the room left.
+ * @not A message that is the whole screen (`ScreenMessage`). A pushed page or a sheet: it subtracts the tab bar. Centring with a fixed height or padding.
+ * @limit Tab roots only. Not inside a `StaggerIn` or any parent that moves.
  */
 export function VisibleCenter({ children, aboveKeyboard = 0 }: { children: ReactNode; aboveKeyboard?: number }) {
   const ref = useRef<React.ComponentRef<typeof View>>(null);
@@ -133,7 +148,12 @@ export function VisibleCenter({ children, aboveKeyboard = 0 }: { children: React
   );
 }
 
-/** A message that is the whole screen: centred, so the art never sits under the status bar or the floating back button. */
+/**
+ * A message that is the whole screen: centred, so the art never sits under the status bar or the floating back button.
+ * @use A screen that has nothing but its message: signed out, not found, broken, nothing here yet. Same props as `Message`.
+ * @not A message with other content above or below it (`Message`, in `VisibleCenter` on a tab root). A page whose one entry is loading or gone (`DetailMissing`).
+ * @limit One per screen. It brings its own background and fills the screen.
+ */
 export function ScreenMessage(props: Parameters<typeof Message>[0]) {
   return (
     <ThemedView style={{ flex: 1, justifyContent: 'center' }}>
@@ -142,7 +162,12 @@ export function ScreenMessage(props: Parameters<typeof Message>[0]) {
   );
 }
 
-/** Detail-screen skeleton while loading (undefined), the error when that takes too long offline, or a not-found message (null). */
+/**
+ * Detail-screen skeleton while loading (undefined), the error when that takes too long offline, or a not-found message (null).
+ * @use Inside `DetailMissing` (`detail.tsx`) only, which fills in the words and the way home: the three states of a page for one entry that is loading or gone.
+ * @not In a screen directly (`DetailMissing`). The loading state of an event or place page (`DetailSkeleton`). A list screen's states (`Skeleton` shaped like the list, `Message`, `OfflineMessage`).
+ * @limit It clears the native bar's title and fills the screen.
+ */
 export function DetailState({ loading, notFound }: { loading: boolean; notFound: { title: string; back: string; onBack: () => void } }) {
   const { offline, retry } = useOffline(loading);
   return (

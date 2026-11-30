@@ -1,315 +1,265 @@
-import { useMutation, useQuery } from 'convex/react';
+// A venue's page (docs/tech/ADMIN.md "Rework v4", mock-up admin-rework-2 sections 4 and 6): venue and place are one
+// page. Who it is, then what it needs next with its button, its profile as fact cells, its programme, the conversation;
+// what only we set sits under "Intern". Phone: a switch between the four. Desk: two columns, the conversation in view.
+import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import * as Clipboard from 'expo-clipboard';
-import { useRouter, type Href } from 'expo-router';
-import { Fragment, useState } from 'react';
-import { Linking, View } from 'react-native';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useState } from 'react';
+import { Linking, useWindowDimensions, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Stage } from '@convex/lib/journey';
+import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { Field, ListRow, Section } from '@/components/form';
-import { Appear, Swap } from '@/components/motion';
+import { Card, SectionHeader } from '@/components/card';
+import { Chip } from '@/components/chip';
+import { ListRow, Section } from '@/components/form';
+import { IconButton } from '@/components/icon-button';
+import { Swap } from '@/components/motion';
+import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
+import { Sheet } from '@/components/sheet';
 import { StoryCard, type BlobName } from '@/components/story-card';
+import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { space, usePoster } from '@/constants/theme';
-import { useRun } from '@/hooks/use-run';
+import { colors, manageLayout, MaxWideWidth, space } from '@/constants/theme';
 import { t } from '@/i18n';
-import { confirm } from '@/utils/confirm';
-import { formatDate } from '@/utils/format';
 
-import { gapLabel } from '../../gaps';
-import { Actions, Block, NotFound, PageSkeleton, SegmentedRow } from '../../page';
-import { useRowAction } from '../actions';
-import { dots, Submit, type PaneProps } from '../panes';
+import { PlaceFacts } from '../../facts/place';
+import { Actions, Block, Columns, countText, NotFound, PageSkeleton, Thumb } from '../../page';
+import { SheetHost } from '../actions';
+import { dots, useWide, type PaneProps } from '../panes';
 import { AdminThread } from '../thread';
-import { reachOf, stuckFor } from './status';
+import { Intern } from './intern';
+import { Program } from './program';
+import { nextStep, reachOf, stuckFor, type Step } from './status';
+import { stepDetail, stepWhat, useStepActions } from './step';
+import { Journey } from './tile';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
-type Level = Venue['trust'];
+type Place = Venue['places'][number];
 
-const LEVELS = (['new', 'trusted', 'partner'] as const).map((value) => ({ value, label: t(`manage.venues.level.${value}`) }));
-// The venue home's friend per stage (home.tsx StatusCard), so both sides of a venue wear the same card.
-const CREW: Record<Stage, readonly BlobName[]> = { hidden: ['neon'], profile: ['calm'], first: ['cheering'], review: ['cheeky'], trust: ['smiling'], live: ['smiling'] };
-const padded = { padding: space.lg } as const;
+const TABS = ['overview', 'program', 'talk', 'intern'] as const;
+type Tab = (typeof TABS)[number];
+// The venue home's friend per step (home.tsx StatusCard), so both sides of a venue wear the same card.
+const CREW: Record<Exclude<Step['kind'], 'none'>, readonly BlobName[]> = { place: ['neon'], publish: ['neon'], review: ['cheeky'], answer: ['smiling'], profile: ['calm'], post: ['cheering'] };
+// shortcut: the pane's own breakpoint from the frame's numbers (no token for it); measure the pane when the frame's columns change.
+const TWO_COLUMNS = manageLayout.map * 2;
 
-/** The venue's status line for us: stage in words, since when it hangs, whose move it is. Also the list row's lines. */
+/** The venue's status line for us: stage in words, since when it hangs, whose move it is. */
 export function statusLine(v: { stage: Stage; stuckDays: number; waitingOn: 'us' | 'venue' | null }) {
   const stuck = stuckFor(v.stage, v.stuckDays);
   return dots(t(`manage.venues.stage.${v.stage}`), stuck && t(`manage.venues.stuck.${stuck.key}`, { count: stuck.count }), v.waitingOn && t(`manage.venues.waitingOn.${v.waitingOn}`));
 }
 
-/** Where it stands and the next step, on the venue home's brand card: name, status line, "Als Venue öffnen", contact. */
-function Status({ v }: { v: Venue }) {
+/** The rare things behind ···: the place's own page, the guest page, another place. */
+function Menu({ v, place, onClose }: { v: Venue; place?: Place; onClose: () => void }) {
+  const router = useRouter();
+  const go = (path: string) => () => {
+    onClose();
+    router.push(path as Href);
+  };
+  return (
+    <SheetHost onClose={onClose}>
+      <Sheet title={v.name} onClose={onClose}>
+        <Section>
+          {place ? <ListRow icon="place" title={t('manage.venues.menu.place')} onPress={go(`/manage/admin/place/${place._id}`)} /> : null}
+          {place ? <ListRow icon="external" title={t('manage.venues.menu.guestPage')} onPress={go(`/p/${place._id}`)} /> : null}
+          <ListRow icon="add" title={t('manage.venues.menu.newPlace')} onPress={go(`/manage/admin/place/new?venue=${v._id}`)} />
+          <ListRow icon="history" title={t('manage.venues.history')} onPress={go(`/manage/admin/log?organizer=${v._id}`)} />
+        </Section>
+      </Sheet>
+    </SheetHost>
+  );
+}
+
+/** Who it is: picture, name, address and contact person; where it stands as pills; how to reach it. */
+function Head({ v, place }: { v: Venue; place?: Place }) {
   const router = useRouter();
   const toast = useToast();
-  const poster = usePoster();
+  const [menu, setMenu] = useState(false);
   const reach = reachOf(v.contact);
+  const level = t(`manage.venues.level.${v.trust}`);
   return (
-    // Stage, whose move and suspension change live: the card cross-fades, like the venue's own.
-    <Swap id={`${v.stage}:${v.waitingOn}:${v.status}:${v.trust}`}>
-      <StoryCard
-        crew={CREW[v.stage]}
-        align="start"
-        eyebrow={dots(t(`manage.venues.level.${v.trust}`), v.status === 'suspended' && t('manage.venues.suspended'))}
-        title={v.name}
-        body={`${statusLine(v)}\n${dots(v.contactName, v.contact)}`}>
-        <Actions>
-          <Button icon="store" label={t('manage.venues.open')} onPress={() => router.push(`/manage/${v._id}` as Href)} />
-          {reach.tel ? <Button variant="tonal" label={t('manage.venues.call')} onPress={() => Linking.openURL(`tel:${reach.tel}`)} /> : null}
-          {reach.mail ? <Button variant="tonal" icon="mail" label={t('manage.venues.mail')} onPress={() => Linking.openURL(`mailto:${reach.mail}`)} /> : null}
-          <Button
-            variant="plain"
-            icon="copy"
-            color={poster.fg}
-            label={t('manage.venues.copyContact')}
-            onPress={async () => {
-              await Clipboard.setStringAsync(v.contact);
-              toast.show(t('manage.venues.contactCopied'));
-            }}
-          />
-        </Actions>
+    <View style={{ gap: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <Thumb image={v.image} kind="place" seed={v._id} />
+        <View style={{ flex: 1, gap: space.xxs }}>
+          <ThemedText variant="title" accessibilityRole="header" aria-level={2}>
+            {v.name}
+          </ThemedText>
+          <ThemedText variant="subhead" tone="secondaryLabel" selectable>
+            {dots(place?.address, v.contactName, v.contact)}
+          </ThemedText>
+        </View>
+        <IconButton variant="plain" icon="more" iconSize="body" color={colors.secondaryLabel} label={t('manage.venues.more', { name: v.name })} onPress={() => setMenu(true)} />
+      </View>
+      <Actions>
+        {/* On the way by the rule: how far. A set level just says itself. */}
+        <Badge label={v.trust === 'new' && !v.trustSet ? t('manage.venues.pill.progress', { level, done: v.approvedCount, total: v.trustAfter }) : level} muted={v.trust === 'new'} />
+        {v.status === 'suspended' ? <Badge label={t('manage.venues.suspended')} /> : null}
+        <Badge label={t(`manage.venues.pill.${place ? (place.status === 'published' ? 'visible' : 'hidden') : 'noPlace'}`)} muted />
+        {v.liveEvents > 0 ? <Badge label={t('manage.venues.pill.events', { count: v.liveEvents })} muted /> : null}
+        {v.activeDeals > 0 ? <Badge label={t('manage.venues.pill.deals', { count: v.activeDeals })} muted /> : null}
+      </Actions>
+      <Actions>
+        <Button variant="tonal" icon="store" label={t('manage.venues.open')} onPress={() => router.push(`/manage/${v._id}` as Href)} />
+        {reach.tel ? <Button variant="plain" label={t('manage.venues.call')} onPress={() => void Linking.openURL(`tel:${reach.tel}`)} /> : null}
+        {reach.mail ? <Button variant="plain" icon="mail" label={t('manage.venues.mail')} onPress={() => void Linking.openURL(`mailto:${reach.mail}`)} /> : null}
+        <Button
+          variant="plain"
+          icon="copy"
+          label={t('manage.venues.copyContact')}
+          onPress={async () => {
+            await Clipboard.setStringAsync(v.contact);
+            toast.show(t('manage.venues.contactCopied'));
+          }}
+        />
+      </Actions>
+      <Journey journey={v.journey} />
+      {menu ? <Menu v={v} place={place} onClose={() => setMenu(false)} /> : null}
+    </View>
+  );
+}
+
+/** What it needs next, on the venue home's brand card, with the step's buttons acting in place. Gone when nothing is open. */
+function Next({ v, onTalk }: { v: Venue; onTalk?: () => void }) {
+  const step = nextStep(v);
+  const actions = useStepActions(v, { onTalk });
+  if (step.kind === 'none') return null;
+  return (
+    // The step changes live (we publish, the venue fills in): the card cross-fades, like the venue's own.
+    <Swap id={step.kind}>
+      <StoryCard crew={CREW[step.kind]} align="start" eyebrow={t(`manage.venues.next.${step.who}`)} title={stepWhat(v)} body={stepDetail(v)}>
+        {actions.length > 0 ? (
+          <Actions>
+            {actions.map((a, i) => (
+              <Button key={a.key} variant={i === 0 ? 'filled' : 'tonal'} label={a.label} onPress={a.onPress} />
+            ))}
+          </Actions>
+        ) : null}
       </StoryCard>
     </Swap>
   );
 }
 
-/** "Der Weg": the venue's journey with the same step names it reads, dates where known, and what is missing on the open steps. */
-function Way({ v }: { v: Venue }) {
+/** The profile as fact cells, each filled where it is. Several places: a chip each picks whose profile shows. */
+function Profile({ v, place, onPick }: { v: Venue; place?: Place; onPick: (id: Place['_id']) => void }) {
   const router = useRouter();
   const go = (path: string) => () => router.push(path as Href);
-  const place = (id: string) => go(`/manage/admin/place/${id}`);
-  const withGaps = v.places.filter((p) => p.gaps.length > 0);
-  const hidden = v.places.find((p) => p.status !== 'published');
-  const missing = (p: (typeof v.places)[number]) => t('manage.shell.journey.missing', { gaps: p.gaps.map(gapLabel).join(', ') });
-  // What an open step says and where it leads. Profile gaps of several places get a row each under the step.
-  const open: Record<Venue['timeline'][number]['key'], { hint?: string; onPress?: () => void }> = {
-    accepted: {},
-    profile:
-      v.places.length === 0
-        ? { hint: t('manage.venues.way.noPlace') }
-        : withGaps.length === 1
-          ? { hint: missing(withGaps[0]), onPress: place(withGaps[0]._id) }
-          : { hint: t('manage.venues.way.placesMissing', { count: withGaps.length }) },
-    visible: hidden ? { hint: t('manage.venues.way.publish', { place: hidden.name }), onPress: place(hidden._id) } : { hint: t('manage.venues.way.noPlace') },
-    event: { hint: t('manage.venues.way.eventOpen'), onPress: go(`/manage/${v._id}/event/new`) },
-    deal: { hint: t('manage.venues.way.dealOpen'), onPress: go(`/manage/${v._id}/deal/new`) },
-    trusted: { hint: t('manage.venues.way.trustedHint', { done: v.approvedCount, total: v.trustAfter }) },
-  };
-  return (
-    <Block title={t('manage.venues.way.title')} hint={t('manage.venues.live', { events: v.liveEvents, deals: v.activeDeals })}>
-      <Section>
-        {v.timeline.map((s) => (
-          <Fragment key={s.key}>
-            <ListRow
-              icon={s.done ? 'checked' : 'unchecked'}
-              title={t(s.key === 'trusted' ? 'manage.venues.way.trusted' : `manage.shell.journey.${s.key}`)}
-              subtitle={s.done ? (s.at ? t('manage.venues.way.on', { date: formatDate(s.at) }) : t('manage.shell.setup.done')) : open[s.key].hint}
-              onPress={s.done ? undefined : open[s.key].onPress}
-            />
-            {!s.done && s.key === 'profile' && withGaps.length > 1
-              ? withGaps.map((p) => <ListRow key={p._id} icon="place" title={p.name} subtitle={missing(p)} onPress={place(p._id)} />)
-              : null}
-          </Fragment>
-        ))}
-      </Section>
-    </Block>
-  );
-}
-
-/** Its items waiting for a decision (and live ones not looked at), as one row into the inbox filtered to this venue. */
-function Waiting({ v }: { v: Venue }) {
-  const router = useRouter();
-  const w = v.waitingItems;
-  const decide = w.events.length + w.deals.length + w.series.length + w.placeChanges.length + w.awareness.length;
-  const unseen = w.unseen.events.length + w.unseen.deals.length + w.unseen.series.length;
-  if (decide + unseen === 0) return null;
-  const lines = [decide > 0 && t('manage.venues.waiting.decide', { count: decide }), unseen > 0 && t('manage.venues.waiting.unseen', { count: unseen })].filter((x): x is string => !!x);
-  return (
-    <Appear>
-      <Block title={t('manage.venues.waiting.title')}>
-        <Section>
-          <ListRow icon="inbox" title={lines[0]} subtitle={lines[1]} onPress={() => router.push(`/manage/admin?venue=${v._id}` as Href)} />
-        </Section>
+  if (!place) {
+    return (
+      <Block title={t('manage.venues.profile.title')}>
+        <Message icon="place" title={t('manage.venues.profile.noPlace')} action={{ label: t('manage.venues.do.place'), onPress: go(`/manage/admin/place/new?venue=${v._id}`) }} />
       </Block>
-    </Appear>
-  );
-}
-
-/** The three levels as one choice; each change is asked first and the venue hears of it (admin.setTrust). */
-function Trust({ v }: { v: Venue }) {
-  const act = useRowAction();
-  const setTrust = useMutation(api.admin.setTrust);
-  // Partner is only ever set by hand: partner without a set level is the house venue (the query has no isHouse).
-  const house = v.trust === 'partner' && !v.trustSet;
-  const mode = v.trustSet
-    ? t('manage.venues.trust.manual')
-    : v.approvedCount >= v.trustAfter
-      ? t('manage.venues.trust.autoReached', { total: v.trustAfter })
-      : t('manage.venues.trust.auto', { done: v.approvedCount, total: v.trustAfter });
-  const ask = (trust: Level | null) =>
-    confirm({
-      title: trust ? t('manage.venues.trust.confirm', { name: v.name, level: t(`manage.venues.level.${trust}`) }) : t('manage.venues.trust.confirmReset', { name: v.name }),
-      body: t('manage.venues.trust.confirmBody'),
-      action: t('manage.venues.trust.action'),
-      destructive: false,
-      onConfirm: () => act(() => setTrust({ organizerId: v._id, trust }), t('manage.venues.trust.done')),
-    });
+    );
+  }
   return (
-    <Block title={t('manage.venues.trust.title')} hint={house ? t('manage.venues.trust.house') : `${t(`manage.venues.trust.what.${v.trust}`)} ${mode}`}>
-      {house ? null : (
-        <Section>
-          <SegmentedRow options={LEVELS} value={v.trust} onChange={ask} />
-          {v.trustSet ? (
-            <Appear>
-              <Actions style={padded}>
-                <Button variant="plain" icon="repeat" label={t('manage.venues.trust.reset')} onPress={() => ask(null)} />
-              </Actions>
-            </Appear>
-          ) : null}
-        </Section>
-      )}
+    <Block title={t('manage.venues.profile.title')} hint={place.gaps.length > 0 ? t('manage.venues.profile.gaps', { count: place.gaps.length }) : t('manage.venues.profile.complete')}>
+      {v.places.length > 1 ? (
+        <Actions>
+          {v.places.map((p) => (
+            <Chip key={p._id} label={p.name} selected={p._id === place._id} onPress={() => onPick(p._id)} />
+          ))}
+        </Actions>
+      ) : null}
+      <Card>
+        <PlaceFacts key={place._id} placeId={place._id} />
+      </Card>
+      {/* What only we set (visible or hidden, the site's size, the ranking) is on the place's own page. */}
+      <Button variant="plain" icon="place" label={t('manage.venues.profile.place')} onPress={go(`/manage/admin/place/${place._id}`)} style={{ alignSelf: 'flex-start' }} />
     </Block>
   );
 }
 
-/** Internal note and the contact, saved together (as before). */
-function Note({ v }: { v: Venue }) {
-  const save = useRun();
-  const update = useMutation(api.adminContent.updateOrganizer);
-  const [name, setName] = useState(v.name);
-  const [contactName, setContactName] = useState(v.contactName);
-  const [contact, setContact] = useState(v.contact);
-  const [note, setNote] = useState(v.note ?? '');
-  const dirty = name !== v.name || contactName !== v.contactName || contact !== v.contact || note !== (v.note ?? '');
+/** The end of the conversation, the composer one tap away (the phone's overview; the desk shows the conversation itself). */
+function LastMessage({ v, onTalk }: { v: Venue; onTalk: () => void }) {
+  const last = v.lastMessage;
   return (
-    <Block title={t('manage.venues.noteTitle')}>
-      <Section>
-        <Field label={t('manage.admin.note')} hint={t('manage.admin.noteHint')} value={note} onChangeText={setNote} multiline maxLength={1000} />
-        <Field label={t('manage.admin.venueName')} value={name} onChangeText={setName} maxLength={80} />
-        <Field label={t('manage.admin.contactName')} value={contactName} onChangeText={setContactName} maxLength={80} />
-        <Field label={t('manage.admin.contact')} value={contact} onChangeText={setContact} autoCapitalize="none" maxLength={120} />
-        {dirty ? (
-          <Appear style={padded}>
-            <Submit
-              variant="tonal"
-              label={t('manage.shell.save')}
-              busy={save.busy}
-              error={save.error}
-              onPress={() => save.run(() => update({ organizerId: v._id, name, contactName, contact, note }), t('manage.admin.saved'))}
-            />
-          </Appear>
-        ) : null}
-      </Section>
-    </Block>
+    <Card>
+      <SectionHeader title={t('manage.venues.lastMessage')} />
+      {last ? <ThemedText numberOfLines={4}>{last.from === 'admin' ? t('manage.venues.fromUs', { text: last.body }) : last.body}</ThemedText> : null}
+      <Button variant="tonal" icon="mail" label={t(last ? 'manage.venues.reply' : 'manage.venues.write')} onPress={onTalk} style={{ alignSelf: 'flex-start' }} />
+    </Card>
   );
 }
 
 function VenuePage({ v }: { v: Venue }) {
-  const router = useRouter();
-  const act = useRowAction();
-  const setStatus = useMutation(api.admin.setOrganizerStatus);
-  const go = (path: string) => () => router.push(path as Href);
+  const params = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState<Tab>(TABS.find((x) => x === params.tab) ?? 'overview');
+  const [placeId, setPlaceId] = useState(v.places[0]?._id);
+  const place = v.places.find((p) => p._id === placeId) ?? v.places[0];
+  // Two columns need the room the frame leaves beside its sidebar and the list.
+  const room = Math.min(useWindowDimensions().width - manageLayout.nav, MaxWideWidth) - manageLayout.list;
+  const two = useWide() && room >= TWO_COLUMNS;
   const reach = v.members.length === 0 ? 'nobody' : v.members.some((m) => m.hasEmail) ? 'mail' : 'app';
-  const suspended = v.status === 'suspended';
+  const talk = (
+    <Block title={t('manage.venues.talk.title')} hint={t(`manage.venues.talk.${reach}`)}>
+      <AdminThread target={{ organizerId: v._id }} />
+    </Block>
+  );
+  const profile = <Profile v={v} place={place} onPick={setPlaceId} />;
+  const program = <Program v={v} placeId={place?._id} />;
 
+  if (two) {
+    return (
+      <>
+        <Head v={v} place={place} />
+        <Columns
+          left={
+            <>
+              {/* The conversation is beside it: no "Antworten" button. */}
+              <Next v={v} />
+              {profile}
+              {program}
+            </>
+          }
+          right={
+            <>
+              {talk}
+              <Intern v={v} />
+            </>
+          }
+        />
+      </>
+    );
+  }
   return (
     <>
-      <Status v={v} />
-      <Way v={v} />
-      <Waiting v={v} />
-      <Block title={t('manage.venues.talk.title')} hint={t(`manage.venues.talk.${reach}`)}>
-        <AdminThread target={{ organizerId: v._id }} />
-      </Block>
-      <Trust v={v} />
-      <Note v={v} />
-
-      <Block title={t('manage.venues.teamTitle')}>
-        <Section>
-          {v.members.length === 0 ? <Message icon="group" title={t('manage.admin.noMembers')} body={t('manage.admin.noMembersHint')} /> : null}
-          {v.members.map((m) => (
-            <ListRow
-              key={m.membershipId}
-              icon="person"
-              title={m.name ?? t('manage.admin.unknown')}
-              subtitle={dots(t(`manage.team.role.${m.role}`, { defaultValue: m.role }), t(m.hasEmail ? 'manage.venues.email' : 'manage.venues.appOnly'))}
-            />
-          ))}
-          <ListRow icon="group" title={t('manage.shell.team')} onPress={go(`/manage/${v._id}/team`)} />
-        </Section>
-      </Block>
-
-      <Block title={t('manage.venues.placesTitle')}>
-        <Section>
-          {v.places.map((p) => (
-            <ListRow
-              key={p._id}
-              icon="place"
-              title={p.name}
-              subtitle={p.address}
-              badges={[
-                p.gaps.length > 0 && { label: t('manage.venues.gaps', { count: p.gaps.length }), tone: 'default' as const },
-                p.pendingChange && { label: t('manage.shell.changePending'), tone: 'default' as const },
-                p.status === 'hidden' && { label: t('manage.shell.hidden'), tone: 'muted' as const },
-              ].filter((b) => !!b)}
-              onPress={go(`/manage/admin/place/${p._id}`)}
-            />
-          ))}
-          {v.places.length === 0 ? <Message icon="place" title={t('manage.admin.noPlaces')} action={{ label: t('manage.admin.newPlace'), onPress: go('/manage/admin/place/new') }} /> : null}
-        </Section>
-      </Block>
-
-      <Block title={t('manage.venues.moreTitle')}>
-        <Section>
-          {/* The venue's whole trail (its items too), not only the rows about the venue itself. */}
-          <ListRow icon="history" title={t('manage.venues.history')} onPress={go(`/manage/admin/log?organizer=${v._id}`)} />
-          <Swap id={v.status} style={padded}>
-            {suspended ? (
-              <Button
-                variant="tonal"
-                label={t('manage.admin.reactivate')}
-                onPress={() =>
-                  confirm({
-                    title: t('manage.venues.reactivateConfirm', { name: v.name }),
-                    body: t('manage.venues.reactivateBody'),
-                    action: t('manage.venues.reactivateAction'),
-                    destructive: false,
-                    onConfirm: () => act(() => setStatus({ organizerId: v._id, status: 'active' }), t('manage.admin.reactivated')),
-                  })
-                }
-              />
-            ) : (
-              <View style={{ alignItems: 'flex-start' }}>
-                <Button
-                  variant="plain"
-                  tone="destructive"
-                  label={t('manage.admin.suspend')}
-                  onPress={() =>
-                    confirm({
-                      title: t('manage.admin.suspendConfirm', { name: v.name }),
-                      body: t('manage.admin.suspendBody'),
-                      action: t('manage.admin.suspend'),
-                      onConfirm: () => act(() => setStatus({ organizerId: v._id, status: 'suspended' }), t('manage.admin.suspendedDone')),
-                    })
-                  }
-                />
-              </View>
-            )}
-          </Swap>
-        </Section>
-      </Block>
+      <Head v={v} place={place} />
+      <View accessibilityRole="tablist" accessibilityLabel={t('manage.venues.tabs')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {TABS.map((x) => {
+          const label = t(`manage.venues.tab.${x}`);
+          return <Chip key={x} label={x === 'talk' && v.unread > 0 ? t('manage.venues.tabUnread', { label, n: countText(v.unread) }) : label} selected={x === tab} onPress={() => setTab(x)} />;
+        })}
+      </View>
+      <Swap id={tab} style={{ gap: pageContent.gap }}>
+        {tab === 'overview' ? (
+          <>
+            <Next v={v} onTalk={() => setTab('talk')} />
+            {profile}
+            <LastMessage v={v} onTalk={() => setTab('talk')} />
+          </>
+        ) : tab === 'program' ? (
+          program
+        ) : tab === 'talk' ? (
+          talk
+        ) : (
+          <Intern v={v} />
+        )}
+      </Swap>
     </>
   );
 }
 
-/** /manage/admin/organizer/<id>: where the venue stands and its next step first, then its way, what waits, the talk, trust, note, team, places. */
+/** /manage/admin/organizer/<id>: one page for a venue and its place. */
 export function VenuePane({ id, done }: PaneProps) {
   // Fixed per mount so the subscription isn't recreated every render ("hängt seit" counts whole days).
   const [now] = useState(() => Date.now());
   const venue = useQuery(api.adminContent.venue, { organizerId: id, now });
   if (venue === undefined) return <PageSkeleton />;
   if (!venue) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
-  // Mounted once loaded, so the note fields start from the stored values.
+  // Mounted once loaded, so "Intern" starts from the stored values.
   return <VenuePage key={venue._id} v={venue} />;
 }

@@ -3,7 +3,7 @@ import { useLocalSearchParams } from 'expo-router';
 import { api } from '@convex/_generated/api';
 import { EventDetail } from '@/screens/event';
 import { indexLive, ogImage, pageMeta, quick } from '@/utils/seo';
-import { eventLine } from '@/utils/structured-data';
+import { eventLine, snippet } from '@/utils/structured-data';
 
 /** Search and link previews, rendered on the server (docs/tech/SEO.md): the event's own title and the branded card. */
 export async function generateMetadata(request: { url: string } | undefined, params: Record<string, string | string[]>) {
@@ -13,7 +13,8 @@ export async function generateMetadata(request: { url: string } | undefined, par
   return pageMeta({
     path: `/e/${id}`,
     title: `${event.title} · mitda`,
-    description: `${eventLine(event)}. Auf mitda mit Freunden abstimmen und mit der letzten Bahn heim.`,
+    // The venue's own words when there are some (as written, not the translation).
+    description: event.description ? snippet(event.description) : `${eventLine(event)}. Auf mitda mit Freunden abstimmen und mit der letzten Bahn heim.`,
     image: ogImage('e', id),
     index: indexLive && !event.cancelled,
     request,

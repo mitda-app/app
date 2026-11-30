@@ -17,7 +17,12 @@ export const cardSurface = liveStyle({
   },
 } as const);
 
-/** A padded surface for a few lines of content (an info box, a prompt, a result). Rows go in a `Section`, not here. */
+/**
+ * A padded surface for a few lines of content (an info box, a prompt, a result). Rows go in a `Section`, not here.
+ * @use A few lines that belong together on one surface: an info box, a prompt, a result.
+ * @not Rows (`Section` + `ListRow`). A feed entry with a picture (`EventCard`, `PlaceCard`, `FeedRow`). A brand moment that explains or invites (`StoryCard`). A pressable surface: spread `cardSurface` on the `Touchable`.
+ * @limit One radius (`xl`) and one padding (`lg`). Never glass. Not one box per detail fact: facts are grouped rows.
+ */
 export function Card({ children, style, ...rest }: { children: ReactNode; style?: StyleProp<ViewStyle> } & ViewProps) {
   return (
     <View {...rest} style={[cardSurface, { padding: space.lg, gap: space.md }, style]}>
@@ -30,6 +35,9 @@ export function Card({ children, style, ...rest }: { children: ReactNode; style?
  * The label above a group. Two levels, nothing else (owner, 2026-11-26):
  * `editorial`: display font, for the sections of a content page (feed, place, surprise, a dashboard overview).
  * `group`: plain headline, for grouped rows, settings and forms (`Section` renders this one itself).
+ * @use The label above a group of content: `editorial` above a section of a content page, `group` above rows, settings, forms or a `Card`.
+ * @not A page's title (`PageTitle`, `TitledScreen`). A `Section` that has a `title`: it renders the `group` header itself. A header styled by hand from `ThemedText`, or a third level.
+ * @limit Two levels only. An event or place page has at most one or two `editorial` headers. The accessory takes at most half the row and stacks under the title at large text.
  */
 export function SectionHeader({ title, level = 'group', accessory }: { title: string; level?: 'editorial' | 'group'; accessory?: ReactNode }) {
   // Large text: the accessory goes under the title instead of squeezing it onto three lines.

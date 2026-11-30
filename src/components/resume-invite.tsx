@@ -7,6 +7,8 @@ import { takePendingInvite } from '@/utils/guest';
 /**
  * Brings a fresh sign-in back to the invite it started from. Lives in the root layout because the emailed
  * magic link opens /auth/link (often in a new tab or via universal link), which then goes to the feed.
+ * @use Mounted once in the root layout (`src/app/_layout.tsx`). Renders nothing.
+ * @not Anywhere else. Moving on to setup or a ban screen after sign-in (`SetupGate`).
  */
 export function ResumeInvite() {
   const { isAuthenticated } = useConvexAuth();

@@ -166,7 +166,7 @@ export const mine = query({
           at: evening.stops[0].at,
           mine: owns(evening, { userId, guestToken: device }),
           titles: items.map((x) => (x.kind === 'place' ? x.place.name : x.event.title)),
-          ...(!first ? { image: null, noImage: false, credit: null } : first.kind === 'place' ? await imageFor(ctx, first.place) : await imageFor(ctx, first.event, first.place)),
+          ...(!first ? { image: null, noImage: false, credit: null, crop: null } : first.kind === 'place' ? await imageFor(ctx, first.place) : await imageFor(ctx, first.event, first.place)),
         };
       }),
     );

@@ -185,7 +185,7 @@ export function LegRow({
           </Swap>
           {times ? (
             <Swap id={times}>
-              <ThemedText variant="caption" tone="secondaryLabel" style={[{ fontVariant: ['tabular-nums'] }, warn ? { color: colors.destructive } : null]}>
+              <ThemedText variant="caption" tone={warn ? 'destructive' : 'secondaryLabel'} style={{ fontVariant: ['tabular-nums'] }}>
                 {times}
               </ThemedText>
             </Swap>

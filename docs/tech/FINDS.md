@@ -17,7 +17,7 @@ sources ──hourly──▶ read (iCal / JSON-LD / Gemini) ──▶ facts ─
                                                                   └─ ours, but no longer listed    → "Verschwunden"
 ```
 
-Facts (PRODUCT §8): title, time, place, price, age, link, ticket link, and since 2026-11-29 the event's own picture with its credit ([Pictures](#pictures)). Never a source's texts. Every found event carries `source` (the source's name) and `sourceUrl`.
+Facts (PRODUCT §8): title, time, place, price, age, link, ticket link, and since 2026-11-29 the event's own picture with its credit ([Pictures](#pictures)). Never a source's texts: since 2026-11-30 the model writes a short description in its own words instead, a draft that goes live only when an admin accepts the event ([DESCRIPTIONS.md](DESCRIPTIONS.md)). Every found event carries `source` (the source's name) and `sourceUrl`.
 
 ## Sources
 
@@ -37,7 +37,7 @@ Per web source: an optional **place** (a venue's own calendar: every event happe
 1. **iCal** (`BEGIN:VCALENDAR`): every `VEVENT`. A repeating event is read as its first date only (shortcut).
 2. **JSON-LD**: every schema.org `Event` in the page's `application/ld+json` blocks, also inside `@graph` and lists.
 3. **Embedded data** (`dataEvents`): a ticket shop that builds its page in the browser shows almost nothing to read but ships its events as JSON (`<script type="application/json">`, Next.js). Every object with a name and a start date is an event; its page is the page's own link that ends in the object's slug. Seen 2026-11-30 on tickets.chemnitzerfc.de (vivenu). Shown as "Strukturierte Daten" like JSON-LD.
-4. **None of these:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `finder.ts`): raising it makes every page be read once more.
+4. **None of these:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `convex/lib/reader.ts`, `v5` since the summary was added): raising it makes every page be read once more.
 
    The model tends to leave the addresses out after the first events of a long list (seen 2026-11-30 on brauclub.de: 2 of 23). The prompt asks for them for every event, and code fills what is still missing (`readFacts`): the link whose text is exactly the title, and the picture described as the title or sitting inside that link.
 
@@ -185,7 +185,7 @@ The OSM source takes in **bars, pubs, clubs and beer gardens unasked** (owner, 2
 
 **Checking what came in** (Funde, "Neue Orte prüfen"; `finds.foundPlaces`, `finds.checkPlace`): every place OSM brought that no admin has looked at, 15 at a time, with what was found (hours and where from, address, website, photo, events page as a source), what is missing (a stock photo counts as a missing photo), and links to prove it: Google Maps (a search for name and address), the website, the OSM object. The website read also asks the model what kind of place the site makes it sound like (`places.websiteKind`); when that is none of the place's categories the card says so. It is never applied: the admin edits the place. "Passt" takes the place off the list (`finds.checkedAt`), "Ausblenden" hides it and is remembered. The "Neuer Ort" cards carry the same Google Maps and website links and OSM's hours. The model is asked once per place, 5 s apart, with the back-off of `gemini`; a place without a website is not judged by it at all. `npx convex run finds:rewebsite` has every website read again at the next OSM run.
 
-shortcut: a website is read once; a place whose site changes is not read again (clear `websiteAt` to do so). No phone number, no description, no Instagram: places have no field for them.
+shortcut: a website is read once; a place whose site changes is not read again (clear `websiteAt` to do so). No phone number, no Instagram: places have no field for them. A place's description is written by the venue or an admin, never taken from its site ([DESCRIPTIONS.md](DESCRIPTIONS.md)).
 
 ## Merging (`convex/merge.ts`)
 

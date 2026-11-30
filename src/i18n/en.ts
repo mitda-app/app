@@ -8,6 +8,7 @@ import { en as manage } from './manage';
 import { en as near } from './near';
 import { en as tips } from './tips';
 import { en as visits } from './visits';
+import { en as widgets } from './widgets';
 import { en as again } from './again';
 import { en as tonight } from './tonight';
 import { en as report } from './report';
@@ -235,6 +236,13 @@ export const en: Strings = {
     verified: 'Last checked: %{date}',
     program: 'Programme',
     programOther: 'Also on',
+  },
+  blurb: {
+    title: 'What’s it about?',
+    more: 'More',
+    less: 'Less',
+    translated: 'Translated · Show original',
+    original: 'Original · Show translation',
   },
   place: {
     upcoming: 'Coming up here',
@@ -749,6 +757,8 @@ export const en: Strings = {
   site,
   report,
   visits,
+  // Home-screen widgets: ./widgets.ts
+  widgets,
   again,
   less,
   planPlace,

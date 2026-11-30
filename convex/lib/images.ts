@@ -2,8 +2,10 @@ import type { Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import type { Stock } from './stock';
 
+type Crop = { x: number; y: number; zoom: number; fit?: 'fill' | 'whole' };
 type WithImage = {
   imageUrl?: string;
+  imageCrop?: Crop;
   imageId?: Id<'_storage'>;
   imageCopyId?: Id<'_storage'>;
   imageHidden?: boolean;
@@ -14,6 +16,15 @@ type WithImage = {
 // The client's picker takes these too (src/utils/pick-image.ts re-exports them). No SVG (can carry scripts), no HEIC (Android and browsers don't draw it).
 export const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 export const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+/** Furthest a framed picture zooms in (src/screens/manage/photo-crop.tsx steps up to it). */
+export const MAX_ZOOM = 3;
+
+/** A crop as sent by a form: null (or nonsense) clears it, numbers are clamped to what the clients can draw. */
+export function cleanCrop(crop: Crop | null | undefined): Crop | undefined {
+  if (!crop || ![crop.x, crop.y, crop.zoom].every(Number.isFinite)) return undefined;
+  const clamp = (n: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, n));
+  return { x: clamp(crop.x, 0, 1), y: clamp(crop.y, 0, 1), zoom: clamp(crop.zoom, 1, MAX_ZOOM), ...(crop.fit && { fit: crop.fit }) };
+}
 
 /** Pasted links must be https and short; anything else is dropped (returns undefined). */
 export function cleanImageUrl(raw: string | undefined) {
@@ -63,19 +74,20 @@ async function own(ctx: QueryCtx, doc: WithImage) {
  * What clients show. `noImage` = the owner switched pictures off for this entry: show no media area at all.
  * Otherwise `image` is the entry's picture, else the parent's (an event inherits its place's), else a stock photo
  * (the entry's, else the parent's) with its `credit`, else null (the client draws the brand fallback).
+ * `crop` = how its owner framed an own picture (never a stock photo's).
  */
 export async function imageFor(ctx: QueryCtx, doc: WithImage, parent?: WithImage | null) {
-  if (doc.imageHidden) return { image: null, noImage: true, credit: null };
+  if (doc.imageHidden) return { image: null, noImage: true, credit: null, crop: null };
   const p = parent && !parent.imageHidden ? parent : null;
   // A picture the finder took from a source's page carries that source as its credit (an upload replaces both).
   const creditOf = (d: WithImage) => (d.imageCredit && !d.imageId ? { title: '', creator: d.imageCredit.creator, license: '', licenseUrl: d.imageCredit.pageUrl, pageUrl: d.imageCredit.pageUrl } : null);
   const mine = await own(ctx, doc);
-  if (mine) return { image: mine, noImage: false, credit: creditOf(doc) };
+  if (mine) return { image: mine, noImage: false, credit: creditOf(doc), crop: doc.imageCrop ?? null };
   const parents = p ? await own(ctx, p) : null;
-  if (parents) return { image: parents, noImage: false, credit: creditOf(p!) };
+  if (parents) return { image: parents, noImage: false, credit: creditOf(p!), crop: p!.imageCrop ?? null };
   const stock = doc.stockImage ?? p?.stockImage;
-  if (!stock) return { image: null, noImage: false, credit: null };
+  if (!stock) return { image: null, noImage: false, credit: null, crop: null };
   const { url: _url, storageId, ...credit } = stock;
   const image = await storageUrl(ctx, storageId); // not copied yet (or the copy failed): brand fallback, no credit
-  return image ? { image, noImage: false, credit } : { image: null, noImage: false, credit: null };
+  return image ? { image, noImage: false, credit, crop: null } : { image: null, noImage: false, credit: null, crop: null };
 }

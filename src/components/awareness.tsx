@@ -10,6 +10,9 @@ import { t } from '@/i18n';
 /**
  * The awareness signals of a place or an event on its detail page: each with one plain line on what it means.
  * Cards only carry the one "Awareness" badge. Nothing is drawn without a signal.
+ * @use The awareness signals on an event or place page, after the links (`LinkRail`).
+ * @not Feed cards and rows: they carry only the one "Awareness" `Badge`. Other fact groups (`Section` + `ListRow`).
+ * @limit Brings its own header and `Section`: don't wrap it in either.
  */
 export function AwarenessList({ signals = [] }: { signals?: AwarenessKey[] }) {
   if (signals.length === 0) return null;

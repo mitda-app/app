@@ -116,8 +116,3 @@ console.log('wrote convex/lib/wordmark.generated.ts');
 writeFileSync('public/favicon.svg', src('mitda-icon-small'));
 png(src('mitda-icon-small'), 'public/favicon-32x32.png', 32);
 png(src('mitda-icon'), 'public/apple-touch-icon.png', 180);
-// Web app manifest (public/manifest.webmanifest): the icon at 192 and 512, and a maskable 512 whose hand stays inside
-// the 80 % safe circle on the flamingo ground.
-png(src('mitda-icon'), 'public/icon-192.png', 192);
-png(src('mitda-icon'), 'public/icon-512.png', 512);
-png(canvas(src('mitda-symbol'), { scale: 0.6, bg: FLAMINGO }), 'public/icon-maskable-512.png', 512);

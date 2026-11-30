@@ -14,7 +14,12 @@ import { i18n } from '@/i18n';
 const tile = { flexGrow: 1, flexBasis: '40%' } as const;
 const tileSurface = { flexGrow: 1, gap: space.xxs } as const;
 
-/** One number with its label; a changing number rolls. With `onPress` the tile is the way to the list behind the number. */
+/**
+ * One number with its label; a changing number rolls. With `onPress` the tile is the way to the list behind the number.
+ * @use A count with its label on the dashboard's overview pages (numbers, redemptions), inside `StatTiles`. With `onPress` it leads to the list behind the number.
+ * @not A number the user changes (`Stepper`). A fact about an event or place (`ListRow`). A live signal in the consumer app: those are words on a line that is already there, never a count of people (`useLiveLabel`).
+ * @limit Always inside `StatTiles`.
+ */
 export function StatTile({ value, label, onPress }: { value: number; label: string; onPress?: () => void }) {
   const content = (
     <>
@@ -42,7 +47,11 @@ export function StatTile({ value, label, onPress }: { value: number; label: stri
   );
 }
 
-/** `StatTile`s side by side, wrapping. Nothing on the first frame: only a tile that comes later fades in. */
+/**
+ * `StatTile`s side by side, wrapping. Nothing on the first frame: only a tile that comes later fades in.
+ * @use The wrapping row around `StatTile`s, two to a row.
+ * @not Anything but `StatTile`s. A shelf of cards (`Rail`). Grouped rows (`Section`).
+ */
 export function StatTiles({ children }: { children: ReactNode }) {
   return (
     <LayoutAnimationConfig skipEntering>

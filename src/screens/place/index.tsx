@@ -6,6 +6,7 @@ import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { dealFor, fitsAge } from '@convex/lib/age';
+import { AboutText } from '@/components/about-text';
 import { AwarenessList } from '@/components/awareness';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
@@ -154,6 +155,9 @@ export function PlaceDetail({ id }: { id: string }) {
               </LayoutAnimationConfig>
             </PageTitle>
           }>
+          {/* The venue's own words, right under the title block: what kind of place this is. */}
+          <AboutText text={place.description} alt={place.descriptionAlt} />
+
           {place.deal ? <DealBox deal={place.deal} /> : null}
 
           {/* What is on here comes first: it is why most people open a place. Follow sits under it, because that is what

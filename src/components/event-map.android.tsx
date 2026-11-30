@@ -3,19 +3,19 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
-import { mapArea, mapCamera, mapRoads, mapZoom, useBrand } from '@/constants/theme';
+import { mapArea, mapCamera, mapZoom, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStaggeredPins } from '@/hooks/use-staggered-pins';
-import { MAP_STYLE, ME_ZOOM } from '@/utils/map-pins';
+import { ME_ZOOM } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 import { MapChrome } from './map-chrome';
-import { fitPadding, pinCircle, pinFeatures, pinLabelLayout, pinLabelPaint, usePinBounds } from './map-layers';
+import { fitPadding, MAP_STYLE, pinCircle, pinFeatures, pinLabelLayout, pinLabelPaint, usePinBounds } from './map-layers';
 import { MapLibre } from './maplibre-native';
 
 /**
- * Android: MapLibre + OpenFreeMap instead of Google Maps, so pins carry their place name (like Apple Maps)
+ * Android: MapLibre + OpenFreeMap in the Apple Maps look (`MAP_STYLE`) instead of Google Maps, so pins carry their place name
  * and the map has no fixed Google controls. Pins and labels are map layers, drawn and hit-tested natively.
  * No rotation or tilt: a north-up city map needs no compass to get back.
  */
@@ -44,11 +44,12 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
   const { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } = MapLibre;
   return (
     <View style={style}>
-      {/* Keyed by scheme: the restyled roads belong to one style, so another scheme is another map. */}
+      {/* Keyed by scheme: another scheme is another style, so another map. */}
       <Map
         key={scheme}
         style={{ flex: 1 }}
-        mapStyle={MAP_STYLE[scheme]}
+        // as never: the same spec, typed by MapLibre native's own older copy of the style-spec package.
+        mapStyle={MAP_STYLE[scheme] as never}
         logo={false}
         compass={false}
         attribution={false}
@@ -56,10 +57,6 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
         touchPitch={false}
         onDidFinishLoadingMap={() => setReady(scheme)}>
         <Camera ref={camera} initialViewState={{ center: [start.lng, start.lat], zoom: mapZoom.city }} />
-        {/* The base style's own road layers, given colours that read (`mapRoads`). */}
-        {Object.entries(mapRoads[scheme]).map(([id, color]) => (
-          <Layer key={id} id={id} type="line" paint={{ 'line-color': color }} />
-        ))}
         {/* MapLibre's own puck; only once the location permission is there (`me` is set). */}
         {me ? <NativeUserLocation /> : null}
         {/* Mounted before the pins, so its layers lie under them; a source of its own without onPress, so a tap goes through it. */}

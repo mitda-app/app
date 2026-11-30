@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
-import { mapArea, mapFont, mapPalette, mapPickPin, mapPin, mapRoads, mapZoom, useBrand } from '@/constants/theme';
+import { mapArea, mapFont, mapPalette, mapPickPin, mapPin, mapZoom, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
-import { circleRing, MAP_STYLE } from '@/utils/map-pins';
+import { circleRing } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
 
 import { MapChrome } from './map-chrome';
+import { MAP_STYLE } from './map-layers';
 import { MapLibre } from './maplibre-native';
 import type { PinPickerProps } from './pin-picker';
 
@@ -43,11 +44,12 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
   const { Camera, GeoJSONSource, Layer, Map } = MapLibre;
   return (
     <View style={style}>
-      {/* Keyed by scheme: the restyled roads belong to one style (see event-map.android.tsx). */}
+      {/* Keyed by scheme: another scheme is another style (see event-map.android.tsx). */}
       <Map
         key={scheme}
         style={{ flex: 1 }}
-        mapStyle={MAP_STYLE[scheme]}
+        // as never: the same spec, typed by MapLibre native's own older copy of the style-spec package.
+        mapStyle={MAP_STYLE[scheme] as never}
         logo={false}
         compass={false}
         attribution={false}
@@ -58,9 +60,6 @@ export function PinPicker({ value, onChange, radiusM, marks, style }: PinPickerP
           onChange({ lat, lng });
         }}>
         <Camera initialViewState={start} />
-        {Object.entries(mapRoads[scheme]).map(([id, color]) => (
-          <Layer key={id} id={id} type="line" paint={{ 'line-color': color }} />
-        ))}
         {/* In this order, so the area lies under the marks and those under the pin. No onPress on a source: every tap is the map's. */}
         <GeoJSONSource data={area}>
           <Layer type="fill" paint={{ 'fill-color': brand.accent, 'fill-opacity': mapArea.fill }} />

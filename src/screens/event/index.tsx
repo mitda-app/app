@@ -9,6 +9,7 @@ import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { endOf } from '@convex/lib/time';
+import { AboutText, descriptionFor } from '@/components/about-text';
 import { useAddToCalendar } from '@/components/add-to-calendar';
 import { AwarenessList } from '@/components/awareness';
 import { Badge } from '@/components/badge';
@@ -103,6 +104,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
     startsAt: event.startsAt,
     endsAt: event.endsAt,
     location: place ? `${place.name}, ${place.address}` : undefined,
+    description: descriptionFor(event.description, event.descriptionAlt),
   });
 
   const price = formatPrice(event);
@@ -187,6 +189,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       }>
       {/* The deal is the reason to go as a group: it comes before the facts. */}
       {event.deal && live ? <DealBox deal={event.deal} /> : null}
+
+      {/* The venue's own words: after the reason to go together, before the facts and the line-up. */}
+      <AboutText text={event.description} alt={event.descriptionAlt} />
 
       {/* Each fact carries one action: into the calendar (the date itself is in the deciding line), the place's page, the
           route there, the tickets. */}

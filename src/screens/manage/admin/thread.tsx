@@ -101,7 +101,7 @@ export function AdminThread({ target, about, compact, onSent }: { target: Thread
         }
       />
       {compact && org ? (
-        <Button variant="plain" tone="secondaryLabel" label={t('manage.threads.whole')} href={`/manage/admin/organizer/${org}` as Href} style={{ alignSelf: 'flex-start' }} />
+        <Button variant="plain" tone="secondaryLabel" label={t('manage.threads.whole')} href={`/manage/admin/organizer/${org}?tab=talk` as Href} style={{ alignSelf: 'flex-start' }} />
       ) : null}
       {movable ? (
         <View style={{ gap: space.sm }}>

@@ -23,10 +23,10 @@ test('hits group by kind in a fixed order, empty kinds left out, server order ke
 test('each kind opens where an admin works on it', () => {
   assert.equal(hitPath(hit('venue')), '/manage/admin/organizer/venue1');
   assert.equal(hitPath(hit('place')), '/manage/admin/place/place1');
-  assert.equal(hitPath(hit('event', { organizerId: 'o1' })), '/manage/o1/event/event1');
-  assert.equal(hitPath(hit('event')), '/e/event1');
+  assert.equal(hitPath(hit('event', { organizerId: 'o1' })), '/manage/admin/event/event1');
+  assert.equal(hitPath(hit('event')), '/manage/admin/event/event1');
   assert.equal(hitPath(hit('deal', { organizerId: 'o1' })), '/manage/o1/deal/deal1');
-  assert.equal(hitPath(hit('deal')), '/manage/admin/content');
+  assert.equal(hitPath(hit('deal')), '/manage/admin/program?view=deals');
   assert.equal(hitPath(hit('user', { title: 'Lena Groß' })), '/manage/admin/users?user=user1&q=Lena%20Gro%C3%9F');
   assert.equal(hitPath(hit('user', { title: '–' })), '/manage/admin/users?user=user1');
 });

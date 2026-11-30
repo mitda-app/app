@@ -13,8 +13,13 @@ const review = v.optional(v.union(v.literal('pending'), v.literal('rejected')));
 // Optional picture of a place or event (docs/tech/DATA_MODEL.md#images). imageId (upload) wins over imageUrl (pasted link).
 // imageHidden = show no picture at all, not even the place's or the brand fallback.
 // Clients only ever get storage URLs: links and stock photos are copied into storage by convex/mirror.ts (privacy).
+// How the owner framed their picture (docs/tech/DATA_MODEL.md#images): x / y = the point of the photo (0..1 of its width /
+// height) that stays in view, zoom ≥ 1 over filling the frame, fit = always crop / always whole (unset: decided per frame).
+export const imageCrop = v.object({ x: v.number(), y: v.number(), zoom: v.number(), fit: v.optional(v.union(v.literal('fill'), v.literal('whole'))) });
+
 export const imageFields = {
   imageUrl: v.optional(v.string()),
+  imageCrop: v.optional(imageCrop), // for the own picture (upload or link); gone when that picture changes
   imageCopyId: v.optional(v.id('_storage')), // our copy of imageUrl; cleared when the link changes
   imageId: v.optional(v.id('_storage')),
   imageHidden: v.optional(v.boolean()),
@@ -63,6 +68,12 @@ export const hours = v.object({
 export const entrance = v.object({ name: v.optional(v.string()), lat: v.number(), lng: v.number() });
 // One act of an event's programme. `stage` is a name only, no position.
 export const slot = v.object({ title: v.string(), startsAt: v.number(), endsAt: v.optional(v.number()), stage: v.optional(v.string()) });
+// The description (convex/lib/description.ts, docs/tech/DESCRIPTIONS.md): as written, and the model's translation into
+// the other app language (`lang` = the language of `text`), cleared on every edit and written again after it.
+export const descriptionFields = {
+  description: v.optional(v.string()),
+  descriptionAlt: v.optional(v.object({ lang: v.union(v.literal('de'), v.literal('en')), text: v.string() })),
+};
 // How a group gets from one evening stop to the next (convex/transit.ts, evenings).
 export const travelMode = v.union(v.literal('walk'), v.literal('transit'), v.literal('car'));
 
@@ -83,6 +94,7 @@ export const fact = v.object({
   cancelled: v.optional(v.boolean()),
   categories: v.optional(v.array(v.string())),
   setting: v.optional(setting),
+  description: v.optional(v.string()), // the model's own summary (a draft: applied only when an admin decides), never the source's words
   image: v.optional(v.string()),
   imageCredit: v.optional(v.string()),
 });
@@ -97,6 +109,10 @@ export const spot = v.object({
   hours: v.optional(v.string()), // its `opening_hours`, as written there
   website: v.optional(v.string()),
 });
+
+// Who set each guest-visible fact of a place or an event, or why it has none (convex/lib/facts.ts `Mark`): fact name →
+// 'venue' | 'admin' | 'source' | 'ai' | 'stock' | 'default' | 'none:source' | 'none:ai'. Unset on older rows (inferred).
+const origins = v.optional(v.record(v.string(), v.string()));
 
 export default defineSchema({
   // A region: the city and the towns around it (`towns`). Everything is scoped by it (docs/tech/DATA_MODEL.md "Regions").
@@ -138,21 +154,25 @@ export default defineSchema({
     ...hypeFields,
     ...imageFields,
     organizerId: v.optional(v.id('organizers')), // unset = curated by admins, claimable
-    // Name/address edits by venues always wait for an admin (impersonation guard).
-    pendingChange: v.optional(v.object({ name: v.string(), address: v.string() })),
+    ...descriptionFields,
+    // Name/address edits by venues always wait for an admin (impersonation guard); so does an untrusted venue's description.
+    pendingChange: v.optional(v.object({ name: v.string(), address: v.string(), description: v.optional(v.string()) })),
     reviewNote: v.optional(v.string()), // why the last name/address change was rejected
     hours: v.optional(hours), // unset = unknown
     website: v.optional(v.string()), // the venue's own site, from OpenStreetMap (docs/tech/FINDS.md "Places")
     websiteAt: v.optional(v.number()), // when the finder read that site (`finder.website`): once
     websiteKind: v.optional(v.string()), // what kind of place that site makes it sound like (the model's view, shown to admins only)
     ...awarenessFields,
+    unseen: v.optional(v.literal(true)), // a trusted venue's new description is live and no admin has looked yet: the inbox's `look` lane
+    origins,
   })
     .index('by_city_status', ['cityId', 'status']) // also every status of a city (cityId prefix)
     .index('by_city_status_town', ['cityId', 'status', 'townId']) // cities.list: is anything on in a town (one read per town)
     .index('by_status_verified', ['status', 'verifiedAt']) // admin: stale places
     .index('by_pending_change', ['pendingChange']) // unset sorts first: gt(undefined) = "a change waits"
     .index('by_awareness_pending', ['awarenessPending'])
-    .index('by_organizer', ['organizerId']),
+    .index('by_organizer', ['organizerId'])
+    .index('by_unseen', ['unseen']),
 
   events: defineTable({
     cityId: v.id('cities'),
@@ -188,6 +208,7 @@ export default defineSchema({
     seriesId: v.optional(v.id('eventSeries')),
     occurrence: v.optional(v.string()), // 'YYYY-MM-DD' city-local date within the series; makes materialising idempotent
     detached: v.optional(v.boolean()), // edited on its own: series edits no longer touch it
+    ...descriptionFields,
     solo: v.optional(v.boolean()), // "Auch solo": good to go to alone (docs/tech/SOCIAL.md); places use the tag 'solo'
     program: v.optional(v.array(slot)), // the line-up, by start; unset when empty (convex/lib/program.ts)
     ...awarenessFields, // shown together with its place's
@@ -197,6 +218,7 @@ export default defineSchema({
     changeKnown: v.optional(v.object({ startsAt: v.number(), placeId: v.optional(v.id('places')), cancelled: v.boolean() })), // what people last knew; set while a notice is due
     changed: v.optional(v.object({ at: v.number(), time: v.boolean(), place: v.boolean() })), // the last announced move, for the vote page
     unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
+    origins,
   })
     .index('by_unseen', ['unseen'])
     .index('by_city_status_start', ['cityId', 'status', 'startsAt'])
@@ -300,11 +322,14 @@ export default defineSchema({
     birthLocked: v.optional(v.object({ year: v.number(), month: v.number() })),
     crewVisible: v.optional(v.boolean()), // false = my crew doesn't see what I save or vote for; unset = visible
     crewRemoved: v.optional(v.array(v.id('users'))), // people I took out of my crew: hidden from each other for good
+    crewToken: v.optional(v.string()), // my crew link /c/<token> (convex/crew.ts `inviteLink`); made on first use
     // "Weniger davon" (docs/tech/RANKING.md, convex/less.ts): turned-down categories, muted places and series. Picks only; nothing is hidden.
     less: v.optional(v.object({ categories: v.array(v.string()), places: v.array(v.id('places')), series: v.array(v.id('eventSeries')) })),
     bannedAt: v.optional(v.number()), // set by an admin ban (docs/tech/SECURITY.md); requireUser refuses the account
     banFull: v.optional(v.boolean()), // full ban: the app shows only src/app/blocked.tsx; unset = account functions only
-  }).index('by_admin', ['isAdmin']),
+  })
+    .index('by_admin', ['isAdmin'])
+    .index('by_crew_token', ['crewToken']),
 
   // --- Social (docs/tech/SOCIAL.md) ---
 
@@ -370,6 +395,10 @@ export default defineSchema({
     .index('by_pair', ['userId', 'mateId'])
     .index('by_mate', ['mateId'])
     .index('by_wanted', ['wanted']),
+
+  // Crew by link or QR (convex/crew.ts `acceptInvite`): someone opened a person's crew link and said yes. One row per
+  // direction, so `crewOf` reads one index. Removing (users.crewRemoved) stays stronger.
+  crewLinks: defineTable({ userId: v.id('users'), mateId: v.id('users') }).index('by_user', ['userId', 'mateId']),
 
   // "Ich bin heute unterwegs" (convex/crew.ts): one row per person and night, with who of the crew said "Bin dabei".
   crewOut: defineTable({
@@ -474,6 +503,7 @@ export default defineSchema({
     ageMax: v.optional(v.number()),
     ticketUrl: v.optional(v.string()),
     solo: v.optional(v.boolean()),
+    ...descriptionFields,
     startTime: v.string(), // "19:30", city local time
     durationMin: v.optional(v.number()),
     freq: v.union(v.literal('weekly'), v.literal('biweekly'), v.literal('monthly')),

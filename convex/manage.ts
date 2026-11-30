@@ -8,7 +8,7 @@ import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needs
 import { claim, formState } from './lib/awareness';
 import { publicDeal } from './lib/deals';
 import { noteEdit } from './lib/findStats';
-import { cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
+import { cleanCrop, cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
 import { flagDuplicate } from './finds';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
@@ -16,14 +16,17 @@ import { announce } from './follows';
 import { eventChanged } from './changes';
 import { deleteLinksOf } from './links';
 import { townIdFor } from './cities';
-import { checkDeal, checkEvent, checkPriceLevel, checkReason, labels, publishState, text } from './lib/manage';
+import { checkDeal, checkEvent, checkPriceLevel, checkReason, labels, newDescription, placeChange, publishState, text } from './lib/manage';
+import { checkDescription } from './lib/description';
+import { translateLater } from './descriptions';
+import { noteOrigins } from './lib/facts';
 import { validHours } from './lib/hours';
 import { changedFields } from './lib/inbox';
 import { trustOf } from './lib/trust';
 import { placeGaps } from './lib/placeGaps';
 import { hit } from './lib/rateLimit';
 import { CITY_TZ, DAY, fromWallClock, HOUR, nightOf } from './lib/time';
-import schema, { hours as hoursValidator, imageFields, setting, slot } from './schema';
+import schema, { hours as hoursValidator, imageCrop, imageFields, setting, slot } from './schema';
 
 const MAX_PLACES = 50;
 
@@ -90,6 +93,7 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
     ticketUrl: e.ticketUrl ?? null,
     solo: e.solo ?? false,
     program: e.program ?? [],
+    description: e.description ?? null,
     status: e.status,
     review: e.review ?? null,
     reviewNote: e.reviewNote ?? null,
@@ -120,13 +124,14 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
 // --- Images (docs/tech/DATA_MODEL.md#images) ---
 
 const { imageUrl, imageId, imageHidden } = imageFields;
-export const imageArgs = { imageUrl, imageId, imageHidden }; // the copies (imageCopyId, stockImage) are ours, never sent
-type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden'>;
+// imageCrop: null clears it; unset (builds before 1.26) keeps it while the picture stays.
+export const imageArgs = { imageUrl, imageId, imageHidden, imageCrop: v.optional(v.union(imageCrop, v.null())) }; // the copies (imageCopyId, stockImage) are ours, never sent
+type Imaged = Pick<Doc<'places'>, 'imageUrl' | 'imageId' | 'imageHidden' | 'imageCrop'>;
 
 const UPLOAD_FRESH_MS = DAY;
 
 /** Checked image fields; like every other field the form sends all three, so an unset one is cleared. Deletes the upload it replaces. */
-export async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId' | 'imageCredit'>) {
+export async function imageDoc(ctx: MutationCtx, args: Omit<Imaged, 'imageCrop'> & { imageCrop?: Imaged['imageCrop'] | null }, old?: Imaged & Pick<Doc<'places'>, 'imageCopyId' | 'imageCredit'>) {
   const imageUrl = cleanImageUrl(args.imageUrl);
   if (args.imageUrl?.trim() && !imageUrl) throw new ConvexError('bad image');
   if (args.imageId !== old?.imageId) {
@@ -143,14 +148,17 @@ export async function imageDoc(ctx: MutationCtx, args: Imaged, old?: Imaged & Pi
   const keep = imageUrl === old?.imageUrl;
   if (!keep && old?.imageCopyId) await ctx.storage.delete(old.imageCopyId);
   // The credit of a picture the finder took (docs/tech/FINDS.md) belongs to that link only.
-  return { imageUrl, imageCopyId: keep ? old?.imageCopyId : undefined, imageCredit: keep ? old?.imageCredit : undefined, imageId: args.imageId, imageHidden: args.imageHidden || undefined };
+  // A crop frames one picture: a new upload or link starts unframed unless the form framed it.
+  const imageCrop = args.imageCrop === undefined ? (keep && args.imageId === old?.imageId ? old?.imageCrop : undefined) : cleanCrop(args.imageCrop);
+  return { imageUrl, imageCopyId: keep ? old?.imageCopyId : undefined, imageCredit: keep ? old?.imageCredit : undefined, imageId: args.imageId, imageHidden: args.imageHidden || undefined, imageCrop };
 }
 
 /** The entry's own image fields for its form, plus a URL to show the upload. */
-const imageOut = async (ctx: QueryCtx, doc: Imaged) => ({
+export const imageOut = async (ctx: QueryCtx, doc: Imaged) => ({
   imageUrl: doc.imageUrl ?? null,
   imageId: doc.imageId ?? null,
   imageHidden: doc.imageHidden ?? false,
+  imageCrop: doc.imageCrop ?? null,
   imagePreview: doc.imageId ? await ctx.storage.getUrl(doc.imageId) : null,
 });
 
@@ -279,6 +287,7 @@ export const place = query({
       tags: p.tags,
       status: p.status,
       verifiedAt: p.verifiedAt,
+      description: p.description ?? null, // the live text; one waiting for review is in pendingChange.description
       pendingChange: p.pendingChange ?? null,
       reviewNote: p.reviewNote ?? null,
       hours: p.hours ?? null,
@@ -301,39 +310,73 @@ export const updatePlace = mutation({
     tags: v.array(v.string()),
     awareness: v.optional(v.array(v.string())), // every ticked signal; unset = leave them alone
     hours: v.optional(v.union(hoursValidator, v.null())), // unset = leave them alone, null = unknown
+    description: v.optional(v.string()), // unset = leave it alone (builds before descriptions), '' clears
     ...imageArgs,
   },
-  handler: async (ctx, args) => {
-    const access = await gate(ctx, args.organizerId);
-    const p = need(await findPlace(ctx, access, args.placeId));
-    checkPriceLevel(args.priceLevel);
-    if (args.hours && !validHours(args.hours)) throw new ConvexError('bad hours');
-    const name = text(args.name, 2, 80, 'bad name');
-    const address = text(args.address, 5, 200, 'bad address');
-    const changed = name !== p.name || address !== p.address;
-    // Name/address of a venue always wait for an admin (impersonation guard); unchanged values leave a waiting change alone.
-    // A new change also drops the reason of the last rejected one.
-    const identity = !changed
-      ? {}
-      : { reviewNote: undefined, ...(access.asAdmin ? { name, address, townId: await townIdFor(ctx, p.cityId, address), pendingChange: undefined } : { pendingChange: { name, address } }) };
-    await ctx.db.patch(p._id, {
-      categories: labels(args.categories, 10, 'bad categories'),
-      setting: args.setting,
-      priceLevel: args.priceLevel,
-      tags: labels(args.tags, 20, 'bad tags'),
-      // A venue's new awareness signals wait for an admin; only what is live on this place needs no check (lib/awareness.ts).
-      ...(args.awareness && claim(args.awareness, [p.awareness], access.asAdmin)),
-      ...(await imageDoc(ctx, args, p)),
-      // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.
-      ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.unset?.length && { unset: args.hours.unset }), ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
-      verifiedAt: Date.now(),
-      ...identity,
-    });
-    await mirrorImages(ctx, [{ table: 'places', id: p._id }]);
-    await audit(ctx, access, 'place.update', { organizerId: access.organizer._id, target: p._id });
-    return { pendingChange: changed && !access.asAdmin };
+  handler: async (ctx, { organizerId, placeId, imageUrl, imageId, imageHidden, imageCrop, ...fields }) => {
+    const access = await gate(ctx, organizerId);
+    const p = need(await findPlace(ctx, access, placeId));
+    // The form sends the picture group whole: an unset field of it is cleared.
+    const { pendingChange } = await patchPlace(ctx, access, p, { ...fields, image: { imageUrl, imageId, imageHidden, imageCrop } });
+    return { pendingChange };
   },
 });
+
+type PlacePatch = Partial<Pick<Doc<'places'>, 'name' | 'address' | 'categories' | 'setting' | 'priceLevel' | 'tags' | 'description'>> & {
+  awareness?: string[];
+  hours?: NonNullable<Doc<'places'>['hours']> | null;
+  image?: Parameters<typeof imageDoc>[1];
+};
+
+/**
+ * A venue's save of its place, by the form (every field) or by one fact (`facts.patchPlace`): what is not sent stays.
+ * Name and address wait for an admin, and so do an untrusted venue's description and new awareness claims; the rest is
+ * live. `detail`: for the audit row. Returns what now waits.
+ */
+export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'places'>, args: PlacePatch, detail?: string) {
+  if (args.priceLevel !== undefined) checkPriceLevel(args.priceLevel);
+  if (args.hours && !validHours(args.hours)) throw new ConvexError('bad hours');
+  const name = args.name === undefined ? p.name : text(args.name, 2, 80, 'bad name');
+  const address = args.address === undefined ? p.address : text(args.address, 5, 200, 'bad address');
+  const changed = name !== p.name || address !== p.address;
+  const description = args.description === undefined ? p.description : checkDescription(args.description);
+  const described = description !== p.description;
+  // A new text of a venue at level `new` waits like name/address; clearing it is harmless and goes live at once.
+  const describedLater = described && description !== undefined && needsReview(access);
+  // Name/address of a venue always wait for an admin (impersonation guard); unchanged values leave a waiting change alone.
+  // A new change also drops the reason of the last rejected one. An admin's values are live and settle what waited for them.
+  const pendingChange = placeChange(access.asAdmin && changed ? { name, address } : p, p.pendingChange, {
+    ...(changed && { name, address }),
+    ...(described && { description: describedLater ? description : null }),
+  });
+  const identity = {
+    pendingChange,
+    ...((changed || describedLater) && { reviewNote: undefined }),
+    ...(changed && access.asAdmin && { name, address, townId: await townIdFor(ctx, p.cityId, address) }),
+    // A trusted venue's text is live at once and lands in the inbox's `look` lane.
+    ...(described && !describedLater && { description, descriptionAlt: undefined, ...(marksUnseen(access) && { unseen: true as const }) }),
+  };
+  // A venue's new awareness signals wait for an admin; only what is live on this place needs no check (lib/awareness.ts).
+  const claimed = args.awareness && claim(args.awareness, [p.awareness], access.asAdmin);
+  await ctx.db.patch(p._id, {
+    ...(args.categories && { categories: labels(args.categories, 10, 'bad categories') }),
+    ...(args.setting && { setting: args.setting }),
+    ...(args.priceLevel !== undefined && { priceLevel: args.priceLevel }),
+    ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
+    ...claimed,
+    ...(args.image && (await imageDoc(ctx, args.image, p))),
+    // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.
+    ...(args.hours !== undefined && { hours: args.hours ? { week: args.hours.week, ...(args.hours.unset?.length && { unset: args.hours.unset }), ...(args.hours.exceptions?.length && { exceptions: args.hours.exceptions }) } : undefined }),
+    verifiedAt: Date.now(),
+    ...identity,
+  });
+  if (args.image) await mirrorImages(ctx, [{ table: 'places', id: p._id }]);
+  if (described && !describedLater) await translateLater(ctx, 'places', p._id);
+  await noteOrigins(ctx, p, access.asAdmin ? 'admin' : 'venue');
+  await audit(ctx, access, 'place.update', { organizerId: access.organizer._id, target: p._id, ...(detail && { detail }) });
+  const waits = (changed || describedLater) && !access.asAdmin;
+  return { pendingChange: waits, waiting: waits || !!claimed?.awarenessPending };
+}
 
 // --- Events ---
 
@@ -352,13 +395,14 @@ const eventFields = {
   ticketUrl: v.optional(v.string()),
   solo: v.optional(v.boolean()),
   program: v.optional(v.array(slot)), // the whole line-up; unset or empty = none
+  description: v.optional(v.string()), // unset = leave it alone (builds before descriptions), '' clears
   awareness: v.optional(v.array(v.string())), // every ticked signal; unset = leave them alone
   ...imageArgs,
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
 
 /** An event's awareness signals: what its place shows, or an admin approved for this venue before, needs no new check. */
-async function eventAwareness(ctx: QueryCtx, access: Access, args: { awareness?: string[]; placeId?: string }, old?: Doc<'events'>) {
+export async function eventAwareness(ctx: QueryCtx, access: Access, args: { awareness?: string[]; placeId?: string }, old?: Doc<'events'>) {
   if (!args.awareness) return {};
   const place = args.placeId === undefined ? null : await findPlace(ctx, access, args.placeId);
   return claim(args.awareness, [old?.awareness, place?.awareness, access.organizer.awarenessApproved], access.asAdmin);
@@ -417,6 +461,7 @@ export const createEvent = mutation({
       source: 'organizer',
       verifiedAt: Date.now(),
     });
+    if (args.description?.trim()) await translateLater(ctx, 'events', eventId);
     await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
     await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
     await announce(ctx, 'events', eventId);
@@ -439,8 +484,10 @@ export const updateEvent = mutation({
     // An admin saving a waiting event ("Anpassen & freigeben") approves it.
     const approving = access.asAdmin && e.review === 'pending';
     const doc = { ...(await eventDoc(ctx, access, args)), ...(await imageDoc(ctx, args, e)) };
+    const described = newDescription(e, doc);
     await ctx.db.patch(e._id, {
       ...doc,
+      ...(described && { descriptionAlt: undefined }),
       ...(await eventAwareness(ctx, access, args, e)),
       ...state,
       ...(publish && { reviewNote: undefined }), // resubmitted: the rejection reason is done
@@ -449,7 +496,9 @@ export const updateEvent = mutation({
       ...(approving && { unseen: undefined }),
       verifiedAt: Date.now(),
     });
+    if (described) await translateLater(ctx, 'events', e._id);
     if (access.asAdmin) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
+    await noteOrigins(ctx, e, access.asAdmin ? 'admin' : 'venue');
     await mirrorImages(ctx, [{ table: 'events', id: e._id }]);
     await announce(ctx, 'events', e._id);
     await eventChanged(ctx, e);

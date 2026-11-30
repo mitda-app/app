@@ -7,6 +7,9 @@ import { ease, wave as waveToken } from '@/constants/theme';
 /**
  * The logo's hand, waving once whenever `wave` changes (0 = still). Rotates around the wrist.
  * Reduce Motion: it stays still; the screen's text and haptic carry the moment.
+ * @use The hero of a friendly moment: the top of a `moment` sheet (the sign-in nudge), setup, a greeting, the thank-you after a correction. Change `wave` to wave once.
+ * @not The logo standing still (`BrandMark`). The brand characters of a story card (`BlobCrew`). An icon in a row or button (`Icon`). A loop: it waves once per change.
+ * @limit Pass `scheme` on a fixed brand surface. Still under Reduce Motion: the screen's text and haptic carry the moment.
  */
 export function WavingHand({ size, wave, scheme }: { size: number; wave: number; /** Pins the mark on a fixed brand surface. */ scheme?: 'light' | 'dark' }) {
   const reduce = useReducedMotion();

@@ -33,6 +33,18 @@
           }
         ]
       }
+    ],
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node --no-warnings \"$CLAUDE_PROJECT_DIR/scripts/design-check.mjs\" --hook",
+            "timeout": 20
+          }
+        ]
+      }
     ]
   },
   "enabledPlugins": {

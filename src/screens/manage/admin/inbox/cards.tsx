@@ -1,222 +1,173 @@
-// The inbox card (docs/tech/ADMIN.md "Inbox", "Join in one card"): the item as a guest will see it, its facts, and the
-// decision. One component per kind; the screen (../index.tsx) owns the list, the selection and the keys.
+// The inbox tile (docs/tech/ADMIN.md "Inbox", "The fact contract"): the thing with its facts as cells, fixed where they
+// are, and the decision in the tile. One component per kind; the screen (../index.tsx) owns the list, the selection
+// and the keys. What the sources ask and found: ./finds.tsx.
 import { useMutation, useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
-import { useEffect, useState, type ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
-import { Field, ListRow, Section, SwitchRow } from '@/components/form';
-import { openLink } from '@/components/link-card';
+import { Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import type { LatLng } from '@/components/pin-picker';
-import { DealPreview, EventPreview, PlacePreview } from '@/components/preview';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatLong, formatWeekdays } from '@/utils/format';
+import { formatDate, formatPrice, formatWeekdays } from '@/utils/format';
+import { formatEuro } from '@/utils/money';
 
+import { EventTile } from '../../facts/event';
+import { PlaceTile } from '../../facts/place';
 import { gapLabel } from '../../gaps';
-import { Actions, ExpandRow, InfoCard } from '../../page';
+import { Actions, InfoCard, ThumbIcon } from '../../page';
+import { Diff, Tile } from '../../tile';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
-import { dots, VenueFilter, type Line } from '../panes';
+import { dots, VenueFilter } from '../panes';
 import { PinField } from '../pin';
-import { SavedReplies } from '../replies';
 import { AdminThread } from '../thread';
 import { useClaim, useDecisions, type Entry, type EntryOf } from './decide';
-import { waited } from './logic';
+import { Ask, FoundPlace } from './finds';
+import { category, Cells, Decide, grow, Inset, ReasonBox, stack, STILL, useKeys, web, type Cell, type KindProps, type Props, type TileState } from './kit';
+import { isFound, waited } from './logic';
 
-/** What a key press does on the open card (wide web). Only the keys the card offers. */
-export type CardKeys = Partial<Record<'approve' | 'return' | 'edit' | 'seen', () => void>>;
+export type { CardKeys } from './kit';
 
-type Props = {
-  entry: Entry;
-  /** How many items of this venue wait in `review` (event, deal, series): "Alle von … freigeben" from 2. */
-  bulk: number;
-  /** The admin committed to a decision: the screen moves on to the next entry (before the server answers). */
-  onDecided: () => void;
-  /** A join became a venue: the screen offers the way to its page. */
-  onJoined: (venue: { organizerId: string; name: string }) => void;
-  onKeys: (keys: CardKeys | null) => void;
-  /** Wide web: the buttons say their key. */
-  wide: boolean;
-};
-type KindProps<K extends Entry['kind']> = Omit<Props, 'entry'> & { entry: EntryOf<K>; locked: boolean };
+type Item = EntryOf<'event' | 'deal' | 'series' | 'placeChange' | 'place'>;
 
-const category = (c: string) => t(`category.${c}`, { defaultValue: c });
+const c = (key: string) => t(`manage.inbox.cell.${key}`);
+const val = (key: string) => t(`manage.inbox.value.${key}`);
 const signal = (k: string) => t(`awareness.signal.${k}.label`);
 const venueName = (e: Entry) => e.venue?.name ?? t('manage.inbox.someVenue');
-const lines = (...parts: Line[]) => parts.filter(Boolean).join('\n') || undefined;
-const missing = (gaps: readonly Parameters<typeof gapLabel>[0][]) => gaps.length > 0 && t('manage.admin.gapsLine', { list: gaps.map(gapLabel).join(' · ') });
-const ages = (x: { ageMin?: number | null; ageMax?: number | null }) =>
-  dots(x.ageMin != null && t('feed.age', { age: x.ageMin }), x.ageMax != null && t('manage.content.ageTo', { age: x.ageMax }));
+const ages = (x: { ageMin?: number | null; ageMax?: number | null }) => dots(x.ageMin != null && t('feed.age', { age: x.ageMin }), x.ageMax != null && t('manage.content.ageTo', { age: x.ageMax }));
 const reportReason = (r: { reason: string; kind?: string }) => t(`report.${r.kind === 'round' ? 'round' : 'reason'}.${r.reason}`, { defaultValue: r.reason });
-// Entered by a venue or by us; anything else was read from a source (docs/tech/FINDS.md).
-const OWN_SOURCES = ['organizer', 'manual', 'sample'];
-const grow = { flexGrow: 1 } as const;
-const padded = { padding: space.lg } as const;
+const quiet = (text: string) => (
+  <ThemedText variant="subhead" tone="secondaryLabel">
+    {text}
+  </ThemedText>
+);
+/** A message or a mail: the text itself, in full and selectable. */
+const words = (text: string) => <ThemedText selectable>{text}</ThemedText>;
 
-/** The card's keys, current on every render; gone when the card closes or is locked. */
-function useKeys(onKeys: Props['onKeys'], keys: CardKeys | null) {
-  useEffect(() => onKeys(keys));
-  useEffect(() => () => onKeys(null), [onKeys]);
+/** Everything a guest sees of a deal. Read-only: see `formOf`. */
+function dealCells(d: EntryOf<'deal'>['card']): Cell[] {
+  const group = (tier: { minGroupSize: number }) => t('deal.tier', { count: tier.minGroupSize });
+  const price = (tier: { price?: number; regularPrice?: number }) =>
+    tier.price != null && (tier.regularPrice != null ? t('manage.inbox.insteadOf', { price: formatEuro(tier.price), regular: formatEuro(tier.regularPrice) }) : formatEuro(tier.price));
+  return [
+    { label: c('perk'), value: d.tiers.map((tier) => `${group(tier)}: ${dots(tier.perk, price(tier), tier.condition)}`).join('\n'), wide: true, lines: 8 },
+    { label: c('when'), value: dots(formatWeekdays(d.validWeekdays), d.validFromTime && d.validToTime && `${d.validFromTime}–${d.validToTime}`) },
+    { label: c('period'), value: dots(d.validFromDate != null && t('manage.admin.from', { date: formatDate(d.validFromDate) }), d.validToDate != null && t('manage.admin.until', { date: formatDate(d.validToDate) })) },
+    { label: c('place'), value: d.placeName },
+    { label: c('limits'), value: dots(d.cap && t(`manage.admin.cap.${d.cap.period}`, { count: d.cap.count }), d.perGuest && t(`manage.inbox.perGuest.${d.perGuest.period}`, { count: d.perGuest.count })) },
+    { label: c('age'), value: ages(d) },
+    { label: c('rules'), value: d.rules.map((r) => t(`manage.content.dealRule.${r}`)).join(' · '), wide: true },
+    { label: c('description'), value: d.description, wide: true, lines: 8 },
+    { label: c('finePrint'), value: d.finePrint, wide: true, lines: 8 },
+    {
+      label: c('alcoholFree'),
+      value: d.titleAlcoholFree && [d.titleAlcoholFree, ...d.tiers.map((tier) => tier.perkAlcoholFree && `${group(tier)}: ${tier.perkAlcoholFree}`)].filter(Boolean).join('\n'),
+      wide: true,
+      lines: 8,
+    },
+  ];
 }
 
-/** The quiet line of shortcuts under a card's buttons, wide web only. */
-function KeyLine({ wide, keys }: { wide: boolean; keys: [keyof CardKeys, string][] }) {
-  if (!wide || keys.length === 0) return null;
-  const list = keys.map(([k, label]) => `${t(`manage.inbox.keys.hint.${k}`)} ${label}`).join(' · ');
-  return (
-    <ThemedText variant="caption" tone="tertiaryLabel" style={{ paddingHorizontal: space.xs }}>
-      {t('manage.inbox.keys.line', { list })}
-    </ThemedText>
-  );
+/** Everything a guest sees of a series. Read-only: see `formOf`. */
+function seriesCells(s: EntryOf<'series'>['card']): Cell[] {
+  return [
+    { label: c('rhythm'), value: dots(t(`manage.admin.freq.${s.freq}`), s.nth != null && (s.nth === -1 ? t('manage.admin.nthLast') : t('manage.admin.nth', { nth: s.nth })), formatWeekdays([s.weekday])) },
+    { label: c('time'), value: dots(s.startTime, s.durationMin != null && t('manage.admin.minutes', { count: s.durationMin })) },
+    // startsOn / endsOn are city-local 'YYYY-MM-DD' strings; shown as stored.
+    { label: c('period'), value: dots(t('manage.admin.from', { date: s.startsOn }), s.endsOn && t('manage.admin.until', { date: s.endsOn })) },
+    { label: c('place'), value: s.placeName },
+    { label: c('kind'), value: dots(...s.categories.map(category)) },
+    { label: t('manage.content.setting'), value: t(`setting.${s.setting}`) },
+    { label: c('price'), value: formatPrice(s) },
+    { label: c('age'), value: ages(s) },
+    { label: c('description'), value: s.description, wide: true, lines: 8 },
+  ];
 }
 
-/** Facts under a preview, one per line. */
-function Facts({ facts }: { facts: Line[] }) {
-  const shown = facts.filter(Boolean);
-  if (shown.length === 0) return null;
-  return (
-    <ThemedText variant="subhead" tone="secondaryLabel" selectable style={{ paddingHorizontal: space.xs }}>
-      {shown.join('\n')}
-    </ThemedText>
-  );
+/** What a venue wants its place to be called, where it is and what it says about itself, against what is live. */
+function placeDiff(p: EntryOf<'placeChange'>['card']) {
+  const none = t('manage.inbox.none');
+  const next = p.pendingChange;
+  return [
+    { label: c('name'), from: p.name, to: next.name },
+    { label: c('address'), from: p.address, to: next.address },
+    ...(next.description === undefined ? [] : [{ label: c('description'), from: p.description || none, to: next.description || none }]),
+  ].filter((r) => r.from !== r.to);
 }
+
+// shortcut: deals and series have no patch API, so their cells only show and this opens the venue form (an admin's
+// save there approves a waiting item); give them fact patches like events and places, then this jump goes.
+const formOf = (entry: Item) => ((entry.kind === 'deal' || entry.kind === 'series') && entry.card.organizerId ? `/manage/${entry.card.organizerId}/${entry.kind}/${entry.id}` : null);
 
 /**
- * Asks for the words of a decision (return, take down, decline): saved replies above a text field. `required`: the
- * button waits for text. Mounted while open, so every use starts empty.
+ * The thing itself: an event or a place as its live tile (every fact a cell, edited in place), a deal or a series as
+ * cells that only show. `note`: one line above the decisions. `actions` get the tile's state.
  */
-function ReasonBox({
-  title,
-  hint,
-  action,
-  fill,
-  required,
-  onSubmit,
-  onCancel,
-}: {
-  title: string;
-  hint: string;
-  action: string;
-  fill?: { venue?: string; title?: string };
-  required?: boolean;
-  onSubmit: (reason: string | undefined) => void;
-  onCancel: () => void;
-}) {
-  const [text, setText] = useState('');
-  const reason = text.trim();
-  return (
-    <Appear style={{ gap: space.md }}>
-      <Section title={title}>
-        <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg }}>
-          <SavedReplies kind="return" fill={fill} onPick={setText} />
-        </View>
-        <Field label={t('manage.inbox.message')} hint={hint} value={text} onChangeText={setText} multiline maxLength={300} />
-      </Section>
-      <Actions>
-        <Button variant="tonal" tone="destructive" label={action} style={grow} disabled={required && !reason} onPress={() => onSubmit(reason || undefined)} />
-        <Button variant="plain" label={t('manage.inbox.cancel')} style={grow} onPress={onCancel} />
-      </Actions>
-    </Appear>
-  );
-}
-
-/** The item as a guest will see it, with the facts the old queue showed. */
-function ItemPreview({ entry }: { entry: EntryOf<'event' | 'deal' | 'series' | 'placeChange'> }) {
+function ItemTile({ entry, kind, note, actions }: { entry: Item; kind: string; note?: string | false | null; actions: (state: TileState) => ReactNode }) {
+  const line = note ? quiet(note) : null;
   switch (entry.kind) {
     case 'event': {
       const e = entry.card;
       return (
-        <>
-          <EventPreview {...e} />
-          <Facts
-            facts={[
-              formatLong(e.startsAt),
-              dots(...e.categories.map(category), t(`setting.${e.setting}`)),
-              e.ticketUrl,
-              e.seriesId && t('manage.admin.fromSeries'),
-              !OWN_SOURCES.includes(e.source) && t('manage.admin.finds.foundAt', { source: e.source }),
-            ]}
-          />
-          {!OWN_SOURCES.includes(e.source) && e.sourceUrl ? (
-            <Button variant="plain" icon="external" label={t('manage.admin.finds.openSource')} style={{ alignSelf: 'flex-start' }} onPress={() => openLink({ url: e.sourceUrl!, platform: 'web' })} />
-          ) : null}
-        </>
+        <EventTile eventId={entry.id} kind={kind}>
+          {(s) => (
+            <View style={stack}>
+              {line}
+              {isFound(entry) ? (
+                <Actions>
+                  <View style={{ flexShrink: 1 }}>{quiet(dots(t('manage.inbox.foundBy', { source: e.source }), s.card?.reader && t(`manage.admin.finds.reader.${s.card.reader}`, { defaultValue: s.card.reader })))}</View>
+                  {e.sourceUrl ? <Button variant="plain" icon="external" label={t('manage.admin.finds.openSource')} onPress={web(e.sourceUrl)} /> : null}
+                </Actions>
+              ) : null}
+              {actions(s)}
+            </View>
+          )}
+        </EventTile>
       );
     }
-    case 'deal': {
-      const d = entry.card;
+    case 'placeChange':
       return (
-        <>
-          <DealPreview title={d.title} description={d.description} tiers={d.tiers} />
-          <Facts
-            facts={[
-              d.placeName,
-              dots(
-                formatWeekdays(d.validWeekdays),
-                d.validFromTime && d.validToTime && `${d.validFromTime}–${d.validToTime}`,
-                d.validFromDate != null && t('manage.admin.from', { date: formatDate(d.validFromDate) }),
-                d.validToDate != null && t('manage.admin.until', { date: formatDate(d.validToDate) }),
-              ),
-              dots(ages(d), d.cap && t(`manage.admin.cap.${d.cap.period}`, { count: d.cap.count })),
-              ...d.tiers.map((tier) => tier.condition && `${t('deal.tier', { count: tier.minGroupSize })}: ${tier.condition}`),
-              d.rules.length ? d.rules.map((r) => t(`manage.content.dealRule.${r}`)).join(' · ') : null,
-              d.finePrint,
-              d.titleAlcoholFree && `${t('manage.content.alcoholFree')}: ${d.titleAlcoholFree}`,
-              ...d.tiers.map((tier) => d.titleAlcoholFree && tier.perkAlcoholFree && `${t('deal.tier', { count: tier.minGroupSize })}: ${tier.perkAlcoholFree}`),
-            ]}
-          />
-        </>
+        <PlaceTile placeId={entry.id} kind={kind}>
+          {(s) => (
+            <View style={stack}>
+              <Diff rows={placeDiff(entry.card)} />
+              {line}
+              {actions(s)}
+            </View>
+          )}
+        </PlaceTile>
       );
-    }
-    case 'series': {
-      const s = entry.card;
+    case 'place':
       return (
-        <>
-          {/* shortcut: the first date is read in device time (venue timezone = device timezone, as in DateTimeField); the series has no picture of its own. */}
-          <EventPreview {...s} startsAt={new Date(`${s.startsOn}T${s.startTime}`).getTime()} image={null} noImage={false} />
-          <Facts
-            facts={[
-              dots(
-                t(`manage.admin.freq.${s.freq}`),
-                s.nth != null && (s.nth === -1 ? t('manage.admin.nthLast') : t('manage.admin.nth', { nth: s.nth })),
-                formatWeekdays([s.weekday]),
-                s.startTime,
-                s.durationMin != null && t('manage.admin.minutes', { count: s.durationMin }),
-              ),
-              // startsOn / endsOn are city-local 'YYYY-MM-DD' strings; shown as stored.
-              dots(t('manage.admin.from', { date: s.startsOn }), s.endsOn && t('manage.admin.until', { date: s.endsOn })),
-              dots(...s.categories.map(category), t(`setting.${s.setting}`)),
-            ]}
-          />
-        </>
+        <PlaceTile placeId={entry.id} kind={kind}>
+          {(s) => (
+            <View style={stack}>
+              {line}
+              {actions(s)}
+            </View>
+          )}
+        </PlaceTile>
       );
-    }
-    case 'placeChange': {
-      const p = entry.card;
+    case 'deal':
+    case 'series':
       return (
-        <>
-          <PlacePreview name={p.pendingChange.name} image={p.image} noImage={p.noImage} categories={[]} priceLevel={0} />
-          <Facts facts={[t('manage.admin.old', p), t('manage.admin.changeTo', p.pendingChange), missing(p.gaps)]} />
-        </>
+        <Tile leading={<ThumbIcon icon={entry.kind === 'deal' ? 'deal' : 'repeat'} />} title={entry.card.title} subtitle={entry.card.placeName ?? undefined} kind={kind}>
+          <Cells cells={entry.kind === 'deal' ? dealCells(entry.card) : seriesCells(entry.card)} />
+          {line}
+          {actions(STILL)}
+        </Tile>
       );
-    }
   }
 }
 
-/** The venue form of an item: an admin's save there approves it and tells the venue what changed. */
-function formOf(entry: EntryOf<'event' | 'deal' | 'series' | 'placeChange'>) {
-  if (entry.kind === 'placeChange') return `/manage/admin/place/${entry.id}`;
-  const org = entry.card.organizerId;
-  return org ? `/manage/${org}/${entry.kind}/${entry.id}` : null;
-}
-
-/** review: Freigeben (the one filled button), Anpassen & freigeben, Zurückgeben, and "Alle von … freigeben". */
+/** review: Freigeben, Zurückgeben (a find: Verwerfen), and "Alle von … freigeben". A deal or series also has its form. */
 function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series' | 'placeChange'>) {
   const router = useRouter();
   const run = useRowAction();
@@ -225,23 +176,58 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
   const form = formOf(entry);
   const venue = venueName(entry);
   // What a source found is discarded, not returned to a venue: nobody sent it (docs/tech/FINDS.md "Discarding a find").
-  const found = entry.kind === 'event' && !OWN_SOURCES.includes(entry.card.source);
+  const found = isFound(entry);
   const decide = (approve: boolean, reason?: string) => {
     onDecided();
     run(() => reviewItem({ kind: entry.kind, id: entry.id, approve, reason }), t(approve ? 'manage.admin.approved' : 'manage.inbox.returned'));
   };
-  const approve = () => decide(true);
-  const edit = form ? () => router.push(form as Href) : undefined;
-  // Name and address are checked in the admin's place form, which doesn't approve by saving: there it stays "Bearbeiten".
-  const editLabel = t(entry.kind === 'placeChange' ? 'manage.inbox.edit' : 'manage.inbox.editApprove');
-  useKeys(onKeys, locked ? null : { approve, edit, return: () => setAsking(true) });
 
   return (
     <>
-      <ItemPreview entry={entry} />
-      {locked ? null : asking && found ? (
+      <ItemTile
+        entry={entry}
+        kind={t(`manage.inbox.kind.${found ? 'found' : entry.kind}`)}
+        note={entry.kind === 'event' && entry.card.seriesId && t('manage.admin.fromSeries')}
+        actions={(state) => (
+          <Decide
+            state={state}
+            locked={locked}
+            hidden={asking}
+            onKeys={onKeys}
+            wide={wide}
+            // The feed would show an event's gaps as they are; a name change is not about the profile's gaps.
+            gaps={entry.kind === 'event'}
+            main={{ label: t('manage.admin.approve'), run: () => decide(true) }}
+            edit={form ? { label: t('manage.inbox.editApprove'), run: () => router.push(form as Href) } : undefined}
+            no={{ label: found ? t('manage.admin.finds.discard.action') : t('manage.inbox.return'), run: () => setAsking(true) }}>
+            {bulk > 1 && entry.venue ? (
+              <Button
+                variant="plain"
+                icon="checked"
+                label={t('manage.admin.approveAll', { name: venue, count: bulk })}
+                style={{ alignSelf: 'flex-start' }}
+                onPress={() =>
+                  confirm({
+                    title: t('manage.admin.approveAllConfirm', { name: venue, count: bulk }),
+                    action: t('manage.admin.approve'),
+                    destructive: false,
+                    onConfirm: () => {
+                      onDecided();
+                      run(
+                        () => approveAll({ organizerId: entry.venue!.id }),
+                        (done) => t('manage.admin.approvedCount', { count: done.events + done.deals + done.series }),
+                      );
+                    },
+                  })
+                }
+              />
+            ) : null}
+          </Decide>
+        )}
+      />
+      {locked || !asking ? null : found ? (
         <DiscardSheet eventId={entry.id} onClose={() => setAsking(false)} onDone={onDecided} />
-      ) : asking ? (
+      ) : (
         <ReasonBox
           title={t('manage.inbox.returnTitle')}
           hint={t('manage.inbox.returnHint')}
@@ -251,51 +237,13 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
           onSubmit={(reason) => decide(false, reason)}
           onCancel={() => setAsking(false)}
         />
-      ) : (
-        <>
-          <Actions>
-            <Button icon="check" label={t('manage.admin.approve')} style={grow} onPress={approve} />
-            {edit ? <Button variant="tonal" icon="edit" label={editLabel} style={grow} onPress={edit} /> : null}
-            <Button variant="plain" tone="destructive" label={found ? t('manage.admin.finds.discard.action') : t('manage.inbox.return')} style={grow} onPress={() => setAsking(true)} />
-          </Actions>
-          {bulk > 1 && entry.venue ? (
-            <Button
-              variant="plain"
-              icon="checked"
-              label={t('manage.admin.approveAll', { name: venue, count: bulk })}
-              style={{ alignSelf: 'flex-start' }}
-              onPress={() =>
-                confirm({
-                  title: t('manage.admin.approveAllConfirm', { name: venue, count: bulk }),
-                  action: t('manage.admin.approve'),
-                  destructive: false,
-                  onConfirm: () => {
-                    onDecided();
-                    run(
-                      () => approveAll({ organizerId: entry.venue!.id }),
-                      (done) => t('manage.admin.approvedCount', { count: done.events + done.deals + done.series }),
-                    );
-                  },
-                })
-              }
-            />
-          ) : null}
-          <KeyLine
-            wide={wide}
-            keys={[
-              ['approve', t('manage.admin.approve')],
-              ['return', t('manage.inbox.return')],
-              ...(edit ? [['edit', editLabel] as [keyof CardKeys, string]] : []),
-            ]}
-          />
-        </>
       )}
     </>
   );
 }
 
 /** look: already live (trusted venue). Gesehen is the common case; Rausnehmen hides it and lowers the venue's level. */
-function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series'>) {
+function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'deal' | 'series' | 'place'>) {
   const router = useRouter();
   const run = useRowAction();
   const { seen, pull } = useDecisions();
@@ -306,19 +254,31 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
     onDecided();
     run(() => seen({ kind: entry.kind, id: entry.id }), t('manage.inbox.seenDone'));
   };
-  const edit = form ? () => router.push(form as Href) : undefined;
-  useKeys(onKeys, locked ? null : { approve: markSeen, seen: markSeen, edit, return: () => setAsking(true) });
 
   return (
     <>
-      <ThemedText variant="subhead" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
-        {t('manage.inbox.lookLine', { venue })}
-      </ThemedText>
-      <ItemPreview entry={entry} />
-      {locked ? null : asking ? (
+      <ItemTile
+        entry={entry}
+        kind={t(`manage.inbox.kind.${entry.kind}`)}
+        note={t('manage.inbox.lookLine', { venue })}
+        actions={(state) => (
+          <Decide
+            state={state}
+            locked={locked}
+            hidden={asking}
+            onKeys={onKeys}
+            wide={wide}
+            mainKey="seen"
+            main={{ label: t('manage.inbox.seen'), run: markSeen }}
+            edit={form ? { label: t('manage.inbox.edit'), run: () => router.push(form as Href) } : undefined}
+            no={{ label: t('manage.inbox.pull'), run: () => setAsking(true) }}
+          />
+        )}
+      />
+      {asking && !locked ? (
         <ReasonBox
           title={t('manage.inbox.pullTitle')}
-          hint={t('manage.inbox.pullHint', { venue })}
+          hint={t(entry.kind === 'place' ? 'manage.inbox.pullHintPlace' : 'manage.inbox.pullHint', { venue })}
           action={t('manage.inbox.pull')}
           fill={{ venue, title: entry.title }}
           required
@@ -328,30 +288,16 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
           }}
           onCancel={() => setAsking(false)}
         />
-      ) : (
-        <>
-          <Actions>
-            <Button icon="check" label={t('manage.inbox.seen')} style={grow} onPress={markSeen} />
-            {edit ? <Button variant="tonal" icon="edit" label={t('manage.inbox.edit')} style={grow} onPress={edit} /> : null}
-            <Button variant="plain" tone="destructive" label={t('manage.inbox.pull')} style={grow} onPress={() => setAsking(true)} />
-          </Actions>
-          <KeyLine
-            wide={wide}
-            keys={[
-              ['seen', t('manage.inbox.seen')],
-              ['return', t('manage.inbox.pull')],
-              ...(edit ? [['edit', t('manage.inbox.edit')] as [keyof CardKeys, string]] : []),
-            ]}
-          />
-        </>
-      )}
+      ) : null}
     </>
   );
 }
 
-/** Awareness signals a venue newly claims (convex/awareness.ts): a wrong one does harm, so each is checked by hand. */
+/**
+ * Awareness signals a venue newly claims (convex/awareness.ts): a wrong one does harm, so each is checked by hand, on
+ * the tile of the place or event it is claimed for (is it that kind of place?).
+ */
 function Awareness({ entry, onDecided, onKeys, wide, locked }: KindProps<'awareness'>) {
-  const router = useRouter();
   const run = useRowAction();
   const { awareness } = useDecisions();
   const [asking, setAsking] = useState(false);
@@ -360,22 +306,39 @@ function Awareness({ entry, onDecided, onKeys, wide, locked }: KindProps<'awaren
     onDecided();
     run(() => awareness({ kind: a.kind, id: a._id, approve, reason }), t(approve ? 'manage.admin.approved' : 'manage.inbox.returned'));
   };
-  const approve = () => decide(true);
-  const edit = a.organizerId ? () => router.push(`/manage/${a.organizerId}/${a.kind}/${a._id}` as Href) : undefined;
-  useKeys(onKeys, locked ? null : { approve, edit, return: () => setAsking(true) });
+  const kind = t('manage.inbox.kind.awareness');
+  const actions = (state: TileState) => (
+    <View style={stack}>
+      <Cells
+        cells={[
+          { label: c('claimed'), value: a.pending.map(signal).join(', '), state: 'waiting', wide: true },
+          { label: c('liveSignals'), value: a.live.map(signal).join(', '), wide: true },
+        ]}
+      />
+      <Decide
+        state={state}
+        locked={locked}
+        hidden={asking}
+        onKeys={onKeys}
+        wide={wide}
+        main={{ label: t('manage.admin.approve'), run: () => decide(true) }}
+        no={{ label: t('manage.inbox.return'), run: () => setAsking(true) }}
+      />
+    </View>
+  );
 
   return (
     <>
-      <Section>
-        <ListRow
-          meta={dots(a.startsAt != null && formatLong(a.startsAt), a.placeName)}
-          title={a.title}
-          subtitle={t('manage.awareness.claimed', { list: a.pending.map(signal).join(', ') })}
-          badge={{ label: t(`manage.awareness.kind.${a.kind}`), tone: 'muted' }}
-        />
-      </Section>
-      <Facts facts={[a.live.length > 0 && t('manage.awareness.live', { list: a.live.map(signal).join(', ') })]} />
-      {locked ? null : asking ? (
+      {a.kind === 'event' ? (
+        <EventTile eventId={a._id} kind={kind}>
+          {actions}
+        </EventTile>
+      ) : (
+        <PlaceTile placeId={a._id} kind={kind}>
+          {actions}
+        </PlaceTile>
+      )}
+      {asking && !locked ? (
         <ReasonBox
           title={t('manage.inbox.returnTitle')}
           hint={t('manage.inbox.returnHint')}
@@ -384,21 +347,12 @@ function Awareness({ entry, onDecided, onKeys, wide, locked }: KindProps<'awaren
           onSubmit={(reason) => decide(false, reason)}
           onCancel={() => setAsking(false)}
         />
-      ) : (
-        <>
-          <Actions>
-            <Button icon="check" label={t('manage.admin.approve')} style={grow} onPress={approve} />
-            {edit ? <Button variant="tonal" icon="edit" label={t('manage.inbox.edit')} style={grow} onPress={edit} /> : null}
-            <Button variant="plain" tone="destructive" label={t('manage.inbox.return')} style={grow} onPress={() => setAsking(true)} />
-          </Actions>
-          <KeyLine wide={wide} keys={[['approve', t('manage.admin.approve')], ['return', t('manage.inbox.return')], ...(edit ? [['edit', t('manage.inbox.edit')] as [keyof CardKeys, string]] : [])]} />
-        </>
-      )}
+      ) : null}
     </>
   );
 }
 
-/** join | claim: the request's facts; a join gets its pin and "Gleich veröffentlichen" in the same card. */
+/** join | claim: who asks, as cells; the pin and "gleich veröffentlichen" of a join are cells too, set in the tile. */
 function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join' | 'claim'>) {
   const run = useRowAction();
   const { approveRequest, rejectRequest } = useDecisions();
@@ -408,7 +362,8 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
   const [pin, setPin] = useState<LatLng | null>(start);
   const [moved, setMoved] = useState(false);
   const [publish, setPublish] = useState(r.located);
-  const [mapOpen, setMapOpen] = useState(false);
+  // A join without a position starts with the map open: its pin is a guess in the city centre.
+  const [mapOpen, setMapOpen] = useState(join && !r.located);
   const [asking, setAsking] = useState(false);
   useKeys(onKeys, null); // a new venue is created by hand, never by a key
 
@@ -431,48 +386,50 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
     setPin(next);
     setMoved(true);
   };
+  const guessed = join && !r.located && !moved;
 
   return (
     <>
-      <Section>
-        <ListRow
-          title={r.venueName}
-          subtitle={lines(
-            r.nudgedAt != null && t('manage.admin.nudged', { date: formatDate(r.nudgedAt) }),
-            r.address,
-            r.category && t('manage.admin.statedKind', { kind: category(r.category) }),
-            dots(r.contactName, r.contact),
-            r.email,
-            r.userName && t('manage.admin.account', { name: r.userName }),
-            r.placeName && t('manage.admin.listedAs', { name: r.placeName }),
-            !r.userId && t('manage.admin.noAccount'),
-            r.match && t('manage.admin.match', { name: r.match.name, address: r.match.address }),
-            r.message && `„${r.message}“`,
-            missing(r.gaps),
-            formatDate(r._creationTime),
-          )}
-          badge={{ label: t(`manage.requests.kind.${r.kind}`), tone: 'muted' }}
+      <Tile leading={<ThumbIcon icon="store" />} title={r.venueName} subtitle={r.address} kind={t(`manage.requests.kind.${r.kind}`)}>
+        <Cells
+          cells={[
+            join && { label: c('kind'), value: r.category && category(r.category) },
+            { label: c('contact'), value: dots(r.contactName, r.contact) },
+            { label: c('account'), value: r.userId ? dots(r.userName, r.email) : dots(r.email, val('noAccount')), wide: true },
+            !join && { label: c('listing'), value: r.placeName },
+            !join && { label: c('profile'), value: r.gaps.length > 0 ? r.gaps.map(gapLabel).join(' · ') : val('complete'), state: r.gaps.length > 0 ? 'missing' : 'ok', wide: true },
+            r.match && { label: c('match'), value: `${r.match.name}, ${r.match.address}`, state: 'guess', wide: true },
+            r.nudgedAt != null && { label: c('nudged'), value: formatDate(r.nudgedAt), state: 'waiting' },
+            {
+              label: c('pin'),
+              value: val(moved ? 'pinMoved' : !join ? 'pinListing' : r.located ? 'pinAddress' : 'pinCentre'),
+              state: guessed ? 'guess' : 'ok',
+              open: mapOpen,
+              onPress: locked ? undefined : () => setMapOpen(!mapOpen),
+            },
+            // A single choice: the tap sets it.
+            join && { label: c('visible'), value: val(publish ? 'publishNow' : 'publishLater'), onPress: locked ? undefined : () => setPublish(!publish) },
+          ]}
         />
-        {join ? (
-          <>
-            <PinField value={pin} onChange={movePin} address={r.address} />
-            <View style={{ paddingHorizontal: space.lg }}>
-              <ThemedText variant="subhead" tone="secondaryLabel">
-                {t(r.located ? 'manage.inbox.pinLocated' : 'manage.inbox.pinGuessed')}
-              </ThemedText>
-            </View>
-            <SwitchRow label={t('manage.inbox.publishNow')} hint={t('manage.inbox.publishHint')} value={publish} onValueChange={setPublish} />
-          </>
-        ) : mapOpen ? (
-          <Appear>
-            <PinField value={pin} onChange={movePin} address={r.address} />
+        {mapOpen ? (
+          <Appear style={stack}>
+            <Inset>
+              <PinField value={pin} onChange={movePin} address={r.address} />
+            </Inset>
+            {join ? quiet(t(r.located ? 'manage.inbox.pinLocated' : 'manage.inbox.pinGuessed')) : null}
           </Appear>
-        ) : (
-          <ExpandRow icon="place" title={t('manage.admin.fixPin')} open={false} onToggle={locked ? undefined : () => setMapOpen(true)} />
+        ) : null}
+        {r.message ? words(`„${r.message}“`) : null}
+        {join && !publish ? quiet(t('manage.admin.joinNext')) : null}
+        {locked || asking ? null : (
+          <Actions>
+            <Button variant="tonal" icon="check" label={t('manage.inbox.accept')} style={grow} onPress={() => accept()} />
+            {r.match ? <Button variant="plain" icon="store" label={t('manage.admin.takeOver')} style={grow} onPress={() => accept(r.match!.placeId)} /> : null}
+            <Button variant="plain" tone="destructive" label={t('manage.inbox.decline')} style={grow} onPress={() => setAsking(true)} />
+          </Actions>
         )}
-      </Section>
-      {join && !publish ? <Facts facts={[t('manage.admin.joinNext')]} /> : null}
-      {locked ? null : asking ? (
+      </Tile>
+      {asking && !locked ? (
         <ReasonBox
           title={t('manage.inbox.declineTitle')}
           hint={t('manage.inbox.declineHint')}
@@ -484,16 +441,10 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
           }}
           onCancel={() => setAsking(false)}
         />
-      ) : (
-        <Actions>
-          <Button icon="check" label={t('manage.inbox.accept')} style={grow} onPress={() => accept()} />
-          {r.match ? <Button variant="tonal" icon="store" label={t('manage.admin.takeOver')} style={grow} onPress={() => accept(r.match!.placeId)} /> : null}
-          <Button variant="plain" tone="destructive" label={t('manage.inbox.decline')} style={grow} onPress={() => setAsking(true)} />
-        </Actions>
-      )}
+      ) : null}
       {/* Ask the requester first: the conversation moves to the venue on approval. */}
       <Section title={t('manage.inbox.askFirst')}>
-        <View style={padded}>
+        <View style={{ padding: space.lg }}>
           <AdminThread compact target={{ requestId: r._id }} about={{ kind: 'request', id: r._id, title: r.venueName }} />
         </View>
       </Section>
@@ -501,7 +452,7 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
   );
 }
 
-/** report: what was reported, the public page, Erledigt or Erledigt-war-berechtigt (lowers the venue's level). Rounds: as before. */
+/** report: what was reported and why, the reporter's own words, the public page; Erledigt or Erledigt-war-berechtigt (lowers the venue's level). */
 function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>) {
   const router = useRouter();
   const run = useRowAction();
@@ -514,53 +465,52 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
     onDecided();
     run(() => resolve({ id: r._id, ...(upheld && { upheld }) }), upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'));
   };
-  const resolveIt = () => done();
-  useKeys(onKeys, locked ? null : { approve: resolveIt });
   const link = r.round ? (r.round.eventId ? `/e/${r.round.eventId}` : null) : r.title ? `/${r.kind === 'event' ? 'e' : 'p'}/${r.targetId}` : null;
   const name: string = r.round?.aboutName ?? t('report.admin.deletedAccount');
 
   return (
     <>
-      <Section>
-        <ListRow
-          meta={`${reportReason(r)} · ${formatDate(r._creationTime)}`}
-          title={r.round ? t('report.admin.roundAbout', { name }) : (r.title ?? t('report.admin.gone'))}
-          subtitle={lines(
-            r.round && r.title,
-            r.note && `„${r.note}“`,
-            r.email && t('report.admin.replyTo', { email: r.email }),
-            r.round && t('report.admin.reportedBy', { name: r.round.byName ?? t('report.admin.deletedAccount') }),
-          )}
+      <Tile
+        leading={<ThumbIcon icon="flag" />}
+        title={r.round ? t('report.admin.roundAbout', { name }) : (r.title ?? t('report.admin.gone'))}
+        subtitle={formatDate(r._creationTime)}
+        kind={t('manage.inbox.kind.report')}>
+        <Cells
+          cells={[
+            { label: c('reason'), value: reportReason(r), wide: !r.round },
+            r.round && { label: c('about'), value: r.title },
+            r.round && { label: c('by'), value: r.round.byName ?? t('report.admin.deletedAccount') },
+            !!r.email && { label: c('replyTo'), value: r.email, wide: true },
+          ]}
         />
-        {link ? <ListRow icon="external" title={t('manage.inbox.openItem')} accessibilityRole="link" onPress={() => router.push(link as Href)} /> : null}
-      </Section>
-      {locked ? null : (
-        <>
-          <Actions>
-            <Button icon="check" label={t('manage.inbox.resolve')} style={grow} onPress={resolveIt} />
-            {r.organizerId ? (
-              <Button
-                variant="plain"
-                tone="destructive"
-                label={t('manage.inbox.upheld')}
-                style={grow}
-                onPress={() => confirm({ title: t('manage.inbox.upheldConfirm'), body: t('manage.inbox.upheldBody', { venue }), action: t('manage.inbox.upheld'), onConfirm: () => done(true) })}
-              />
-            ) : null}
-            {r.round?.roundId ? <CloseRound roundId={r.round.roundId} /> : null}
-            {r.round?.aboutId && !r.round.aboutBanned ? (
-              <Button
-                variant="plain"
-                tone="destructive"
-                icon="shield"
-                label={t('report.admin.ban')}
-                onPress={() => setBanning({ userId: r.round!.aboutId!, name, preset: t('report.admin.banPreset', { reason: reportReason(r) }) })}
-              />
-            ) : null}
-          </Actions>
-          <KeyLine wide={wide} keys={[['approve', t('manage.inbox.resolve')]]} />
-        </>
-      )}
+        {r.note ? words(`„${r.note}“`) : null}
+        {link ? <Button variant="plain" icon="external" label={t('manage.inbox.openItem')} style={{ alignSelf: 'flex-start' }} onPress={() => router.push(link as Href)} /> : null}
+        <Decide
+          locked={locked}
+          onKeys={onKeys}
+          wide={wide}
+          main={{ label: t('manage.inbox.resolve'), run: () => done() }}
+          no={
+            r.organizerId
+              ? { label: t('manage.inbox.upheld'), key: false, run: () => confirm({ title: t('manage.inbox.upheldConfirm'), body: t('manage.inbox.upheldBody', { venue }), action: t('manage.inbox.upheld'), onConfirm: () => done(true) }) }
+              : undefined
+          }>
+          {r.round?.roundId || (r.round?.aboutId && !r.round.aboutBanned) ? (
+            <Actions>
+              {r.round.roundId ? <CloseRound roundId={r.round.roundId} /> : null}
+              {r.round.aboutId && !r.round.aboutBanned ? (
+                <Button
+                  variant="plain"
+                  tone="destructive"
+                  icon="shield"
+                  label={t('report.admin.ban')}
+                  onPress={() => setBanning({ userId: r.round!.aboutId!, name, preset: t('report.admin.banPreset', { reason: reportReason(r) }) })}
+                />
+              ) : null}
+            </Actions>
+          ) : null}
+        </Decide>
+      </Tile>
       {banning ? (
         // The ban sheet of /manage/admin/users, with this report as the first reason. Account only (full=false); blocking the devices stays there.
         <ReasonSheet
@@ -601,35 +551,38 @@ function CloseRound({ roundId }: { roundId: Id<'rounds'> }) {
 
 /** message: the venue, a requester or a mail contact wrote last. It stays until it is answered or marked done here. */
 function Conversation({ entry, onDecided, onKeys }: KindProps<'thread'>) {
-  const c = entry.card;
+  const m = entry.card;
   const run = useRowAction();
   const read = useMutation(api.threads.adminRead);
   useKeys(onKeys, null);
-  const target = c.organizerId ? { organizerId: c.organizerId } : c.requestId ? { requestId: c.requestId } : { threadId: c.threadId };
+  const target = m.organizerId ? { organizerId: m.organizerId } : m.requestId ? { requestId: m.requestId } : { threadId: m.threadId };
   return (
-    <Section>
-      <View style={padded}>
-        {/* A mail contact has no venue page to read the rest on: its card shows the whole exchange. */}
-        <AdminThread compact={!c.email} target={target} onSent={onDecided} />
-        {/* Nothing to answer (a thank-you, spam): it leaves the inbox without a reply. */}
-        <Actions>
-          <Button
-            variant="plain"
-            tone="secondaryLabel"
-            icon="check"
-            label={t('manage.inbox.threadDone')}
-            onPress={() => {
-              onDecided();
-              run(() => read({ threadId: c.threadId, done: true }), t('manage.inbox.threadDoneToast'));
-            }}
-          />
-        </Actions>
-      </View>
-    </Section>
+    <Tile
+      leading={<ThumbIcon icon={m.email ? 'mail' : 'crew'} />}
+      title={entry.title}
+      subtitle={dots(m.email !== entry.title && m.email, m.via === 'mail' && t('manage.inbox.viaMail'), t('manage.inbox.unread', { count: m.unread })) || undefined}
+      kind={t('manage.inbox.kind.thread')}>
+      {m.about ? <Cells cells={[{ label: c('attached'), value: m.about.title, wide: true }]} /> : null}
+      {/* A mail contact has no venue page to read the rest on: its tile shows the whole exchange. */}
+      <AdminThread compact={!m.email} target={target} onSent={onDecided} />
+      {/* Nothing to answer (a thank-you, spam): it leaves the inbox without a reply. */}
+      <Actions>
+        <Button
+          variant="plain"
+          tone="secondaryLabel"
+          icon="check"
+          label={t('manage.inbox.threadDone')}
+          onPress={() => {
+            onDecided();
+            run(() => read({ threadId: m.threadId, done: true }), t('manage.inbox.threadDoneToast'));
+          }}
+        />
+      </Actions>
+    </Tile>
   );
 }
 
-/** mail: a mail we could not put into a conversation. Zuordnen (to a venue) or Verwerfen. */
+/** mail: a mail we could not put into a conversation, readable in full. Zuordnen (to a venue) or Verwerfen. */
 function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
   const run = useRowAction();
   const { attach, dismiss } = useDecisions();
@@ -640,80 +593,68 @@ function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
   useKeys(onKeys, null);
 
   return (
-    <>
-      <Section>
-        <ListRow
-          meta={t('manage.inbox.mailFrom', { from: m.from })}
-          title={m.subject ?? m.from}
-          subtitle={lines(m.reason && t(`manage.inbox.mailWhy.${m.reason}`, { defaultValue: m.reason }))}
-        />
-        <View style={padded}>
-          <ThemedText selectable>{m.text ?? t('manage.inbox.noText')}</ThemedText>
-        </View>
-      </Section>
+    <Tile leading={<ThumbIcon icon="mail" />} title={m.subject ?? m.from} subtitle={t('manage.inbox.mailFrom', { from: m.from })} kind={t('manage.inbox.kind.mail')}>
+      {m.reason ? quiet(t(`manage.inbox.mailWhy.${m.reason}`, { defaultValue: m.reason })) : null}
+      {words(m.text ?? t('manage.inbox.noText'))}
       {locked ? null : (
-        <Section title={t('manage.inbox.attachTo')}>
-          <View style={[padded, { gap: space.md }]}>
-            <View style={{ flexDirection: 'row' }}>
-              <VenueFilter organizers={organizers} value={venue} onChange={setVenue} />
-            </View>
-            <Actions>
-              <Button
-                icon="check"
-                label={t('manage.inbox.attach')}
-                style={grow}
-                // Ready: filled once a venue is picked and there is text to post.
-                disabled={!venue || !m.text}
-                onPress={() => {
-                  onDecided();
-                  run(() => attach({ id, organizerId: venue }), t('manage.inbox.attached'));
-                }}
-              />
-              <Button
-                variant="plain"
-                tone="destructive"
-                label={t('manage.inbox.dismiss')}
-                style={grow}
-                onPress={() =>
-                  confirm({
-                    title: t('manage.inbox.dismissConfirm'),
-                    body: t('manage.inbox.dismissBody'),
-                    action: t('manage.inbox.dismiss'),
-                    onConfirm: () => {
-                      onDecided();
-                      run(() => dismiss({ id }), t('manage.inbox.dismissed'));
-                    },
-                  })
-                }
-              />
-            </Actions>
+        <>
+          <ThemedText variant="label">{t('manage.inbox.attachTo')}</ThemedText>
+          <View style={{ flexDirection: 'row' }}>
+            <VenueFilter organizers={organizers} value={venue} onChange={setVenue} />
           </View>
-        </Section>
+          <Actions>
+            <Button
+              variant="tonal"
+              icon="check"
+              label={t('manage.inbox.attach')}
+              style={grow}
+              // Ready once a venue is picked and there is text to post.
+              disabled={!venue || !m.text}
+              onPress={() => {
+                onDecided();
+                run(() => attach({ id, organizerId: venue }), t('manage.inbox.attached'));
+              }}
+            />
+            <Button
+              variant="plain"
+              tone="destructive"
+              label={t('manage.inbox.dismiss')}
+              style={grow}
+              onPress={() =>
+                confirm({
+                  title: t('manage.inbox.dismissConfirm'),
+                  body: t('manage.inbox.dismissBody'),
+                  action: t('manage.inbox.dismiss'),
+                  onConfirm: () => {
+                    onDecided();
+                    run(() => dismiss({ id }), t('manage.inbox.dismissed'));
+                  },
+                })
+              }
+            />
+          </Actions>
+        </>
       )}
-    </>
+    </Tile>
   );
 }
 
-/** What kind it is, whose, since when; and the way to the venue. */
+/** Whose it is and since when (the tile says what it is); and the quiet way to the venue, where its whole story is. */
 function Head({ entry, clock }: { entry: Entry; clock: number }) {
   const router = useRouter();
-  const w = waited(entry.waitingSince, clock);
+  const w = entry.waitingSince == null ? null : waited(entry.waitingSince, clock);
+  const line = dots(entry.venue && t('manage.inbox.venueLine', { name: entry.venue.name, trust: t(`manage.inbox.trust.${entry.venue.trust}`) }), w && t(`manage.inbox.waited.${w.key}`, { count: w.count }));
+  if (!line) return null;
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
-      <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1, paddingHorizontal: space.xs }}>
-        {dots(
-          t(`manage.inbox.kind.${entry.kind}`),
-          entry.venue && t('manage.inbox.venueLine', { name: entry.venue.name, trust: t(`manage.inbox.trust.${entry.venue.trust}`) }),
-          t(`manage.inbox.waited.${w.key}`, { count: w.count }),
-        )}
-      </ThemedText>
+    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, paddingHorizontal: space.xs }}>
+      <View style={{ flexShrink: 1 }}>{quiet(line)}</View>
       {entry.venue ? <Button variant="plain" icon="store" label={t('manage.inbox.toVenue')} onPress={() => router.push(`/manage/admin/organizer/${entry.venue!.id}` as Href)} /> : null}
     </View>
   );
 }
 
 /**
- * The open card of an inbox entry. Opening claims it (renewed while open, released on close); held by another admin,
+ * The open tile of an inbox entry. Opening claims it (renewed while open, released on close); held by another admin,
  * it says who and offers "Übernehmen", and the decision waits until then.
  */
 export function InboxCard(props: Props & { clock: number }) {
@@ -727,6 +668,9 @@ export function InboxCard(props: Props & { clock: number }) {
     case 'deal':
     case 'series':
       body = entry.lane === 'look' ? <Look {...p} entry={entry} /> : <Review {...p} entry={entry} />;
+      break;
+    case 'place':
+      body = <Look {...p} entry={entry} />;
       break;
     case 'placeChange':
       body = <Review {...p} entry={entry} />;
@@ -747,9 +691,15 @@ export function InboxCard(props: Props & { clock: number }) {
     case 'mail':
       body = <Mail {...p} entry={entry} />;
       break;
+    case 'ask':
+      body = <Ask {...p} entry={entry} />;
+      break;
+    case 'foundPlace':
+      body = <FoundPlace {...p} entry={entry} />;
+      break;
   }
   return (
-    <View style={{ gap: space.md }}>
+    <View style={stack}>
       <Head entry={entry} clock={clock} />
       {locked ? (
         <Appear>

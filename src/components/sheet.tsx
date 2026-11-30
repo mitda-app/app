@@ -45,6 +45,9 @@ function useKeyboardHeight(on: boolean) {
  * iOS: no ScrollView, it would collapse the measured height of a fit-to-content sheet. Android and web routes: the sheet
  * draws its own frame (M3 handle, system bar insets; web: scrim and card), never grows past the screen and the keyboard,
  * and scrolls everything above the actions, so the main button stays in reach at any text size.
+ * @use The whole body of a sheet route (its screen uses `sheetScreenOptions`), or of a `SheetHost` in the dashboard. One per sheet.
+ * @not A sheet body laid out by hand. A confirm for delete, remove or cancel (`confirm()`). A native alert or a centred custom dialog. A long form with a keyboard (a pushed `Page`). "Saved" feedback (`useToast()`).
+ * @limit Actions: one filled primary, at most one quiet alternative, destructive last as red text, never two equal buttons side by side. No Cancel or "Später" button. Errors go in `status`, not in a `StatusLine` of your own. No `ScrollView` inside on iOS.
  */
 export function Sheet({
   kind = 'ask',
@@ -170,6 +173,9 @@ export function Sheet({
 /**
  * A sheet inside a screen (a row's actions, a report): the native `BottomSheet` around a `Sheet` body.
  * No Cancel button: swiping down (web: the backdrop) closes it.
+ * @use A short sheet opened from inside a dashboard or admin screen, such as a row's actions: render it while open, with a `Sheet` (given `onClose`) as its child.
+ * @not Anything guests see (a sheet route with `sheetScreenOptions`). A sheet with a form: its drag gesture is jumpy with a form inside. A confirm (`confirm()`).
+ * @limit Short admin sheets only. Its child is a `Sheet` body.
  */
 export function SheetHost({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const { width } = useWindowDimensions();

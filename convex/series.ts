@@ -7,13 +7,14 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { approvedEdit } from './admin';
 import { audit, gateManager as gate, limitCreates, marksUnseen, needsReview } from './lib/access';
 import { changedFields } from './lib/inbox';
-import { checkEvent } from './lib/manage';
+import { checkEvent, newDescription } from './lib/manage';
 import { addDays, isDate, isTime, localDate, occurrences, startMs } from './lib/series';
 import { MIN } from './lib/time';
 import schema from './schema';
 import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { eventChanged } from './changes';
+import { translateLater } from './descriptions';
 
 const HORIZON_DAYS = 56;
 const MAX_FUTURE = 200; // far above 8 weeks of weekly dates plus cancelled leftovers
@@ -24,9 +25,10 @@ const MAX_PER_ORGANIZER = 20; // keeps one venue from filling the daily job's an
 
 type Series = Doc<'eventSeries'>;
 
-// The rule and content fields; the place arrives from the form as a plain string.
+// The rule and content fields; the place arrives from the form as a plain string. The translation is ours, never sent.
+// description: unset = leave it alone (builds before descriptions), '' clears.
 const fields = {
-  ...schema.tables.eventSeries.validator.omit('organizerId', 'cityId', 'placeId', 'skipDates', 'status', 'review', 'reviewNote', 'unseen').fields,
+  ...schema.tables.eventSeries.validator.omit('organizerId', 'cityId', 'placeId', 'skipDates', 'status', 'review', 'reviewNote', 'unseen', 'descriptionAlt').fields,
   placeId: v.optional(v.string()),
 };
 type Input = ObjectType<typeof fields>;
@@ -120,6 +122,8 @@ function eventFields(s: Series, date: string, tz: string) {
     ageMax: s.ageMax,
     ticketUrl: s.ticketUrl,
     solo: s.solo,
+    description: s.description, // with the series' translation: one for every date (descriptions.store)
+    descriptionAlt: s.descriptionAlt,
     verifiedAt: Date.now(),
   };
 }
@@ -266,6 +270,7 @@ export const create = mutation({
       review,
       ...(!review && marksUnseen(access) && { unseen: true as const }), // its dates inherit nothing: the series is what an admin looks at
     });
+    if (input.description?.trim()) await translateLater(ctx, 'eventSeries', seriesId);
     const created = await materialize(ctx, seriesId);
     await audit(ctx, access, 'series.create', { organizerId: access.organizer._id, target: seriesId });
     return { seriesId, review: review ?? null, created };
@@ -312,8 +317,16 @@ export const update = mutation({
     const review = access.asAdmin ? undefined : old.review || needsReview(access) ? ('pending' as const) : undefined;
     const approving = access.asAdmin && old.review === 'pending';
     const cleaned = await clean(ctx, old.organizerId, input);
-    const data = { ...cleaned, review, reviewNote: undefined, ...(!review && marksUnseen(access) ? { unseen: true as const } : approving && { unseen: undefined }) };
+    const described = newDescription(old, cleaned);
+    const data = {
+      ...cleaned,
+      ...(described && { descriptionAlt: undefined }),
+      review,
+      reviewNote: undefined,
+      ...(!review && marksUnseen(access) ? { unseen: true as const } : approving && { unseen: undefined }),
+    };
     await ctx.db.patch(old._id, data);
+    if (described) await translateLater(ctx, 'eventSeries', old._id);
     const s: Series = { ...old, ...data };
     if (!review) await syncEvents(ctx, s);
     const created = await materialize(ctx, s._id);

@@ -24,6 +24,7 @@ import { PageMenu, type PageMenuItem } from '@/components/page-menu';
 import { Badge } from '@/components/badge';
 import { Icon } from '@/components/icon';
 import { DealSticker, Media, ProofSticker, type Credit, type Kind } from '@/components/media';
+import type { Crop } from '@/utils/photo-fit';
 import { DetailState } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
 import { Section } from '@/components/form';
@@ -40,7 +41,11 @@ import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
 
-/** Scrolls a `DetailPage` so a block of its content (y = its onLayout y among the page's blocks) sits a quarter screen down. */
+/**
+ * Scrolls a `DetailPage` so a block of its content (y = its onLayout y among the page's blocks) sits a quarter screen down.
+ * @use `useContext(DetailScroll)` in a block inside a `DetailPage` that has to bring itself into view (`LinkRail`).
+ * @not Outside a `DetailPage`: the default does nothing. Pointing someone at a block on another kind of screen (`Spotlight`).
+ */
 export const DetailScroll = createContext<(y: number) => void>(() => {});
 
 /**
@@ -54,6 +59,9 @@ export const DetailScroll = createContext<(y: number) => void>(() => {});
  *
  * `head`: the title block. With `tint` (the category's soft colour, owner 2026-11-27) it sits on that colour with ink
  * text, rounded at the bottom, and the picture fades into it; the colour ends before the page's first section.
+ * @use The page of one event or one place, and a page that reads as part of one (the round page `/r/<id>`).
+ * @not Any other pushed page (`Page`). A tab root (`TitledScreen`). A sheet (`Sheet`). A hero, a back button over a picture or a pinned bottom bar built in a screen.
+ * @limit `bar`: one filled button and at most two icon buttons. At most one or two `editorial` headers; facts are `ListRow`s with one action each. It mounts the app banner and the toast clearance itself.
  */
 export function DetailPage({
   title,
@@ -273,7 +281,11 @@ function ActionBar({ bottom, children }: { bottom: number; children: ReactNode }
   );
 }
 
-/** While the page loads: the picture's room, the title, the deciding line, the first rows. */
+/**
+ * While the page loads: the picture's room, the title, the deciding line, the first rows.
+ * @use The loading state of a page built on `DetailPage` (event, place, round).
+ * @not Loading on any other screen (`Skeleton` shaped like that screen's content). An entry that is gone (`DetailMissing`).
+ */
 export function DetailSkeleton() {
   return (
     <DetailPage title="" still hero={<View style={{ aspectRatio: detailHero, backgroundColor: colors.fill }} />}>
@@ -290,6 +302,8 @@ export function DetailSkeleton() {
 /**
  * Above the title: what it is, in the card's words ("Kultur · Drinnen"), led by its social proof ("Neu") when it has
  * one. No kind pill: the page itself says event or place.
+ * @use The first line of a `DetailPage`'s `head`, above the title: categories and setting.
+ * @not A kind pill (`KindPill` is for cards). The proof `badge` on a page with a picture: there it is the `ProofSticker` on the picture. A quiet line above a row's title (`ListRow` `meta`).
  */
 export function DetailEyebrow({ badge, words }: { badge?: string | null; words: string[] }) {
   return (
@@ -302,7 +316,12 @@ export function DetailEyebrow({ badge, words }: { badge?: string | null; words: 
   );
 }
 
-/** Under the title: the one line that decides ("Fr., 20:00 · ab 5 €", "Offen bis 2 · 12 Min. zu Fuß · €€"). */
+/**
+ * Under the title: the one line that decides ("Fr., 20:00 · ab 5 €", "Offen bis 2 · 12 Min. zu Fuß · €€").
+ * @use The line under the title in a `DetailPage`'s `head`. Event: when and price. Place: open state, distance, price level.
+ * @not A card's when-and-where line (`EventMeta`). A fact with an action (`ListRow`). A "we don't know": pass the part as null and it is left out.
+ * @limit One per page. What it says is not repeated further down (distance, date).
+ */
 export function DecisionLine({ parts }: { parts: (string | null | undefined | false)[] }) {
   const text = parts.filter(Boolean).join(' · ');
   // The distance arrives, the hours tick over: the line cross-fades instead of jumping.
@@ -318,6 +337,9 @@ export function DecisionLine({ parts }: { parts: (string | null | undefined | fa
 /**
  * The end of an event or place page: the quiet actions as one group of rows (claim, report, source), then the small
  * print (checked on, photo and data credits) close together, never spread over the page.
+ * @use The last block of an event or place page: `rows` for claim, source and "Stimmt was nicht?", `notes` for the small print.
+ * @not The page's main action (`DetailPage` `bar`). Fact rows (`Section` + `ListRow` further up). Credits or a "checked on" line placed elsewhere on the page.
+ * @limit One per page, last.
  */
 export function DetailFooter({ rows, notes }: { rows: ReactNode[]; notes: ReactNode }) {
   return (
@@ -335,10 +357,10 @@ export function DetailFooter({ rows, notes }: { rows: ReactNode[]; notes: ReactN
  * A page's `hero` and `still`: the photo, or without one a short band of the category's brand art so the title is on the
  * first screen; none for `noImage`. A stock photo stays still: the moving layer would crop its credit tag (as `LeadCard`).
  */
-export function heroOf(kind: Kind, item: { _id: string; title?: string; name?: string; image: string | null; credit?: Credit | null; noImage: boolean; categories: string[] }) {
+export function heroOf(kind: Kind, item: { _id: string; title?: string; name?: string; image: string | null; credit?: Credit | null; crop?: Crop | null; noImage: boolean; categories: string[] }) {
   return {
     hero: item.noImage ? undefined : item.image ? (
-      <Media image={item.image} alt={item.title ?? item.name} credit={item.credit} kind={kind} seed={item._id} categories={item.categories} aspect={detailHero} />
+      <Media image={item.image} alt={item.title ?? item.name} credit={item.credit} crop={item.crop} kind={kind} seed={item._id} categories={item.categories} aspect={detailHero} />
     ) : (
       <Media image={null} kind={kind} seed={item._id} categories={item.categories} aspect={detailArt} dot={false} popMark />
     ),
@@ -356,7 +378,11 @@ export const detailStickers = (proof: string | null | undefined, tier: { minGrou
     </>
   ) : null;
 
-/** "Abgesagt" in the eyebrow, with the reason when the organizer gave one. */
+/**
+ * "Abgesagt" in the eyebrow, with the reason when the organizer gave one.
+ * @use In the `head` of a cancelled event's page, and of its round page.
+ * @not An error or a note about an action (`StatusLine`). An entry that is gone (`DetailMissing`). Any other red text.
+ */
 export function CancelledLine({ reason }: { reason?: string | null }) {
   return (
     <>
@@ -375,7 +401,11 @@ export function CancelledLine({ reason }: { reason?: string | null }) {
   );
 }
 
-/** A page whose entry is gone (or still loading, with `loading`): the message and the way home. */
+/**
+ * A page whose entry is gone (or still loading, with `loading`): the message and the way home.
+ * @use The whole screen of a page for one entry that does not exist (any more): an event, a place, a list, an evening, a plan to vote on.
+ * @not An empty list or an error inside a page that is there (`Message`, `ScreenMessage`). Offline (`OfflineMessage`). The loading state of an event or place page (`DetailSkeleton`).
+ */
 export function DetailMissing({ title, back, loading = false }: { title?: string; back?: string; loading?: boolean }) {
   const router = useRouter();
   return <DetailState loading={loading} notFound={{ title: title ?? t('common.notFound'), back: back ?? t('common.back'), onBack: () => router.replace('/') }} />;

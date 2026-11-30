@@ -1,12 +1,13 @@
-// A row of the inbox stream: what it is, whose (venue + level), how long it waits or when it is due, and who has it.
+// A row of the inbox stream, read at a glance: what it is and whose (venue + level), the one thing worth knowing
+// before opening it (what it lacks, what they wrote), how long it waits or when it is due, and who has it.
 import type { BadgeSpec } from '@/components/form';
 import { SwipeAction } from '@/components/swipe-action';
 import type { icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
-import { dots, ItemRow, Thumb, ThumbIcon } from '../panes';
+import { dots, ItemRow, Thumb, ThumbIcon, type Line } from '../panes';
 import type { Entry } from './decide';
-import { dueIn, waited } from './logic';
+import { dueIn, isFound, lacks, waited } from './logic';
 
 const ICON: Record<Entry['kind'], keyof typeof icons> = {
   report: 'flag',
@@ -17,8 +18,11 @@ const ICON: Record<Entry['kind'], keyof typeof icons> = {
   deal: 'deal',
   series: 'repeat',
   placeChange: 'place',
+  place: 'place',
   awareness: 'shield',
   mail: 'mail',
+  ask: 'search',
+  foundPlace: 'place',
 };
 
 /** Another admin has it open right now (their claim is still running). */
@@ -31,17 +35,61 @@ function due(e: Entry, clock: number) {
   return t(`manage.inbox.${e.kind === 'deal' ? 'valid' : 'starts'}.${d.key}`, { count: d.count });
 }
 
-/** The row's two lines: kind · venue (level), then how long it waits · when it is due. */
+/** What kind of thing the row is: a source's question says which. */
+function kindOf(e: Entry) {
+  if (e.kind === 'ask') return t(`manage.inbox.ask.${e.card.ask === 'new' ? (e.card.spot ? 'newPlace' : 'newEvent') : e.card.ask}`);
+  return t(`manage.inbox.kind.${isFound(e) ? 'found' : e.kind}`);
+}
+
+/** The one thing to know before opening it, from what the row already has. */
+function detail(e: Entry): Line {
+  const gaps = (n: number) => n > 0 && t('manage.inbox.gaps', { count: n });
+  switch (e.kind) {
+    case 'event': {
+      const missing = lacks(e.card);
+      return dots(e.card.placeName, missing.length > 0 && t('manage.inbox.lacks', { list: missing.map((m) => t(`manage.inbox.lack.${m}`)).join(', ') }));
+    }
+    case 'deal':
+    case 'series':
+      return e.card.placeName;
+    case 'placeChange':
+      return dots(e.card.pendingChange.name !== e.card.name && e.card.pendingChange.name, gaps(e.card.gaps.length));
+    case 'join':
+    case 'claim':
+      return dots(e.card.address, gaps(e.card.gaps.length));
+    case 'awareness':
+      return t('manage.awareness.claimed', { list: e.card.pending.map((k) => t(`awareness.signal.${k}.label`)).join(', ') });
+    case 'report':
+      return t(`report.${e.card.kind === 'round' ? 'round' : 'reason'}.${e.card.reason}`, { defaultValue: e.card.reason });
+    case 'thread':
+      return e.card.preview;
+    case 'mail':
+      return t('manage.inbox.mailFrom', { from: e.card.from });
+    case 'ask':
+      return e.card.source?.name;
+    case 'place':
+    case 'foundPlace':
+      return e.card.address;
+  }
+}
+
+/** The row's lines: kind · venue (level), the detail, then how long it waits · when it is due. */
 export function rowLines(e: Entry, clock: number) {
-  const w = waited(e.waitingSince, clock);
+  const w = e.waitingSince == null ? null : waited(e.waitingSince, clock);
   return [
-    dots(
-      t(`manage.inbox.kind.${e.kind}`),
-      e.venue && t('manage.inbox.venueLine', { name: e.venue.name, trust: t(`manage.inbox.trust.${e.venue.trust}`) }),
-      e.lane === 'look' && t('manage.inbox.live'),
-    ),
-    dots(t(`manage.inbox.waited.${w.key}`, { count: w.count }), due(e, clock)),
-  ].join('\n');
+    dots(kindOf(e), e.venue && t('manage.inbox.venueLine', { name: e.venue.name, trust: t(`manage.inbox.trust.${e.venue.trust}`) }), (e.lane === 'look' || e.kind === 'foundPlace') && t('manage.inbox.live')),
+    detail(e),
+    dots(w && t(`manage.inbox.waited.${w.key}`, { count: w.count }), due(e, clock)),
+  ]
+    .filter(Boolean)
+    .join('\n');
+}
+
+function thumb(e: Entry) {
+  if (e.kind === 'event') return <Thumb image={e.card.image} kind="event" seed={e.card._id} categories={e.card.categories} />;
+  if (e.kind === 'placeChange' || e.kind === 'place') return <Thumb image={e.card.image} kind="place" seed={e.card._id} />;
+  if (e.kind === 'foundPlace') return <Thumb image={e.card.image} kind="place" seed={e.card._id} categories={e.card.categories} />;
+  return <ThumbIcon icon={ICON[e.kind]} />;
 }
 
 export function InboxRow({
@@ -55,25 +103,20 @@ export function InboxRow({
   clock: number;
   selected?: boolean;
   onPress: () => void;
-  /** Phone: swipe right = the card's main button (Freigeben / Gesehen). A shortcut only; the button is in the card. */
+  /** Phone: swipe right = the tile's main button (Freigeben / Gesehen / Passt). A shortcut only; the button is in the tile. */
   onSwipe?: () => void;
 }) {
   const held = heldByOther(entry, clock);
-  const badges: BadgeSpec[] = held ? [{ label: t('manage.inbox.heldBy', { name: entry.claim?.name ?? t('manage.inbox.someone') }), tone: 'default' }] : [];
-  const event = entry.kind === 'event' ? entry.card : null;
-  const row = (
-    <ItemRow
-      thumb={event ? <Thumb image={event.image} kind="event" seed={event._id} categories={event.categories} /> : <ThumbIcon icon={ICON[entry.kind]} />}
-      title={entry.title}
-      subtitle={rowLines(entry, clock)}
-      badges={badges}
-      selected={selected}
-      onPress={onPress}
-    />
-  );
+  const badges: (BadgeSpec | false)[] = [
+    held && { label: t('manage.inbox.heldBy', { name: entry.claim?.name ?? t('manage.inbox.someone') }), tone: 'default' },
+    // Urgent is a word, never a colour.
+    entry.kind === 'ask' && entry.card.urgent && { label: t('manage.inbox.urgent'), tone: 'default' },
+  ];
+  const row = <ItemRow thumb={thumb(entry)} title={entry.title} subtitle={rowLines(entry, clock)} badges={badges} selected={selected} onPress={onPress} />;
   if (!onSwipe || held) return row;
+  const label = entry.kind === 'foundPlace' ? t('manage.admin.finds.osmPlace.ok') : t(entry.lane === 'look' ? 'manage.inbox.swipeSeen' : 'manage.inbox.swipeApprove');
   return (
-    <SwipeAction edge="start" icon="check" label={t(entry.lane === 'look' ? 'manage.inbox.swipeSeen' : 'manage.inbox.swipeApprove')} onAction={onSwipe}>
+    <SwipeAction edge="start" icon="check" label={label} onAction={onSwipe}>
       {row}
     </SwipeAction>
   );

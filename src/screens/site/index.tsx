@@ -91,6 +91,7 @@ export function Start() {
       <SiteHero tone="ink" hero={false} eyebrow={t('site.venueBand.eyebrow')} art={<EmptyTuesday />}>
         {/* The empty evening pale, the groups in flamingo, as on /for-places. */}
         <Pitch color={onInk.fg}>
+          {/* design-ok: a span of the Pitch headline in its second colour */}
           <Text style={{ color: onInk.muted }}>{venueTitle[0]}</Text>
           {'\n'}
           {venueTitle[1]}

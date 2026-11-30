@@ -1,7 +1,7 @@
 import { useQuery } from 'convex/react';
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -17,7 +17,7 @@ import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { noBarTitle, radius, space, type, usePoster } from '@/constants/theme';
+import { noBarTitle, radius, space, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { t } from '@/i18n';
@@ -54,7 +54,7 @@ export function DropTeaser() {
         <PosterCard>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
             <Icon name="drop" size="inline" color={poster.fg} />
-            <Text style={[type.label, { color: poster.fg }]}>{t('drop.label')}</Text>
+            <ThemedText variant="label" style={{ color: poster.fg }}>{t('drop.label')}</ThemedText>
           </View>
           <View style={{ gap: space.sm }}>
             <ThemedText variant="displaySmall" style={{ color: poster.fg }}>
@@ -67,7 +67,7 @@ export function DropTeaser() {
             ) : null}
           </View>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-            <Text style={[type.label, { color: poster.fg }]}>{picks}</Text>
+            <ThemedText variant="label" style={{ color: poster.fg }}>{picks}</ThemedText>
             <Icon name="chevron" size="inline" color={poster.fg} />
           </View>
         </PosterCard>

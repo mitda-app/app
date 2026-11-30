@@ -1,6 +1,6 @@
 // Crew, friend signals and "Folgen" (docs/tech/SOCIAL.md). The pieces other screens mount, plus the crew screen at /crew.
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import Animated from 'react-native-reanimated';
 
@@ -123,6 +123,9 @@ export function CrewScreen() {
       ) : (
         <>
           {crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={crewNow.upcoming} tonight={tonight} titled /> : null}
+          <Section>
+            <ListRow accessibilityRole="link" icon="qr" title={t('social.crew.link')} subtitle={t('social.crew.linkHint')} onPress={() => router.push('/crew-link' as Href)} />
+          </Section>
           {list.members.length === 0 ? (
             <Message
               icon="lips-sofa"

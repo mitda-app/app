@@ -18,6 +18,9 @@ const ROLL = {
 /**
  * A number that rolls like an odometer when it changes (MOTION.md "Value change"): a higher value comes in from below,
  * a lower one from above. `value` decides the direction, `children` is what is shown ("21 Jahre"). Purpose: feedback.
+ * @use Every number that changes while it is on screen: a count the user steps, a stat that updates live. Takes `ThemedText`'s props.
+ * @not A number that never changes on screen (`ThemedText`). Words or a label that change in place (`Swap`). The − value + control (`Stepper`, which already rolls its number).
+ * @limit No haptic of its own: the control that changes the number owns it. Reduce Motion: a crossfade.
  */
 export function RollingNumber({ value, children, ...text }: { value: number | undefined; children: string } & Omit<ThemedTextProps, 'children'>) {
   const reduce = useReducedMotion();

@@ -5,13 +5,13 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { roleCovers } from '@convex/lib/roles';
 import { GAP_TOTAL } from '@convex/lib/placeGaps';
 import { CITY_TZ, nightOf } from '@convex/lib/time';
 import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
-import { MenuPill } from '@/components/menu-pill';
 import { Appear, Swap } from '@/components/motion';
+import { hoursLabel } from '@/components/hours';
 import { Message } from '@/components/screen-state';
 import { StoryCard, type BlobName } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
@@ -24,8 +24,10 @@ import { errorText } from '@/utils/manage-error';
 
 import { gapLabel } from './gaps';
 import { profileDone, stageOf, type Stage } from './journey';
-import { Actions, Block, Columns, countText, Hero, InfoCard, Page, PageSkeleton, StubRow } from './page';
+import { PlaceFacts } from './facts/place';
+import { Actions, Block, Columns, countText, Hero, InfoCard, Page, PageSkeleton, StubRow, useWide } from './page';
 import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './redemptions';
+import { useVenue } from './venue/shell';
 
 type Home = FunctionReturnType<typeof api.manage.home>;
 type Deal = Home['deals'][number];
@@ -33,6 +35,8 @@ type Deal = Home['deals'][number];
 const HOME_REDEMPTIONS = 5;
 // Same night rule as the feed and the server: before 06:00 it is still last night.
 const night = (ms: number) => nightOf(ms, CITY_TZ);
+// One place: the Place tab itself. Several: that place's page over it.
+const placePath = (places: Home['places'], id: string) => (places.length > 1 ? `place/${id}` : 'place');
 
 /** Skeleton in the shape of "Heute": blocks of rows in the page's columns. */
 function HomeSkeleton() {
@@ -51,98 +55,31 @@ function HomeSkeleton() {
   );
 }
 
-/** Venue switcher and the way into the activity list. The switcher only shows when there is somewhere to switch to. */
-function HeroControls({ org, activity = true }: { org: string; activity?: boolean }) {
-  const router = useRouter();
-  const mine = useQuery(api.manage.myOrganizers);
-  const unread = useQuery(api.notify.unreadCount) ?? 0;
-  // Staff (`activity` off) can't read the conversation: manager and up.
-  const messages = useQuery(api.threads.unread, activity ? { organizerId: org } : 'skip') ?? 0;
-  const several = !!mine && (mine.organizers.length > 1 || mine.isAdmin);
-  if (!several && !activity) return null;
-  const sections = [
-    {
-      title: t('manage.shell.organizers'),
-      options: (mine?.organizers ?? []).map((o) => ({
-        value: o._id as string,
-        label: o.name,
-      })),
-    },
-    {
-      options: [
-        { value: 'all', label: t('manage.shell.allVenues') },
-        ...(mine?.isAdmin ? [{ value: 'admin', label: t('manage.shell.admin') }] : []),
-      ],
-    },
-  ];
-  return (
-    <>
-      {several ? (
-        <MenuPill
-          label={t('manage.shell.switchVenue')}
-          active={false}
-          sections={sections}
-          selected={[org]}
-          onSelect={(v) => {
-            if (v === 'all' || v === 'admin') router.push((v === 'all' ? '/manage' : '/manage/admin') as Href);
-            else if (v !== org) router.replace(`/manage/${v}` as Href);
-          }}
-        />
-      ) : null}
-      {activity ? (
-        <Button
-          variant="tonal"
-          icon="bell"
-          label={unread > 0 ? t('manage.shell.activityUnread', { n: countText(unread) }) : t('manage.shell.activity')}
-          onPress={() => router.push(`/manage/${org}/activity` as Href)}
-        />
-      ) : null}
-      {activity ? (
-        // A message from us waits: the more important of the two, so a question we asked isn't missed.
-        <Button
-          variant={messages > 0 ? 'filled' : 'tonal'}
-          icon="mail"
-          label={messages > 0 ? t('manage.threads.unread', { n: countText(messages) }) : t('manage.shell.messages')}
-          onPress={() => router.push(`/manage/${org}/messages` as Href)}
-        />
-      ) : null}
-    </>
-  );
-}
+type Redemptions = ReturnType<typeof useRedemptions> & { data: NonNullable<ReturnType<typeof useRedemptions>['data']> };
 
-/** Today's redemptions, live. The only block staff get. */
-function RedemptionsBlock({ org, numbers }: { org: string; numbers?: boolean }) {
+/** Today's redemptions as they come in, with the way to all of them. `how`: staff always see how it works; managers only until the first guest has redeemed today. */
+function Redeemed({ org, red, how }: { org: string; red: Redemptions; how: boolean }) {
   const router = useRouter();
-  const { data, clock, live } = useRedemptions(org);
-  if (!data) return <PageSkeleton />;
+  const { data, clock, live } = red;
   const more = data.today.length - HOME_REDEMPTIONS;
   return (
-    <>
-      <Block title={t('manage.shell.redemptions.today')}>
-        {live ? <Signs signs={live.signs} /> : null}
-        {data.today.length > 0 ? <RedemptionList rows={data.today} clock={clock} live={live?.live} limit={HOME_REDEMPTIONS} /> : null}
-        {/* Staff always see how it works; managers only until the first guest has redeemed today. */}
-        {data.today.length === 0 || !numbers ? <HowItWorks /> : null}
-        {data.counts.month > 0 ? (
-          // Comes with the first redemption, and sits under a list that grows live.
-          <Appear>
-            <Section>
-              <ListRow
-                icon="chart"
-                title={t('manage.shell.redemptions.all')}
-                subtitle={more > 0 ? t('manage.shell.redemptions.more', { count: more }) : undefined}
-                onPress={() => router.push(`/manage/${org}/redemptions` as Href)}
-              />
-            </Section>
-          </Appear>
-        ) : null}
-      </Block>
-      {numbers ? (
-        <Block title={t('manage.shell.redemptions.numbers')}>
-          <Counts counts={data.counts} />
-        </Block>
+    <Block title={t('manage.shell.redemptions.today')}>
+      {data.today.length > 0 ? <RedemptionList rows={data.today} clock={clock} live={live?.live} limit={HOME_REDEMPTIONS} /> : null}
+      {data.today.length === 0 || how ? <HowItWorks /> : null}
+      {data.counts.month > 0 ? (
+        // Comes with the first redemption, and sits under a list that grows live.
+        <Appear>
+          <Section>
+            <ListRow
+              icon="chart"
+              title={t('manage.shell.redemptions.all')}
+              subtitle={more > 0 ? t('manage.shell.redemptions.more', { count: more }) : undefined}
+              onPress={() => router.push(`/manage/${org}/redemptions` as Href)}
+            />
+          </Section>
+        </Appear>
       ) : null}
-    </>
+    </Block>
   );
 }
 
@@ -165,7 +102,7 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
   const router = useRouter();
   const poster = usePoster();
   const { organizer, places } = home;
-  const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href);
+  const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true });
   // The place that needs the most, so the button lands where the work is.
   const open = [...places].sort((a, b) => b.gaps.length - a.gaps.length)[0];
   const gaps = open?.gaps ?? [];
@@ -175,7 +112,7 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
     profile || (stage === 'hidden' && gaps.length > 0)
       ? {
           label: t('manage.shell.journey.fillProfile'),
-          onPress: go(`place/${open._id}`),
+          onPress: go(placePath(places, open._id)),
         }
       : stage === 'first' || stage === 'hidden'
         ? { label: t('manage.shell.newEvent'), onPress: go('event/new') }
@@ -234,7 +171,7 @@ function Journey({ org, home, check }: { org: string; home: Home; check: Check }
             gaps: open.gaps.map(gapLabel).join(', '),
           })
         : undefined,
-      path: open && `place/${open._id}`,
+      path: open && placePath(places, open._id),
     },
     // Ours to do: we set the pin and publish. Nothing to tap.
     {
@@ -283,7 +220,7 @@ function Journey({ org, home, check }: { org: string; home: Home; check: Check }
             icon={s.done ? 'checked' : 'unchecked'}
             title={t(`manage.shell.journey.${s.key}`)}
             subtitle={s.done && s.key !== 'accepted' ? t('manage.shell.setup.done') : s.hint}
-            onPress={s.done || !s.path ? undefined : () => router.push(`/manage/${org}/${s.path}` as Href)}
+            onPress={s.done || !s.path ? undefined : () => router.push(`/manage/${org}/${s.path}` as Href, { withAnchor: true })}
           />
         ))}
       </Section>
@@ -291,19 +228,50 @@ function Journey({ org, home, check }: { org: string; home: Home; check: Check }
   );
 }
 
-/** "Heute": what needs you, tonight, the deal switches, redemptions as they happen, and the ways into everything else. */
+
+/** /manage/[org], the tab "Heute". Staff get the sign of the night and today's redemptions, nothing they could not use. */
 export function ManageHome({ org }: { org: string }) {
-  const router = useRouter();
-  const toast = useToast();
   // Fixed per mount so the subscription isn't recreated every render.
   const [now] = useState(() => Date.now());
-  const mine = useQuery(api.manage.myOrganizers);
+  const { mine, membership, staff } = useVenue(org);
   // Staff can't read the home query (manager and up); admins who aren't members are simply not in the list.
-  const membership = mine?.organizers.find((o) => o._id === org);
-  const staff = !!membership && !roleCovers(membership.role, 'manager');
   const home = useQuery(api.manage.home, mine && !staff ? { organizerId: org, now } : 'skip');
   // "Heute" only knows the next 7 days; a first event may be further out. Asked with the page, so nothing arrives late.
   const check = useQuery(api.manage.checklist, mine && !staff ? { organizerId: org, now } : 'skip');
+  // With the page too: the sign and the numbers sit above tonight's events and must not push them down.
+  const red = useRedemptions(org);
+  const { data } = red;
+
+  if (membership && staff) {
+    return (
+      <Page title="">
+        <Hero title={membership.name} line={t('manage.shell.status.staff')} />
+        {data ? (
+          <>
+            {red.live ? <Signs signs={red.live.signs} /> : null}
+            <Redeemed org={org} red={{ ...red, data }} how />
+          </>
+        ) : (
+          <PageSkeleton />
+        )}
+      </Page>
+    );
+  }
+  if (!home || !check || !data) return <HomeSkeleton />;
+  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} />;
+}
+
+/**
+ * "Heute" for owners and managers, in the two states of the mock-up (docs/design/mockups/admin-rework-2.html, section 5).
+ * Still setting up: the next step, the profile as fact cells, what waits with us, "+ Event" / "+ Deal".
+ * Running: the sign of the night, the numbers, tonight's events, the deal switches, redemptions as they come in.
+ * Mounted once the page has loaded, so it can remember what it opened with.
+ */
+function Today({ org, now, home, check, red }: { org: string; now: number; home: Home; check: Check; red: Redemptions }) {
+  const router = useRouter();
+  const toast = useToast();
+  const wide = useWide();
+  const unread = useQuery(api.notify.unreadCount) ?? 0;
   const setDealStatus = useMutation(api.manage.setDealStatus).withOptimisticUpdate((store, { dealId, status }) => {
     const cur = store.getQuery(api.manage.home, { organizerId: org, now });
     if (cur)
@@ -317,24 +285,19 @@ export function ManageHome({ org }: { org: string }) {
       );
   });
 
-  if (membership && staff) {
-    // Staff only look at the guest's screen: the redemptions, and nothing they could not use.
-    return (
-      <Page title="">
-        <Hero title={membership.name} line={t('manage.shell.status.staff')}>
-          <HeroControls org={org} activity={false} />
-        </Hero>
-        <RedemptionsBlock org={org} />
-      </Page>
-    );
-  }
-  if (!home || !check) return <HomeSkeleton />;
-
   const { organizer, events, deals, places } = home;
-  const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href);
+  // Pages of another tab land over that tab's root, so there is a way back.
+  const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true });
+
+  // The place that needs the most. Its cells stay for this visit when the last gap is filled: a tile never leaves on a save.
+  const open = [...places].sort((a, b) => b.gaps.length - a.gaps.length)[0];
+  const [profileId] = useState(() => (open && open.gaps.length > 0 ? open._id : null));
+  const profile = places.find((p) => p._id === profileId);
+  // "Offen bis 6" needs the hours, which only the place's card has. One place: several would need a line each.
+  const only = places.length === 1 && places[0].status === 'published' ? places[0] : null;
+  const card = useQuery(api.facts.place, only ? { placeId: only._id } : 'skip');
 
   const tonight = events.filter((e) => night(e.startsAt) === night(now));
-  const later = events.filter((e) => night(e.startsAt) !== night(now));
   const liveEvents = tonight.filter((e) => e.status === 'published' && !e.review).length;
   const liveDeals = deals.filter((d) => d.status === 'active' && !d.review).length;
   const rejected = [
@@ -361,18 +324,13 @@ export function ManageHome({ org }: { org: string }) {
         key: p._id as string,
         title: p.name,
         note: p.reviewNote,
-        path: `place/${p._id}`,
+        path: placePath(places, p._id),
       })),
   ];
-  const waiting = events.filter((e) => e.review === 'pending').length + deals.filter((d) => d.review === 'pending').length + places.filter((p) => p.pendingChange).length;
-  const status =
-    [
-      liveEvents > 0 ? t('manage.shell.status.events', { count: liveEvents }) : null,
-      liveDeals > 0 ? t('manage.shell.status.deals', { count: liveDeals }) : null,
-      rejected.length > 0 ? t('manage.shell.status.attention', { count: rejected.length }) : null,
-    ]
-      .filter(Boolean)
-      .join(' · ') || t('manage.shell.status.quiet');
+  const waitingEvents = events.filter((e) => e.review === 'pending');
+  const waitingDeals = deals.filter((d) => d.review === 'pending');
+  const waitingPlaces = places.filter((p) => p.pendingChange);
+  const waiting = waitingEvents.length + waitingDeals.length + waitingPlaces.length;
 
   // An admin acting as the venue is not the one to onboard.
   const stage = organizer.asAdmin
@@ -383,6 +341,21 @@ export function ManageHome({ org }: { org: string }) {
         hasContent: check.hasUpcoming || events.length > 0 || deals.length > 0,
         waiting,
       });
+  const setup = stage !== 'live';
+  const running =
+    [
+      card?.hours ? hoursLabel(card.hours, now) : null,
+      liveEvents > 0 ? t('manage.shell.status.events', { count: liveEvents }) : null,
+      liveDeals > 0 ? t('manage.shell.status.deals', { count: liveDeals }) : null,
+      rejected.length > 0 ? t('manage.shell.status.attention', { count: rejected.length }) : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || t('manage.shell.status.quiet');
+  const line = setup
+    ? t(`manage.shell.home.line.${stage}`, { count: stage === 'profile' ? (open?.gaps.length ?? 0) : stage === 'review' ? waiting : organizer.trustAfter - organizer.approvedCount })
+    : organizer.asAdmin
+      ? `${running}\n${t('manage.shell.asAdmin', { name: organizer.name })}`
+      : running;
 
   const toggle = (d: Deal, on: boolean) => {
     // The iOS switch brings its own haptic.
@@ -410,150 +383,174 @@ export function ManageHome({ org }: { org: string }) {
     }, fail);
   };
 
-  const attention =
-    rejected.length > 0 || waiting > 0 ? (
-      // Comes and goes live, as an admin decides.
-      <Appear>
-        <Block title={t('manage.shell.attention')}>
-          {rejected.map((r) => (
-            <InfoCard key={r.key} alert icon="warning" title={r.title} body={r.note ?? t('manage.shell.noReason')} action={{ label: t('manage.shell.fix'), onPress: go(r.path) }} />
-          ))}
-          {waiting > 0 ? <InfoCard icon="time" title={t('manage.shell.waiting', { count: waiting })} hint={t('manage.shell.waitingHint')} /> : null}
+  // What the venue has to do or wait for, in the order it matters.
+  const top = (
+    <>
+      {setup ? <StatusCard org={org} home={home} stage={stage} waiting={waiting} /> : null}
+      {profile ? (
+        <Block
+          title={t('manage.shell.home.profile')}
+          hint={[places.length > 1 ? profile.name : null, profile.gaps.length > 0 ? t('manage.shell.home.profileMissing', { count: profile.gaps.length }) : t('manage.shell.home.profileDone')].filter(Boolean).join(' · ')}
+        >
+          {/* Each gap is a cell: a tap fills it right here, saved on its own. */}
+          <Card>
+            <PlaceFacts placeId={profile._id} />
+          </Card>
         </Block>
-      </Appear>
+      ) : null}
+      {!organizer.trusted && !organizer.asAdmin ? <Journey org={org} home={home} check={check} /> : null}
+      {rejected.length > 0 ? (
+        // Comes and goes live, as an admin decides.
+        <Appear>
+          <Block title={t('manage.shell.attention')}>
+            {rejected.map((r) => (
+              <InfoCard key={r.key} alert icon="warning" title={r.title} body={r.note ?? t('manage.shell.noReason')} action={{ label: t('manage.shell.fix'), onPress: go(r.path) }} />
+            ))}
+          </Block>
+        </Appear>
+      ) : null}
+      {waiting > 0 ? (
+        <Appear>
+          <Block title={t('manage.shell.home.waiting')} hint={t('manage.shell.waitingHint')}>
+            <Section>
+              {waitingEvents.map((e) => (
+                <StubRow key={e._id} time={e.startsAt} day title={e.title} subtitle={e.placeName ?? undefined} onPress={go(`event/${e._id}`)} />
+              ))}
+              {waitingDeals.map((d) => (
+                <ListRow key={d._id} icon="deal" title={d.title} subtitle={d.placeName} onPress={go(`deal/${d._id}`)} />
+              ))}
+              {waitingPlaces.map((p) => (
+                <ListRow key={p._id} icon="store" title={p.name} subtitle={t('manage.shell.changePending')} onPress={go(placePath(places, p._id))} />
+              ))}
+            </Section>
+          </Block>
+        </Appear>
+      ) : null}
+    </>
+  );
+
+  // For whoever stands behind the bar: only once there is a deal a guest could show.
+  const sign =
+    deals.length > 0 || red.data.counts.month > 0 ? (
+      <>
+        {red.live ? <Signs signs={red.live.signs} /> : null}
+        {red.data.counts.month > 0 ? (
+          <Block title={t('manage.shell.redemptions.numbers')}>
+            <Counts counts={red.data.counts} />
+          </Block>
+        ) : null}
+      </>
     ) : null;
 
-  const eventRows = (list: Home['events'], day: boolean) => (
-    <Section>
-      {list.map((e) => (
-        <StubRow
-          key={e._id}
-          time={e.startsAt}
-          day={day}
-          title={e.title}
-          subtitle={e.placeName ?? undefined}
-          badge={reviewBadge(e.review, e.status)}
-          onPress={go(`event/${e._id}`)}
-        />
-      ))}
-    </Section>
+  const program = (
+    <>
+      {/* A venue that is still setting up has "+ Event" below instead of an empty evening. */}
+      {tonight.length > 0 || !setup ? (
+        <Block title={t('manage.shell.home.tonight')}>
+          {tonight.length > 0 ? (
+            <Section>
+              {tonight.map((e) => (
+                <StubRow key={e._id} time={e.startsAt} title={e.title} subtitle={e.placeName ?? undefined} badge={reviewBadge(e.review, e.status)} onPress={go(`event/${e._id}`)} />
+              ))}
+            </Section>
+          ) : (
+            <Message
+              icon="calendar"
+              title={t('manage.shell.noTonight')}
+              action={{
+                label: t('manage.shell.newEvent'),
+                onPress: go('event/new'),
+              }}
+            />
+          )}
+        </Block>
+      ) : null}
+      {deals.length > 0 || !setup ? (
+        <Block title={t('manage.shell.deals')}>
+          {deals.length > 0 ? (
+            <Section>
+              {deals.map((d) => (
+                <View key={d._id}>
+                  <ListRow title={d.title} subtitle={d.placeName} badge={reviewBadge(d.review, d.status)} onPress={go(`deal/${d._id}`)} />
+                  {/* Waiting for review: nothing to switch until an admin has decided. */}
+                  {d.review === 'pending' ? null : <SwitchRow label={t('manage.content.active')} accessibilityLabel={d.title} value={d.status === 'active'} onValueChange={(on) => toggle(d, on)} />}
+                </View>
+              ))}
+            </Section>
+          ) : (
+            <Message
+              icon="deal"
+              title={t('manage.shell.noDeals')}
+              action={{
+                label: t('manage.shell.newDeal'),
+                onPress: go('deal/new'),
+              }}
+            />
+          )}
+        </Block>
+      ) : null}
+    </>
+  );
+
+  const rest = (
+    <>
+      {deals.length > 0 || red.data.counts.month > 0 ? <Redeemed org={org} red={red} how={false} /> : null}
+      <Block title={t('manage.shell.actions')}>
+        <View style={{ gap: space.sm }}>
+          {/* The screen's one brand-filled button, unless the status card above asks for something first. */}
+          <Button
+            variant={stage === 'hidden' || stage === 'profile' || stage === 'first' ? 'tonal' : 'filled'}
+            icon="bolt"
+            label={t('manage.shell.tonightCta')}
+            onPress={go('deal/new?preset=tonight')}
+          />
+          <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center' }}>
+            {t('manage.shell.tonightHint')}
+          </ThemedText>
+          <Actions style={{ paddingTop: space.xs }}>
+            <Button variant="tonal" icon="add" label={t('manage.shell.newEvent')} onPress={go('event/new')} style={{ flexGrow: 1 }} />
+            <Button variant="tonal" icon="add" label={t('manage.shell.newDeal')} onPress={go('deal/new')} style={{ flexGrow: 1 }} />
+          </Actions>
+        </View>
+      </Block>
+    </>
   );
 
   return (
-    <Page title="" wide>
-      <Hero title={organizer.name} line={organizer.asAdmin ? `${status}\n${t('manage.shell.asAdmin', { name: organizer.name })}` : status}>
-        <HeroControls org={org} />
+    // Setting up, the venue's name is the title; running, the page is "Heute" and the name moves into the bar.
+    <Page title={setup ? '' : organizer.name} wide>
+      <Hero title={setup ? organizer.name : t('manage.shell.tab.today')} line={line}>
+        <Button
+          variant="tonal"
+          icon="bell"
+          label={unread > 0 ? t('manage.shell.activityUnread', { n: countText(unread) }) : t('manage.shell.activity')}
+          onPress={() => router.push(`/manage/${org}/activity` as Href)}
+        />
       </Hero>
-      <Columns
-        left={
-          <>
-            {stage !== 'live' ? <StatusCard org={org} home={home} stage={stage} waiting={waiting} /> : null}
-            {!organizer.trusted && !organizer.asAdmin ? <Journey org={org} home={home} check={check} /> : null}
-            {attention}
-
-            <Block title={t('manage.shell.tonightTitle')}>
-              {tonight.length > 0 ? (
-                eventRows(tonight, false)
-              ) : (
-                <Message
-                  icon="calendar"
-                  title={t('manage.shell.noTonight')}
-                  action={{
-                    label: t('manage.shell.newEvent'),
-                    onPress: go('event/new'),
-                  }}
-                />
-              )}
-            </Block>
-
-            <Block title={t('manage.shell.week')}>
-              {later.length > 0 ? eventRows(later, true) : null}
-              <Section>
-                <ListRow icon="calendar" title={t('manage.shell.allEvents')} onPress={go('events')} />
-                <ListRow icon="repeat" title={t('manage.shell.series')} onPress={go('series')} />
-              </Section>
-            </Block>
-
-            <Block title={t('manage.shell.deals')}>
-              {deals.length > 0 ? (
-                <Section>
-                  {deals.map((d) => (
-                    <View key={d._id}>
-                      <ListRow title={d.title} subtitle={d.placeName} badge={reviewBadge(d.review, d.status)} onPress={go(`deal/${d._id}`)} />
-                      {/* Waiting for review: nothing to switch until an admin has decided. */}
-                      {d.review === 'pending' ? null : <SwitchRow label={t('manage.content.active')} accessibilityLabel={d.title} value={d.status === 'active'} onValueChange={(on) => toggle(d, on)} />}
-                    </View>
-                  ))}
-                </Section>
-              ) : (
-                <Message
-                  icon="deal"
-                  title={t('manage.shell.noDeals')}
-                  action={{
-                    label: t('manage.shell.newDeal'),
-                    onPress: go('deal/new'),
-                  }}
-                />
-              )}
-            </Block>
-          </>
-        }
-        right={
-          <>
-            <RedemptionsBlock org={org} numbers />
-
-            <Block title={t('manage.shell.actions')}>
-              <View style={{ gap: space.sm }}>
-                {/* The screen's one brand-filled button, unless the status card above asks for something first. */}
-                <Button
-                  variant={stage === 'hidden' || stage === 'profile' || stage === 'first' ? 'tonal' : 'filled'}
-                  icon="bolt"
-                  label={t('manage.shell.tonightCta')}
-                  onPress={go('deal/new?preset=tonight')}
-                />
-                <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center' }}>
-                  {t('manage.shell.tonightHint')}
-                </ThemedText>
-                <Actions style={{ paddingTop: space.xs }}>
-                  <Button variant="tonal" icon="add" label={t('manage.shell.newEvent')} onPress={go('event/new')} style={{ flexGrow: 1 }} />
-                  <Button variant="tonal" icon="add" label={t('manage.shell.newDeal')} onPress={go('deal/new')} style={{ flexGrow: 1 }} />
-                </Actions>
-              </View>
-            </Block>
-
-            <Block title={t('manage.shell.placesTeam')}>
-              <Section>
-                {places.map((p) => (
-                  <ListRow
-                    key={p._id}
-                    icon="store"
-                    title={p.name}
-                    subtitle={
-                      p.gaps.length > 0
-                        ? t('manage.shell.journey.missing', {
-                            gaps: p.gaps.map(gapLabel).join(', '),
-                          })
-                        : undefined
-                    }
-                    badge={
-                      p.pendingChange
-                        ? {
-                            label: t('manage.shell.changePending'),
-                            tone: 'default',
-                          }
-                        : reviewBadge(undefined, p.status)
-                    }
-                    onPress={go(`place/${p._id}`)}
-                  />
-                ))}
-                <ListRow icon="group" title={t('manage.shell.team')} onPress={go('team')} />
-                <ListRow icon="mail" title={t('manage.shell.askUs')} onPress={go('messages')} />
-                <ListRow icon="help" title={t('manage.shell.journey.guide')} onPress={go('guide')} />
-              </Section>
-            </Block>
-          </>
-        }
-      />
+      {wide ? (
+        <Columns
+          left={
+            <>
+              {top}
+              {program}
+            </>
+          }
+          right={
+            <>
+              {sign}
+              {rest}
+            </>
+          }
+        />
+      ) : (
+        // On the phone the sign and the numbers come before the evening: staff look for them first.
+        <>
+          {top}
+          {sign}
+          {program}
+          {rest}
+        </>
+      )}
     </Page>
   );
 }

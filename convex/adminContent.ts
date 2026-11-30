@@ -30,6 +30,8 @@ import { cityBySlug } from './lib/city';
 import { imageFor } from './lib/images';
 import { activated } from './lib/redeem';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
+import { checkDescription } from './lib/description';
+import { translateLater } from './descriptions';
 import { newShareToken } from './lib/plan';
 import { INVITE_TTL } from './lib/team';
 import { placeGaps } from './lib/placeGaps';
@@ -307,7 +309,7 @@ export const place = query({
     const id = ctx.db.normalizeId('places', placeId);
     const p = id && (await ctx.db.get(id));
     // The editor's picture group needs the upload itself, which the list rows leave out.
-    return p ? { ...(await placeRow(ctx, p, isStale(p, now), cached(ctx))), imageId: p.imageId ?? null, imageHidden: p.imageHidden ?? false, imagePreview: p.imageId ? await ctx.storage.getUrl(p.imageId) : null } : null;
+    return p ? { ...(await placeRow(ctx, p, isStale(p, now), cached(ctx))), imageId: p.imageId ?? null, imageHidden: p.imageHidden ?? false, imageCrop: p.imageCrop ?? null, imagePreview: p.imageId ? await ctx.storage.getUrl(p.imageId) : null, description: p.description ?? null } : null;
   },
 });
 
@@ -445,6 +447,7 @@ export const createPlace = mutation({
     tags: v.optional(v.array(v.string())),
     imageUrl: v.optional(v.string()), // uploads: the venue form (manage.updatePlace) afterwards
     status: v.optional(v.union(v.literal('published'), v.literal('hidden'))), // default 'published'
+    description: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
     const user = await requireAdmin(ctx);
@@ -453,6 +456,7 @@ export const createPlace = mutation({
     checkCoords(args.lat, args.lng);
     const imageUrl = imageLink(args.imageUrl);
     const { name, address } = placeText(args) as { name: string; address: string }; // both required args
+    const description = checkDescription(args.description);
     const placeId = await ctx.db.insert('places', {
       cityId: organizer.cityId,
       organizerId: organizer._id,
@@ -467,9 +471,11 @@ export const createPlace = mutation({
       priceLevel: checkPriceLevel(args.priceLevel ?? 2),
       tags: labels(args.tags ?? [], 20, 'bad tags'),
       imageUrl,
+      description,
       verifiedAt: Date.now(),
       status: args.status ?? 'published',
     });
+    if (description) await translateLater(ctx, 'places', placeId);
     await findStockPhoto(ctx, [{ table: 'places', id: placeId }]);
     await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
     await flagDuplicate(ctx, 'places', placeId);
@@ -513,7 +519,26 @@ export async function venueStage(ctx: QueryCtx, o: Doc<'organizers'>, now: numbe
 /** Since when the venue is at its stage: the digest job's mark, else since it joined (old venues read as stuck since then). */
 const stageAtOf = (o: Doc<'organizers'>) => o.stageAt ?? o._creationTime;
 
-/** Per venue: its items that wait for a decision (review, name/address change, awareness claim) and its unread messages. */
+/** An entry that waits in review and can be approved as it is (`admin.reviewItem`). */
+type Reviewable = { kind: 'event' | 'deal' | 'series'; id: string; title: string };
+
+/** A venue's place as its tile and page need it: where it is, whether guests see it, what its profile lacks. */
+const placeBrief = (p: Doc<'places'>) => ({ _id: p._id, name: p.name, address: p.address, status: p.status, pendingChange: p.pendingChange ?? null, gaps: placeGaps(p) });
+
+/** The journey's six steps in the venue's order (src/screens/manage/home.tsx Journey); `event` / `deal`: it ever had one. */
+const journeyOf = (o: Doc<'organizers'>, places: Doc<'places'>[], event: boolean, deal: boolean) => ({
+  accepted: true,
+  profile: places.length > 0 && places.every((p) => placeGaps(p).length === 0),
+  visible: places.some((p) => p.status === 'published'),
+  event,
+  deal,
+  trusted: trustOf(o) !== 'new',
+});
+
+/**
+ * Per venue: how many of its items wait for a decision (review, name/address change, awareness claim), which of them
+ * can be approved as they are (`review`), and its unread messages.
+ */
 async function waitingByVenue(ctx: QueryCtx) {
   // shortcut: the queues' first 200 rows each (500 active series); a venue behind that window counts too few. Count per
   // venue on the rows when the queues pass that.
@@ -528,17 +553,25 @@ async function waitingByVenue(ctx: QueryCtx) {
   ]);
   const get = cached(ctx);
   const waiting = new Map<string, number>();
-  const add = (id: Id<'organizers'> | null | undefined) => id && waiting.set(id, (waiting.get(id) ?? 0) + 1);
-  events.forEach((e) => add(e.organizerId));
-  series.filter((s) => s.review === 'pending').forEach((s) => add(s.organizerId));
+  const review = new Map<string, Reviewable[]>();
+  const add = (id: Id<'organizers'> | null | undefined, item?: Reviewable) => {
+    if (!id) return;
+    waiting.set(id, (waiting.get(id) ?? 0) + 1);
+    if (item) review.set(id, [...(review.get(id) ?? []), item]);
+  };
+  events.forEach((e) => add(e.organizerId, { kind: 'event', id: e._id, title: e.title }));
+  series.filter((s) => s.review === 'pending').forEach((s) => add(s.organizerId, { kind: 'series', id: s._id, title: s.title }));
   changes.forEach((p) => add(p.organizerId));
   awareness.forEach((a) => add(a.organizerId as Id<'organizers'> | null));
-  for (const d of deals) add((await get(d.placeId))?.organizerId);
+  for (const d of deals) add((await get(d.placeId))?.organizerId, { kind: 'deal', id: d._id, title: d.title });
   const unread = new Map(threads.filter((t) => t.organizerId).map((t) => [t.organizerId as string, t.adminUnread]));
-  return { waiting, unread };
+  return { waiting, review, unread };
 }
 
-/** "Venues": every venue but the house ones, stuck longest first, then the rest by name. */
+/**
+ * "Venues": every venue but the house ones, stuck longest first, then the rest by name, each with what its tile shows
+ * and what its next step is computed from (src/screens/manage/admin/venues/status.ts `nextStep`).
+ */
 export const venues = query({
   args: { citySlug: v.optional(v.string()), text: v.optional(v.string()), now: v.number() },
   handler: async (ctx, { citySlug, text, now }) => {
@@ -548,19 +581,41 @@ export const venues = query({
     // shortcut: up to 1000 venues, filtered in memory (no index on isHouse or the name). Page it past that.
     const all = await (city ? ctx.db.query('organizers').withIndex('by_city', (q) => q.eq('cityId', city._id)) : ctx.db.query('organizers')).take(1000);
     const list = all.filter((o) => !o.isHouse && (!text || matchesAll(text, [o.name, o.contactName, o.contact])));
-    const { waiting, unread } = await waitingByVenue(ctx);
+    const { waiting, review, unread } = await waitingByVenue(ctx);
     const rows = await Promise.all(
       list.map(async (o) => {
-        // One indexed read per venue (its places, for the gaps). The stage is the digest job's (at most an hour old);
-        // only a venue it has not seen yet is computed here.
-        const places = o.stage ? await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).take(50) : null;
-        const live = places ? null : await venueStage(ctx, o, now);
-        const stage = (o.stage as Stage | undefined) ?? live!.stage;
-        const gaps = (places ?? live!.places).reduce((n, p) => n + placeGaps(p).length, 0);
+        // shortcut: a few indexed reads per venue (its places, one event, one deal per place, the picture). Fine for a
+        // few hundred venues; store the journey on the venue with its stage when the list gets slow.
+        // The stage is the digest job's (at most an hour old); only a venue it has not seen yet is computed here.
+        const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', o._id)).take(50);
+        const stage = (o.stage as Stage | undefined) ?? (await venueStage(ctx, o, now)).stage;
+        const [event, deals, picture] = await Promise.all([
+          ctx.db.query('events').withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id)).first(),
+          Promise.all(places.map((p) => ctx.db.query('deals').withIndex('by_place_status', (q) => q.eq('placeId', p._id)).first())),
+          places[0] ? imageFor(ctx, places[0]) : null,
+        ]);
         const w = waiting.get(o._id) ?? 0;
         const u = unread.get(o._id) ?? 0;
         const at = stageAtOf(o);
-        return { _id: o._id, name: o.name, status: o.status, trust: trustOf(o), stage, stageAt: at, stuckDays: daysSince(now, at), waitingOn: waitingOn(stage, w, u), gaps, waiting: w, unread: u, at };
+        return {
+          _id: o._id,
+          name: o.name,
+          status: o.status,
+          trust: trustOf(o),
+          approvedCount: o.approvedCount,
+          trustAfter: TRUST_AFTER,
+          stage,
+          stageAt: at,
+          stuckDays: daysSince(now, at),
+          waitingOn: waitingOn(stage, w, u),
+          image: picture?.image ?? null,
+          journey: journeyOf(o, places, !!event, deals.some((d) => !!d)),
+          places: places.map(placeBrief),
+          waiting: w,
+          review: review.get(o._id) ?? [],
+          unread: u,
+          at,
+        };
       }),
     );
     return stuckFirst(rows).map(({ at: _, ...row }) => row);
@@ -577,7 +632,7 @@ export const venue = query({
     if (!o) return null;
     const { now } = args;
     // shortcut: 200 members, 1000 events, 50 deals per place, 200 series; older rows beyond that are not seen.
-    const [{ stage, places, deals, waiting }, members, events, series, thread] = await Promise.all([
+    const [{ stage, places, deals, waiting }, members, events, series, thread, soon] = await Promise.all([
       venueStage(ctx, o, now),
       ctx.db
         .query('memberships')
@@ -595,7 +650,25 @@ export const venue = query({
         .query('threads')
         .withIndex('by_organizer', (q) => q.eq('organizerId', o._id))
         .first(),
+      // The programme's own read: what is still to come, however many events lie behind it. A day back for what runs now.
+      ctx.db
+        .query('events')
+        .withIndex('by_organizer_start', (q) => q.eq('organizerId', o._id).gte('startsAt', now - DAY))
+        .take(100),
     ]);
+    const last = thread
+      ? await ctx.db
+          .query('messages')
+          .withIndex('by_thread', (q) => q.eq('threadId', thread._id))
+          .order('desc')
+          .first()
+      : null;
+    const pending = <T extends { review?: string }>(rows: T[]) => rows.filter((r) => r.review === 'pending');
+    const review: Reviewable[] = [
+      ...pending(events).map((e) => ({ kind: 'event' as const, id: e._id, title: e.title })),
+      ...pending(deals).map((d) => ({ kind: 'deal' as const, id: d._id, title: d.title })),
+      ...pending(series).map((s) => ({ kind: 'series' as const, id: s._id, title: s.title })),
+    ];
     const first = (rows: { _creationTime: number }[]) => (rows.length > 0 ? Math.min(...rows.map((r) => r._creationTime)) : undefined);
     const published = places.filter((p) => p.status === 'published');
     const trust = trustOf(o);
@@ -619,6 +692,21 @@ export const venue = query({
       stageAt: at,
       stuckDays: daysSince(now, at),
       waitingOn: waitingOn(stage, waiting, unread),
+      image: places[0] ? (await imageFor(ctx, places[0])).image : null,
+      journey: journeyOf(o, places, events.length > 0, deals.length > 0),
+      // What can be approved as it is, and everything that waits for a decision (name changes and awareness claims too).
+      review,
+      waiting: review.length + places.filter((p) => p.pendingChange).length + places.filter((p) => p.awarenessPending).length + events.filter((e) => e.awarenessPending).length,
+      // "Programm": what is still to come, and every deal.
+      program: {
+        events: soon
+          .filter((e) => endOf(e) >= now && e.status !== 'cancelled')
+          .slice(0, 50)
+          .map((e) => ({ _id: e._id, title: e.title, startsAt: e.startsAt, status: e.status, review: e.review ?? null, unseen: !!e.unseen })),
+        deals: deals.map((d) => ({ _id: d._id, title: d.title, status: d.status, review: d.review ?? null, placeName: places.find((p) => p._id === d.placeId)?.name ?? null })),
+      },
+      // The end of the conversation, for the overview ("Antworten" is one tap away).
+      lastMessage: last && last.from !== 'system' ? { body: last.body, from: last.from, at: last._creationTime } : null,
       // The journey as the venue sees it (src/screens/manage/home.tsx Journey), with a date where one can be told.
       timeline: [
         { key: 'accepted', done: true, at: o._creationTime },
@@ -628,7 +716,7 @@ export const venue = query({
         { key: 'deal', done: deals.length > 0, at: first(deals) },
         { key: 'trusted', done: trust !== 'new' },
       ] as { key: 'accepted' | 'profile' | 'visible' | 'event' | 'deal' | 'trusted'; done: boolean; at?: number }[],
-      places: places.map((p) => ({ _id: p._id, name: p.name, address: p.address, status: p.status, pendingChange: p.pendingChange ?? null, gaps: placeGaps(p) })),
+      places: places.map(placeBrief),
       members: await Promise.all(
         members.map(async (m) => ({
           membershipId: m._id,

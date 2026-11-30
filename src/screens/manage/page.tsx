@@ -193,6 +193,22 @@ export function Actions({ children, style }: { children: ReactNode; style?: Comp
   return <View style={[{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }, style]}>{children}</View>;
 }
 
+/** The feed card's "ticket stub": the time in the display font, the weekday below it. A row's or a tile's leading. */
+export function Stub({ time, day, marked }: { time: number; day?: boolean; marked?: boolean }) {
+  return (
+    <View style={{ alignItems: 'center', minWidth: THUMB }}>
+      <ThemedText variant="displayStub" tone={marked ? 'dealText' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
+        {formatTime(time)}
+      </ThemedText>
+      {day ? (
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {formatDay(time)}
+        </ThemedText>
+      ) : null}
+    </View>
+  );
+}
+
 /**
  * Row with the feed card's "ticket stub" on the left: the time in the display font, the weekday below it.
  * Sits inside a `Section`. `marked`: the stub wears the deal colour (a redemption that is on a guest's screen right now).
@@ -218,18 +234,7 @@ export function StubRow({
 }) {
   return (
     <ListRow
-      leading={
-        <View style={{ alignItems: 'center', minWidth: THUMB }}>
-          <ThemedText variant="displayStub" tone={marked ? 'dealText' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
-            {formatTime(time)}
-          </ThemedText>
-          {day ? (
-            <ThemedText variant="caption" tone="secondaryLabel">
-              {formatDay(time)}
-            </ThemedText>
-          ) : null}
-        </View>
-      }
+      leading={<Stub time={time} day={day} marked={marked} />}
       title={title}
       subtitle={subtitle}
       badge={badge}

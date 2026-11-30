@@ -1,5 +1,6 @@
 import type { Href } from 'expo-router';
 import { TabSlot, TabTrigger, useTabsWithTriggers, type TabTriggerSlotProps } from 'expo-router/ui';
+import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
@@ -8,37 +9,51 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, MaxContentWidth, radius, space, tabBarInset, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
-/** `badge`: a count on the icon (Pläne: what is in the plan), shown when above 0. */
-export type WebTab = { name: string; href: Href; icon: keyof typeof icons; label: string; badge?: number };
+/** `badge`: a count on the icon (Pläne: what is in the plan), shown when above 0. `badgeLabel`: what a screen reader hears for it (default: the plan's wording). */
+export type WebTab = { name: string; href: Href; icon: keyof typeof icons; label: string; badge?: number; badgeLabel?: string };
 
 /**
  * The web's tab bar (Expo Router's own web fallback is an unstyled pill of buttons): a bar docked at the bottom like
  * the native ones, five equal items with icon and label, real links (a middle click opens a new tab), the selected one
  * in the selected colour on a pill. It stays `tabBarInset` high over the home indicator, the room every tab root
  * leaves for it; on a wide window its items sit in the 720 px column. Tabs never animate (PLATFORMS.md).
+ * @use Once, in the tab layout on web (`app/(tabs)/_layout.tsx`): the bottom tab bar there.
+ * @not On iOS or Android (`NativeTabs`). A choice inside a screen (`Segmented`, `DayStrip`).
+ * @limit Tabs never animate. Every tab root leaves `tabBarInset` of room for it.
+ * `side` (the admin's desk): a column beside the screens that takes the bar's place, with `TabTrigger`s of its own;
+ * null keeps the bar, in the same tree, so crossing the breakpoint remounts no screen.
  */
-export function WebTabs({ tabs }: { tabs: readonly WebTab[] }) {
+export function WebTabs({ tabs, side }: { tabs: readonly WebTab[]; side?: ReactNode }) {
   // React Compiler would hand back the cached <NavigationContent> element when only the navigator's state changes, and
   // React Navigation's `NavigationContent` must re-render with its hook in the same pass: the tab never switched.
   'use no memo';
   const { NavigationContent } = useTabsWithTriggers({ triggers: tabs.map(({ name, href }) => ({ type: 'internal', name, href })) });
   return (
     <NavigationContent>
-      <TabSlot style={{ flex: 1 }} />
-      <View role="navigation" aria-label={t('common.mainNav')} style={styles.bar}>
-        <View style={styles.row}>
-          {tabs.map((tab) => (
-            <TabTrigger key={tab.name} name={tab.name} asChild>
-              <Item icon={tab.icon} label={tab.label} badge={tab.badge} />
-            </TabTrigger>
-          ))}
+      {side === undefined ? (
+        <TabSlot style={{ flex: 1 }} />
+      ) : (
+        <View style={styles.framed}>
+          {side}
+          <TabSlot style={{ flex: 1 }} />
         </View>
-      </View>
+      )}
+      {side ? null : (
+        <View role="navigation" aria-label={t('common.mainNav')} style={styles.bar}>
+          <View style={styles.row}>
+            {tabs.map((tab) => (
+              <TabTrigger key={tab.name} name={tab.name} asChild>
+                <Item icon={tab.icon} label={tab.label} badge={tab.badge} badgeLabel={tab.badgeLabel} />
+              </TabTrigger>
+            ))}
+          </View>
+        </View>
+      )}
     </NavigationContent>
   );
 }
 
-function Item({ icon, label, badge, isFocused, ...props }: Omit<TabTriggerSlotProps, 'ref'> & { icon: WebTab['icon']; label: string; badge?: number }) {
+function Item({ icon, label, badge, badgeLabel, isFocused, ...props }: Omit<TabTriggerSlotProps, 'ref'> & { icon: WebTab['icon']; label: string; badge?: number; badgeLabel?: string }) {
   const brand = useBrand();
   // After hydration: the server knows no plan, and the first client render must match its HTML.
   const count = useHydrated() && badge ? badge : 0;
@@ -47,13 +62,13 @@ function Item({ icon, label, badge, isFocused, ...props }: Omit<TabTriggerSlotPr
     <Pressable
       {...props}
       aria-current={isFocused ? 'page' : undefined}
-      aria-label={count ? `${label}, ${t('plans.badge', { count })}` : undefined}
+      aria-label={count ? `${label}, ${badgeLabel ?? t('plans.badge', { count })}` : undefined}
       style={styles.item}>
       <View style={[styles.pill, isFocused && { backgroundColor: colors.fill }]}>
         <Icon name={icon} size="button" color={tint} />
         {count ? (
           <View style={[styles.badge, { backgroundColor: brand.accent }]}>
-            <ThemedText variant="captionStrong" style={{ color: brand.onAccent, fontVariant: ['tabular-nums'] }}>
+            <ThemedText variant="captionStrong" tone="onAccent" style={{ fontVariant: ['tabular-nums'] }}>
               {count}
             </ThemedText>
           </View>
@@ -67,6 +82,7 @@ function Item({ icon, label, badge, isFocused, ...props }: Omit<TabTriggerSlotPr
 }
 
 const styles = StyleSheet.create({
+  framed: { flex: 1, flexDirection: 'row' },
   bar: {
     position: 'absolute',
     left: 0,

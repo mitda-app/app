@@ -59,6 +59,9 @@ function LinkTarget({ look, style: _slot, ...props }: AnimatedPressableProps & {
  * content colour, clipped to the shape), web dims and gets a hover layer and the focus ring from global.css.
  * Feedback on press-in, commit on press-out. Use for custom content pressables only; native controls bring their own.
  * The scale and the dim run on the UI thread, so a press doesn't re-render the pressable.
+ * @use The pressable around custom content: a card, a tile, a picture, a link (`href`). `row` for full-width rows.
+ * @not React Native's `Pressable` or `TouchableOpacity` in a screen. A labelled action (`Button`), an icon-only one (`IconButton`), a row in a group (`ListRow`), a filter (`Chip`). Native controls: they bring their own feedback.
+ * @limit A full touch target (`touchTarget`; `hitSlop` when the visual is smaller). No haptic of its own. On web with `href` it navigates by itself and `onPress` is not called.
  */
 export function Touchable({ style, row, href, ripple, onPress, onPressIn, onPressOut, ...rest }: TouchableProps) {
   const off = !!rest.disabled;

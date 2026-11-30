@@ -27,6 +27,9 @@ const web = process.env.EXPO_OS === 'web';
  * One swipe action on a card or row (MOTION.md §4): the row follows the finger, the panel below shows what letting go
  * does, and a release past it runs `onAction` and springs the row back. A shortcut only: every action stays reachable
  * by a button or the page, so screen readers lose nothing. Web has no swipe (COMPONENTS.md "Sheets").
+ * @use Around a row or card of a vertical list, as a shortcut for a button that is already there: `edge="start"` for a feed row into or out of the plan, `edge="end"` with `tone="destructive"` for removing an entry from your own list.
+ * @not The only way to an action: keep the button, screen readers use that. Cards in a `Rail`: the rail scrolls sideways. Closing a `StoryCard`: it has its own swipe (`onClose`).
+ * @limit One action per row. No swipe on web. `onAction` brings its own haptic and toast.
  */
 export function SwipeAction({ icon, label, edge, tone = 'brand', onAction, children }: Props) {
   const brand = useBrand();

@@ -11,6 +11,31 @@ export const de = {
   asAdmin: 'Du handelst als Admin für %{name}.',
   pickVenue: 'Welcher Place darf’s sein?',
   inSetup: 'Im Aufbau',
+  // /manage: where a venue stands, in one line under its name.
+  standing: { live: 'Alles geht sofort live', setup: 'Im Aufbau: Die ersten Einträge schauen wir kurz an', suspended: 'Pausiert. Schreib uns, wenn du Fragen hast.' },
+  // The venue's tabs (screens/manage/venue/shell.tsx) and the way out of a tab's first page.
+  tab: { today: 'Heute', program: 'Programm', messages: 'Nachrichten', place: 'Place', unread: { one: '1 ungelesen', other: '%{count} ungelesen' } },
+  leave: { list: 'Zu allen Places', app: 'Zurück zur App' },
+  // "Heute" (home.tsx): one line under the name while the venue is setting up, and the blocks of the page.
+  home: {
+    line: {
+      hidden: 'Wir schalten deinen Ort gerade frei.',
+      profile: { one: 'Noch 1 Angabe, dann ist dein Profil komplett.', other: 'Noch %{count} Angaben, dann ist dein Profil komplett.' },
+      first: 'Dein Profil steht. Jetzt fehlt dein erstes Event.',
+      review: { one: '1 Eintrag liegt bei uns zur Prüfung.', other: '%{count} Einträge liegen bei uns zur Prüfung.' },
+      trust: { one: 'Noch 1 Freigabe, dann geht alles sofort live.', other: 'Noch %{count} Freigaben, dann geht alles sofort live.' },
+    },
+    profile: 'Dein Profil',
+    profileMissing: { one: '1 fehlt noch. Tipp drauf und trag es gleich hier ein.', other: '%{count} fehlen noch. Tipp drauf und trag sie gleich hier ein.' },
+    profileDone: 'Alles da.',
+    waiting: 'Bei uns in Prüfung',
+    tonight: 'Heute Abend',
+  },
+  // The tab "Place" (place.tsx)
+  noPlaceTitle: 'Noch kein Ort',
+  noPlace: 'Zu diesem Place gehört noch kein Ort. Schreib uns, wir legen ihn an.',
+  teamHint: 'Wer mitarbeitet, und neue Leute einladen',
+  placeRejectedCell: 'Tipp unten auf die Angabe, pass sie an und speicher nochmal.',
   // Hero of "Heute": the status line is built from what is really live.
   status: {
     events: { one: '1 Event live', other: '%{count} Events live' },
@@ -31,6 +56,8 @@ export const de = {
     categoriesHint: 'Bar, Café, Kultur: so finden dich Gäste über die Filter.',
     tags: 'Gut zu wissen',
     tagsHint: 'Studipreise, draußen sitzen, alkoholfrei: das, wonach Gäste suchen.',
+    description: 'Beschreibung',
+    descriptionHint: 'Ein paar Sätze, worum es bei dir geht. Den Entwurf schreiben wir dir.',
   },
   // "Heute": where the venue stands (screens/manage/journey.ts) and the steps of its start.
   journey: {
@@ -228,6 +255,25 @@ export const de = {
     remove: 'Bild entfernen',
     hidden: 'Kein Bild anzeigen',
     hiddenHint: 'Der Eintrag erscheint dann ganz ohne Bild.',
+    // The framing editor (src/screens/manage/photo-crop.tsx)
+    crop: {
+      hint: 'Tipp auf das, was immer zu sehen sein soll. Darunter siehst du, wie das Bild in der App erscheint.',
+      focus: 'Bildausschnitt',
+      left: 'Nach links',
+      right: 'Nach rechts',
+      up: 'Nach oben',
+      down: 'Nach unten',
+      fit: { auto: 'Automatisch', fill: 'Füllen', whole: 'Ganz zeigen' },
+      fitHint: 'Automatisch: passt ein Bild kaum in den Rahmen (Flyer, Logo), erscheint es ganz.',
+      zoom: 'Zoom',
+      zoomText: '%{n} %',
+      zoomIn: 'Näher ran',
+      zoomOut: 'Weiter weg',
+      feed: 'Feed',
+      page: 'Seite',
+      tile: 'Kachel',
+      reset: 'Ausschnitt zurücksetzen',
+    },
   },
 };
 
@@ -243,6 +289,27 @@ export const en: typeof de = {
   asAdmin: 'You are acting as admin for %{name}.',
   pickVenue: 'Which Place will it be?',
   inSetup: 'Setting up',
+  standing: { live: 'Everything goes live at once', setup: 'Setting up: we take a quick look at the first entries', suspended: 'Paused. Write to us if you have questions.' },
+  tab: { today: 'Today', program: 'Programme', messages: 'Messages', place: 'Place', unread: { one: '1 unread', other: '%{count} unread' } },
+  leave: { list: 'To all Places', app: 'Back to the app' },
+  home: {
+    line: {
+      hidden: 'We are publishing your place right now.',
+      profile: { one: '1 more detail, then your profile is complete.', other: '%{count} more details, then your profile is complete.' },
+      first: 'Your profile is done. Now your first event is missing.',
+      review: { one: '1 entry is with us for review.', other: '%{count} entries are with us for review.' },
+      trust: { one: '1 more approval, then everything goes live at once.', other: '%{count} more approvals, then everything goes live at once.' },
+    },
+    profile: 'Your profile',
+    profileMissing: { one: '1 still missing. Tap it and fill it in right here.', other: '%{count} still missing. Tap one and fill it in right here.' },
+    profileDone: 'All there.',
+    waiting: 'With us for review',
+    tonight: 'Tonight',
+  },
+  noPlaceTitle: 'No place yet',
+  noPlace: 'This Place has no location yet. Write to us and we will add it.',
+  teamHint: 'Who works with you, and inviting new people',
+  placeRejectedCell: 'Tap the detail below, adjust it and save again.',
   status: {
     events: { one: '1 event live', other: '%{count} events live' },
     deals: { one: 'Deal running', other: '%{count} deals running' },
@@ -261,6 +328,8 @@ export const en: typeof de = {
     categoriesHint: 'Bar, café, culture: this is how guests find you through the filters.',
     tags: 'Good to know',
     tagsHint: 'Student prices, outdoor seating, alcohol-free: what guests look for.',
+    description: 'Description',
+    descriptionHint: 'A few sentences on what your place is about. We can write the draft for you.',
   },
   journey: {
     title: 'Your start',
@@ -454,5 +523,23 @@ export const en: typeof de = {
     remove: 'Remove picture',
     hidden: 'Show no picture',
     hiddenHint: 'The entry then appears without any picture.',
+    crop: {
+      hint: 'Tap what should always be visible. Below you see how the picture appears in the app.',
+      focus: 'Picture framing',
+      left: 'Move left',
+      right: 'Move right',
+      up: 'Move up',
+      down: 'Move down',
+      fit: { auto: 'Automatic', fill: 'Fill', whole: 'Show whole' },
+      fitHint: 'Automatic: a picture that barely fits the frame (flyer, logo) shows whole.',
+      zoom: 'Zoom',
+      zoomText: '%{n} %',
+      zoomIn: 'Closer',
+      zoomOut: 'Further away',
+      feed: 'Feed',
+      page: 'Page',
+      tile: 'Tile',
+      reset: 'Reset framing',
+    },
   },
 };

@@ -10,7 +10,7 @@ import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { Media, type Credit } from '@/components/media';
 import { StubTile } from '@/components/stub-tile';
-import { ThemedText } from '@/components/themed-text';
+import { OnSoft, ThemedText } from '@/components/themed-text';
 import { brandBody, brandBodyBold, brandSurface, categoryColors, colors, radius, space, timelineRow, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { FeedItem } from '@/screens/feed/event-card';
@@ -160,6 +160,8 @@ export function VoteScreen({ items }: Props) {
       <View style={{ flex: 1, justifyContent: 'flex-end', gap: space.sm, padding: space.md, overflow: 'hidden' }}>
         <Bubble beat={0}>{t('site.how.mock.chatMe')}</Bubble>
         {/* The vote page's poster (BRAND.md "Reference look"): flamingo with ink text in light and dark (`data-brand`, global.css). */}
+        {/* Native has no `data-brand`: the same ink through the context. */}
+        <OnSoft.Provider value>
         <View
           {...({ dataSet: { brand: 'surface', m: 'phone-in', d: 1 } } as object)}
           style={
@@ -200,6 +202,7 @@ export function VoteScreen({ items }: Props) {
             <Icon name="chevron" size="inline" />
           </View>
         </View>
+        </OnSoft.Provider>
         <Bubble from={guests[0]} beat={4}>
           {t('site.how.mock.chatMax')}
         </Bubble>

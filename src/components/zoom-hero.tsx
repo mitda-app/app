@@ -23,6 +23,9 @@ function fade(to: number, ms: number) {
  * The detail page's picture, Instagram-style: pinch zooms around the fingers and springs back on release; a double tap
  * calls `onDoubleTap` (save) and pops a bookmark over the picture. Without `onDoubleTap`, and on web: no gestures.
  * It sits above the page's content (`zIndex`) so a zoomed picture draws over it instead of under it.
+ * @use Around the picture of an event or place page: pinch to zoom, double tap to save. `DetailPage` mounts it; a screen passes `onDoubleTap` there.
+ * @not Directly in a screen (`DetailPage`). Pictures in cards, rails or rows: a tap there opens the page.
+ * @limit Native only. The double tap saves, never unsaves.
  */
 export function ZoomHero({ onDoubleTap, children }: { onDoubleTap?: () => void; children: ReactNode }) {
   return process.env.EXPO_OS === 'web' || !onDoubleTap ? children : <Zoom onDoubleTap={onDoubleTap}>{children}</Zoom>;

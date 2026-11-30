@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clip, eventLd, eventLine, placeLd, siteLd } from './structured-data.ts';
+import { clip, eventLd, eventLine, placeLd, siteLd, snippet } from './structured-data.ts';
 
 const place = { name: 'Atomino', address: 'Zietenstraße 32', lat: 50.84, lng: 12.93, town: null };
 const event = {
@@ -67,4 +67,13 @@ test('siteLd names the site and its publisher', () => {
   const [org, site] = siteLd()['@graph'];
   assert.equal(org.name, 'mitda');
   assert.equal((site.publisher as { '@id': string })['@id'], org['@id']);
+});
+
+test('the description: one line for search, clipped; none without one', () => {
+  assert.equal(snippet('Erster Absatz.\n\nZweiter  Absatz. '), 'Erster Absatz. Zweiter Absatz.');
+  const long = 'Wort '.repeat(100);
+  const ld = eventLd({ ...event, description: long });
+  assert.ok(ld.description!.length <= 300 && ld.description!.endsWith('…'));
+  assert.equal(eventLd(event).description, undefined);
+  assert.equal(placeLd({ _id: 'p1', ...place, image: null, description: 'Kneipe\nmit Garten' }).description, 'Kneipe mit Garten');
 });

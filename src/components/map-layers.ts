@@ -2,10 +2,15 @@
 import type { CircleLayerSpecification, SymbolLayerSpecification } from 'maplibre-gl';
 import { useState } from 'react';
 
-import { categoryColor, mapFont, mapPalette, mapPin, space, tabBarInset, touchTarget } from '@/constants/theme';
+import { categoryColor, mapBase, mapFont, mapPalette, mapPin, space, tabBarInset, touchTarget } from '@/constants/theme';
 import { circleRing, pinBounds, type Pin } from '@/utils/map-pins';
+import { buildMapStyle } from '@/utils/map-style';
 
 type Scheme = keyof typeof mapPalette;
+
+// OpenFreeMap tiles: free, no key. shortcut: no SLA; self-host a Protomaps extract if it gets flaky.
+/** The base map in the Apple Maps look, per scheme (`src/utils/map-style.ts`). */
+export const MAP_STYLE = { light: buildMapStyle(mapBase.light), dark: buildMapStyle(mapBase.dark) };
 
 /**
  * The box the camera fits: a new one only when the set of places changes (another day or filter, the first pins),

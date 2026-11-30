@@ -101,6 +101,9 @@ export const edgeFade = clear + scrollHint.fade;
  * is nothing more and nothing shifts when it comes and goes; it fades in as the row is scrolled away from that end and
  * never moves. Decorative (the scroller itself is what a screen reader moves), unless it gets `onPress`: then it is a
  * button for a mouse (a rail on a desktop, where nothing else scrolls it sideways), pressable only while it shows.
+ * @use One per end of a horizontal control row that scrolls, after its `EdgeMask`, with `show` from `useScrollHints()`.
+ * @not A card rail on a phone: a cut-off card already says it (`Rail` adds the hints itself on a wide web window). The days (`DayStrip` has it built in). A vertical list.
+ * @limit Web: the chevron only. Android: no mask, the scroller's own fading edge (`edgeFade`). `onPress` only for a mouse.
  */
 export function ScrollHint({ side, show, onPress }: { side: 'left' | 'right'; show: Edge; onPress?: () => void }) {
   const style = useAnimatedStyle(() => ({ opacity: show.get() }));
@@ -137,6 +140,7 @@ function MaskEdge({ side, soft }: { side: 'left' | 'right'; soft: Edge }) {
   const width = scrollHint.fade + clear;
   return (
     <View style={{ width, backgroundImage: `linear-gradient(to ${side}, black, transparent ${(scrollHint.fade / width) * 100}%)` }}>
+      {/* design-ok: a mask, where black means opaque, not a colour */}
       <Animated.View style={[{ flex: 1, backgroundColor: 'black' }, solid]} />
     </View>
   );
@@ -147,6 +151,9 @@ function MaskEdge({ side, soft }: { side: 'left' | 'right'; soft: Edge }) {
  * of being cut off. A real alpha mask (the bar is glass: there is no background colour a gradient overlay could fade
  * to), so text and pill backgrounds fade alike. The softening comes in with the chevron. iOS and web; Android's day
  * strip uses its scroll view's own fading edge (`edgeFade`), which needs no mask.
+ * @use Around the horizontal scroll view of a control row, with `more` from `useScrollHints()` and a `ScrollHint` after it for each end.
+ * @not A gradient overlay in the background colour laid over the row: on glass there is no colour to fade to. A card rail on a phone (`Rail`). Android (`fadingEdgeLength` with `edgeFade`).
+ * @limit iOS and web. It takes `flex: 1`, so it sits in a row.
  */
 export function EdgeMask({ more, children }: { more: { left: Edge; right: Edge }; children: ReactNode }) {
   if (process.env.EXPO_OS === 'web') return <WebEdgeMask more={more}>{children}</WebEdgeMask>;
@@ -156,6 +163,7 @@ export function EdgeMask({ more, children }: { more: { left: Edge; right: Edge }
       maskElement={
         <View style={{ flex: 1, flexDirection: 'row' }}>
           <MaskEdge side="left" soft={more.left} />
+          {/* design-ok: a mask, where black means opaque, not a colour */}
           <View style={{ flex: 1, backgroundColor: 'black' }} />
           <MaskEdge side="right" soft={more.right} />
         </View>
@@ -169,6 +177,7 @@ export function EdgeMask({ more, children }: { more: { left: Edge; right: Edge }
 function WebEdgeMask({ more, children }: { more: { left: Edge; right: Edge }; children: ReactNode }) {
   const mask = useAnimatedStyle(() => {
     const end = clear + scrollHint.fade;
+    // design-ok: a mask, where black means opaque, not a colour
     const image = `linear-gradient(to right, rgba(0,0,0,${1 - more.left.get()}) ${clear}px, black ${end}px, black calc(100% - ${end}px), rgba(0,0,0,${1 - more.right.get()}) calc(100% - ${clear}px))`;
     return { maskImage: image, WebkitMaskImage: image } as object;
   });

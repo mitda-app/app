@@ -12,6 +12,10 @@ import { cubicBezier, Easing, useReducedMotion } from 'react-native-reanimated';
 
 import { useColorScheme } from '@/hooks/use-color-scheme';
 
+import { brandArt, brandPalette, brandSurface, canvas, categoryColors, onSoft, posterPalette, signColors } from './palette';
+
+export { brandArt, brandSurface, categoryColors, onSoft, signColors };
+
 const ios = process.env.EXPO_OS === 'ios';
 const web = process.env.EXPO_OS === 'web';
 const android = process.env.EXPO_OS === 'android';
@@ -39,16 +43,17 @@ const tint = (light: string, dark: string, role: keyof AndroidDynamicMaterialCol
       ? (scheme) => (materialYou ? Color.android.dynamic[role] : scheme === 'dark' ? dark : light)
       : `var(--${webVar})`;
 
+const pair = (key: keyof typeof canvas.light) => [canvas.light[key], canvas.dark[key]] as const;
 const semantic = {
-  background: tint('#FFFCFD', '#0D090B', 'surface', 'background'),
-  groupedBackground: tint('#F8F3F5', '#070506', 'surfaceContainerLow', 'grouped-background'),
-  surface: tint('#F7F1F4', '#1C1619', 'surfaceContainer', 'surface'),
-  surfaceRaised: tint('#FFFFFF', '#2A2227', 'surfaceContainerHigh', 'surface-raised'),
-  fill: tint('#EEE6EA', '#382F34', 'surfaceContainerHighest', 'fill'),
-  label: tint('#2A0A1E', '#FFF5FA', 'onSurface', 'label', '#000000', '#FFFFFF'),
-  secondaryLabel: tint('rgba(42, 10, 30, 0.64)', 'rgba(255, 245, 250, 0.64)', 'onSurfaceVariant', 'secondary-label', 'rgba(42, 10, 30, 0.85)', 'rgba(255, 245, 250, 0.85)'),
-  tertiaryLabel: tint('rgba(42, 10, 30, 0.32)', 'rgba(255, 245, 250, 0.32)', 'outline', 'tertiary-label', 'rgba(42, 10, 30, 0.6)', 'rgba(255, 245, 250, 0.6)'),
-  separator: tint('#E0D6DB', '#3A3035', 'outlineVariant', 'separator', '#8F7F87', '#8A7A82'),
+  background: tint(...pair('background'), 'surface', 'background'),
+  groupedBackground: tint(...pair('groupedBackground'), 'surfaceContainerLow', 'grouped-background'),
+  surface: tint(...pair('surface'), 'surfaceContainer', 'surface'),
+  surfaceRaised: tint(...pair('surfaceRaised'), 'surfaceContainerHigh', 'surface-raised'),
+  fill: tint(...pair('fill'), 'surfaceContainerHighest', 'fill'),
+  label: tint(...pair('label'), 'onSurface', 'label', '#000000', '#FFFFFF'),
+  secondaryLabel: tint(...pair('secondaryLabel'), 'onSurfaceVariant', 'secondary-label', 'rgba(42, 10, 30, 0.85)', 'rgba(255, 245, 250, 0.85)'),
+  tertiaryLabel: tint(...pair('tertiaryLabel'), 'outline', 'tertiary-label', 'rgba(42, 10, 30, 0.6)', 'rgba(255, 245, 250, 0.6)'),
+  separator: tint(...pair('separator'), 'outlineVariant', 'separator', '#8F7F87', '#8A7A82'),
   destructive: c(Color.ios.systemRed, 'error', 'destructive'),
 };
 type SemanticColors = { readonly [K in keyof typeof semantic]: ColorValue };
@@ -94,13 +99,6 @@ export const withAlpha = (color: string, alpha: number) =>
     ? color + Math.round(alpha * 255).toString(16).padStart(2, '0')
     : `color-mix(in srgb, ${color} ${Math.round(alpha * 100)}%, transparent)`;
 
-/** Brand palette: fixed on every platform (does not follow dynamic color). Roles: docs/design/BRAND.md#colour. */
-const brandPalette = {
-  // selected/onSelected: a picked chip, day, check or tab (ink on light, flamingo on dark). Blue (`accent`) is only the action.
-  // dealText: plum as text, 5:1 on light surfaces; a lighter plum in dark (plum itself is 3:1 on dark surfaces).
-  light: { accent: '#004AFD', onAccent: '#FFFFFF', accentContainer: '#FAC7E1', onAccentContainer: '#2A0A1E', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#A5467C', selected: '#2A0A1E', onSelected: '#FAC7E1' },
-  dark: { accent: '#3A67FF', onAccent: '#FFFFFF', accentContainer: '#3A1430', onAccentContainer: '#FAC7E1', deal: '#A5467C', onDeal: '#FFFFFF', dealText: '#E58BBE', selected: '#FAC7E1', onSelected: '#2A0A1E' },
-} as const;
 const brandWeb = cssVars('brand', brandPalette.light);
 
 /** The brand accent as plain hex, for native surfaces outside React (Live Activities, Android live notifications). */
@@ -123,7 +121,27 @@ export function navigationTheme(dark: boolean): Theme {
   return { ...base, colors: { ...base.colors, ...own } };
 }
 
-/** MapLibre paint needs plain hex, not platform colors. Matches the OpenFreeMap positron/dark base styles. */
+/**
+ * The MapLibre base map (Android, web; `src/utils/map-style.ts`), coloured after Apple Maps so every platform looks alike:
+ * warm ground, green parks, blue water, white streets with yellow main roads, light buildings close up.
+ */
+export const mapBase = {
+  light: {
+    ground: '#F7F4EF', built: '#F1EDE6', commercial: '#F6EEE3', industrial: '#EDEAE5', hospital: '#F9E1E1', school: '#F3ECD7',
+    park: '#C8E8B8', wood: '#BCE0AA', sand: '#F3EAC9', water: '#A4D3F3', building: '#E8E3DC', buildingLine: '#DAD4CB',
+    road: '#FFFFFF', roadLine: '#DDD7CD', primary: '#FFF1B8', primaryLine: '#E5D49A', motorway: '#FAD06C', motorwayLine: '#E0AE45',
+    path: '#D3CDC3', rail: '#CFCAC2', runway: '#E4E0D9',
+    label: '#3A3A3C', minorLabel: '#7C7C82', roadLabel: '#6E6E73', waterLabel: '#3F7FB8', halo: '#F7F4EF',
+  },
+  dark: {
+    ground: '#1F2023', built: '#232427', commercial: '#28272A', industrial: '#252528', hospital: '#2E2326', school: '#29271F',
+    park: '#1E3326', wood: '#1C3123', sand: '#2C2A22', water: '#13263A', building: '#2D2E33', buildingLine: '#38393F',
+    road: '#3B3C41', roadLine: '#18191B', primary: '#53524C', primaryLine: '#18191B', motorway: '#7C6B45', motorwayLine: '#18191B',
+    path: '#3A3B40', rail: '#3A3B40', runway: '#2B2C30',
+    label: '#E5E5EA', minorLabel: '#98989F', roadLabel: '#A1A1A6', waterLabel: '#6E9FCC', halo: '#1F2023',
+  },
+} as const;
+/** MapLibre paint needs plain hex, not platform colors. Reads on the `mapBase` ground. */
 export const mapPalette = {
   light: { label: '#1C1C1E', halo: '#FFFFFF', pinStroke: '#FFFFFF' },
   dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF' },
@@ -141,14 +159,6 @@ export const mapZoom = { city: 12.5, pin: 15 } as const;
 export const mapPickPin = { radius: 10, stroke: 3 } as const;
 /** MapLibre label font: one OpenFreeMap's glyph server has. */
 export const mapFont = ['Noto Sans Bold'];
-/**
- * Road colours over OpenFreeMap's base style, by its layer ids: its dark style draws streets a hair off the black
- * ground (#181818 on #0C0C0C), so the street network gets lifted; positron's light roads read as they are.
- */
-export const mapRoads: Record<'light' | 'dark', Record<string, string>> = {
-  light: {},
-  dark: { highway_path: '#2E2E30', highway_minor: '#3A3A3C', highway_major_inner: '#4E4E50', highway_motorway_inner: '#5C5C5E', railway_transit: '#333335', railway: '#333335' },
-};
 /** MapLibre camera moves (ms): fitting the day's pins. */
 export const mapCamera = { fit: 600 } as const;
 
@@ -161,24 +171,7 @@ const BRAND_BODY_FONT_BOLD = 'DMSans_700Bold';
 export const brandBody = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BODY_FONT } as const) : undefined;
 export const brandBodyBold = process.env.EXPO_OS === 'web' ? ({ fontFamily: BRAND_BODY_FONT_BOLD } as const) : undefined;
 
-/**
- * Category colours (BRAND.md "Category colours"): six families for the twelve categories. Poster colours, the same
- * in light and dark. `soft` = a large area (art background, a picked chip or sticker) with `on` (ink) text;
- * `strong` = a shape or a map pin, never text. Colour is never the only signal: the category mark or label stays.
- */
-export const categoryColors = {
-  pink: { soft: '#FAC7E1', strong: '#A5467C' },
-  blue: { soft: '#C9D8FF', strong: '#004AFD' },
-  violet: { soft: '#DDD0FF', strong: '#6B3FE0' },
-  yellow: { soft: '#FFE9A3', strong: '#D99A00' },
-  green: { soft: '#C6F0D6', strong: '#1F8F5F' },
-  orange: { soft: '#FFD3B8', strong: '#E8591C' },
-  /** Text and marks on any `soft`. */
-  on: '#2A0A1E',
-} as const;
 export type CategoryFamily = Exclude<keyof typeof categoryColors, 'on'>;
-/** Text and fills on a fixed soft colour (a detail page's title block): ink in light and dark, like a poster. */
-export const onSoft = { label: '#2A0A1E', secondaryLabel: 'rgba(42, 10, 30, 0.72)', fill: 'rgba(42, 10, 30, 0.08)' } as const;
 const categoryFamily: Record<string, CategoryFamily> = {
   party: 'pink',
   club: 'pink',
@@ -212,76 +205,9 @@ export function brandArtFor(kind: 'event' | 'place', categories: readonly string
     ? { bg: soft, shape: strong, dot: categoryColors.on, icon: categoryColors.on }
     : { bg: categoryColors.on, shape: strong, dot: soft, icon: soft };
 }
-/** `pill` = the kind pill that sits on top of a picture (also used over photos). */
-export const brandArt = {
-  pill: { event: { bg: '#2A0A1E', fg: '#FAC7E1' }, place: { bg: '#FAC7E1', fg: '#2A0A1E' } },
-  /** Deal sticker: plum with a white edge, so it holds on any photo or art. */
-  sticker: { bg: '#A5467C', fg: '#FFFFFF', edge: '#FFFFFF' },
-  /** Social-proof sticker ("Neu", "Geheimtipp"): flamingo with ink text and the same white edge, tilted the other way. */
-  proofSticker: { bg: '#FAC7E1', fg: '#2A0A1E', edge: '#FFFFFF' },
-  /** Photo credit tag on a free stock photo: dark scrim so it reads on any picture. */
-  credit: { bg: 'rgba(0, 0, 0, 0.55)', fg: '#FFFFFF' },
-} as const;
-
-/**
- * The sign of the night on a live deal and in Mein Place (docs/tech/MANAGE.md "Redemption"). Keys from convex/lib/sign.ts.
- * Bright and far apart so staff tell them apart at a glance in a dark bar; the same in light and dark. Ink sits on all of them.
- */
-export const signColors = {
-  mint: '#8FE3C0',
-  yellow: '#FFD84D',
-  orange: '#FF9A4D',
-  sky: '#7CC7FF',
-  violet: '#B79BFF',
-  red: '#FF6B6B',
-  lime: '#C6F24E',
-  white: '#FFFFFF',
-} as const;
-
-export const brandSurface = {
-  ink: '#2A0A1E',
-  flamingo: '#FAC7E1',
-  plum: '#A5467C',
-  blue: '#004AFD',
-  onBlue: '#FFFFFF',
-  /** Translucent white for cards on the flamingo surface. */
-  card: 'rgba(255, 255, 255, 0.55)',
-  cardSelected: '#FFFFFF',
-  gradient: 'radial-gradient(120% 90% at 100% 100%, #A5467C 0%, #D98BB5 35%, #FAC7E1 70%)',
-  /** Under a page of text (the vote page): the same glow, but never darker than ink text can stand on. */
-  gradientSoft: 'radial-gradient(120% 90% at 100% 100%, #EBAACD 0%, #FAC7E1 60%)',
-  /** The deal: plum with an ink corner, white text (`onDeal`), the same in light and dark. The deal ticket's top and the live screen. */
-  dealGradient: 'radial-gradient(120% 90% at 100% 100%, #2A0A1E 0%, #A5467C 75%)',
-  sphere: 'radial-gradient(circle at 35% 35%, #ffd9ec, #A5467C 60%, #5a1d42)',
-  sphereBlue: 'radial-gradient(circle at 35% 35%, #9fb6ff, #004AFD 65%, #00238a)',
-  /** Text on an ink band (the start page's venue teaser): the dark poster's pair. */
-  onInk: '#FAC7E1',
-  onInkMuted: 'rgba(255, 240, 248, 0.92)',
-  /** White on the deal's plum (`onDeal`) at three strengths: quiet text, an edge, a fill (the site's live-screen mock). */
-  onDealMuted: 'rgba(255, 255, 255, 0.8)',
-  onDealEdge: 'rgba(255, 255, 255, 0.4)',
-  onDealFill: 'rgba(255, 255, 255, 0.2)',
-} as const;
 
 /** Rendered widths of the brand mark and the waving hand, by size step (pt). `wordmark`: the web pages' home link. */
 export const markSize = { xs: 40, sm: 56, md: 64, lg: 72, xl: 88, wordmark: 112, poster: 160 } as const;
-
-/**
- * Full-screen brand poster: sign-in and setup only (BRAND.md "Full-screen brand moments"). No chrome, seen once.
- * Light = the flamingo poster; dark = ink with a plum glow, flamingo text.
- */
-const posterPalette = {
-  light: { bg: '#FAC7E1', gradient: brandSurface.gradient, fg: '#2A0A1E', muted: 'rgba(42, 10, 30, 0.72)', card: 'rgba(255, 255, 255, 0.55)', on: '#2A0A1E', onFg: '#FAC7E1' },
-  dark: {
-    bg: '#2A0A1E',
-    gradient: 'radial-gradient(120% 90% at 100% 100%, #A5467C 0%, #5A1D42 40%, #2A0A1E 75%)',
-    fg: '#FAC7E1',
-    muted: 'rgba(255, 240, 248, 0.92)',
-    card: 'rgba(255, 255, 255, 0.1)',
-    on: '#FAC7E1',
-    onFg: '#2A0A1E',
-  },
-} as const;
 
 /**
  * The public site's posters (hero, closing) follow the clock in Chemnitz (docs/tech/SITE.md "By the clock"): flamingo
@@ -612,7 +538,7 @@ export const MaxWideWidth = 1240;
  * height in a form. `bar`: the admin overview's coverage bars at their tallest and widest. `skeleton`: the heights of a
  * loading heading and of a row's two lines.
  */
-export const manageLayout = { nav: 220, list: 420, map: 260, bar: { height: 96, width: 36 }, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+export const manageLayout = { nav: 200, list: 420, side: 330, map: 260, bar: { height: 96, width: 36 }, skeleton: { heading: 20, title: 18, line: 14 } } as const;
 /** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */
 export const tabBarInset = process.env.EXPO_OS === 'web' ? 72 : 0;
 // shortcut: the native tab bar's height is the platform default (iOS 49 pt, Material 80 dp), not measured; measure it if a tab bar ever changes size.
@@ -685,6 +611,26 @@ export const control = { sm: touchTarget - space.sm, md: touchTarget, lg: touchT
 /** `hold`: HoldToConfirm fill. `toast` / `toastUndo`: how long a toast stays (with an undo the user has to decide and reach). */
 /** A photo shown whole in a frame of another shape sits on a blurred, filled copy of itself (`Photo`, media.tsx); `zoom` pushes the blur's soft edges out of the frame. */
 export const photoBackdrop = { blur: 24, zoom: 1.2 } as const;
+/**
+ * Home-screen widgets (src/widgets/card.ios.tsx), as plain values: the widget runtime can't read the theme. Without a
+ * photo the card is the poster pair (flamingo and ink, swapped in dark); on a photo the text is white on an ink scrim.
+ * `face`: a crew member's circle.
+ */
+export const widgetPaint = {
+  light: { bg: brandSurface.flamingo, fg: brandSurface.ink },
+  dark: { bg: brandSurface.ink, fg: brandSurface.flamingo },
+  deal: brandSurface.plum,
+  onDeal: brandPalette.light.onDeal,
+  onPhoto: brandPalette.light.onDeal,
+  scrim: ['#2A0A1E33', '#2A0A1EE0'],
+  quiet: 0.8,
+  pad: space.lg,
+  gap: space.sm,
+  tight: space.xxs,
+  face: 24,
+} as const;
+/** The framing editor (src/screens/manage/photo-crop.tsx): the photo is at most `maxHeight` tall, the focus ring `ring` wide, a screen reader moves the focus by `step`. */
+export const photoCrop = { maxHeight: 360, ring: 32, step: 0.1 } as const;
 
 export const duration = { press: 120, small: 180, enter: 250, image: 200, hold: 1200, toast: 4000, toastUndo: 8000 } as const;
 

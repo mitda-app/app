@@ -1,0 +1,113 @@
+// Descriptions and the model (docs/tech/DESCRIPTIONS.md): the translation written after every change of a description,
+// and the draft the venue form asks for. Prompts and checks: lib/describe.ts.
+import { ConvexError, v } from 'convex/values';
+
+import { internal } from './_generated/api';
+import type { Id } from './_generated/dataModel';
+import { action, internalAction, internalMutation, internalQuery, type MutationCtx, type QueryCtx } from './_generated/server';
+import { requireUser, roleCovers } from './lib/access';
+import { DRAFT_PROMPT, DRAFT_SCHEMA, draftInput, draftText, TRANSLATE_PROMPT, TRANSLATE_SCHEMA, translation } from './lib/describe';
+import { gemini } from './lib/reader';
+import { hit } from './lib/rateLimit';
+import { HOUR } from './lib/time';
+import { setting } from './schema';
+
+const table = v.union(v.literal('events'), v.literal('places'), v.literal('eventSeries'));
+type Table = 'events' | 'places' | 'eventSeries';
+const lang = v.union(v.literal('de'), v.literal('en'));
+const DRAFTS_PER_HOUR = 20;
+const SERIES_DATES = 200; // as admin.hideItem: far more than the 8 weeks of dates a series has
+
+async function load(ctx: QueryCtx, t: Table, id: string) {
+  const docId = ctx.db.normalizeId(t, id);
+  return docId ? ctx.db.get(docId) : null;
+}
+
+/** After a save that changed a description: write its translation again (the save already dropped the old one). */
+export const translateLater = (ctx: MutationCtx, t: Table, id: string) => ctx.scheduler.runAfter(0, internal.descriptions.translate, { table: t, id });
+
+export const text = internalQuery({
+  args: { table, id: v.string() },
+  handler: async (ctx, { table: t, id }) => (await load(ctx, t, id))?.description ?? null,
+});
+
+/** Stores the translation only while the description is still the text it was made from (a later save makes its own). */
+export const store = internalMutation({
+  args: { table, id: v.string(), text: v.string(), alt: v.object({ lang, text: v.string() }) },
+  handler: async (ctx, { table: t, id, text, alt }) => {
+    const doc = await load(ctx, t, id);
+    if (!doc || doc.description !== text) return;
+    await ctx.db.patch(doc._id, { descriptionAlt: alt });
+    if (t !== 'eventSeries') return;
+    // The dates a series writes (series.syncEvents) carry its text: one translation for all of them. Detached dates have their own.
+    const dates = await ctx.db
+      .query('events')
+      .withIndex('by_series_occurrence', (q) => q.eq('seriesId', doc._id as Id<'eventSeries'>))
+      .order('desc')
+      .take(SERIES_DATES);
+    await Promise.all(dates.filter((e) => !e.detached && e.description === text).map((e) => ctx.db.patch(e._id, { descriptionAlt: alt })));
+  },
+});
+
+export const translate = internalAction({
+  args: { table, id: v.string() },
+  handler: async (ctx, { table: t, id }) => {
+    const original = await ctx.runQuery(internal.descriptions.text, { table: t, id });
+    if (!original) return;
+    let said: unknown;
+    try {
+      said = await gemini(TRANSLATE_PROMPT, original, TRANSLATE_SCHEMA);
+    } catch (e) {
+      // No key (dev, self-hosted without the model): no translation, the original shows. Else: logged, the next save tries again.
+      if ((e as Error).message !== 'no key') console.warn('translate failed', t, id, (e as Error).message);
+      return;
+    }
+    const alt = translation(said, original);
+    if (alt) await ctx.runMutation(internal.descriptions.store, { table: t, id, text: original, alt });
+  },
+});
+
+/** Managers of any active venue and admins; each counts against the hourly drafts (admins don't). */
+export const allowDraft = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const user = await requireUser(ctx);
+    if (user.isAdmin) return;
+    const memberships = await ctx.db
+      .query('memberships')
+      .withIndex('by_user', (q) => q.eq('userId', user._id))
+      .take(50);
+    const organizers = await Promise.all(memberships.filter((m) => roleCovers(m.role, 'manager')).map((m) => ctx.db.get(m.organizerId)));
+    if (!organizers.some((o) => o?.status === 'active')) throw new ConvexError('forbidden');
+    await hit(ctx, 'draft:' + user._id, DRAFTS_PER_HOUR, HOUR);
+  },
+});
+
+/** "Vorschlag schreiben" in the event and place forms: a short text from the form's facts, never more than they say. */
+export const draft = action({
+  args: {
+    kind: v.union(v.literal('event'), v.literal('place')),
+    title: v.string(),
+    categories: v.array(v.string()),
+    placeName: v.optional(v.string()),
+    startsAt: v.optional(v.number()),
+    program: v.optional(v.array(v.string())),
+    isFree: v.optional(v.boolean()),
+    priceMin: v.optional(v.number()),
+    priceMax: v.optional(v.number()),
+    ageMin: v.optional(v.number()),
+    setting: v.optional(setting),
+    current: v.optional(v.string()),
+    lang,
+  },
+  handler: async (ctx, args): Promise<{ text: string }> => {
+    await ctx.runMutation(internal.descriptions.allowDraft, {});
+    try {
+      const text = draftText(await gemini(DRAFT_PROMPT, draftInput(args), DRAFT_SCHEMA));
+      if (text) return { text };
+    } catch (e) {
+      if ((e as Error).message !== 'no key') console.warn('draft failed', (e as Error).message);
+    }
+    throw new ConvexError('no draft');
+  },
+});

@@ -2,7 +2,7 @@
 export const de = {
   title: 'Crew',
   hero: 'Deine Crew.',
-  intro: 'Wer mit Account bei deinen Plänen abstimmt, ist drin. Von allein, keiner muss wen adden.',
+  intro: 'Wer mit Account bei deinen Plänen abstimmt oder deinen Crew-Link annimmt, ist drin.',
   strip: 'Deine Crew',
 
   // People in one line: "Lena", "Lena und Max", "Lena, Max und 3 weitere".
@@ -33,7 +33,7 @@ export const de = {
   unfollowed: 'Du folgst %{name} nicht mehr.',
 
   emptyTitle: 'Noch keine Crew',
-  empty: 'Mach einen Plan und schick den Link rum. Wer abstimmt, ist dabei.',
+  empty: 'Zeig deinen Crew-Code, oder mach einen Plan und schick den Link rum. Wer abstimmt, ist dabei.',
   toFeed: 'Plan machen',
 
   guestTitle: 'Deine Crew findet sich von allein',
@@ -70,12 +70,33 @@ export const de = {
   join: 'Bin dabei',
   joinLabel: 'Bei %{name} dabei',
   going: { one: '%{who} geht hin', other: '%{who} gehen hin' },
+
+  // The crew link (src/screens/crew/link.tsx): my QR code and link, and the page it opens (/c/<token>).
+  link: 'Jemanden dazuholen',
+  linkHint: 'Per QR-Code oder Link',
+  linkTitle: 'Hol wen in deine Crew.',
+  linkBody: 'Zeig den Code oder schick den Link. Wer annimmt, ist drin.',
+  linkShare: 'Link teilen',
+  linkShareText: 'Komm in meine Crew auf mitda',
+  linkQr: 'QR-Code zu deinem Crew-Link',
+  linkFailed: 'Das hat nicht geklappt. Mach das Fenster zu und versuch’s nochmal.',
+  joinTitle: '%{name} will dich in der Crew.',
+  joinBody: 'Ihr seht dann, was der andere vorhat und auf dem Schirm hat. Rausnehmen geht jederzeit.',
+  joinSignIn: 'Dafür brauchst du einen Account.',
+  joined: 'Du und %{name} seid jetzt Crew.',
+  joinGone: 'Den Link gibt’s nicht mehr.',
+  joinMine: 'Das ist dein eigener Link.',
+  joinMineBody: 'Schick ihn an die Leute, mit denen du losziehst.',
+  joinAlready: 'Du und %{name} seid schon Crew.',
+  toCrew: 'Zur Crew',
+  joinOgTitle: 'Komm in die Crew',
+  joinOgDescription: 'Auf mitda zusammen losziehen: sehen, was die anderen vorhaben.',
 };
 
 export const en: typeof de = {
   title: 'Crew',
   hero: 'Your crew.',
-  intro: 'Whoever votes on your plans with an account is in. By itself, nobody has to add anybody.',
+  intro: 'Whoever votes on your plans with an account or accepts your crew link is in.',
   strip: 'Your crew',
 
   two: '%{a} and %{b}',
@@ -103,7 +124,7 @@ export const en: typeof de = {
   unfollowed: 'You no longer follow %{name}.',
 
   emptyTitle: 'No crew yet',
-  empty: 'Make a plan and send the link round. Whoever votes is in.',
+  empty: 'Show your crew code, or make a plan and send the link round. Whoever votes is in.',
   toFeed: 'Make a plan',
 
   guestTitle: 'Your crew finds itself',
@@ -136,4 +157,24 @@ export const en: typeof de = {
   join: 'I’m in',
   joinLabel: 'Join %{name}',
   going: { one: '%{who} is going', other: '%{who} are going' },
+
+  link: 'Bring someone in',
+  linkHint: 'By QR code or link',
+  linkTitle: 'Bring someone into your crew.',
+  linkBody: 'Show the code or send the link. Whoever accepts is in.',
+  linkShare: 'Share link',
+  linkShareText: 'Join my crew on mitda',
+  linkQr: 'QR code of your crew link',
+  linkFailed: 'That didn’t work. Close this and try again.',
+  joinTitle: '%{name} wants you in the crew.',
+  joinBody: 'You’ll each see what the other is up to and has an eye on. You can take someone out any time.',
+  joinSignIn: 'You need an account for that.',
+  joined: 'You and %{name} are crew now.',
+  joinGone: 'That link is gone.',
+  joinMine: 'That’s your own link.',
+  joinMineBody: 'Send it to the people you go out with.',
+  joinAlready: 'You and %{name} are crew already.',
+  toCrew: 'To the crew',
+  joinOgTitle: 'Join the crew',
+  joinOgDescription: 'Go out together on mitda: see what the others are up to.',
 };

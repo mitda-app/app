@@ -8,7 +8,12 @@ import { colors, filledIcons, iconSize, icons } from '@/constants/theme';
 // Material Symbols' filled style (expo-symbols' own font package); iOS keeps its default weight.
 const filled = { ios: 'unspecified', android: { name: 'MaterialSymbols_400Regular_Filled', font: MaterialSymbols_400Regular_Filled } } as const;
 
-/** SF Symbol on iOS, Material Symbol on Android/web, from the `icons` map. Decorative unless given a label. */
+/**
+ * SF Symbol on iOS, Material Symbol on Android/web, from the `icons` map. Decorative unless given a label.
+ * @use Every glyph in the app, by its name in the theme's `icons` map: an SF Symbol on iOS, a Material Symbol on Android and web.
+ * @not Emoji, Ionicons, FontAwesome or a `SymbolView` in a screen: add the name to `icons` and use this. An icon that can be pressed (`IconButton`). The category art of a card without a photo (`Media`).
+ * @limit Decorative unless it gets a `label`. Sizes are the `iconSize` tokens.
+ */
 export function Icon({
   name,
   size = 'body',
@@ -30,6 +35,7 @@ export function Icon({
     const code = glyphs[icons[name].web ?? ''];
     return (
       <View role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} style={{ width: px, height: px }}>
+        {/* design-ok: a glyph of the icon font, sized as the icon, not text */}
         <Text selectable={false} style={{ fontFamily: filledIcons.has(name) ? filled.android.name : SYMBOLS_FONT, fontSize: px, lineHeight: px, color }}>
           {code ? String.fromCodePoint(code) : null}
         </Text>

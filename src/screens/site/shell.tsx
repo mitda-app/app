@@ -3,6 +3,7 @@
 // Every row here wraps by itself (flex-basis), never by window width: the server renders the same page as the browser.
 import { Link, usePathname, type Href } from 'expo-router';
 import { createContext, useContext, useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+// design-ok: Pressable for a decorative hover wave, not a control
 import { Pressable, ScrollView, StyleSheet, View, type ColorValue, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
 
 import { BrandMark } from '@/components/brand-mark';

@@ -18,6 +18,8 @@ const titleOf = (ref: Ref) => (ref.getCurrentOptions() as { title?: string } | u
  * Web: the browser tab's title follows the page in front, from its screen `title` (the one native uses for back labels),
  * the way the server's `generateMetadata` titles the first page. After a move to another page, focus goes to its
  * heading, so a screen reader announces where you are. Native: nothing.
+ * @use Mounted once in the root layout (`src/app/_layout.tsx`), on the web only.
+ * @not Anywhere but the root layout. Setting a page's title: that is the screen's `title` option (`Page`, `DetailPage`, `TitledScreen` set it).
  */
 export function DocumentTitle() {
   const ref = useNavigationContainerRef();

@@ -41,6 +41,9 @@ const againFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'UTC', weekday
  * and the stub on the accent container with the tiers, the terms and the one action. Never glass.
  * Age gate (docs/tech/AGE.md): an alcohol deal opens after the age question; too young gets the alcohol-free variant or nothing.
  * While the deal is valid, "Deal sichern" claims it (docs/tech/MANAGE.md "Redemption"): sign-in first, then the group-size sheet.
+ * @use The group deal on an event or place page: event page after the title block, place page after "Worum geht's?".
+ * @not A deal on a feed card or row (`DealLine`, `DealSticker`). A deal shown without claiming, like the dashboard's preview (`DealTicket` + `DealTiers`).
+ * @limit Never glass. It handles the age gate, the sign-in and the claim itself; its own pill is not the page's filled action, which stays in the action bar.
  */
 export function DealBox({ deal }: { deal: Deal }) {
   const brand = useBrand();
@@ -176,6 +179,9 @@ type Tier = { minGroupSize: number; perk: string; condition?: string | null; pri
 /**
  * The ticket itself: the plum top (heading, title, validity), the tear line and the stub on the accent container.
  * Shared by the deal box and the dashboard preview, so both show one design. `tip` adds the "how do deals work" tip.
+ * @use The look of a deal without its logic: the dashboard's preview of a deal being edited. `DealBox` is built on it.
+ * @not A live deal on an event or place page (`DealBox`). Any content that is not a deal (`Card`, `StoryCard`): plum is the deal's colour.
+ * @limit Never glass. The children sit on the accent container: text there takes the `onAccentContainer` tone. Leave `tip` unset outside `DealBox`.
  */
 export function DealTicket({ heading, title, validity, tip, children }: { heading: string; title: string; validity?: string | null; tip?: boolean; children: ReactNode }) {
   const brand = useBrand();
@@ -229,7 +235,11 @@ export function DealTicket({ heading, title, validity, tip, children }: { headin
   );
 }
 
-/** The tier rows of a deal ticket: group size, perk and condition, the price with the regular one struck through. */
+/**
+ * The tier rows of a deal ticket: group size, perk and condition, the price with the regular one struck through.
+ * @use The tiers of a deal, as children of a `DealTicket`.
+ * @not Outside a `DealTicket`: its text is coloured for the accent container. Other rows (`ListRow`). A deal's first tier on a card (`DealLine`).
+ */
 export function DealTiers({ tiers }: { tiers: Tier[] }) {
   const on = useBrand().onAccentContainer;
   return (

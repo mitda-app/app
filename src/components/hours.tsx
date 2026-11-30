@@ -37,6 +37,16 @@ export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
   return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? t('hours.unknown') : t('hours.closedToday');
 }
 
+/** The week in one short line for a fact cell: "Di – Sa 17–1", and "…" when other days differ. Null hours: undefined. */
+export function hoursShort(hours: Hours | null | undefined) {
+  if (!hours) return undefined;
+  const open = weekGroups(hours).filter((g) => !g.unset && g.ranges.length > 0);
+  if (open.length === 0) return t('hours.closed');
+  const [g] = open;
+  const days = g.from === g.to ? weekdayName(g.from + 1, 'short') : `${weekdayName(g.from + 1, 'short')} – ${weekdayName(g.to + 1, 'short')}`;
+  return `${days} ${g.ranges.map(span).join(', ')}${open.length > 1 ? ' …' : ''}`;
+}
+
 /** Name of a weekday, 0 = Monday (convex/lib/hours.ts counts from 0). */
 export const weekday = (day: number, style: 'short' | 'long' = 'short') => weekdayName(day + 1, style);
 
@@ -56,7 +66,11 @@ function useLookUp(place: HoursPlace) {
   };
 }
 
-/** Without hours: no section for a non-answer, one row in the place's facts card that looks them up, and a thank-you once back. */
+/**
+ * Without hours: no section for a non-answer, one row in the place's facts card that looks them up, and a thank-you once back.
+ * @use The row in a place page's facts `Section` when we don't know the place's hours: it opens the place in the maps app and tells us once, so we add them.
+ * @not A place with known hours (`HoursSection`). The open state on a card, a row or the deciding line (`hoursLabel`). A "we don't know" line: there is none.
+ */
 export function HoursLookUpRow({ place }: { place: HoursPlace }) {
   const lookUp = useLookUp(place);
   const router = useRouter();
@@ -87,6 +101,8 @@ export function HoursLookUpRow({ place }: { place: HoursPlace }) {
 /**
  * The place page's "Öffnungszeiten" when we know them: the week in as few lines as it takes, a row that looks the place
  * up in the maps app (hours change; that is where people double-check), and the OpenStreetMap credit for imported hours.
+ * @use A place page's "Öffnungszeiten" when the hours are known: the week in a card, a row to double-check in the maps app, the OpenStreetMap credit.
+ * @not "Offen bis 2" on a card, a row or the deciding line (`hoursLabel`). Unknown hours: it renders nothing then, and the facts card gets `HoursLookUpRow`. A week table built in a screen.
  */
 export function HoursSection({ place }: { place: HoursPlace }) {
   const lookUp = useLookUp(place);

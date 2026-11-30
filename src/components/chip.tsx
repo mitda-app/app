@@ -18,6 +18,9 @@ export type ChipProps = {
  * iOS/web filter toggle: content-layer capsule (iOS has no chip control). Android: chip.android.tsx (M3 FilterChip).
  * Picking it cross-fades the fill and the label colour over `duration.small` (MOTION.md "Select"); opacity only, so it
  * stays under Reduce Motion, and nothing plays on the first frame.
+ * @use A filter toggle in content: the category chips under the search title, the choices of a filter, quick answers that save on tap.
+ * @not Picking one day (`DayStrip`). One of a few views (`Segmented`). An on/off setting (`SwitchRow`). A static tag (`Badge`). An action (`Button`).
+ * @limit Owns its haptic: callers add none. Picked is `selected` / `onSelected`, never blue; `category` fills with that category's soft colour (iOS, web). Android gets the M3 filter chip.
  */
 export function Chip({ label, selected, onPress, category }: ChipProps) {
   const brand = useBrand();
@@ -50,6 +53,7 @@ export function Chip({ label, selected, onPress, category }: ChipProps) {
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"
         style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center', opacity: selected ? 1 : 0 }, fade]}>
+        {/* design-ok: this label lies over the picked fill (`bg`, the sibling above), not on the plain capsule */}
         <ThemedText variant="label" style={{ color: fg }}>
           {label}
         </ThemedText>

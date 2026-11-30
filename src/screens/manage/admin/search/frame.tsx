@@ -14,14 +14,14 @@ import { SearchResults, useAdminSearch } from './results';
 // A click on a result blurs the field first: the panel waits this long so the click still lands.
 const BLUR_GRACE = 200;
 
-/** Is the keyboard busy in a field of its own (then "/" is a character, not the shortcut)? */
+/** Is the keyboard busy in a field of its own (then "/" is a character, not the shortcut; Ctrl K works anywhere)? */
 const typing = () => {
   const el = document.activeElement as HTMLElement | null;
   return !!el && (el.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName));
 };
 
 /**
- * Search everywhere at the top of the wide web nav: "/" focuses it, Escape clears it (and leaves it when empty), the
+ * Search everywhere at the top of the desk's sidebar: Ctrl K (Cmd K) or "/" focuses it, Escape clears it (and leaves it when empty), the
  * results open in a panel under the field over the screen, arrow keys and Enter pick.
  */
 export function FrameSearch() {
@@ -44,7 +44,8 @@ export function FrameSearch() {
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || typing()) return;
+      const combo = (e.metaKey || e.ctrlKey) && !e.altKey && e.key.toLowerCase() === 'k';
+      if (!combo && (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || typing())) return;
       e.preventDefault();
       input.current?.focus();
     };
@@ -72,7 +73,9 @@ export function FrameSearch() {
   return (
     <View ref={box} style={{ zIndex: 1 }} onLayout={() => box.current?.measureInWindow((_x, y, _w, h) => setBottom(y + h))}>
       <SearchField
-        label={t('manage.search.label')}
+        // The short word: the sidebar's field is narrow, and the shortcut sits in it too.
+        label={t('manage.search.open')}
+        hint={t('manage.frame.searchKey')}
         onSearch={setText}
         autoFocus={false}
         inputRef={input}

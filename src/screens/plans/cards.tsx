@@ -1,6 +1,7 @@
 // The cards of the "Pläne" tab: what is next (the hero), a running vote, and the small poster of the rails.
 import type { FunctionReturnType } from 'convex/server';
 import { Link, useRouter, type Href } from 'expo-router';
+// design-ok: SymbolView for a symbol effect, which Icon does not have; names still come from `icons`
 import { SymbolView } from 'expo-symbols';
 import { View, type ViewStyle } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
@@ -17,6 +18,7 @@ import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { stubLine } from '@/components/card-frame';
 import { Media, type Credit, type Kind } from '@/components/media';
+import type { Crop } from '@/utils/photo-fit';
 import { Appear, Pop, slide, Swap } from '@/components/motion';
 import { RailCard } from '@/components/rail-card';
 import { RollingNumber } from '@/components/rolling-number';
@@ -36,7 +38,7 @@ import { formatDay, formatShort, formatTime } from '@/utils/format';
 
 export type Plan = FunctionReturnType<typeof api.plans.mine>[number];
 /** What `Media` needs of an entry, as the queries hand it out. */
-type Picture = { image: string | null; credit?: Credit | null; noImage: boolean; categories: string[] };
+type Picture = { image: string | null; credit?: Credit | null; crop?: Crop | null; noImage: boolean; categories: string[] };
 /** A saved event or place, or something on tonight (a feed row: `runsUntil` set = simply on, `startsAt` is no time to print). */
 export type PosterItem = Picture & { kind: Kind; _id: string; title: string; startsAt: number | null; runsUntil?: number | null; placeName: string | null };
 /**
@@ -144,7 +146,7 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
               accessibilityLabel={[tonight ? t('plans.today') : null, item.title, formatShort(item.startsAt), item.placeName, item.meetAt ? t('plans.meet', { time: formatTime(item.meetAt) }) : null, who, homeHint].filter(Boolean).join(', ')}>
               <Link.AppleZoom>
                 <View>
-                  <Media image={item.noImage ? null : item.image} credit={item.credit} kind={item.kind} seed={item._id} categories={item.categories} aspect={planCard.hero}>
+                  <Media image={item.noImage ? null : item.image} credit={item.credit} crop={item.crop} kind={item.kind} seed={item._id} categories={item.categories} aspect={planCard.hero}>
                     {tonight ? <TodayPill /> : null}
                   </Media>
                 </View>
@@ -296,6 +298,7 @@ export function RailPoster({ item }: { item: PosterItem }) {
       title={item.title}
       image={item.image}
       credit={item.credit}
+      crop={item.crop}
       noImage={item.noImage}
       categories={item.categories}
       line={item.startsAt != null ? [stubLine({ startsAt: item.startsAt, runsUntil: item.runsUntil }), item.placeName].filter(Boolean).join(' · ') : t('kind.place')}

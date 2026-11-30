@@ -44,6 +44,7 @@ test('claim keys', () => {
   assert.equal(claimKey('review', 'abc', 'awareness'), 'review:abc:awareness');
   assert.ok(isClaimKey('look:k17abc_9'));
   assert.ok(isClaimKey('review:abc:awareness'));
+  assert.ok(isClaimKey('find:k17abc_9'));
   assert.ok(!isClaimKey('other:abc'));
   assert.ok(!isClaimKey('review:'));
   assert.ok(!isClaimKey('review:a b'));

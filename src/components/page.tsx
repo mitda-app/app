@@ -48,6 +48,9 @@ export function useColumnHeader(): object {
 /**
  * A pushed page's title (owner, 2026-11-26): the display font in the content, under a native bar that only carries the
  * back button. `eyebrow` is a short kind label above it, `subtitle` one quiet line below. It is the page's h1.
+ * @use The display title of a pushed consumer page, in the content under a native bar that only carries the back button.
+ * @not Tab roots (`TitledScreen`). Dashboard pages: the native bar title. A heading inside the page (`SectionHeader`). A page built on `Page` with `title`: that renders this already.
+ * @limit One per page: it is the h1. Never next to a bar title.
  */
 export function PageTitle({
   title,
@@ -87,6 +90,8 @@ export function PageTitle({
  * The scaffold of a pushed page: scrolls under the native bar (iOS draws its own fading blur there), one content column.
  * `title` renders `PageTitle` and blanks the bar's title, so the title is never shown twice.
  * Tab roots use `TitledScreen` instead; the dashboard wraps this in its own `Page` (native bar title, wide layout).
+ * @use The scaffold of a pushed consumer page: one content column that scrolls under the native bar; `title` gives it its display title.
+ * @not Tab roots (`TitledScreen`). Event and place pages (`DetailPage`). Sheets (`Sheet`). Dashboard pages (`Page` in `screens/manage/page.tsx`) and forms (`FormScreen`). Brand moments (`Poster`). Public site pages (`SitePage`).
  */
 export function Page({
   title,
@@ -116,7 +121,11 @@ export function Page({
   );
 }
 
-/** What a route's `ErrorBoundary` renders when its query throws (offline, bad id): one message, one retry. */
+/**
+ * What a route's `ErrorBoundary` renders when its query throws (offline, bad id): one message, one retry.
+ * @use What a route file's `ErrorBoundary` renders when its query throws (offline, a bad id): one message and a retry.
+ * @not An error of an action on a loaded screen (`StatusLine` above the action). Offline while loading (`OfflineMessage`). Empty or not found (`ScreenMessage`).
+ */
 export function RouteError({ retry, body }: Pick<ErrorBoundaryProps, 'retry'> & { body: string }) {
   return <ScreenMessage icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('feed.retry'), onPress: retry }} />;
 }

@@ -2,6 +2,28 @@
 // the keyboard map, and the time words of a row. Run: node --test src/screens/manage/admin/inbox/logic.test.ts
 import { DAY, HOUR, MIN } from '../../../../../convex/lib/time.ts';
 
+/** The lanes as the screen shows them: the server's, plus what the sources found and ask (composed on the client, ../index.tsx). */
+export const VIEW_LANES = ['report', 'message', 'request', 'review', 'find', 'look', 'mail'] as const;
+export type ViewLane = (typeof VIEW_LANES)[number];
+
+// Entered by a venue or by us; anything else was read from a source (docs/tech/FINDS.md).
+const OWN_SOURCES = ['organizer', 'manual', 'sample'];
+type Laned = { lane: string; kind: string; card: object };
+
+/** A waiting event a source found: nobody sent it, so it is discarded, not returned, and it sits in the Funde lane. */
+export const isFound = (e: Laned) => e.kind === 'event' && e.lane === 'review' && 'source' in e.card && !OWN_SOURCES.includes(String(e.card.source));
+export const laneOf = (e: Laned) => (isFound(e) ? 'find' : e.lane) as ViewLane;
+
+/** The server's counts as the screen's: found events leave `review` for `find`, with the sources' questions and found places. */
+export function viewCounts(counts: Record<string, number>, foundEvents: number, asks: number, places: number) {
+  return { ...Object.fromEntries(VIEW_LANES.map((l) => [l, counts[l] ?? 0])), review: Math.max(0, (counts.review ?? 0) - foundEvents), find: foundEvents + asks + places } as Record<ViewLane, number>;
+}
+
+/** What the feed would show a hole for, read off the row's own data (the open tile knows every fact). */
+export function lacks(e: { placeId: unknown; categories: readonly unknown[]; isFree: boolean; priceMin: number | null; image: unknown }) {
+  return ([!e.placeId && 'place', e.categories.length === 0 && 'categories', !e.isFree && e.priceMin === null && 'price', !e.image && 'picture'] as const).filter((x) => x !== false);
+}
+
 type List<E> = { entries: E[]; counts: Record<string, number>; clear: boolean };
 
 /** The list without the entries `gone` matches (an optimistic decision): counts and "alles erledigt" follow. `look` never blocks it. */

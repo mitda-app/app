@@ -5,7 +5,7 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 ## Decisions (owner, 2026-11-26)
 
 - Operator: Felix Kinze & Leon Trepesch GbR (not registered as eGbR), USt-IdNr. DE463435130. Editor under § 18 Abs. 2 MStV: Felix Kinze.
-- Server and web: Hetzner (Germany), same VPS for both, behind Cloudflare (USA, DPF-certified) as proxy/CDN.
+- Server and web: Hetzner (Germany), same VPS for both. Cloudflare is our DNS provider only (owner, 2026-11-30): nothing is proxied or cached there, no request of a user reaches it, so the privacy text does not name it.
 - Minimum age 14; under 18 needs parental consent (§ 107 BGB). **Nothing relies on consent** (Art. 6 Abs. 1 lit. a), so Art. 8 DSGVO (parental consent under 16) never applies: features run on lit. b, device storage and push on § 25 Abs. 2 Nr. 2 TDDDG, crew signals on lit. f with an off switch. Keep it that way: a feature that needs consent (analytics, ads, marketing mail) needs an age check first.
 - Third-party data is credited in the Impressum under "Quellen": map data and imported opening hours (© OpenStreetMap-Mitwirkende, ODbL; imported hours also say "Zeiten: OpenStreetMap" on the place page until someone edits them), weather (DWD), timetable (DELFI e.V. via GTFS.DE, CC BY 4.0; live data CC BY-SA 4.0), stock photos (Wikimedia Commons).
 - Pictures are copied to our own storage; clients never load third-party image hosts ([DATA_MODEL.md](DATA_MODEL.md#images)).
@@ -46,7 +46,7 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 
 - [x] Address and phone in `OPERATOR` (2026-11-26).
 - [ ] Mailbox hallo@mitda.de must exist and be read (it's the DSA contact point and the report address).
-- [ ] Sign the processing agreements (Art. 28 DSGVO) and the standard contractual clauses the text claims: Hetzner (AVV in the console), Cloudflare (DPA with SCCs, part of its self-serve terms: confirm in the dashboard), Resend (DPA), Expo (DPA). If one of them is DPF-certified, the text may cite the DPF instead.
+- [ ] Sign the processing agreements (Art. 28 DSGVO) and the standard contractual clauses the text claims: Hetzner (AVV in the console), Resend (DPA), Expo (DPA). If one of them is DPF-certified, the text may cite the DPF instead.
 - [ ] Server log retention ≤ 7 days (reverse proxy and Convex), as the privacy text promises.
 - [ ] OpenFreeMap: check its privacy terms, or self-host the tiles and drop the paragraph.
 - [ ] Ask for consent to changed Nutzungsbedingungen in the app (the text promises it); not built yet.
@@ -64,4 +64,5 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 - [ ] Error reports ([ERRORS.md](ERRORS.md)): privacy text § 2 got a paragraph (2026-11-28): self-hosted GlitchTip, no IP or account, tokens stripped from URLs, lit. f, 90 days. Before the first DSN goes live: GlitchTip runs on our Hetzner server (else name its host), `GLITCHTIP_MAX_EVENT_LIFE_DAYS=90` is set, and its own request logs keep to the 7 days of § 2.
 - [ ] Ask the lawyer: OSM-derived opening hours in our database and ODbL share-alike (derivative vs. collective database).
 - [ ] Device id (`src/utils/device.ts`): ANDROID_ID and a keychain id that outlives uninstalling are read without consent, on § 25 Abs. 2 Nr. 2 TDDDG (needed so deal limits can't be dodged by reinstalling). Privacy § 2 and § 3 say so; ask the lawyer whether fraud prevention counts as strictly necessary there.
+- [ ] Descriptions ([DESCRIPTIONS.md](DESCRIPTIONS.md), 2026-11-30): (1) found events get a summary the model wrote in its own words from the source (a run of 8 words from the source drops it); ask the lawyer whether that is safe under UrhG, or keep drafts to code-read facts only. (2) Partnerbedingungen: venues grant us the right to show, shorten, edit and machine-translate their text. (3) Privacy text: venue texts go to the model for drafts and translation (no personal data meant; a venue could still type a name).
 - [ ] Lawyer review of all four texts.

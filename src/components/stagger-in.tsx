@@ -8,6 +8,9 @@ import { spring, stagger } from '@/constants/theme';
  * `stagger.gap` after the one before. Later rows are just there, so nothing animates while scrolling.
  * `play` false hides the row again (its tab is in the background), so it comes in fresh on the next visit.
  * Reduce Motion: Reanimated skips the delay and the spring, the row is simply there.
+ * @use Around each row or card of a list or page that appears, with the row's `index`: search results, the first rows of a feed.
+ * @not Rows that come with scrolling or a live update (`itemLayoutAnimation={slide}`). A block that is only sometimes there (`Appear`). Text that changes in place (`Swap`). A whole list asked again (`useFadeThrough`).
+ * @limit Only the first `stagger.max` rows animate. Pass `play` false while the row's tab is in the background.
  */
 export function StaggerIn({ index, play = true, children }: { index: number; play?: boolean; children: ReactNode }) {
   const staggered = index < stagger.max;

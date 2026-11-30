@@ -7,6 +7,9 @@ import { iconSize, radius } from '@/constants/theme';
 /**
  * A link as a QR code, for the step from a desktop to the phone (docs/tech/CONVERSION.md). Always dark on white with
  * its own quiet zone, in either colour scheme: that is what cameras read.
+ * @use A link someone scans with a phone: on the web for desktops only (`/get`, the vote page's app card, `AppBanner`), in the app for the person next to you (the crew link sheet).
+ * @not On a phone-width web page or for the viewer's own phone: there a button or link opens it (`Button` with `href`). Sharing a link (`ShareButton`).
+ * @limit Always give it a `label`. Dark on white in both schemes: do not recolour it.
  */
 export function QrCode({ value, label, size = iconSize.illustration * 1.5 }: { value: string; label: string; size?: number }) {
   const uri = useMemo(() => {

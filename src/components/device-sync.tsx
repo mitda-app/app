@@ -9,6 +9,8 @@ import { deviceId } from '@/utils/device';
 /**
  * On every sign-in and app start, tells the server which device this account is on (device bans), then proves the app
  * is genuine (App Attest / Play Integrity) when it hasn't lately. docs/tech/SECURITY.md. Renders nothing.
+ * @use Mounted once in the root layout (`src/app/_layout.tsx`).
+ * @not Anywhere but the root layout.
  */
 export function DeviceSync() {
   const me = useMe();

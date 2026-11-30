@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.25.0",
+    "version": "1.31.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -83,6 +83,11 @@
               "scheme": "https",
               "host": "mitda.de",
               "pathPrefix": "/r/"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/c/"
             }
           ],
           "category": [
@@ -102,7 +107,8 @@
         "expo-notifications",
         {
           "icon": "./assets/images/notification-icon.png",
-          "color": "#004AFD"
+          "color": "#004AFD",
+          "enableBackgroundRemoteNotifications": true
         }
       ],
       [
@@ -143,7 +149,27 @@
       [
         "expo-widgets",
         {
-          "enablePushNotifications": true
+          "enablePushNotifications": true,
+          "widgets": [
+            {
+              "name": "HeuteAbend",
+              "displayName": "Heute Abend",
+              "description": "Was heute Abend geht, mit Gruppendeal.",
+              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true }
+            },
+            {
+              "name": "AlsNaechstes",
+              "displayName": "Als Nächstes",
+              "description": "Dein nächster Plan: wann und wo.",
+              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true }
+            },
+            {
+              "name": "Crew",
+              "displayName": "Crew",
+              "description": "Wer aus deiner Crew heute unterwegs ist.",
+              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true }
+            }
+          ]
         }
       ],
       [

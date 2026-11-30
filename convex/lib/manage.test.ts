@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkCoords, checkDeal, checkEvent, checkPriceLevel, checkReason, checkSite, publishState } from './manage.ts';
+import { checkCoords, checkDeal, checkEvent, checkPriceLevel, checkReason, checkSite, newDescription, placeChange, publishState } from './manage.ts';
 
 const event = { title: ' Quiz  Night ', startsAt: 1000, categories: ['quiz', 'quiz ', ''], isFree: false };
 const deal = { title: 'Pitcher', validWeekdays: [5, 1, 5], ageMin: 18, tiers: [{ minGroupSize: 4, perk: 'Pitcher' }] };
@@ -132,4 +132,32 @@ test('site: radius bounded, entrances near the site, empty clears', () => {
   assert.throws(() => checkSite(pin, 300, [{ name: 'x'.repeat(41), ...north(10) }]));
   assert.throws(() => checkSite(pin, 300, [{ lat: 91, lng: 0 }]));
   assert.throws(() => checkSite(pin, 300, Array.from({ length: 13 }, () => north(10))));
+});
+
+test('description: only when sent, blank clears, a new text is a change', () => {
+  const ev = { title: 'Quiz', startsAt: 0, categories: [], isFree: true };
+  assert.ok(!('description' in checkEvent(ev)));
+  assert.equal(checkEvent({ ...ev, description: '  Komm  vorbei. ' }).description, 'Komm vorbei.');
+  const cleared = checkEvent({ ...ev, description: '  ' });
+  assert.ok('description' in cleared && cleared.description === undefined);
+  assert.throws(() => checkEvent({ ...ev, description: 'Mehr auf www.example.de' }), /description link/);
+  assert.ok(newDescription({ description: 'a' }, { description: 'b' }));
+  assert.ok(newDescription({ description: 'a' }, { description: undefined }));
+  assert.ok(!newDescription({ description: 'a' }, { description: 'a' }));
+  assert.ok(!newDescription({ description: 'a' }, {}));
+  assert.ok(!newDescription({}, { description: undefined }));
+});
+
+test('place change: each part replaces what waited for it', () => {
+  const live = { name: 'Bar', address: 'Weg 1' };
+  assert.equal(placeChange(live, undefined, {}), undefined);
+  assert.deepEqual(placeChange(live, undefined, { description: 'Neu' }), { name: 'Bar', address: 'Weg 1', description: 'Neu' });
+  // a new name keeps the waiting text, a new text keeps the waiting name
+  assert.deepEqual(placeChange(live, { name: 'Bar', address: 'Weg 1', description: 'Neu' }, { name: 'Bar 2', address: 'Weg 1' }), { name: 'Bar 2', address: 'Weg 1', description: 'Neu' });
+  assert.deepEqual(placeChange(live, { name: 'Bar 2', address: 'Weg 1' }, { description: 'Neu' }), { name: 'Bar 2', address: 'Weg 1', description: 'Neu' });
+  // the text went live: only the identity still waits, or nothing
+  assert.deepEqual(placeChange(live, { name: 'Bar 2', address: 'Weg 1', description: 'Neu' }, { description: null }), { name: 'Bar 2', address: 'Weg 1' });
+  assert.equal(placeChange(live, { name: 'Bar', address: 'Weg 1', description: 'Neu' }, { description: null }), undefined);
+  // an admin's identity edit (live = the new values) settles the waiting identity
+  assert.deepEqual(placeChange({ name: 'Bar 3', address: 'Weg 2' }, { name: 'Bar 2', address: 'Weg 1', description: 'Neu' }, { name: 'Bar 3', address: 'Weg 2' }), { name: 'Bar 3', address: 'Weg 2', description: 'Neu' });
 });

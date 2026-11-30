@@ -23,8 +23,8 @@ test('a trusted venue still hears about gaps; one without a place is not "hidden
 });
 
 test('profileDone', () => {
-  assert.equal(profileDone([]), 4);
-  assert.equal(profileDone([{ key: 'hoursDays', days: [0] }, { key: 'picture' }]), 2);
+  assert.equal(profileDone([]), 5);
+  assert.equal(profileDone([{ key: 'hoursDays', days: [0] }, { key: 'picture' }]), 3);
 });
 
 test('waitingOn: ours, the venue’s, or nobody’s', () => {

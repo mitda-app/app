@@ -10,6 +10,9 @@ const READ = 'mitda.referrer.read';
 /**
  * Android, first launch: the plan somebody was voting on when they went to Play (`storeUrlFor` put it in the link's
  * `referrer`) opens right away and stays in the Pläne tab, without an account (docs/tech/CONVERSION.md). Renders nothing.
+ * @use Mounted once in the root layout (`src/app/_layout.tsx`): on Android's first launch it opens the plan somebody was voting on before the install.
+ * @not Anywhere but the root layout.
+ * @limit Android only. Renders nothing and reads the referrer once per install.
  */
 export function InstallReferrer() {
   const router = useRouter();

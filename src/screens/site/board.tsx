@@ -66,6 +66,7 @@ function flaps(parts: readonly string[], name: string, at: number, between = '')
   if (!web) return parts.join(between);
   return parts.flatMap((part, i) => [
     i ? between : '',
+    // design-ok: one flap of a ThemedText line; it carries the web animation attributes
     <Text key={i} {...m(name, Math.min(at + i, b.steps - 1))}>
       {part}
     </Text>,

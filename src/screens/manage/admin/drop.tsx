@@ -38,26 +38,17 @@ const statusBadge = (status: Status): BadgeSpec => ({ label: t(`manage.admin.dro
 const when = (pick: { startsAt: number | null; placeName: string | null }) =>
   [pick.startsAt != null && formatShort(pick.startsAt), pick.placeName].filter(Boolean).join(' · ') || undefined;
 
-/** The drop as guests get it: title in the display font, the intro, then each pick's line over its card. */
-function Preview({ title, intro, picks }: { title: string; intro: string; picks: DropPick[] }) {
-  return (
-    <View style={{ gap: space.lg }}>
-      <ThemedText variant="display" accessibilityRole="header">
-        {title || t('manage.admin.dropTitlePlaceholder')}
-      </ThemedText>
-      {intro ? <ThemedText tone="secondaryLabel">{intro}</ThemedText> : null}
-      {picks.map((p) => (
-        <View key={`${p.kind}:${p.id}`} style={{ gap: space.sm }}>
-          {p.blurb ? <ThemedText variant="headline">{p.blurb}</ThemedText> : null}
-          {/* shortcut: the editor queries carry no picture, categories or price, so the cards show brand art and no price. */}
-          {p.kind === 'event' ? (
-            <EventPreview title={p.title ?? t('manage.admin.pickGone')} startsAt={p.startsAt ?? 0} placeName={p.placeName} image={null} noImage={false} categories={[]} isFree={false} />
-          ) : (
-            <PlacePreview name={p.title ?? t('manage.admin.pickGone')} image={null} noImage={false} categories={[]} priceLevel={0} />
-          )}
-        </View>
-      ))}
-    </View>
+/** A drop's state in a sentence: a draft and the day it is meant for, when it goes out, or when it went out. */
+const stateLine = (status: Status, publishAt: number) => t(`manage.more.drop.state.${status}`, { date: `${formatDate(publishAt)}, ${formatTime(publishAt)}` });
+const STATE_ICON = { draft: 'edit', scheduled: 'time', published: 'check' } as const;
+
+/** One pick the way guests get it: the feed's card, without picture and price (the editor's queries carry neither). */
+function PickCard({ pick }: { pick: DropPick }) {
+  // shortcut: the editor queries carry no picture, categories or price, so the cards show brand art and no price.
+  return pick.kind === 'event' ? (
+    <EventPreview title={pick.title ?? t('manage.admin.pickGone')} startsAt={pick.startsAt ?? 0} placeName={pick.placeName} image={null} noImage={false} categories={[]} isFree={false} />
+  ) : (
+    <PlacePreview name={pick.title ?? t('manage.admin.pickGone')} image={null} noImage={false} categories={[]} priceLevel={0} />
   );
 }
 
@@ -109,38 +100,44 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
 
   return (
     <>
-      <Section footer={published ? t('manage.admin.dropPublishedHint') : undefined}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+        <Icon name={STATE_ICON[status]} size="inline" color={colors.secondaryLabel} />
+        <ThemedText variant="subhead" tone="secondaryLabel" style={{ flex: 1 }}>
+          {drop ? stateLine(status, drop.publishAt) : t('manage.more.drop.state.new')}
+        </ThemedText>
+      </View>
+      <Section title={t('manage.admin.dropPreview')} footer={published ? t('manage.admin.dropPublishedHint') : undefined}>
         <Field label={t('manage.admin.dropTitle')} hint={t('manage.admin.dropTitleHint')} value={title} onChangeText={setTitle} maxLength={80} />
         <Field label={t('manage.admin.dropIntro')} value={intro} onChangeText={setIntro} multiline maxLength={400} />
         {published ? null : <DateTimeField label={t('manage.admin.dropPublishAt')} value={publishAt} onChange={setPublishAt} mode="datetime" />}
       </Section>
 
-      <Section title={t('manage.admin.picks', { count: picks.length, max: MAX_PICKS })}>
-        {picks.length === 0 ? <Message icon="drop" title={t('manage.admin.picksEmpty')} /> : null}
-        {picks.map((p, i) => (
-          <Appear key={`${p.kind}:${p.id}`}>
-            <ItemRow
-              thumb={<ThumbIcon icon={p.kind === 'event' ? 'calendar' : 'place'} />}
-              title={`${i + 1}. ${p.title ?? t('manage.admin.pickGone')}`}
-              subtitle={when(p)}
-            />
+      {/* The drop in the order and shape guests get it: each pick is its sentence over its card, changed right here. */}
+      <SectionHeader title={t('manage.admin.picks', { count: picks.length, max: MAX_PICKS })} />
+      {picks.length === 0 ? <Message icon="drop" title={t('manage.admin.picksEmpty')} /> : null}
+      {picks.map((p, i) => (
+        <Appear key={`${p.kind}:${p.id}`}>
+          <Section>
             {p.missing ? (
-              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingHorizontal: space.lg }}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.lg }}>
                 <Icon name="warning" size="inline" color={colors.destructive} />
                 <ThemedText variant="subhead" tone="destructive" style={{ flex: 1 }}>
                   {t('manage.admin.pickMissing')}
                 </ThemedText>
               </View>
             ) : null}
-            <Field label={t('manage.admin.blurb')} value={p.blurb} onChangeText={(text) => patch(i, text)} multiline maxLength={200} />
-            <Actions style={{ paddingHorizontal: space.lg, paddingBottom: space.md }}>
+            <Field label={t('manage.more.drop.blurbOf', { n: i + 1 })} value={p.blurb} onChangeText={(text) => patch(i, text)} multiline maxLength={200} />
+            <View style={{ padding: space.lg }}>
+              <PickCard pick={p} />
+            </View>
+            <Actions style={{ padding: space.lg }}>
               {i > 0 ? <Button variant="tonal" label={t('manage.admin.moveUp')} onPress={() => move(i, -1)} /> : null}
               {i < picks.length - 1 ? <Button variant="tonal" label={t('manage.admin.moveDown')} onPress={() => move(i, 1)} /> : null}
               <Button variant="plain" tone="destructive" icon="trash" label={t('manage.admin.removePick')} onPress={() => setPicks(picks.filter((_, j) => j !== i))} />
             </Actions>
-          </Appear>
-        ))}
-      </Section>
+          </Section>
+        </Appear>
+      ))}
 
       <Section title={t('manage.admin.addPicks')} footer={full ? t('manage.admin.picksFull', { max: MAX_PICKS }) : open.length > SHOWN_CANDIDATES ? t('manage.admin.candidatesMore') : undefined}>
         <View style={{ padding: space.lg }}>
@@ -164,11 +161,6 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
           />
         ))}
       </Section>
-
-      <View style={{ gap: space.md }}>
-        <SectionHeader title={t('manage.admin.dropPreview')} />
-        <Preview title={title} intro={intro} picks={picks} />
-      </View>
 
       <Submit label={t(published ? 'manage.shell.save' : 'manage.admin.saveDraft')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
       {published ? null : (
@@ -235,6 +227,20 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   );
 }
 
+/** How full a drop is: "5 / 7" over "Picks", so the column lines up down the list. */
+function PickCount({ count }: { count: number }) {
+  return (
+    <View accessible accessibilityLabel={t('manage.more.drop.picksOf', { count, max: MAX_PICKS })} style={{ alignItems: 'flex-end' }}>
+      <ThemedText variant="label" style={{ fontVariant: ['tabular-nums'] }}>
+        {`${count} / ${MAX_PICKS}`}
+      </ThemedText>
+      <ThemedText variant="caption" tone="secondaryLabel">
+        {t('manage.more.drop.picks')}
+      </ThemedText>
+    </View>
+  );
+}
+
 function DropPane({ id, swap, done }: PaneProps) {
   const [now] = useState(() => Date.now());
   const isNew = id === 'new';
@@ -266,10 +272,11 @@ function List({ initial }: { initial?: string }) {
           {drops.map((d, i) => (
             <StaggerRow key={d._id} index={i}>
               <ItemRow
-                thumb={<ThumbIcon icon="drop" />}
+                thumb={<ThumbIcon icon={STATE_ICON[d.status]} />}
                 title={d.title}
-                subtitle={`${formatDate(d.publishAt)}, ${formatTime(d.publishAt)} · ${t('manage.admin.pickCount', { count: d.itemCount })}`}
+                subtitle={stateLine(d.status, d.publishAt)}
                 badges={[statusBadge(d.status)]}
+                trailing={<PickCount count={d.itemCount} />}
                 selected={wide && d._id === selected}
                 onPress={() => open(d._id)}
               />

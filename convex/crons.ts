@@ -51,4 +51,7 @@ crons.hourly('read sources', { minuteUTC: 35 }, internal.finder.tick, {});
 // Numbers (NUMBERS.md): yesterday's counts of what people made, before those rows are deleted; installs go after 90 days unseen.
 crons.daily('numbers snapshot', { hourUTC: 0, minuteUTC: 10 }, internal.pulse.snapshot, {});
 
+// The Crew widget shows who is out for 30 minutes after the last push: repeat it while anyone is (convex/crew.ts).
+crons.interval('crew widget', { minutes: 15 }, internal.crew.widgetBeat, {});
+
 export default crons;

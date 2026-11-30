@@ -2,18 +2,21 @@
 // account, and whoever's links you voted on, is your crew. Plans are deleted after 90 days, so a crew you stop
 // planning with fades by itself. Nothing but the "removed" list is stored. Since 2026-11-29 also: two people who were
 // in a round together and both said "Gerne wieder" (roundMates), and the crew's own things: "Ich bin heute unterwegs"
-// (crewOut) and what the crew has fixed in the next days (`upcoming`).
+// (crewOut) and what the crew has fixed in the next days (`upcoming`). Since 2026-11-30 also: the crew link (/c/<token>,
+// as a QR code for the person next to you): whoever opens it and says yes is crew with its owner (crewLinks).
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { optionalUser, requireUser } from './lib/access';
 import { cached } from './lib/cache';
 import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
+import { expoSend } from './lib/send';
 import { blocked, firstName } from './lib/social';
+import { isToken, newToken } from './lib/token';
 import { CITY_TZ, DAY, nightOf } from './lib/time';
 import { visitedBy } from './visits';
 
@@ -23,6 +26,14 @@ const CREW_MAX = 50;
 const TZ = CITY_TZ;
 const AHEAD = 7 * DAY; // crew plans: the next week
 const UPCOMING_MAX = 8;
+const LINKS_MAX = 200; // people per person who came by the crew link
+
+function linksOf(ctx: QueryCtx, userId: Id<'users'>) {
+  return ctx.db
+    .query('crewLinks')
+    .withIndex('by_user', (q) => q.eq('userId', userId))
+    .take(LINKS_MAX);
+}
 
 function votesOf(ctx: QueryCtx, planId: Id<'plans'>) {
   return ctx.db
@@ -67,13 +78,15 @@ export async function crewOf(ctx: QueryCtx, me: Doc<'users'>) {
   const plans = [...new Map([...mine, ...joined].map((p) => [p._id, p])).values()];
 
   const ids = new Set<Id<'users'>>();
-  const [votes, mates] = await Promise.all([Promise.all(plans.map((plan) => votesOf(ctx, plan._id))), matesOf(ctx, me._id)]);
+  const [votes, mates, links] = await Promise.all([Promise.all(plans.map((plan) => votesOf(ctx, plan._id))), matesOf(ctx, me._id), linksOf(ctx, me._id)]);
   plans.forEach((plan, i) => {
     if (plan.creatorId) ids.add(plan.creatorId);
     for (const vote of votes[i]) if (vote.userId) ids.add(vote.userId);
   });
   // "Gerne wieder?" after a round (2026-11-29): both said yes = crew, with no plan between them.
   for (const id of mates) ids.add(id);
+  // The crew link (2026-11-30): they opened mine or I opened theirs.
+  for (const link of links) ids.add(link.mateId);
   ids.delete(me._id);
   const users = await Promise.all([...ids].slice(0, CREW_MAX * 2).map((id) => ctx.db.get(id)));
   return users
@@ -108,6 +121,71 @@ export const remove = mutation({
     if (userId === me._id || removed.includes(userId)) return;
     if (removed.length >= 500) throw new ConvexError('too many');
     await ctx.db.patch(me._id, { crewRemoved: [...removed, userId] });
+    // A crew link between the two goes with it (the privacy text says so); `crewRemoved` alone already hides them.
+    const pair = (a: Id<'users'>, b: Id<'users'>) =>
+      ctx.db
+        .query('crewLinks')
+        .withIndex('by_user', (q) => q.eq('userId', a).eq('mateId', b))
+        .unique();
+    const links = await Promise.all([pair(me._id, userId), pair(userId, me._id)]);
+    await Promise.all(links.map((l) => l && ctx.db.delete(l._id)));
+  },
+});
+
+// --- The crew link (2026-11-30) ---
+
+const byCrewToken = (ctx: QueryCtx, token: string) =>
+  isToken(token)
+    ? ctx.db
+        .query('users')
+        .withIndex('by_crew_token', (q) => q.eq('crewToken', token))
+        .unique()
+    : null;
+
+/** My crew link's token, made on first use. The link is /c/<token>; the crew screen shows it as a QR code too. */
+export const inviteLink = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireUser(ctx);
+    if (me.crewToken) return me.crewToken;
+    const crewToken = newToken();
+    await ctx.db.patch(me._id, { crewToken });
+    return crewToken;
+  },
+});
+
+/**
+ * The landing page of a crew link: whose it is (first name only) and where the viewer stands. Null when the link is
+ * unknown, or its owner and the viewer removed each other: it then doesn't exist for them.
+ */
+export const invite = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const [owner, me] = await Promise.all([byCrewToken(ctx, token), optionalUser(ctx)]);
+    const name = firstName(owner?.name);
+    if (!owner || !name || (me && blocked(me, owner))) return null;
+    if (!me) return { name, state: 'open' as const };
+    if (me._id === owner._id) return { name, state: 'mine' as const };
+    return { name, state: (await crewOf(ctx, me)).some((u) => u._id === owner._id) ? ('crew' as const) : ('open' as const) };
+  },
+});
+
+/** "Bin dabei" on a crew link: the two are crew from now on, and the link's owner hears it once. */
+export const acceptInvite = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const me = await requireUser(ctx);
+    const owner = await byCrewToken(ctx, token);
+    // The same answer for a removed pair as for no link at all.
+    if (!owner || owner._id === me._id || blocked(me, owner)) throw new ConvexError('unknown link');
+    const [mine, theirs] = await Promise.all([linksOf(ctx, me._id), linksOf(ctx, owner._id)]);
+    if (mine.some((l) => l.mateId === owner._id)) return null;
+    if (mine.length >= LINKS_MAX || theirs.length >= LINKS_MAX) throw new ConvexError('too many');
+    await hit(ctx, `crewLink:${me._id}`, 20, DAY);
+    await ctx.db.insert('crewLinks', { userId: me._id, mateId: owner._id });
+    await ctx.db.insert('crewLinks', { userId: owner._id, mateId: me._id });
+    await pushTo(ctx, [owner._id], `${firstName(me.name) || 'Jemand'} ist jetzt in deiner Crew`, 'Über deinen Crew-Link dazugekommen.', '/crew');
+    return null;
   },
 });
 
@@ -216,6 +294,25 @@ const namesOf = async (ctx: QueryCtx, ids: Id<'users'>[], me: Doc<'users'>) =>
     )
   ).filter(Boolean);
 
+/** Who of `me`'s crew is out on `day`, by name. Only crew members who left `crewVisible` on. */
+async function othersOut(ctx: QueryCtx, me: Doc<'users'>, day: string) {
+  const members = (await crewOf(ctx, me)).filter((m) => firstName(m.name) && m.crewVisible !== false);
+  const others = (
+    await Promise.all(
+      members.map(async (member) => {
+        const row = await outRow(ctx, member._id, day);
+        if (!row) return null;
+        const [event, joined] = await Promise.all([
+          eventLine(ctx, row.eventId),
+          namesOf(ctx, row.joined.filter((id) => id !== me._id && !me.crewRemoved?.includes(id)), me),
+        ]);
+        return { userId: member._id, name: firstName(member.name), event, joined, iJoined: row.joined.includes(me._id) };
+      }),
+    )
+  ).filter((o) => o !== null);
+  return others.sort((a, b) => a.name.localeCompare(b.name));
+}
+
 /**
  * Pläne's crew group: whether I said I'm out tonight (and who joined), and who of my crew is out tonight. Only crew
  * members who left `crewVisible` on. Null for guests.
@@ -227,23 +324,9 @@ export const out = query({
     if (!me) return null;
     const day = tonight(now);
     const mine = await outRow(ctx, me._id, day);
-    const members = (await crewOf(ctx, me)).filter((m) => firstName(m.name) && m.crewVisible !== false);
-    const others = (
-      await Promise.all(
-        members.map(async (member) => {
-          const row = await outRow(ctx, member._id, day);
-          if (!row) return null;
-          const [event, joined] = await Promise.all([
-            eventLine(ctx, row.eventId),
-            namesOf(ctx, row.joined.filter((id) => id !== me._id && !me.crewRemoved?.includes(id)), me),
-          ]);
-          return { userId: member._id, name: firstName(member.name), event, joined, iJoined: row.joined.includes(me._id) };
-        }),
-      )
-    ).filter((o) => o !== null);
     return {
       mine: mine ? { event: await eventLine(ctx, mine.eventId), joined: await namesOf(ctx, mine.joined.filter((id) => !me.crewRemoved?.includes(id)), me) } : null,
-      others: others.sort((a, b) => a.name.localeCompare(b.name)),
+      others: await othersOut(ctx, me, day),
     };
   },
 });
@@ -258,6 +341,9 @@ export const setOut = mutation({
     const me = await requireUser(ctx);
     const day = tonight();
     const row = await outRow(ctx, me._id, day);
+    const crew = await crewOf(ctx, me);
+    // Every change, also off and a new place: the crew's widgets show it at once (`pushWidget`). Silent, so no limit.
+    if (crew.length) await ctx.scheduler.runAfter(0, internal.crew.pushWidget, { userIds: crew.map((u) => u._id) });
     if (!on) {
       if (row) await ctx.db.delete(row._id);
       return null;
@@ -271,7 +357,6 @@ export const setOut = mutation({
     await ctx.db.insert('crewOut', { userId: me._id, day, eventId: event?._id, joined: [] });
     // On and off again must not be a way to push the crew all evening.
     if (await tryHit(ctx, `crewOut:${me._id}:${day}`, 1, DAY)) {
-      const crew = await crewOf(ctx, me);
       await pushTo(ctx, crew.map((u) => u._id), `${firstName(me.name) || 'Jemand aus deiner Crew'} ist heute unterwegs`, event ? `${event.title}. Kommst du mit?` : 'Kommst du mit?', '/plans');
     }
     return null;
@@ -463,5 +548,93 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
     .query('crewOut')
     .withIndex('by_user_day', (q) => q.eq('userId', userId))
     .take(100);
-  await Promise.all([...mine, ...theirs, ...outs].map((r) => ctx.db.delete(r._id)));
+  // Crew links: mine, and each one's row back to me.
+  const links = await linksOf(ctx, userId);
+  const back = await Promise.all(
+    links.map((l) =>
+      ctx.db
+        .query('crewLinks')
+        .withIndex('by_user', (q) => q.eq('userId', l.mateId).eq('mateId', userId))
+        .unique(),
+    ),
+  );
+  await Promise.all([...mine, ...theirs, ...outs, ...links, ...back.filter((r) => r !== null)].map((r) => ctx.db.delete(r._id)));
 }
+
+// --- The Crew widget (2026-11-30, docs/design/SYSTEM_INTEGRATION.md "Home-screen widgets") ---
+// A widget can't fetch, and the app is closed: the server sends who is out tonight as a silent push, and the app's push
+// task writes the widget from it (src/widgets/index.ios.ts). The widget shows it for 30 minutes (owner: never more than
+// 30 minutes behind), so while anyone is out the push repeats every 15 (`widgetBeat`).
+const WIDGET_NAMES = 6; // the widget shows four faces and three lines; APNs takes 4 KB
+const BEAT_ROWS = 500;
+const CHUNK = 50;
+
+/** Per person: their iOS devices and who of their crew is out tonight. */
+export const widgetStates = internalQuery({
+  args: { userIds: v.array(v.id('users')), now: v.number() },
+  handler: async (ctx, { userIds, now }) => {
+    const day = tonight(now);
+    const states = await Promise.all(
+      userIds.map(async (userId) => {
+        const tokens = (
+          await ctx.db
+            .query('pushTokens')
+            .withIndex('by_user', (q) => q.eq('userId', userId))
+            .take(20)
+        ).filter((t) => t.platform === 'ios');
+        const me = tokens.length ? await ctx.db.get(userId) : null;
+        if (!me) return null;
+        const out = (await othersOut(ctx, me, day)).slice(0, WIDGET_NAMES).map((o) => ({ name: o.name, title: o.event?.title, startsAt: o.event?.startsAt }));
+        return { tokens: tokens.map((t) => t.token), out };
+      }),
+    );
+    return states.filter((s) => s !== null);
+  },
+});
+
+/** The crew of everyone who is out tonight: the people whose widget says so. */
+export const widgetTargets = internalQuery({
+  args: { now: v.number() },
+  handler: async (ctx, { now }) => {
+    // shortcut: reads each person's crew (their newest plans and votes) on every beat; keep a crew table once
+    // hundreds are out on one night.
+    const rows = await ctx.db
+      .query('crewOut')
+      .withIndex('by_day', (q) => q.eq('day', tonight(now)))
+      .take(BEAT_ROWS);
+    const ids = new Set<Id<'users'>>();
+    await Promise.all(
+      rows.map(async (row) => {
+        const user = await ctx.db.get(row.userId);
+        for (const mate of user ? await crewOf(ctx, user) : []) ids.add(mate._id);
+      }),
+    );
+    return [...ids];
+  },
+});
+
+/** Never throws. Silent: no alert, the app is woken to write the widget. iOS delivers these when it sees fit. */
+export const pushWidget = internalAction({
+  args: { userIds: v.array(v.id('users')) },
+  handler: async (ctx, { userIds }): Promise<void> => {
+    try {
+      const now = Date.now();
+      for (let i = 0; i < userIds.length; i += CHUNK) {
+        const states = await ctx.runQuery(internal.crew.widgetStates, { userIds: userIds.slice(i, i + CHUNK), now });
+        const dead = await expoSend(states.flatMap((s) => s.tokens.map((to) => ({ to, data: { type: 'crew', out: JSON.stringify(s.out) }, _contentAvailable: true, priority: 'high' }))));
+        if (dead.length) await ctx.runMutation(internal.notify.dropTokens, { tokens: dead });
+      }
+    } catch (e) {
+      console.error('crew.pushWidget failed', e);
+    }
+  },
+});
+
+/** Every 15 minutes (convex/crons.ts): the same push again, so a widget that shows someone out keeps showing it. */
+export const widgetBeat = internalAction({
+  args: {},
+  handler: async (ctx): Promise<void> => {
+    const userIds = await ctx.runQuery(internal.crew.widgetTargets, { now: Date.now() });
+    if (userIds.length) await ctx.runAction(internal.crew.pushWidget, { userIds });
+  },
+});

@@ -3,6 +3,7 @@ export const de = {
   heading: 'Offene Runden',
   // Guests and people without an age: the one line that says what an account buys here.
   guestHas: 'Hier suchen Leute noch Leute.',
+  aroundHas: 'Leute suchen noch Leute zum Mitgehen.', // Pläne: the same line, without a "here"
   guestNone: 'Allein da? Mach eine Runde auf.',
   ageHint: 'Runden gibt’s nur in deiner Altersgruppe.',
   join: 'Mitkommen',
@@ -137,6 +138,7 @@ export const de = {
 export const en: typeof de = {
   heading: 'Open rounds',
   guestHas: 'People here are looking for people.',
+  aroundHas: 'People are looking for people to go with.',
   guestNone: 'Going alone? Open a round.',
   ageHint: 'Rounds only exist within your age group.',
   join: 'Come along',

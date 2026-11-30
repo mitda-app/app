@@ -51,6 +51,9 @@ export function sourceText(link: { source: string; platform: string }) {
 /**
  * `href`: the feed's rail opens our page instead of the platform (owner, 2026-11-27). `wide`: the only card of its
  * rail, as wide as the column.
+ * @use The poster card of a press article or a post, in a `Rail`: "Presse & Posts" on event and place pages (through `LinkRail`) and the feed's "Aus Chemnitz" rail (with `href`).
+ * @not An event or a place (`PickCard`, `EventCard`, `PlaceCard`). A link in a list of facts (`ListRow` with `href`). Anywhere outside a `Rail`.
+ * @limit `railCard` wide; `wide` only when it is the only card of its rail.
  */
 export function LinkCard({ link, href, wide }: { link: LinkCardData; href?: Href; wide?: boolean }) {
   const platform = link.platform as Platform;
@@ -95,6 +98,9 @@ export function LinkCard({ link, href, wide }: { link: LinkCardData; href?: Href
  * "Presse & Posts" on an event or place page. Nothing while loading or without links: it is an extra.
  * `?link=<id>` (a card in the feed's "Aus Chemnitz" rail): that post comes first, the page scrolls to the section and
  * lights it up once, like Pläne's `?focus=people`.
+ * @use The section "Presse & Posts" on an event or place page, after the facts and before the awareness list.
+ * @not The feed's "Aus Chemnitz" rail (a `Rail` of `LinkCard`s with `href`). A page that is not a `DetailPage`: it scrolls and lights up through that page's context.
+ * @limit Once per page. Nothing while loading or without links. Its title is one of the page's one or two editorial headers.
  */
 export function LinkRail(target: { eventId: string } | { placeId: string }) {
   const links = useQuery(api.links.forItem, target);

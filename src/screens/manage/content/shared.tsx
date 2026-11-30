@@ -148,6 +148,7 @@ export type Details = {
   ageMax: number | undefined;
   ticketUrl: string;
   solo: boolean;
+  description: string;
 };
 type Source = {
   title: string;
@@ -161,6 +162,7 @@ type Source = {
   ageMax?: number | null;
   ticketUrl?: string | null;
   solo?: boolean | null;
+  description?: string | null;
 };
 
 /** Form state from an existing event / series (queries carry null for unset fields), or the empty form. */
@@ -177,13 +179,15 @@ export const detailsOf = (s: Source | undefined, places: Places): Details => ({
   ageMax: s?.ageMax ?? undefined,
   ticketUrl: s?.ticketUrl ?? '',
   solo: s?.solo ?? false,
+  description: s?.description ?? '',
 });
 
 /** Mutation args: unset optionals are undefined, which Convex leaves out. */
 /** The age range is upside down: the forms fail with 'manage.error.badAge' before calling the server. */
 export const badAges = (d: Details) => d.ageMin !== undefined && d.ageMax !== undefined && d.ageMax < d.ageMin;
 
-export const detailArgs = (d: Details) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined });
+/** `had`: the item had a description, so an emptied field is sent as '' (clears it); otherwise an empty one is left out. */
+export const detailArgs = (d: Details, had?: string | null) => ({ ...d, ticketUrl: d.ticketUrl.trim() || undefined, description: d.description.trim() ? d.description : had ? '' : undefined });
 
 const CATEGORIES = EVENT_CATEGORIES;
 const AGES = [16, 18, 21];

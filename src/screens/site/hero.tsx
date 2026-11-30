@@ -112,7 +112,7 @@ function ProofCard({ proof: { ask, item, week }, i, on }: { proof: Proof<FeedIte
             accessibilityRole="link"
             accessibilityLabel={`${why}: ${item.title}, ${meta}`}
             style={{ flex: 1, borderRadius: radius.xxl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: onPoster.card, boxShadow: shadow.floating }}>
-            <Media image={item.noImage ? null : item.image} credit={item.credit} kind="event" seed={item._id} categories={item.categories} aspect={aspect} />
+            <Media image={item.noImage ? null : item.image} credit={item.credit} crop={item.crop} kind="event" seed={item._id} categories={item.categories} aspect={aspect} />
             <Lines title={item.title} meta={meta} />
           </Touchable>
         </Link>

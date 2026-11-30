@@ -1,0 +1,30 @@
+/// <reference types="node" />
+// Run: node --test convex/lib/describe.test.ts
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+
+import { draftInput, draftText, translation } from './describe.ts';
+
+test('translation: lang is the language of the stored text', () => {
+  assert.deepEqual(translation({ lang: 'de', translation: 'Quiz night.' }, 'Quizabend.'), { lang: 'en', text: 'Quiz night.' });
+  assert.deepEqual(translation({ lang: 'en', translation: 'Quizabend.' }, 'Quiz night.'), { lang: 'de', text: 'Quizabend.' });
+  assert.deepEqual(translation({ lang: 'other', translation: 'Quizabend.' }, 'Soirée quiz.'), { lang: 'de', text: 'Quizabend.' });
+  assert.equal(translation({ lang: 'fr', translation: 'x' }, 'y'), null);
+  assert.equal(translation({ lang: 'de', translation: '' }, 'y'), null);
+  assert.equal(translation({ lang: 'de', translation: 'Same.' }, 'Same.'), null);
+  assert.equal(translation({ lang: 'de', translation: 'see www.example.com' }, 'y'), null);
+  assert.equal(translation(null, 'y'), null);
+});
+
+test('draft input: one bounded line per given fact', () => {
+  const s = draftInput({ kind: 'event', title: 'Quiz', categories: ['quiz'], startsAt: Date.UTC(2026, 11, 4, 19, 0), priceMin: 500, priceMax: 800, program: ['A'.repeat(200)], lang: 'de' });
+  assert.match(s, /^LANG: de\nKIND: event\nTITLE: Quiz\nCATEGORIES: quiz\nWHEN: Freitag, 4\. Dezember um 20:00\nPROGRAMME: A{80}\nPRICE: 5 € to 8 €$/);
+  assert.match(draftInput({ kind: 'place', title: 'Bar', categories: [], isFree: true, lang: 'en', current: ' Ours. ' }), /NAME: Bar\nPRICE: free entry\nCURRENT: Ours\.$/);
+});
+
+test('draft text: checked like a venue text', () => {
+  assert.equal(draftText({ text: '  Komm vorbei. ' }), 'Komm vorbei.');
+  assert.equal(draftText({ text: '' }), null);
+  assert.equal(draftText({ text: 'x'.repeat(801) }), null);
+  assert.equal(draftText({}), null);
+});

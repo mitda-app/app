@@ -19,7 +19,7 @@ Decided with the owner on 2026-11-30. Product: [../PRODUCT.md §11](../PRODUCT.m
 
 Limits per IP hash and hour: 3000 beats (over it: 429, the app ignores it) and 200 new installs (dropped silently). No counter per install: it would tie install and IP together for a day. The version is kept only when it looks like one (`1.2.3`). Rows go after 90 days unseen (`pulse.snapshot`).
 
-The limits only work when the proxy hands on the real client IP ([SECURITY.md](SECURITY.md) "Server": from `CF-Connecting-IP`). If it hands on a Cloudflare edge, everyone shares a few buckets and one script can use them up.
+The limits count on the real client IP, which Traefik hands on by default ([SECURITY.md](SECURITY.md) "Server").
 
 Each beat compares the row's old `lastSeen` with now and bumps counters in `funnel` (`beatCounts` in `convex/lib/pulse.ts`, pure, tested):
 

@@ -7,11 +7,11 @@ import { v } from 'convex/values';
 import { internal } from './_generated/api';
 import { internalAction, internalMutation, internalQuery } from './_generated/server';
 import { allPlaces } from './admin';
-import { markGone, nightAge, takeFact, takeSpot, tellAdmins, type Spot } from './finds';
+import { markGone, nightAge, takeFact, takeSpot, tellAdmins, translateLater, type Spot } from './finds';
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
-import { gemini, MAX_MARKUP, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha } from './lib/reader';
+import { gemini, MAX_MARKUP, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE } from './lib/reader';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
 import { fold } from './lib/search';
@@ -94,6 +94,8 @@ const DETAIL_SCHEMA = {
     fitAgeMax: { type: 'integer' },
   },
 };
+
+const SUMMARY_SCHEMA = { ...DETAIL_SCHEMA, properties: { ...DETAIL_SCHEMA.properties, summary: { type: 'string' } } };
 
 const WEBSITE_PROMPT = `You are given the text of a venue's own website (a bar, club, café, restaurant, cinema or stage). ${PAGE_NOTE}
 Report three things, each only when the text states it. Never guess: a missing field is correct, an invented one is a serious error.
@@ -207,11 +209,12 @@ export const read = internalAction({
  * Once per found event: what its listing left out. The event's own page (`url`, when the source links one) is read by
  * code (structured data, preview picture) and by the model, which also judges the ages it suits best; an event without
  * a page gets only that judgement. Nothing here overwrites a field the event already has (`setDetail`).
- * `not`: the listing page's preview picture, which is the site's and not this event's.
+ * `not`: the listing page's preview picture, which is the site's and not this event's. `summarize`: a new draft without
+ * a description: the model also sums the page up in its own words (code-read listings bring no summary of their own).
  */
 export const detail = internalAction({
-  args: { eventId: v.id('events'), title: v.string(), startsAt: v.number(), url: v.optional(v.string()), creator: v.string(), not: v.optional(v.string()), attempt: v.optional(v.number()) },
-  handler: async (ctx, { eventId, title, startsAt, url, creator, not, attempt = 0 }) => {
+  args: { eventId: v.id('events'), title: v.string(), startsAt: v.number(), url: v.optional(v.string()), creator: v.string(), not: v.optional(v.string()), summarize: v.optional(v.boolean()), attempt: v.optional(v.number()) },
+  handler: async (ctx, { eventId, title, startsAt, url, creator, not, summarize, attempt = 0 }) => {
     // An Instagram post is no page of its own for us: its picture is not ours to take (Meta's terms), and guests get a login wall.
     const got = url && !isInstagram(url) ? await fetchChecked(url, BROWSER) : null;
     const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
@@ -225,10 +228,14 @@ export const detail = internalAction({
 
     let said: ReturnType<typeof detailFacts> = {};
     let busy = false;
+    let asked = false; // the model answered: a summary it left out is its own "none", not a failed read
     if (env.GEMINI_API_KEY) {
       try {
         const input = `EVENT: ${title}, on ${day}\n\nTEXT:\n${markup || '(this event has no page of its own)'}`;
-        said = detailFacts((await gemini(DETAIL_PROMPT, input, DETAIL_SCHEMA)) as Detail, text, markup, base);
+        const sum = summarize && !!markup; // without a page there is nothing to sum up, and no extra words are paid for
+        said = detailFacts((await gemini(sum ? `${DETAIL_PROMPT}
+${SUMMARY_RULE}` : DETAIL_PROMPT, input, sum ? SUMMARY_SCHEMA : DETAIL_SCHEMA)) as Detail, text, markup, base);
+        asked = true;
       } catch (e) {
         busy = /gemini (429|5\d\d)/.test(String(e));
         console.warn(`finder: detail of "${title}" failed`, e);
@@ -245,19 +252,30 @@ export const detail = internalAction({
       ...(own?.isFree !== undefined ? { isFree: own.isFree, priceMin: own.priceMin, priceMax: own.priceMax } : { isFree: said.isFree, priceMin: said.priceMin, priceMax: said.priceMax }),
       fitAgeMin: said.fitAgeMin,
       fitAgeMax: said.fitAgeMax,
+      description: summarize ? said.description : undefined,
+      // Who gave each value (lib/facts.ts): the page's own data, or the model reading the page.
+      from: { picture: by(image !== said.image || image === own?.image), age: by(own?.ageMin !== undefined), ticketUrl: by(!!own?.ticketUrl), price: by(own?.isFree !== undefined) },
+      noText: summarize && asked && !said.description ? (markup ? 'none:ai' : 'none:source') : undefined, // no page of its own: nothing to sum up
     });
-    if (busy && attempt < 2) await ctx.scheduler.runAfter(DETAIL_RETRY, internal.finder.detail, { eventId, title, startsAt, url, creator, not, attempt: attempt + 1 });
+    if (busy && attempt < 2) await ctx.scheduler.runAfter(DETAIL_RETRY, internal.finder.detail, { eventId, title, startsAt, url, creator, not, summarize, attempt: attempt + 1 });
   },
 });
 
-/** Fills the gaps of a found event, and only the gaps: what the listing said, or an admin entered meanwhile, stays. */
+const by = (page: boolean) => (page ? 'source' : 'ai');
+
+/**
+ * Fills the gaps of a found event, and only the gaps: what the listing said, or an admin entered meanwhile, stays.
+ * `description` (the model's draft) only into a draft still waiting for review that has none: an admin approves it with
+ * the event, so nothing here ever puts words live.
+ */
 export const setDetail = internalMutation({
   args: {
     ...{ eventId: v.id('events'), creator: v.string(), pageUrl: v.optional(v.string()), image: v.optional(v.string()) },
     ...{ ageMin: v.optional(v.number()), ticketUrl: v.optional(v.string()), isFree: v.optional(v.boolean()), priceMin: v.optional(v.number()), priceMax: v.optional(v.number()) },
-    ...{ fitAgeMin: v.optional(v.number()), fitAgeMax: v.optional(v.number()) },
+    ...{ fitAgeMin: v.optional(v.number()), fitAgeMax: v.optional(v.number()), description: v.optional(v.string()) },
+    ...{ from: v.optional(v.record(v.string(), v.string())), noText: v.optional(v.string()) }, // origins: who gave picture, age, ticketUrl, price; why there is no text
   },
-  handler: async (ctx, { eventId, creator, pageUrl, image, ageMin, ticketUrl, isFree, priceMin, priceMax, fitAgeMin, fitAgeMax }) => {
+  handler: async (ctx, { eventId, creator, pageUrl, image, ageMin, ticketUrl, isFree, priceMin, priceMax, fitAgeMin, fitAgeMax, description, from, noText }) => {
     const e = await ctx.db.get(eventId);
     if (!e) return;
     const noPicture = !e.imageId && !e.imageUrl && !e.imageHidden; // else someone gave it one, or wants none
@@ -272,9 +290,18 @@ export const setDetail = internalMutation({
       ...(ticketUrl && !e.ticketUrl && { ticketUrl }),
       ...(noPrice && (isFree ? { isFree: true } : priceMin !== undefined && { priceMin, priceMax: priceMax ?? priceMin })),
       ...((fitAgeMin ?? fitAgeMax) !== undefined && e.fitAgeMin === undefined && e.fitAgeMax === undefined && { fitAgeMin, fitAgeMax }),
+      ...(description && e.status === 'draft' && e.review === 'pending' && !e.description && { description }),
     };
-    if (Object.keys(patch).length === 0) return;
-    await ctx.db.patch(eventId, patch);
+    const origins = {
+      ...('imageUrl' in patch && { picture: from?.picture ?? 'source' }),
+      ...('ageMin' in patch && { age: ageMin === undefined ? 'default' : (from?.age ?? 'ai') }),
+      ...('ticketUrl' in patch && { ticketUrl: from?.ticketUrl ?? 'ai' }),
+      ...(('isFree' in patch || 'priceMin' in patch) && { price: from?.price ?? 'ai' }),
+      ...('description' in patch ? { description: 'ai' } : noText && !e.description && { description: noText }),
+    };
+    if (Object.keys(patch).length + Object.keys(origins).length === 0) return;
+    await ctx.db.patch(eventId, { ...patch, ...(Object.keys(origins).length > 0 && { origins: { ...e.origins, ...origins } }) });
+    if ('description' in patch) await translateLater(ctx, eventId);
     if ('imageUrl' in patch) await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
   },
 });
@@ -290,6 +317,7 @@ export const website = internalAction({
     const got = await fetchChecked(url, BROWSER).catch(() => null);
     const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
     if (!got || !html) return void (await ctx.runMutation(internal.finder.setWebsite, { placeId, url }));
+    let asked = false; // the model answered: hours it left out are its own "none", not a failed read
     const preview = readPreview(html, got.url).image;
     const image = preview && preview.length <= 500 && preview.startsWith('https://') && !/logo|icon|favicon/i.test(preview) ? preview : undefined;
     const [text, markup] = [pageText(html), pageMarkup(html, got.url).slice(0, MAX_MARKUP)];
@@ -299,6 +327,7 @@ export const website = internalAction({
       const raw = (await gemini(WEBSITE_PROMPT, `VENUE: ${name}\nTHIS PAGE: ${got.url}\n\nTEXT:\n${markup}`, WEBSITE_SCHEMA)) as { openingHours?: string; eventsUrl?: string; kind?: string };
       said = websiteFacts(raw, text, markup, got.url);
       kind = PLACE_KINDS.find((k) => k === raw.kind);
+      asked = true;
     } catch (e) {
       if (/gemini (429|5\d\d)/.test(String(e))) throw e;
       console.warn(`finder: website of "${name}" not read by the model`, e);
@@ -309,14 +338,14 @@ export const website = internalAction({
       const page = eventsUrl === got.url ? html : await fetchChecked(eventsUrl, BROWSER).then((r) => (r?.res.ok ? htmlOf(r.res) : null)).catch(() => null);
       if (!page || !listsEvents(page, CITY_TZ, eventsUrl)) eventsUrl = undefined;
     }
-    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.week && { week: said.week }, eventsUrl, kind });
+    await ctx.runMutation(internal.finder.setWebsite, { placeId, url: got.url, image, hours: said.week && { week: said.week }, eventsUrl, kind, asked });
   },
 });
 
 /** What `website` found, into the place's gaps only; the events page becomes a source unless the place or the page has one. */
 export const setWebsite = internalMutation({
-  args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()), kind: v.optional(v.string()) },
-  handler: async (ctx, { placeId, url, image, hours, eventsUrl, kind }) => {
+  args: { placeId: v.id('places'), url: v.string(), image: v.optional(v.string()), hours: v.optional(hoursV), eventsUrl: v.optional(v.string()), kind: v.optional(v.string()), asked: v.optional(v.boolean()) },
+  handler: async (ctx, { placeId, url, image, hours, eventsUrl, kind, asked }) => {
     const p = await ctx.db.get(placeId);
     if (!p) return;
     const noPicture = !p.imageId && !p.imageUrl && !p.imageHidden;
@@ -325,6 +354,8 @@ export const setWebsite = internalMutation({
       websiteKind: kind, // never applied: admins see it next to the place's categories (finds.foundPlaces)
       ...(image && noPicture && { imageUrl: image, imageCredit: { creator: p.name, pageUrl: url } }),
       ...(hours && !p.hours && { hours }),
+      // Hours read off the site are the model's; none found there is the model's "none" (lib/facts.ts `Mark`).
+      ...(!p.hours && (hours || asked) && { origins: { ...p.origins, hours: hours ? 'ai' : 'none:ai' } }),
     });
     if (image && noPicture) await mirrorImages(ctx, [{ table: 'places', id: placeId }]);
     if (!eventsUrl) return;
@@ -370,7 +401,7 @@ export const ingest = internalMutation({
     }
     const places = await allPlaces(ctx, [{ _id: s.cityId }]);
     let [asked, urgent, published] = [0, 0, 0];
-    const source = { ...s, siteImage }; // one object for the whole read: takeFact counts the detail reads it schedules on it
+    const source = { ...s, siteImage, reader }; // one object for the whole read: takeFact counts the detail reads it schedules on it
     if (siteImage !== s.siteImage) await ctx.db.patch(sourceId, { siteImage });
     for (const f of facts) {
       const got = await takeFact(ctx, source, f, places);

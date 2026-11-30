@@ -4,16 +4,16 @@ import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 
 import { IconButton } from '@/components/icon-button';
-import { mapArea, mapCamera, mapPin, mapRoads, mapZoom, space, tabBarInset, useBrand } from '@/constants/theme';
+import { mapArea, mapCamera, mapPin, mapZoom, space, tabBarInset, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStaggeredPins } from '@/hooks/use-staggered-pins';
 import { t } from '@/i18n';
-import { MAP_STYLE, ME_ZOOM } from '@/utils/map-pins';
+import { ME_ZOOM } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 import { MapChrome, MapControl } from './map-chrome';
-import { fitPadding, pinCircle, pinFeatures, pinLabelLayout, pinLabelPaint, usePinBounds } from './map-layers';
+import { fitPadding, MAP_STYLE, pinCircle, pinFeatures, pinLabelLayout, pinLabelPaint, usePinBounds } from './map-layers';
 import { loadMapLibre, mapLocale } from './maplibre-web';
 
 const none: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -63,7 +63,6 @@ export function EventMap({ pins: all, play = true, onPinPress, topInset = 0, me,
       // Layers need the style. The pins' source goes in with it: it tells a styled map from a removed one.
       const made = created;
       made.once('style.load', () => {
-        for (const [id, color] of Object.entries(mapRoads[scheme])) if (made.getLayer(id)) made.setPaintProperty(id, 'line-color', color);
         made.addSource('areas', { type: 'geojson', data: none });
         made.addSource('pins', { type: 'geojson', data: none });
         made.addLayer({ id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': mapArea.fill } });

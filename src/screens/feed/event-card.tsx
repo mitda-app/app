@@ -1,5 +1,6 @@
 import type { FunctionReturnType } from 'convex/server';
 import { Link } from 'expo-router';
+// design-ok: SymbolView for a symbol effect, which Icon does not have; names still come from `icons`
 import { SymbolView } from 'expo-symbols';
 import { memo, useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
@@ -187,6 +188,7 @@ export const EventCard = memo(function EventCard({ item, age, signal, reason }: 
               title={item.title}
               image={item.image}
               credit={item.credit}
+              crop={item.crop}
               noImage={item.noImage}
               categories={item.categories}
               deal={teaserFor(item.deal, age)}
@@ -249,6 +251,7 @@ export const PlaceCard = memo(function PlaceCard({ item, age, signal, reason }: 
               title={item.name}
               image={item.image}
               credit={item.credit}
+              crop={item.crop}
               noImage={item.noImage}
               categories={item.categories}
               deal={teaserFor(item.deal, age)}
@@ -317,6 +320,7 @@ export const PickCard = memo(function PickCard({
       title={event ? event.title : (item as FeedPlace).name}
       image={item.image}
       credit={item.credit}
+      crop={item.crop}
       noImage={item.noImage}
       categories={item.categories}
       line={
@@ -390,7 +394,7 @@ export const LeadCard = memo(function LeadCard({
                 {/* One style object: the zoom link refuses an array on its child. */}
                 <View style={{ overflow: 'hidden', ...dim }} onLayout={(e) => height.set(e.nativeEvent.layout.height)}>
                   <Animated.View style={drift}>
-                    <Media image={item.noImage ? null : item.image} credit={item.credit} kind="event" seed={item._id} categories={item.categories} aspect={leadCard.aspect} />
+                    <Media image={item.noImage ? null : item.image} credit={item.credit} crop={item.crop} kind="event" seed={item._id} categories={item.categories} aspect={leadCard.aspect} />
                   </Animated.View>
                   {/* Outside the moving layer: the sticker belongs to the card, not to the picture. */}
                   {tier ? (
@@ -483,7 +487,7 @@ export const FeedRow = memo(function FeedRow({
             {large ? null : (
               <View style={{ width: timelineRow.thumb, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
                 {/* A stock photo needs its credit, which nobody can read at this size: those get the brand art here. */}
-                <Media image={item.noImage || item.credit ? null : item.image} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
+                <Media image={item.noImage || item.credit ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
               </View>
             )}
             <View style={{ flex: 1, gap: space.xxs }}>

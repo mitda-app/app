@@ -1,6 +1,6 @@
 import { CITY_TZ } from '@convex/lib/time';
 
-import type { CalendarEntry } from './ics';
+import { notesFor, type CalendarEntry } from './ics';
 
 /**
  * "In den Kalender" on iOS and Android: the system's own new-event editor, filled in. The person saves it there, so the
@@ -15,7 +15,7 @@ export async function addToCalendar(e: CalendarEntry) {
     startDate: new Date(e.startsAt),
     endDate: new Date(e.endsAt),
     location: e.location,
-    notes: e.url,
+    notes: notesFor(e),
     timeZone: CITY_TZ, // the city's, as in src/utils/format.ts
   });
 }

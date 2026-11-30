@@ -19,6 +19,7 @@ import { confirm } from '@/utils/confirm';
 import { formatLong, weekdayName } from '@/utils/format';
 import { fromHHMM, fromYmd, isoWeekday, startOfDay, toHHMM, toYmd } from '@/utils/manage-dates';
 
+import { DescriptionField } from '../description';
 import { ListSkeleton, Page, PageState, SegmentedRow } from '../page';
 import {
   badAges,
@@ -160,7 +161,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
     if (badAges(d)) return fail(t('manage.error.badAge'));
     const args = {
       organizerId: org,
-      ...detailArgs(d),
+      ...detailArgs(d, series?.description),
       startTime: toHHMM(startTime),
       durationMin,
       freq,
@@ -205,6 +206,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
           priceMax={d.priceMax}
           ageMin={d.ageMin}
           ageMax={d.ageMax}
+          description={d.description}
         />
       }>
       <ReviewNotice review={series?.review} note={series?.reviewNote} />
@@ -235,6 +237,22 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
       <Section>
         <Field label={t('manage.content.title')} value={d.title} onChangeText={(next) => set({ title: next })} placeholder={t('manage.content.eventPlaceholder')} maxLength={120} />
       </Section>
+      <DescriptionField
+        value={d.description}
+        onChange={(description) => set({ description })}
+        facts={{
+          kind: 'event',
+          title: d.title,
+          categories: d.categories,
+          placeName: places.find((p) => p._id === d.placeId)?.name,
+          // No date: it repeats, and a draft naming one would be wrong for every other.
+          isFree: d.isFree,
+          priceMin: d.priceMin,
+          priceMax: d.priceMax,
+          ageMin: d.ageMin,
+          setting: d.setting,
+        }}
+      />
       {places.length > 0 ? <PlaceChips places={places} value={d.placeId} onChange={(next) => set({ placeId: next })} /> : null}
       <EventPresets d={d} set={set} />
 

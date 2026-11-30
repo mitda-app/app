@@ -1,6 +1,7 @@
 // "Worauf hast du Lust?" on the start page (docs/tech/SITE.md): the category stickers are the filter of a shelf of the
 // week's events, and a toy: on the web you can grab one, throw it, and it springs back to its place.
 import { useEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react';
+// design-ok: Pressable on the web for hover, Touchable on native (`Press`)
 import { Pressable, StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, ReduceMotion, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, type SharedValue } from 'react-native-reanimated';

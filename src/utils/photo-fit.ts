@@ -6,3 +6,26 @@ export function showsWhole(photo: number, frame: number) {
   if (!(photo > 0) || !(frame > 0)) return false;
   return 1 - Math.min(photo, frame) / Math.max(photo, frame) > MAX_CROP;
 }
+
+/** How the owner framed a photo (convex/schema.ts `imageCrop`). */
+export type Crop = { x: number; y: number; zoom: number; fit?: 'fill' | 'whole' };
+
+/** Whole or cropped in this frame: the owner's choice, else by shape (`showsWhole`). */
+export const fitsWhole = (photo: number, frame: number, crop?: Crop | null) => (crop?.fit ? crop.fit === 'whole' : showsWhole(photo, frame));
+
+/**
+ * Where a cropped photo sits in its frame, in % of the frame: filling it, zoomed by `crop.zoom`, with the focus point
+ * as near the middle as the photo's edges allow (no gaps ever). Null while the shapes are unknown.
+ */
+export function placement(photo: number, frame: number, { x, y, zoom }: Crop) {
+  if (!(photo > 0) || !(frame > 0)) return null;
+  // In frame widths: the frame is 1 × 1/frame.
+  const height = 1 / frame;
+  const w = photo > frame ? height * zoom * photo : zoom;
+  const h = w / photo;
+  const clamp = (n: number, lo: number) => Math.min(0, Math.max(lo, n));
+  const left = clamp(0.5 - x * w, 1 - w);
+  const top = clamp(height / 2 - y * h, height - h);
+  const pct = (n: number) => `${n * 100}%` as const;
+  return { left: pct(left), top: pct(top / height), width: pct(w), height: pct(h / height) };
+}

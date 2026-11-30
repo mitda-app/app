@@ -10,7 +10,7 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §4 (no ghost town), §5 (audien
 |---|---|---|
 | **Auch solo** | A badge and an Extras filter for things you can go to alone | no |
 | **Offene Runde** | A group at an event takes people in: "Wir sind 3, noch 2 Plätze" | yes, plus name and age |
-| **Crew** | The people you plan with, found by themselves from vote links and from rounds ("Gerne wieder?"); "Heute unterwegs", crew plans, crew-only rounds | yes |
+| **Crew** | The people you plan with, found by themselves from vote links and from rounds ("Gerne wieder?"), or brought in with the crew link / QR code; "Heute unterwegs", crew plans, crew-only rounds | yes |
 | **Friend signals** | "Lena und Max haben’s auf dem Schirm" on cards and pages | yes |
 | **Folgen** | Follow a place or an organizer; one push per new event (and per new deal of a place) | yes |
 | **Listen** | Save events and places; share a list by link | yes to save, no to open a link |
@@ -25,9 +25,10 @@ No new tab. Each feature sits where its context is:
 - **Event page:** bookmark next to the plan button; crew line under the facts; one *Folgen* under the facts (see [Folgen](#folgen)); a section "Offene Runden" below the buttons (compact rows; each opens the round page `/r/<id>`).
 - **Round page** (`/r/<id>`, round v2, 2026-11-29): the event's own skeleton (`DetailPage`: picture, title block, deciding line), so it reads as part of its event. For people in it: *Treffpunkt* (spot with Route, time, sign), *Wer kommt* (one row per person with their latest quick message), on the night the pinned bar with the filled *Bin da* and the other messages in a sheet. The host edits spot, time, sign and tags in small `ask` sheets (`/round/edit`), answers requests, opens a crew round for all, calls it off. *Melden* per person sits in the ··· menu. Outsiders see host, tags, seats and *Mitkommen*; signed out, a sign-in message.
 - **Place page:** *Folgen* and the bookmark in one row under Route / Teilen; crew line under the facts.
-- **Pläne tab** (rebuilt 2026-11-26): everything you are in on, by state. *Als Nächstes* (one hero card: the next fixed plan's winner or a round you host or were accepted into) → *Braucht dich* (join requests, the collected tray with "Wer ist mitda?") → *Läuft* (open votes as cards; the creator closes one with "Festmachen", `plans.lock`, which stores the winner) → *Gemerkt* (a rail from your lists) → *Deal-Codes* → crew, followed places, past plans. Since 2026-11-29 a **Crew** group sits right after *Als Nächstes* for anyone with a crew: the switch "Ich bin heute unterwegs", crew members out tonight with *Bin dabei*, and the crew's plans of the next week (`src/screens/crew/tonight.tsx`, also on top of `/crew`). Rounds in the tab open their round page. Empty groups are hidden. With nothing at all the tab is a starter: three things on tonight and Überrasch mich. Getting home (2026-11-27, [TRANSIT.md](TRANSIT.md)): with a home on the device the hero carries one quiet line, "Letzte Bahn heim 23:35" (only a real last connection; nothing for walking, no data or no home), and a fixed plan's page (`/v/[token]`) shows the full "Wie komm ich heim?" section for the winner until its evening is over (`plans.get` returns `winnerId` and the option's `lat`/`lng`/`endsAt`; `plans.mine` the same per option).
+- **Pläne tab** (rebuilt 2026-11-26): everything you are in on, by state. *Als Nächstes* (one hero card: the next fixed plan's winner or a round you host or were accepted into) → *Braucht dich* (join requests, the collected tray with "Wer ist mitda?") → *Läuft* (open votes as cards; the creator closes one with "Festmachen", `plans.lock`, which stores the winner) → *Offene Runden* (since 2026-11-30: rounds in town with a seat left, `rounds.around`; only when there is at least one) → *Gemerkt* (a rail from your lists) → *Deal-Codes* → crew, followed places, past plans. Since 2026-11-29 a **Crew** group sits right after *Als Nächstes* for anyone with a crew: the switch "Ich bin heute unterwegs", crew members out tonight with *Bin dabei*, and the crew's plans of the next week (`src/screens/crew/tonight.tsx`, also on top of `/crew`). Rounds in the tab open their round page. Empty groups are hidden. With nothing at all the tab is a starter: three things on tonight and Überrasch mich. Getting home (2026-11-27, [TRANSIT.md](TRANSIT.md)): with a home on the device the hero carries one quiet line, "Letzte Bahn heim 23:35" (only a real last connection; nothing for walking, no data or no home), and a fixed plan's page (`/v/[token]`) shows the full "Wie komm ich heim?" section for the winner until its evening is over (`plans.get` returns `winnerId` and the option's `lat`/`lng`/`endsAt`; `plans.mine` the same per option).
   - Voting v3 (2026-11-27, [SHARING.md](SHARING.md#voting-v3-2026-11-27)): the vote card is the vote itself, live: every option with who would come, a tap picks (several are fine), "Du bist dran" while your own pick is missing. The planner fixes or deletes it from the card, also without an account (the device that made it); everyone else can remove it from their plans. Plans you voted in or opened are here too, not only the ones you made.
 - **Share sheet:** "Crew Bescheid sagen" once a crew exists.
+- **Crew page** (`/crew`): the row "Jemanden dazuholen" opens the `ask` sheet `/crew-link` with the crew link as a QR code and *Link teilen*. The link opens `/c/<token>`: "Lena will dich in der Crew", one filled *Bin dabei*; signed out, the sign-in, which leads back to the page.
 - **Account:** identity, settings and "Mein Place" only. Crew, *Folge ich* and *Gemerkt* are reached from the Pläne tab.
 
 ## Look
@@ -50,6 +51,8 @@ Guests see everything and can open every link. The account is asked for at the m
 | Tap *Folgen* | the nudge sheet "Verpass nichts von {{place}}." | sign in, then push permission |
 | Open a shared list (`/l/<token>`) on the web | the full list, then "Mach deine eigene Liste" | sign in |
 | After voting on the web | existing prompt, plus "Sieh, was deine Crew vorhat" | sign in |
+| Open a crew link (`/c/<token>`) | "Lena will dich in der Crew." | sign in |
+| Pläne has open rounds | the row "Leute suchen noch Leute zum Mitgehen." | sign in, then age |
 
 `useGate()` (src/hooks/use-nudge.ts) opens the sign-in sheet for an action the person asked for; unlike the passive nudge it is never snoozed.
 
@@ -70,17 +73,19 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 - **Pushes open the round** through its event, `/e/<event>?round=<id>`: new builds push the round page on top, builds from before v2 (no `/r` route) just show the event. Switch them to `/r/<id>` once `MIN_API_LEVEL` leaves those builds behind.
 - Removing someone from the crew also hides the two from each other inside a round they are both in (people, names), and neither can join a round the other is in. The live surface's "who's here" names are shared by the round and not filtered.
 - *Melden* is about one person (the host or a member), with a reason (`ROUND_REASONS`) and an optional note. It lands in the admin report queue as kind `round` with what the round was (`context`), so it outlives the round, and in the admin log; the queue offers *Runde schließen* (`rounds.adminClose`) and *Sperren*. Taking someone out of your crew hides you from each other in rounds too.
+- **In Pläne** (`rounds.around`, 2026-11-30): the group "Offene Runden" lists up to 5 rounds of the next 7 days in the viewer's city that they could ask to join: a seat left, their age pool, not theirs already, nobody in it they removed, crew-only ones only for the crew; the crew's rounds first. Guests and people without an age get one row that says there are some (never a crew-only one), which opens the sign-in or the age question. No round that fits: no group.
 - Rounds and requests are deleted a day after the event.
 - **Known limit:** the age is self-declared and can be changed in the account, so the pools are a barrier, not a proof. Before launch: legal review, and consider locking the age once someone has used a round.
 
 ### Crew
 
-- Nobody adds anybody. Your crew = people with an account who voted on your vote links, plus the creator and voters of links you voted on. Computed on read (`crewOf`), nothing stored.
+- Nobody adds anybody without their yes. Your crew = people with an account who voted on your vote links, plus the creator and voters of links you voted on. Computed on read (`crewOf`), nothing stored.
+- **Crew link** (owner, 2026-11-30: "a group link/QR is fine"): every account has one link `/c/<token>` (`users.crewToken`, made on first use by `crew.inviteLink`), shown as a QR code for the person next to you. Whoever opens it sees the owner's first name and says *Bin dabei* (`crew.acceptInvite`): the two are crew (`crewLinks`, one row per direction), and the owner gets one push. It links the opener with the owner only, not with the owner's other people. Up to 200 per person, 20 accepts a day. *Entfernen* deletes the link and stays stronger: for a removed pair the link "doesn't exist". **Known limit:** the link doesn't expire and can't be reset yet; a forwarded link lets a stranger in until the owner removes them.
 - Plans are deleted after 90 days, so a crew you stop planning with fades.
 - *Entfernen* is stored (`users.crewRemoved`) and works in both directions for good.
 - "Crew Bescheid sagen": one push per plan to the planner's crew.
 - **"Gerne wieder?"** (2026-11-29): the morning job keeps who was in a round together (`roundMates`, one row per person and other person). After answering the "Wie war's?" card, the card asks "Gerne wieder mit Lena und Max?"; only a yes is sent (`crew.again`). Both yes = crew, and the one who said yes first gets a push. A no or a one-sided yes is never shown. Unanswered rows go after 14 days, a yes stays. Removing stays stronger.
-- **"Ich bin heute unterwegs"** (`crewOut`, one row per person and night): the switch pushes the crew once a night, optionally with tonight's event; crew members answer *Bin dabei* (`crew.joinOut`, a push back). Rows go after two days.
+- **"Ich bin heute unterwegs"** (`crewOut`, one row per person and night): the switch pushes the crew once a night, optionally with tonight's event; crew members answer *Bin dabei* (`crew.joinOut`, a push back). Rows go after two days. Since 2026-11-30 every change also goes to the crew's iPhones as a silent push, repeated every 15 minutes while anyone is out, for the Crew widget ([SYSTEM_INTEGRATION.md](../design/SYSTEM_INTEGRATION.md#home-screen-widgets)).
 - **Crew plans** (`crew.upcoming`): fixed plans a member made or voted for the winner of, and rounds they host or are in, in the next 7 days, one row per event. Only members with `crewVisible` on, like the signals.
 
 ### Friend signals
@@ -135,11 +140,12 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 | `roundMembers` | roundId, userId, status (`pending`/`accepted`) | declined or left = deleted |
 | `follows` | userId, placeId?, organizerId? | exactly one of the two; indexes `by_user`, `by_place`, `by_user_organizer`, `by_organizer` |
 | `lists` | ownerId, title, shareToken, items[] | |
-| `users` | `crewVisible?`, `crewRemoved?` | |
+| `users` | `crewVisible?`, `crewRemoved?`, `crewToken?` | index `by_crew_token` |
+| `crewLinks` | userId, mateId | crew by link, one row per direction; index `by_user` |
 | `plans` | `crewNotifiedAt?` | |
 | `votes` | index `by_user` | crew and account deletion |
 
-Account deletion removes rounds, requests, quick messages, live registrations, round mates, nights out, follows, lists and visits (`removeUser`).
+Account deletion removes rounds, requests, quick messages, live registrations, round mates, crew links, nights out, follows, lists and visits (`removeUser`).
 
 ## Code
 
@@ -147,10 +153,12 @@ Account deletion removes rounds, requests, quick messages, live registrations, r
 - `convex/rounds.ts`, `crew.ts`, `follows.ts`, `lists.ts`.
 - Pushes go through `pushTo` (`convex/lib/notify.ts`): push only, no row in the venue dashboard's activity list.
 - `convex/lib/roundLive.ts`: the live state and its APNs payload (tests).
-- Client: `src/screens/round` (event section, round page, sheets), `src/live/round-*` (live surface), `src/screens/crew` (incl. `tonight.tsx`), `src/screens/plans/mates.tsx` ("Gerne wieder?"), `src/screens/list`, `src/components/avatar-stack.tsx`; copy in `src/i18n/social/`.
+- Client: `src/screens/round` (event section, round page, sheets), `src/live/round-*` (live surface), `src/screens/crew` (incl. `tonight.tsx`, `link.tsx`), `src/screens/plans/mates.tsx` ("Gerne wieder?"), `src/screens/list`, `src/components/avatar-stack.tsx`; copy in `src/i18n/social/`.
 
 ## Open
 
 - Legal review of open rounds for under-18s and of the DSA duties that come with list titles and reports.
 - Naming a crew, and more than one crew.
+- Resetting or expiring a crew link.
+- `/c/` opens the app on Android only from the next store build (intent filter in `app.json`); older builds get the web page, which works the same.
 - Following organizers without a place (Fachschaften).

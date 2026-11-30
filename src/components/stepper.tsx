@@ -11,6 +11,9 @@ import { haptic } from '@/utils/haptics';
  * − value + for a small whole number. `hero`: the number is the point of the sheet (big, with its unit below, buttons at
  * the edges). `row`: the trailing control of a labelled row. The number rolls; one selection haptic per step.
  * `fewer` / `more` are the screen-reader labels of the buttons; `label` is read with the value whenever it changes.
+ * @use Picking a small whole number between a minimum and a maximum, like a group size. `hero` when the number is the point of the sheet, `row` as the trailing control of a labelled row.
+ * @not A − value + hand-built from two `IconButton`s. One of a few named choices (`Chip`, `Segmented`). A number that is only shown (`RollingNumber`).
+ * @limit Owns its haptic (one `haptic.select` per step): callers add none.
  */
 export function Stepper({
   value,

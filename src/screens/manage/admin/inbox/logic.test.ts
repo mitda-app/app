@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueIn, keyAction, nextKey, step, typing, waited, without } from './logic.ts';
+import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, step, typing, viewCounts, waited, without } from './logic.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -81,4 +81,25 @@ test('due words count calendar days, not 24-hour blocks', () => {
   assert.equal(dueIn(new Date(2026, 11, 9, 20).getTime(), now), null);
   assert.equal(dueIn(now - HOUR, now), null);
   assert.equal(dueIn(null, now), null);
+});
+
+test('an event a source found sits in the Funde lane, and the counts follow', () => {
+  const found = { lane: 'review', kind: 'event', card: { source: 'klangkeller.de' } };
+  const own = { lane: 'review', kind: 'event', card: { source: 'organizer' } };
+  assert.equal(laneOf(found), 'find');
+  assert.equal(laneOf(own), 'review');
+  assert.equal(laneOf({ lane: 'look', kind: 'event', card: { source: 'klangkeller.de' } }), 'look'); // live already: looked at, not discarded
+  assert.equal(isFound({ lane: 'review', kind: 'deal', card: {} }), false);
+  const counts = viewCounts({ report: 1, message: 0, request: 0, review: 5, look: 2, mail: 0 }, 3, 4, 10);
+  assert.equal(counts.review, 2);
+  assert.equal(counts.find, 17);
+  assert.equal(counts.report, 1);
+});
+
+test('a row names what the feed would lack', () => {
+  const full = { placeId: 'p', categories: ['club'], isFree: false, priceMin: 1200, image: 'https://x/y.jpg' };
+  assert.deepEqual(lacks(full), []);
+  assert.deepEqual(lacks({ ...full, placeId: null, image: null }), ['place', 'picture']);
+  assert.deepEqual(lacks({ ...full, priceMin: null }), ['price']);
+  assert.deepEqual(lacks({ ...full, priceMin: null, isFree: true, categories: [] }), ['categories']); // free needs no price
 });

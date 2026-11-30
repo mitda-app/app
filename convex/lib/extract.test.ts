@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
+import { backed, dataEvents, detailFacts, icalEvents, isIcal, jsonLdEvents, listsEvents, ownWords, websiteFacts, pageMarkup, pageText, parseWhen, readFacts, uniqueFacts } from './extract.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -293,4 +293,22 @@ test('backed: a title the page shows cut off counts when a link spells it out', 
   assert.equal(backed(r, pageText(html)), false);
   assert.equal(backed(r, pageText(html), pageMarkup(html, 'https://w.example/')), true);
   assert.equal(backed({ ...r, title: 'FLOWERS feat. Someone Else' }, pageText(html), pageMarkup(html, 'https://w.example/')), false);
+});
+
+test('ownWords: a summary is a draft only in its own words, short, without links', () => {
+  const page = 'Die Band aus Leipzig spielt am Samstag ihre neuen Songs zwischen Punk und Pop vor heimischem Publikum';
+  assert.equal(ownWords('  Leipziger Band mit Punk-Pop.  ', page), 'Leipziger Band mit Punk-Pop.');
+  assert.equal(ownWords('Die Band aus Leipzig spielt am Samstag ihre neuen Songs live.', page), undefined); // 8 words of the page
+  assert.equal(ownWords('Mehr auf band.de', page), undefined);
+  assert.equal(ownWords('x'.repeat(900), page), undefined);
+  assert.equal(ownWords(null, page), undefined);
+  assert.equal(ownWords('   ', page), undefined);
+});
+
+test('readFacts and detailFacts: the summary becomes the draft description, outside the check', () => {
+  const read = { title: 'Techno Keller', date: '2026-12-05', time: '22:00', quote: 'Sa 05.12. 22 Uhr Techno Keller', summary: 'Eine lange Nacht mit harten Beats im Keller.' };
+  assert.equal(readFacts([read], PAGE, PAGE, TZ, 'https://club.example/programm')[0].description, 'Eine lange Nacht mit harten Beats im Keller.');
+  assert.equal(readFacts([{ ...read, summary: 'Siehe www.club.example' }], PAGE, PAGE, TZ, 'https://club.example/programm')[0].description, undefined); // the event stays
+  assert.equal(detailFacts({ summary: 'Harte Beats im Keller.' }, pageText(HTML), pageMarkup(HTML, BASE), BASE).description, 'Harte Beats im Keller.');
+  assert.equal(detailFacts({ summary: 'Harte Beats im Keller.' }, '', '', '').description, undefined); // no page: nothing to sum up
 });

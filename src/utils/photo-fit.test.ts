@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { showsWhole } from './photo-fit.ts';
+import { fitsWhole, placement, showsWhole } from './photo-fit.ts';
 
 test('photos near the frame shape are cropped to fill it', () => {
   assert.equal(showsWhole(4 / 3, 2), false);
@@ -22,4 +22,25 @@ test('portrait flyers, square logos and panoramas show whole', () => {
 
 test('unknown shapes keep the default fill', () => {
   for (const s of [0, NaN, Infinity / Infinity, -1]) assert.equal(showsWhole(s, 2), false);
+});
+
+test('the owner\'s fit wins over the shape', () => {
+  assert.equal(fitsWhole(1, 2, { x: 0.5, y: 0.5, zoom: 1, fit: 'fill' }), false);
+  assert.equal(fitsWhole(4 / 3, 2, { x: 0.5, y: 0.5, zoom: 1, fit: 'whole' }), true);
+  assert.equal(fitsWhole(1, 2, { x: 0.5, y: 0.5, zoom: 1 }), true);
+});
+
+test('a centred crop at zoom 1 is a plain fill', () => {
+  assert.deepEqual(placement(1, 2, { x: 0.5, y: 0.5, zoom: 1 }), { left: '0%', top: '-50%', width: '100%', height: '200%' });
+  assert.deepEqual(placement(4, 2, { x: 0.5, y: 0.5, zoom: 1 }), { left: '-50%', top: '0%', width: '200%', height: '100%' });
+});
+
+test('the focus moves into view but never past an edge', () => {
+  // A square in a 2:1 frame, focus at the very top: the top edge stays at the top.
+  assert.deepEqual(placement(1, 2, { x: 0.5, y: 0, zoom: 1 }), { left: '0%', top: '0%', width: '100%', height: '200%' });
+  // Zoom 2 on the top-left corner: twice as big, pinned to that corner.
+  assert.deepEqual(placement(2, 2, { x: 0, y: 0, zoom: 2 }), { left: '0%', top: '0%', width: '200%', height: '200%' });
+  // Zoom 2, focus at 75 % across: that point lands in the middle.
+  assert.deepEqual(placement(2, 2, { x: 0.75, y: 0.5, zoom: 2 }), { left: '-100%', top: '-50%', width: '200%', height: '200%' });
+  assert.equal(placement(0, 2, { x: 0.5, y: 0.5, zoom: 1 }), null);
 });

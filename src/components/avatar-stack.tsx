@@ -23,6 +23,9 @@ const pictureFor = (name: string) => pictures[hashString(name.trim()) % pictures
 /**
  * Overlapping bush pictures: the one motif for people (crew, rounds, friend signals; docs/tech/SOCIAL.md).
  * Decorative: the text next to it names the people. More than `max` names end in "+n".
+ * @use A group of people beside text that names them: crew members, who is in a round, who voted for an option.
+ * @not The friend-signal sentence (`CrewSignal`, which brings its stack). People shown without any text: screen readers skip the stack. Initials or photos in bubbles built in a screen: extend this instead.
+ * @limit Always next to text that names or counts the people in words. The picture is picked from the display name, so two people of one name share it.
  */
 export function AvatarStack({ names, size = 'md', max = 4 }: { names: string[]; size?: keyof typeof avatar.size; max?: number }) {
   const brand = useBrand();
@@ -58,7 +61,7 @@ export function AvatarStack({ names, size = 'md', max = 4 }: { names: string[]; 
                 {picture ? (
                   <Image source={picture} style={{ width: '80%', height: '80%' }} contentFit="contain" />
                 ) : (
-                  <ThemedText variant={size === 'sm' ? 'captionStrong' : 'label'} maxFontSizeMultiplier={1.2} style={{ color: brand.onAccentContainer }}>
+                  <ThemedText variant={size === 'sm' ? 'captionStrong' : 'label'} maxFontSizeMultiplier={1.2} tone="onAccentContainer">
                     {label}
                   </ThemedText>
                 )}

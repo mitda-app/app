@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { cleanImageUrl, fetchableUrl, imageType } from './images.ts';
+import { cleanCrop, cleanImageUrl, fetchableUrl, imageType, MAX_ZOOM } from './images.ts';
 
 test('image links: https only, trimmed, bounded', () => {
   assert.equal(cleanImageUrl('https://example.com/a.jpg'), 'https://example.com/a.jpg');
@@ -53,4 +53,11 @@ test('server copy: image types we keep', () => {
   for (const bad of [null, '', 'text/html', 'image/svg+xml', 'image/heic', 'application/octet-stream']) {
     assert.equal(imageType(bad), null, String(bad));
   }
+});
+
+test('a crop is clamped to what clients draw; null or nonsense clears it', () => {
+  assert.deepEqual(cleanCrop({ x: -1, y: 2, zoom: 9, fit: 'whole' }), { x: 0, y: 1, zoom: MAX_ZOOM, fit: 'whole' });
+  assert.deepEqual(cleanCrop({ x: 0.3, y: 0.6, zoom: 0.5 }), { x: 0.3, y: 0.6, zoom: 1 });
+  assert.equal(cleanCrop(null), undefined);
+  assert.equal(cleanCrop({ x: NaN, y: 0, zoom: 1 }), undefined);
 });

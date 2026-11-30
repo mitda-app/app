@@ -53,6 +53,9 @@ function Blob({ name, size, drop, phase, clock }: { name: BlobName; size: number
  * three are "you and your people". Decorative. One linear clock drives all of them on a sine, so the float never
  * eases in or out. It only runs while its screen is in front and the caller doesn't say `still` (scrolled out of
  * sight), so the screen can go idle; it picks up where it stopped. Reduce Motion keeps them still.
+ * @use The floating brand characters in the band of a `StoryCard` (it mounts them from `crew`), and on the public site's feature page.
+ * @not Decoration behind titles or content: no decorative background shapes. A friendly empty state (`Message` with an illustration). The logo's hand (`WavingHand`).
+ * @limit Decorative. `align="start"` at a text's edge; centred only for a group with nothing to line up with. Pass `still` when it is scrolled out of sight.
  */
 export function BlobCrew({ crew, align = 'center', still }: { crew: readonly BlobName[]; align?: 'center' | 'start'; still?: boolean }) {
   const reduce = useReducedMotion();
@@ -90,6 +93,9 @@ export type StoryRow = { icon: keyof typeof icons; text: string };
  * crew in its own band and the × in its own corner, then a quiet eyebrow, the display title, rows with an icon each
  * or a line of body, and the card's actions (`children`). For moments that explain or invite; never for content
  * lists. `titleMaxScale`: cap Dynamic Type where a long word would otherwise break mid-word.
+ * @use A moment that explains or invites: Entdecken's welcome card, the age question, the sign-up invitation on a shared list, the empty Pläne tab, the dashboard's status and guide cards.
+ * @not Content such as events, places and lists (`LeadCard`, `PickCard`, `FeedRow`). A plain info box or prompt (`Card`). How one control works (`TipSpot`). A full-screen brand moment (`Poster`).
+ * @limit A poster surface, and posters stay rare. The sideways swipe that closes it is native only.
  */
 export function StoryCard({
   crew,

@@ -12,6 +12,9 @@ import { colors, control, ease, radius, space, useBrand, wave, type icons } from
 /**
  * Content-layer button. Capsule on every platform (HIG capsule = M3 Expressive round button).
  * `filled` uses the brand accent: max one per screen. Inside native trees (sheets, forms) use `@expo/ui` Button.
+ * @use An action or a link with a text label in content: `filled` for the screen's one main action, `tonal` for a second one, `plain` for a quiet or destructive one.
+ * @not Icon only (`IconButton`). A filter or toggle (`Chip`). A line in a group that leads somewhere (`ListRow`). Inside an `@expo/ui` tree: its own Button. A capsule hand-built from `Touchable`: extend this instead.
+ * @limit Max one `filled` per screen, never two equal buttons side by side. Not ready is `disabled`, never a variant swap. `busy` comes from `useRun`, which also owns the haptic.
  */
 export function Button({
   label,

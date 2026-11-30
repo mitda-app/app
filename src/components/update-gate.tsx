@@ -15,7 +15,11 @@ import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { storeUrlFor, visitorPlatform } from '@/utils/app-links';
 
-/** Renders the app untouched while the answer is out or the build is new enough, so it never delays startup. */
+/**
+ * Renders the app untouched while the answer is out or the build is new enough, so it never delays startup.
+ * @use Once in the root layout, around the app: a build that is too old gets the update screen in place of the app.
+ * @not Anywhere but the root layout. A screen that failed to load (`Message`, `RouteError`).
+ */
 export function UpdateGate({ children }: { children: ReactNode }) {
   const compat = useQuery(api.compat.check, {});
   const outdated = !!compat && API_LEVEL < compat.min;

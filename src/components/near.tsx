@@ -23,6 +23,9 @@ const AREA_M = 25_000;
  * Said no to the location question just now: one line saying what it is for, with the way into the system settings.
  * Only in the session of the "no", so it never nags. The browser has no settings page to open.
  * Located far from every pin (another city): one line that we're not there yet.
+ * @use The one line after a "no" to the location question, or when the viewer is far from every region: built into `PlacesHeader`, and `floating` over the map.
+ * @not Any other hint or error (`StatusLine`, `Message`). Asking for the location: only `PlacesHeader` and `LocateButton` ask.
+ * @limit Only in the session of the "no". `floating` only over the map.
  */
 export function NearHint({ floating }: { floating?: boolean }) {
   const { denied, pos } = useNear();
@@ -59,6 +62,8 @@ export function NearHint({ floating }: { floating?: boolean }) {
 /**
  * The heading of Entdecken's places. Nobody has been asked for their location yet: one quiet "In der Nähe" next to it,
  * the only place besides the map's button where the question comes up. With a position the places below are sorted by it.
+ * @use The editorial heading of Entdecken's places, with the quiet "In der Nähe" next to it while nobody has been asked for their location.
+ * @not Any other section heading (`SectionHeader`). Another place that asks for the location: only this and the map's `LocateButton` do.
  */
 export function PlacesHeader({ title }: { title: string }) {
   const { choice, enable } = useNear();
@@ -73,6 +78,9 @@ export function PlacesHeader({ title }: { title: string }) {
 /**
  * The map's locate button: asks for the location on the first tap, then hands the position over to centre on.
  * Web: gone once the browser said no (it would do nothing).
+ * @use The Karte tab's locate button: at the end of the pinned row on iOS, bottom right in a `MapControl` on Android and web.
+ * @not Anywhere but the map. Places sorted by distance in a list (`PlacesHeader`'s "In der Nähe").
+ * @limit Web: gone once the browser said no.
  */
 export function LocateButton({ onLocated }: { onLocated: (at: LatLng) => void }) {
   const { choice, enable } = useNear();

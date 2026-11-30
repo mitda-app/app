@@ -121,7 +121,8 @@ export function ManageActivity({ org }: { org: string }) {
       // Otherwise the venue's "Heute", where rejected items are listed with their reason.
     }
     if (!n.readAt) markRead({ ids: [n._id] }).catch(() => {});
-    router.push(path as Href);
+    // The item may be a page of another tab: it lands over that tab's root, so there is a way back.
+    router.push(path as Href, { withAnchor: true });
   };
   const unread = rows.filter((n) => !n.readAt);
   const markAll = () => {

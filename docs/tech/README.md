@@ -30,6 +30,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [RANKING.md](RANKING.md) | What gets to whom: editorial tier, interests, age fit; picks rail, compact rows, "Für dich" | PRODUCT §3 P4, §7 |
 | [NUMBERS.md](NUMBERS.md) | How many use mitda, who is online, who comes back, what people make and use: one row per install, day counters, the admin page | PRODUCT §11 |
 | [LINKS.md](LINKS.md) | Presse & Posts: articles and Instagram/TikTok posts on pages and in Entdecken, previews read without an API key | PRODUCT §3 P4, §7 |
+| [DESCRIPTIONS.md](DESCRIPTIONS.md) | "Worum geht's?": free text on events, series and places; review, drafts by the model, translation | PRODUCT §7, §8 |
 | [FINDS.md](FINDS.md) | Funde: sources read every hour for new events, places and changes; duplicate matching and merging; the admin queue; publishing without review per source | PRODUCT §8 |
 | [SURPRISE_ME.md](SURPRISE_ME.md) | "Überrasch mich" evening builder + Kneipentour preset | PRODUCT §7 |
 | [../LAUNCH.md](../LAUNCH.md) | Launch checklist: what to buy, accounts, legal, production server and app config, store listings, content, final device test | — |

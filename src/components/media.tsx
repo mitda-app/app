@@ -12,7 +12,7 @@ import { brandArt, brandArtFor, colors, duration, type icons, photoBackdrop, rad
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
 import { hashString } from '@/utils/hash';
-import { showsWhole } from '@/utils/photo-fit';
+import { fitsWhole, placement, type Crop } from '@/utils/photo-fit';
 
 export type Kind = 'event' | 'place';
 /** Credit of a free stock photo (convex/lib/stock.ts). Required by CC BY, so it is shown wherever the photo is. */
@@ -40,6 +40,9 @@ export const categoryIcons: Record<keyof Strings['category'], keyof typeof icons
 /**
  * The picture of a card or page: the entry's photo, or brand art (two circles and the category mark in the
  * brand colours) when there is none. Children are laid over it (kind pill, deal sticker).
+ * @use The picture of an event or place on a card or page: its photo, or brand art in the category's colours when there is none. Pills and stickers are laid over it as children.
+ * @not A photo with no entry behind it, like a link's picture or the crop preview (`Photo`). A bare `Image` in a screen. Decoration behind titles or content: there is none ("Bubble Wallpaper").
+ * @limit Cards clip its corners themselves; `rounded` and `popMark` are for detail pages. `dot` is off on a detail page's band.
  */
 export function Media({
   image,
@@ -47,6 +50,7 @@ export function Media({
   seed,
   categories,
   aspect = 2,
+  crop,
   rounded,
   credit,
   dot = true,
@@ -65,6 +69,8 @@ export function Media({
   categories: readonly string[];
   /** Width / height. */
   aspect?: number;
+  /** How the owner framed the photo (`crop` from the server). */
+  crop?: Crop | null;
   /** Own corners (detail pages). Cards clip it themselves. */
   rounded?: boolean;
   /** The small second circle of the art. Off on a detail page's band, where it would read as a button by the back button. */
@@ -87,7 +93,7 @@ export function Media({
         rounded ? { borderRadius: radius.xl, borderCurve: 'continuous' } : null,
       ]}>
       {image ? (
-        <Photo uri={image} frame={aspect} alt={alt} />
+        <Photo uri={image} frame={aspect} crop={crop} alt={alt} />
       ) : (
         <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
           <View
@@ -137,12 +143,18 @@ const shapes = new Map<string, number>();
  * A photo filling its frame (the parent sets the frame's size), whatever shape the source sent. Close to the frame's
  * shape it is cropped to fill; far off (a portrait flyer in a 2:1 card, a square logo, a panorama) it shows whole, over
  * a blurred, filled copy of itself, so nothing is cut off and no bars show. The frame never changes size.
+ * @use A photo that fills a frame its parent sizes, whatever shape the source sent: inside `Media`, a link card's picture, the dashboard's crop preview.
+ * @not The picture of an event or place (`Media`: it brings the brand art when there is no photo). A bare `Image` for a photo from outside: it would crop flyers and logos.
+ * @limit The parent sets the frame's size and passes its width / height as `frame`. The frame never changes size.
  */
-export function Photo({ uri, frame, alt }: { uri: string; /** The frame's width / height. */ frame: number; alt?: string }) {
+export function Photo({ uri, frame, crop, alt }: { uri: string; /** The frame's width / height. */ frame: number; /** How the owner framed it. */ crop?: Crop | null; alt?: string }) {
   const [, loaded] = useReducer((n: number) => n + 1, 0);
-  const whole = showsWhole(shapes.get(uri) ?? 0, frame);
+  const shape = shapes.get(uri) ?? 0;
+  const whole = fitsWhole(shape, frame, crop);
+  // Framed: placed by hand once its shape is known; until then filled around the focus point.
+  const box = !whole && crop ? placement(shape, frame, crop) : null;
   return (
-    <View style={{ flex: 1 }}>
+    <View style={{ flex: 1, overflow: 'hidden' }}>
       {whole ? (
         <Image
           source={uri}
@@ -156,8 +168,9 @@ export function Photo({ uri, frame, alt }: { uri: string; /** The frame's width 
       <Image
         source={uri}
         alt={alt ?? ''}
-        style={{ flex: 1 }}
-        contentFit={whole ? 'contain' : 'cover'}
+        style={box ? { position: 'absolute', ...box } : { flex: 1 }}
+        contentFit={whole ? 'contain' : box ? 'fill' : 'cover'}
+        contentPosition={crop && !box ? { left: `${crop.x * 100}%`, top: `${crop.y * 100}%` } : undefined}
         transition={duration.image}
         accessibilityIgnoresInvertColors
         onLoad={({ source: { width, height } }) => {
@@ -170,7 +183,11 @@ export function Photo({ uri, frame, alt }: { uri: string; /** The frame's width 
   );
 }
 
-/** "Event" or "Ort". On a picture it wears the poster colours; on a plain surface it stays quiet. */
+/**
+ * "Event" or "Ort". On a picture it wears the poster colours; on a plain surface it stays quiet.
+ * @use "Event" or "Ort" on a card in a list that mixes both (search, the Drop, lists): `onMedia` over the picture, quiet on a plain surface.
+ * @not Event and place pages: the page says what it is. A category, a state or another tag (`Badge`). A deal or social proof (`DealSticker`, `ProofSticker`).
+ */
 export function KindPill({ kind, onMedia }: { kind: Kind; onMedia?: boolean }) {
   const pill = brandArt.pill[kind];
   const fg = onMedia ? pill.fg : colors.secondaryLabel;
@@ -219,17 +236,31 @@ function Sticker({ tone, tilt, icon, label }: { tone: { bg: string; fg: string; 
   );
 }
 
-/** The deal marker: a plum sticker, tilted right. One per card or page. */
+/**
+ * The deal marker: a plum sticker, tilted right. One per card or page.
+ * @use The mark of a group deal on the picture of a card or a detail page: a plum sticker, tilted right, with the group size.
+ * @not Social proof (`ProofSticker`). The deal's terms or its state: the deal box and the card's label line say those. Any other tag (`Badge`).
+ * @limit One per card or page, as a child of `Media`.
+ */
 export function DealSticker({ minGroupSize }: { minGroupSize: number }) {
   return <Sticker tone={brandArt.sticker} tilt={stickerTilt[3]} icon="deal" label={t('feed.dealSticker', { count: minGroupSize })} />;
 }
 
-/** Social proof on a detail page's picture ("Neu", "Geheimtipp"): flamingo, tilted left, so next to a deal the two sit crooked. */
+/**
+ * Social proof on a detail page's picture ("Neu", "Geheimtipp"): flamingo, tilted left, so next to a deal the two sit crooked.
+ * @use Social proof on a detail page's picture ("Neu", "Geheimtipp", "Heute was los"): flamingo, tilted left, next to the deal sticker.
+ * @not Cards: there the proof is the card's one label line. A page without a picture: the proof goes in the eyebrow (`DetailEyebrow`). A deal (`DealSticker`).
+ * @limit One per page. Words only, never a count of people.
+ */
 export function ProofSticker({ label }: { label: string }) {
   return <Sticker tone={brandArt.proofSticker} tilt={stickerTilt[0]} label={label} />;
 }
 
-/** Full credit of a stock photo for detail pages: the work links to its page, the licence to its text. */
+/**
+ * Full credit of a stock photo for detail pages: the work links to its page, the licence to its text.
+ * @use The full, linked credit of a stock photo in the small print at the end of an event or place page.
+ * @not The small tag in the picture's corner (`Media` with `credit`). The map's credit (`MapChrome`). Legal lines (`LegalNote`).
+ */
 export function PhotoCredit({ credit }: { credit: Credit }) {
   const { title, creator } = credit;
   const work = title && creator ? t('event.photoWork', { title, creator }) : title || creator || credit.pageUrl;

@@ -50,6 +50,9 @@ let counted = false;
  * Closing or tapping it rests it for 14 days. Until the visitor's store link is set (`hasStore`) it is a "bald"
  * placeholder: same strip, no link, no QR, not counted, rested under its own key, so the real one still shows the day
  * the env vars land.
+ * @use Around the whole screen in a screen scaffold, so the web's "mitda als App" strip pushes the page down. `TitledScreen`, `Page` and `DetailPage` already mount it.
+ * @not Inside a screen built on one of those scaffolds: the strip would be there twice. A "get the app" offer inside a page (the vote page's `NextStep`, `QrCode` on `/get`).
+ * @limit Web only: native renders the children alone. Hidden on short windows and on the paths in `QUIET` (site pages, sign-in, the dashboard, the vote page).
  */
 export function WithAppBanner({ children, onHeight }: { children: ReactNode; onHeight?: (height: number) => void }) {
   if (process.env.EXPO_OS !== 'web') return children;

@@ -6,6 +6,7 @@ import { useWindowDimensions, View } from 'react-native';
 import { CrewSignal } from '@/components/crew-signal';
 import { Icon } from '@/components/icon';
 import { DealSticker, KindPill, Media, type Credit, type Kind } from '@/components/media';
+import type { Crop } from '@/utils/photo-fit';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { space, stubMaxScale, unfitOpacity, useBrand } from '@/constants/theme';
@@ -31,7 +32,11 @@ export const stubLine = (item: Parameters<typeof stubOf>[0]) => {
   return [stub.day, stub.time].filter(Boolean).join(' ');
 };
 
-/** The time in the display font (it is what people scan for), then where: "20:00  Fr. · Lokomov · 4 Min.". */
+/**
+ * The time in the display font (it is what people scan for), then where: "20:00  Fr. · Lokomov · 4 Min.".
+ * @use The when-and-where line of an event card, passed as `meta` to `CardFrame`. `stubOf` gives the time.
+ * @not A detail page's deciding line (`DecisionLine`). A date or time tile leading a row (`StubTile`). A time set in the display font by hand.
+ */
 export function EventMeta({ time, where }: { time: string; where: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm }}>
@@ -45,7 +50,11 @@ export function EventMeta({ time, where }: { time: string; where: string }) {
   );
 }
 
-/** The deal line: what the deal is doing right now (`useDealState`), then the deal. `compact`: one small line (the feed's rows). */
+/**
+ * The deal line: what the deal is doing right now (`useDealState`), then the deal. `compact`: one small line (the feed's rows).
+ * @use The deal in one line on a feed card or row: its state, then the group size and the perk. `compact` on a `FeedRow`.
+ * @not The deal on an event or place page (`DealBox`). The deal on a picture (`DealSticker`). Inside a `CardFrame`, which renders it from `deal`.
+ */
 export function DealLine({ tier, dealState, compact }: { tier: { minGroupSize: number; perk: string }; dealState?: string; compact?: boolean }) {
   const brand = useBrand();
   return (
@@ -64,6 +73,9 @@ export function DealLine({ tier, dealState, compact }: { tier: { minGroupSize: n
 /**
  * The shared card: picture on top (with the kind pill and the deal sticker), then title, one meta line, the deal.
  * Hierarchy: picture → title → when/where → deal → small facts. `noImage` entries get the same body without a picture.
+ * @use The body of a card for an event or a place, inside the pressable that is the card: the feed's `EventCard` and `PlaceCard`, and the dashboard's preview of them.
+ * @not In a screen: take the finished cards from `screens/feed/event-card.tsx` (`EventCard`, `PlaceCard`, `PickCard`, `LeadCard`, `FeedRow`). A box of text (`Card`). A link's card (`LinkCard`).
+ * @limit It draws no surface: the caller spreads `cardSurface` on its `Touchable`. `zoom` only inside a `Link`.
  */
 export function CardFrame({
   kind,
@@ -71,6 +83,7 @@ export function CardFrame({
   title,
   image,
   credit,
+  crop,
   noImage,
   categories,
   deal,
@@ -88,6 +101,7 @@ export function CardFrame({
   title: string;
   image: string | null;
   credit?: Credit | null;
+  crop?: Crop | null;
   noImage: boolean;
   categories: string[];
   deal: Teaser;
@@ -108,7 +122,7 @@ export function CardFrame({
   const tier = deal?.firstTier;
   const picture = (
     <View style={dimmed ? { opacity: unfitOpacity } : undefined}>
-      <Media image={image} credit={credit} kind={kind} seed={id} categories={categories}>
+      <Media image={image} credit={credit} crop={crop} kind={kind} seed={id} categories={categories}>
         <KindPill kind={kind} onMedia />
         {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
       </Media>
