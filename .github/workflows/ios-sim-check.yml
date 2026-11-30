@@ -10,7 +10,11 @@ on: workflow_dispatch
 jobs:
   check:
     runs-on: macos-latest
-    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [light, dark]
+    timeout-minutes: 90
     env:
       EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
       EXPO_PUBLIC_CONVEX_SITE_URL: ${{ vars.EXPO_PUBLIC_CONVEX_SITE_URL }}
@@ -88,25 +92,20 @@ jobs:
         run: |
           curl -fsSL "https://get.maestro.mobile.dev" | bash
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
-      # What is on screen, with labels and frames: for writing taps into the tour.
-      - name: Feed hierarchy
-        continue-on-error: true
-        run: maestro --udid "$UDID" hierarchy > out/hierarchy-feed.json
-      - name: Tour (light)
+      # Maestro keeps the screenshots in its own folder, under the path the flow names.
+      - name: Tour
         continue-on-error: true
         run: |
-          mkdir -p out/light && xcrun simctl ui "$UDID" appearance light
-          maestro --udid "$UDID" test -e MODE=light .maestro/tour.yaml
-      - name: Tour (dark)
-        continue-on-error: true
+          xcrun simctl ui "$UDID" appearance ${{ matrix.mode }}
+          maestro --udid "$UDID" test -e MODE=${{ matrix.mode }} .maestro/tour.yaml
+      - if: always()
         run: |
-          mkdir -p out/dark && xcrun simctl ui "$UDID" appearance dark
-          maestro --udid "$UDID" test -e MODE=dark .maestro/tour.yaml
-      - run: cp -R ~/.maestro/tests out/maestro-logs 2>/dev/null || true
-        if: always()
+          mkdir -p out/tour out/maestro
+          find ~/.maestro/tests -path '*takeScreenshot*' -name '*.png' -exec cp {} out/tour/ \; || true
+          find ~/.maestro/tests -name '*.log' -exec cp {} out/maestro/ \; || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-sim-check
+          name: ios-sim-check-${{ matrix.mode }}
           path: out
           retention-days: 7
