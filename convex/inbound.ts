@@ -1,5 +1,6 @@
 // Mail in (docs/tech/ADMIN.md "Conversations"): Resend "Receiving" POSTs email.received to /resend/inbound (http.ts),
-// we fetch the body and file it into its conversation, or into the inbox's `mail` lane when we can't. Never auto-answers.
+// we fetch the body and file it into its conversation, or into the inbox's `mail` lane when we can't. A person's mail to
+// our contact address gets a receipt (at most one a day); nothing else is answered automatically.
 // Never logs bodies or addresses: reasons and ids only.
 import { ConvexError, v } from 'convex/values';
 
@@ -12,12 +13,20 @@ import { env } from './lib/env';
 import { tryHit } from './lib/rateLimit';
 import { addressOf, AUTO_HEADERS, BODY_MAX, cap, contactBody, cutQuote, isAutoReply, RAW_MAX, replyToken, textOf } from './lib/reply';
 import { post, threadFor } from './lib/thread';
-import { HOUR } from './lib/time';
+import { mailTo } from './lib/send';
+import { DAY, HOUR } from './lib/time';
 import { claimKey, clearClaim } from './lib/inbox';
 
 const MAX_ATTEMPTS = 5;
 const BACKOFF_MS = 5_000;
 const MAILS_PER_HOUR = 30; // per thread: a looping mail client must not flood a conversation
+const RECEIPT = {
+  preheader: 'Wir melden uns, sobald wir sie gelesen haben.',
+  title: 'Angekommen.',
+  lines: ['Danke für deine Nachricht. Sie ist bei uns, und wir antworten dir so bald wie möglich.'],
+  after: ['Willst du noch etwas ergänzen? Antworte einfach auf diese Mail.'],
+  footer: 'Du bekommst diese Mail, weil du uns geschrieben hast.',
+};
 
 /** From the webhook: one row per Resend mail id (retries of the same event are no-ops), then the body is fetched. */
 export const accept = internalMutation({
@@ -111,8 +120,8 @@ async function senderOf(ctx: MutationCtx, thread: Doc<'threads'>, from: string):
 
 /**
  * Decides where a fetched mail goes: the thread its reply address names, else the sender's own conversation (mail to
- * our contact address, from anyone); `skipped` (auto-reply, only a quote); or `unmatched` (the mail lane) when it names
- * a venue's thread but the sender is not one of its members.
+ * our contact address, from anyone); `skipped` (auto-reply to a conversation, only a quote); or `unmatched` (the mail
+ * lane) when it is automated mail to our contact address, or names a venue's thread but the sender is not one of its members.
  */
 export const file = internalMutation({
   args: {
@@ -133,7 +142,6 @@ export const file = internalMutation({
       return null;
     };
     const auto = isAutoReply({ headers: a.headers, from: a.from, subject: a.subject });
-    if (auto) return set('skipped', `auto: ${auto}`);
     const cut = cap(cutQuote(a.text), BODY_MAX);
     const token = replyToken(a.to, env.REPLY_DOMAIN);
     const thread = token
@@ -142,6 +150,9 @@ export const file = internalMutation({
           .withIndex('by_token', (q) => q.eq('token', token))
           .first()
       : null;
+    // Automated mail to our contact address (sign-in codes, store notices) goes to the mail lane uncut, never answered;
+    // an auto-reply to one of our conversations (out of office, bounce) is dropped.
+    if (auto) return thread ? set('skipped', `auto: ${auto}`, { threadId: thread._id }) : set('unmatched', 'automated', { text: cap(a.text, BODY_MAX) });
     if (!thread) {
       // Not an answer to one of our conversations: mail to our contact address, from anyone. It gets a conversation of
       // its own, by sender address, so we can answer it. shortcut: a venue member writing from the sign-in address lands
@@ -154,6 +165,12 @@ export const file = internalMutation({
       if (!(await tryHit(ctx, `mailin:${own._id}`, MAILS_PER_HOUR, HOUR))) return set('unmatched', 'rate limited', { threadId: own._id, text: cut });
       const posted = await post(ctx, own, { from: 'venue', via: 'mail', body, raw: cap(a.text, RAW_MAX) });
       await set('posted', 'contact', { threadId: own._id });
+      // A person's mail gets one receipt per sender a day. Not when DMARC fails: a forged sender would turn us into a
+      // mailer at someone else. Auto-Submitted keeps their autoresponder from answering the receipt.
+      if (a.dmarc !== 'fail' && (await tryHit(ctx, `mailack:${own._id}`, 1, DAY))) {
+        const replyTo = env.REPLY_DOMAIN ? `t-${own.token}@${env.REPLY_DOMAIN}` : undefined;
+        await mailTo(ctx, email, 'Deine Nachricht ist angekommen', RECEIPT, 2000, { replyTo, headers: { 'Auto-Submitted': 'auto-replied' } });
+      }
       return posted;
     }
     const sender = await senderOf(ctx, thread, a.from);
