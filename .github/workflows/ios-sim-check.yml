@@ -5,7 +5,14 @@
 # Changed the build step? Bump the v1 in the cache key.
 name: iOS simulator check
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: tour = every guest page, detail = event, place and a collected plan
+        type: choice
+        options: [tour, detail]
+        default: tour
 
 jobs:
   check:
@@ -97,7 +104,7 @@ jobs:
         continue-on-error: true
         run: |
           xcrun simctl ui "$UDID" appearance ${{ matrix.mode }}
-          maestro --udid "$UDID" test -e MODE=${{ matrix.mode }} .maestro/tour.yaml
+          maestro --udid "$UDID" test -e MODE=${{ matrix.mode }} .maestro/${{ inputs.flow }}.yaml
       - if: always()
         run: |
           mkdir -p out/tour out/maestro
