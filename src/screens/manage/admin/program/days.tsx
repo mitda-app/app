@@ -65,9 +65,6 @@ const EventCard = memo(function EventCard({ e, wide, selected, onOpen, onAccept 
   return (
     <View
       style={{
-        // Desk: three to a row, and a day's last card keeps its size instead of filling the row.
-        flexGrow: wide ? 0 : 1,
-        flexBasis: wide ? '31%' : '100%',
         gap: space.sm,
         padding: space.md,
         borderRadius: radius.md,
@@ -153,9 +150,13 @@ const DayBlock = memo(function DayBlock({
   const suggestions = shown.filter((e) => e.suggestion);
   const cut = wide && !all && events.length > SHOWN ? SHOWN - 1 : events.length;
   const card = (e: Summary, i: number) => (
-    <StaggerRow key={e._id} index={i}>
-      <EventCard e={e} wide={wide} selected={e._id === selected} onOpen={onOpen} onAccept={onAccept} />
-    </StaggerRow>
+    // The row item sizes here, outside the stagger's column: inside it a flexBasis would set the card's height.
+    // Desk: three to a row, and a day's last card keeps its size instead of filling the row.
+    <View key={e._id} style={{ flexGrow: wide ? 0 : 1, flexBasis: wide ? '31%' : '100%' }}>
+      <StaggerRow index={i}>
+        <EventCard e={e} wide={wide} selected={e._id === selected} onOpen={onOpen} onAccept={onAccept} />
+      </StaggerRow>
+    </View>
   );
   const cards = { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm } as const;
   return (

@@ -4,7 +4,7 @@ export const de = {
   when: 'Wann?',
   day: 'Tag',
   time: 'Uhrzeit',
-  whenError: 'Die Zeit ließ sich nicht ändern. Versuch’s nochmal.',
+  whenError: 'Die Zeit ließ sich nicht ändern. Versuch’s noch mal.',
   // Under "Wann?": the planner decides, we only say what the opening hours say.
   closedAt: 'Laut Öffnungszeiten dann geschlossen: %{places}',
   closedThen: 'Dann geschlossen',

@@ -24,13 +24,14 @@ import { postReport } from '@/utils/site';
 
 /**
  * The /report page. Sent: the form gives way to a thank-you line. `kind: 'round'`: about one person in the round
- * (`about`, the host when unset; `name` for the title), with the round's reasons and no DSA notice.
+ * (`about`, the host when unset; `name` for the title), with the round's reasons and no DSA notice. An event or place's
+ * `name`, when given, opens the subtitle so the form says what it is about.
  * @use The body of the pushed page `/report` (`src/app/report.tsx`). Screens open that route: `reportItem` in a page's ··· menu, "Melden" on a round page.
  * @not Rendered inside another screen or in a sheet: a sheet can't scroll, so the keyboard covers the send button. A second report form: add the kind here.
  * @limit A pushed page despite its name: it brings its own `Page`.
  */
-export function ReportSheet(props: { kind: ReportKind; id: string } | { kind: 'round'; id: string; about?: string; name: string }) {
-  const { kind, id } = props;
+export function ReportSheet(props: { kind: ReportKind; id: string; name?: string } | { kind: 'round'; id: string; about?: string; name: string }) {
+  const { id } = props;
   const back = useGoBack();
   // Android: the view measures from below the header, so the keyboard's overlap is short by the header's height.
   const headerHeight = useHeaderHeight();
@@ -46,8 +47,7 @@ export function ReportSheet(props: { kind: ReportKind; id: string } | { kind: 'r
   const mail = dsa ? email.trim() : '';
 
   const submit = async () => {
-    if (!reason) return fail(t('report.needReason'));
-    if (dsa && !note.trim()) return fail(t('report.needNote'));
+    if (!reason) return;
     if (mail && !isEmail(mail)) return fail(t('report.badEmail'));
     const text = note.trim() || undefined;
     const send =
@@ -66,22 +66,26 @@ export function ReportSheet(props: { kind: ReportKind; id: string } | { kind: 'r
     // A page, not a sheet: a sheet can't scroll, so the keyboard covered the send button. Dragging down puts the keyboard away.
     <Page
       title={props.kind === 'round' ? t('social.rounds.reportTitle', { name: props.name }) : t('report.title')}
-      subtitle={t(kind === 'round' ? 'social.rounds.reportBody' : 'report.body')}
+      subtitle={props.kind === 'round' ? t('social.rounds.reportBody') : props.name ? t('report.bodyNamed', { name: props.name }) : t('report.body')}
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode={process.env.EXPO_OS === 'ios' ? 'interactive' : 'on-drag'}>
       <Section>
         <ChoiceChips single options={reasons} value={reason ? [reason] : []} onChange={([r]) => setReason(r)} />
-        <Field label={t(dsa ? 'report.noteIllegal' : 'report.note')} value={note} onChangeText={setNote} multiline maxLength={NOTE_MAX} />
+        <Field label={t(dsa ? 'report.noteIllegal' : 'report.note')} value={note} onChangeText={setNote} placeholder={props.kind === 'round' || dsa ? undefined : t('report.notePlaceholder')} multiline maxLength={NOTE_MAX} />
         {dsa ? (
           <Appear>
             <Field label={t('report.email')} hint={t('report.emailHint')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={EMAIL_MAX} />
           </Appear>
         ) : null}
       </Section>
-      {/* The email field comes and goes above: the button glides with the section's edge. */}
+      {/* The email field comes and goes above: the button glides with the section's edge. The error line takes room
+          only while it shows, and the button glides down for it. Not ready (no reason, or the DSA notice without its
+          reason in words): the button is off, so there is nothing to explain. */}
       <Animated.View layout={slide} style={{ gap: space.sm }}>
-        <StatusLine text={error} error reserve />
-        <Button label={t('report.send')} busy={busy} onPress={submit} />
+        <StatusLine text={error} error />
+        <Animated.View layout={slide}>
+          <Button label={t('report.send')} busy={busy} disabled={!reason || (dsa && !note.trim())} onPress={submit} />
+        </Animated.View>
       </Animated.View>
     </Page>
   );

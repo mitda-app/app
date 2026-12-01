@@ -136,14 +136,13 @@ export function HomeSheet() {
         maxLength={80}
       />
       <StatusLine text={error} error />
-      {/* Under the field: "Mein Standort" until there is something to look up, then skeleton, no match or the results,
+      {/* Under the field: "Meinen Standort" until there is something to look up, then skeleton, no match or the results,
           each fading into the next. It glides when the error line comes or goes. */}
       <Animated.View layout={slide}>
         <Swap id={q.length < 2 ? 'start' : shown === undefined ? 'loading' : shown.length === 0 ? 'empty' : 'results'}>
           {q.length < 2 ? (
-            <Section>
-              <ListRow icon="location" title={locating ? t('home.locating') : t('home.useLocation')} onPress={locating ? undefined : useMyLocation} />
-            </Section>
+            // An action, not a page: a button under the field, not a row with a chevron.
+            <Button variant="tonal" icon="location" label={locating ? t('home.locating') : t('home.useLocation')} busy={locating} onPress={useMyLocation} />
           ) : shown === undefined ? (
             <Skeleton height={touchTarget * 2} />
           ) : shown.length === 0 ? (

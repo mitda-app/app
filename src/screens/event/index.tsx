@@ -14,19 +14,22 @@ import { useAddToCalendar } from '@/components/add-to-calendar';
 import { AwarenessList } from '@/components/awareness';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { DealBox } from '@/components/deal-box';
+import { DealBox, useDealClaim } from '@/components/deal-box';
 import { CancelledLine, DecisionLine, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
+import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
 import { reportItem } from '@/components/legal';
 import { LinkRail } from '@/components/link-card';
 import { PhotoCredit } from '@/components/media';
 import { Appear, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
-import { ShareButton } from '@/components/share-button';
+import { ShareButton, useStoryShare } from '@/components/share-button';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, space } from '@/constants/theme';
+import { categoryColor, space, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useHomeStop } from '@/hooks/use-home';
+import { useShareLink } from '@/hooks/use-share-link';
 import { useNearText } from '@/hooks/use-near';
 import { useSeen } from '@/hooks/use-seen';
 import { busyLabel, phaseLabel } from '@/hooks/use-tonight';
@@ -93,6 +96,8 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   const signals = useSignals();
   const place = event.place;
   const near = useNearText(place);
+  // The transit data credit only once the way home can show a connection (a home is set).
+  const { home } = useHomeStop();
   // "Wie war's?" (docs/tech/VISITS.md): at the place while it runs is a sign of having been there. Never asks for the location.
   useNearHint(event);
   const route = useRoute(place);
@@ -110,7 +115,12 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   const price = formatPrice(event);
   const source = event.source === 'sample' ? t('event.sourceSample') : event.source;
   const live = !event.cancelled;
-  // The sticker follows what the deal box shows this viewer (docs/tech/AGE.md).
+  // The deal as this viewer sees it, and its claim: the page's bar and its deal section read the same one.
+  const dealClaim = useDealClaim(live ? event.deal : null);
+  const brand = useBrand();
+  const shareLink = useShareLink();
+  const toStory = useStoryShare(`/e/${event._id}`, live ? { kind: 'e', id: event._id } : undefined);
+  // The round section's teaser follows what the deal section shows this viewer (docs/tech/AGE.md).
   const deal = event.deal ? dealFor(event.deal, age)?.deal : undefined;
   const tier = deal ? firstTier(deal) : undefined;
   // Social proof is a sticker on the picture; a page without one keeps it in the eyebrow.
@@ -126,8 +136,8 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   return (
     <DetailPage
       title={event.title}
-      {...heroOf('event', event)}
-      sticker={live ? detailStickers(proof, tier) : null}
+      {...heroOf('event', event, true)}
+      sticker={live ? detailStickers(proof) : null}
       // Double tap only ever saves; on a saved entry it just pops the mark.
       onDoubleTap={() => {
         learn('doubleTap');
@@ -136,16 +146,32 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       bar={
         live ? (
           <>
-            {/* The one filled button of the page, always: the plan is what the group votes on (PRODUCT §3 P2). */}
-            <Button
-              icon={inPlan ? 'inPlan' : 'addToPlan'}
-              label={inPlan ? t('plan.inPlan') : t('plan.add')}
-              accessibilityState={{ checked: inPlan }}
-              style={{ flex: 1 }}
-              onPress={() => addToPlan(event._id)}
-            />
+            {/* The one filled button of the page: the deal while it can be claimed (owner, 2026-12-01), else the plan,
+                which is what the group votes on (PRODUCT §3 P2). Under the deal the plan keeps its icon and sharing goes
+                into the menu: the bar holds one filled button and two icons. */}
+            {dealClaim?.action ? (
+              <>
+                <Button icon="deal" label={dealClaim.action.label} style={{ flex: 1 }} onPress={dealClaim.action.onPress} busy={!dealClaim.action.onPress} />
+                <IconButton
+                  icon={inPlan ? 'inPlan' : 'addToPlan'}
+                  label={inPlan ? t('plan.inPlan') : t('plan.add')}
+                  iconSize="body"
+                  color={inPlan ? brand.selected : undefined}
+                  accessibilityState={{ checked: inPlan }}
+                  onPress={() => addToPlan(event._id)}
+                />
+              </>
+            ) : (
+              <Button
+                icon={inPlan ? 'inPlan' : 'addToPlan'}
+                label={inPlan ? t('plan.inPlan') : t('plan.add')}
+                accessibilityState={{ checked: inPlan }}
+                style={{ flex: 1 }}
+                onPress={() => addToPlan(event._id)}
+              />
+            )}
             <SaveButton kind="event" id={event._id} name={event.title} />
-            <ShareButton compact path={`/e/${event._id}`} title={event.title} />
+            {dealClaim?.action ? null : <ShareButton compact path={`/e/${event._id}`} title={event.title} story={{ kind: 'e', id: event._id }} />}
           </>
         ) : (
           <ShareButton path={`/e/${event._id}`} title={event.title} />
@@ -154,9 +180,11 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       // The title block wears the category's soft colour; the picture fades into it.
       tint={categoryColor(event.categories).soft}
       menu={[
+        ...(dealClaim?.action ? [{ title: t('action.share'), icon: 'share' as const, onPress: () => void shareLink(`/e/${event._id}`, event.title) }] : []),
+        ...(dealClaim?.action && toStory ? [{ title: t('action.shareStory'), icon: 'story' as const, onPress: toStory }] : []),
         ...(place ? [{ title: t('action.showOnMap'), icon: 'map' as const, onPress: () => showOnMap(place) }] : []),
         { title: t('less.mine'), icon: 'minus', onPress: () => openWhy({ item: event }) },
-        reportItem('event', event._id),
+        reportItem('event', event._id, event.title),
       ]}
       head={
         <PageTitle
@@ -188,7 +216,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
         </PageTitle>
       }>
       {/* The deal is the reason to go as a group: it comes before the facts. */}
-      {event.deal && live ? <DealBox deal={event.deal} /> : null}
+      {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
       {/* The venue's own words: after the reason to go together, before the facts and the line-up. */}
       <AboutText text={event.description} alt={event.descriptionAlt} />
@@ -272,7 +300,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
               {t('event.verified', { date: formatDate(event.verifiedAt) })}
             </ThemedText>
             {event.credit && !event.noImage ? <PhotoCredit credit={event.credit} /> : null}
-            {live && place ? (
+            {live && place && home ? (
               <ThemedText variant="caption" tone="secondaryLabel">
                 {t('home.credit')}
               </ThemedText>

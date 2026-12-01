@@ -15,8 +15,10 @@ import { Appear } from '@/components/motion';
 import { useToast } from '@/components/toast';
 import { avatar, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { firstName, useMe } from '@/hooks/use-me';
+import { shareHome, useSayHome } from '@/hooks/use-say-home';
 import { t } from '@/i18n';
-import { formatShort } from '@/utils/format';
+import { formatShort, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 import { people } from '@/utils/people';
@@ -46,7 +48,8 @@ export function useCrewTonight(hour: number, on: boolean) {
 
 /**
  * My "Ich bin heute unterwegs" switch, the crew members out tonight (each with "Bin dabei"), then the crew's fixed
- * plans of the next week. Everything optimistic: the server's answer only confirms it. `max`: how many crew plans
+ * plans of the next week. Late in the night, when I'm out or with someone, the switch makes way for "Bin daheim";
+ * once said, a row offers the same news for WhatsApp, and crew I was with show as home. Everything optimistic: the server's answer only confirms it. `max`: how many crew plans
  * (Pläne shows a few, /crew all). `titled`: each part under its own group header (/crew; Pläne has one for all).
  */
 export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out; upcoming: Upcoming; tonight?: Tonight | null; max?: number; titled?: boolean }) {
@@ -63,6 +66,8 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
       if (shown) store.setQuery(api.crew.out, args, { ...shown, mine: on ? { event: shown.mine?.event ?? tonight ?? null, joined: shown.mine?.joined ?? [] } : null });
     }
   });
+  const sayHome = useSayHome();
+  const myName = firstName(useMe()?.name);
   const join = useMutation(api.crew.joinOut).withOptimisticUpdate((store, { userId, on }) => {
     for (const { args, value: shown } of store.getAllQueries(api.crew.out)) {
       if (shown) store.setQuery(api.crew.out, args, { ...shown, others: shown.others.map((o) => (o.userId === userId ? { ...o, iJoined: on } : o)) });
@@ -74,14 +79,46 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
   const where = mine?.event ? (mine.event.placeName ?? mine.event.title) : null;
   const hint = mine ? [where ? t('social.crew.outToldAt', { where }) : t('social.crew.outTold'), joined(mine.joined)].filter(Boolean).join(' · ') : t('social.crew.outHint');
   const plans = max ? upcoming.slice(0, max) : upcoming;
+  // "Bin daheim" (convex/home.ts): instead of the switch once the night winds down and I'm out or with someone.
+  const home = out.home;
+  const homeRow = home !== null || (out.homeLeads && (!!mine || out.with.length > 0));
+  const told = out.with.length ? t('social.home.youHomeTold', { time: home ? formatTime(home) : '', who: people(out.with), count: out.with.length }) : home ? formatTime(home) : undefined;
 
   return (
     <View style={{ gap: titled ? space.xl : space.sm }}>
       <Section title={titled ? t('social.crew.tonightTitle') : undefined}>
-        {/* The native switch owns its haptic. */}
-        <SwitchRow label={t('social.crew.out')} hint={hint} value={!!mine} onValueChange={(on) => setOut({ on, eventId: on ? tonight?._id : undefined }).catch(fail)} />
+        {homeRow ? (
+          // Its title and line cross-fade from "unterwegs" to "daheim"; the button keeps its size, only its icon turns.
+          <ListRow
+            key="home"
+            leading={<AvatarStack names={[myName || t('social.rounds.me')]} />}
+            title={t(home ? 'social.home.youHome' : 'social.home.youOut')}
+            subtitle={home ? told : out.with.length ? t('social.home.youOutWith', { who: people(out.with) }) : hint}
+            trailing={
+              <Button
+                variant="tonal"
+                icon={home ? 'check' : 'home'}
+                label={t('social.home.say')}
+                accessibilityState={{ checked: home !== null }}
+                onPress={() => {
+                  if (home) return;
+                  haptic.success();
+                  sayHome().catch(fail);
+                }}
+              />
+            }
+          />
+        ) : (
+          // The native switch owns its haptic.
+          <SwitchRow key="out" label={t('social.crew.out')} hint={hint} value={!!mine} onValueChange={(on) => setOut({ on, eventId: on ? tonight?._id : undefined }).catch(fail)} />
+        )}
+        {home !== null ? <ListRow key="whatsapp" icon="share" title={t('social.home.whatsapp')} accessibilityRole="button" onPress={() => void shareHome()} /> : null}
         {out.others.map((o) => {
           const line = o.event ? [o.event.title, o.event.placeName].filter(Boolean).join(' · ') : null;
+          // Home: only the people who were with them see the row, so there is nothing left to join.
+          if (o.home !== null) {
+            return <ListRow key={o.userId} leading={<AvatarStack names={[o.name]} />} title={t('social.home.isHome', { name: o.name })} subtitle={formatTime(o.home)} />;
+          }
           return (
             <ListRow
               key={o.userId}

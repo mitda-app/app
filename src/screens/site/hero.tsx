@@ -339,7 +339,8 @@ export function Hero({ week, now, onGo }: { /** The week from `now`, in time ord
           </ThemedText>
           {onGo ? (
             <Cta enter={4} label={t('site.hero.cta')} onPress={onGo}>
-              <SiteLink href="/get" label={t('site.nav.app')} chevron />
+              {/* In the app there is no app to get. */}
+              {web ? <SiteLink href="/get" label={t('site.nav.app')} chevron /> : null}
             </Cta>
           ) : (
             <View {...m('in', 4)}>

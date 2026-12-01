@@ -45,7 +45,8 @@ export function SectionHeader({ title, level = 'group', accessory }: { title: st
   return (
     <View
       style={[
-        { gap: space.md, paddingHorizontal: level === 'group' ? space.xs : 0 },
+        // Both levels on the content's edge, with the cards, titles and chips: an inset of its own read as a slip.
+        { gap: space.md },
         stack ? { alignItems: 'flex-start', gap: space.xs } : { flexDirection: 'row', alignItems: 'center' },
       ]}>
       {/* A count or a name that changes while it is showing cross-fades. */}

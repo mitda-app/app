@@ -1,3 +1,5 @@
+import { useIsFocused } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
 import { Text, View } from 'react-native';
 
 import { space } from '@/constants/theme';
@@ -38,8 +40,13 @@ export function Venues() {
   // Every button goes to the form at the bottom: no account, no search (venue-form.tsx).
   const join = () => jumpTo('join');
   const [empty, groups] = t('site.venues.title').split('\n');
+  const focused = useIsFocused();
   return (
-    <SitePage overlay={<JoinBar top="join-top" bottom="join" text={t('site.venues.bar')} cta={t('site.venues.cta')} onPress={join} />}>
+    <SitePage
+      top="ink"
+      overlay={<JoinBar top="join-top" bottom="join" text={t('site.venues.bar')} cta={t('site.venues.cta')} onPress={join} />}>
+      {/* The ink hero runs up under the app's bar in light and dark: its clock and battery go light. */}
+      {process.env.EXPO_OS !== 'web' && focused ? <StatusBar style="light" /> : null}
       {/* week.tsx knows SiteHero's two flex-bases: from the width at which they sit side by side, the picture plays on load. */}
       <SiteHero tone="ink" eyebrow={t('site.venues.eyebrow')} art={<EmptyTuesday hero />}>
         {/* The empty evening pale, the groups in flamingo: the picture beside it in two lines. */}

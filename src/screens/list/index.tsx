@@ -18,7 +18,7 @@ import { Appear, fadeOut, skeletonOut, slide, Swap } from '@/components/motion';
 import { Page, pageContent, PageTitle } from '@/components/page';
 import { DetailMissing } from '@/components/detail';
 import { OnToolbar } from '@/components/fab';
-import { Message } from '@/components/screen-state';
+import { Message, VisibleCenter } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { SignUpPrompt } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
@@ -144,19 +144,32 @@ export function SaveButton(item: Item) {
   );
 }
 
-/** "Auf welche Liste?" (/save, a formSheet): a check per list, and a field for a new one. */
-export function SaveSheet({ kind, id }: Item) {
+/** "Welche Liste?" (/save, a formSheet): a check per list, and a field for a new one. */
+export function SaveSheet({ kind, id }: { kind: Item['kind']; id?: string }) {
   const brand = useBrand();
   const close = useGoBack();
-  const lists = useQuery(api.lists.forItem, { kind, id });
+  const router = useRouter();
+  const gate = useGate();
+  // No id: no query (its argument check would throw and take the screen below down with it).
+  const lists = useQuery(api.lists.forItem, id ? { kind, id } : 'skip');
   const toggle = useToggle();
   const create = useMutation(api.lists.create);
   const [title, setTitle] = useState('');
   const { run, busy, error, setError, fail } = useListRun();
+  // A guest who reached the sheet by a link: the sign-in first, as the bookmark does.
   const add = async () => {
-    if (await run(() => create({ title, kind, id }))) close();
+    if (id && gate('save') && (await run(() => create({ title, kind, id })))) close();
   };
 
+  if (!id) {
+    return (
+      <Sheet
+        title={t('social.lists.saveGoneTitle')}
+        body={t('social.lists.saveGone')}
+        actions={<Button label={t('social.lists.toFeed')} onPress={() => router.replace('/')} />}
+      />
+    );
+  }
   return (
     <Sheet
       title={t('social.lists.sheetTitle')}
@@ -164,7 +177,8 @@ export function SaveSheet({ kind, id }: Item) {
       actions={<Button icon="add" label={t('social.lists.create')} onPress={add} busy={busy} disabled={!title.trim()} />}>
       {/* shortcut: no ScrollView in a fitToContents sheet (sheet.tsx), so 20 lists on a small phone can run past the screen; switch to fixed detents + a list if people hit that. */}
       {lists === undefined ? (
-        <Animated.View exiting={skeletonOut}>
+        // The section's corners, so the placeholder has the shape of the rows it stands for.
+        <Animated.View exiting={skeletonOut} style={{ borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' }}>
           <Skeleton height={touchTarget} />
         </Animated.View>
       ) : lists.length ? (
@@ -193,16 +207,16 @@ export function SaveSheet({ kind, id }: Item) {
           ))}
         </Section>
       ) : null}
-      <Section>
-        <Field
-          label={t('social.lists.newLabel')}
-          value={title}
-          onChangeText={setTitle}
-          placeholder={t('social.lists.newPlaceholder')}
-          autoCapitalize="sentences"
-          maxLength={TITLE_MAX}
-        />
-      </Section>
+      {/* Straight on the sheet: one field needs no card around it. */}
+      <Field
+        flush
+        label={t('social.lists.newLabel')}
+        value={title}
+        onChangeText={setTitle}
+        placeholder={t('social.lists.newPlaceholder')}
+        autoCapitalize="sentences"
+        maxLength={TITLE_MAX}
+      />
     </Sheet>
   );
 }
@@ -218,16 +232,20 @@ export function MyLists() {
   return (
     <Swap id={state}>
       {state === 'guest' ? (
-        <Message icon="heart-stool" title={t('social.lists.promptTitle')} body={t('social.lists.promptSave')} action={{ label: t('social.lists.promptCta'), onPress: () => gate('save') }} />
+        <VisibleCenter tabBar={false}>
+          <Message icon="heart-stool" title={t('social.lists.promptTitle')} body={t('social.lists.promptSave')} action={{ label: t('social.lists.promptCta'), onPress: () => gate('save'), variant: 'filled' }} />
+        </VisibleCenter>
       ) : !lists ? (
         <Skeleton height={touchTarget * 3} />
       ) : lists.length === 0 ? (
-        <Message
-          icon="heart-stool"
-          title={t('social.lists.emptyTitle')}
-          body={t('social.lists.emptyMine')}
-          action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
-        />
+        <VisibleCenter tabBar={false}>
+          <Message
+            icon="heart-stool"
+            title={t('social.lists.emptyTitle')}
+            body={t('social.lists.emptyMine')}
+            action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+          />
+        </VisibleCenter>
       ) : (
         <Section>
           {lists.map((l, i) => (

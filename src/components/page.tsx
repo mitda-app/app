@@ -127,5 +127,5 @@ export function Page({
  * @not An error of an action on a loaded screen (`StatusLine` above the action). Offline while loading (`OfflineMessage`). Empty or not found (`ScreenMessage`).
  */
 export function RouteError({ retry, body }: Pick<ErrorBoundaryProps, 'retry'> & { body: string }) {
-  return <ScreenMessage icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('feed.retry'), onPress: retry }} />;
+  return <ScreenMessage icon="offline" title={t('feed.errorTitle')} body={body} action={{ label: t('feed.retry'), onPress: retry, variant: 'tonal' }} />;
 }

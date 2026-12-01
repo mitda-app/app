@@ -1,4 +1,4 @@
-import { GlassView } from 'expo-glass-effect';
+import { GlassContainer, GlassView } from 'expo-glass-effect';
 import { useIsFocused } from 'expo-router';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { View, type TextProps, type ViewStyle } from 'react-native';
@@ -10,8 +10,11 @@ import { slide, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { colors, duration, liquidGlass, MaxContentWidth, nativeTabBar, radius, shadow, space, titleBar, touchTarget } from '@/constants/theme';
 import { i18n } from '@/i18n';
+
+import { ScrollEdge } from '../../modules/scroll-edge';
 
 /**
  * The one title style of every tab: the display font, one line, an optional control on the right.
@@ -72,8 +75,10 @@ export const titleBreak = (): Pick<TextProps, 'android_hyphenationFrequency' | '
  * A tab's root screen (owner, 2026-11-27, one mould for every tab): the display title sits at the top and scrolls
  * away with the content (drawn over it, so it never blocks a drag), and only controls stay pinned: `below` rides under
  * the title until it reaches the top, where it stays. No title (the map): `below` is pinned from the start.
- * `below` brings its own floating glass on iOS (`Floating`, `DayBar`); Android and web get one solid bar (the M3 top
- * app bar; the status bar stays solid) that steps up a tone once content scrolls under it. `scrollY` (`useTitleScroll`) moves the title; without it
+ * `below` brings its own floating glass on iOS (`Floating`, `DayBar`), the capsules in one `GlassContainer`; Android and
+ * web get one solid bar (the M3 top app bar; the status bar stays solid) that steps up a tone once content scrolls under
+ * it. iOS 26: the status bar and the pinned row are scroll edge containers (`ScrollEdge`), so the system's scroll edge
+ * effect covers whatever scrolls under them, as it does under a navigation bar. `scrollY` (`useTitleScroll`) moves the title; without it
  * nothing scrolls. Scroll-linked, not an animation, so Reduce Motion keeps it. `children` gets the room to leave at the top.
  * A title that changes (`titleFrom`: see `ScreenTitle`) may wrap onto another line: the controls under it glide to their
  * new place on a spring, and so must the content (a list: `itemLayoutAnimation={slide}`).
@@ -118,6 +123,7 @@ export function TitledScreen({
   useEffect(() => {
     pinAt?.set(travel);
   }, [pinAt, travel]);
+  const Edge = scrollY ? ScrollEdge : View;
   const top = (below ? rest + barHeight : title ? titleHeight : pinned) + titleBar.gap;
   const titleStyle = useAnimatedStyle(() => ({
     transform: [{ translateY: -y.get() }],
@@ -161,6 +167,10 @@ export function TitledScreen({
             </View>
           </Animated.View>
         ) : null}
+        {os === 'ios' && scrollY ? (
+          // The system's scroll edge effect under the status bar (iOS 26; a plain view before).
+          <ScrollEdge pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, height: insets.top }} />
+        ) : null}
         {os === 'android' ? (
           // The status bar stays solid: content never shows through it.
           <View
@@ -182,14 +192,30 @@ export function TitledScreen({
             onLayout={(e) => setBarHeight(Math.ceil(e.nativeEvent.layout.height))}
             style={[
               { position: 'absolute', top: rest, left: 0, right: 0 },
-              // iOS: each control brings its own glass. Elsewhere the bar is one solid surface, no blur over the art.
-              os === 'ios' ? { paddingHorizontal: space.sm } : { paddingVertical: space.sm, backgroundColor: colors.background },
+              // iOS: each control brings its own glass, on the content's edge. Elsewhere the bar is one solid surface, no blur over the art.
+              os === 'ios' ? { paddingHorizontal: space.lg } : { paddingVertical: space.sm, backgroundColor: colors.background },
               barStyle,
             ]}>
             {os === 'ios' ? null : tone}
-            <View pointerEvents="box-none" style={[width, { gap: space.sm }, os === 'ios' ? null : { paddingHorizontal: space.lg }]}>
-              {below}
-            </View>
+            {os === 'ios' ? (
+              // One container: the capsules sample the content together, so they never take different looks. Only over
+              // a list does the row get the scroll edge effect (the map has none to scroll).
+              <Edge pointerEvents="box-none" style={width}>
+                {liquidGlass ? (
+                  <GlassContainer pointerEvents="box-none" style={{ gap: space.sm }}>
+                    {below}
+                  </GlassContainer>
+                ) : (
+                  <View pointerEvents="box-none" style={{ gap: space.sm }}>
+                    {below}
+                  </View>
+                )}
+              </Edge>
+            ) : (
+              <View pointerEvents="box-none" style={[width, { gap: space.sm, paddingHorizontal: space.lg }]}>
+                {below}
+              </View>
+            )}
           </Animated.View>
         ) : null}
       </WithAppBanner>
@@ -231,11 +257,17 @@ export function useTitleScroll() {
  * @limit Only over a tab root's content, in the pinned row. iOS draws the capsule; Android and web get a plain `View`. No `overflow` or `opacity` on it or its parents.
  */
 export function Floating({ style, children }: { style?: ViewStyle; children: ReactNode }) {
+  // The app's scheme, not what is under each capsule: neighbours never flip to light and dark one by one.
+  const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   if (os !== 'ios') return <View style={style}>{children}</View>;
   const shape: ViewStyle = {
     borderRadius: radius.full,
     borderCurve: 'continuous',
     ...style,
   };
-  return liquidGlass ? <GlassView style={shape}>{children}</GlassView> : <View style={[shape, { backgroundColor: colors.surfaceRaised, boxShadow: shadow.floating }]}>{children}</View>;
+  return liquidGlass ? (
+    <GlassView glassEffectStyle="regular" colorScheme={scheme} style={shape}>
+      {children}
+    </GlassView>
+  ) : <View style={[shape, { backgroundColor: colors.surfaceRaised, boxShadow: shadow.floating }]}>{children}</View>;
 }

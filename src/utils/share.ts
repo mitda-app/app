@@ -1,4 +1,5 @@
 import * as Clipboard from 'expo-clipboard';
+import { File, Paths } from 'expo-file-system';
 import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { Share } from 'react-native';
@@ -7,6 +8,9 @@ import { visitorPlatform } from '@/utils/app-links';
 import { trackUse } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
 import { WEB_ORIGIN } from '@/utils/origins';
+import { storyUrl } from '@/utils/site';
+
+import { StoryShare } from '../../modules/story-share';
 
 const web = process.env.EXPO_OS === 'web';
 
@@ -35,6 +39,35 @@ export async function shareLink(path: string, title: string): Promise<'shared' |
     if (web && (e as Error | undefined)?.name !== 'AbortError') return (await copyLink(path)) ? 'copied' : 'failed';
   }
   return 'shared';
+}
+
+/** What can go to an Instagram story: an event (`e`) or an open round (`r`), by id (docs/tech/SHARING.md "Story"). */
+export type StoryOf = { kind: 'e' | 'r'; id: string };
+
+// Meta's app id, which Instagram asks every app that sends it stories for. Empty: no "In deine Story" anywhere.
+const META_APP_ID = process.env.EXPO_PUBLIC_META_APP_ID ?? '';
+let instagram: Promise<boolean> | undefined;
+
+/** "In deine Story" can be offered: a build with the module, an app id, Instagram installed. Asked once per app run. */
+export function storyAvailable(): Promise<boolean> {
+  if (!META_APP_ID || !StoryShare) return Promise.resolve(false);
+  return (instagram ??= StoryShare.available().catch(() => false));
+}
+
+/**
+ * Opens Instagram's story composer with our picture behind and our sticker on top (rendered by the server), and puts the
+ * link on the clipboard for the link sticker. `src=story` on the link is what the Numbers page counts (`storyOpen`).
+ * False when it didn't work (offline, Instagram refused): the caller says so.
+ */
+export async function shareStory(path: string, { kind, id }: StoryOf): Promise<boolean> {
+  trackUse('shareStory');
+  try {
+    const file = (part: 'bg' | 'sticker') => File.downloadFileAsync(storyUrl(kind, id, part), new File(Paths.cache, `story-${kind}-${id}-${part}.png`), { idempotent: true });
+    const [bg, sticker] = await Promise.all([file('bg'), file('sticker')]);
+    return (await StoryShare?.share(META_APP_ID, bg.uri, sticker.uri, publicUrl(`${path}?src=story`))) ?? false;
+  } catch {
+    return false;
+  }
 }
 
 /** Copies the link; false when the browser refuses (no permission, page not focused). */

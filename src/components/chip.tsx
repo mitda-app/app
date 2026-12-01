@@ -43,6 +43,8 @@ export function Chip({ label, selected, onPress, category }: ChipProps) {
         borderRadius: radius.full,
         backgroundColor: colors.fill,
       }}>
+      {/* A hairline, so a plain chip still reads as a control on a light glass sheet; it gives way to the picked fill. */}
+      <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator, opacity: selected ? 0 : 1 }, fade]} />
       {/* The picked fill and label lie over the plain ones and fade in (platform colours don't interpolate), as in DayStrip. */}
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius.full, backgroundColor: bg, opacity: selected ? 1 : 0 }, fade]} />
       <Animated.View style={[{ opacity: selected ? 0 : 1 }, fade]}>

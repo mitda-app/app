@@ -11,7 +11,7 @@ One card per thing at the top of the Pläne tab ("Wie war's gestern?"), four ans
 - A night ends at 06:00 the next morning (`day`, as on redemptions). The card shows from then, until it is answered, at most 7 days.
 - At most 3 cards, surest hint first, then the newest night.
 - An event that was cancelled, taken down or deleted is not asked about.
-- **Sure or not** (owner decision 2026-11-29): only `redeem` and `near` show that someone went. Every other hint is interest, so its card first asks **"Warst du dabei?"** (Ja · Nein, plus "Fand nicht statt"). "Nein" is "War nicht da"; "Ja" shows the other three answers (and "Nochmal?" after "War super"). `pending` says which with `sure`.
+- **Sure or not** (owner decision 2026-11-29): only `redeem` and `near` show that someone went. Every other hint is interest, so its card first asks **"Warst du dabei?"** (Ja · Nein, plus "Fand nicht statt"). "Nein" is "War nicht da"; "Ja" shows the other three answers (and "Noch mal?" after "War super"). `pending` says which with `sure`.
 - **Guests see the card too**, so that it is a reason to sign up: a fixed plan this device knows (it made the plan or voted for the winner) whose evening is over. A tap opens the sign-in sheet (`useGate('visit')`); the tap waits on the device for an hour and is saved right after the sign-in.
 
 ## Hints
@@ -65,7 +65,7 @@ Owner decision, 2026-11-28. Right after **War super** the card turns into an off
 
 - A plan needs two options, so the offer is the lead plus one or two (never more than three; one date per series). **Fewer than two: no offer**, and the card leaves with the thanks, as after any other answer.
 - Never something cancelled, taken down, already begun or outside the person's legal age ([AGE.md](AGE.md); an unknown age fits everything). Checked when the offer shows (`again.offer` is a live query, so an option that is cancelled meanwhile drops out) and again by `plans.create` when the plan is made.
-- **The card:** in place of the four answers "Nochmal?", the lead with its date ("Kneipenquiz · Di., 8.12., 20:00"), the others in one quiet line ("Oder: …"), the filled "Wer ist mitda?" and a plain "Heute nicht", which lets the card leave. The button makes the plan through `useSharePlan` (`shareOffer`: these options instead of the tray, which stays as it is; a place's proposed time becomes `plans.at`) and opens the share sheet, where "Crew Bescheid sagen" sends the crew its push and "Wann?" can still move a place's time.
+- **The card:** in place of the four answers "Noch mal?", the lead with its date ("Kneipenquiz · Di., 8.12., 20:00"), the others in one quiet line ("Oder: …"), the filled "Wer ist mitda?" and a plain "Heute nicht", which lets the card leave. The button makes the plan through `useSharePlan` (`shareOffer`: these options instead of the tray, which stays as it is; a place's proposed time becomes `plans.at`) and opens the share sheet, where "Crew Bescheid sagen" sends the crew its push and "Wann?" can still move a place's time.
 - No numbers anywhere (PRODUCT §4): hype only orders the fill.
 
 ## Data
@@ -85,8 +85,8 @@ Deleted with the account (`removeUserVisits`) and after 3 years (`visits.cleanup
 - `convex/lib/visits.ts`: the pure rules with tests (hints and their order, which give a push, a night's bounds, dedupe, the cap, who a plan speaks for, the location check).
 - `convex/visits.ts`: `pending` (the cards), `answer`, `hint`, `tonight` (the device's check), `morning`, `cleanup`, `visitedBy` (crew line), `removeUserVisits`.
 - Client: `src/screens/plans/visit-card.tsx` (`VisitCards`, mounted at the top of the Pläne tab), `src/hooks/use-visit-hint.ts` (`useNearHint` on the event page, `useTonightHint` via `src/components/tonight-hint.tsx` at the root), copy in `src/i18n/visits.ts`.
-- `VisitCards` takes `afterSuper(visit, done)`: what a card shows instead of the answers right after "War super" (for the "Nochmal?" offer). The card stays until `done()` is called.
-- "Nochmal?": `convex/lib/again.ts` (the ladder, pure, with tests: `again`, `placeAt`, `similar`), `convex/again.ts` (`offer`: loads the candidates, one read of the city's next 14 days plus the series' next dates), `src/screens/plans/again.tsx` (`Again`, passed as `afterSuper` in the Pläne tab), copy in `src/i18n/again.ts`.
+- `VisitCards` takes `afterSuper(visit, done)`: what a card shows instead of the answers right after "War super" (for the "Noch mal?" offer). The card stays until `done()` is called.
+- "Noch mal?": `convex/lib/again.ts` (the ladder, pure, with tests: `again`, `placeAt`, `similar`), `convex/again.ts` (`offer`: loads the candidates, one read of the city's next 14 days plus the series' next dates), `src/screens/plans/again.tsx` (`Again`, passed as `afterSuper` in the Pläne tab), copy in `src/i18n/again.ts`.
 
 ## Open
 
@@ -97,4 +97,4 @@ Deleted with the account (`removeUserVisits`) and after 3 years (`visits.cleanup
 - An answer can't be changed afterwards: the card is gone. `visits.answer` would take it.
 - A "super" for an event speaks for its place in the hype job, not for the next dates of its series.
 - The morning job reads each source up to 2000 rows per run and the plans without an index on the winner; fine for one city.
-- "Nochmal?" is asked for after the tap, so the card is briefly just its title before the offer fades in. It reads at most 500 events of the city's next 14 days and filters in memory; fine for one city. A place's original time (the redemption, the plan's `at`) is not carried on the visit, so a place is always proposed for 20:00. When a closed day moves that proposal a week or more ahead, the share sheet's "Wann?" strip (seven days) marks no day; the time is kept and can still be changed.
+- "Noch mal?" is asked for after the tap, so the card is briefly just its title before the offer fades in. It reads at most 500 events of the city's next 14 days and filters in memory; fine for one city. A place's original time (the redemption, the plan's `at`) is not carried on the visit, so a place is always proposed for 20:00. When a closed day moves that proposal a week or more ahead, the share sheet's "Wann?" strip (seven days) marks no day; the time is kept and can still be changed.

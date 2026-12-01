@@ -1,10 +1,10 @@
 import { Link, Stack, type Href } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
-import { ScreenTitle } from '@/components/screen-title';
+import { Page, PageTitle } from '@/components/page';
+import { titleBreak } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, noBarTitle, space } from '@/constants/theme';
+import { MaxContentWidth, space } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { Band, SiteNav, SitePage } from '@/screens/site/shell';
 
@@ -27,77 +27,69 @@ type Block = { heading?: string; body: string[] };
 
 const web = process.env.EXPO_OS === 'web';
 const underline = { textDecorationLine: 'underline' } as const;
-// Email and phone become real links wherever they stand in a text.
-const CONTACTS = new RegExp(`(${[OPERATOR.email, OPERATOR.phone].map((v) => v.replace(/[.+]/g, '\\$&')).join('|')})`);
-const contactHref = (s: string) => (s === OPERATOR.email ? `mailto:${s}` : `tel:${s.replace(/\s/g, '')}`);
+// These become real links wherever they stand in a text.
+const LINKS: Record<string, string> = {
+  [OPERATOR.email]: `mailto:${OPERATOR.email}`,
+  [OPERATOR.phone]: `tel:${OPERATOR.phone.replace(/\s/g, '')}`,
+  'kitbitz.art': 'https://kitbitz.art',
+  'OpenStreetMap-Mitwirkende': 'https://www.openstreetmap.org/copyright',
+  OpenFreeMap: 'https://openfreemap.org',
+  'Google Fonts': 'https://fonts.google.com',
+};
+const LINKED = new RegExp(`(${Object.keys(LINKS).map((v) => v.replace(/[.+]/g, '\\$&')).join('|')})`);
+// A citation never breaks inside: "§" stays with its number, "lit. f" with "DSGVO".
+const cite = (s: string) => s.replace(/(§§?|Art\.|Abs\.|Nr\.|lit\.) /g, '$1\u00A0').replace(/ (DSGVO|DSA|DDG|UStG|MStV|JuSchG|TDDDG)\b/g, '\u00A0$1');
 
 /**
  * One legal text: the title as the hero, then headed paragraphs. The texts are German only: the German version is the
  * binding one, and a translation could disagree with it. On the web the page is part of the site (its nav, its footer).
+ * `dated: false` leaves out the "Stand:" line (the credits are thanks, not a legal text).
  */
-function LegalPage({ title, blocks }: { title: string; blocks: Block[] }) {
-  const content = (
-    <>
-      <View style={{ gap: space.xs }}>
-        {web ? (
-          <ThemedText variant="display" accessibilityRole="header" aria-level={1}>
-            {title}
-          </ThemedText>
-        ) : (
-          <ScreenTitle>{title}</ScreenTitle>
-        )}
-        <ThemedText variant="subhead" tone="secondaryLabel">
-          {t('legal.updated', { date: UPDATED })}
+function LegalPage({ title, blocks, dated = true }: { title: string; blocks: Block[]; dated?: boolean }) {
+  const subtitle = [dated && t('legal.updated', { date: UPDATED }), i18n.locale === 'en' && t('legal.germanOnly')].filter(Boolean).join('\n');
+  const content = blocks.map((b, i) => (
+    <View key={i} style={{ gap: space.md }}>
+      {b.heading ? (
+        <ThemedText variant="title" accessibilityRole="header" aria-level={2}>
+          {cite(b.heading)}
         </ThemedText>
-        {i18n.locale === 'en' ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {t('legal.germanOnly')}
-          </ThemedText>
-        ) : null}
-      </View>
-      {blocks.map((b, i) => (
-        <View key={i} style={{ gap: space.sm }}>
-          {b.heading ? (
-            <ThemedText variant="headline" accessibilityRole="header" aria-level={2}>
-              {b.heading}
-            </ThemedText>
-          ) : null}
-          {b.body.map((p, j) => (
-            <ThemedText key={j} selectable>
-              {p.split(CONTACTS).map((part, k) =>
-                k % 2 ? (
-                  <Link key={k} href={contactHref(part) as Href} style={underline}>
+      ) : null}
+      {b.body.map((p, j) => (
+        <ThemedText key={j} selectable {...titleBreak()}>
+          {cite(p)
+            .split(LINKED)
+            .map((part, k) =>
+              k % 2 ? (
+                <Link key={k} href={LINKS[part] as Href} asChild>
+                  <ThemedText tone="accent" style={underline}>
                     {part}
-                  </Link>
-                ) : (
-                  part
-                ),
-              )}
-            </ThemedText>
-          ))}
-        </View>
+                  </ThemedText>
+                </Link>
+              ) : (
+                part
+              ),
+            )}
+        </ThemedText>
       ))}
-    </>
-  );
+    </View>
+  ));
   if (web)
     return (
       <SitePage>
         <Stack.Screen options={{ title, headerShown: false }} />
         <Band style={{ paddingTop: space.lg, gap: space.xl }}>
           <SiteNav />
-          <View style={{ gap: space.xl, maxWidth: MaxContentWidth }}>{content}</View>
+          <View style={{ gap: space.xl, maxWidth: MaxContentWidth }}>
+            <PageTitle title={title} subtitle={subtitle || undefined} />
+            {content}
+          </View>
         </Band>
       </SitePage>
     );
   return (
-    <ThemedView style={{ flex: 1 }}>
-      <Stack.Screen options={{ title, headerTitle: noBarTitle }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
-        {content}
-      </ScrollView>
-    </ThemedView>
+    <Page title={title} subtitle={subtitle || undefined}>
+      {content}
+    </Page>
   );
 }
 
@@ -239,7 +231,7 @@ const PRIVACY: Block[] = [
     body: [
       'Auf dem iPhone zeigt Apple Karten die Karte. Auf Android und im Browser laden wir Kartenkacheln von OpenFreeMap. Dabei erfährt der jeweilige Kartendienst (Apple bzw. OpenFreeMap) deine IP-Adresse und welchen Kartenausschnitt du ansiehst, sonst nichts. Das ist nötig, um dir die Karte zu zeigen, die du öffnest (Art. 6 Abs. 1 lit. f DSGVO).',
       'Deinen Standort fragen wir nur ab, wenn du „In der Nähe“ oder den Standort-Knopf auf der Karte antippst und es deinem Gerät erlaubst. Die App rechnet damit auf deinem Gerät aus, wie weit es bis zu einem Ort ist, und zeigt dir auf der Karte, wo du bist. Dein Standort bleibt dabei auf deinem Gerät: Wir senden ihn nicht an unsere Server und speichern ihn nicht. Das Auslesen ist nötig für die Funktion, die du damit aufrufst (§ 25 Abs. 2 Nr. 2 TDDDG). Die Freigabe kannst du jederzeit in den Einstellungen deines Geräts zurücknehmen.',
-      '„Wie komm ich heim?“: Dein Zuhause (Adresse, Haltestelle oder Ort) speichern wir nur auf deinem Gerät. Für eine Antwort schickt die App die Koordinaten des Veranstaltungsorts und deines Zuhauses an unseren eigenen Fahrplan-Server; wir speichern sie dabei nicht. Tippst du „Mein Standort verwenden“, senden wir deinen Standort einmal an diesen Server, um die nächste Adresse zu finden, und speichern ihn nicht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      '„Wie komm ich heim?“: Dein Zuhause (Adresse, Haltestelle oder Ort) speichern wir nur auf deinem Gerät. Für eine Antwort schickt die App die Koordinaten des Veranstaltungsorts und deines Zuhauses an unseren eigenen Fahrplan-Server; wir speichern sie dabei nicht. Tippst du „Meinen Standort verwenden“, senden wir deinen Standort einmal an diesen Server, um die nächste Adresse zu finden, und speichern ihn nicht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
       'Schaltest du „Heimweg begleiten“ ein, speichern wir bis wenige Stunden nach dem Abend: die Koordinaten deines Zuhauses auf etwa 100 m gerundet (ohne Adresse), den Ort und die Zeit, die gefundene Verbindung und die Gerätekennung für Mitteilungen. Damit prüfen wir am Abend die Verbindung und schicken dir die Erinnerung (Abschnitt 10). Auf dem iPhone geht die Anzeige auf dem Sperrbildschirm über Apple (Apple Push Notification Service). Schaltest du es aus, löschen wir die Daten sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
     ],
   },
@@ -496,7 +488,7 @@ const PARTNERS: Block[] = [
 // Thanks, not a legal text. Never name our stack here (backend, framework, tooling): competitors could copy it.
 // Only what is visible anyway (illustrations, fonts, map data) and React. The data sources stay in the Impressum ("Quellen").
 const CREDITS: Block[] = [
-  { body: ['mitda steht auf der Arbeit vieler anderer. Danke an alle, die ihre Sachen frei teilen.'] },
+  { body: ['mitda steht auf der Arbeit vieler anderer. An alle, die ihre Sachen frei teilen: Ohne euch gäbe es das hier nicht.'] },
   {
     heading: 'Illustrationen',
     body: ['Die glänzenden Objekte und die kleinen Büsche stammen von Kitbitz (kitbitz.art), freigegeben unter CC0.'],
@@ -509,11 +501,13 @@ const CREDITS: Block[] = [
     heading: 'Karte',
     body: ['Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Kartenkacheln von OpenFreeMap. Alle weiteren Datenquellen stehen im Impressum unter „Quellen“.'],
   },
-  { heading: 'Software', body: ['React und React Native (MIT).'] },
+  { body: ['Und unter allem: React und React Native (MIT).'] },
 ];
 
-export const CreditsScreen = () => <LegalPage title={t('settings.credits')} blocks={CREDITS} />;
+export const CreditsScreen = () => <LegalPage title={t('settings.credits')} blocks={CREDITS} dated={false} />;
 export const ImprintScreen = () => <LegalPage title={t('settings.imprint')} blocks={IMPRINT} />;
 export const PrivacyScreen = () => <LegalPage title={t('settings.privacy')} blocks={PRIVACY} />;
-export const TermsScreen = () => <LegalPage title={t('settings.terms')} blocks={TERMS} />;
-export const PartnersScreen = () => <LegalPage title={t('settings.partners')} blocks={PARTNERS} />;
+// A soft hyphen, so the long German title breaks into two full-size lines ("Nutzungs-/bedingungen"), never mid-syllable.
+const soft = (s: string) => s.replace('bedingungen', '\u00ADbedingungen');
+export const TermsScreen = () => <LegalPage title={soft(t('settings.terms'))} blocks={TERMS} />;
+export const PartnersScreen = () => <LegalPage title={soft(t('settings.partners'))} blocks={PARTNERS} />;

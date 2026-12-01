@@ -12,7 +12,7 @@ import { Button } from '@/components/button';
 import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Page, PageTitle } from '@/components/page';
 import { Appear, skeletonOut } from '@/components/motion';
-import { Message } from '@/components/screen-state';
+import { Message, VisibleCenter } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
@@ -65,6 +65,7 @@ export function CrewVisibleSwitch({ visible }: { visible: boolean }) {
   });
   return (
     <SwitchRow
+      icon="crew"
       label={t('social.crew.visible')}
       hint={t('social.crew.visibleHint')}
       value={visible}
@@ -114,12 +115,14 @@ export function CrewScreen() {
           <Skeleton height={touchTarget * 2} />
         </Animated.View>
       ) : !list ? (
-        <Message
-          icon="lips-sofa"
-          title={t('social.crew.guestTitle')}
-          body={t('social.crew.guest')}
-          action={{ label: t('social.crew.signIn'), onPress: () => gate('plan') }}
-        />
+        <VisibleCenter tabBar={false}>
+          <Message
+            icon="lips-sofa"
+            title={t('social.crew.guestTitle')}
+            body={t('social.crew.guest')}
+            action={{ label: t('social.crew.signIn'), onPress: () => gate('plan'), variant: 'filled' }}
+          />
+        </VisibleCenter>
       ) : (
         <>
           {crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={crewNow.upcoming} tonight={tonight} titled /> : null}
@@ -127,12 +130,14 @@ export function CrewScreen() {
             <ListRow accessibilityRole="link" icon="qr" title={t('social.crew.link')} subtitle={t('social.crew.linkHint')} onPress={() => router.push('/crew-link' as Href)} />
           </Section>
           {list.members.length === 0 ? (
-            <Message
-              icon="lips-sofa"
-              title={t('social.crew.emptyTitle')}
-              body={t('social.crew.empty')}
-              action={{ label: t('social.crew.toFeed'), onPress: () => router.navigate('/') }}
-            />
+            <VisibleCenter tabBar={false}>
+              <Message
+                icon="lips-sofa"
+                title={t('social.crew.emptyTitle')}
+                body={t('social.crew.empty')}
+                action={{ label: t('social.crew.toFeed'), onPress: () => router.navigate('/') }}
+              />
+            </VisibleCenter>
           ) : (
             <Section title={t('social.crew.members')}>
               {list.members.map((m, i) => (

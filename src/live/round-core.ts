@@ -6,7 +6,7 @@ import { pushData, type AndroidSpec } from './heimweg-core.ts';
 export { LIVE_NAME, liveEndsAt, liveWindow, type RoundLiveState } from '../../convex/lib/roundLive.ts';
 
 /** The strings the native layouts need, by key under `live.round` in src/i18n/live.ts. */
-const ROUND_LABEL_KEYS = ['name', 'meetIn', 'meetNow', 'entrance', 'bar', 'preDrink', 'hereOf', 'onWay', 'here', 'late', 'where', 'cantMake'] as const;
+const ROUND_LABEL_KEYS = ['name', 'meetIn', 'meetNow', 'entrance', 'bar', 'preDrink', 'hereOf', 'onWay', 'here', 'late', 'where', 'cantMake', 'home'] as const;
 export type RoundLabels = Record<(typeof ROUND_LABEL_KEYS)[number], string>;
 export const roundLabels = (t: (key: string) => string): RoundLabels =>
   Object.fromEntries(ROUND_LABEL_KEYS.map((k) => [k, t(`live.round.${k}`)])) as RoundLabels;
@@ -60,7 +60,7 @@ const spotLine = (t: T, s: RoundLiveState) =>
 
 /** "3 von 5 da" and the newest message ("Lena ist da"). */
 const hereLine = (t: T, s: RoundLiveState) => t('live.round.hereOf', { n: s.here.length, total: s.total });
-const SAYS: readonly string[] = ['onWay', 'here', 'late', 'where', 'cantMake'];
+const SAYS: readonly string[] = ['onWay', 'here', 'late', 'where', 'cantMake', 'home'];
 const sayLine = (t: T, s: RoundLiveState) => (s.last && SAYS.includes(s.last.say) ? t(`live.round.${s.last.say}`, { name: s.last.name }) : '');
 
 /**

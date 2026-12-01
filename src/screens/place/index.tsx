@@ -5,12 +5,12 @@ import { View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { dealFor, fitsAge } from '@convex/lib/age';
+import { fitsAge } from '@convex/lib/age';
 import { AboutText } from '@/components/about-text';
 import { AwarenessList } from '@/components/awareness';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
-import { DealBox } from '@/components/deal-box';
+import { DealBox, useDealClaim } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
 import { DecisionLine, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
 import { IconButton } from '@/components/icon-button';
@@ -21,15 +21,15 @@ import { LinkRail, openLink } from '@/components/link-card';
 import { PhotoCredit } from '@/components/media';
 import { Appear, slide, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
-import { Message } from '@/components/screen-state';
-import { ShareButton } from '@/components/share-button';
 import { StaggerIn } from '@/components/stagger-in';
 import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
 import { categoryColor, space, unfitOpacity, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useHomeStop } from '@/hooks/use-home';
 import { useNearText } from '@/hooks/use-near';
 import { useSeen } from '@/hooks/use-seen';
+import { useShareLink } from '@/hooks/use-share-link';
 import { busyLabel } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { de, type Strings } from '@/i18n/de';
@@ -41,7 +41,6 @@ import { WayHome } from '@/screens/home';
 import { SaveButton, useSave } from '@/screens/list';
 import { useAddToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
-import { firstTier } from '@/utils/entry';
 import { entranceName, useRoute } from '@/utils/place-route';
 import { useInPlan } from '@/utils/plan-tray';
 import { placeLd } from '@/utils/structured-data';
@@ -72,6 +71,11 @@ export function PlaceDetail({ id }: { id: string }) {
   const inPlan = useInPlan(place?._id ?? id);
   const addToPlan = useAddToPlan();
   const brand = useBrand();
+  const shareLink = useShareLink();
+  // The deal as this viewer sees it, and its claim: the page's bar and its deal section read the same one.
+  const dealClaim = useDealClaim(place?.deal);
+  // The transit data credit only once the way home can show a connection (a home is set).
+  const { home } = useHomeStop();
   useSeen(place?._id);
   // The skeleton fades into the page, never a blink (MOTION.md §3).
   if (!place) {
@@ -86,9 +90,6 @@ export function PlaceDetail({ id }: { id: string }) {
     );
   }
 
-  // The sticker follows what the deal box shows this viewer (docs/tech/AGE.md).
-  const deal = place.deal ? dealFor(place.deal, age)?.deal : undefined;
-  const tier = deal ? firstTier(deal) : undefined;
   // Only tags we have copy for; unknown tags stay internal.
   const tags = place.tags.filter((tag): tag is keyof Strings['tag'] => tag in de.tag);
   // Unknown hours never lead the page: then what is on next decides (events come sorted by start).
@@ -101,14 +102,16 @@ export function PlaceDetail({ id }: { id: string }) {
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.
   const proof = busyLabel(place) ?? (place.proof ? t(`proof.${place.proof}`) : null);
 
+  const follow = <FollowButton placeId={place._id} gateName={place.name} style={{ alignSelf: 'flex-start' }} />;
+
   // Same `Swap` as the skeleton's above, so the skeleton fades out as the page fades in.
   return (
     <>
       <Swap id="place" style={{ flex: 1 }}>
         <DetailPage
           title={place.name}
-          {...heroOf('place', place)}
-          sticker={detailStickers(proof, tier)}
+          {...heroOf('place', place, true)}
+          sticker={detailStickers(proof)}
           // Double tap only ever saves; on a saved entry it just pops the mark.
           onDoubleTap={() => {
             learn('doubleTap');
@@ -116,8 +119,13 @@ export function PlaceDetail({ id }: { id: string }) {
           }}
           bar={
             <>
-              {/* The one filled button of the page: the way there. */}
-              <Button icon="directions" label={t('action.route')} style={{ flex: 1 }} onPress={route.open} />
+              {/* The one filled button of the page: the deal while it can be claimed (owner, 2026-12-01), else the way
+                  there (the address row keeps the route). */}
+              {dealClaim?.action ? (
+                <Button icon="deal" label={dealClaim.action.label} style={{ flex: 1 }} onPress={dealClaim.action.onPress} busy={!dealClaim.action.onPress} />
+              ) : (
+                <Button icon="directions" label={t('action.route')} style={{ flex: 1 }} onPress={route.open} />
+              )}
               {/* A place can be an option of a plan, like an event (docs/tech/SHARING.md "Places in a plan"). */}
               <IconButton
                 icon={inPlan ? 'inPlan' : 'addToPlan'}
@@ -129,15 +137,16 @@ export function PlaceDetail({ id }: { id: string }) {
                 onPress={() => addToPlan(place._id, 'place')}
               />
               <SaveButton kind="place" id={place._id} name={place.name} />
-              <ShareButton compact path={`/p/${place._id}`} title={place.name} />
             </>
           }
           // The title block wears the category's soft colour; the picture fades into it.
           tint={categoryColor(place.categories).soft}
           menu={[
+            // In the menu, not the bar: the bar holds one filled button and two icons (Zum Plan, merken).
+            { title: t('action.share'), icon: 'share', onPress: () => void shareLink(`/p/${place._id}`, place.name) },
             { title: t('action.showOnMap'), icon: 'map', onPress: () => showOnMap(place) },
             { title: t('less.mine'), icon: 'minus', onPress: () => openWhy({ item: { categories: place.categories, place } }) },
-            reportItem('place', place._id),
+            reportItem('place', place._id, place.name),
           ]}
           head={
             <PageTitle
@@ -158,16 +167,14 @@ export function PlaceDetail({ id }: { id: string }) {
           {/* The venue's own words, right under the title block: what kind of place this is. */}
           <AboutText text={place.description} alt={place.descriptionAlt} />
 
-          {place.deal ? <DealBox deal={place.deal} /> : null}
+          {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
           {/* What is on here comes first: it is why most people open a place. Follow sits under it, because that is what
               it follows: one push per new event and deal here (docs/tech/SOCIAL.md). The block glides when one above it
-              comes, goes or grows. */}
-          <Animated.View layout={slide} style={{ gap: space.sm }}>
-            <SectionHeader level="editorial" title={t('place.upcoming')} />
-            {place.events.length === 0 ? (
-              <Message icon="desert-cacti" title={t('place.noEvents')} body={t('place.noEventsFollow')} />
-            ) : (
+              comes, goes or grows. Nothing on: one quiet line with Follow after the facts (below), not a header over a void. */}
+          {place.events.length ? (
+            <Animated.View layout={slide} style={{ gap: space.sm }}>
+              <SectionHeader level="editorial" title={t('place.upcoming')} />
               <Section>
                 {place.events.map((e, i) => {
                   const fits = fitsAge(e, age);
@@ -207,9 +214,9 @@ export function PlaceDetail({ id }: { id: string }) {
                   );
                 })}
               </Section>
-            )}
-            <FollowButton placeId={place._id} gateName={place.name} style={{ alignSelf: 'flex-start' }} />
-          </Animated.View>
+              {follow}
+            </Animated.View>
+          ) : null}
 
           {/* The facts, each a row with its own action. The distance is in the deciding line, not repeated here. */}
           <Section>
@@ -234,6 +241,15 @@ export function PlaceDetail({ id }: { id: string }) {
           ) : null}
 
           <HoursSection place={place} />
+
+          {place.events.length ? null : (
+            <Animated.View layout={slide} style={{ gap: space.sm }}>
+              <ThemedText variant="subhead" tone="secondaryLabel">
+                {t('place.noEventsQuiet')}
+              </ThemedText>
+              {follow}
+            </Animated.View>
+          )}
 
           {tags.length > 0 ? (
             <Section title={t('place.features')}>
@@ -271,9 +287,11 @@ export function PlaceDetail({ id }: { id: string }) {
                   {t('event.verified', { date: formatDate(place.verifiedAt) })}
                 </ThemedText>
                 {place.credit && !place.noImage ? <PhotoCredit credit={place.credit} /> : null}
-                <ThemedText variant="caption" tone="secondaryLabel">
-                  {t('home.credit')}
-                </ThemedText>
+                {home ? (
+                  <ThemedText variant="caption" tone="secondaryLabel">
+                    {t('home.credit')}
+                  </ThemedText>
+                ) : null}
               </>
             }
           />

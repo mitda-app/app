@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { MaxContentWidth, radius, space, usePoster } from "@/constants/theme";
 import { useColorScheme } from "@/hooks/use-color-scheme";
+import { ScrollEdge } from "../../modules/scroll-edge";
 
 /**
  * Full-screen brand poster for sign-in and setup (BRAND.md "Full-screen brand moments"): flamingo with a plum corner
@@ -42,6 +43,8 @@ export function Poster({ children }: { children: ReactNode }) {
         <StatusBar style={useColorScheme() === "dark" ? "light" : "dark"} />
         {children}
       </ScrollView>
+      {/* iOS 26: the system's scroll edge effect under the status bar once the content scrolls up into it. */}
+      <ScrollEdge pointerEvents="none" style={{ position: "absolute", top: 0, left: 0, right: 0, height: insets.top }} />
     </View>
   );
 }

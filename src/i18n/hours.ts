@@ -5,6 +5,9 @@ export const de = {
   openAlways: 'Durchgehend offen',
   opens: 'Öffnet %{time} Uhr',
   closedToday: 'Heute geschlossen',
+  // Open earlier today, done now: not "closed all day".
+  closedNow: 'Schon zu',
+  opensTomorrow: 'Öffnet morgen %{time} Uhr',
   unknown: 'Zeiten unbekannt',
   // A full hour inside those lines: "Offen bis 2". With minutes it is always "2:30".
   hour: '%{h}',
@@ -70,6 +73,8 @@ export const en: typeof de = {
   openAlways: 'Open around the clock',
   opens: 'Opens at %{time}',
   closedToday: 'Closed today',
+  closedNow: 'Closed now',
+  opensTomorrow: 'Opens tomorrow at %{time}',
   unknown: 'Hours unknown',
   hour: '%{h}:00',
 

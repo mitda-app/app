@@ -127,7 +127,8 @@ export function StoryCard({
   const p = usePoster();
   const card = (close: () => void) => (
     <PosterCard>
-      <View>
+      {/* The drawings' glow leaves empty room under them: the words move up into it. */}
+      <View style={{ marginBottom: -space.md }}>
         {/* At the start, the first drawing's left edge sits on the text's edge: its box (and overlap) pushed out by that. */}
         <View style={align === 'start' ? { marginLeft: overlap / 2 - BLOBS[crew[0]].inset * sizeOf(crew, 0) } : undefined}>
           <BlobCrew crew={crew} align={align} still={still} />

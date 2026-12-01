@@ -20,7 +20,17 @@ Most visitors never see the start page: vote links, share cards and event pages 
 | `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
 | `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
 | any unknown path | `Lost` (`lost.tsx`, `src/app/+not-found.tsx`) | **Error pages**: the 404 (one-way sign, "Hier geht's nicht weiter.") and, from the root `ErrorBoundary` in `_layout.tsx`, the crash page (traffic cone, retry). Need no backend; native gets a plain `ScreenMessage` | "Zur Startseite" / "Noch mal versuchen" |
+| `/hallo/creator` | `Creator` (`creator.tsx`) | The video guide for creators and local pages we pay to post about mitda: process, ideas, rules (ad label, music, consent, alcohol). Linked from nowhere, not in the sitemap, `noindex`, like `/hallo/testflight` | "Noch Fragen?" → mail |
 | `/warteliste` | `src/app/warteliste.tsx` | The waitlist mail's confirm and leave link | |
+
+### In the app
+
+The same routes open in the native apps as pushed pages (`process.env.EXPO_OS !== 'web'`). There the visitor is already in the app, so the pages drop what only a browser needs; the web is unchanged:
+
+- **The app's bar is the navigation**: no `SiteNav`, and the footer keeps only the fine print and the legal links. The first band's colour (`SitePage` `top`, poster unless said otherwise; ink on `/for-places`, which also turns the status bar light) runs up under the transparent bar and into the pull-down. The content fills at least the screen, so the short `/warteliste` page's poster (`Band` `grow`) reaches the footer.
+- **Posters follow light and dark**: the day poster in light, the night poster in dark (`onPoster`), with the wordmark and the hand to match.
+- **The app counts as launched**: the start page and `/about` offer "Was geht heute?" (to the feed) instead of the waitlist, without the "Bald als App" pill, the phone picture, the sticky pill and "Wann kommt die App?". `/get` sends the app straight to the feed.
+- The TestFlight intro hides the bar while it is up and keeps clear of the status bar and the home indicator. Display type tracks less tightly (native letter spacing narrows the word space too), the main button takes the whole column, cards use the app's `radius.xxl`.
 
 Shared blocks: `src/screens/site/shell.tsx` (`SitePage`, `Band`, `SiteNav`, `SiteHero`, `SiteLink`, `Pitch`, `P`, `Steps`, `Faq`, `Cta`, `Closing`). `SiteImg` (`src/screens/site/img.tsx`) draws a site picture as a plain `<img>` with size and alt on the web (via `expo-asset`, so it is in the server's HTML) and `expo-image` on native. Copy: `src/i18n/site.ts` (DE and EN). "Place eintragen" is the one term for joining as a venue, everywhere. The pages are ordinary routes of the one Expo app, so they also open in the native apps as pushed pages.
 

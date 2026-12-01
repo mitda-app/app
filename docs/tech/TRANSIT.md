@@ -13,7 +13,7 @@ Status: decided 2026-11-26. Built: MOTIS on Coolify (`transit/`), Convex actions
 - **Honest freshness text:** "Laut Fahrplan" or "Mit Echtzeit" as the section footer, when there is a connection. Live times and alternatives: the maps app the row opens.
 - **Beyond the published timetable:** "Fahrplan ab 13.12. noch nicht veröffentlicht", never "Keine Verbindung" (that would look like a real answer).
 - **A home picked from the stop search** is saved with `stop: true`; distances then read "… von deiner Haltestelle" instead of "… von zu Hause".
-- **No home set:** one row, "Wo musst du hin?", opening the home sheet (`/home`): the **search field first** (street-address autofill, so iOS offers the person's own address over the keyboard; no autocorrect), with **"Mein Standort verwenden"** under it until two letters are typed (location permission, then the nearest address names it); then results over **addresses, stops and towns**, addresses first, leaning toward the event or place the sheet was opened from, else the city's centre (MOTIS `place` bias: ranking only, nothing far is hidden; never the person's own position) (MOTIS geocoding on the Saxony OSM data; icons per kind, town as subtitle).
+- **No home set:** one row, "Heimweg einrichten" ("Zeigt dir die letzte Bahn nach Hause."), opening the home sheet (`/home`): the **search field first** (street-address autofill, so iOS offers the person's own address over the keyboard; no autocorrect), with **"Meinen Standort verwenden"** under it until two letters are typed (location permission, then the nearest address names it); then results over **addresses, stops and towns**, addresses first, leaning toward the event or place the sheet was opened from, else the city's centre (MOTIS `place` bias: ranking only, nothing far is hidden; never the person's own position) (MOTIS geocoding on the Saxony OSM data; icons per kind, town as subtitle).
 - In Überrasch mich: the evening plan ends before the last connection, or shows a warning ([SURPRISE_ME.md](SURPRISE_ME.md)).
 - Between the stops of an Überrasch-mich evening (2026-11-28): `transit.leg` (walk / transit / car, arriving by the next stop, MOTIS `/api/v5/plan` with `arriveBy`; walk and car send an empty `transitModes`, a transit ask can answer with a walk when that is as quick) and a daily walk matrix between places within 2 km (`/api/v1/one-to-many`, mode WALK, `convex/walks.ts`). CAR uses the osr car profile that `street_routing: true` already builds. See [SURPRISE_ME.md](SURPRISE_ME.md#v2-2026-11-28). Since 1.3.0 the app asks `transit.legOptions` (all three modes at once, `leaveAfter`, street distance; [v3](SURPRISE_ME.md#v3-2026-11-28)); `transit.leg` stays for older builds.
 
@@ -83,6 +83,7 @@ Input: venue location, home stop (or coarse home town), service date, earliest d
 2. Take the **latest departure that still arrives** without waiting for the morning service (max total duration configurable, e.g. 2.5 h).
 3. Return: departure time, departure stop, walking time to the stop, changes, arrival time, and whether live data was used.
 4. Nothing found: "Keine Verbindung mehr. Erste Verbindung: 05:12".
+5. **Home is a walk** ("Zu Fuß: 4 Min."): home within 400 m of the venue (straight line, `nextDoor`, no MOTIS call: next door the planner may find no trip at all), or MOTIS offers a walk of at most 45 min. MOTIS returns walk-only trips in `direct`, not `itineraries`, and skips transit when walking beats it, so `homeAnswer` reads both (2026-12-01: before that a home a few doors down showed "Keine Verbindung gefunden").
 
 ## Caching and ids
 
@@ -128,6 +129,14 @@ Night reminder: a failed re-check keeps the last good answer (and its `checkedAt
 ` allowed), `APNS_BUNDLE_ID`, `APNS_PRODUCTION` (`1` = production APNs; dev builds use the sandbox). The key: Apple Developer → Certificates, Identifiers & Profiles → Keys → new key with "Apple Push Notifications service (APNs)"; download the .p8 once, note its Key ID; Team ID is under Membership.
 
 **Cleanup:** each reminder deletes itself 3 h after its night ends (`max(event end, 03:00)`), via the scheduler; no cron needed.
+
+## Arrival nudge: "Gut heimgekommen?"
+
+2026-12-01. With the reminder on and a real last connection, the device schedules one **local** notification at its arrival + 10 min (the walk from the stop): "Gut heimgekommen? Tipp, dann wissen Lena und Max Bescheid." The names come from `home.who`, asked for the arrival time (the rounds open then and the crew I'm out with, [SOCIAL.md](SOCIAL.md)); it is reactive, so the text follows who joins during the evening. With nobody in the app (or as a guest): "Sag's deiner Gruppe." Tapping it, or its *Bin daheim* action (notification category `home`, opens the app), says it (`home.say`, a toast names who knows); with nobody to tell it opens WhatsApp with "Bin gut daheim 🏠". Already said, or the reminder turned off: cancelled.
+
+- No location is read and nothing about it reaches the server: the time comes from the answer the page already has. Walking home or no connection tonight: no time to know, no nudge.
+- One per device (`mitda.homeNudge` in device storage: page and time); the newest reminder wins. `src/hooks/use-heimweg.ts` plans it, `src/live/home-nudge.tsx` (mounted inside the toast provider) schedules it and answers the tap; `src/utils/push.ts` leaves that tap alone.
+- **Known limit:** a connection that changes while no page with the switch is open doesn't move the nudge (the server's push doesn't reach it).
 
 ## First release
 

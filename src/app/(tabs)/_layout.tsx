@@ -34,18 +34,18 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>{t('feed.title')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(map)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'map', selected: 'map.fill' }} md="map" />
+        <NativeTabs.Trigger.Icon sf="map.fill" md="map" />
         <NativeTabs.Trigger.Label>{t('map.title')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       {/* The hand: the brand's wave, and where your own plans live. */}
       <NativeTabs.Trigger name="(plans)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'hand.wave', selected: 'hand.wave.fill' }} md="waving_hand" />
+        <NativeTabs.Trigger.Icon sf="hand.wave.fill" md="waving_hand" />
         <NativeTabs.Trigger.Label>{t('plans.title')}</NativeTabs.Trigger.Label>
         {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
         <NativeTabs.Trigger.Badge hidden={!planCount}>{planCount ? String(planCount) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(account)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'person.crop.circle', selected: 'person.crop.circle.fill' }} md="account_circle" />
+        <NativeTabs.Trigger.Icon sf="person.crop.circle.fill" md="account_circle" />
         <NativeTabs.Trigger.Label>{t('account.title')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       {/* iOS 26: the system's own search button, apart from the four tabs. Android and web: a fifth tab. */}

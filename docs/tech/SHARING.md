@@ -19,7 +19,7 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 
 ## Option A — vote link
 
-> **"Nochmal?" (decided 2026-11-28):** a plan can also start from the morning-after card: right after "War super" it offers a vote on doing it again, made through the same `useSharePlan` and share sheet. See [VISITS.md](VISITS.md#nochmal).
+> **"Noch mal?" (decided 2026-11-28):** a plan can also start from the morning-after card: right after "War super" it offers a vote on doing it again, made through the same `useSharePlan` and share sheet. See [VISITS.md](VISITS.md#nochmal).
 
 > **Places in a plan (decided 2026-11-27):** an option is an event or a place (a bar, a bouldering hall), mixed freely. See [Places in a plan](#places-in-a-plan-2026-11-27) below; where older text says "event", read "option".
 
@@ -108,6 +108,17 @@ Owner decision: a plan can also hold places, mixed freely with events (the pub q
   ```
 - WhatsApp's share intent **cannot pre-fill native polls**. The user creates the poll and pastes the option lines. Keep the option lines short so they fit poll options.
 - Optionally add the link (A) at the end of the text, which gives people one more chance to land on the web.
+
+## Story: an event or an open round in an Instagram story (2026-12-01)
+
+Owner decision 2026-12-01, mock-ups: [../design/mockups/story-and-home.html](../design/mockups/story-and-home.html) §1–3.
+
+- **Where.** "Teilen" on an event page (`ShareButton` with `story`) and the new "Teilen" in an open round's action bar (inside, before the night, seats left, not a crew round). When Instagram can take a story, the button opens the platform's own menu (`ShareMenu`: SwiftUI menu on iOS, the Compose menu on Android) with **Link senden** (the system share sheet, as before) and **In deine Story** ("Link wird kopiert"). Otherwise the button shares the link straight away, as before; the web never offers a story. An event page whose bar holds a deal moves "Teilen" into its ··· menu; "In deine Story" sits next to it there (`useStoryShare`). It is a menu, not a share UI of our own: the system share sheet stays the way to send a link.
+- **What Instagram gets.** Two PNGs drawn by the server (`GET /story?k=e|r&id=…&p=bg|sticker`, `convex/card.tsx` `story`, copy in `convex/lib/story.ts`, tested): a 1080×1920 **background** (the event's own photo, darkened at top and bottom where Instagram's buttons sit; the flamingo → plum gradient without a photo or with `noImage`) and a **sticker** the person can move, turn and resize (flamingo card: the photo band in the feed's 2:1 with the owner's focus point and whole/fill, date · time · place, the title in Unbounded, "Kommt wer mit?", the plum hem with the first deal tier "4+ …", the wordmark and mitda.de). A round's sticker shows the seats as filled and dashed dots, "Offene Runde: wir sind 3, noch 2 Plätze.", the meeting spot when it is at the event (a pre-drink place is left out), and the hem "Noch 1, dann: …" only when the people who join can reach it; under-18 rounds use the alcohol-free perk or none. **No person's name, ever**: a story is semi-public. Crew rounds, cancelled events and unknown ids are 404. Fixed German copy, like the share card. Same IP limit as `/card` and `/og`, cached 5 minutes. The zoom of a framed photo is not applied yet (shortcut in `card.tsx`).
+- **Hand-over.** `shareStory` (`src/utils/share.ts`) downloads both PNGs to the cache and calls the local module `modules/story-share`. iOS: the two pictures go to the pasteboard (`com.instagram.sharedSticker.backgroundImage` / `stickerImage`) in one item that also holds the link as plain text, expiring after 10 minutes, then `instagram-stories://share?source_application=<id>` opens the composer (`LSApplicationQueriesSchemes: instagram-stories` in `app.json`). Android: the intent `com.instagram.share.ADD_TO_STORY` to `com.instagram.android` with the background as data, the sticker as `interactive_asset_uri`, both through the module's own `FileProvider` (cache only) with a read grant; the link goes to the clipboard. Instagram can't fill in the link sticker, so the person pastes it there ("Link wird kopiert" says so up front). A failure (offline, Instagram refused) is a toast.
+- **Meta app id (set 2026-12-01).** Instagram asks every app that sends stories for its Facebook/Meta app id: `EXPO_PUBLIC_META_APP_ID` (public, ships in the app), set in the EAS environments development, preview and production and in `.env.local`. **Empty = the story is hidden everywhere** and "Teilen" behaves as before. Needs a new dev build (the module, the iOS query scheme, the Android `<queries>`).
+- **Tracking.** The link in a story carries `?src=story`. The event and round routes count an open with it as `use_storyOpen`, the hand-over as `use_shareStory` (once per app session each, [NUMBERS.md](NUMBERS.md#what-people-use)), both on the Numbers page.
+- **Not built, on purpose:** votes and places as stories, Snapchat (needs its own SDK), TikTok and WhatsApp Status (no sticker API), the sharer's name on the sticker.
 
 ## Measuring
 

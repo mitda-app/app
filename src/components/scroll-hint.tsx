@@ -15,7 +15,7 @@ import { scheduleOnRN } from 'react-native-worklets';
 
 import { Icon } from '@/components/icon';
 import { Touchable } from '@/components/touchable';
-import { colors, control, iconSize, radius, scrollHint, shadow } from '@/constants/theme';
+import { colors, control, iconSize, radius, scrollHint, shadow, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 type Edge = SharedValue<number>;
@@ -90,8 +90,8 @@ export function useRevealStrip<T>(value: T, onMove?: (frame: StripFrame, animate
 // The library's own types predate React 19's JSX checks.
 const Masked = MaskedView as unknown as ComponentType<{ style?: ViewStyle; maskElement: ReactElement; children: ReactNode }>;
 
-/** The clear room at each end of `EdgeMask` that a `ScrollHint` floats over. */
-const clear = scrollHint.inset + iconSize.inline;
+/** The clear room at each end of `EdgeMask` that a `ScrollHint` floats over, with air before it, so a cut word is gone before the chevron. */
+const clear = scrollHint.inset + iconSize.inline + space.sm;
 /** The whole soft end: Android draws it as the scroll view's own fading edge (`fadingEdgeLength`) instead of a mask. */
 export const edgeFade = clear + scrollHint.fade;
 

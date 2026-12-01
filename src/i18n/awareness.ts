@@ -4,7 +4,7 @@ export const de = {
   badge: 'Awareness',
   title: 'Awareness',
   // Shown under the list: who says so, and that we looked at it. No promise beyond that.
-  source: 'Angaben vom Place, von mitda geprüft.',
+  source: 'Angaben vom Ort, von mitda geprüft.',
   signal: {
     awareness_team: {
       label: 'Awareness-Team vor Ort',
@@ -36,7 +36,7 @@ export const de = {
 export const en: typeof de = {
   badge: 'Awareness',
   title: 'Awareness',
-  source: 'Stated by the Place, checked by mitda.',
+  source: 'Stated by the venue, checked by mitda.',
   signal: {
     awareness_team: {
       label: 'Awareness team on site',

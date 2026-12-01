@@ -11,6 +11,7 @@ import { t } from '@/i18n';
 
 import { Block, countText, Hero, Page, PageSkeleton, ThumbIcon } from './page';
 import { Tile } from './tile';
+import { BarLeading } from './venue/shell';
 
 /** /manage: pick a venue (or go straight to the only one), start a join request, enter the admin area. */
 export function ManageIndex() {
@@ -18,9 +19,12 @@ export function ManageIndex() {
   const mine = useQuery(api.manage.myOrganizers);
   const unread = useQuery(api.notify.unreadCount) ?? 0;
   const title = t('manage.shell.title');
+  // To where the dashboard was opened from, or to Konto when a link opened it. Other platforms: `headerLeft` (layout.tsx).
+  const back = <BarLeading icon="back" label={t('common.goBack')} onPress={() => router.dismissTo('/account' as Href)} />;
   if (!mine) {
     return (
       <Page title="">
+        {back}
         <Hero title={title} />
         <PageSkeleton />
       </Page>
@@ -33,6 +37,7 @@ export function ManageIndex() {
 
   return (
     <Page title="">
+      {back}
       <Hero title={title} line={organizers.length > 0 ? t('manage.shell.pickVenue') : undefined} />
       {organizers.length === 0 ? (
         <Message icon="store" title={t('manage.shell.emptyTitle')} body={t('manage.shell.empty')} action={{ label: t('manage.shell.join'), onPress: join }} />

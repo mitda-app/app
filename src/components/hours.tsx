@@ -5,7 +5,7 @@ import { useEffect, useState } from 'react';
 import { AppState, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
-import { clock, hoursState, isUnset, openFor, weekGroups, type Hours, type Range } from '@convex/lib/hours';
+import { clock, hoursState, isUnset, openFor, spans, weekGroups, type Hours, type Range } from '@convex/lib/hours';
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
 import { CITY_TZ, wallClock } from '@convex/lib/time';
@@ -24,7 +24,7 @@ import { postReport } from '@/utils/site';
 const time = (min: number) => (min % 60 === 0 ? t('hours.hour', { h: min / 60 }) : clock(min));
 const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.from)}–${time(r.to)}`);
 
-/** "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Heute geschlossen" · "Zeiten unbekannt", by the clock of the moment it is drawn. */
+/** "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt", by the clock of the moment it is drawn. */
 export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
   if (!hours) return t('hours.unknown');
   const w = wallClock(now, CITY_TZ);
@@ -32,6 +32,9 @@ export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
   // In its last hour a place says when it closes, not that it is open (docs/tech/HYPE.md "Live signals").
   if (state.open) return state.until === null ? t('hours.openAlways') : t(openFor(hours, w, CLOSING_SOON_MIN) ? 'hours.openUntil' : 'tonight.closes', { time: time(state.until) });
   if (state.next?.day === 0) return t('hours.opens', { time: time(state.next.at) });
+  // Open earlier today and done now: "closed today" would say it never opened.
+  const minute = w.h * 60 + w.min;
+  if (spans(hours, w, 1).some(([from, to]) => from >= 0 && to <= minute)) return state.next?.day === 1 ? t('hours.opensTomorrow', { time: time(state.next.at) }) : t('hours.closedNow');
   // Nobody has answered for this weekday: we don't know, so we don't say "closed". A date of its own is an answer.
   const date = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
   return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? t('hours.unknown') : t('hours.closedToday');

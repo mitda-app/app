@@ -1,0 +1,15 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <!-- Android 11+ package visibility: lets `available()` see Instagram. -->
+  <queries>
+    <package android:name="com.instagram.android" />
+  </queries>
+  <application>
+    <provider
+      android:name="expo.modules.storyshare.StoryFileProvider"
+      android:authorities="${applicationId}.storyshare"
+      android:exported="false"
+      android:grantUriPermissions="true">
+      <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/story_share_paths" />
+    </provider>
+  </application>
+</manifest>

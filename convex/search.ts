@@ -60,7 +60,8 @@ export const find = query({
       .slice(0, LIMIT);
     const places = [...published.values()]
       .filter((place) => inTown(place, args.town) && hit(place.categories, [place.name, place.address, place.description, place.descriptionAlt?.text]))
-      .sort((a, b) => a.name.localeCompare(b.name))
+      // The ones the words name first ("Bar Eins" before a bar found by its category), then the alphabet.
+      .sort((a, b) => Number(matches(text, [b.name])) - Number(matches(text, [a.name])) || a.name.localeCompare(b.name))
       .slice(0, LIMIT);
 
     const deals = new Map<string, ReturnType<typeof activeDeal>>();

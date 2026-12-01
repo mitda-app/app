@@ -1,8 +1,7 @@
-import { useLocalSearchParams } from 'expo-router';
-
 import { ManageTeam } from '@/screens/manage/team';
+import { useOrg } from '@/screens/manage/venue/shell';
 
 export default function ManageTeamRoute() {
-  const { org } = useLocalSearchParams<{ org: string }>();
+  const org = useOrg();
   return <ManageTeam org={org} />;
 }

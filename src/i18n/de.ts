@@ -1,22 +1,22 @@
+import { de as again } from './again';
 import { de as awareness } from './awareness';
 import { de as calendar } from './calendar';
+import { de as changes } from './changes';
 import { de as evening } from './evening';
 import { de as hours } from './hours';
+import { de as less } from './less';
+import { de as links } from './links';
 import { de as live } from './live';
 import { de as manage } from './manage';
 import { de as near } from './near';
+import { de as planPlace } from './plan-place';
+import { de as report } from './report';
+import { de as site } from './site';
+import { de as social } from './social';
 import { de as tips } from './tips';
+import { de as tonight } from './tonight';
 import { de as visits } from './visits';
 import { de as widgets } from './widgets';
-import { de as again } from './again';
-import { de as tonight } from './tonight';
-import { de as report } from './report';
-import { de as less } from './less';
-import { de as planPlace } from './plan-place';
-import { de as links } from './links';
-import { de as social } from './social';
-import { de as changes } from './changes';
-import { de as site } from './site';
 
 export const de = {
   feed: {
@@ -25,7 +25,8 @@ export const de = {
     // `day`: a single day further out, named by its weekday ("Samstag.").
     hero: { lateNight: 'Heute Nacht.', today: 'Heute.', tonight: 'Heute Abend.', tomorrow: 'Morgen.', weekend: 'Am Wochenende.', day: '%{day}.' },
     heroNamed: { lateNight: 'Heute Nacht, %{name}.', today: 'Heute, %{name}.', tonight: 'Heute Abend, %{name}.', tomorrow: 'Morgen, %{name}.', weekend: 'Wochenende, %{name}.', day: '%{day}, %{name}.' },
-    range: { lateNight: 'Heute Nacht', today: 'Heute', tonight: 'Heute', tomorrow: 'Morgen', weekend: 'Wochenende' },
+    // `lateNight`: before 06:00, the rest of last night; "Heute" is then the coming evening (src/screens/feed/filters.ts).
+    range: { lateNight: 'Jetzt', today: 'Heute', tonight: 'Heute', tomorrow: 'Morgen', weekend: 'Wochenende' },
     rangeLabel: 'Tag',
     count: { one: '1 Sache', other: '%{count} Sachen' },
     picks: { forYou: 'Für dich', recommended: 'Empfohlen' },
@@ -33,12 +34,12 @@ export const de = {
     timeline: { tonight: 'Der ganze Abend', day: 'Der ganze Tag', weekend: 'Das ganze Wochenende' },
     group: { day: 'Tagsüber', evening: 'Ab 18 Uhr', night: 'Ab 21 Uhr', late: 'Spät' },
     surpriseAsk: 'Keine Lust zu suchen?',
-    placesTitle: 'Orte, die immer gehen',
-    noEvents: 'Dafür steht noch kein Event drin.',
+    placesTitle: 'Geht immer',
+    placesAll: 'Alle Orte',
+    noEvents: 'Hier steht noch kein Event drin. Diese Orte gehen trotzdem.',
     noEventsTonight: 'Heute steht kein Event mehr drin. Diese Orte gehen trotzdem.',
-    soonTitle: 'Morgen geht was',
+    soonTitle: '%{day} geht was', // the strip's name of the next day: "Morgen", or "Heute" after midnight
     soonAll: 'Alle',
-    dealSticker: 'Deal ab %{count}',
     emptyOther: 'Dafür steht noch nichts drin. Probier einen anderen Tag.',
     emptyTitle: 'Hier ist gerade nichts los',
     empty: 'Für dieses Wochenende steht noch nichts drin. Schau Donnerstag wieder rein.',
@@ -47,8 +48,8 @@ export const de = {
     resetFilters: 'Filter zurücksetzen',
     showWeekend: 'Wochenende zeigen',
     errorTitle: 'Verbindung weg',
-    error: 'Der Feed lädt gerade nicht. Check dein Netz und versuch’s nochmal.',
-    retry: 'Nochmal versuchen',
+    error: 'Der Feed lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
+    retry: 'Noch mal versuchen',
     free: 'Kostenlos',
     deal: 'ab %{count} Pers.: %{perk}',
     age: 'ab %{age}',
@@ -77,6 +78,8 @@ export const de = {
     budgetPill: '%{level} pro Kopf',
     vibe: 'Lust auf',
     vibeAny: 'Egal, überrascht uns',
+    // The pill while nothing is picked: a value, as the pills beside it.
+    vibePill: 'Egal was',
     vibes: { chill: 'Entspannt', party: 'Party', kultur: 'Kultur', aktiv: 'Aktiv' },
     tour: 'Kneipentour',
     reroll: 'Neu mischen',
@@ -117,8 +120,8 @@ export const de = {
     fewBody: 'Für einen ganzen Abend reicht’s nicht. Die hier lohnen sich trotzdem.',
     emptyTitle: 'Für heute ist Schluss',
     emptyBody: 'Heute Abend steht nichts mehr an. Morgen mischen wir neu.',
-    toFeed: 'Zum Feed',
-    error: 'Der Abend lädt gerade nicht. Check dein Netz und versuch’s nochmal.',
+    toFeed: 'Was geht heute?',
+    error: 'Der Abend lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
     makeTour: 'Mach eine Tour draus',
   },
   // The saved evening's public page (/a/<token>, src/screens/evening) and its cards on Pläne.
@@ -144,7 +147,8 @@ export const de = {
     emptyOther: 'An dem Tag ist nichts auf der Karte.',
     events: { one: '1 Event', other: '%{count} Events' },
     empty: 'Fürs Wochenende ist noch nichts auf der Karte.',
-    emptyTonight: 'Heute ist nichts auf der Karte. Schau aufs Wochenende.',
+    emptyTonight: 'Heute ist hier nichts los.',
+    toWeekend: 'Zum Wochenende',
     credits: 'Kartendaten und Lizenzen',
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
@@ -158,7 +162,6 @@ export const de = {
     openCount: { one: 'Filter, 1 aktiv', other: 'Filter, %{count} aktiv' },
     show: { zero: 'Nichts dabei', one: '1 Sache zeigen', other: '%{count} Sachen zeigen' },
     showAll: 'Zeigen',
-    what: 'Was',
     where: 'Ort',
     // The place button and its sheet (`PlaceSheet`).
     placeOpen: 'Ort',
@@ -171,6 +174,7 @@ export const de = {
     aroundCity: 'Rund um %{city}',
     nearby: 'In der Nähe',
     regions: 'Regionen',
+    onlyCity: 'Bisher nur %{city}. Mehr Städte kommen.',
     placeSearch: 'Ort suchen',
     placeSearchHint: 'Stadt oder Gemeinde',
     soonTitle: '%{query}? Da buddeln wir noch.',
@@ -215,6 +219,11 @@ export const de = {
     share: 'Teilen',
     copied: 'Link kopiert',
     copyFailed: 'Kopieren hat nicht geklappt.',
+    // "Teilen" as a menu when Instagram is there (src/components/share-button.tsx).
+    shareLink: 'Link senden',
+    shareStory: 'In deine Story',
+    shareStoryHint: 'Link wird kopiert',
+    storyFailed: 'Die Story hat nicht geklappt. Versuch’s gleich noch mal.',
     maps: 'In Karten öffnen',
     showOnMap: 'Auf Karte zeigen',
     route: 'Route',
@@ -257,8 +266,7 @@ export const de = {
     // An entrance without a name, by its number.
     entrance: 'Eingang %{n}',
     next: 'Als Nächstes %{when}',
-    noEvents: 'Hier ist gerade Pause.',
-    noEventsFollow: 'Die nächsten zwei Wochen steht nichts an. Folg dem Ort, dann sagen wir Bescheid, sobald sich das ändert.',
+    noEventsQuiet: 'Die nächsten zwei Wochen ist hier nichts geplant. Folg dem Ort, dann sagen wir Bescheid.',
     features: 'Was du wissen solltest',
     priceLevel: 'Preisniveau',
   },
@@ -266,7 +274,6 @@ export const de = {
     heading: 'Gruppen-Deal',
     tier: 'ab %{count} Personen',
     tierShort: '%{count}+',
-    pers: 'Pers.',
     daily: 'täglich',
     valid: 'Gültig: %{days}',
     validTime: 'Gültig: %{days}, %{from}–%{to} Uhr',
@@ -275,7 +282,7 @@ export const de = {
     alcoholFree: 'Für dich ohne Promille.',
     howTo: 'Sichern geht überall. Aktiviert wird vor Ort, vor dem Personal.',
     claim: 'Deal sichern',
-    claimLeft: { day: 'Deal sichern · %{count} heute frei', week: 'Deal sichern · %{count} diese Woche frei', month: 'Deal sichern · %{count} diesen Monat frei' },
+    left: { day: 'Heute noch %{count} frei', week: 'Diese Woche noch %{count} frei', month: 'Diesen Monat noch %{count} frei' },
     soldOut: 'Gerade alle weg',
     open: 'Weiter zum Deal',
     again: 'Wieder ab %{date}',
@@ -295,8 +302,8 @@ export const de = {
     needMore: 'Noch was dazu, dann abstimmen',
     ask: 'Wer ist mitda?',
     clear: 'Plan leeren',
-    error: 'Link konnte nicht erstellt werden. Versuch’s nochmal.',
-    tooMany: 'Ganz schön viele Pläne gerade. Warte kurz und versuch’s nochmal.',
+    error: 'Link konnte nicht erstellt werden. Versuch’s noch mal.',
+    tooMany: 'Ganz schön viele Pläne gerade. Warte kurz und versuch’s noch mal.',
     max: 'Maximal 5 im Plan',
     removed: 'Aus dem Plan genommen',
   },
@@ -306,8 +313,8 @@ export const de = {
     hero: 'Wohin geht’s?',
     placeholder: 'Events und Orte',
     clear: 'Suche leeren',
-    idleTitle: 'Wonach suchst du?',
-    idle: 'Ein Name, ein Wort oder eine Kategorie. Du findest alles, was noch kommt, nicht nur heute.',
+    // Two sentences, two lines: the break is set.
+    idle: 'Ein Name, ein Wort oder eine Kategorie. Auch alles, was erst noch kommt.',
     emptyTitle: 'Nichts gefunden',
     empty: 'Probier ein anderes Wort oder nur einen Teil davon.',
   },
@@ -333,7 +340,7 @@ export const de = {
     reshare: 'Link teilen',
     fix: 'Festmachen',
     fixConfirm: '„%{title}“ steht dann fest, die Abstimmung ist zu.',
-    actionError: 'Das hat nicht geklappt. Versuch’s nochmal.',
+    actionError: 'Das hat nicht geklappt. Versuch’s noch mal.',
     delete: 'Plan löschen',
     swipeDelete: 'Löschen',
     swipeLeave: 'Entfernen',
@@ -353,7 +360,8 @@ export const de = {
     crewAll: 'Alle',
     // A round on the hero: when it meets (before the start).
     meet: 'Treffen %{time}',
-    followingHint: 'Places, von denen du hörst',
+    following: 'Gefolgt',
+    followingHint: 'Orte, von denen du hörst',
     past: 'Vorbei (%{count})',
     emptyTitle: 'Worauf hast du Lust?',
     empty: 'Merk dir was, sammel zwei Sachen für eine Abstimmung oder lass den Zufall ran.',
@@ -379,7 +387,7 @@ export const de = {
     nameDone: 'Fertig',
     youIn: 'Du bist dabei: %{what}',
     youOut: 'Du kannst diesmal nicht.',
-    change: 'Tipp nochmal, um’s zu ändern.',
+    change: 'Tipp noch mal, um’s zu ändern.',
     out: 'Ich kann diesmal nicht',
     outWho: { one: '%{who} kann nicht', other: '%{who} können nicht' },
     details: 'Details',
@@ -393,9 +401,9 @@ export const de = {
     introMine: 'Dein Plan. Schick den Link rum, dann siehst du hier, wer wo dabei ist.',
     fixedOn: 'Steht fest: %{title}.',
     closed: 'Die Abstimmung ist beendet.',
-    error: 'Stimme nicht gespeichert. Versuch’s nochmal.',
+    error: 'Stimme nicht gespeichert. Versuch’s noch mal.',
     notFound: 'Diese Abstimmung gibt’s nicht (mehr).',
-    rateLimited: 'Kurz durchatmen: zu viele Stimmen in kurzer Zeit. Gleich nochmal.',
+    rateLimited: 'Kurz durchatmen: zu viele Stimmen in kurzer Zeit. Gleich noch mal.',
     ogTitle: 'Wer ist mitda? Stimm ab',
     ogTitleBy: '%{name} fragt: Wer ist mitda?',
     ogDescription: 'Deine Leute planen was. Stimm ab, ganz ohne App und ohne Account.',
@@ -410,7 +418,7 @@ export const de = {
     textLink: 'Oder direkt abstimmen:',
     copied: 'Text ist kopiert. Füg ihn in WhatsApp als Umfrage ein.',
     copiedWeb: 'Text ist kopiert, das Bild ist im neuen Tab. Speichern und in WhatsApp teilen.',
-    error: 'Teilen hat nicht geklappt. Versuch’s nochmal.',
+    error: 'Teilen hat nicht geklappt. Versuch’s noch mal.',
     openVote: 'Zur Abstimmung',
     notify: 'Sag mir, wenn jemand abstimmt',
     notifyOn: 'Machen wir. Du hörst von uns, sobald jemand abstimmt.',
@@ -419,7 +427,7 @@ export const de = {
   account: {
     title: 'Konto',
     hero: 'Dein Konto.',
-    intro: 'Melde dich an, dann bekommst du Ergebnisse und Erinnerungen zu euren Plänen.',
+    intro: 'Mit Konto bekommst du Ergebnisse und Erinnerungen zu deinen Plänen.',
     name: 'Name',
     nameMissing: 'Trag einen Namen ein.',
     interests: 'Interessen',
@@ -465,9 +473,10 @@ export const de = {
     language: 'Sprache',
     languageHint: 'mitda startet dafür kurz neu.',
     notifications: 'Mitteilungen',
-    systemNotifications: 'Mitteilungen in den Handy-Einstellungen',
+    systemNotifications: 'Handy-Einstellungen',
+    systemNotificationsHint: 'Töne, Banner, Sperrbildschirm',
     haptics: 'Haptik',
-    hapticsHint: 'Kurzes Vibrieren, wenn du etwas tust. Schalter folgen deinem Handy.',
+    hapticsHint: 'Kurzes Vibrieren, wenn du etwas tust.',
     tipsReset: 'Tipps wieder zeigen',
     tipsResetHint: 'Die Willkommenskarte und die kleinen Hinweise kommen noch mal.',
     tipsResetDone: 'Tipps sind wieder da.',
@@ -476,15 +485,15 @@ export const de = {
     privacy: 'Datenschutz',
     terms: 'Nutzungsbedingungen',
     partners: 'Partnerbedingungen',
-    credits: 'Danke an',
+    credits: 'Danke',
     contact: 'Kontakt',
     version: 'Version %{version}',
   },
   auth: {
     apple: 'Mit Apple anmelden',
     google: 'Mit Google anmelden',
-    emailToggle: 'Lieber per E-Mail-Link',
-    emailTitle: 'Link per Mail.',
+    emailToggle: 'Lieber per Login-Link',
+    emailTitle: 'Per Mail.',
     emailBody: 'Wir schicken dir einen Login-Link und einen Code. Kein Passwort nötig.',
     back: 'Andere Optionen',
     email: 'E-Mail',
@@ -495,13 +504,13 @@ export const de = {
     sent: 'Wir haben einen Link und einen Code an %{email} geschickt. Öffne den Link auf diesem Gerät oder gib den Code hier ein. Beides gilt 10 Minuten.',
     code: 'Code aus der Mail',
     codeSubmit: 'Mit Code anmelden',
-    codeWrong: 'Der Code stimmt nicht. Schau nochmal in die Mail.',
+    codeWrong: 'Der Code stimmt nicht. Schau noch mal in die Mail.',
     codeTooMany: 'Zu viele falsche Versuche. Fordere einfach einen neuen Code an.',
     codeExpired: 'Der Code ist abgelaufen oder schon benutzt. Fordere einfach einen neuen an.',
     otherEmail: 'Andere Adresse nehmen',
     errorEmail: 'Die E-Mail-Adresse sieht nicht ganz richtig aus.',
-    errorTooMany: 'Zu viele Versuche. Warte kurz und probier’s dann nochmal.',
-    errorGeneric: 'Anmelden hat nicht geklappt. Versuch’s nochmal.',
+    errorTooMany: 'Zu viele Versuche. Warte kurz und probier’s dann noch mal.',
+    errorGeneric: 'Anmelden hat nicht geklappt. Versuch’s noch mal.',
     errorDisposable: 'Bitte nutze eine echte E-Mail-Adresse, keine Wegwerf-Adresse.',
     errorBanned: 'Dieses Konto ist gesperrt. Fragen? Schreib uns an hallo@mitda.de.',
     linkFailedTitle: 'Link geht nicht',
@@ -512,7 +521,7 @@ export const de = {
   },
   welcome: {
     title: 'Bist du mitda?',
-    body: 'Ein Konto, und deine Pläne, Ergebnisse und Deals sind überall mit dabei.',
+    body: 'Mit Konto hast du deine Pläne, Abstimmungen und Deals überall dabei.',
     close: 'Schließen',
     // Why the sign-in opened (/welcome?from=…&name=…): what you tapped, by name. Without a name the nudge's line.
     followName: 'Folge %{name}: Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.',
@@ -521,8 +530,8 @@ export const de = {
   nudge: {
     round: { title: 'Komm mit. Dafür brauchst du ein Konto.', body: 'Dann weiß die Runde, wer kommt, und du erfährst sofort, ob’s klappt.' },
     save: { title: 'Merk’s dir. Auf jedem Handy.', body: 'Mit Konto bleibt deine Liste, und du kannst sie mit einem Link teilen.' },
-    follow: { title: 'Verpass nichts von deinen Places.', body: 'Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.' },
-    vote: { title: 'Abgestimmt. Willst du wissen, wie’s ausgeht?', body: 'Mit Konto sagen wir dir, wofür sich alle entschieden haben, und erinnern dich rechtzeitig.' },
+    follow: { title: 'Verpass nichts von deinen Orten.', body: 'Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.' },
+    vote: { title: 'Willst du wissen, wie’s ausgeht?', body: 'Mit Konto erfährst du, wofür sich alle entschieden haben.' },
     deal: { title: 'Den Deal willst du nicht verlieren.', body: 'Mit Konto hast du Deals und Pläne immer dabei, auf jedem Handy.' },
     plan: { title: 'Dein Plan ist raus. Wer stimmt ab?', body: 'Mit Konto kriegst du eine Nachricht, sobald jemand abstimmt, und siehst deine Pläne auf jedem Handy.' },
     crew: { title: 'Wer geht heute mit?', body: 'Mit Konto wird jeder, der bei deinen Plänen abstimmt, zu deiner Crew. Du siehst, was sie auf dem Schirm haben, und sagst ihnen mit einem Tippen Bescheid.' },
@@ -535,7 +544,6 @@ export const de = {
     title: 'Dein Konto ist gesperrt',
     body: 'Alles, was dein Konto braucht, ist aus, etwa Deals, Crew und Speichern. Den Rest nutzt du weiter wie ohne Konto. Glaubst du, das ist ein Fehler? Schreib uns.',
     ok: 'Verstanden',
-    contact: 'Schreib uns',
   },
   // Full ban: the only screen left (src/app/blocked.tsx).
   blocked: {
@@ -550,9 +558,9 @@ export const de = {
     action: 'Jetzt aktualisieren',
   },
   home: {
-    title: 'Wo musst du hin?',
+    title: 'Wo geht’s hin?',
     body: 'Dann zeigen wir dir bei jedem Event, wann du spätestens los musst.',
-    useLocation: 'Mein Standort verwenden',
+    useLocation: 'Meinen Standort verwenden',
     locating: 'Suche deinen Standort …',
     locationDenied: 'Ohne Standortfreigabe geht das nicht. Such einfach deine Adresse.',
     locationFailed: 'Standort nicht gefunden. Such einfach deine Adresse.',
@@ -564,8 +572,8 @@ export const de = {
     removed: 'Zuhause entfernt',
     private: 'Bleibt auf deinem Handy. Wir speichern es nicht.',
     section: 'Wie komm ich heim?',
-    ask: 'Wo musst du hin?',
-    askHint: 'Dann siehst du hier deine letzte Verbindung.',
+    ask: 'Heimweg einrichten',
+    askHint: 'Zeigt dir die letzte Bahn nach Hause.',
     leave: 'Spätestens los',
     lastFrom: 'Letzte Verbindung %{time} ab %{stop}',
     walkToStop: '%{min} Min. zu Fuß zur Haltestelle',
@@ -580,7 +588,7 @@ export const de = {
     live: 'Mit Echtzeit',
     credit: 'Daten: DELFI e.V. über GTFS.DE (CC BY 4.0, Echtzeit CC BY-SA 4.0), © OpenStreetMap-Mitwirkende',
     unpublished: 'Fahrplan ab %{date} noch nicht veröffentlicht',
-    unpublishedHint: 'Schau ein paar Tage vorher nochmal rein.',
+    unpublishedHint: 'Schau ein paar Tage vorher noch mal rein.',
     taxi: 'Taxi in der Nähe',
     companion: 'Heimweg begleiten',
     companionHint: 'Erinnert dich rechtzeitig und meldet sich, wenn sich was ändert.',
@@ -589,7 +597,7 @@ export const de = {
     remindingAt: 'Erinnerung um %{time}',
     companionLive: 'Und live auf dem Sperrbildschirm.',
     pushDenied: 'Mitteilungen sind aus. Erlaube sie in den Einstellungen.',
-    companionFailed: 'Hat nicht geklappt. Versuch es gleich nochmal.',
+    companionFailed: 'Hat nicht geklappt. Versuch es gleich noch mal.',
     companionTooMany: 'Für heute sind genug Heimweg-Erinnerungen an. Morgen wieder.',
   },
   age: {
@@ -599,7 +607,7 @@ export const de = {
     general: {
       body: 'Monat und Jahr reichen. Dann zeigen wir dir nur, wo du auch reinkommst.',
       verdict: {
-        pick: 'Monat und Jahr, und du siehst, was drin ist.',
+        pick: 'Gleich steht hier, was für dich gilt.',
         under16: 'Alles ohne Promille. Davon gibt’s genug.',
         under18: 'Bier und Wein gehen. Shots noch nicht.',
         adult: 'Alles drin. Auch die Deals mit Alkohol.',
@@ -609,7 +617,7 @@ export const de = {
     deal: {
       body: 'Manche Deals gibt’s erst ab 16 oder 18. Monat und Jahr reichen, dann siehst du, welche für dich gelten. Nebenbei passen auch Events und Runden.',
       verdict: {
-        pick: 'Monat und Jahr, und du siehst, welche Deals für dich gelten.',
+        pick: 'Gleich steht hier, welche Deals du kriegst.',
         under16: 'Alle Deals ohne Promille. Davon gibt’s genug.',
         under18: 'Deals mit Bier und Wein gehen. Shots noch nicht.',
         adult: 'Alle Deals drin. Auch die mit Alkohol.',
@@ -619,7 +627,7 @@ export const de = {
     round: {
       body: 'Runden gibt’s nur in deiner Altersgruppe: unter 18 oder ab 18. Monat und Jahr reichen. Nebenbei siehst du auch nur Deals und Events, die für dich gelten.',
       verdict: {
-        pick: 'Monat und Jahr, und du siehst, in welche Runden du kommst.',
+        pick: 'Gleich steht hier, in welche Runden du kommst.',
         under16: 'Du bist bei den Runden unter 18. Deals ohne Promille.',
         under18: 'Du bist bei den Runden unter 18. Bier und Wein gehen.',
         adult: 'Du bist bei den Runden ab 18. Alle Deals drin.',
@@ -634,7 +642,7 @@ export const de = {
     removed: 'Angabe gelöscht.',
     locked: 'Dein Alter lässt sich nur so ändern, dass du in deiner Altersgruppe bleibst. Schreib uns, wenn es falsch ist.',
     close: 'Schließen',
-    cardTitle: 'Was geht für dich?',
+    cardTitle: 'Was geht für dich?', // no break before "dich", it never stands alone on line two
     card: 'Sag uns dein Alter. Dann siehst du nur, wo du auch reinkommst, und die Deals, die für dich gelten.',
     cardHint: 'Dauert drei Sekunden.',
     cardCta: 'Alter angeben',
@@ -661,7 +669,7 @@ export const de = {
     dropNo: 'Nein danke',
     doneBody: 'Heute geht was. Wir zeigen dir, wo.',
     go: 'Los geht’s',
-    error: 'Speichern hat nicht geklappt. Versuch’s nochmal.',
+    error: 'Speichern hat nicht geklappt. Versuch’s noch mal.',
   },
   // Redeeming a deal on your own phone in front of the staff (docs/tech/MANAGE.md "Redemption").
   // Colour names of the deal sign (convex/lib/sign.ts), said by staff and guests alike.
@@ -672,18 +680,16 @@ export const de = {
     notNow: 'Sichern geht nur zu den Deal-Zeiten.',
     title: 'Wie viele seid ihr?',
     people: { one: '1 Person', other: '%{count} Personen' },
-    peopleUnit: { one: 'Person', other: 'Personen' },
     fewer: 'Eine Person weniger',
     more: 'Eine Person mehr',
-    youGet: 'Dafür gibt’s',
-    tooSmall: 'Den Deal gibt’s ab %{count} Personen. Hol noch wen dazu.',
-    nextTier: 'Ab %{count}: %{perk}',
-    holdTitle: '15 Minuten für euch reserviert',
-    holdBody: 'Aktiviert den Deal dann vor Ort, vor dem Personal.',
-    gone: 'Hier fehlt der Deal. Öffne ihn nochmal auf der Seite vom Place.',
+    group: 'Gruppe',
+    tooSmall: 'Ab %{count} geht’s los. Hol noch wen dazu.',
+    hold: 'Wir halten ihn 15 Minuten für euch. Aktiviert wird vor Ort, vor dem Personal.',
+    goneTitle: 'Deal nicht gefunden.',
+    gone: 'Der Link führt hier ins Leere. Such ihn dir noch mal raus.',
     // The way on from that dead end: the page the deal was on, else the feed with its deals.
     goneBack: 'Zurück zum Deal',
-    goneFeed: 'Deals in Entdecken',
+    goneFeed: 'Zu Entdecken',
     mine: 'Deal-Codes',
     mineClaimed: 'Gesichert · aktivieren bis %{time}',
     error: {
@@ -695,22 +701,22 @@ export const de = {
       tooYoung: 'Für den Deal bist du noch zu jung. Schau im Feed nach Deals ohne Alkohol.',
       groupTooSmall: 'Dafür seid ihr noch zu wenige. Hol noch wen dazu.',
       limitReached: 'Den hattest du schon. In der Deal-Box steht, wann er wieder geht.',
-      soldOut: 'Der Deal ist gerade weg. Schau später nochmal.',
-      rateLimited: 'Das war viel in kurzer Zeit. Probier’s in einer Stunde nochmal.',
-      claimExpired: 'Die 15 Minuten sind um. Sicher dir den Deal nochmal.',
-      tooFar: 'Du bist nicht beim Place. Aktivier den Deal, wenn du da bist.',
-      locationMocked: 'Dein Standort ist simuliert. Schalte Fake-GPS bzw. Standort-Simulation aus und versuch es nochmal.',
-      locationSuspect: 'Wir konnten deinen Standort nicht sicher bestätigen. Bitte ohne Standort-Tools nochmal versuchen.',
+      soldOut: 'Der Deal ist gerade weg. Schau später noch mal.',
+      rateLimited: 'Das war viel in kurzer Zeit. Probier’s in einer Stunde noch mal.',
+      claimExpired: 'Die 15 Minuten sind um. Sicher dir den Deal noch mal.',
+      tooFar: 'Du bist nicht vor Ort. Aktivier den Deal, wenn du da bist.',
+      locationMocked: 'Dein Standort ist simuliert. Schalte Fake-GPS bzw. Standort-Simulation aus und versuch es noch mal.',
+      locationSuspect: 'Wir konnten deinen Standort nicht sicher bestätigen. Bitte ohne Standort-Tools noch mal versuchen.',
       deviceBanned: 'Mit diesem Gerät kannst du keine Deals mehr einlösen.',
-      deviceNotVerified: 'Wir konnten dein Gerät nicht prüfen. Hol dir die App aus dem App Store oder Play Store und versuch’s nochmal.',
+      deviceNotVerified: 'Wir konnten dein Gerät nicht prüfen. Hol dir die App aus dem App Store oder Play Store und versuch’s noch mal.',
       locationDenied: 'Ohne Standort geht’s nicht: Wir prüfen einmal, dass du vor Ort bist. Gespeichert wird er nicht.',
       locationCoarse: 'Dein Handy gibt nur den ungefähren Standort frei. Schalte für mitda „Genauen Standort verwenden“ ein, dann klappt’s.',
-      notFound: 'Die Reservierung gibt’s nicht mehr. Sicher dir den Deal nochmal.',
-      generic: 'Das hat nicht geklappt. Check dein Netz und versuch’s nochmal.',
+      notFound: 'Die Reservierung gibt’s nicht mehr. Sicher dir den Deal noch mal.',
+      generic: 'Das hat nicht geklappt. Check dein Netz und versuch’s noch mal.',
     },
     claimed: {
       heading: 'Gesichert',
-      left: 'Noch %{time} zum Aktivieren',
+      toActivate: 'zum Aktivieren',
       where: 'Zeig dem Personal den Bildschirm, dann gedrückt halten. Dein Standort wird einmal geprüft, nicht gespeichert.',
       hold: 'Gedrückt halten zum Aktivieren',
       activate: 'Vor dem Personal aktivieren',
@@ -723,8 +729,9 @@ export const de = {
     },
     live: {
       heading: 'Aktiviert',
-      sign: 'Zeichen von heute. Das Team kennt es.',
-      code: 'live · %{code} · noch %{time}',
+      at: 'Aktiviert',
+      left: 'Noch',
+      codeLabel: 'Code',
       a11y: 'Aktiviert um %{at}. Zeichen von heute: %{sign}. Zeig das dem Personal, zu sehen bis %{until}.',
       checkId: 'Alkohol: Ausweis checken',
       alcoholFree: 'Ohne Promille',
@@ -732,22 +739,25 @@ export const de = {
       doneBody: 'Viel Spaß euch.',
       done: 'Fertig',
       expiredTitle: 'Die Reservierung ist abgelaufen',
-      expiredBody: 'Sicher dir den Deal nochmal auf der Seite vom Place.',
+      expiredBody: 'Sicher dir den Deal noch mal auf der Seite des Orts.',
       back: 'Zurück',
       notFoundTitle: 'Keine Einlösung gefunden',
       notFoundBody: 'Die gibt’s nicht, oder sie gehört zu einem anderen Konto.',
       signedOut: 'Melde dich an, dann findest du sie in Pläne unter „Deal-Codes“.',
-      error: 'Die Einlösung lädt gerade nicht. Check dein Netz und versuch’s nochmal.',
+      error: 'Die Einlösung lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
     },
   },
   // Wochenend-Drop: the teaser on top of the feed and /drop (PRODUCT §3 P4).
   drop: {
     label: 'Wochenend-Drop',
     picks: { one: '1 Pick', other: '%{count} Picks' },
-    emptyTitle: 'Der Drop ist noch im Ofen',
-    emptyBody: 'Donnerstag um 17 Uhr gibt’s frische Picks fürs Wochenende.',
-    toFeed: 'Zum Feed',
-    error: 'Der Drop lädt gerade nicht. Check dein Netz und versuch’s nochmal.',
+    emptyTitle: 'Der Wochenend-Drop ist noch im Ofen',
+    emptyBody: 'Donnerstag, 17 Uhr: frische Picks fürs Wochenende.',
+    toFeed: 'Was geht heute?',
+    notify: 'Sag mir Bescheid',
+    notifyDone: 'Wir melden uns am Donnerstag.',
+    notifyOn: 'Du bekommst Bescheid, wenn er da ist.',
+    error: 'Der Drop lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
   },
   setting: {
     indoor: 'Drinnen',
@@ -792,7 +802,7 @@ export const de = {
   visits,
   // Home-screen widgets: ./widgets.ts
   widgets,
-  // "Nochmal?": ./again.ts
+  // "Noch mal?": ./again.ts
   again,
   // "Weniger davon": ./less.ts
   less,

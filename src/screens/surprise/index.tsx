@@ -265,7 +265,7 @@ export function Surprise() {
         contentContainerStyle={{
           ...pageContent,
           // Room for the floating button (measured: it grows with the text size) so the last card can scroll above it.
-          paddingBottom: pageContent.paddingBottom + insets.bottom + space.md + barH,
+          paddingBottom: single ? pageContent.paddingBottom : pageContent.paddingBottom + insets.bottom + space.md + barH,
         }}>
         <PageTitle title={tour ? t('surprise.heroTour') : t('surprise.evening')} />
 
@@ -295,7 +295,7 @@ export function Surprise() {
             />
           ) : null}
           <MenuPill
-            label={tour ? t('surprise.tour') : vibe ? t(`surprise.vibes.${vibe}`) : t('surprise.vibe')}
+            label={tour ? t('surprise.tour') : vibe ? t(`surprise.vibes.${vibe}`) : t('surprise.vibePill')}
             active={tour || !!vibe}
             sections={[
               {
@@ -320,7 +320,8 @@ export function Surprise() {
           onLayout={(e) => tableY.set(e.nativeEvent.layout.y)}
           accessibilityLabel={dealt ? undefined : t('surprise.mixing')}
           accessibilityLiveRegion="polite"
-          style={{ gap: space.lg, minHeight: shuffle.deck.h + touchTarget }}>
+          // A hand of single picks lies as close as feed cards; an evening's stops keep room for the legs between them.
+          style={{ gap: single ? space.md : space.lg, minHeight: shuffle.deck.h + touchTarget }}>
           {shown === undefined ? null : shown === null ? (
             <Animated.View style={fade}>
               <Message
@@ -398,6 +399,8 @@ export function Surprise() {
               ))}
               <Animated.View style={[{ gap: space.lg }, fade]} pointerEvents={dealt ? 'auto' : 'none'}>
                 {single && endBy === undefined ? null : <HomeLine hasHome={!!home} check={check} endBy={endBy} onEndBy={setEndBy} />}
+                {/* "Wenig los": another hand is the least likely next step, so it waits under the picks instead of floating over them. */}
+                {single ? <Button variant="tonal" icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} /> : null}
                 {/* Quieter than "Neu mischen": tonal, side by side. Errors sit right above them. Not for "wenig los": those
                     picks are alternatives, not a sequence. */}
                 {single ? null : (
@@ -418,11 +421,13 @@ export function Surprise() {
       <Deck phase={phase} cards={stops.length} top={deckY} />
 
       {/* The one brand-filled action, always in reach: an extended FAB, so it keeps its shadow on Android too. Pressing it mid-shuffle just shuffles on. */}
-      <Appear
-        onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
-        style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center', pointerEvents: 'box-none' }}>
-        <Button icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} style={{ boxShadow: shadow.fab }} />
-      </Appear>
+      {single ? null : (
+        <Appear
+          onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
+          style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center', pointerEvents: 'box-none' }}>
+          <Button icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} style={{ boxShadow: shadow.fab }} />
+        </Appear>
+      )}
     </ThemedView>
   );
 }

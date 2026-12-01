@@ -17,9 +17,9 @@ export const spotTitle = (spot: string, placeName?: string | null) =>
 /** "15 Min. vor Beginn"; rounds from before v2 have no lead and meet 15 minutes before. */
 export const leadText = (lead: number | null, kind: 'leadRow' | 'leadChip' = 'leadRow') => t(`social.rounds.${kind}.l${lead ?? MEET_LEAD_DEFAULT}`);
 
-/** How the others see someone's last quick message: "Ist da · 21:42", "Unterwegs". */
+/** How the others see someone's last quick message: "Ist da · 21:42", "Daheim · 1:38", "Unterwegs". */
 export const statusText = (say: string | null, at: number | null) =>
-  !say ? undefined : say === 'here' && at ? t('social.rounds.status.here', { time: formatTime(at) }) : t(`social.rounds.status.${say}`, { defaultValue: '' }) || undefined;
+  !say ? undefined : (say === 'here' || say === 'home') && at ? t(`social.rounds.status.${say}`, { time: formatTime(at) }) : t(`social.rounds.status.${say}`, { defaultValue: '' }) || undefined;
 
 // A sign is a clothing colour: each maps to the closest fixed brand, category or sign colour (the same in light and dark).
 const signDots: Record<(typeof SIGNS)[number], string> = {

@@ -2,12 +2,15 @@
 // the guest's live deal (docs/tech/MANAGE.md "Redemption"), made of the app's own type, components and wording. Every
 // name and number on them is an example, so each screen says so. Nothing in here can be pressed; the phone hides it
 // from screen readers and the steps beside it say the same in words.
-import type { ReactNode } from 'react';
-import { View, type ColorValue, type ViewStyle } from 'react-native';
+import { useState, type ReactNode } from 'react';
+import { View, type ColorValue } from 'react-native';
+
+import { SHOW_MS } from '@convex/lib/redeem';
 
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
+import { TimeRing } from '@/components/time-ring';
 import { brandSurface, colors, radius, signColors, siteShell, space, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { StatTile, StatTiles } from '@/components/stat-tile';
@@ -21,7 +24,8 @@ const TIERS = [
   { from: 8, perk: 'table' },
 ] as const;
 const GROUP = 6;
-const LIVE = { code: '42', time: '8:12' } as const;
+// `left`: 8:12 in ms, so the drawn ring and the written time agree.
+const LIVE = { code: '42', time: '8:12', left: (8 * 60 + 12) * 1000 } as const;
 const COUNTS = { today: 3, week: 14, month: 52, avg: 5 } as const;
 
 /** "Beispiel", on every screen: none of this is a real venue's data. */
@@ -98,13 +102,17 @@ export function DealScreen() {
   );
 }
 
-/** Step 2: the guest's activated deal on their own phone, the plum live screen: the sign on top, the perk, the live code. */
+/**
+ * Step 2: the guest's activated deal on their own phone, the plum live screen: tonight's sign in the time ring, the
+ * perk, the foot with the time left and the live code. The ring runs, as on the guest's phone.
+ */
 export function LiveScreen() {
   const brand = useBrand();
   const on = brand.onDeal;
   const muted = brandSurface.onDealMuted;
+  const [until] = useState(() => Date.now() + LIVE.left);
   return (
-    <View style={[{ flex: 1, padding: space.lg, paddingTop: space.xl, gap: space.xl, backgroundColor: brand.deal }, { backgroundImage: brandSurface.dealGradient } as ViewStyle]}>
+    <View style={{ flex: 1, padding: space.lg, paddingTop: space.xl, gap: space.lg, backgroundColor: brand.deal }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
           <Icon name="deal" size="inline" color={on} />
@@ -114,21 +122,32 @@ export function LiveScreen() {
         </View>
         <Tag color={on} edge={brandSurface.onDealEdge} />
       </View>
-      <View {...m('phone-pop', 1)} style={[cardSurface, { flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md, backgroundColor: brandSurface.onDealFill }]}>
-        <Sign color={on} hint={t('manage.shell.redemptions.sign')} />
+      <View {...m('phone-pop', 1)} style={{ alignItems: 'center' }}>
+        <TimeRing until={until} total={SHOW_MS} size={siteShell.mock.ring} color={on} track={brandSurface.onDealFill} still>
+          <View style={{ width: '100%', aspectRatio: 1, borderRadius: radius.full, backgroundColor: signColors[SIGN.color], alignItems: 'center', justifyContent: 'center' }}>
+            <ThemedText variant="displaySmall" style={{ color: brandSurface.ink }}>
+              {SIGN.word}
+            </ThemedText>
+            <ThemedText variant="caption" style={{ color: brandSurface.ink }}>
+              {t(`sign.${SIGN.color}`)}
+            </ThemedText>
+          </View>
+        </TimeRing>
       </View>
-      <View {...m('phone-in', 3)} style={{ gap: space.sm }}>
-        <ThemedText variant="display" style={{ color: on }}>
+      <View {...m('phone-in', 3)} style={{ gap: space.xs, alignItems: 'center' }}>
+        <ThemedText variant="displaySmall" style={{ color: on, textAlign: 'center' }}>
           {t('site.venues.mock.round')}
         </ThemedText>
-        <ThemedText variant="headline" style={{ color: muted }}>
+        <ThemedText variant="subhead" style={{ color: muted }}>
           {t('redeem.people', { count: GROUP })}
         </ThemedText>
       </View>
-      <View {...m('phone-in', 5)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-        <View style={{ width: space.sm, height: space.sm, borderRadius: radius.full, backgroundColor: on }} />
-        <ThemedText variant="headline" style={{ color: on, fontVariant: ['tabular-nums'] }}>
-          {t('redeem.live.code', LIVE)}
+      <View {...m('phone-in', 5)} style={{ flexDirection: 'row', justifyContent: 'space-between', paddingTop: space.sm, borderTopWidth: 1, borderTopColor: brandSurface.onDealFill }}>
+        <ThemedText variant="caption" style={{ color: muted }}>
+          {t('redeem.live.left')} <ThemedText variant="captionStrong" style={{ color: on, fontVariant: ['tabular-nums'] }}>{LIVE.time}</ThemedText>
+        </ThemedText>
+        <ThemedText variant="caption" style={{ color: muted }}>
+          {t('redeem.live.codeLabel')} <ThemedText variant="captionStrong" style={{ color: on, fontVariant: ['tabular-nums'] }}>{LIVE.code}</ThemedText>
         </ThemedText>
       </View>
     </View>

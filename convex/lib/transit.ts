@@ -1,4 +1,5 @@
 // "Wie komm ich heim?" (docs/tech/TRANSIT.md): pure logic over MOTIS v5 /plan answers, tested in transit.test.ts.
+import { metersBetween, walkMinutes } from '../../src/utils/near.ts';
 import { fromWallClock, HOUR, MIN, wallClock } from './time.ts';
 
 export type LatLng = { lat: number; lng: number };
@@ -136,10 +137,21 @@ function connection(it: Itinerary): Connection | null {
   };
 }
 
-/** Pick the answer from MOTIS itineraries for a trip home leaving no earlier than `after`. */
+/** Closer than this, home is a walk without asking the planner: next door it may find no trip at all (both ends on one street node). */
+export const NEXT_DOOR_M = 400;
+/** Home next door: the walk, else null (ask the planner). */
+export const nextDoor = (from: LatLng, home: LatLng): HomeAnswer | null => {
+  const m = metersBetween(from, home);
+  return m <= NEXT_DOOR_M ? { kind: 'walk', walkMin: walkMinutes(m) } : null;
+};
+
+/**
+ * Pick the answer from MOTIS itineraries for a trip home leaving no earlier than `after`. Pass the plan's `direct` trips
+ * too: MOTIS answers a short way with a walk there and no transit at all.
+ */
 export function pickHome(itineraries: Itinerary[], after: number, tz: string): HomeAnswer {
   const walkOnly = itineraries.find((it) => it.legs.every((l) => l.mode === 'WALK'));
-  if (walkOnly && walkOnly.duration * 1000 <= 45 * MIN) return { kind: 'walk', walkMin: Math.round(walkOnly.duration / 60) };
+  if (walkOnly && walkOnly.duration * 1000 <= 45 * MIN) return { kind: 'walk', walkMin: Math.max(1, Math.round(walkOnly.duration / 60)) };
 
   const end = nightEnd(after, tz);
   const options = itineraries

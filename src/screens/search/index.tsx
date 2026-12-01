@@ -1,41 +1,67 @@
 import { useQuery } from 'convex/react';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useHeaderHeight } from 'expo-router/react-navigation';
 import { useEffect, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
 import { fold, MIN_QUERY } from '@convex/lib/search';
-import { SectionHeader } from '@/components/card';
+import { CITY_TZ, HOUR, NIGHT_CUT_H } from '@convex/lib/time';
+import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Appear, fadeIn, fadeOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message, VisibleCenter } from '@/components/screen-state';
+import { EdgeMask, edgeFade, ScrollHint, useScrollHints } from '@/components/scroll-hint';
 import { ScreenTitle, TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
+import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
-import { nativeTabBar, space, stagger, touchTarget } from '@/constants/theme';
+import { nativeTabBar, space, stagger, timelineRow, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
-import { t } from '@/i18n';
-import { useSignals } from '@/screens/crew';
-import { EventCard, EventCardSkeleton, PlaceCard, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
+import { i18n, t } from '@/i18n';
+import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
 import { useWhen } from '@/screens/feed/filters';
 import { CATEGORIES, type Category } from '@/utils/categories';
+import { nightKey } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 
 import { SearchField } from './field';
 
-type Row = { key: string; event: FeedItem } | { key: string; place: FeedPlace } | { key: 'events' | 'places' };
+type Row = { key: string; event: FeedItem } | { key: string; place: FeedPlace } | { key: string; day: string } | { key: 'events' | 'places' };
 
 const TYPING_PAUSE = 250; // ms after the last key before the search runs
 const os = process.env.EXPO_OS;
+// Search reaches past this week, so a day says its date: "Freitag, 5. Dezember".
+const dayFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, weekday: 'long', day: 'numeric', month: 'long' });
+
+/** The events under a header per night, as the feed's timeline groups them (01:00 is still the evening before). */
+function byDay(events: FeedItem[]): Row[] {
+  let night = '';
+  return events.flatMap((event) => {
+    const key = nightKey(event.startsAt);
+    const head = key === night ? [] : [{ key: `day-${(night = key)}`, day: dayFmt.format(event.startsAt - NIGHT_CUT_H * HOUR) }];
+    return [...head, { key: event._id, event }];
+  });
+}
+
+/** A result row while the first results load, in the shape of `FeedRow`. */
+function RowSkeleton() {
+  return (
+    <View style={{ ...cardSurface, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.md }}>
+      <Skeleton width={timelineRow.thumb} height={timelineRow.thumb} />
+      <View style={{ flex: 1, gap: space.sm }}>
+        <Skeleton width="75%" height={space.lg} />
+        <Skeleton width="45%" height={space.md} />
+      </View>
+    </View>
+  );
+}
 
 /**
  * The search tab: a name or a word finds every upcoming event and every place, whatever "Wann" and the
@@ -46,12 +72,10 @@ const os = process.env.EXPO_OS;
  */
 export function Search() {
   const router = useRouter();
-  // iOS: the bar carries no title, so the list starts under the status bar, not under the empty bar.
-  const barHeight = useHeaderHeight() - useSafeAreaInsets().top;
   useToastClearance(nativeTabBar);
   const { now } = useWhen();
   const { age } = useAge();
-  const signals = useSignals();
+  const chips = useScrollHints();
   const tabFocused = useTabFocused();
   useTabUse('tabSearch');
   const { scrollY, onScroll } = useTitleScroll();
@@ -80,12 +104,12 @@ export function Search() {
   // The last results stay up while the next ones load, so typing doesn't blink.
   const results = useKept(found, active);
 
-  // One list like Entdecken: a heading per kind, then its cards. Keys are the ids, so a card that survives the next
+  // One list like Entdecken: a heading per kind, then the feed's compact rows (a name is what people scan for here). Keys are the ids, so a card that survives the next
   // letter stays where it is and only the new ones arrive.
   const rows: Row[] = results
     ? [
         ...(results.events.length > 0 ? [{ key: 'events' as const }] : []),
-        ...results.events.map((event) => ({ key: event._id, event })),
+        ...byDay(results.events),
         ...(results.places.length > 0 ? [{ key: 'places' as const }] : []),
         ...results.places.map((place) => ({ key: place._id, place })),
       ]
@@ -115,11 +139,17 @@ export function Search() {
           <Animated.View entering={first || !top ? undefined : fadeIn} exiting={top ? fadeOut : undefined}>
             <StaggerIn index={first ? index + 1 : stagger.max} play={tabFocused}>
               {'event' in item ? (
-                <EventCard item={item.event} age={age} signal={signals.events[item.event._id]} />
+                <FeedRow item={item.event} age={age} />
               ) : 'place' in item ? (
-                <PlaceCard item={item.place} age={age} signal={signals.places[item.place._id]} />
+                <FeedRow item={item.place} age={age} />
+              ) : 'day' in item ? (
+                <View style={{ paddingTop: space.sm }}>
+                  <SectionHeader title={item.day} />
+                </View>
               ) : (
-                <SectionHeader level="editorial" title={t(`filter.${item.key}`)} />
+                <View style={{ paddingTop: index === 0 ? 0 : space.lg }}>
+                  <SectionHeader level="editorial" title={t(`filter.${item.key as 'events' | 'places'}`)} />
+                </View>
               )}
             </StaggerIn>
           </Animated.View>
@@ -131,22 +161,30 @@ export function Search() {
           {pinned === undefined ? <ScreenTitle lines={2}>{t('search.hero')}</ScreenTitle> : null}
           {/* Opening the tab: the chips arrive first, then what is below them (same move as the cards). */}
           <StaggerIn index={0} play={tabFocused}>
-            <ScrollView
-              horizontal
-              showsHorizontalScrollIndicator={false}
-              keyboardShouldPersistTaps="handled"
-              accessibilityLabel={t('filter.category')}
-              // Bleed to the screen edge so the chips scroll under it, aligned with the content edge at rest.
-              style={{ marginHorizontal: -space.lg }}
-              contentContainerStyle={{
-                gap: space.sm,
-                paddingHorizontal: space.lg,
-                alignItems: 'center',
-              }}>
-              {CATEGORIES.map((c) => (
-                <Chip key={c} category={c} label={t(`category.${c}`)} selected={category === c} onPress={() => setCategory(category === c ? undefined : c)} />
-              ))}
-            </ScrollView>
+            {/* Bleed to the screen edge so the chips scroll under it, aligned with the content edge at rest. Where the row
+                hides more (the place kinds come last) it runs out softly with a chevron, never a chip cut mid-word. */}
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -space.lg }}>
+              <EdgeMask more={chips.more}>
+                <Animated.ScrollView
+                  {...chips.scroll}
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  keyboardShouldPersistTaps="handled"
+                  accessibilityLabel={t('filter.category')}
+                  fadingEdgeLength={edgeFade}
+                  contentContainerStyle={{
+                    gap: space.sm,
+                    paddingHorizontal: space.lg,
+                    alignItems: 'center',
+                  }}>
+                  {CATEGORIES.map((c) => (
+                    <Chip key={c} category={c} label={t(`category.${c}`)} selected={category === c} onPress={() => setCategory(category === c ? undefined : c)} />
+                  ))}
+                </Animated.ScrollView>
+              </EdgeMask>
+              <ScrollHint side="left" show={chips.more.left} />
+              <ScrollHint side="right" show={chips.more.right} />
+            </View>
           </StaggerIn>
         </View>
       }
@@ -156,13 +194,17 @@ export function Search() {
           <StaggerIn index={1} play={tabFocused}>
             <Appear key={state}>
               {state === 'idle' ? (
-                <Message icon="search" title={t('search.idleTitle')} body={t('search.idle')} />
+                // The title already asks and the field has its magnifier: one quiet line says what finds what.
+                <ThemedText tone="secondaryLabel" style={{ textAlign: 'center', paddingHorizontal: space.xl }}>
+                  {t('search.idle')}
+                </ThemedText>
               ) : state === 'loading' ? (
-                <View style={{ gap: space.lg }}>
-                  {/* The heading's room, so the cards don't move down when the results come. */}
+                <View style={{ gap: space.md }}>
+                  {/* The heading's room, so the rows don't move down when the results come. */}
                   <Skeleton width="40%" height={space.xl} />
-                  <EventCardSkeleton />
-                  <EventCardSkeleton />
+                  <RowSkeleton />
+                  <RowSkeleton />
+                  <RowSkeleton />
                 </View>
               ) : (
                 <Message
@@ -179,14 +221,13 @@ export function Search() {
           </StaggerIn>
         </VisibleCenter>
       }
+      // iOS: the list starts under the (empty) bar, so the display title is clear of the bar's scroll edge effect at rest.
       contentInsetAdjustmentBehavior="automatic"
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
-      // iOS only (`contentInset`): the display title sits where every tab's does (`TitledScreen`).
-      contentInset={{ top: -barHeight }}
       contentContainerStyle={{
         ...pageContent,
-        gap: space.lg,
+        gap: space.md,
         paddingTop: pinned ?? space.sm,
       }}
     />

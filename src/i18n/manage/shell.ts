@@ -2,6 +2,9 @@
 export const de = {
   title: 'Mein Place',
   signInIntro: 'Melde dich an, um deinen Place zu verwalten.',
+  // /manage/join signed out: no place yet, and the way there from /manage.
+  signInJoin: 'Melde dich an, um deinen Place einzutragen.',
+  joinPrompt: 'Noch kein Place? Trag ihn ein',
   organizers: 'Deine Places',
   emptyTitle: 'Noch kein Place hier',
   empty: 'Trag deinen Place ein, wir melden uns kurz bei dir. Steht er schon bei mitda? Dann tipp auf seiner Seite auf „Das ist mein Place“.',
@@ -238,7 +241,8 @@ export const de = {
   presetTitle: 'Vorlage',
   preset: { bar: 'Bar', studentBar: 'Studi-Kneipe', club: 'Club', beergarden: 'Biergarten', cafe: 'Café', culture: 'Kulturort' },
   setting: 'Drinnen oder draußen',
-  accountJoin: 'Du hast einen Place? Trag ihn ein',
+  accountJoin: 'Deinen Laden eintragen',
+  accountJoinHint: 'Für Bars, Clubs und Veranstalter',
   // The "Bild" group of the place and event forms (src/screens/manage/image.tsx)
   image: {
     title: 'Bild',
@@ -281,6 +285,8 @@ export const de = {
 export const en: typeof de = {
   title: 'My Place',
   signInIntro: 'Sign in to manage your Place.',
+  signInJoin: 'Sign in to add your Place.',
+  joinPrompt: 'No Place yet? Add it',
   organizers: 'Your Places',
   emptyTitle: 'No Place here yet',
   empty: 'Add your Place and we’ll get in touch. Already listed on mitda? Tap “This is my Place” on its page.',
@@ -508,7 +514,8 @@ export const en: typeof de = {
   presetTitle: 'Template',
   preset: { bar: 'Bar', studentBar: 'Student pub', club: 'Club', beergarden: 'Beer garden', cafe: 'Café', culture: 'Culture venue' },
   setting: 'Indoor or outdoor',
-  accountJoin: 'Got a Place? Add it',
+  accountJoin: 'Add your venue',
+  accountJoinHint: 'For bars, clubs and organisers',
   image: {
     title: 'Picture',
     inherit: 'Events without their own picture show the Place’s.',

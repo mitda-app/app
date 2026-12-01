@@ -30,7 +30,7 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
    - fits (the evening ends before the walk to the stop + 10 min): "Letzte Bahn heim 23:35" · stop · walk.
    - too late: "Letzte Bahn 23:35 – danach wird's teuer" and the row **"Rechtzeitig heim"**, which rebuilds the evening with `endBy` = departure − walk − 10 min (the query's window ends then; offered only if at least an hour of evening is left). A cut evening offers "Bis zum Schluss bleiben" to drop it; it survives "Neu mischen", and an empty result offers the same way out.
    - nothing tonight anymore from there: "Von hier fährt heute nichts mehr heim" with the first morning time. Walking distance, no data or newer answer kinds: no row.
-   - no home: one row "Wo musst du hin?" → the home sheet (`/home`).
+   - no home: one row "Heimweg einrichten" ("Zeigt dir die letzte Bahn nach Hause.") → the home sheet (`/home`).
    Pure rule: `src/screens/surprise/way-home.ts` (tested next to it); each stop carries `end` (cut at the end of the window) from the engine.
 6. ~~Return the top 3 sequences.~~ (v2: one evening.) The user can swap a single stop ("anderer Ort") or reroll everything ("Neu mischen").
 
@@ -62,7 +62,7 @@ Known gaps, as shortcuts in the code:
 
 ## Failure behaviour
 
-If fewer than 2 stops fit the constraints, relax them in order (walking distance → budget → vibe) and tell the user which constraint was relaxed. If nothing fits, show "Heute ist wenig los" with the top 3 single items from the feed.
+If fewer than 2 stops fit the constraints, relax them in order (walking distance → budget → vibe) and tell the user which constraint was relaxed. If nothing fits, show "Heute ist wenig los" with the top 3 single items from the feed; there "Neu mischen" is a tonal button under them instead of the floating one.
 
 ## v2 (2026-11-28)
 

@@ -8,6 +8,7 @@ import { colors, radius } from '@/constants/theme';
  * @not A spinner, "Loading" text or `null` while loading. An event or place page (`DetailSkeleton`). A list asked again for another day or filter (`useFadeThrough`, which shows the skeleton only when the answer is slow). Offline after 8 s
  *   (`OfflineMessage`).
  */
-export function Skeleton({ width = '100%', height }: { width?: DimensionValue; height: number }) {
-  return <View style={{ width, height, borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: colors.fill }} />;
+export function Skeleton({ width = '100%', height, round }: { width?: DimensionValue; height: number; round?: boolean }) {
+  // `round`: a circle's place (the deal's time ring).
+  return <View style={{ width, height, borderRadius: round ? radius.full : radius.sm, borderCurve: 'continuous', backgroundColor: colors.fill }} />;
 }

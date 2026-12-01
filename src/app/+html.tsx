@@ -20,10 +20,10 @@ const SITE_LD = JSON.stringify(siteLd()).replace(/</g, '\\u003c');
  */
 const FONTS = [
   { family: 'Unbounded_800ExtraBold', src: Unbounded_800ExtraBold, display: 'swap', preload: true },
-  { family: 'MaterialSymbols_400Regular', src: MaterialSymbols_400Regular, display: 'block', preload: true },
+  { family: 'MaterialSymbols_400Regular', src: MaterialSymbols_400Regular, display: 'block', preload: false },
   { family: 'DMSans_400Regular', src: DMSans_400Regular, display: 'swap', preload: false },
   { family: 'DMSans_700Bold', src: DMSans_700Bold, display: 'swap', preload: false },
-  { family: 'MaterialSymbols_400Regular_Filled', src: MaterialSymbols_400Regular_Filled, display: 'block', preload: false },
+  { family: 'MaterialSymbols_400Regular_Filled', src: MaterialSymbols_400Regular_Filled, display: 'block', preload: true },
 ].map((font) => ({ ...font, src: String(font.src) }));
 const FONT_CSS = FONTS.map((f) => `@font-face{font-family:'${f.family}';src:url('${f.src}') format('truetype');font-display:${f.display}}`).join('');
 

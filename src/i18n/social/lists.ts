@@ -8,8 +8,11 @@ export const de = {
   pick: 'Liste aussuchen',
 
   // Save sheet
-  sheetTitle: 'Auf welche Liste?',
-  newLabel: 'Neue Liste',
+  sheetTitle: 'Welche Liste?',
+  newLabel: 'Name',
+  // The sheet when its link names no entry.
+  saveGoneTitle: 'Hier fehlt was.',
+  saveGone: 'Merken geht auf der Seite eines Events oder Orts.',
   newPlaceholder: 'z. B. Bars für Besuch',
   create: 'Liste anlegen',
 
@@ -53,7 +56,7 @@ export const de = {
   errorFull: 'Die Liste ist voll. Mehr als 50 passen nicht drauf.',
   errorTooMany: '20 Listen reichen. Lösch erst eine.',
   errorTitle: 'Gib der Liste einen Namen (höchstens 40 Zeichen).',
-  error: 'Das hat nicht geklappt. Versuch’s nochmal.',
+  error: 'Das hat nicht geklappt. Versuch’s noch mal.',
 };
 
 export const en: typeof de = {
@@ -65,7 +68,9 @@ export const en: typeof de = {
   pick: 'Pick a list',
 
   sheetTitle: 'Which list?',
-  newLabel: 'New list',
+  newLabel: 'Name',
+  saveGoneTitle: 'Something’s missing.',
+  saveGone: 'You can save from an event’s or a place’s page.',
   newPlaceholder: 'e.g. Bars for visitors',
   create: 'Create list',
 

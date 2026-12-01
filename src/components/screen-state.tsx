@@ -12,7 +12,7 @@ import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { iconSize, markSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
+import { colors, iconSize, markSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 /** CC0 illustrations from Kitbitz (kitbitz.art): always big and alone, never in place of a small icon. Friendly states only, never errors. */
@@ -52,7 +52,7 @@ export function Illustration({ name, scale = 1 }: { name: IllustrationName; scal
  * Empty / error / not-found message with one next step. Witty copy lives in i18n. `hand` = the brand symbol and illustrations: friendly empty states only, never errors.
  * @use The empty, error or not-found state of a list or block inside a screen: an icon or illustration, one line, one next step.
  * @not The whole screen (`ScreenMessage`). An error of an action (`StatusLine` above it). Loading (`Skeleton`). Bare grey text or a `ListRow` used as text. A tip or an invitation (`StoryCard`).
- * @limit One action, tonal. The hand and illustrations never on errors. On every platform: no native empty state.
+ * @limit One action, tonal; `filled` only where it is the screen's one way on (a guest's sign-in, a whole-screen message). The hand and illustrations never on errors. On every platform: no native empty state.
  */
 export function Message({
   icon,
@@ -63,7 +63,8 @@ export function Message({
   icon: keyof typeof icons | 'hand' | IllustrationName;
   title: string;
   body?: string;
-  action?: { label: string; onPress: () => void };
+  /** `variant`: tonal by default; `filled` when this is the screen's only way on (it counts as the screen's filled control). */
+  action?: { label: string; onPress: () => void; variant?: 'filled' | 'tonal' };
 }) {
   return (
     <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxxl, paddingHorizontal: space.xl }}>
@@ -72,7 +73,8 @@ export function Message({
       ) : icon in illustrations ? (
         <Illustration name={icon as IllustrationName} />
       ) : (
-        <Icon name={icon as keyof typeof icons} size="hero" />
+        // Quieter than the title: the words carry the state, the glyph only marks it.
+        <Icon name={icon as keyof typeof icons} size="hero" color={colors.secondaryLabel} />
       )}
       <ThemedText variant="headline" style={{ textAlign: 'center' }}>
         {title}
@@ -82,7 +84,7 @@ export function Message({
           {body}
         </ThemedText>
       ) : null}
-      {action ? <Button label={action.label} onPress={action.onPress} variant="tonal" style={{ marginTop: space.sm }} /> : null}
+      {action ? <Button label={action.label} onPress={action.onPress} variant={action.variant ?? 'tonal'} style={{ marginTop: space.sm }} /> : null}
     </View>
   );
 }
@@ -126,16 +128,16 @@ export function OfflineMessage({ onRetry }: { onRetry: () => void }) {
  * the keyboard (the search tab's floating field). For an empty state below other content (filters, a title, the Drop).
  * Must not sit inside a moving parent (`StaggerIn`): its start is measured once, on layout.
  * @use Around a `Message` on a tab root when other content sits above it (the feed under its filters, the search tab under its chips), so it is centred in the room left.
- * @not A message that is the whole screen (`ScreenMessage`). A pushed page or a sheet: it subtracts the tab bar. Centring with a fixed height or padding.
- * @limit Tab roots only. Not inside a `StaggerIn` or any parent that moves.
+ * @not A message that is the whole screen (`ScreenMessage`). A sheet. Centring with a fixed height or padding.
+ * @limit Tab roots, or a pushed page with `tabBar={false}`. Not inside a `StaggerIn` or any parent that moves.
  */
-export function VisibleCenter({ children, aboveKeyboard = 0 }: { children: ReactNode; aboveKeyboard?: number }) {
+export function VisibleCenter({ children, aboveKeyboard = 0, tabBar = true }: { children: ReactNode; aboveKeyboard?: number; /** false on a pushed page: no tab bar to leave room for. */ tabBar?: boolean }) {
   const ref = useRef<React.ComponentRef<typeof View>>(null);
   const [top, setTop] = useState<number>();
   const { height: screen } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const keyboard = useAnimatedKeyboard();
-  const rest = insets.bottom + nativeTabBar;
+  const rest = insets.bottom + (tabBar ? nativeTabBar : 0);
   const fill = useAnimatedStyle(() => {
     if (top === undefined) return {};
     const bottom = keyboard.height.value > 0 ? Math.max(keyboard.height.value + aboveKeyboard, rest) : rest;
@@ -150,6 +152,7 @@ export function VisibleCenter({ children, aboveKeyboard = 0 }: { children: React
 
 /**
  * A message that is the whole screen: centred, so the art never sits under the status bar or the floating back button.
+ * Its action is the screen's one way on, so it is `filled` unless the caller says otherwise (errors pass `tonal`).
  * @use A screen that has nothing but its message: signed out, not found, broken, nothing here yet. Same props as `Message`.
  * @not A message with other content above or below it (`Message`, in `VisibleCenter` on a tab root). A page whose one entry is loading or gone (`DetailMissing`).
  * @limit One per screen. It brings its own background and fills the screen.
@@ -157,7 +160,7 @@ export function VisibleCenter({ children, aboveKeyboard = 0 }: { children: React
 export function ScreenMessage(props: Parameters<typeof Message>[0]) {
   return (
     <ThemedView style={{ flex: 1, justifyContent: 'center' }}>
-      <Message {...props} />
+      <Message {...props} action={props.action && { variant: 'filled', ...props.action }} />
     </ThemedView>
   );
 }

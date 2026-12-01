@@ -80,6 +80,15 @@
         "value": "roboto",
         "createdAt": "2026-12-01T17:45:44.103Z",
         "reason": "Claude: Roboto is Android's system font; the file is an Android Material 3 mock-up and docs/design/README.md requires native system type on Android"
+      },
+      {
+        "rule": "marquee",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/deals-rework.html"
+        ],
+        "createdAt": "2026-12-01T20:04:15.183Z",
+        "reason": "Claude: the sweep on the live pass is the anti-screenshot liveness proof the deal review asked for; it stops under reduced motion"
       }
     ]
   }

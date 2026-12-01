@@ -184,7 +184,7 @@ Decided with the owner on 2026-11-27. No staff code, no scanning: the guest acti
 
 1. **Claim** (anywhere): deal → group size → "Deal sichern". It holds a spot in the limits for 15 min (`CLAIM_MS`). Claiming again while one is open returns it. The guest can give it back ("Freigeben"). Run-out claims hold nothing and are deleted daily.
 2. **Activate** (at the venue): on the claim screen, hold "Vor dem Personal aktivieren". The phone sends its position once; the server checks it is within 150 m of the place (after the phone's accuracy, which counts up to 100 m; a big site counts out to its radius plus the 150 m, [DATA_MODEL.md](DATA_MODEL.md#big-sites)) and **never stores it**. Activation is rate-limited apart from claims.
-3. **Live screen** (10 min, `SHOW_MS`): the **sign of the night** on top (a colour + an animal word, an HMAC of the place and the night, 06:00 cut), then the perk, group size, the tier's condition and the deal's rules, "Ausweis checken" on alcohol deals, the clock and a **live code** (two digits that change every 30 s, checked against the server clock). Afterwards a calm receipt.
+3. **Live screen** (10 min, `SHOW_MS`): the **sign of the night** fills the time ring on top (a colour + an animal word, an HMAC of the place and the night, 06:00 cut), and the ring runs down the 10 minutes, so it never stands still (a screenshot does); then the perk, group size, the tier's condition and the deal's rules, "Ausweis checken" on alcohol deals, and a foot with the time it was activated, the time left and the **live code** (two digits that change every 30 s, checked against the server clock). Afterwards the ring closes into a check over a receipt. Before it, the claim screen runs the same ring down the 15 minutes (owner, 2026-12-01).
 4. **Staff** check at a glance: the sign matches the one in Mein Place → Heute, and if in doubt, the live code and the guest's first two letters on the staff list. A recording from yesterday, a copied page or an old screenshot has the wrong sign or a dead code. Known limit: a guest who activated tonight could pass tonight's sign on; the live code and the list catch that.
 
 **Terms.** Each tier can carry a condition ("bei Kauf von 4 Cocktails"). The deal has fixed rules (`perTable` 1× pro Tisch, `notCombinable`, `reservation`, `dineIn`) and free fine print (≤ 300 chars). All of it shows on the deal ticket, the claim sheet and the live screen.
@@ -201,7 +201,7 @@ Blocked activations return `{ blocked }` instead of throwing, so the security ev
 
 ### Wochenend-Drop
 
-`drops`: title, intro, up to 7 picks (event or place, each with a blurb), `publishAt`, status draft / scheduled / published. Admins edit it in the dashboard; a cron publishes due drops and pushes to users with `dropOptIn` (the push text never names alcohol, AGE.md). The app shows the current drop at the top of the feed and on `/drop`.
+`drops`: title, intro, up to 7 picks (event or place, each with a blurb), `publishAt`, status draft / scheduled / published. Admins edit it in the dashboard; a cron publishes due drops and pushes to users with `dropOptIn` (the push text never names alcohol, AGE.md). The app shows the current drop at the top of the feed and on `/drop`. Before it is out, `/drop` (native) offers "Sag mir Bescheid": it turns `dropOptIn` on through the same `useDropOptIn` hook as the switch in Einstellungen (OS permission first; guests get the sign-in sheet), and once on shows a quiet line instead. The web has no push, so there it only leads to the feed.
 
 ### Admin screens
 

@@ -6,6 +6,7 @@ import { Chip } from '@/components/chip';
 import { Field } from '@/components/form';
 import { Message } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
+import { ThemedText } from '@/components/themed-text';
 import { setCity, useCity } from '@/hooks/use-city';
 import { useNear } from '@/hooks/use-near';
 import { t } from '@/i18n';
@@ -74,21 +75,25 @@ export function PlaceSheet() {
         .filter((x, i) => i < NEARBY || (place && 'id' in place && place.id === x._id))
     : [];
 
+  const regions = all.filter((x) => 'id' in x.place && x.place.id === null);
   const chip = (x: (typeof all)[number]) => (
     <Chip key={`${x.place.slug}:${'id' in x.place ? x.place.id : ''}`} label={x.name} selected={current(x.place)} onPress={() => pick(x.place)} />
   );
 
   return (
     <Sheet title={t('filter.placeTitle')}>
-      <Field flush label={t('filter.placeSearch')} value={query} onChangeText={setQuery} placeholder={t('filter.placeSearchHint')} autoCapitalize="words" />
+      <Field flush hideLabel icon="search" label={t('filter.placeSearch')} value={query} onChangeText={setQuery} placeholder={t('filter.placeSearchHint')} autoCapitalize="words" />
       {hits.length > 0 ? (
         <View style={chips}>{hits.map(chip)}</View>
       ) : q.length >= MIN_MISS ? (
         <Message icon="shovel-sand" title={t('filter.soonTitle', { query: query.trim() })} body={t('filter.soonBody')} />
-      ) : !city ? null : !towns ? (
+      ) : !city ? null : !towns && regions.every((x) => x.place.slug === slug) ? (
+        // Nothing to narrow to and nowhere else to go: say so instead of a choice of one.
+        <ThemedText tone="secondaryLabel">{t('filter.onlyCity', { city: city.name })}</ThemedText>
+      ) : !towns ? (
         // No towns to narrow to: the regions there are, this one picked.
         <Group title={t('filter.regions')}>
-          <View style={chips}>{all.filter((x) => 'id' in x.place && x.place.id === null).map(chip)}</View>
+          <View style={chips}>{regions.map(chip)}</View>
         </Group>
       ) : (
         <>

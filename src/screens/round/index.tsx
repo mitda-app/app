@@ -106,7 +106,7 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
   if (over) return null;
   if (!data) {
     return (
-      <Section title={t('social.rounds.heading')}>
+      <Section>
         <Animated.View exiting={skeletonOut} style={pad}>
           {/* One line of text: with the padding, as tall as the one row most people get (guest, no round yet). */}
           <Skeleton height={type.headline.lineHeight} />
@@ -117,21 +117,23 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
 
   const { viewer, hasRounds, rounds } = data;
   const openNew = () => router.push(`/round/new?event=${eventId}` as Href);
-  const line = t(hasRounds ? 'social.rounds.guestHas' : 'social.rounds.guestNone');
-  const label = t(hasRounds ? 'social.rounds.join' : 'social.rounds.open');
+  // No round yet: the row is the way to open one, and no "Offene Runden" header over nothing.
+  const line = t(hasRounds ? 'social.rounds.guestHas' : 'social.rounds.open');
+  const label = hasRounds ? ` ${t('social.rounds.join')}` : '';
   const icon = hasRounds ? 'group' : 'solo';
   const accessory = hasRounds ? 'chevron' : 'add';
+  const titled = viewer === 'guest' || viewer === 'noAge' ? hasRounds : rounds.length > 0;
 
   return (
-    <Section title={t('social.rounds.heading')}>
+    <Section title={titled ? t('social.rounds.heading') : undefined}>
       {/* One row that is its own action, for guests, people without an age, and an event without rounds. A button
           beside the line squeezed the text into a narrow column. */}
       {viewer === 'guest' ? (
-        <ListRow icon={icon} title={line} accessory={accessory} accessibilityLabel={`${line} ${label}`} onPress={() => gate('round')} />
+        <ListRow icon={icon} title={line} subtitle={hasRounds ? undefined : t('social.rounds.openHint')} accessory={accessory} accessibilityLabel={`${line}${label}`} onPress={() => gate('round')} />
       ) : viewer === 'noAge' ? (
-        <ListRow icon={icon} title={line} subtitle={t('social.rounds.ageHint')} accessory={accessory} accessibilityLabel={`${line} ${label}`} href={'/age?from=round' as Href} />
+        <ListRow icon={icon} title={line} subtitle={t('social.rounds.ageHint')} accessory={accessory} accessibilityLabel={`${line}${label}`} href={'/age?from=round' as Href} />
       ) : rounds.length === 0 ? (
-        <ListRow icon="solo" title={t('social.rounds.guestNone')} accessory="add" accessibilityLabel={`${t('social.rounds.guestNone')} ${t('social.rounds.open')}`} onPress={openNew} />
+        <ListRow icon="solo" title={t('social.rounds.open')} subtitle={t('social.rounds.openHint')} accessory="add" onPress={openNew} />
       ) : null}
       {/* Live: a round that opens or closes fades, the ones below slide. */}
       {rounds.map((round) => (

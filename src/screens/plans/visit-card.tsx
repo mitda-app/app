@@ -52,7 +52,7 @@ function take(): { visit: Visit; rating: Answer } | undefined {
  * dabei?": "Nein" is "War nicht da", "Ja" shows the other three. Guests see the card too (a fixed plan this device knows is over); their tap opens the
  * sign-in sheet and is saved once they are in. Nothing to ask: renders nothing. An answered card fades and what is
  * below slides up.
- * `afterSuper`: what a card shows in place of the answers right after "War super" (the "Nochmal?" offer). The card
+ * `afterSuper`: what a card shows in place of the answers right after "War super" (the "Noch mal?" offer). The card
  * then stays until the offer calls `done`; without it the card leaves like after any other answer.
  * After a round night (`mates`), any answer but "War nicht da" and "Fand nicht statt" first swaps in "Gerne wieder?"
  * (`MatesAgain`): people before plans, and the offer follows once it is done.
@@ -97,7 +97,7 @@ export function VisitCards({
   const [offers, setOffers] = useState<Visit[]>([]);
   const done = (key: string) =>
     setOffers((list) => list.filter((x) => x.key !== key));
-  // Asking "Gerne wieder?": card key → whether the "Nochmal?" offer comes after it.
+  // Asking "Gerne wieder?": card key → whether the "Noch mal?" offer comes after it.
   const [friends, setFriends] = useState<Record<string, boolean>>({});
   const friendsDone = (key: string) => {
     const offer = friends[key];

@@ -30,13 +30,14 @@ const FEATURES: { key: string; icon: keyof typeof icons; family: CategoryFamily 
 
 /** The start page's "Rausgehen. Mit deinen Leuten.": one poster card, the crew on top, six tiles. */
 export function Features() {
-  return <TileCard eyebrow={t('site.features.eyebrow')} title={t('site.features.title')} tiles={FEATURES.map((f) => ({ ...f, t: t(`site.features.${f.key}.t`), d: t(`site.features.${f.key}.d`) }))} />;
+  // Native: on a soft band, so the hero poster, a canvas stripe and the poster card do not stack up as three slabs.
+  return <TileCard tone={process.env.EXPO_OS === 'web' ? undefined : 'soft'} eyebrow={t('site.features.eyebrow')} title={t('site.features.title')} tiles={FEATURES.map((f) => ({ ...f, t: t(`site.features.${f.key}.t`), d: t(`site.features.${f.key}.d`) }))} />;
 }
 
-/** The welcome card as a band: the crew floating over the poster, an eyebrow, the title, and tiles with an icon each. */
-export function TileCard({ eyebrow, title, tiles, art }: { eyebrow: string; title: string; tiles: readonly Tile[]; art?: Art }) {
+/** The welcome card as a band: the crew floating over the poster, an eyebrow, the title, and tiles with an icon each. `tone`: the band's. */
+export function TileCard({ eyebrow, title, tiles, art, tone }: { eyebrow: string; title: string; tiles: readonly Tile[]; art?: Art; tone?: 'soft' }) {
   return (
-    <Band>
+    <Band tone={tone}>
       <View
         style={{
           gap: space.xxl,

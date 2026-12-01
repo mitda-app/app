@@ -1,23 +1,23 @@
-import type { Strings } from './de';
+import { en as again } from './again';
 import { en as awareness } from './awareness';
 import { en as calendar } from './calendar';
+import { en as changes } from './changes';
+import type { Strings } from './de';
 import { en as evening } from './evening';
 import { en as hours } from './hours';
+import { en as less } from './less';
+import { en as links } from './links';
 import { en as live } from './live';
 import { en as manage } from './manage';
 import { en as near } from './near';
+import { en as planPlace } from './plan-place';
+import { en as report } from './report';
+import { en as site } from './site';
+import { en as social } from './social';
 import { en as tips } from './tips';
+import { en as tonight } from './tonight';
 import { en as visits } from './visits';
 import { en as widgets } from './widgets';
-import { en as again } from './again';
-import { en as tonight } from './tonight';
-import { en as report } from './report';
-import { en as less } from './less';
-import { en as planPlace } from './plan-place';
-import { en as links } from './links';
-import { en as social } from './social';
-import { en as changes } from './changes';
-import { en as site } from './site';
 
 export const en: Strings = {
   feed: {
@@ -25,7 +25,7 @@ export const en: Strings = {
     solo: 'Good solo',
     hero: { lateNight: 'Late night.', today: 'Today.', tonight: 'Tonight.', tomorrow: 'Tomorrow.', weekend: 'This weekend.', day: '%{day}.' },
     heroNamed: { lateNight: 'Late night, %{name}.', today: 'Today, %{name}.', tonight: 'Tonight, %{name}.', tomorrow: 'Tomorrow, %{name}.', weekend: 'Weekend, %{name}.', day: '%{day}, %{name}.' },
-    range: { lateNight: 'Late night', today: 'Today', tonight: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend' },
+    range: { lateNight: 'Now', today: 'Today', tonight: 'Today', tomorrow: 'Tomorrow', weekend: 'Weekend' },
     rangeLabel: 'Day',
     count: { one: '1 thing', other: '%{count} things' },
     picks: { forYou: 'For you', recommended: 'Recommended' },
@@ -33,12 +33,12 @@ export const en: Strings = {
     timeline: { tonight: 'The whole evening', day: 'The whole day', weekend: 'The whole weekend' },
     group: { day: 'During the day', evening: 'From 6 pm', night: 'From 9 pm', late: 'Late' },
     surpriseAsk: 'Can’t be bothered to search?',
-    placesTitle: 'Places that always work',
-    noEvents: 'No events listed for that yet.',
+    placesTitle: 'Always on',
+    placesAll: 'All places',
+    noEvents: 'No events listed here yet. These places work anyway.',
     noEventsTonight: 'No more events tonight. These places are open anyway.',
-    soonTitle: 'Tomorrow is on',
+    soonTitle: '%{day} is on',
     soonAll: 'All',
-    dealSticker: 'Deal for %{count}+',
     emptyOther: 'Nothing listed for that yet. Try another day.',
     emptyTitle: 'Nothing going on right now',
     empty: 'Nothing listed for this weekend yet. Check back on Thursday.',
@@ -76,6 +76,8 @@ export const en: Strings = {
     budgetPill: '%{level} per person',
     vibe: 'Up for',
     vibeAny: 'Anything, surprise us',
+    // The pill while nothing is picked: a value, as the pills beside it.
+    vibePill: 'Anything',
     vibes: { chill: 'Chill', party: 'Party', kultur: 'Culture', aktiv: 'Active' },
     tour: 'Pub crawl',
     reroll: 'Shuffle again',
@@ -116,7 +118,7 @@ export const en: Strings = {
     fewBody: 'Not enough for a whole night out. These are still worth it.',
     emptyTitle: 'That’s it for tonight',
     emptyBody: 'Nothing else is on tonight. We’ll shuffle again tomorrow.',
-    toFeed: 'To the feed',
+    toFeed: 'What’s on today?',
     error: 'The night won’t load right now. Check your connection and try again.',
     makeTour: 'Make it a crawl',
   },
@@ -142,7 +144,8 @@ export const en: Strings = {
     emptyOther: 'Nothing on the map that day.',
     events: { one: '1 event', other: '%{count} events' },
     empty: 'Nothing on the map for the weekend yet.',
-    emptyTonight: 'Nothing on the map tonight. Try the weekend.',
+    emptyTonight: 'Nothing on here tonight.',
+    toWeekend: 'See the weekend',
     credits: 'Map data and licences',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
@@ -156,7 +159,6 @@ export const en: Strings = {
     openCount: { one: 'Filters, 1 active', other: 'Filters, %{count} active' },
     show: { zero: 'Nothing fits', one: 'Show 1 thing', other: 'Show %{count} things' },
     showAll: 'Show',
-    what: 'What',
     where: 'Where',
     placeOpen: 'Place',
     placeOpenSet: 'Place: %{place}',
@@ -168,6 +170,7 @@ export const en: Strings = {
     aroundCity: 'Around %{city}',
     nearby: 'Nearby',
     regions: 'Regions',
+    onlyCity: 'Only %{city} so far. More cities are coming.',
     placeSearch: 'Find a place',
     placeSearchHint: 'City or town',
     soonTitle: '%{query}? Still digging there.',
@@ -211,6 +214,10 @@ export const en: Strings = {
     share: 'Share',
     copied: 'Link copied',
     copyFailed: "Couldn't copy the link.",
+    shareLink: 'Send link',
+    shareStory: 'Add to your story',
+    shareStoryHint: 'The link gets copied',
+    storyFailed: "The story didn't work. Try again in a moment.",
     maps: 'Open in Maps',
     showOnMap: 'Show on map',
     route: 'Directions',
@@ -249,8 +256,7 @@ export const en: Strings = {
     entrances: 'Entrances',
     entrance: 'Entrance %{n}',
     next: 'Next up %{when}',
-    noEvents: 'Taking a break right now.',
-    noEventsFollow: 'Nothing on for the next two weeks. Follow the place and we’ll tell you when that changes.',
+    noEventsQuiet: 'Nothing planned here for the next two weeks. Follow the place and we’ll let you know.',
     features: 'Worth knowing',
     priceLevel: 'Price level',
   },
@@ -258,7 +264,6 @@ export const en: Strings = {
     heading: 'Group deal',
     tier: '%{count}+ people',
     tierShort: '%{count}+',
-    pers: 'ppl',
     daily: 'daily',
     valid: 'Valid: %{days}',
     validTime: 'Valid: %{days}, %{from}–%{to}',
@@ -267,7 +272,7 @@ export const en: Strings = {
     alcoholFree: 'Alcohol-free for you.',
     howTo: 'Claim it anywhere. Activate it on site, in front of the staff.',
     claim: 'Claim deal',
-    claimLeft: { day: 'Claim deal · %{count} left today', week: 'Claim deal · %{count} left this week', month: 'Claim deal · %{count} left this month' },
+    left: { day: '%{count} left today', week: '%{count} left this week', month: '%{count} left this month' },
     soldOut: 'All gone for now',
     open: 'Go to your deal',
     again: 'Again from %{date}',
@@ -295,8 +300,7 @@ export const en: Strings = {
     hero: 'Where to?',
     placeholder: 'Events and places',
     clear: 'Clear search',
-    idleTitle: 'What are you looking for?',
-    idle: 'A name, a word or a category. You find everything still to come, not just today.',
+    idle: 'A name, a word or a category. Also everything still to come.',
     emptyTitle: 'Nothing found',
     empty: 'Try another word, or just part of it.',
   },
@@ -340,6 +344,7 @@ export const en: Strings = {
     crew: 'Crew',
     crewAll: 'All',
     meet: 'Meet %{time}',
+    following: 'Following',
     followingHint: 'Places you hear from',
     past: 'Over (%{count})',
     emptyTitle: 'What are you up for?',
@@ -450,9 +455,10 @@ export const en: Strings = {
     language: 'Language',
     languageHint: 'mitda restarts briefly to switch.',
     notifications: 'Notifications',
-    systemNotifications: 'Notifications in phone settings',
+    systemNotifications: 'Phone settings',
+    systemNotificationsHint: 'Sounds, banners, lock screen',
     haptics: 'Haptics',
-    hapticsHint: 'A short vibration when you do something. Switches follow your phone.',
+    hapticsHint: 'A short vibration when you do something.',
     tipsReset: 'Show tips again',
     tipsResetHint: 'The welcome card and the little hints come back.',
     tipsResetDone: 'Tips are back.',
@@ -468,8 +474,8 @@ export const en: Strings = {
   auth: {
     apple: 'Sign in with Apple',
     google: 'Sign in with Google',
-    emailToggle: 'Use an email link instead',
-    emailTitle: 'Link by email.',
+    emailToggle: 'Use a sign-in link instead',
+    emailTitle: 'By email.',
     emailBody: "We'll send you a sign-in link and a code. No password needed.",
     back: 'Other options',
     email: 'Email',
@@ -497,7 +503,7 @@ export const en: Strings = {
   },
   welcome: {
     title: 'Are you mitda?',
-    body: 'One account, and your plans, results and deals come with you everywhere.',
+    body: 'With an account your plans, votes and deals come with you everywhere.',
     close: 'Close',
     followName: 'Follow %{name}: with an account we tell you when something new is on there.',
     saveName: 'Save %{name}: with an account your list stays, on every phone.',
@@ -506,7 +512,7 @@ export const en: Strings = {
     round: { title: 'Come along. You need an account for that.', body: "Then the group knows who's coming, and you hear right away if it works out." },
     save: { title: 'Save it. On every phone.', body: 'With an account your list stays, and you can share it with a link.' },
     follow: { title: "Don't miss a thing from your places.", body: "With an account we'll tell you when something new is on there." },
-    vote: { title: "Voted. Want to know how it ends?", body: "With an account we'll tell you what everyone picked and remind you in time." },
+    vote: { title: "Want to know how it ends?", body: "With an account you'll find out what everyone picked." },
     deal: { title: "You don't want to lose this deal.", body: 'With an account your deals and plans are always with you, on any phone.' },
     plan: { title: 'Your plan is out. Who votes?', body: 'With an account you get a message as soon as someone votes, and see your plans on every phone.' },
     crew: { title: 'Who’s coming out tonight?', body: 'With an account, everyone who votes on your plans becomes your crew. You see what they’ve got their eye on and tell them with one tap.' },
@@ -518,7 +524,6 @@ export const en: Strings = {
     title: 'Your account is blocked',
     body: 'Everything that needs your account is off, like deals, crew and saving. The rest works as if you were signed out. Think this is a mistake? Write to us.',
     ok: 'Got it',
-    contact: 'Write to us',
   },
   blocked: {
     title: 'Think we made a mistake?',
@@ -531,7 +536,7 @@ export const en: Strings = {
     action: 'Update now',
   },
   home: {
-    title: 'Where are you headed?',
+    title: 'Where are you going?',
     body: 'Then every event shows when you have to leave at the latest.',
     useLocation: 'Use my location',
     locating: 'Finding your location …',
@@ -545,8 +550,8 @@ export const en: Strings = {
     removed: 'Home removed',
     private: 'Stays on your phone. We don’t store it.',
     section: 'Getting home',
-    ask: 'Where are you headed?',
-    askHint: 'Then you’ll see your last connection here.',
+    ask: 'Set up your way home',
+    askHint: 'Shows you the last train home.',
     leave: 'Leave by',
     lastFrom: 'Last connection %{time} from %{stop}',
     walkToStop: '%{min} min walk to the stop',
@@ -579,7 +584,7 @@ export const en: Strings = {
     general: {
       body: 'Month and year are enough. Then we only show you places you can get into.',
       verdict: {
-        pick: 'Pick month and year to see what’s in.',
+        pick: 'What counts for you shows up here.',
         under16: 'Everything without alcohol. There’s plenty.',
         under18: 'Beer and wine, yes. Shots, not yet.',
         adult: 'All in. Deals with alcohol too.',
@@ -589,7 +594,7 @@ export const en: Strings = {
     deal: {
       body: 'Some deals start at 16 or 18. Month and year are enough to see which ones count for you. Events and rounds fit too, on the side.',
       verdict: {
-        pick: 'Pick month and year to see which deals count for you.',
+        pick: 'The deals you get show up here.',
         under16: 'Every deal without alcohol. There’s plenty.',
         under18: 'Deals with beer and wine, yes. Shots, not yet.',
         adult: 'Every deal is in. The ones with alcohol too.',
@@ -599,7 +604,7 @@ export const en: Strings = {
     round: {
       body: 'Rounds only exist within your age group: under 18 or 18+. Month and year are enough. On the side, you only see deals and events that fit you.',
       verdict: {
-        pick: 'Pick month and year to see which rounds you join.',
+        pick: 'The rounds you join show up here.',
         under16: 'You’re in the under-18 rounds. Deals without alcohol.',
         under18: 'You’re in the under-18 rounds. Beer and wine, yes.',
         adult: 'You’re in the 18+ rounds. Every deal is in.',
@@ -614,7 +619,7 @@ export const en: Strings = {
     removed: 'Age removed.',
     locked: 'Your age can only change within your age group. Write to us if it is wrong.',
     close: 'Close',
-    cardTitle: 'What’s on for you?',
+    cardTitle: 'What’s on for you?',
     card: 'Tell us your age. Then you only see places you can get into, and the deals that count for you.',
     cardHint: 'Takes three seconds.',
     cardCta: 'Add my age',
@@ -650,17 +655,15 @@ export const en: Strings = {
     notNow: 'You can only claim during the deal’s hours.',
     title: 'How many are you?',
     people: { one: '1 person', other: '%{count} people' },
-    peopleUnit: { one: 'person', other: 'people' },
     fewer: 'One person fewer',
     more: 'One person more',
-    youGet: 'That gets you',
-    tooSmall: 'The deal starts at %{count} people. Bring someone along.',
-    nextTier: 'From %{count}: %{perk}',
-    holdTitle: 'Held for you for 15 minutes',
-    holdBody: 'Then activate it on site, in front of the staff.',
-    gone: 'The deal is missing here. Open it again on the Place’s page.',
+    group: 'Group',
+    tooSmall: 'Starts at %{count}. Bring someone along.',
+    hold: 'We hold it for 15 minutes. You activate it on site, in front of the staff.',
+    goneTitle: 'Deal not found.',
+    gone: 'This link leads nowhere. Look the deal up again.',
     goneBack: 'Back to the deal',
-    goneFeed: 'Deals in Discover',
+    goneFeed: 'To Discover',
     mine: 'Deal codes',
     mineClaimed: 'Claimed · activate by %{time}',
     error: {
@@ -675,7 +678,7 @@ export const en: Strings = {
       soldOut: 'The deal is gone for now. Check again later.',
       rateLimited: 'That was a lot in a short time. Try again in an hour.',
       claimExpired: 'The 15 minutes are up. Claim the deal again.',
-      tooFar: 'You’re not at the Place. Activate the deal once you’re there.',
+      tooFar: 'You’re not there. Activate the deal once you’re there.',
       locationMocked: 'Your location is simulated. Turn off fake GPS or location simulation and try again.',
       locationSuspect: 'We couldn’t confirm your location. Please try again without location tools.',
       deviceBanned: 'This device can’t redeem deals any more.',
@@ -687,7 +690,7 @@ export const en: Strings = {
     },
     claimed: {
       heading: 'Claimed',
-      left: '%{time} left to activate',
+      toActivate: 'to activate',
       where: 'Show the staff your screen, then hold. Your location is checked once, not stored.',
       hold: 'Hold to activate',
       activate: 'Activate in front of the staff',
@@ -700,8 +703,9 @@ export const en: Strings = {
     },
     live: {
       heading: 'Activated',
-      sign: 'Today’s sign. The staff know it.',
-      code: 'live · %{code} · %{time} left',
+      at: 'Activated',
+      left: 'Left',
+      codeLabel: 'Code',
       a11y: 'Activated at %{at}. Today’s sign: %{sign}. Show this to the staff, visible until %{until}.',
       checkId: 'Alcohol: check ID',
       alcoholFree: 'Alcohol-free',
@@ -709,7 +713,7 @@ export const en: Strings = {
       doneBody: 'Have fun.',
       done: 'Done',
       expiredTitle: 'The claim has run out',
-      expiredBody: 'Claim the deal again on the Place’s page.',
+      expiredBody: 'Claim the deal again on the place’s page.',
       back: 'Back',
       notFoundTitle: 'No redemption found',
       notFoundBody: 'It doesn’t exist, or it belongs to another account.',
@@ -720,9 +724,12 @@ export const en: Strings = {
   drop: {
     label: 'Weekend Drop',
     picks: { one: '1 pick', other: '%{count} picks' },
-    emptyTitle: 'The Drop is still in the oven',
+    emptyTitle: 'The Weekend Drop is still in the oven',
     emptyBody: 'Thursday at 5 pm: fresh picks for the weekend.',
-    toFeed: 'To the feed',
+    toFeed: 'What’s on today?',
+    notify: 'Let me know',
+    notifyDone: 'We’ll ping you on Thursday.',
+    notifyOn: 'You’ll hear from us when it’s out.',
     error: 'The Drop isn’t loading. Check your connection and try again.',
   },
   setting: {

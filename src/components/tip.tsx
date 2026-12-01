@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { StyleProp, ViewStyle } from 'react-native';
 
-import { duration } from '@/constants/theme';
+import { duration, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { claim, learn, release, useActiveTip, useTip, type Tip as TipName } from '@/utils/tips';
 import { TipAnchor } from '../../modules/tip-anchor';
@@ -35,6 +35,7 @@ export function TipSpot({
   style?: StyleProp<ViewStyle>;
   children: ReactNode;
 }) {
+  const brand = useBrand();
   const eligible = useTip(tip) && when;
   const active = useActiveTip();
   const [settled, setSettled] = useState(false);
@@ -54,6 +55,8 @@ export function TipSpot({
       tip={{ id: tip, title: t(`tips.${tip}.title`), message: t(`tips.${tip}.message`), symbol }}
       visible={eligible && active === tip}
       arrowEdge={arrowEdge}
+      // Blue is the action colour; the system's own blue is lighter (iOS).
+      tint={brand.accent}
       onDismiss={() => learn(tip)}>
       {children}
     </TipAnchor>

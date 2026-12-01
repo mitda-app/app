@@ -1,13 +1,15 @@
 import * as Linking from 'expo-linking';
+import { Stack } from 'expo-router';
 import { useState, useSyncExternalStore } from 'react';
 import { StyleSheet, View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
 import { Appear, fadeOut, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
 import { ThemedText } from '@/components/themed-text';
-import { brandBodyBold, control, onPoster, radius, shadow, site, siteShell, space } from '@/constants/theme';
+import { brandBodyBold, control, onPoster, radius, shadow, site, siteShell, space, WideBreakpoint } from '@/constants/theme';
 import { t } from '@/i18n';
 import { visitorPlatform } from '@/utils/app-links';
 import { publicUrl } from '@/utils/share';
@@ -20,6 +22,8 @@ const TESTFLIGHT_APP = 'https://apps.apple.com/app/testflight/id899247664';
 const INVITE = process.env.EXPO_PUBLIC_TESTFLIGHT_URL || undefined;
 // Android has no TestFlight: testers install our own APK, served from wherever this points (.env.example).
 const APK = process.env.EXPO_PUBLIC_ANDROID_APK_URL || undefined;
+
+const web = process.env.EXPO_OS === 'web';
 
 const FAQ = ['cost', 'account', 'web', 'full', 'updates', 'feedback', 'language', 'stop'] as const;
 const DROID_FAQ = ['safe', 'updates', 'full', 'stop'] as const;
@@ -39,8 +43,12 @@ export function TestFlight() {
   const [intro, setIntro] = useState(true);
   const android = platform === 'android';
 
+  const showIntro = intro && platform !== 'desktop';
+
   return (
-    <SitePage overlay={intro && platform !== 'desktop' ? <Intro android={android} open={open} done={() => setIntro(false)} /> : null}>
+    <SitePage overlay={showIntro ? <Intro android={android} open={open} done={() => setIntro(false)} /> : null}>
+      {/* The intro is full screen: in the app the bar steps aside for it, the intro keeps its own Skip. */}
+      {web ? null : <Stack.Screen options={{ headerShown: !showIntro }} />}
       <SiteHero tone="poster" size="loose" eyebrow={t(android ? 'site.beta.droid.pageTitle' : 'site.beta.pageTitle')} art={null}>
         <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
           {t('site.beta.title')}
@@ -102,6 +110,7 @@ function Intro({ android, open, done }: { android: boolean; open: (url: string) 
   const next = () => (step === INTRO.length - 1 ? done() : setStep(step + 1));
   const action = key !== 'get' ? (key === 'join' ? INVITE : undefined) : android ? APK : TESTFLIGHT_APP;
   const missing = android ? key === 'get' && !APK && 'site.beta.droid.noApk' : key === 'join' && !INVITE && 'site.beta.noInvite';
+  const insets = useSafeAreaInsets();
 
   return (
     <Animated.View
@@ -110,7 +119,12 @@ function Intro({ android, open, done }: { android: boolean; open: (url: string) 
       aria-modal
       aria-label={t('site.beta.pageTitle')}
       style={[StyleSheet.absoluteFill, { zIndex: 20, backgroundColor: onPoster.bg, backgroundImage: onPoster.glow } as object]}>
-      <View style={{ flex: 1, width: '100%', maxWidth: site.wide, alignSelf: 'center', padding: space.lg, gap: space.xl }}>
+      {/* Native: the app's column and clear of the status bar and home indicator. */}
+      <View
+        style={[
+          { flex: 1, width: '100%', maxWidth: site.wide, alignSelf: 'center', padding: space.lg, gap: space.xl },
+          web ? null : { maxWidth: WideBreakpoint, paddingTop: space.lg + insets.top, paddingBottom: space.lg + insets.bottom },
+        ]}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
           <View accessible aria-label={t('site.beta.intro.step', { n: step + 1, count: INTRO.length })} style={{ flexDirection: 'row', gap: space.xs }}>
             {INTRO.map((k, i) => (

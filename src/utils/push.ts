@@ -112,7 +112,8 @@ export function Push() {
   }, [isAuthenticated, registerToken, removeToken]);
 
   useEffect(() => {
-    if (response?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER) return;
+    // "Gut heimgekommen?" is answered by <HomeNudge /> (src/live/home-nudge.tsx), which needs the toast.
+    if (response?.actionIdentifier !== Notifications.DEFAULT_ACTION_IDENTIFIER || response.notification.request.content.data?.home) return;
     const path = pushPath(response.notification.request.content.data?.url);
     // Cleared, so the same tap doesn't open the screen again on the next start.
     Notifications.clearLastNotificationResponse();

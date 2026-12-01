@@ -10,6 +10,7 @@ import {
   geocodeUrl,
   inArea,
   legUrl,
+  nextDoor,
   pickHome,
   pickLeg,
   planUrl,
@@ -89,14 +90,16 @@ export async function homeAnswer(from: LatLng, home: LatLng, after: number): Pro
   if (!inArea(from) || !inArea(home) || !Number.isFinite(after)) return { kind: 'unknown' };
   const start = Math.max(after, now - 5 * MIN);
   if (start > now + 400 * DAY) return { kind: 'unknown' };
+  const walk = nextDoor(from, home);
+  if (walk) return walk;
   try {
     // In parallel: the metrics are usually cached, and the plan answer is wasted only beyond the published range.
     const [until, res] = await Promise.all([
       publishedEnd(now),
-      motis<{ itineraries?: Itinerary[] }>(planUrl('', from, home, start, TZ)),
+      motis<{ direct?: Itinerary[]; itineraries?: Itinerary[] }>(planUrl('', from, home, start, TZ)),
     ]);
     if (until !== null && unpublished(start, until, TZ)) return { kind: 'unpublished', until };
-    return res ? pickHome(res.itineraries ?? [], start, TZ) : { kind: 'unknown' };
+    return res ? pickHome([...(res.direct ?? []), ...(res.itineraries ?? [])], start, TZ) : { kind: 'unknown' };
   } catch (e) {
     // Never fail the page over the way home. Logs the reason only, never the positions.
     console.error('transit home failed', (e as Error).message);

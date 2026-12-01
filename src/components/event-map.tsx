@@ -61,7 +61,13 @@ export function EventMap({ pins: all, play, onPinPress, me, centre, focus, style
       ref={map}
       style={style}
       cameraPosition={camera}
-      properties={{ isMyLocationEnabled: !!me }}
+      // Only our pins react: a tap on a label, shop or stop of the base map would open Apple's own place card (our
+      // sheets only). Apple's own bar and venue icons would compete with our pins; transit stays for orientation.
+      properties={{
+        isMyLocationEnabled: !!me,
+        selectionEnabled: false,
+        pointsOfInterest: { including: [AppleMaps.PointOfInterestCategory.PUBLIC_TRANSPORT] },
+      }}
       // Our own locate button sits in the pinned row; Apple's would double it, and its 3D toggle sits under that row.
       uiSettings={{ myLocationButtonEnabled: false, togglePitchEnabled: false }}
       onMarkerClick={onMarkerClick}

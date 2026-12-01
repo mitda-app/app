@@ -410,6 +410,16 @@ export default defineSchema({
     .index('by_user_day', ['userId', 'day'])
     .index('by_day', ['day']),
 
+  // "Bin daheim" (convex/home.ts, 2026-12-01): when someone said they got home, one row per person and night. Only the
+  // time, never a place; gone after two days with the nights out (crew.cleanup).
+  crewHome: defineTable({
+    userId: v.id('users'),
+    day: v.string(), // the night ('YYYY-MM-DD', 06:00 cut, Europe/Berlin), as crewOut
+    at: v.number(),
+  })
+    .index('by_user_day', ['userId', 'day'])
+    .index('by_day', ['day']),
+
   // "Folgen": a place or an organizer, exactly one of the two per row (convex/follows.ts).
   follows: defineTable({ userId: v.id('users'), placeId: v.optional(v.id('places')), organizerId: v.optional(v.id('organizers')) })
     .index('by_user', ['userId', 'placeId'])

@@ -10,7 +10,7 @@ import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useAction, useMutation } from 'convex/react';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
 
@@ -94,8 +94,8 @@ function useNativeApple() {
 }
 
 const marks = { apple: require('@/assets/images/brand/apple.png'), google: require('@/assets/images/brand/google-g.png') };
-// Google's own four-colour G, as its sign-in branding rules ask (a vector, crisp at every density). iOS keeps the one-colour mark for now (BRAND.md "Open").
-const googleG = process.env.EXPO_OS === 'ios' ? null : require('@/assets/images/brand/google-g-colour.svg');
+// Google's own four-colour G on every platform, as its sign-in branding rules ask (a vector, crisp at every density).
+const googleG = require('@/assets/images/brand/google-g-colour.svg');
 
 type Scheme = 'light' | 'dark';
 
@@ -116,9 +116,8 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
       }}
       style={{
         minHeight: control.lg,
-        paddingHorizontal: space.xl,
+        paddingHorizontal: space.xl + iconSize.body + space.sm,
         flexDirection: 'row',
-        gap: space.sm,
         alignItems: 'center',
         justifyContent: 'center',
         borderRadius: radius.full,
@@ -126,7 +125,13 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
         borderColor: c.border,
         backgroundColor: c.bg,
       }}>
-      <Image source={colour ?? marks[provider]} tintColor={colour ? undefined : c.fg} style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
+      {/* The mark in a fixed slot at the start, so stacked buttons line their marks up; the words stay centred. */}
+      <Image
+        source={colour ?? marks[provider]}
+        tintColor={colour ? undefined : c.fg}
+        style={{ position: 'absolute', left: space.xl, width: iconSize.body, height: iconSize.body }}
+        accessible={false}
+      />
       <ThemedText variant="headline" style={{ color: c.fg }}>
         {t(`auth.${provider}`)}
       </ThemedText>
@@ -145,12 +150,15 @@ export function ProviderButtons({
   onStart,
   reserve,
   scheme,
+  more,
 }: {
   onStart?: () => void;
   /** In a sheet, which the OS sizes: the error line keeps its room. */
   reserve?: boolean;
   /** On a surface that stays light or dark whatever the system says. */
   scheme?: Scheme;
+  /** A further way in (the email link), under the buttons and above the legal note: the fine print comes last. */
+  more?: ReactNode;
 } = {}) {
   const apple = useSignInWithApple(api.auth);
   const google = useSignInWithGoogle(api.auth);
@@ -177,6 +185,7 @@ export function ProviderButtons({
       {/* On a page the buttons glide down when the line appears. */}
       <Animated.View layout={slide} style={{ gap: space.md }}>
         {os === 'ios' ? [appleButton, googleButton] : [googleButton, appleButton]}
+        {more}
         <LegalNote note="signIn" />
       </Animated.View>
     </View>
@@ -194,7 +203,8 @@ export function BrandInput(props: Omit<TextInputProps, 'style' | 'placeholderTex
   const brand = useBrand();
   return (
     <TextInput
-      placeholderTextColor={p.muted}
+      // Well under the text's strength (`muted` is 72 %+): a placeholder must never read as a typed address.
+      placeholderTextColor={withAlpha(p.fg, 0.4)}
       // Android draws its own teal cursor and handles otherwise; iOS takes the app's tint.
       {...(process.env.EXPO_OS === 'android' && { cursorColor: brand.accent, selectionHandleColor: brand.accent, selectionColor: withAlpha(brand.accent, 0.25) })}
       {...props}
@@ -263,7 +273,7 @@ function CodeEntry({ email }: { email: string }) {
       />
       <StatusLine text={error} error />
       <Animated.View layout={slide}>
-        <Button icon="account" label={t('auth.codeSubmit')} busy={busy} onPress={submit} />
+        <Button icon="account" label={t('auth.codeSubmit')} busy={busy} onPress={submit} style={{ minHeight: control.lg }} />
       </Animated.View>
       {token ? <LinkSignIn key={token} emailCode={token} onDone={done} /> : null}
     </View>
@@ -299,7 +309,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
   const back = (
     <Button
       variant="plain"
-      tone="secondaryLabel"
+      color={fg}
       label={t('auth.back')}
       style={{ alignSelf: 'center' }}
       onPress={() => {
@@ -379,7 +389,8 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
         <StatusLine text={error} error />
         {/* An error line makes room above: what follows glides down instead of jumping. */}
         <Animated.View layout={slide} style={{ gap: space.md }}>
-          <Button icon="mail" label={t('auth.sendLink')} busy={pending} onPress={send} />
+          {/* As tall as the field above it (brand-screen buttons are `lg`). */}
+          <Button icon="mail" label={t('auth.sendLink')} busy={pending} onPress={send} style={{ minHeight: control.lg }} />
           <LegalNote note="signIn" style={{ color: muted }} />
         </Animated.View>
       </View>
@@ -389,7 +400,7 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
 }
 
 /**
- * Apple + Google up front; the email link is a grey text link that opens its own screen.
+ * Apple + Google up front; the email link is a plain text button that opens its own screen, above the legal note.
  * @use The sign-in block on a page that needs an account to go on: Konto signed out, an invite, the crew link, a round page, the dashboard signed out. `intro` says why.
  * @not The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see.
  * @limit It brings its own error line, haptics and legal note. After sign-in `SetupGate` moves on: the screen does not navigate.
@@ -398,17 +409,21 @@ export function SignIn({ intro }: { intro?: string }) {
   const router = useRouter();
   return (
     <View style={{ gap: space.md }}>
-      {intro ? <ThemedText tone="secondaryLabel">{intro}</ThemedText> : null}
-      <ProviderButtons />
-      <Button
-        variant="plain"
-        tone="secondaryLabel"
-        label={t('auth.emailToggle')}
-        style={{ alignSelf: 'center' }}
-        onPress={() => {
-          haptic.tap();
-          router.push('/welcome?email=1' as Href);
-        }}
+      {/* Full strength: the one line that says why this page needs an account. */}
+      {intro ? <ThemedText>{intro}</ThemedText> : null}
+      <ProviderButtons
+        more={
+          // A real third way in: in the action colour, not grey (grey read as disabled).
+          <Button
+            variant="plain"
+            label={t('auth.emailToggle')}
+            style={{ alignSelf: 'center' }}
+            onPress={() => {
+              haptic.tap();
+              router.push('/welcome?email=1' as Href);
+            }}
+          />
+        }
       />
     </View>
   );

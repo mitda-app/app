@@ -1,13 +1,11 @@
 import { Image } from 'expo-image';
 import { openBrowserAsync } from 'expo-web-browser';
-import type { Href } from 'expo-router';
 import { useReducer, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Pop } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { Touchable } from '@/components/touchable';
 import { brandArt, brandArtFor, colors, duration, type icons, photoBackdrop, radius, shadow, space, stickerTilt } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
@@ -117,12 +115,27 @@ export function Media({
         </View>
       )}
       {image && credit ? (
+        // A small chip off the corner. A long name gives way, never the licence: a credit without it is no credit.
         <View
           pointerEvents="none"
-          style={{ position: 'absolute', right: 0, bottom: 0, maxWidth: '70%', paddingHorizontal: space.xs, borderTopLeftRadius: radius.xs, backgroundColor: brandArt.credit.bg }}>
-          <ThemedText variant="caption" numberOfLines={1} style={{ color: brandArt.credit.fg }}>
-            {t('event.photo', { credit: [credit.creator, credit.license].filter(Boolean).join(' · ') })}
+          style={{
+            position: 'absolute',
+            right: space.sm,
+            bottom: space.sm,
+            maxWidth: '70%',
+            flexDirection: 'row',
+            paddingHorizontal: space.sm,
+            borderRadius: radius.full,
+            backgroundColor: brandArt.credit.bg,
+          }}>
+          <ThemedText variant="caption" numberOfLines={1} style={{ flexShrink: 1, color: brandArt.credit.fg }}>
+            {t('event.photo', { credit: credit.creator || credit.license })}
           </ThemedText>
+          {credit.creator && credit.license ? (
+            <ThemedText variant="caption" numberOfLines={1} style={{ flexShrink: 0, color: brandArt.credit.fg }}>
+              {` · ${credit.license}`}
+            </ThemedText>
+          ) : null}
         </View>
       ) : null}
       {children ? (
@@ -186,7 +199,7 @@ export function Photo({ uri, frame, crop, alt }: { uri: string; /** The frame's 
 /**
  * "Event" or "Ort". On a picture it wears the poster colours; on a plain surface it stays quiet.
  * @use "Event" or "Ort" on a card in a list that mixes both (search, the Drop, lists): `onMedia` over the picture, quiet on a plain surface.
- * @not Event and place pages: the page says what it is. A category, a state or another tag (`Badge`). A deal or social proof (`DealSticker`, `ProofSticker`).
+ * @not Event and place pages: the page says what it is. A category, a state or another tag (`Badge`). A deal (`DealHem`) or social proof (`ProofSticker`).
  */
 export function KindPill({ kind, onMedia }: { kind: Kind; onMedia?: boolean }) {
   const pill = brandArt.pill[kind];
@@ -200,6 +213,9 @@ export function KindPill({ kind, onMedia }: { kind: Kind; onMedia?: boolean }) {
         gap: space.xs,
         paddingHorizontal: space.md,
         paddingVertical: space.xs,
+        // The sticker's edge width in its own colour, so pill and sticker are one height on a picture.
+        borderWidth: stickerEdge,
+        borderColor: onMedia ? pill.bg : colors.fill,
         borderRadius: radius.full,
         backgroundColor: onMedia ? pill.bg : colors.fill,
       }}>
@@ -210,6 +226,9 @@ export function KindPill({ kind, onMedia }: { kind: Kind; onMedia?: boolean }) {
     </View>
   );
 }
+
+/** A sticker's white edge, in points. */
+const stickerEdge = 2;
 
 /** A tilted sticker on a picture: a white edge so it holds on any photo or art. */
 function Sticker({ tone, tilt, icon, label }: { tone: { bg: string; fg: string; edge: string }; tilt: string; icon?: keyof typeof icons; label: string }) {
@@ -222,7 +241,7 @@ function Sticker({ tone, tilt, icon, label }: { tone: { bg: string; fg: string; 
         paddingHorizontal: space.md,
         paddingVertical: space.xs,
         borderRadius: radius.full,
-        borderWidth: 2,
+        borderWidth: stickerEdge,
         borderColor: tone.edge,
         backgroundColor: tone.bg,
         boxShadow: shadow.sticker,
@@ -237,24 +256,17 @@ function Sticker({ tone, tilt, icon, label }: { tone: { bg: string; fg: string; 
 }
 
 /**
- * The deal marker: a plum sticker, tilted right. One per card or page.
- * @use The mark of a group deal on the picture of a card or a detail page: a plum sticker, tilted right, with the group size.
- * @not Social proof (`ProofSticker`). The deal's terms or its state: the deal box and the card's label line say those. Any other tag (`Badge`).
- * @limit One per card or page, as a child of `Media`.
- */
-export function DealSticker({ minGroupSize }: { minGroupSize: number }) {
-  return <Sticker tone={brandArt.sticker} tilt={stickerTilt[3]} icon="deal" label={t('feed.dealSticker', { count: minGroupSize })} />;
-}
-
-/**
- * Social proof on a detail page's picture ("Neu", "Geheimtipp"): flamingo, tilted left, so next to a deal the two sit crooked.
- * @use Social proof on a detail page's picture ("Neu", "Geheimtipp", "Heute was los"): flamingo, tilted left, next to the deal sticker.
- * @not Cards: there the proof is the card's one label line. A page without a picture: the proof goes in the eyebrow (`DetailEyebrow`). A deal (`DealSticker`).
+ * Social proof on a detail page's picture ("Neu", "Geheimtipp"): flamingo, tilted left.
+ * @use Social proof on a detail page's picture ("Neu", "Geheimtipp", "Heute was los"): flamingo, tilted left.
+ * @not Cards: there the proof is the card's one label line. A page without a picture: the proof goes in the eyebrow (`DetailEyebrow`). A deal (`DealBox` on the page, `DealHem` on a card).
  * @limit One per page. Words only, never a count of people.
  */
 export function ProofSticker({ label }: { label: string }) {
   return <Sticker tone={brandArt.proofSticker} tilt={stickerTilt[0]} label={label} />;
 }
+
+/** A link inside text: web, a real `<a>` to a new tab (react-native-web renders a `Text` with `href` so); native, the in-app browser. */
+const link = (href: string) => (process.env.EXPO_OS === 'web' ? ({ href, hrefAttrs: { target: '_blank', rel: 'noopener' } } as object) : { onPress: () => openBrowserAsync(href) });
 
 /**
  * Full credit of a stock photo for detail pages: the work links to its page, the licence to its text.
@@ -264,18 +276,16 @@ export function ProofSticker({ label }: { label: string }) {
 export function PhotoCredit({ credit }: { credit: Credit }) {
   const { title, creator } = credit;
   const work = title && creator ? t('event.photoWork', { title, creator }) : title || creator || credit.pageUrl;
+  // One line of text that wraps as one, the licence running on after the work: two separate links broke it onto a line of its own.
   return (
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xs }}>
-      <Touchable accessibilityRole="link" href={credit.pageUrl as Href} onPress={() => openBrowserAsync(credit.pageUrl)} hitSlop={space.md}>
-        <ThemedText variant="caption" tone="secondaryLabel" style={{ textDecorationLine: 'underline' }}>
-          {t('event.photo', { credit: work })}
-        </ThemedText>
-      </Touchable>
-      <Touchable accessibilityRole="link" href={credit.licenseUrl as Href} onPress={() => openBrowserAsync(credit.licenseUrl)} hitSlop={space.md}>
-        <ThemedText variant="caption" tone="secondaryLabel" style={{ textDecorationLine: 'underline' }}>
-          {credit.license}
-        </ThemedText>
-      </Touchable>
-    </View>
+    <ThemedText variant="caption" tone="secondaryLabel">
+      <ThemedText variant="caption" tone="secondaryLabel" accessibilityRole="link" {...link(credit.pageUrl)} style={{ textDecorationLine: 'underline' }}>
+        {t('event.photo', { credit: work })}
+      </ThemedText>
+      {' · '}
+      <ThemedText variant="caption" tone="secondaryLabel" accessibilityRole="link" {...link(credit.licenseUrl)} style={{ textDecorationLine: 'underline' }}>
+        {credit.license}
+      </ThemedText>
+    </ThemedText>
   );
 }

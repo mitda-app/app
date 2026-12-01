@@ -21,7 +21,7 @@ import { useRoundAction } from './action';
 import { tagWords } from './parts';
 
 /**
- * "Runde aufmachen" (/round/new?event=<id>, docs/tech/SOCIAL.md): how many you are, how many seats, who you are (up to
+ * "Neue Runde" (/round/new?event=<id>, docs/tech/SOCIAL.md): how many you are, how many seats, who you are (up to
  * three tags), and, with a crew, whether only the crew sees it. Short enough to never scroll. Opened, it goes on to the
  * round page, where the host sees the meeting point and can change it.
  */
@@ -39,7 +39,16 @@ export function NewRoundSheet() {
   const [who, setWho] = useState<'all' | 'crew'>('all');
   const hasCrew = (crew?.members.length ?? 0) > 0;
 
-  if (!event) return <Sheet title={t('social.rounds.open')} body={t('social.rounds.error.unknownEvent')} />;
+  // Only a link without an event lands here: say so, and the way on.
+  if (!event) {
+    return (
+      <Sheet
+        title={t('social.rounds.missingTitle')}
+        body={t('social.rounds.missing')}
+        actions={<Button label={t('social.lists.toFeed')} onPress={() => router.replace('/')} />}
+      />
+    );
+  }
 
   const submit = async () => {
     if (!gate('round')) return;
@@ -68,7 +77,7 @@ export function NewRoundSheet() {
 
   return (
     <Sheet
-      title={t('social.rounds.open')}
+      title={t('social.rounds.newTitle')}
       body={t('social.rounds.trust')}
       status={{ text: error, error: true }}
       actions={<Button label={t('social.rounds.open')} busy={busy} onPress={submit} />}>

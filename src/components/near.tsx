@@ -69,7 +69,7 @@ export function PlacesHeader({ title }: { title: string }) {
   const { choice, enable } = useNear();
   return (
     <View style={{ gap: space.sm }}>
-      <SectionHeader level="editorial" title={title} accessory={choice === null ? <Button variant="plain" icon="location" label={t('near.nearby')} onPress={enable} /> : undefined} />
+      <SectionHeader level="editorial" title={title} accessory={choice === null ? <Button variant="plain" icon="location" label={t('near.nearby')} onPress={enable} style={{ marginRight: -space.xl }} /> : undefined} />
       <NearHint />
     </View>
   );

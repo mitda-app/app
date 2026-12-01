@@ -51,19 +51,21 @@ export function Welcome({ emailOpen, from, name }: { emailOpen: boolean; from?: 
             </ThemedText>
             <ThemedText style={{ color: p.muted }}>{reason}</ThemedText>
           </View>
-          <View style={{ gap: space.md }}>
-            <ProviderButtons />
-            <Button
-              variant="plain"
-              tone="secondaryLabel"
-              label={t('auth.emailToggle')}
-              style={{ alignSelf: 'center' }}
-              onPress={() => {
-                haptic.tap();
-                setEmail(true);
-              }}
-            />
-          </View>
+          <ProviderButtons
+            more={
+              <Button
+                variant="plain"
+                // Full strength: grey on the poster read as switched off, and it is the only way in without Apple or Google.
+                color={p.fg}
+                label={t('auth.emailToggle')}
+                style={{ alignSelf: 'center' }}
+                onPress={() => {
+                  haptic.tap();
+                  setEmail(true);
+                }}
+              />
+            }
+          />
         </>
       )}
     </Poster>

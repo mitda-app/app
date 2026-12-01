@@ -1,7 +1,9 @@
 import { useLocalSearchParams } from 'expo-router';
+import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { EventDetail } from '@/screens/event';
+import { trackUse } from '@/utils/funnel';
 import { indexLive, ogImage, pageMeta, quick } from '@/utils/seo';
 import { eventLine, snippet } from '@/utils/structured-data';
 
@@ -22,6 +24,10 @@ export async function generateMetadata(request: { url: string } | undefined, par
 }
 
 export default function EventRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id, src } = useLocalSearchParams<{ id: string; src?: string }>();
+  // Came from someone's Instagram story (src/utils/share.ts `shareStory`): the Numbers page counts it.
+  useEffect(() => {
+    if (src === 'story') trackUse('storyOpen');
+  }, [src]);
   return <EventDetail id={id} />;
 }

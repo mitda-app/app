@@ -21,9 +21,11 @@ export function AgeCard({ onDismiss, compact }: { onDismiss: () => void; compact
   if (!compact) {
     return (
       <StoryCard crew={['bush']} align="start" title={t('age.cardTitle')} body={t('age.card')} onClose={onDismiss} closeLabel={t('age.cardDismiss')}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, flexWrap: 'wrap' }}>
+        {/* The hint is fine print under the button (actions → fine print), not a second action beside it. Full ink: it
+            sits where the gradient is darkest. */}
+        <View style={{ alignItems: 'flex-start', gap: space.sm }}>
           <Button label={t('age.cardCta')} onPress={open} />
-          <ThemedText variant="caption" style={{ color: poster.muted, flexShrink: 1 }}>
+          <ThemedText variant="caption" style={{ color: poster.fg }}>
             {t('age.cardHint')}
           </ThemedText>
         </View>

@@ -22,6 +22,7 @@ import {
   colors,
   control,
   iconSize,
+  liveStyle,
   onPoster,
   onSoft,
   radius,
@@ -53,10 +54,20 @@ export const onInk = {
 type Tone = 'canvas' | 'soft' | 'poster' | 'ink';
 // `poster` follows the clock in Chemnitz, not light and dark (theme `sitePoster`): flamingo by day, ink at night. Its
 // text takes the phase's colours by itself (`OnSoft` value 'poster'); anything else on it uses `onPoster`.
+// Getters: Android's colours follow the scheme only when read on use (theme `liveStyle`).
 const fills: Record<Tone, ViewStyle> = {
   canvas: {},
-  soft: { backgroundColor: colors.groupedBackground },
-  poster: { backgroundColor: onPoster.bg, backgroundImage: onPoster.glow } as ViewStyle,
+  soft: liveStyle({
+    get backgroundColor() {
+      return colors.groupedBackground;
+    },
+  }),
+  poster: liveStyle({
+    get backgroundColor() {
+      return onPoster.bg;
+    },
+    backgroundImage: onPoster.glow,
+  }) as ViewStyle,
   ink: { backgroundColor: brandSurface.ink },
 };
 const rooms = { tight: siteShell.band.tight, normal: site.band, loose: siteShell.band.loose } as const;
@@ -79,12 +90,12 @@ const mt = (name: string, d: number, wrap: 'balance' | 'pretty') => (web ? ({ da
 /**
  * A full-width stripe of the page with one centred column. On a poster its text follows the phase; on ink the shell's
  * blocks turn flamingo by themselves, plain `ThemedText` needs `onInk`. `size`: less or more room above and below than
- * the default, so a page is not one beat repeated.
+ * the default, so a page is not one beat repeated. `grow`: it takes the room a short page leaves (native, `SitePage`).
  */
-export function Band({ tone = 'canvas', size = 'normal', children, style }: { tone?: Tone; size?: keyof typeof rooms; children: ReactNode; style?: StyleProp<ViewStyle> }) {
+export function Band({ tone = 'canvas', size = 'normal', grow, children, style }: { tone?: Tone; size?: keyof typeof rooms; grow?: boolean; children: ReactNode; style?: StyleProp<ViewStyle> }) {
   return (
     // `tone` on the node: the focus ring takes the band's text colour (motion.tsx).
-    <View style={fills[tone]} {...(web ? { dataSet: { tone } } : null)}>
+    <View style={[fills[tone], grow ? { flexGrow: 1 } : null]} {...(web ? { dataSet: { tone } } : null)}>
       <BandTone.Provider value={tone}>
         <OnSoft.Provider value={tone === 'poster' ? 'poster' : false}>
           <View
@@ -109,14 +120,17 @@ export function Band({ tone = 'canvas', size = 'normal', children, style }: { to
 
 /**
  * A page: the bands, then the footer. The native bar (back button) is the root layout's; the web has `SiteNav`.
- * `overlay`: what floats over the page, outside its scroller (the start page's sticky action).
+ * `overlay`: what floats over the page, outside its scroller (the start page's sticky action). `top`: the first band's
+ * tone, which runs on up under the native bar and into the pull-down. The content fills at least the screen, so a short
+ * page's last band can `grow` and the footer sits at the bottom.
  */
-export function SitePage({ children, overlay }: { children: ReactNode; overlay?: ReactNode }) {
+export function SitePage({ children, overlay, top = 'poster' }: { children: ReactNode; overlay?: ReactNode; top?: Tone }) {
   return (
     <ThemedView style={{ flex: 1 }} {...m('site')}>
       <SiteMotion />
       {/* The sticky action floats over the end of the page: leave it room, so the footer is never under it. */}
-      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={overlay ? { paddingBottom: control.lg + space.xl } : undefined}>
+      <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[web ? null : { flexGrow: 1 }, overlay ? { paddingBottom: control.lg + space.xl } : null]}>
+        {web ? null : <View style={[fills[top], { position: 'absolute', left: 0, right: 0, bottom: '100%', height: '100%' }]} />}
         {children}
         <Footer />
       </ScrollView>
@@ -142,7 +156,8 @@ function Home() {
         {tone === 'poster' ? (
           <>
             <View {...m('day')}>
-              <BrandMark kind="wordmark" scheme="light" />
+              {/* Native: the poster follows light and dark, so does the mark. */}
+              <BrandMark kind="wordmark" scheme={web ? 'light' : undefined} />
             </View>
             {web ? (
               <View {...m('night')}>
@@ -158,20 +173,27 @@ function Home() {
   );
 }
 
-/** The end of every page: the way home, the other pages, what mitda is not, the legal pages. Calm: the closing poster was the last word. */
+/**
+ * The end of every page: the way home, the other pages, what mitda is not, the legal pages. Calm: the closing poster was
+ * the last word. In the app only the fine print: the bar's back button is the way home.
+ */
 function Footer() {
   return (
     <Band style={{ gap: space.lg, paddingVertical: space.xxxl }}>
       <View role="contentinfo" style={{ gap: space.lg }}>
-        <View style={[row, { justifyContent: 'space-between' }]}>
-          <Home />
-          <View role="navigation" style={row}>
-            <SiteLink href="/for-places" label={t('site.nav.venues')} />
-            <SiteLink href="/about" label={t('site.nav.about')} />
-            {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
-          </View>
-        </View>
-        <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
+        {web ? (
+          <>
+            <View style={[row, { justifyContent: 'space-between' }]}>
+              <Home />
+              <View role="navigation" style={row}>
+                <SiteLink href="/for-places" label={t('site.nav.venues')} />
+                <SiteLink href="/about" label={t('site.nav.about')} />
+                {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
+              </View>
+            </View>
+            <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
+          </>
+        ) : null}
         <View style={[row, { justifyContent: 'space-between', rowGap: space.sm }]}>
           <ThemedText variant="subhead" tone="secondaryLabel" style={brandBody}>
             {t('site.hero.fine')}
@@ -235,8 +257,9 @@ export function SiteLink({ href, label, color, chevron }: { href: string; label:
   );
 }
 
-/** The top of every site page: the wordmark (home) and the two other pages, in the colours of the band it sits in. */
+/** The top of every site page on the web: the wordmark (home) and the two other pages, in the colours of the band it sits in. The app has its bar. */
 export function SiteNav() {
+  if (!web) return null;
   return (
     <View
       role="navigation"
@@ -423,11 +446,11 @@ export function Faq({ rows }: { rows: readonly { q: string; a: string; d: string
   );
 }
 
-/** The page's main action with what sits next to it: full width on a phone, its own width beside the rest on a desktop. */
+/** The page's main action with what sits next to it: full width on a phone (the app's whole column), its own width beside the rest on a desktop. */
 export function Cta({ label, onPress, children, center, enter }: { label: string; onPress: () => void; children?: ReactNode; center?: boolean; enter?: number }) {
   return (
     <View {...(enter === undefined ? m('reveal', 2) : m('in', enter))} style={[row, { rowGap: space.sm }, center ? { alignSelf: 'stretch', justifyContent: 'center' } : null]}>
-      <Button accessibilityRole="link" label={label} onPress={onPress} style={{ flexGrow: 1, maxWidth: site.wide, minHeight: control.lg }} />
+      <Button accessibilityRole="link" label={label} onPress={onPress} style={{ flexGrow: 1, maxWidth: web ? site.wide : undefined, minHeight: control.lg }} />
       {children}
     </View>
   );
@@ -487,7 +510,7 @@ function Hand() {
     <Pressable focusable={false} aria-hidden accessibilityElementsHidden importantForAccessibility="no-hide-descendants" onPress={wave} onHoverIn={wave} style={{ alignSelf: 'center' }}>
       <View ref={lean} {...m('hand')}>
         <View {...m('day')}>
-          <WavingHand size={size} wave={waves} scheme="light" />
+          <WavingHand size={size} wave={waves} scheme={web ? 'light' : undefined} />
         </View>
         {web ? (
           <View {...m('night')}>

@@ -1,10 +1,8 @@
-import { useLocalSearchParams } from 'expo-router';
-
 import { ManagePlace } from '@/screens/manage/place';
-import { VenueMenu } from '@/screens/manage/venue/shell';
+import { useOrg, VenueMenu } from '@/screens/manage/venue/shell';
 
 export default function ManagePlaceTabRoute() {
-  const { org } = useLocalSearchParams<{ org: string }>();
+  const org = useOrg();
   return (
     <>
       <VenueMenu org={org} />

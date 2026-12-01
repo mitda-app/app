@@ -12,13 +12,13 @@ import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Appear, skeletonOut } from '@/components/motion';
-import { Message } from '@/components/screen-state';
+import { Message, VisibleCenter } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { space, touchTarget } from '@/constants/theme';
+import { radius, space, touchTarget } from '@/constants/theme';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
@@ -49,13 +49,13 @@ function useFollow(target: Target, onFollowed?: () => void) {
  * The one look of "Folgen" / "Folge ich": the bell rings when it changes. Beside it, on the same line, which crew
  * members follow it too ("Maya folgt", "3 Freunde folgen"); it fades in when that arrives, nothing moves.
  */
-function FollowRow({ following, onPress, style, ...target }: { following: boolean; onPress: () => void; style?: StyleProp<ViewStyle>; placeId?: string; organizerId?: string }) {
+function FollowRow({ following, onPress, name, style, ...target }: { following: boolean; onPress: () => void; name?: string; style?: StyleProp<ViewStyle>; placeId?: string; organizerId?: string }) {
   const { isAuthenticated } = useConvexAuth();
   const names = useQuery(api.follows.crew, isAuthenticated ? target : 'skip') ?? [];
   const sentence = names.length > 2 ? t('social.crew.followedByMany', { count: names.length }) : t('social.crew.followedBy', { who: names.length === 2 ? t('social.crew.two', { a: names[0], b: names[1] }) : names[0], count: names.length });
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-      <Bell following={following} onPress={onPress} style={style} />
+      <Bell following={following} onPress={onPress} name={name} style={style} />
       {names.length ? (
         <Appear style={{ flex: 1, minWidth: 0 }}>
           <View accessible accessibilityRole="text" accessibilityLabel={sentence} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -70,12 +70,12 @@ function FollowRow({ following, onPress, style, ...target }: { following: boolea
   );
 }
 
-function Bell({ following, onPress, style }: { following: boolean; onPress: () => void; style?: StyleProp<ViewStyle> }) {
+function Bell({ following, onPress, name, style }: { following: boolean; onPress: () => void; name?: string; style?: StyleProp<ViewStyle> }) {
   return (
     <Button
       variant="tonal"
       icon={following ? 'following' : 'follow'}
-      label={t(following ? 'social.crew.followed' : 'social.crew.follow')}
+      label={following ? t('social.crew.followed') : name ? t('social.crew.followNamed', { name }) : t('social.crew.follow')}
       accessibilityState={{ checked: following }}
       onPress={onPress}
       style={style}
@@ -86,7 +86,7 @@ function Bell({ following, onPress, style }: { following: boolean; onPress: () =
 
 /**
  * Follow a place (one push per new event and deal there) or an organizer (per new event of theirs). Guests get the
- * sign-in sheet. `name`: the toast says whom, where the page is not the thing followed (an event page). `gateName`: whom,
+ * sign-in sheet. `name`: the button and toast say whom, where the page is not the thing followed (an event page). `gateName`: whom,
  * for the web's welcome page only (a place page's own name).
  */
 export function FollowButton({ name, gateName = name, style, ...target }: Target & { name?: string; gateName?: string; style?: StyleProp<ViewStyle> }) {
@@ -99,7 +99,7 @@ export function FollowButton({ name, gateName = name, style, ...target }: Target
     haptic.select();
     toggle();
   };
-  return <FollowRow following={following} onPress={onPress} style={style} {...target} />;
+  return <FollowRow following={following} onPress={onPress} name={name} style={style} {...target} />;
 }
 
 /**
@@ -131,10 +131,21 @@ function FollowEither({ eventId, placeId, organizerId, name, style }: { eventId:
   );
 }
 
-/** "Wem folgen?" (/follow?id=<event>, a formSheet): the event's place and its organizer, a switch each. Swiping down closes. */
-export function FollowSheet({ eventId }: { eventId: string }) {
+/** "Wem folgen?" (/follow?id=<event>, a formSheet): the event's place and its organizer, a switch each; the event gone, the way to the feed. Swiping down closes. */
+export function FollowSheet({ eventId }: { eventId?: string }) {
+  const router = useRouter();
   // The event page under the sheet holds this subscription, so the answer is there on the first frame.
-  const event = useQuery(api.events.get, { id: eventId });
+  // No id: no query (its argument check would throw and take the screen below down with it).
+  const event = useQuery(api.events.get, eventId ? { id: eventId } : 'skip');
+  if (!eventId || event === null || (event && !event.place && !event.organizer)) {
+    return (
+      <Sheet
+        title={t('social.crew.followGoneTitle')}
+        body={t('social.crew.followGone')}
+        actions={<Button label={t('social.lists.toFeed')} onPress={() => router.replace('/')} />}
+      />
+    );
+  }
   return (
     <Sheet title={t('social.crew.followSheetTitle')} body={t('social.crew.followSheetBody')}>
       {event ? (
@@ -142,7 +153,11 @@ export function FollowSheet({ eventId }: { eventId: string }) {
           {event.place ? <FollowSwitch label={t('social.crew.followPlace', { name: event.place.name })} placeId={event.place._id} /> : null}
           {event.organizer ? <FollowSwitch label={t('social.crew.followOrganizer', { name: event.organizer.name })} organizerId={event.organizer._id} /> : null}
         </Section>
-      ) : null}
+      ) : (
+        <Animated.View exiting={skeletonOut} style={{ borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden' }}>
+          <Skeleton height={touchTarget * 2} />
+        </Animated.View>
+      )}
     </Sheet>
   );
 }
@@ -170,16 +185,22 @@ export function Following() {
   }
   if (!follows) {
     // Signed out (W14): what following is for, and the sign-in.
-    return <Message icon="following" title={t('social.crew.following')} body={t('social.crew.followingGuest')} action={{ label: t('social.crew.signIn'), onPress: () => gate('follow') }} />;
+    return (
+      <VisibleCenter tabBar={false}>
+        <Message icon="message-bottle" title={t('social.crew.followingGuestTitle')} body={t('social.crew.followingGuest')} action={{ label: t('social.crew.signIn'), onPress: () => gate('follow'), variant: 'filled' }} />
+      </VisibleCenter>
+    );
   }
   if (follows.length === 0) {
     return (
-      <Message
-        icon="following"
-        title={t('social.crew.followingEmptyTitle')}
-        body={t('social.crew.followingEmpty')}
-        action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
-      />
+      <VisibleCenter tabBar={false}>
+        <Message
+          icon="message-bottle"
+          title={t('social.crew.followingEmptyTitle')}
+          body={t('social.crew.followingEmpty')}
+          action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+        />
+      </VisibleCenter>
     );
   }
   // An organizer has no page of its own, so its row lets go of it; the toast takes that back.

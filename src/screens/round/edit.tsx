@@ -12,6 +12,7 @@ import { Sheet, useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { control } from '@/constants/theme';
 import { t } from '@/i18n';
+import { useSayHome } from '@/hooks/use-say-home';
 import { roundArgs } from '@/utils/entry';
 import { formatDistance } from '@/utils/format';
 import { chips, Group } from '@/screens/feed/filter-sheet';
@@ -20,6 +21,15 @@ import { useRoundAction } from './action';
 import { leadText, spotTitle, tagWords, useRoundUpdate, useSay } from './parts';
 
 type What = 'spot' | 'time' | 'sign' | 'tags' | 'say';
+
+/**
+ * The quick messages that fit now. "Bin daheim" from the meeting on; once the evening winds down (`homeFirst`) it
+ * leads, and the ones about getting there step back.
+ */
+const saysNow = (r: { canSay: boolean; canHome: boolean; homeFirst: boolean }) => {
+  const open = SAYS.filter((s) => (s === 'home' ? r.canHome : r.canSay));
+  return r.homeFirst ? (['home', 'here', 'where'] as const).filter((s) => open.includes(s)) : open;
+};
 const titles: Record<What, [string, string?]> = {
   spot: ['social.rounds.edit.spot', 'social.rounds.edit.spotBody'],
   time: ['social.rounds.edit.time', 'social.rounds.edit.spotBody'],
@@ -41,6 +51,7 @@ export function RoundEditSheet() {
   const places = useQuery(api.rounds.meetPlaces, what === 'spot' && round?.my === 'host' ? { roundId: round._id } : 'skip');
   const update = useRoundUpdate();
   const say = useSay();
+  const sayHome = useSayHome();
   const { run, busy, error } = useRoundAction();
   const [tags, setTags] = useState<string[]>();
   const [title, body] = titles[what];
@@ -53,7 +64,7 @@ export function RoundEditSheet() {
       </Sheet>
     );
   }
-  const allowed = what === 'say' ? round?.canSay : round?.my === 'host';
+  const allowed = what === 'say' ? round?.canSay || round?.canHome : round?.my === 'host';
   if (!round || !round.meet || !allowed) return <Sheet title={t('social.rounds.gone')} />;
   const { meet } = round;
 
@@ -136,7 +147,7 @@ export function RoundEditSheet() {
         </View>
       ) : (
         <View style={chips}>
-          {SAYS.map((s) => {
+          {saysNow(round).map((s) => {
             const on = round.who.find((w) => w.me)?.say === s;
             return (
               <Chip
@@ -145,7 +156,9 @@ export function RoundEditSheet() {
                 selected={on}
                 onPress={async () => {
                   if (on) return close();
-                  if (await run(() => say({ roundId: round._id, say: s }), { done: t('social.rounds.done.said'), quiet: true })) close();
+                  // "Bin daheim" tells the crew too, and its toast says who knows.
+                  const done = s === 'home' ? await run(sayHome, { quiet: true }) : await run(() => say({ roundId: round._id, say: s }), { done: t('social.rounds.done.said'), quiet: true });
+                  if (done) close();
                 }}
               />
             );

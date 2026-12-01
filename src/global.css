@@ -47,7 +47,7 @@
   --brand-selected: #2a0a1e;
   --brand-on-selected: #fac7e1;
   --poster-bg: #fac7e1;
-  --poster-gradient: radial-gradient(120% 90% at 100% 100%, #a5467c 0%, #d98bb5 35%, #fac7e1 70%);
+  --poster-gradient: radial-gradient(140% 110% at 100% 100%, #be6d9a 0%, #d98bb5 40%, #fac7e1 80%);
   --poster-fg: #2a0a1e;
   --poster-muted: rgba(42, 10, 30, 0.72);
   --poster-card: rgba(255, 255, 255, 0.55);

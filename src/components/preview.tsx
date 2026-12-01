@@ -9,7 +9,7 @@ import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
 import { CardFrame, EventMeta } from '@/components/card-frame';
-import { DealTicket, DealTiers } from '@/components/deal-box';
+import { DealSection, DealTiers } from '@/components/deal-box';
 import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
@@ -193,9 +193,9 @@ export function PlacePreview({
 }
 
 /**
- * The deal box of a place page: the same ticket and tier rows (src/components/deal-box.tsx), without validity, terms, age gate and action.
- * @use Next to the dashboard's deal form and in the admin queue, so the editor sees the guest's deal box while typing.
- * @not The deal on an event or place page (`DealBox`). A new ticket look: it is built from `DealTicket` and `DealTiers`, change those.
+ * The deal section of an event or place page (src/components/deal-box.tsx), without validity, terms, age gate and claim.
+ * @use Next to the dashboard's deal form and in the admin queue, so the editor sees the guest's deal while typing.
+ * @not The deal on an event or place page (`DealBox`). A new deal look: it is built from `DealSection` and `DealTiers`, change those.
  */
 export function DealPreview({
   title,
@@ -210,14 +210,9 @@ export function DealPreview({
     <Picture
       label={[t('deal.heading'), title, ...tiers.map((tier) => `${t('deal.tierShort', { count: tier.minGroupSize })}: ${tier.perk}`)].filter(Boolean).join(', ')}>
       <LayoutAnimationConfig skipEntering>
-        <DealTicket heading={t('deal.heading')} title={title}>
-          {description ? (
-            <Appear>
-              <ThemedText tone="onAccentContainer">{description}</ThemedText>
-            </Appear>
-          ) : null}
+        <DealSection heading={t('deal.heading')} title={title} description={description}>
           <DealTiers tiers={tiers} />
-        </DealTicket>
+        </DealSection>
       </LayoutAnimationConfig>
     </Picture>
   );

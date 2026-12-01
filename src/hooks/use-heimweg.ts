@@ -5,9 +5,10 @@ import { useEffect, useState } from 'react';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { toHeimwegState } from '@convex/lib/reminder';
-import { DAY, HOUR } from '@convex/lib/time';
+import { DAY, HOUR, MIN } from '@convex/lib/time';
 import type { HomeAnswer, LatLng } from '@convex/lib/transit';
 import { activeHeimweg, endHeimweg, heimwegSupported, onHeimwegPushToken, startHeimweg } from '@/live/heimweg';
+import { planHomeNudge } from '@/live/home-nudge';
 import { guestToken, store } from '@/utils/guest';
 import { devicePushToken } from '@/utils/push';
 
@@ -15,6 +16,8 @@ import { devicePushToken } from '@/utils/push';
 // The device remembers which pages it turned on: one reminder id per page path, kept until the night is over.
 const KEY = 'mitda.homeReminders';
 type Ref = { id: Id<'homeReminders'>; token: string; until: number; activity?: string };
+/** "Gut heimgekommen?" comes this long after the connection arrives: the walk from the stop. */
+const ARRIVAL_SLACK = 10 * MIN;
 /** iOS ends a Live Activity after 8 h: start it only when the departure is closer than that. */
 const LIVE_AHEAD_MS = 8 * HOUR;
 
@@ -51,6 +54,14 @@ export function useHeimweg(o: { from: LatLng; after: number; title: string; targ
   useEffect(() => {
     if (kept && server === null) saveRef(o.target, null);
   }, [kept, server, o.target]);
+
+  // "Gut heimgekommen?" (src/live/home-nudge.tsx) at the expected arrival: the last connection's, plus the walk from
+  // the stop. Walking home or no connection tonight: no time to know, no nudge.
+  // shortcut: follows a changed connection only while a page with the switch is open; the server's push doesn't move it.
+  const arrives = ref && answer?.kind === 'last' ? answer.last.arrives + ARRIVAL_SLACK : null;
+  useEffect(() => {
+    if (arrives !== null || server !== undefined || !kept) planHomeNudge(o.target, arrives);
+  }, [arrives, server, kept, o.target]);
 
   // The activity's APNs token can arrive late or rotate: hand each one to the server while this page is open.
   // shortcut: a token that arrives while no page with the switch is open is missed until it's opened again.
@@ -101,6 +112,7 @@ export function useHeimweg(o: { from: LatLng; after: number; title: string; targ
   const turnOff = async () => {
     if (!ref) return;
     saveRef(o.target, null);
+    planHomeNudge(o.target, null);
     setRef(undefined);
     if (ref.activity && activeHeimweg()?.id === ref.activity) await endHeimweg().catch(() => {});
     await stopReminder({ id: ref.id, pushToken: ref.token });

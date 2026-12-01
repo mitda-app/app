@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatRanges, hoursState, isUnset, openAt, openFor, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
+import { formatRanges, hoursState, isUnset, openAt, openRank, openFor, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
 import { wallClock } from './time.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -72,6 +72,14 @@ test('an unanswered weekday is its own group and must have no times', () => {
   assert.deepEqual(weekGroups({ week: [[], [], [], [], [], [], []], unset: [1, 2] }).map((g) => [g.from, g.to, g.unset]), [[0, 0, false], [1, 2, true], [3, 6, false]]);
   assert.equal(validHours(half), true);
   assert.equal(validHours({ ...bar, unset: [0] }), false);
+});
+
+test('openRank: open, then opening later today, then unknown, then closed', () => {
+  assert.equal(openRank(bar, at(27, 19)), 0);
+  assert.equal(openRank(bar, at(27, 15)), 1);
+  assert.equal(openRank(null, at(27, 15)), 2);
+  assert.equal(openRank({ ...bar, week: [...bar.week.slice(0, 6), []], unset: [6] }, at(29, 12)), 2);
+  assert.equal(openRank(bar, at(29, 12)), 3); // Sunday: closed
 });
 
 test('validHours', () => {

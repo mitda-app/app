@@ -48,7 +48,7 @@ export function DayBar({ trailing }: { trailing?: ReactNode }) {
         <IconButton
           size={size}
           variant={place ? 'fill' : 'plain'}
-          icon="place"
+          icon="where"
           iconSize="body"
           background={brand.selected}
           color={place ? brand.onSelected : colors.label}
@@ -56,7 +56,8 @@ export function DayBar({ trailing }: { trailing?: ReactNode }) {
           onPress={() => router.push('/place' as Href)}
         />
       </Floating>
-      <Floating style={ios ? { flex: 1, padding: space.xxs } : { flex: 1 }}>
+      {/* iOS: the days (36) plus this padding make the capsule as high as the round buttons (44). */}
+      <Floating style={ios ? { flex: 1, padding: space.xs } : { flex: 1 }}>
         {/* iOS: the days scroll right up to the capsule's round ends, so they clip to that shape (inside the glass, never
             on it). Elsewhere there is no capsule, and the round clip would cut the end chips. */}
         <View style={ios ? { borderRadius: radius.full, borderCurve: 'continuous', overflow: 'hidden' } : undefined}>

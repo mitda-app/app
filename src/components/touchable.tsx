@@ -27,6 +27,8 @@ export type TouchableProps = Omit<PressableProps, 'style'> & {
    * morph. For round buttons only (`Button`, `IconButton`); cards and rows keep their shape.
    */
   morph?: number;
+  /** The caller draws its own opaque disabled look (`Button`): no dim, so nothing shows through it on glass. */
+  ownOff?: boolean;
 };
 
 /** Web: react-native-web drops `accessibilityState` and knows no `togglebutton`, so they go out as ARIA here, once. */
@@ -69,8 +71,9 @@ function LinkTarget({ look, style: _slot, ...props }: AnimatedPressableProps & {
  * @not React Native's `Pressable` or `TouchableOpacity` in a screen. A labelled action (`Button`), an icon-only one (`IconButton`), a row in a group (`ListRow`), a filter (`Chip`). Native controls: they bring their own feedback.
  * @limit A full touch target (`touchTarget`; `hitSlop` when the visual is smaller). No haptic of its own. On web with `href` it navigates by itself and `onPress` is not called.
  */
-export function Touchable({ style, row, href, ripple, morph, onPress, onPressIn, onPressOut, onLayout, ...rest }: TouchableProps) {
+export function Touchable({ style, row, href, ripple, morph, ownOff, onPress, onPressIn, onPressOut, onLayout, ...rest }: TouchableProps) {
   const off = !!rest.disabled;
+  const dimOff = off && !ownOff;
   const scales = os === 'ios' && !row;
   const dims = os === 'web';
   const pressed = useSharedValue(false);
@@ -88,7 +91,7 @@ export function Touchable({ style, row, href, ripple, morph, onPress, onPressIn,
       ? { transform: [{ scale: withTiming(pressed.get() ? pressFeedback.scale : 1, press) }] }
       : dims
         ? // The one disabled look of every custom pressable, here too: this style owns the opacity on the web.
-          { opacity: withTiming(off ? unfitOpacity : pressed.get() ? pressFeedback.dim : 1, press) }
+          { opacity: withTiming(dimOff ? unfitOpacity : pressed.get() ? pressFeedback.dim : 1, press) }
         : morphs
           ? // The view's own corner, so its background, its outline and the ripple clipped to it all follow.
             { borderRadius: squared.get() === 0 ? radius.full : interpolate(squared.get(), [0, 1], [half.get(), morph]) }
@@ -102,7 +105,7 @@ export function Touchable({ style, row, href, ripple, morph, onPress, onPressIn,
     os === 'android' ? { overflow: 'hidden' as const } : null, // clips the ripple to the shape
     lit ? { backgroundColor: colors.fill } : null,
     // The one disabled look of every custom pressable.
-    off ? { opacity: unfitOpacity } : null,
+    dimOff ? { opacity: unfitOpacity } : null,
     // Changes to the caller's own transform and opacity still ease, except the property the press owns.
     // Native: no backgroundColor, Reanimated CSS transitions can't interpolate PlatformColor (colors.fill) and throw;
     // on the web it is plain CSS. boxShadow is the web's hover layer (global.css), so it eases in like the press.

@@ -12,5 +12,5 @@ export function generateMetadata() {
 export default function ReportRoute() {
   const { kind, id, about, name } = useLocalSearchParams<{ kind: string; id: string; about?: string; name?: string }>();
   if (kind === 'round') return <ReportSheet kind="round" id={id} about={about} name={name ?? ''} />;
-  return <ReportSheet kind={kind === 'place' ? 'place' : 'event'} id={id} />;
+  return <ReportSheet kind={kind === 'place' ? 'place' : 'event'} id={id} name={name} />;
 }

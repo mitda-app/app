@@ -1,4 +1,4 @@
-// "Nochmal?" (docs/tech/VISITS.md): what a "Wie war's?" card turns into right after "War super".
+// "Noch mal?" (docs/tech/VISITS.md): what a "Wie war's?" card turns into right after "War super".
 import { useQuery } from 'convex/react';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
