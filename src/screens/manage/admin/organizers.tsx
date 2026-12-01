@@ -1,11 +1,12 @@
 import { useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
+import { Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
@@ -15,7 +16,7 @@ import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 
 import { Actions, countText } from '../page';
-import { AdminScreen, ListOrDetail, ListSkeleton, SearchField, StaggerRow, useSelection, type PaneProps } from './panes';
+import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, SearchField, StaggerRow, useSelection, useShown, type PaneProps } from './panes';
 import { CreateVenue } from './venues/create';
 import { byMove, type Filter } from './venues/status';
 import { VenueTile } from './venues/tile';
@@ -26,6 +27,28 @@ const path = (id: string) => `/manage/admin/organizer/${id}`;
 
 function OrganizerPane(props: PaneProps) {
   return props.id === 'new' ? <CreateVenue swap={props.swap} /> : <VenuePane {...props} />;
+}
+
+/**
+ * The tiles of one filter, the first `LIST_STEP` mounted: every tile is a picture, the journey's marks and the step's
+ * buttons with their calls, and all of them used to mount at once. Keyed by its filter, so another one starts at the top.
+ */
+function Tiles({ rows, selected, onOpen, onTalk }: { rows: FunctionReturnType<typeof api.adminContent.venues>; selected?: string; onOpen: (id: string) => void; onTalk: (id: string) => void }) {
+  const { shown, rest, more } = useShown(rows);
+  return (
+    <View style={{ gap: space.md }}>
+      {shown.map((v, i) => (
+        <StaggerRow key={v._id} index={i}>
+          <VenueTile v={v} selected={v._id === selected} onOpen={onOpen} onTalk={onTalk} />
+        </StaggerRow>
+      ))}
+      {rest > 0 ? (
+        <Section>
+          <MoreRow rest={rest} onPress={more} />
+        </Section>
+      ) : null}
+    </View>
+  );
 }
 
 /** "Wer braucht mich?": the venues by whose move it is, each tile with its next action. */
@@ -41,7 +64,8 @@ function List({ initial }: { initial?: string }) {
   // A new search or city keeps the tiles on screen until the new ones are in.
   const venues = useKept(useQuery(api.adminContent.venues, { citySlug, text: search || undefined, now }));
   const narrowed = !!(search || citySlug);
-  const lists = byMove(venues ?? []);
+  // Sorted once per answer, not on every pick.
+  const lists = useMemo(() => byMove(venues ?? []), [venues]);
   // Until a chip is picked: what waits on us, or everything when nothing does (and for a search, which looks everywhere).
   const filter = picked ?? (lists.us.length > 0 && !search ? 'us' : 'all');
   const shown = lists[filter];
@@ -52,7 +76,7 @@ function List({ initial }: { initial?: string }) {
     <AdminScreen
       title={t('manage.venues.title')}
       section="organizers"
-      accessory={<Button variant="tonal" icon="add" label={t('manage.admin.new')} onPress={() => open('new')} />}
+      add={{ label: t('manage.admin.new'), onPress: () => open('new') }}
       detail={selected ? <OrganizerPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       <SearchField label={t('manage.venues.search')} onSearch={setSearch} />
       <Actions>
@@ -75,13 +99,7 @@ function List({ initial }: { initial?: string }) {
         // Another filter, or tiles ↔ "nothing here": a cross-fade, not a jump.
         <Swap id={shown.length === 0 ? `empty:${filter}` : filter}>
           {shown.length > 0 ? (
-            <View style={{ gap: space.md }}>
-              {shown.map((v, i) => (
-                <StaggerRow key={v._id} index={i}>
-                  <VenueTile v={v} selected={wide && v._id === selected} onOpen={() => open(v._id)} onTalk={() => talk(v._id)} />
-                </StaggerRow>
-              ))}
-            </View>
+            <Tiles key={`${filter} ${search} ${citySlug}`} rows={shown} selected={selected} onOpen={open} onTalk={talk} />
           ) : filter !== 'all' ? (
             <Message icon="checked" title={t(`manage.venues.filterEmpty.${filter}`)} action={{ label: t('manage.venues.showAll'), onPress: () => setPicked('all') }} />
           ) : (

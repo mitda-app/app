@@ -123,6 +123,7 @@ Never `ease-in` on UI. Exits are faster than entries (they fade on `spring.effec
 - Native components (`@expo/ui`, stack, tabs) bring their own feedback. Don't add any.
 - Feedback starts on **press-in**, commits on press-out. Set `pressRetentionOffset`.
 - Gestures: `react-native-gesture-handler` + shared values on the UI thread. Never `PanResponder`, never `setState` per frame. Dismiss on velocity **or** distance. Rubber-band at edges. The root layout holds the one `GestureHandlerRootView`. Swipe rows: `SwipeAction`; picture zoom and double tap: `ZoomHero` (COMPONENTS.md).
+- **Android round buttons** (`Button`, `IconButton`, `Fab`): the M3 Expressive shape morph. While pressed the shape squares off to `pressedCorner` for its M3 size (8 dp up to 48 dp high, 12 dp at 56 dp; Compose `*PressedContainerShape`), on `spring.effects` (Compose uses `DefaultEffects`, on purpose without bounce). It animates the view's own corner on the UI thread, so the ripple stays clipped to it. Opt-in through `Touchable`'s `morph`; cards and rows keep their shape. Reduce Motion: the corner changes instantly. Disabled and busy buttons don't morph.
 
 ## 5. Haptics
 
@@ -205,7 +206,7 @@ Reduce Motion means **fewer and gentler, not zero**:
 
 ## 7. Performance rules
 
-- Animate only `transform` and `opacity` (exception: absolute, childless elements such as a progress fill).
+- Animate only `transform` and `opacity` (exceptions: absolute, childless elements such as a progress fill; the `borderRadius` of a pressed Android button, which is paint-only, no layout).
 - Everything runs on the UI thread (Reanimated 4 worklets). `.get()`/`.set()` on shared values, never read them during render.
 - Never animate blur intensity, glass opacity or Android elevation. Crossfade a static layer instead.
 - **Web: never `.withInitialValues()` or `Keyframe` for `entering`.** Reanimated 4.7 leaves the element `position: absolute` afterwards, which scrambles the page. Use a plain preset (`fadeIn`), and `useHydrated()` (`motion.tsx`) to keep `entering` out of the server HTML.

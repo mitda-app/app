@@ -15,14 +15,14 @@ const CREDITS = [
   { label: '© OpenStreetMap', href: 'https://www.openstreetmap.org/copyright' },
 ] as const;
 
-/** The raised surface of a control over the map: M3's map FAB (surface container high, floating shadow). */
+/** The raised surface of a control over the map: M3's map FAB (surface container high with the FAB's shadow, Android too: the map is no surface to step up from). */
 const raised: ViewStyle = liveStyle({
   get backgroundColor() {
     return colors.surfaceRaised; // read on use, not at load: Android's value follows the scheme (A3)
   },
   borderRadius: radius.full,
   borderCurve: 'continuous',
-  boxShadow: shadow.floating,
+  boxShadow: shadow.fab,
 });
 
 /**

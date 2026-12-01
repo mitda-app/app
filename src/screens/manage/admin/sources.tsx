@@ -28,7 +28,7 @@ import { formatDate, formatShort, formatTime } from '@/utils/format';
 import { Actions, DangerButton, NotFound, Submit, ThumbIcon } from '../page';
 import { Fact, Facts, Tile } from '../tile';
 import { useRowAction } from './actions';
-import { AdminScreen, dots, ListSkeleton, StaggerRow, useWide } from './panes';
+import { AdminScreen, dots, ListSkeleton, MoreRow, StaggerRow, useShown, useWide } from './panes';
 import { PlacePicker } from './quick-event';
 
 type Source = FunctionReturnType<typeof api.finds.sources>[number];
@@ -147,8 +147,8 @@ export function AdminSources() {
   // shortcut: "vor 20 Min." counts from when the screen opened; tick it when admins keep this screen open for hours.
   const [now] = useState(() => Date.now());
   const open = (id: string) => () => router.push(`/manage/admin/source/${id}` as Href);
-  const add = <Button variant="tonal" icon="add" label={f('addSource')} onPress={open('new')} />;
-
+  // The log holds up to 100 rows: the first ones are mounted.
+  const { shown, rest, more } = useShown(log ?? []);
   // The log belongs to the page: it waits with the sources, so it does not push in under them.
   if (!sources || !log) {
     return (
@@ -159,7 +159,7 @@ export function AdminSources() {
   }
   const sorted = [...sources].sort((a, b) => Number(troubled(b)) - Number(troubled(a)) || Number(b.active) - Number(a.active) || a.name.localeCompare(b.name));
   return (
-    <AdminScreen title={g('title')} section="sources" accessory={sources.length > 0 ? add : undefined}>
+    <AdminScreen title={g('title')} section="sources" add={sources.length > 0 ? { label: f('addSource'), onPress: open('new') } : undefined}>
       {sources.length === 0 ? (
         <Message icon="search" title={g('emptyTitle')} body={g('empty')} action={{ label: f('addSource'), onPress: open('new') }} />
       ) : (
@@ -175,7 +175,7 @@ export function AdminSources() {
       )}
       {log.length > 0 ? (
         <Section title={f('autoLog')} footer={f('autoLogHint')}>
-          {log.map((x) => (
+          {shown.map((x) => (
             <ListRow
               key={x._id}
               title={x.event.title}
@@ -183,6 +183,7 @@ export function AdminSources() {
               onPress={() => router.push(`/manage/admin/event/${x.event._id}` as Href)}
             />
           ))}
+          {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
         </Section>
       ) : null}
     </AdminScreen>

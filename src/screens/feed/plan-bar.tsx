@@ -3,6 +3,7 @@ import Animated, { FadeInDown, FadeOutDown, useReducedMotion } from 'react-nativ
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button } from '@/components/button';
+import { Fab, FloatingToolbar } from '@/components/fab';
 import { IconButton } from '@/components/icon-button';
 import { Appear, fadeIn, fadeOut, slide, sprung } from '@/components/motion';
 import { RollingNumber } from '@/components/rolling-number';
@@ -25,6 +26,8 @@ const android = process.env.EXPO_OS === 'android';
  * ("Wer ist mitda?") from two picks on. No mode to enter or leave.
  * Motion: it arrives rising from below and leaves faster; the count rolls; the action appearing is the Ready move,
  * with the pill growing around it. Reduce Motion: fades only.
+ * Android (M3 Expressive): a floating toolbar with the clear button and the count, and the action as an extended FAB
+ * beside it, bottom right.
  */
 export function PlanBar() {
   const tray = usePlanTray();
@@ -42,6 +45,35 @@ export function PlanBar() {
         ? t('plan.count', { count: tray.length })
         : t('plan.needMore');
 
+  const clear = (
+    <IconButton
+      variant="plain"
+      icon="close"
+      color={colors.secondaryLabel}
+      label={t('plan.clear')}
+      onPress={() => {
+        haptic.select();
+        clearPlan();
+      }}
+    />
+  );
+  const askNow = () => {
+    learn('vote');
+    share();
+  };
+  const ask = (
+    <Appear>
+      {/* The first time a plan can go out: the group needs no app (PRODUCT §3 P2). */}
+      <TipSpot tip="vote" symbol="person.3.fill">
+        {android ? (
+          <Fab icon="share" label={t('plan.ask')} busy={busy} onPress={askNow} />
+        ) : (
+          <Button icon="share" label={t('plan.ask')} busy={busy} onPress={askNow} />
+        )}
+      </TipSpot>
+    </Appear>
+  );
+
   return (
     <Animated.View
       // Reduce Motion: no travel, the bar fades.
@@ -49,50 +81,44 @@ export function PlanBar() {
       exiting={reduce ? fadeOut : sink}
       // Android's tab screen already ends above the tab bar, which takes the navigation bar's inset itself.
       style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: (android ? 0 : insets.bottom) + space.md + tabBarInset, alignItems: 'center', pointerEvents: 'box-none' }}>
-      <Animated.View
-        layout={slide}
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space.xs,
-          padding: space.xs,
-          maxWidth: MaxContentWidth,
-          borderRadius: radius.full,
-          backgroundColor: colors.surfaceRaised,
-          boxShadow: shadow.floating,
-        }}>
-        <IconButton
-          variant="plain"
-          icon="close"
-          color={colors.secondaryLabel}
-          label={t('plan.clear')}
-          onPress={() => {
-            haptic.select();
-            clearPlan();
-          }}
-        />
-        <View accessibilityLiveRegion="polite" style={{ flexShrink: 1, paddingRight: ready ? 0 : space.lg }}>
-          <RollingNumber value={tray.length} variant="subhead" tone={error ? 'destructive' : 'secondaryLabel'}>
-            {note}
-          </RollingNumber>
+      {android ? (
+        // The toolbar left, the FAB on the right of the same line (M3 Expressive). Beside the FAB the count alone says
+        // enough, which keeps both on one line on a narrow phone; the live region still reads the whole note.
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, alignSelf: 'stretch', pointerEvents: 'box-none' }}>
+          <Animated.View layout={slide} style={{ flexShrink: 1 }}>
+            <FloatingToolbar>
+              {clear}
+              <View accessibilityLiveRegion="polite" accessibilityLabel={note} style={{ flexShrink: 1, paddingRight: space.md }}>
+                <RollingNumber value={tray.length} variant="subhead" tone={error ? 'destructive' : 'secondaryLabel'}>
+                  {ready && !error && tray.length < PLAN_MAX ? String(tray.length) : note}
+                </RollingNumber>
+              </View>
+            </FloatingToolbar>
+          </Animated.View>
+          {ready ? ask : null}
         </View>
-        {ready ? (
-          <Appear>
-            {/* The first time a plan can go out: the group needs no app (PRODUCT §3 P2). */}
-            <TipSpot tip="vote" symbol="person.3.fill">
-              <Button
-                icon="share"
-                label={t('plan.ask')}
-                busy={busy}
-                onPress={() => {
-                  learn('vote');
-                  share();
-                }}
-              />
-            </TipSpot>
-          </Appear>
-        ) : null}
-      </Animated.View>
+      ) : (
+        <Animated.View
+          layout={slide}
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: space.xs,
+            padding: space.xs,
+            maxWidth: MaxContentWidth,
+            borderRadius: radius.full,
+            backgroundColor: colors.surfaceRaised,
+            boxShadow: shadow.floating,
+          }}>
+          {clear}
+          <View accessibilityLiveRegion="polite" style={{ flexShrink: 1, paddingRight: ready ? 0 : space.lg }}>
+            <RollingNumber value={tray.length} variant="subhead" tone={error ? 'destructive' : 'secondaryLabel'}>
+              {note}
+            </RollingNumber>
+          </View>
+          {ready ? ask : null}
+        </Animated.View>
+      )}
     </Animated.View>
   );
 }

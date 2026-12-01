@@ -5,9 +5,9 @@
 import { Host, Switch } from '@expo/ui';
 import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { Stack, usePreventRemove, type Href } from 'expo-router';
-import { Children, isValidElement, useState, type ReactNode } from 'react';
+import { Children, isValidElement, useEffect, useState, type ReactNode } from 'react';
 import { ScrollView, StyleSheet, TextInput, useWindowDimensions, View, type TextInputProps } from 'react-native';
-import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { HOUR } from '@convex/lib/time';
@@ -22,7 +22,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, MaxWideWidth, radius, selectFade, space, touchTarget, type, type icons, useBrand, WideBreakpoint } from '@/constants/theme';
+import { colors, control, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type icons, useBrand, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { toHHMM, toYmd } from '@/utils/manage-dates';
@@ -48,6 +48,74 @@ function Caption({ error, hint }: { error?: string; hint?: string }) {
         </Appear>
       ) : null}
     </LayoutAnimationConfig>
+  );
+}
+
+// The floated label is M3's bodySmall over the resting bodyLarge; the outline's notch opens `space.xs` either side of it.
+const floatScale = type.caption.fontSize / type.body.fontSize;
+const notchStart = space.lg - space.xs;
+
+/**
+ * Android: the M3 outlined text field around `Field`'s input. The label rests inside like a placeholder and floats into a
+ * notch in the outline on focus or once filled (`spring.fast`; instant under Reduce Motion). The notch is the outline drawn
+ * three times, clipped (left of the notch, right of it, under it), so it works on any surface: no backdrop colour to match.
+ */
+function Outline({ label, floated, focused, error, children }: { label: string; floated: boolean; focused: boolean; error: boolean; children: ReactNode }) {
+  const brand = useBrand();
+  const reduce = useReducedMotion();
+  const { fontScale } = useWindowDimensions();
+  const [labelWidth, setLabelWidth] = useState(0);
+  const p = useSharedValue(floated ? 1 : 0);
+  useEffect(() => {
+    p.value = reduce ? (floated ? 1 : 0) : withSpring(floated ? 1 : 0, spring.fast);
+  }, [floated, reduce, p]);
+  // Resting, the label is the input's first line (same type, same inset); floated, its middle sits on the outline.
+  const lift = space.lg + (type.body.lineHeight * fontScale) / 2;
+  const gap = labelWidth * floatScale + space.xs * 2;
+  const labelStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -lift * p.value }, { scale: 1 - (1 - floatScale) * p.value }] }));
+  const rightClip = useAnimatedStyle(() => ({ left: notchStart + gap * p.value }));
+  const rightLine = useAnimatedStyle(() => ({ left: -(notchStart + gap * p.value) }));
+  const underClip = useAnimatedStyle(() => ({ width: gap * p.value }));
+  const underLine = useAnimatedStyle(() => ({ width: notchStart + gap * p.value + space.lg }));
+  const width = focused ? outlinedField.focusLine : outlinedField.line;
+  const line = {
+    position: 'absolute',
+    top: 0,
+    bottom: 0,
+    borderRadius: radius.xs,
+    borderWidth: width,
+    borderColor: error ? colors.destructive : focused ? brand.accent : colors.tertiaryLabel,
+  } as const;
+  const clip = { position: 'absolute', top: 0, bottom: 0, overflow: 'hidden' } as const;
+  return (
+    // Room above for the floated label's upper half, there from the start so nothing shifts when it floats.
+    <View style={{ marginTop: (type.caption.lineHeight * fontScale) / 2 }}>
+      <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+        <View style={[clip, { left: 0, width: notchStart }]}>
+          <View style={[line, { left: 0, width: notchStart + space.lg }]} />
+        </View>
+        <Animated.View style={[clip, { right: 0 }, rightClip]}>
+          <Animated.View style={[line, { right: 0 }, rightLine]} />
+        </Animated.View>
+        <Animated.View style={[clip, { left: notchStart, top: width }, underClip]}>
+          <Animated.View style={[line, { left: -notchStart, top: -width }, underLine]} />
+        </Animated.View>
+      </View>
+      {children}
+      {/* Seen, not read: the input carries the label for screen readers. Taps go through to the input. */}
+      <Animated.View
+        pointerEvents="none"
+        importantForAccessibility="no-hide-descendants"
+        style={[{ position: 'absolute', top: space.lg, left: space.lg, right: space.lg, flexDirection: 'row', transformOrigin: 'left center' }, labelStyle]}>
+        <ThemedText
+          numberOfLines={1}
+          tone={error ? 'destructive' : focused ? 'accent' : 'secondaryLabel'}
+          onLayout={(e) => setLabelWidth(e.nativeEvent.layout.width)}
+          style={{ flexShrink: 1 }}>
+          {label}
+        </ThemedText>
+      </Animated.View>
+    </View>
   );
 }
 
@@ -92,42 +160,80 @@ export function Field({
   flush?: boolean;
 }) {
   const brand = useBrand();
+  // Android draws the M3 outlined text field: the label rests inside and floats into the outline (`Outline`).
+  const outlined = os === 'android';
+  const [focused, setFocused] = useState(false);
+  const floated = focused || value !== '';
+  const input = (
+    <TextInput
+      value={value}
+      onChangeText={onChangeText}
+      onFocus={outlined ? () => setFocused(true) : undefined}
+      onBlur={
+        outlined
+          ? () => {
+              setFocused(false);
+              onDone?.();
+            }
+          : onDone
+      }
+      onSubmitEditing={onSubmit ?? onDone}
+      // M3: while the label rests inside the field, it is the placeholder; the hint shows once the label has floated.
+      placeholder={outlined && !floated ? undefined : placeholder}
+      placeholderTextColor={colors.tertiaryLabel}
+      aria-label={label}
+      aria-invalid={!!error}
+      multiline={multiline}
+      keyboardType={keyboardType}
+      autoCapitalize={autoCapitalize}
+      autoComplete={autoComplete}
+      autoCorrect={autoComplete === 'email' || autoComplete === 'street-address' ? false : undefined}
+      maxLength={maxLength}
+      // Android: the brand's cursor and handles, not the system theme's teal. iOS keeps its own.
+      {...(os === 'android' && { cursorColor: brand.accent, selectionHandleColor: brand.accent })}
+      style={[
+        type.body,
+        outlined
+          ? {
+              minHeight: multiline ? touchTarget * 2 : touchTarget,
+              padding: space.lg,
+              textAlignVertical: multiline ? 'top' : 'center',
+              // No EditText underline: `Outline` draws the field.
+              backgroundColor: 'transparent',
+              color: colors.label,
+            }
+          : {
+              minHeight: multiline ? touchTarget * 2 : touchTarget,
+              paddingHorizontal: space.md,
+              paddingVertical: space.sm,
+              textAlignVertical: multiline ? 'top' : 'center',
+              borderRadius: radius.md,
+              borderCurve: 'continuous',
+              backgroundColor: colors.fill,
+              color: colors.label,
+            },
+      ]}
+    />
+  );
+  if (outlined) {
+    return (
+      <View style={[flush ? null : pad, { gap: space.xs }]}>
+        <Outline label={label} floated={floated} focused={focused} error={!!error}>
+          {input}
+        </Outline>
+        {/* M3 supporting text lines up with the text inside the field. */}
+        <View style={{ paddingHorizontal: space.lg }}>
+          <Caption error={error} hint={hint} />
+        </View>
+      </View>
+    );
+  }
   const field = (
     <>
       <ThemedText variant="subhead" tone="secondaryLabel">
         {label}
       </ThemedText>
-      <TextInput
-        value={value}
-        onChangeText={onChangeText}
-        onBlur={onDone}
-        onSubmitEditing={onSubmit ?? onDone}
-        placeholder={placeholder}
-        placeholderTextColor={colors.tertiaryLabel}
-        aria-label={label}
-        aria-invalid={!!error}
-        multiline={multiline}
-        keyboardType={keyboardType}
-        autoCapitalize={autoCapitalize}
-        autoComplete={autoComplete}
-        autoCorrect={autoComplete === 'email' || autoComplete === 'street-address' ? false : undefined}
-        maxLength={maxLength}
-        // Android: the brand's cursor and handles, not the system theme's teal. iOS keeps its own.
-        {...(os === 'android' && { cursorColor: brand.accent, selectionHandleColor: brand.accent })}
-        style={[
-          type.body,
-          {
-            minHeight: multiline ? touchTarget * 2 : touchTarget,
-            paddingHorizontal: space.md,
-            paddingVertical: space.sm,
-            textAlignVertical: multiline ? 'top' : 'center',
-            borderRadius: radius.md,
-            borderCurve: 'continuous',
-            backgroundColor: colors.fill,
-            color: colors.label,
-          },
-        ]}
-      />
+      {input}
     </>
   );
   return (

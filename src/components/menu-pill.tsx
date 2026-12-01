@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-// design-ok: Modal is the layer of our own Dropdown on Android and web, where there is no native menu
+// design-ok: Modal is the layer of our own Dropdown on web, where there is no native menu
 import { Modal, Pressable, StyleSheet, useWindowDimensions, View, type ColorValue } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -28,11 +28,11 @@ const web = process.env.EXPO_OS === 'web';
 const face = { flexDirection: 'row', alignItems: 'center', gap: space.xs } as const;
 
 /**
- * A filter pill that opens a menu (the dashboard's list filters, the surprise page). iOS: menu-pill.ios.tsx (SwiftUI Menu).
- * shortcut: Android shares this JS dropdown with web; move to Compose `DropdownMenu` when Android gets its polish pass.
+ * A filter pill that opens a menu (the dashboard's list filters, the surprise page). iOS: menu-pill.ios.tsx (SwiftUI Menu);
+ * Android: menu-pill.android.tsx (an M3 filter chip opening the Compose menu); web: this, with `Dropdown`.
  * @use A pill that shows a filter's current choice and opens a menu to change it: the dashboard's list filters, the choices of the surprise page.
  * @not A toggle without a menu (`Chip`). A few views of one list (`Segmented`). The day of a tab root (`DayStrip`). A page's ··· (`PageMenu`).
- * @limit Owns its haptic. `active` only when the choice differs from the default. iOS: the native menu; Android and web: `Dropdown`.
+ * @limit Owns its haptic. `active` only when the choice differs from the default. iOS and Android: the native menu; web: `Dropdown`.
  */
 export function MenuPill({ label, active, sections, selected, onSelect, keepOpen }: MenuPillProps) {
   const brand = useBrand();
@@ -49,8 +49,7 @@ export function MenuPill({ label, active, sections, selected, onSelect, keepOpen
   );
 
   return (
-    // Android takes no touch outside the parent, so the pill's hitSlop needs a parent of the full target (48 dp).
-    <View ref={anchorRef} collapsable={false} style={process.env.EXPO_OS === 'android' ? { minHeight: touchTarget, justifyContent: 'center' } : undefined}>
+    <View ref={anchorRef} collapsable={false}>
       <Touchable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -119,12 +118,12 @@ export type MenuAnchor = { x: number; y: number; top?: number };
 export const below = (x: number, y: number, h: number): MenuAnchor => ({ x, y: y + h + space.xs, top: y - space.xs });
 
 /**
- * The JS menu panel under an anchor point (Android and web; iOS uses the native menu): a dimless modal that a tap
+ * The JS menu panel under an anchor point (web; iOS and Android use the native menu): a dimless modal that a tap
  * outside closes. Shared by `MenuPill` and the page menu (`page-menu.tsx`). It opens upward when there is no room
  * below and always stays inside the window. Web: the first item takes the focus, arrow keys move it, Escape closes
  * and the focus goes back to the trigger (the modal's own focus trap).
- * @use The menu panel of a shared control on Android and web, under its measured trigger: `MenuPill`, `PageMenu`, a card's long-press menu (`card-menu.tsx`).
- * @not iOS: the native menu there. A menu built in a consumer screen (`MenuPill`, `PageMenu`). Picking or composing something bigger than a menu (`Sheet`).
+ * @use The menu panel of a shared control on web, under its measured trigger: `MenuPill`, `PageMenu`.
+ * @not iOS and Android: the native menu there (the platform files of `MenuPill`, `PageMenu`, `card-menu`). A menu built in a consumer screen (`MenuPill`, `PageMenu`). Picking or composing something bigger than a menu (`Sheet`).
  * @limit The caller measures the trigger (`below`), gives its items the `menuitem` role and fires the selection haptic of a pick.
  */
 export function Dropdown({ anchor, onClose, children }: { anchor: MenuAnchor | null; onClose: () => void; children: ReactNode }) {

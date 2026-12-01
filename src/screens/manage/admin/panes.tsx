@@ -3,6 +3,8 @@ import { Stack, useLocalSearchParams, useNavigation, useRoute, useRouter, type H
 import { TabTrigger, type TabTriggerSlotProps } from 'expo-router/ui';
 import { Fragment, useEffect, useRef, useState, type ComponentRef, type ComponentType, type ReactNode, type RefObject } from 'react';
 import { ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import Animated, { useAnimatedReaction, useAnimatedRef, useScrollViewOffset } from 'react-native-reanimated';
+import { scheduleOnRN } from 'react-native-worklets';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -10,6 +12,7 @@ import { MIN } from '@convex/lib/time';
 import { Badge } from '@/components/badge';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
+import { Fab } from '@/components/fab';
 import { SectionHeader } from '@/components/card';
 import { ListRow, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
@@ -22,7 +25,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, manageLayout, MaxWideWidth, noBarTitle, radius, space, stagger, type, useStackScreenOptions, type icons } from '@/constants/theme';
+import { colors, control, fab as fabSize, manageLayout, MaxWideWidth, noBarTitle, radius, space, stagger, type, useStackScreenOptions, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 import { Actions, countText, useWide as useWidePage } from '../page';
@@ -127,13 +130,16 @@ const divider = { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: co
  * the narrow column and the pick gets the room.
  * `section`: the page this is, which says the tab it lives in (none: the search page).
  * `hero`: the inbox shows its title in the display font instead of the bar; every other screen keeps the bar title.
- * `accessory`: the screen's own control ("Neu"), next to the title in the content or as the first row.
+ * `accessory`: the screen's own control, next to the title in the content or as the first row.
+ * `add`: a list's "Neu". On an Android phone the extended FAB, bottom right, folded to its icon while the list
+ * scrolls down and unfolded when it scrolls up (M3 Expressive); elsewhere a tonal button where `accessory` goes.
  */
 export function AdminScreen({
   title,
   section,
   hero,
-  accessory,
+  accessory: own,
+  add,
   detail,
   children,
 }: {
@@ -141,10 +147,24 @@ export function AdminScreen({
   section?: SectionKey;
   hero?: boolean;
   accessory?: ReactNode;
+  add?: { label: string; onPress: () => void };
   detail?: ReactNode;
   children: ReactNode;
 }) {
   const wide = useWide();
+  const floating = process.env.EXPO_OS === 'android' && !wide ? add : undefined;
+  const scrollRef = useAnimatedRef<Animated.ScrollView>();
+  const scrollY = useScrollViewOffset(scrollRef);
+  const [unfolded, setUnfolded] = useState(true);
+  useAnimatedReaction(
+    () => scrollY.get(),
+    (now, before) => {
+      if (before === null || now === before) return;
+      // Folds while the list moves down, unfolds as soon as it moves back up (or is back at the top).
+      const next = now < before || now <= 0;
+      if (next !== unfolded) scheduleOnRN(setUnfolded, next);
+    },
+  );
   const router = useRouter();
   const route = useRoute();
   const navigation = useNavigation();
@@ -158,6 +178,7 @@ export function AdminScreen({
     : orphan
       ? { label: t(`manage.frame.nav.${home.key}`), onPress: up }
       : undefined;
+  const accessory = add && !floating ? <Button variant="tonal" icon="add" label={add.label} onPress={add.onPress} /> : own;
   const inContent = hero || wide;
   const body = (
     <>
@@ -188,14 +209,22 @@ export function AdminScreen({
           )}
         </View>
       ) : (
-        <ScrollView
+        <Animated.ScrollView
+          ref={scrollRef}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           automaticallyAdjustKeyboardInsets
-          contentContainerStyle={pageContent}>
+          // The last row clears the FAB.
+          contentContainerStyle={floating ? [pageContent, { paddingBottom: pageBottom + fabSize.size }] : pageContent}>
           {body}
-        </ScrollView>
+        </Animated.ScrollView>
       )}
+      {floating ? (
+        // The tab bar below takes the navigation bar's inset itself, as under the feed's plan tray.
+        <View pointerEvents="box-none" style={{ position: 'absolute', right: space.lg, bottom: space.lg }}>
+          <Fab icon="add" label={floating.label} expanded={unfolded} onPress={floating.onPress} />
+        </View>
+      ) : null}
     </ThemedView>
   );
 }
@@ -423,6 +452,24 @@ export function ListOrDetail({
  */
 export function StaggerRow({ index, children }: { index: number; children: ReactNode }) {
   return index < stagger.max ? <StaggerIn index={index}>{children}</StaggerIn> : children;
+}
+
+/** Rows of a long list mounted at once; the next ones come with `MoreRow`. */
+export const LIST_STEP = 30;
+
+/**
+ * A long list mounts only its first rows (owner, 2026-12-01: "so many entries get loaded or rerendered"): `shown` is
+ * what to render, `rest` how many wait, `more` mounts the next step. Worked lists (the Eingang) refill from below as
+ * rows are decided. Key the component by its filter if a new filter should start at the top again.
+ */
+export function useShown<T>(rows: readonly T[], step = LIST_STEP) {
+  const [count, setCount] = useState(step);
+  return { shown: rows.length > count ? rows.slice(0, count) : rows, rest: Math.max(0, rows.length - count), more: () => setCount(count + step) };
+}
+
+/** The last row of such a list, inside its `Section`. Render it only while `rest > 0`: a `Section` draws a hairline even for a child that renders nothing. */
+export function MoreRow({ rest, onPress }: { rest: number; onPress: () => void }) {
+  return rest > 0 ? <ListRow title={t('manage.frame.showMore', { count: Math.min(rest, LIST_STEP) })} subtitle={t('manage.frame.showMoreRest', { count: rest })} accessory="add" onPress={onPress} /> : null;
 }
 
 /** The venue pill of the admin lists and the place form. Tapping the picked venue again clears it (`undefined`). */

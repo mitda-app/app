@@ -1,15 +1,16 @@
-// The inbox's decisions and claims (docs/tech/ADMIN.md "Inbox"): every decision drops its entry from the list at once
-// (optimistic, as the old queue's `dropRow`), so the next card is there before the server answers.
+// The inbox's data, decisions and claims (docs/tech/ADMIN.md "Inbox"): the one stream every inbox screen reads, and
+// every decision drops its entry from the list at once (optimistic, as the old queue's `dropRow`), so the next card is
+// there before the server answers.
 import type { OptimisticLocalStore } from 'convex/browser';
-import { useMutation } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { claimKey, urgency } from '@convex/lib/inbox';
 import { MIN } from '@convex/lib/time';
 
-import { without } from './logic';
+import { laneOf, without, type ViewLane } from './logic';
 
 export type Inbox = FunctionReturnType<typeof api.inbox.list>;
 type Served = Inbox['entries'][number];
@@ -37,6 +38,62 @@ export function findEntries(queue: Ask[], places: Spotted[], now: number): FindE
     ...places.map((p, i) => ({ key: `find:${p.findId}`, lane: 'find' as const, kind: 'foundPlace' as const, id: p.findId, urgency: -i, waitingSince: null, due: null, title: p.name, venue: null, claim: null, card: p })),
   ];
 }
+
+// Questions of the sources in the list at once; the rest move up as these are answered (a first OpenStreetMap run asks hundreds).
+export const ASKS = 50;
+
+let opened = 0;
+// One `now` for every inbox screen of the session: the list and an entry's page share one subscription instead of
+// loading the whole list twice. As stale as the list's own was (it is mounted once per session).
+const sessionNow = () => (opened ||= Date.now());
+
+/**
+ * The stream: the server's entries with the finds among them by urgency, and who has what open. Claims are their own
+ * small query: opening an entry claims it, and with the claims inside `inbox.list` every open (and close, and renewal,
+ * by any admin) reran and resent the whole list. `finds` false: a view that cannot show them does not ask for them.
+ */
+export function useInbox({ finds = true }: { finds?: boolean } = {}) {
+  const [now] = useState(sessionNow);
+  const inbox = useQuery(api.inbox.list, { now, claims: false });
+  const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
+  const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
+  const claims = useQuery(api.inbox.claims, {});
+  const ready = !!inbox && (!finds || (!!queue && !!places));
+  // One list: the finds take their place by urgency among the server's entries.
+  const all = useMemo<Entry[]>(
+    () => (inbox && (!finds || (queue && places)) ? [...inbox.entries, ...findEntries((queue ?? []).slice(0, ASKS), places?.places ?? [], now)].sort((a, b) => b.urgency - a.urgency) : []),
+    [inbox, queue, places, finds, now],
+  );
+  return { ready, inbox, queue, places, all, claims };
+}
+
+/** Whose entry it is, for the `venue` filter: the venue it belongs to (a conversation's too). */
+export const venueOf = (e: Entry) => e.venue?.id ?? (e.kind === 'thread' ? e.card.organizerId : null);
+/** The entry shows under this lane and venue filter. */
+export const inView = (e: Entry, lane: ViewLane | 'all', venue?: string) => (lane === 'all' || laneOf(e) === lane) && (!venue || venueOf(e) === venue);
+
+/** The entries another admin has open right now (key → their name, null when unknown). */
+export function heldNow(claims: FunctionReturnType<typeof api.inbox.claims> | undefined, clock: number) {
+  return new Map((claims ?? []).filter((c) => !c.mine && c.until > clock).map((c) => [c.key, c.name]));
+}
+
+type Joined = { organizerId: string; name: string };
+let joined: Joined | undefined;
+const watchers = new Set<() => void>();
+/** A join became a venue: the list offers the way to its page (the tile that said so is gone by then, on a phone with its page). */
+export function setJoined(venue: Joined | undefined) {
+  joined = venue;
+  watchers.forEach((f) => f());
+}
+export const useJoined = () =>
+  useSyncExternalStore(
+    (f) => {
+      watchers.add(f);
+      return () => void watchers.delete(f);
+    },
+    () => joined,
+    () => undefined,
+  );
 
 /** Every open inbox list without the entries `gone` matches. */
 function drop(store: OptimisticLocalStore, gone: (e: Served) => boolean) {

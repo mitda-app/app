@@ -16,7 +16,8 @@
 | Toasts | Hidden behind an open native sheet (vote toast followed by the nudge; age-remove toast as the sheet closes). Position over the dashboard's submit bar. |
 | Admin sheets | `Sheet` body inside `@expo/ui` `BottomSheet`, keyboard over the reason field. |
 | Large text and long German | Steppers as row trailing (new round, surprise), invite sentence and Drop blurbs in the display font, round rows with a trailing button. |
-| Double haptic on Android | `Chip` and `Segmented` add ours on top of the native Compose control; role change fires select then success. |
+| Double haptic on a role change | A role change fires select then success. (Compose chips and segmented buttons fire no haptic of their own, checked in the bytecode, so `Chip` and `Segmented` give one.) |
+| Android M3 pass (2026-12-01) | Compose menus: where they open (card menu anchored by a zero-size view at the finger), the arrow tap reaching the chip, the ink check on the native highlight in dark. `Fab` and `FloatingToolbar` over scroll content: touches, the FAB shadow outside its clip, the fold on scroll, the label at large text. The pressed shape morph with the ripple clipped to it. The outlined `Field`: resting label on the first line, 1px seams in the notch, the home card whose placeholder now waits for a tap. Tonal scroll hint and admin search dropdown without shadow. |
 | Dashboard | List pages without display titles in the wide layout; home length with the extra switch rows; `Pop` on a new redemption. |
 
 ## Look or behaviour that changed as a side effect (decide: keep or restore)
@@ -31,7 +32,7 @@
 - Editing a draft or resubmitting a rejected item toasts and goes back instead of showing the Done page.
 - Dashboard thumbnails are one size (`control.lg`); events used a larger one.
 - Read activity rows keep the headline weight; only the dot marks unread.
-- Admin list pages lost their display title; their "Neu" button is the first content row.
+- Admin list pages lost their display title; their "Neu" button is the first content row (Android phones: a `Fab` instead, 2026-12-01).
 
 ## Shared layer: gaps found during migration
 
@@ -52,7 +53,7 @@
 
 ## Tokens still missing
 
-Brand mark and hand sizes (28, 40, 56, 64, 72, 88, 112, 160); skeleton line and block heights; a dashboard thumbnail size; a hairline width (`borderWidth: 1` inline); the hold veil opacity; redeem live's `DISC` / `ORBIT_MS` / `WAVE_MS` / `FRESH_MS`; the deck riffle factors; press values in `touchable.tsx` (0.97, 0.7, 16). Unused and removable: `spring.slow`, `spring.effects`, `colors.groupedBackground`, icons `qr`, `pause`, `list`, the two large-title keys in `stackScreenOptions`, i18n keys `account.deleting`, `redeem.busy`, `auth.sending`, `manage.team.accepting`, `manage.shell.saving`.
+Brand mark and hand sizes (28, 40, 56, 64, 72, 88, 112, 160); skeleton line and block heights; a dashboard thumbnail size; a hairline width (`borderWidth: 1` inline); the hold veil opacity; redeem live's `DISC` / `ORBIT_MS` / `WAVE_MS` / `FRESH_MS`; the deck riffle factors. Unused and removable: `spring.slow`, `colors.groupedBackground`, icons `qr`, `pause`, `list`, the two large-title keys in `stackScreenOptions`, i18n keys `account.deleting`, `redeem.busy`, `auth.sending`, `manage.team.accepting`, `manage.shell.saving`.
 
 ## Spec still ahead of the code
 

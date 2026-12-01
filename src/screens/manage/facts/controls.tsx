@@ -78,7 +78,6 @@ export const pictureEdit = <C extends Pictured>(): Edit<C, { image?: ReturnType<
   Control: PictureControl,
   args: (image) => ({ image: imageArgs(image) }),
   bad: (image) => image.uploading,
-  ownTitle: true,
   undo: false,
 });
 
@@ -99,5 +98,4 @@ export const awarenessEdit = <C extends Aware>(event?: boolean): Edit<C, { aware
     return <AwarenessSection value={draft} onChange={set} pending={signals(card.awarenessPending)} note={card.awarenessNote} event={event} />;
   },
   args: (awareness) => ({ awareness }),
-  ownTitle: true,
 });

@@ -24,6 +24,7 @@ import { errorText } from '@/utils/manage-error';
 
 import { gapLabel } from './gaps';
 import { profileDone, stageOf, type Stage } from './journey';
+import { factHref } from './facts/model';
 import { PlaceFacts } from './facts/place';
 import { Actions, Block, Columns, countText, Hero, InfoCard, Page, PageSkeleton, StubRow, useWide } from './page';
 import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './redemptions';
@@ -112,7 +113,8 @@ function StatusCard({ org, home, stage, waiting }: { org: string; home: Home; st
     profile || (stage === 'hidden' && gaps.length > 0)
       ? {
           label: t('manage.shell.journey.fillProfile'),
-          onPress: go(placePath(places, open._id)),
+          // Straight to the editor of the first thing that is missing ("hoursDays" is the hours fact too).
+          onPress: gaps[0] ? () => router.push(factHref('place', open._id, gaps[0].key === 'hoursDays' ? 'hours' : gaps[0].key)) : go(placePath(places, open._id)),
         }
       : stage === 'first' || stage === 'hidden'
         ? { label: t('manage.shell.newEvent'), onPress: go('event/new') }

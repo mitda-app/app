@@ -2,7 +2,7 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { Stack, useRouter, type Href } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
-import { useState, type ReactNode } from 'react';
+import { use, useState, type ReactNode } from 'react';
 import { KeyboardAvoidingView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -17,6 +17,7 @@ import { LegalNote } from '@/components/legal';
 import { Appear, fadeOut, skeletonOut, slide, Swap } from '@/components/motion';
 import { Page, pageContent, PageTitle } from '@/components/page';
 import { DetailMissing } from '@/components/detail';
+import { OnToolbar } from '@/components/fab';
 import { Message } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { SignUpPrompt } from '@/components/sign-in';
@@ -124,6 +125,7 @@ export function useSave({ kind, id, name }: Item) {
 export function SaveButton(item: Item) {
   const brand = useBrand();
   const { saved, press, pick } = useSave(item);
+  const onToolbar = use(OnToolbar);
 
   return (
     // Not `IconButton`: it has no long-press, hint or accessibility actions.
@@ -136,7 +138,7 @@ export function SaveButton(item: Item) {
       onAccessibilityAction={pick}
       onPress={press}
       onLongPress={pick}
-      style={{ width: control.md, height: control.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: colors.fill }}>
+      style={{ width: control.md, height: control.md, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: onToolbar ? undefined : colors.fill }}>
       <Icon name={saved ? 'saved' : 'save'} color={saved ? brand.selected : colors.label} />
     </Touchable>
   );

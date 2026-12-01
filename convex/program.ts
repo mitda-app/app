@@ -75,7 +75,6 @@ export const week = query({
       }),
     );
     return {
-      cityId: city._id,
       timezone: tz,
       days: starts.slice(0, 7).map((start, i) => {
         const mine = events.filter((e) => e.startsAt >= start && e.startsAt < starts[i + 1]);

@@ -497,11 +497,30 @@ export const siteBoard = {
 
 export const space = { xxs: 2, xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32, xxxl: 48 } as const;
 export const radius = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28, full: 9999 } as const;
-export const shadow = { floating: '0 4px 16px rgba(0, 0, 0, 0.12)', sticker: '0 2px 6px rgba(0, 0, 0, 0.18)' } as const;
+const floatingShadow = '0 4px 16px rgba(0, 0, 0, 0.12)';
+/**
+ * `floating`: none on Android, where a raised surface steps up the surface containers instead (tonal elevation,
+ * PLATFORMS.md). `fab`: the one Android exception, a floating action button over content (M3 keeps the FAB's shadow).
+ * `sticker`: part of the brand art (stickers, the deck, the crop ring on a photo), the same everywhere.
+ */
+export const shadow = {
+  floating: android ? undefined : floatingShadow,
+  fab: floatingShadow,
+  sticker: '0 2px 6px rgba(0, 0, 0, 0.18)',
+} as const;
 /** Events outside the viewer's age (docs/tech/AGE.md): greyed, still tappable, always with the age badge. */
 export const unfitOpacity = 0.5;
 /** M3's pressed state layer: the content colour at 10 % (Compose's RippleDefaults, so a custom pressable matches the native chips beside it). */
 export const stateLayer = 0.1;
+/** Press feedback of `Touchable` (MOTION.md §4): iOS `scale`, web `dim` (opacity), `retention` = how far (pt) a finger may slide off before the press lets go. */
+export const pressFeedback = { scale: 0.97, dim: 0.7, retention: 16 } as const;
+/**
+ * M3 Expressive: a round button squares off to this corner while pressed, keyed by the M3 button size (container
+ * height xs 32, sm 40, md 56, lg 96, xl 136 dp). Compose Material3 `ButtonXSmallTokens`…`ButtonXLargeTokens` and
+ * `IconButton*Tokens.PressedContainerShape` (CornerSmall 8, CornerMedium 12, CornerLarge 16). Compose's
+ * `ButtonDefaults.shapesFor` picks the size by the nearest height (≤ 48 dp is `sm`). Android only.
+ */
+export const pressedCorner = { xs: radius.sm, sm: radius.sm, md: radius.md, lg: radius.lg, xl: radius.lg } as const;
 /** Picture bubbles for people (src/components/avatar-stack.tsx). `overlap` is the share of the diameter a bubble covers of its neighbour. */
 export const avatar = { size: { sm: 24, md: 32, lg: 44 }, overlap: 0.28, ring: 2 } as const;
 /** Width of a card in the feed's picks rail: one and a half cards show on a phone, so it reads as scrollable. */
@@ -809,3 +828,12 @@ export const icons = {
 export const filledIcons: ReadonlySet<keyof typeof icons> = new Set(['kept']);
 
 export const iconSize = { inline: 16, body: 20, button: 24, hero: 28, art: 44, illustration: 120 } as const;
+
+/**
+ * Android's M3 Expressive floating actions (src/components/fab.tsx): the FAB's height (`size`, extended or not) and the
+ * floating toolbar's height. Corners are `radius.lg` for the FAB (squared to `radius.md` while pressed) and full for the toolbar.
+ */
+export const fab = { size: control.md + space.sm, toolbar: control.md + space.lg } as const;
+
+/** Android's M3 outlined text field (`Field` in src/components/form.tsx): the outline's width at rest and while focused. Corners are `radius.xs`. */
+export const outlinedField = { line: 1, focusLine: 2 } as const;

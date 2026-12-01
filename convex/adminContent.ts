@@ -222,7 +222,30 @@ export const overview = query({
 
 const isStale = (p: Doc<'places'>, now: number | undefined) => now !== undefined && p.status === 'published' && p.verifiedAt < now - STALE_AFTER;
 
-/** A place as the admin lists show it. */
+/**
+ * A place as a row of the admin lists: what the row shows and filters by, nothing else (200 rows of opening hours,
+ * tags and entrances were sent for a name and a picture). `cityId`: the place picker narrows by it.
+ */
+async function placeListRow(ctx: QueryCtx, p: Doc<'places'>, stale: boolean, get: ReturnType<typeof cached>) {
+  const organizer = await get(p.organizerId);
+  return {
+    _id: p._id,
+    cityId: p.cityId,
+    name: p.name,
+    address: p.address,
+    categories: p.categories,
+    status: p.status,
+    stale,
+    pendingChange: !!p.pendingChange,
+    gaps: placeGaps(p),
+    image: (await imageFor(ctx, p)).image,
+    organizerId: p.organizerId ?? null,
+    organizerName: organizer?.name ?? null,
+    isHouse: organizer?.isHouse ?? false,
+  };
+}
+
+/** A place in full, for its own page (`place`). */
 async function placeRow(ctx: QueryCtx, p: Doc<'places'>, stale: boolean, get: ReturnType<typeof cached>) {
   const organizer = await get(p.organizerId);
   return {
@@ -296,7 +319,7 @@ export const places = query({
         )
         .sort((a, b) => a.name.localeCompare(b.name))
         .slice(0, ROWS)
-        .map((p) => placeRow(ctx, p, isStale(p, now), get)),
+        .map((p) => placeListRow(ctx, p, isStale(p, now), get)),
     );
   },
 });
@@ -365,7 +388,11 @@ export const events = query({
         )
         .sort((a, b) => (upcoming ? a.e.startsAt - b.e.startsAt : b.e.startsAt - a.e.startsAt))
         .slice(0, ROWS)
-        .map(({ e }) => eventOut(ctx, get, e)),
+        // What a hit's row shows: the full row (description, prices, ages) is the event's own page's.
+        .map(async ({ e }) => {
+          const { _id, title, startsAt, categories, image, status, review, placeId, placeName, organizerId, organizerName } = await eventOut(ctx, get, e);
+          return { _id, title, startsAt, categories, image, status, review, placeId, placeName, organizerId, organizerName };
+        }),
     );
   },
 });
@@ -401,7 +428,10 @@ export const deals = query({
       joined
         .filter(({ d, place }) => matches(search, d.title, place?.name) && (!status || d.status === status) && (!filter.review || d.review === filter.review))
         .slice(0, ROWS)
-        .map(({ d }) => dealOut(get, d)),
+        .map(async ({ d }) => {
+          const { _id, title, status, review, placeId, placeName, organizerId, organizerName } = await dealOut(get, d);
+          return { _id, title, status, review, placeId, placeName, organizerId, organizerName };
+        }),
     );
   },
 });
@@ -426,7 +456,10 @@ export const series = query({
             matches(search, s.title, place?.name) && (!filter.status || s.status === filter.status) && (!filter.review || s.review === filter.review),
         )
         .slice(0, ROWS)
-        .map(({ s }) => seriesOut(get, s)),
+        .map(async ({ s }) => {
+          const { _id, title, freq, weekday, startTime, status, review, placeName, organizerId, organizerName } = await seriesOut(get, s);
+          return { _id, title, freq, weekday, startTime, status, review, placeName, organizerId, organizerName };
+        }),
     );
   },
 });

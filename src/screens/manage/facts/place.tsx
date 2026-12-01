@@ -1,5 +1,5 @@
 // A place as a tile of facts (docs/tech/ADMIN.md "Rework v4: the fact contract"): every fact of `PLACE_FACTS` a cell,
-// each edited in place and saved on its own. The cells, the editor frame and the save are ./kit; here is the list.
+// each edited on its own surface (./editor, the route /fact) and saved on its own. Here is the list.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
 import { useEffect, useEffectEvent, useState, type ReactNode } from 'react';
@@ -22,10 +22,11 @@ import { SegmentedRow, Thumb } from '../page';
 import { options, SETTINGS } from '../place';
 import { Tile } from '../tile';
 import { awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
+import { FactEditor } from './editor';
 import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
 import { host, PLACE_KEYS } from './model';
 
-/** What a tile's actions get: the live card (null while loading or gone) and whether an editor holds unsaved changes. */
+/** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. `dirty` is always false since the editors left the tile (kept so callers read the same). */
 export type PlaceTileState = { card: PlaceCard | null | undefined; dirty: boolean; missing: string[] };
 
 type Args = Omit<FunctionArgs<typeof api.facts.patchPlace>, 'placeId'>;
@@ -103,14 +104,13 @@ const FACTS: Spec<PlaceCard, Args>[] = [
       Control: textControl('manage.shell.name', { maxLength: 80 }),
       args: (name) => ({ name }),
       bad: (name) => name.trim().length < 2,
-      ownTitle: true,
     },
   }),
   one({
     fact: 'address',
     value: (c) => c.address,
     verb: 'fillIn',
-    edit: { keys: PLACE_KEYS.address, initial: (c) => c.address, proposed: (c) => c.pendingChange?.address, Control: AddressControl, args: (address) => ({ address }), ownTitle: true },
+    edit: { keys: PLACE_KEYS.address, initial: (c) => c.address, proposed: (c) => c.pendingChange?.address, Control: AddressControl, args: (address) => ({ address }) },
   }),
   one({
     fact: 'pin',
@@ -142,7 +142,6 @@ const FACTS: Spec<PlaceCard, Args>[] = [
       Control: HoursControl,
       args: (d) => ({ hours: d.hours }),
       bad: (d) => d.bad,
-      ownTitle: true,
     },
   }),
   one({
@@ -174,7 +173,6 @@ const FACTS: Spec<PlaceCard, Args>[] = [
       initial: (c) => c.website ?? '',
       Control: textControl('manage.facts.label.website', LINK),
       args: (website) => ({ website: website.trim() || null }),
-      ownTitle: true,
     },
   }),
   one({
@@ -200,19 +198,25 @@ const FACTS: Spec<PlaceCard, Args>[] = [
 const SPECS = PLACE_FACTS.map((name) => FACTS.find((f) => f.fact === name)).filter((f) => !!f);
 
 /**
- * Every fact of a place as cells, each edited in place and saved on its own (`facts.patchPlace`). Self-loading
- * (`facts.place`). `onState`: the card and the dirty flag, for the caller's actions.
+ * Every fact of a place as cells; a tap opens that fact's editor (`factHref('place', placeId, fact)`). Self-loading
+ * (`facts.place`). `onState`: the card and its missing facts, for the caller's actions.
  */
 export function PlaceFacts({ placeId, onState }: { placeId: string; onState?: (state: PlaceTileState) => void }): ReactNode {
   const card = useQuery(api.facts.place, { placeId });
+  return <FactCells kind="place" id={placeId} card={card} specs={SPECS} onState={onState} />;
+}
+
+/** The body of /fact for a place: one fact's editor over the live card, saved on its own (`facts.patchPlace`). */
+export function PlaceFactEditor({ placeId, fact: name }: { placeId: string; fact: string }): ReactNode {
+  const card = useQuery(api.facts.place, { placeId });
   const patch = useMutation(api.facts.patchPlace);
-  return <FactCells card={card} specs={SPECS} patch={(args: Args) => patch({ placeId, ...args })} onState={onState} />;
+  return <FactEditor card={card} specs={SPECS} name={name} patch={(args: Args) => patch({ placeId, ...args })} />;
 }
 
 /**
  * The whole tile: head (picture or time stub, title, one line, `kind` = "Neuer Ort"), `PlaceFacts`, then the
- * caller's actions. `children` as a function gets the state: disable a decision while `dirty`, list `missing` (the
- * labels of missing facts) before approving.
+ * caller's actions. `children` as a function gets the state: list `missing` (the labels of missing facts) before
+ * approving.
  */
 export function PlaceTile({ placeId, kind, children }: { placeId: string; kind?: string; children?: ReactNode | ((state: PlaceTileState) => ReactNode) }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.

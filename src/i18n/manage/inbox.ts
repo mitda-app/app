@@ -38,6 +38,12 @@ export const de = {
   takeOver: 'Übernehmen',
   toVenue: 'Zum Venue',
 
+  // An entry's own page (phone)
+  goneTitle: 'Schon erledigt',
+  goneBody: 'Der Eintrag ist nicht mehr im Eingang.',
+  goNext: 'Weiter zum nächsten',
+  toList: 'Zum Eingang',
+
   // Review
   editApprove: 'Anpassen & freigeben',
   edit: 'Bearbeiten',
@@ -46,7 +52,6 @@ export const de = {
   returnHint: 'Geht als Nachricht an das Venue, mit dem Eintrag dabei. Schreib so, dass es direkt anpassen kann.',
   returned: 'Zurückgegeben. Das Venue hat deine Nachricht.',
   message: 'Deine Nachricht',
-  cancel: 'Abbrechen',
 
   // Look
   lookLine: 'Schon live: %{venue} ist vertraut. Schau kurz drüber.',
@@ -70,6 +75,7 @@ export const de = {
 
   // Request
   accept: 'Annehmen',
+  acceptPin: 'Pin setzen & annehmen',
   publishNow: 'Gleich veröffentlichen',
   publishHint: 'An: Der Ort steht sofort auf der Karte. Aus: Er bleibt versteckt, bis du ihn unter Inhalte veröffentlichst.',
   pinLocated: 'Der Pin steht da, wo die Adresse liegt. Verschieb ihn, wenn er nicht passt.',
@@ -86,6 +92,7 @@ export const de = {
 
   // Message
   viaMail: 'per Mail',
+  answer: 'Antworten',
 
   // Mail
   mailFrom: 'Von %{from}',
@@ -120,6 +127,7 @@ export const de = {
   gapsBody: 'Es fehlt noch: %{list}. Gäste sehen es dann so.',
   view: 'Ansehen',
   foundBy: 'Gefunden bei %{source}',
+  draftKeep: 'Übernehmen',
   insteadOf: '%{price} statt %{regular}',
   perGuest: { day: '%{count}× pro Gast am Tag', week: '%{count}× pro Gast in der Woche', month: '%{count}× pro Gast im Monat', ever: '%{count}× pro Gast insgesamt' },
   cell: {
@@ -163,7 +171,6 @@ export const de = {
     noAccount: 'Noch keins. Die Einladung geht per Mail raus.',
     pinAddress: 'Auf der Adresse',
     pinCentre: 'Stadtmitte: bitte setzen',
-    pinMoved: 'Von dir gesetzt',
     pinListing: 'Wie im Eintrag',
     publishNow: 'Gleich live',
     publishLater: 'Erst versteckt',
@@ -246,6 +253,11 @@ export const en: typeof de = {
   takeOver: 'Take over',
   toVenue: 'Go to venue',
 
+  goneTitle: 'Already done',
+  goneBody: 'This entry is no longer in the inbox.',
+  goNext: 'On to the next',
+  toList: 'To the inbox',
+
   editApprove: 'Adjust & approve',
   edit: 'Edit',
   return: 'Send back',
@@ -253,7 +265,6 @@ export const en: typeof de = {
   returnHint: 'Goes to the venue as a message, with the item attached. Write it so they can fix it right away.',
   returned: 'Sent back. The venue has your message.',
   message: 'Your message',
-  cancel: 'Cancel',
 
   lookLine: 'Already live: %{venue} is trusted. Take a quick look.',
   seen: 'Seen',
@@ -274,6 +285,7 @@ export const en: typeof de = {
   openItem: 'View public page',
 
   accept: 'Accept',
+  acceptPin: 'Set pin & accept',
   publishNow: 'Publish right away',
   publishHint: 'On: the place is on the map at once. Off: it stays hidden until you publish it under Content.',
   pinLocated: 'The pin sits where the address is. Move it if it’s off.',
@@ -289,6 +301,7 @@ export const en: typeof de = {
   askFirst: 'Ask first',
 
   viaMail: 'by mail',
+  answer: 'Reply',
 
   mailFrom: 'From %{from}',
   mailWhy: {
@@ -320,6 +333,7 @@ export const en: typeof de = {
   gapsBody: 'Still missing: %{list}. Guests will see it like that.',
   view: 'View',
   foundBy: 'Found at %{source}',
+  draftKeep: 'Use this',
   insteadOf: '%{price} instead of %{regular}',
   perGuest: { day: '%{count}× per guest a day', week: '%{count}× per guest a week', month: '%{count}× per guest a month', ever: '%{count}× per guest in total' },
   cell: {
@@ -363,7 +377,6 @@ export const en: typeof de = {
     noAccount: 'None yet. The invite goes out by mail.',
     pinAddress: 'On the address',
     pinCentre: 'City centre: please set it',
-    pinMoved: 'Set by you',
     pinListing: 'As in the listing',
     publishNow: 'Live right away',
     publishLater: 'Hidden at first',

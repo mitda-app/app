@@ -126,6 +126,8 @@ function RootLayout() {
           <Stack.Screen name="region" options={{ title: t('account.region'), ...sheetScreenOptions }} />
           {/* confirm(): our "are you sure?" sheet, never a native alert. */}
           <Stack.Screen name="confirm" options={sheetScreenOptions} />
+          {/* One fact's editor (dashboard tiles): long forms, and a sheet cannot scroll, so a modal page; the dialog on web. */}
+          <Stack.Screen name="fact" options={process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }} />
           {/* Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md). */}
           <Stack.Screen name="home" options={{ title: t('home.title'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title. */}

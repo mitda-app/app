@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { EVENT_FACTS, expectOf, PLACE_FACTS } from '../../../../convex/lib/facts.ts';
-import { EVENT_KEYS, host, isWide, missingFacts, PLACE_KEYS, programShort, same } from './model.ts';
+import { clip, EVENT_KEYS, factHref, host, isWide, missingFacts, PLACE_KEYS, programShort, same } from './model.ts';
 
 test('every fact has its keys, in the contract', () => {
   assert.deepEqual(Object.keys(PLACE_KEYS), [...PLACE_FACTS]);
@@ -43,4 +43,10 @@ test('a programme shows its count and first names', () => {
   assert.equal(programShort([]), undefined);
   assert.equal(programShort([{ title: 'Anna' }]), '1 · Anna');
   assert.equal(programShort([{ title: 'Anna' }, { title: 'Ben' }, { title: 'Cem' }]), '3 · Anna, Ben …');
+});
+
+test('a fact has one address, and a long value is cut for the line above its editor', () => {
+  assert.equal(factHref('place', 'a b', 'hours'), '/fact?kind=place&id=a%20b&fact=hours');
+  assert.equal(clip('Di – Sa 17–1'), 'Di – Sa 17–1');
+  assert.equal(clip('x'.repeat(200)), `${'x'.repeat(120)} …`);
 });

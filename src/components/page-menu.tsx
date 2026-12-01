@@ -15,11 +15,10 @@ export type PageMenuItem = { title: string; icon: keyof typeof icons; onPress: (
 
 /**
  * The ··· at the top right of event and place pages, across from the back button. iOS: page-menu.ios.tsx (native
- * toolbar menu). shortcut: Android shares this JS dropdown with web, like `MenuPill`; move to the toolbar menu once
- * Android has a "more" image to give it (it drops SF Symbols).
+ * toolbar menu); Android: page-menu.android.tsx (the Compose menu under our button); web: this, with `Dropdown`.
  * @use The ··· at the top right of an event or place page with its rarer actions ("Auf Karte zeigen", "Warum sehe ich das?", "Stimmt was nicht?"), passed as `DetailPage`'s `menu`.
- * @not The page's main action: that is the pinned action bar. A filter (`MenuPill`). Quick actions on a card (the long-press menu: `card-menu.tsx` on Android).
- * @limit One per page. Callers add no haptic. iOS: the native toolbar menu; Android and web: `Dropdown`.
+ * @not The page's main action: that is the pinned action bar. A filter (`MenuPill`). Quick actions on a card (the long-press menu: `card-menu.android.tsx`).
+ * @limit One per page. Callers add no haptic. iOS: the native toolbar menu; Android: the Compose menu; web: `Dropdown`.
  */
 export function PageMenu({ items, onMedia }: { items: PageMenuItem[]; /** Over a picture: the solid disc of the back button. */ onMedia?: boolean }) {
   return <Stack.Screen options={{ headerRight: () => <More items={items} onMedia={onMedia} /> }} />;

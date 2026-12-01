@@ -25,10 +25,14 @@ const lane = v.union(...LANES.map((l) => v.literal(l)));
 const lookKind = v.union(v.literal('event'), v.literal('deal'), v.literal('series'), v.literal('place'));
 type LookKind = 'event' | 'deal' | 'series' | 'place';
 
-/** Every entry of every lane, most urgent first, with who has it open. `lane` narrows the entries; `counts` are always all. */
+/**
+ * Every entry of every lane, most urgent first, with who has it open. `lane` narrows the entries; `counts` are always all.
+ * `claims: false` leaves the claims out (every `claim` is null): the screen reads them from `claims` below, so opening
+ * a card (which claims it) does not rerun and resend this whole list. Older builds send nothing and get them as before.
+ */
 export const list = query({
-  args: { now: v.number(), lane: v.optional(lane) },
-  handler: async (ctx, { now, lane: only }) => {
+  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()) },
+  handler: async (ctx, { now, lane: only, claims: withClaims }) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
@@ -64,7 +68,7 @@ export const list = query({
           .take(N),
       ]),
       // shortcut: a claim lives 10 minutes and there are a handful of admins, so the whole table is small; index by user past 500
-      ctx.db.query('adminClaims').take(500),
+      withClaims === false ? [] : ctx.db.query('adminClaims').take(500),
     ]);
 
     const venue = async (id: Id<'organizers'> | null | undefined) => {
@@ -234,6 +238,17 @@ export const list = query({
       counts,
       clear: LANES.every((l) => l === 'look' || counts[l] === 0), // "alles erledigt": `look` never blocks it
     };
+  },
+});
+
+/** Who has which entry open (expired ones too: the screen compares `until` with its clock). Small, and the only query a claim reruns. */
+export const claims = query({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireAdmin(ctx);
+    const get = cached(ctx);
+    const rows = await ctx.db.query('adminClaims').take(500); // as in `list`: a handful of admins, 10 minutes each
+    return Promise.all(rows.map(async (c) => ({ key: c.key, name: (await get(c.userId))?.name ?? null, until: c.until, mine: c.userId === me._id })));
   },
 });
 

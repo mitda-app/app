@@ -65,6 +65,21 @@
         ],
         "createdAt": "2026-11-30T18:25:59.317Z",
         "reason": "Claude: test fixture, a saved copy of a third-party venue page the event reader parses; not our UI"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/android-m3.html"
+        ],
+        "createdAt": "2026-12-01T17:44:23.704Z",
+        "reason": "Claude: the flagged row draws today's segmented control as it ships, for comparison; its buttons already have 12px side padding and ~11px vertical room"
+      },
+      {
+        "rule": "overused-font",
+        "value": "roboto",
+        "createdAt": "2026-12-01T17:45:44.103Z",
+        "reason": "Claude: Roboto is Android's system font; the file is an Android Material 3 mock-up and docs/design/README.md requires native system type on Android"
       }
     ]
   }

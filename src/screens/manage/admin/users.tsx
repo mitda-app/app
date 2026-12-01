@@ -1,25 +1,31 @@
 import { useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
+import { Section } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate } from '@/utils/format';
 
-import { Actions } from '../page';
+import { Actions, NotFound } from '../page';
 import { Fact, Facts, Tile } from '../tile';
 import { ReasonSheet, useRowAction } from './actions';
-import { AdminScreen, ListSkeleton, SearchField, StaggerRow, ThumbIcon } from './panes';
+import { AdminScreen, dots, ItemRow, ListSkeleton, MoreRow, SearchField, StaggerRow, ThumbIcon, useSelection, useShown } from './panes';
+
+type User = FunctionReturnType<typeof api.adminContent.users>[number];
 
 const BAN_REASONS = (['spam', 'fakeVotes', 'dealAbuse', 'harassment'] as const).map((k) => t(`manage.admin.banReasons.${k}`));
+
+const nameOf = (u: User): string => u.name ?? t('manage.admin.noName');
+/** What the account is, said by the mark and the badge before anything is read. */
+const iconOf = (u: User) => (u.bannedAt ? 'shield' : u.isAdmin ? 'admin' : 'person');
+const kindOf = (u: User): string | undefined => (u.bannedAt ? t(u.banFull ? 'manage.admin.bannedFull' : 'manage.admin.banned') : u.isAdmin ? t('manage.shell.admin') : undefined);
 
 /** Why an account is banned: the reason the admin gave, from the account's own history ("full: Spam" → "Spam"). */
 function BanReason({ userId }: { userId: Id<'users'> }) {
@@ -32,143 +38,176 @@ function BanReason({ userId }: { userId: Id<'users'> }) {
 }
 
 /**
- * /manage/admin/users ("Leute"): find an account and see what it is (admin, member of which venue, banned since when
- * and why), with what an admin does to it on the tile: give or take the admin flag, ban, unban, delete. `?q=` starts
- * the search, `?user=<id>` puts that account first (search everywhere links here with both).
+ * One account, opened: what it is (member of which venue, banned since when and why) and what an admin does to it:
+ * give or take the admin flag, ban, unban, delete. The pane beside the list on the desk, a pushed page on the phone;
+ * the list itself only has rows, so the history of a ban is asked for the one account that is open.
  */
-export function AdminUsers() {
+function Person({ u, done }: { u: User; done: (clear?: boolean) => void }) {
   const router = useRouter();
   const run = useRowAction();
-  const { q, user } = useLocalSearchParams<{ q?: string; user?: string }>();
-  const [search, setSearch] = useState(q ?? '');
-  // A new search keeps the tiles on screen until the new ones are in, so the list doesn't blink back to its skeleton.
-  const found = useKept(useQuery(api.adminContent.users, { search }));
-  const users = found && user ? [...found].sort((a, b) => Number(b._id === user) - Number(a._id === user)) : found;
   const setAdmin = useMutation(api.adminContent.setAdmin);
   const deleteUser = useMutation(api.adminContent.deleteUser);
   const banUser = useMutation(api.adminContent.banUser);
   const unbanUser = useMutation(api.adminContent.unbanUser);
-  const [banning, setBanning] = useState<{ _id: Id<'users'>; name: string; full: boolean }>();
-
+  // undefined: no sheet; otherwise whether the devices are blocked too.
+  const [banning, setBanning] = useState<boolean>();
+  const name = nameOf(u);
   return (
-    <AdminScreen title={t('manage.admin.nav.users')} section="users">
+    <>
+      <Tile leading={<ThumbIcon icon={iconOf(u)} />} title={name} subtitle={u.email ?? t('manage.admin.noEmail')} kind={kindOf(u)}>
+        <Facts>
+          <Fact label={t('manage.more.users.since')} value={formatDate(u._creationTime)} />
+          {u.memberships.map((m) => (
+            <Fact
+              key={m.organizerId}
+              label={t(`manage.team.role.${m.role}`, { defaultValue: m.role })}
+              value={m.organizerName ?? t('manage.admin.unknown')}
+              onPress={() => router.push(`/manage/admin/organizer/${m.organizerId}` as Href)}
+            />
+          ))}
+          {u.bannedAt ? (
+            <>
+              <Fact label={t('manage.more.users.bannedSince')} value={formatDate(u.bannedAt)} />
+              <BanReason userId={u._id} />
+            </>
+          ) : null}
+        </Facts>
+        <Actions>
+          {/* A banned account: lifting the ban is what an admin came for. */}
+          {u.bannedAt ? (
+            <Button
+              variant="tonal"
+              icon="person"
+              label={t('manage.admin.unban')}
+              onPress={() =>
+                confirm({
+                  title: t('manage.admin.unbanConfirm', { name }),
+                  body: t('manage.admin.unbanBody'),
+                  action: t('manage.admin.unban'),
+                  destructive: false,
+                  onConfirm: () => run(() => unbanUser({ userId: u._id }), t('manage.admin.unbannedDone')),
+                })
+              }
+            />
+          ) : null}
+          <Button
+            variant="tonal"
+            icon="admin"
+            label={t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin')}
+            onPress={() =>
+              confirm({
+                title: t(u.isAdmin ? 'manage.admin.removeAdminConfirm' : 'manage.admin.makeAdminConfirm', { name }),
+                body: u.isAdmin ? undefined : t('manage.admin.makeAdminBody'),
+                action: t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin'),
+                // Giving the flag is not destructive, taking it is.
+                destructive: u.isAdmin,
+                onConfirm: () => run(() => setAdmin({ userId: u._id, isAdmin: !u.isAdmin }), t('manage.admin.saved')),
+              })
+            }
+          />
+          {u.isAdmin || u.banFull ? null : (
+            <>
+              {u.bannedAt ? null : <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.ban')} onPress={() => setBanning(false)} />}
+              <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.banFull')} onPress={() => setBanning(true)} />
+            </>
+          )}
+          <Button
+            variant="plain"
+            tone="destructive"
+            icon="trash"
+            label={t('manage.admin.deleteUser')}
+            onPress={() =>
+              confirm({
+                title: t('manage.admin.deleteUserConfirm', { name }),
+                body: t('manage.admin.deleteUserBody'),
+                action: t('manage.admin.deleteUser'),
+                onConfirm: async () => {
+                  if (await run(() => deleteUser({ userId: u._id }), t('manage.admin.userDeleted'))) done(true);
+                },
+              })
+            }
+          />
+        </Actions>
+      </Tile>
+      {banning === undefined ? null : (
+        <ReasonSheet
+          title={t(banning ? 'manage.admin.banFullTitle' : 'manage.admin.banTitle', { name })}
+          presets={BAN_REASONS}
+          action={t(banning ? 'manage.admin.banFull' : 'manage.admin.ban')}
+          hint={t(banning ? 'manage.admin.banFullHint' : 'manage.admin.banHint')}
+          onClose={() => setBanning(undefined)}
+          onSubmit={(reason) => {
+            setBanning(undefined);
+            run(() => banUser({ userId: u._id, reason: reason ?? '', full: banning }), t('manage.admin.bannedDone'));
+          }}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * /manage/admin/users ("Leute"): find an account. The list is rows to scan (name, email and venues, a badge for admin
+ * or banned); a row opens the account (`Person`): beside the list on the desk, as its own page (`?id=`) on the phone.
+ * `?q=` starts the search, `?user=<id>` puts that account first and, on the desk, opens it (search everywhere and the
+ * log link here with it).
+ */
+export function AdminUsers() {
+  const { q, user, id } = useLocalSearchParams<{ q?: string; user?: string; id?: string }>();
+  const [search, setSearch] = useState(q ?? '');
+  // A new search keeps the rows on screen until the new ones are in, so the list doesn't blink back to its skeleton.
+  const found = useKept(useQuery(api.adminContent.users, { search }));
+  const users = found && user ? [...found].sort((a, b) => Number(b._id === user) - Number(a._id === user)) : found;
+  // shortcut: an account is read from the search's own rows (the address carries the search), there is no query for one account; add one when a link must open an account the search does not show.
+  const { wide, selected, open, done } = useSelection(user, (next) => `/manage/admin/users?id=${next}&q=${encodeURIComponent(search)}`);
+  const { shown, rest, more } = useShown(users ?? []);
+  const title = t('manage.admin.nav.users');
+
+  // The phone's page of one account.
+  if (!wide && id) {
+    const u = found?.find((x) => x._id === id);
+    return (
+      <AdminScreen title={t('manage.more.users.one')} section="users">
+        {!found ? <ListSkeleton rows={3} /> : u ? <Person u={u} done={done} /> : <NotFound back={title} onBack={() => done(true)} />}
+      </AdminScreen>
+    );
+  }
+
+  // An account the search no longer shows (deleted, another search) leaves the pane empty.
+  const picked = selected ? found?.find((x) => x._id === selected) : undefined;
+  return (
+    <AdminScreen title={title} section="users" detail={picked ? <Person key={picked._id} u={picked} done={done} /> : null}>
       <SearchField label={t('manage.admin.search.users')} onSearch={setSearch} initial={q} />
       {!users ? (
         <ListSkeleton />
       ) : (
-        // Tiles ↔ "nothing found": a cross-fade, not a jump.
+        // Rows ↔ "nothing found": a cross-fade, not a jump.
         <Swap id={users.length === 0 ? 'empty' : 'rows'}>
           {users.length === 0 ? (
             <Message icon="person" title={t('manage.admin.noResults')} body={t('manage.admin.noUsers')} />
           ) : (
-            <View style={{ gap: space.md }}>
-              {users.map((u, i) => {
-                const name: string = u.name ?? t('manage.admin.noName');
+            <Section footer={t(users.length >= 50 ? 'manage.admin.usersCapped' : 'manage.admin.rows', { count: users.length })}>
+              {shown.map((u, i) => {
+                const kind = kindOf(u);
                 return (
                   <StaggerRow key={u._id} index={i}>
-                    <Tile
-                      // The mark and the badge say what the account is before anything is read.
-                      leading={<ThumbIcon icon={u.bannedAt ? 'shield' : u.isAdmin ? 'admin' : 'person'} />}
-                      title={name}
-                      subtitle={u.email ?? t('manage.admin.noEmail')}
-                      kind={u.bannedAt ? t(u.banFull ? 'manage.admin.bannedFull' : 'manage.admin.banned') : u.isAdmin ? t('manage.shell.admin') : undefined}>
-                      <Facts>
-                        <Fact label={t('manage.more.users.since')} value={formatDate(u._creationTime)} />
-                        {u.memberships.map((m) => (
-                          <Fact
-                            key={m.organizerId}
-                            label={t(`manage.team.role.${m.role}`, { defaultValue: m.role })}
-                            value={m.organizerName ?? t('manage.admin.unknown')}
-                            onPress={() => router.push(`/manage/admin/organizer/${m.organizerId}` as Href)}
-                          />
-                        ))}
-                        {u.bannedAt ? (
-                          <>
-                            <Fact label={t('manage.more.users.bannedSince')} value={formatDate(u.bannedAt)} />
-                            <BanReason userId={u._id} />
-                          </>
-                        ) : null}
-                      </Facts>
-                      <Actions>
-                        {/* A banned account: lifting the ban is what an admin came for. */}
-                        {u.bannedAt ? (
-                          <Button
-                            variant="tonal"
-                            icon="person"
-                            label={t('manage.admin.unban')}
-                            onPress={() =>
-                              confirm({
-                                title: t('manage.admin.unbanConfirm', { name }),
-                                body: t('manage.admin.unbanBody'),
-                                action: t('manage.admin.unban'),
-                                destructive: false,
-                                onConfirm: () => run(() => unbanUser({ userId: u._id }), t('manage.admin.unbannedDone')),
-                              })
-                            }
-                          />
-                        ) : null}
-                        <Button
-                          variant="tonal"
-                          icon="admin"
-                          label={t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin')}
-                          onPress={() =>
-                            confirm({
-                              title: t(u.isAdmin ? 'manage.admin.removeAdminConfirm' : 'manage.admin.makeAdminConfirm', { name }),
-                              body: u.isAdmin ? undefined : t('manage.admin.makeAdminBody'),
-                              action: t(u.isAdmin ? 'manage.admin.removeAdmin' : 'manage.admin.makeAdmin'),
-                              // Giving the flag is not destructive, taking it is.
-                              destructive: u.isAdmin,
-                              onConfirm: () => run(() => setAdmin({ userId: u._id, isAdmin: !u.isAdmin }), t('manage.admin.saved')),
-                            })
-                          }
-                        />
-                        {u.isAdmin || u.banFull ? null : (
-                          <>
-                            {u.bannedAt ? null : (
-                              <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.ban')} onPress={() => setBanning({ _id: u._id, name, full: false })} />
-                            )}
-                            <Button variant="plain" tone="destructive" icon="shield" label={t('manage.admin.banFull')} onPress={() => setBanning({ _id: u._id, name, full: true })} />
-                          </>
-                        )}
-                        <Button
-                          variant="plain"
-                          tone="destructive"
-                          icon="trash"
-                          label={t('manage.admin.deleteUser')}
-                          onPress={() =>
-                            confirm({
-                              title: t('manage.admin.deleteUserConfirm', { name }),
-                              body: t('manage.admin.deleteUserBody'),
-                              action: t('manage.admin.deleteUser'),
-                              onConfirm: () => run(() => deleteUser({ userId: u._id }), t('manage.admin.userDeleted')),
-                            })
-                          }
-                        />
-                      </Actions>
-                    </Tile>
+                    <ItemRow
+                      thumb={<ThumbIcon icon={iconOf(u)} />}
+                      title={nameOf(u)}
+                      subtitle={dots(u.email ?? t('manage.admin.noEmail'), ...u.memberships.map((m) => m.organizerName))}
+                      badges={[kind ? { label: kind, tone: u.bannedAt ? 'default' : 'muted' } : undefined]}
+                      selected={wide && u._id === selected}
+                      onPress={() => open(u._id)}
+                    />
                   </StaggerRow>
                 );
               })}
-              <ThemedText variant="caption" tone="secondaryLabel">
-                {t(users.length >= 50 ? 'manage.admin.usersCapped' : 'manage.admin.rows', { count: users.length })}
-              </ThemedText>
-            </View>
+              {/* Only while rows wait: an empty child would still get the section's hairline. */}
+              {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
+            </Section>
           )}
         </Swap>
       )}
-      {banning ? (
-        <ReasonSheet
-          title={t(banning.full ? 'manage.admin.banFullTitle' : 'manage.admin.banTitle', { name: banning.name })}
-          presets={BAN_REASONS}
-          action={t(banning.full ? 'manage.admin.banFull' : 'manage.admin.ban')}
-          hint={t(banning.full ? 'manage.admin.banFullHint' : 'manage.admin.banHint')}
-          onClose={() => setBanning(undefined)}
-          onSubmit={(reason) => {
-            setBanning(undefined);
-            run(() => banUser({ userId: banning._id, reason: reason ?? '', full: banning.full }), t('manage.admin.bannedDone'));
-          }}
-        />
-      ) : null}
     </AdminScreen>
   );
 }

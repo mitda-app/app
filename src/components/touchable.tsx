@@ -1,9 +1,9 @@
 import { Link, router, type Href } from 'expo-router';
 import { useState, type ComponentProps, type ComponentType } from 'react';
 import { Linking, Pressable, type AccessibilityRole, type AccessibilityState, type ColorValue, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated';
+import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 
-import { colors, duration, ease, stateLayer, unfitOpacity } from '@/constants/theme';
+import { colors, duration, ease, pressFeedback, radius, spring, stateLayer, unfitOpacity } from '@/constants/theme';
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 const os = process.env.EXPO_OS;
@@ -22,6 +22,11 @@ export type TouchableProps = Omit<PressableProps, 'style'> & {
   href?: Href;
   /** Android: the state layer's colour, the content colour of the surface (`onAccent` on a filled button). */
   ripple?: ColorValue;
+  /**
+   * Android: the corner (a `pressedCorner` token) a round capsule squares off to while pressed, the M3 Expressive shape
+   * morph. For round buttons only (`Button`, `IconButton`); cards and rows keep their shape.
+   */
+  morph?: number;
 };
 
 /** Web: react-native-web drops `accessibilityState` and knows no `togglebutton`, so they go out as ARIA here, once. */
@@ -58,12 +63,13 @@ function LinkTarget({ look, style: _slot, ...props }: AnimatedPressableProps & {
  * Press feedback in each platform's uniform: iOS scales to 0.97, Android shows the M3 ripple (a state layer in the
  * content colour, clipped to the shape), web dims and gets a hover layer and the focus ring from global.css.
  * Feedback on press-in, commit on press-out. Use for custom content pressables only; native controls bring their own.
- * The scale and the dim run on the UI thread, so a press doesn't re-render the pressable.
+ * Android round buttons also square off while pressed (`morph`). The scale, the dim and the morph run on the UI thread,
+ * so a press doesn't re-render the pressable.
  * @use The pressable around custom content: a card, a tile, a picture, a link (`href`). `row` for full-width rows.
  * @not React Native's `Pressable` or `TouchableOpacity` in a screen. A labelled action (`Button`), an icon-only one (`IconButton`), a row in a group (`ListRow`), a filter (`Chip`). Native controls: they bring their own feedback.
  * @limit A full touch target (`touchTarget`; `hitSlop` when the visual is smaller). No haptic of its own. On web with `href` it navigates by itself and `onPress` is not called.
  */
-export function Touchable({ style, row, href, ripple, onPress, onPressIn, onPressOut, ...rest }: TouchableProps) {
+export function Touchable({ style, row, href, ripple, morph, onPress, onPressIn, onPressOut, onLayout, ...rest }: TouchableProps) {
   const off = !!rest.disabled;
   const scales = os === 'ios' && !row;
   const dims = os === 'web';
@@ -71,13 +77,22 @@ export function Touchable({ style, row, href, ripple, onPress, onPressIn, onPres
   // An iOS row highlights in a platform colour, which can't go through the UI thread: only those re-render on press.
   const [lit, setLit] = useState(false);
   const lights = os === 'ios' && !!row;
+  const morphs = os === 'android' && morph != null;
+  // Half the height is the round corner the morph starts from (radius.full can't be eased: it stays round until the end).
+  const half = useSharedValue(0);
+  // M3 runs the morph on the effects spring, on purpose without bounce (Compose Button.kt, `DefaultEffects`). Reduce
+  // Motion: the spring jumps to its end, as Compose does with Android's animations off, so the corner still answers.
+  const squared = useDerivedValue(() => (morphs ? withSpring(pressed.get() && !off ? 1 : 0, spring.effects) : 0));
   const feedback = useAnimatedStyle(() =>
     scales
-      ? { transform: [{ scale: withTiming(pressed.get() ? 0.97 : 1, press) }] }
+      ? { transform: [{ scale: withTiming(pressed.get() ? pressFeedback.scale : 1, press) }] }
       : dims
         ? // The one disabled look of every custom pressable, here too: this style owns the opacity on the web.
-          { opacity: withTiming(off ? unfitOpacity : pressed.get() ? 0.7 : 1, press) }
-        : {},
+          { opacity: withTiming(off ? unfitOpacity : pressed.get() ? pressFeedback.dim : 1, press) }
+        : morphs
+          ? // The view's own corner, so its background, its outline and the ripple clipped to it all follow.
+            { borderRadius: squared.get() === 0 ? radius.full : interpolate(squared.get(), [0, 1], [half.get(), morph]) }
+          : {},
   );
   const link = dims && href != null;
   const out = link && typeof href === 'string' && external(href) ? href : null;
@@ -98,7 +113,7 @@ export function Touchable({ style, row, href, ripple, onPress, onPressIn, onPres
   const pressable = (
     <Target
       android_ripple={{ color: ripple ?? colors.label, alpha: stateLayer, foreground: true }}
-      pressRetentionOffset={16}
+      pressRetentionOffset={pressFeedback.retention}
       onPress={link ? undefined : href != null && !onPress ? () => void open(href) : onPress}
       onPressIn={(e) => {
         pressed.set(true);
@@ -110,6 +125,14 @@ export function Touchable({ style, row, href, ripple, onPress, onPressIn, onPres
         if (lights) setLit(false);
         onPressOut?.(e);
       }}
+      onLayout={
+        morphs
+          ? (e) => {
+              half.set(e.nativeEvent.layout.height / 2);
+              onLayout?.(e);
+            }
+          : onLayout
+      }
       {...(slotted ? { look } : { style: look })}
       {...rest}
       {...(dims ? webAria(rest.accessibilityRole, rest.accessibilityState, row, (rest as { dataSet?: object }).dataSet) : null)}

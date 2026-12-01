@@ -2,7 +2,8 @@
 // summary cards, thin days flagged, what the sources found as dashed suggestions on their day.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useMemo, useState } from 'react';
+import { useRouter, type Href } from 'expo-router';
+import { memo, useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -13,7 +14,6 @@ import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { IconButton } from '@/components/icon-button';
 import { Appear, slide, Swap } from '@/components/motion';
-import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, radius, space, touchTarget } from '@/constants/theme';
@@ -25,8 +25,7 @@ import { haptic } from '@/utils/haptics';
 
 import { Actions, ListSkeleton, Stub, Thumb } from '../../page';
 import { useRowAction } from '../actions';
-import { dots } from '../panes';
-import { QuickEvent } from '../quick-event';
+import { dots, StaggerRow } from '../panes';
 import { atDay, dayIndex, density, weekStart } from './week';
 
 type Data = FunctionReturnType<typeof api.program.week>;
@@ -34,8 +33,6 @@ type Day = Data['days'][number];
 type Summary = Day['events'][number];
 /** The filters of the page, as far as a week's card can answer them. */
 export type WeekFilter = { review: boolean; noImage: boolean; status?: string; organizerId?: string };
-/** `'pick'`: "+ Neu" asked for an event, on the day that is picked; a number: the day whose own button was tapped. */
-export type Adding = number | 'pick' | undefined;
 
 const p = (key: string, options?: Record<string, unknown>) => t(`manage.program.${key}`, options);
 // Cards of one day on the desk before "+ n weitere".
@@ -56,10 +53,12 @@ function wrong(e: Summary) {
   );
 }
 
-/** One event as a summary: when, what, where, its picture and what is wrong. A suggestion is dashed and carries its one step. */
-function EventCard({ e, wide, selected, onOpen }: { e: Summary; wide: boolean; selected: boolean; onOpen: () => void }) {
-  const run = useRowAction();
-  const reviewItem = useMutation(api.admin.reviewItem);
+/**
+ * One event as a summary: when, what, where, its picture and what is wrong. A suggestion is dashed and carries its one step.
+ * Memoized, and its callbacks take the id: picking a card re-renders that card and the one before, not the week.
+ */
+const EventCard = memo(function EventCard({ e, wide, selected, onOpen, onAccept }: { e: Summary; wide: boolean; selected: boolean; onOpen: (id: string) => void; onAccept: (id: string) => void }) {
+  const open = () => onOpen(e._id);
   const where = e.placeName ?? p('word.noPlace');
   const line = dots(wide && formatTime(e.startsAt), where, e.suggestion && `${p('found')} ${e.source}`);
   const problems = wrong(e);
@@ -82,7 +81,7 @@ function EventCard({ e, wide, selected, onOpen }: { e: Summary; wide: boolean; s
         accessibilityRole="button"
         accessibilityState={{ selected }}
         accessibilityLabel={dots(formatTime(e.startsAt), e.title, where, problems)}
-        onPress={onOpen}
+        onPress={open}
         style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
         {wide ? null : <Stub time={e.startsAt} />}
         <View style={{ flex: 1, gap: space.xxs }}>
@@ -105,55 +104,58 @@ function EventCard({ e, wide, selected, onOpen }: { e: Summary; wide: boolean; s
         <Actions>
           {/* With gaps, looking at it comes first: its page names them and asks before it goes live. */}
           {e.missing.length ? (
-            <Button variant="tonal" label={p('look')} onPress={onOpen} />
+            <Button variant="tonal" label={p('look')} onPress={open} />
           ) : (
-            <Button variant="tonal" icon="check" label={p('accept')} onPress={() => run(() => reviewItem({ kind: 'event', id: e._id, approve: true }), p('accepted'))} />
+            <Button variant="tonal" icon="check" label={p('accept')} onPress={() => onAccept(e._id)} />
           )}
         </Actions>
       ) : null}
     </View>
   );
-}
+});
 
-/** A day: its date, how many events guests see, how full that is beside the week, then its cards, suggestions and "+ Event". */
-function DayBlock({
+/**
+ * A day: its date, how many events guests see, how full that is beside the week, then its cards, suggestions and
+ * "+ Event", which opens the quick form as its own page. Memoized: a day re-renders when its own data or pick changes.
+ */
+const DayBlock = memo(function DayBlock({
   day,
-  data,
-  counts,
+  date,
+  weekday,
+  fill,
   wide,
-  now,
+  ahead,
   filter,
   selected,
   onOpen,
-  adding,
-  setAdding,
+  onAccept,
+  onAdd,
 }: {
   day: Day;
-  data: Data;
-  counts: number[];
+  /** "Fr., 4.12." and "Freitag". */
+  date: string;
+  weekday: string;
+  /** How full the day is beside the week, 0 … 1. */
+  fill: number;
   wide: boolean;
-  now: number;
+  /** The day is not over yet: it can be thin and take a new event. */
+  ahead: boolean;
   filter: WeekFilter;
+  /** The picked event, when it is one of this day's. */
   selected?: string;
   onOpen: (id: string) => void;
-  adding: boolean;
-  setAdding: (adding: Adding) => void;
+  onAccept: (id: string) => void;
+  onAdd: (day: number) => void;
 }) {
   const [all, setAll] = useState(false);
-  const tz = data.timezone;
   const shown = day.events.filter(keeps(filter));
   const events = shown.filter((e) => !e.suggestion);
   const suggestions = shown.filter((e) => e.suggestion);
   const cut = wide && !all && events.length > SHOWN ? SHOWN - 1 : events.length;
-  const ahead = atDay(day.from, 1, tz) > now;
-  const weekday = new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', timeZone: tz }).format(day.from);
-  const date = new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: tz }).format(day.from);
-  // The usual evening of that day; a day that is already past 20:00 keeps the form's own start.
-  const evening = atDay(day.from, 0, tz, 20);
   const card = (e: Summary, i: number) => (
-    <StaggerIn key={e._id} index={i}>
-      <EventCard e={e} wide={wide} selected={e._id === selected} onOpen={() => onOpen(e._id)} />
-    </StaggerIn>
+    <StaggerRow key={e._id} index={i}>
+      <EventCard e={e} wide={wide} selected={e._id === selected} onOpen={onOpen} onAccept={onAccept} />
+    </StaggerRow>
   );
   const cards = { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm } as const;
   return (
@@ -167,7 +169,7 @@ function DayBlock({
         </ThemedText>
         {/* The count beside it says the same in a number. */}
         <View aria-hidden style={{ flex: 1, height: space.xs, borderRadius: radius.full, overflow: 'hidden', backgroundColor: colors.fill }}>
-          <View style={{ width: `${Math.round(density(day.count, counts, FULL) * 100)}%`, height: '100%', backgroundColor: colors.label }} />
+          <View style={{ width: `${Math.round(fill * 100)}%`, height: '100%', backgroundColor: colors.label }} />
         </View>
         {day.thin && ahead ? <Badge label={p('thin')} /> : null}
       </View>
@@ -189,25 +191,25 @@ function DayBlock({
           <View style={cards}>{suggestions.map(card)}</View>
         </>
       ) : null}
-      {adding ? (
-        <Appear style={{ gap: space.md }}>
-          <QuickEvent cityId={data.cityId} onDone={() => setAdding(undefined)} startsAt={evening > now ? evening : undefined} />
-        </Appear>
-      ) : ahead ? (
+      {ahead ? (
         <Actions>
-          <Button variant="tonal" icon="add" label={p('addOn', { day: weekday })} onPress={() => setAdding(day.from)} />
+          <Button variant="tonal" icon="add" label={p('addOn', { day: weekday })} onPress={() => onAdd(day.from)} />
         </Actions>
       ) : null}
     </View>
   );
-}
+});
 
 /**
  * The week of the city: a switcher (past weeks too), a line that says how the week stands, then its days. Phone: the
  * days as chips with their counts and the picked day under them. Desk: every day, its cards in wrapping rows.
  */
-export function Week({ wide, filter, selected, onOpen, adding, setAdding, day }: { wide: boolean; filter: WeekFilter; selected?: string; onOpen: (id: string) => void; adding: Adding; setAdding: (adding: Adding) => void; /** `YYYY-MM-DD`: open on this day (a link from Zahlen). */ day?: string }) {
+export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; filter: WeekFilter; selected?: string; onOpen: (id: string) => void; /** `YYYY-MM-DD`: open on this day (a link from Zahlen). */ day?: string }) {
   const { slug } = useCity();
+  const router = useRouter();
+  // One for the week, not one per card.
+  const run = useRowAction();
+  const reviewItem = useMutation(api.admin.reviewItem);
   // shortcut: the week is cut in the launch city's time zone until the answer names the city's own; send the city's zone with `useCity` when a second zone is listed.
   const tz = CITY_TZ;
   // Fixed per mount so the subscription isn't recreated every render.
@@ -225,6 +227,7 @@ export function Week({ wide, filter, selected, onOpen, adding, setAdding, day }:
   const fmt = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { day: 'numeric', month: 'numeric', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
   const short = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
   const long = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
+  const dated = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
   if (!data) return <ListSkeleton rows={4} />;
 
   const days = data.days;
@@ -236,11 +239,28 @@ export function Week({ wide, filter, selected, onOpen, adding, setAdding, day }:
   const move = (weeks: number) => {
     haptic.select();
     setFrom(atDay(from, 7 * weeks, tz));
-    setAdding(undefined);
   };
-  const addingAt = adding === 'pick' ? days[index].from : adding;
+  const accept = (id: string) => void run(() => reviewItem({ kind: 'event', id, approve: true }), p('accepted'));
+  // The quick form is a page of its own, on that day's usual evening; a day already past 20:00 keeps the form's own start.
+  const add = (dayFrom: number) => {
+    const evening = atDay(dayFrom, 0, data.timezone, 20);
+    router.push(`/manage/admin/event/new${evening > now ? `?start=${evening}` : ''}` as Href);
+  };
   const block = (day: Day) => (
-    <DayBlock key={day.date} day={day} data={data} counts={counts} wide={wide} now={now} filter={filter} selected={selected} onOpen={onOpen} adding={addingAt === day.from} setAdding={setAdding} />
+    <DayBlock
+      key={day.date}
+      day={day}
+      date={dated.format(day.from)}
+      weekday={long.format(day.from)}
+      fill={density(day.count, counts, FULL)}
+      wide={wide}
+      ahead={atDay(day.from, 1, data.timezone) > now}
+      filter={filter}
+      selected={day.events.some((e) => e._id === selected) ? selected : undefined}
+      onOpen={onOpen}
+      onAccept={accept}
+      onAdd={add}
+    />
   );
 
   return (

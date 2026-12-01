@@ -1,5 +1,7 @@
 // A row of the inbox stream, read at a glance: what it is and whose (venue + level), the one thing worth knowing
 // before opening it (what it lacks, what they wrote), how long it waits or when it is due, and who has it.
+import { memo } from 'react';
+
 import type { BadgeSpec } from '@/components/form';
 import { SwipeAction } from '@/components/swipe-action';
 import type { icons } from '@/constants/theme';
@@ -25,9 +27,6 @@ const ICON: Record<Entry['kind'], keyof typeof icons> = {
   foundPlace: 'place',
 };
 
-/** Another admin has it open right now (their claim is still running). */
-export const heldByOther = (e: Entry, clock: number) => !!e.claim && !e.claim.mine && e.claim.until > clock;
-
 /** "startet morgen" for events, "gilt ab morgen" for deals; nothing without a date soon. */
 function due(e: Entry, clock: number) {
   const d = dueIn(e.due, clock);
@@ -36,7 +35,7 @@ function due(e: Entry, clock: number) {
 }
 
 /** What kind of thing the row is: a source's question says which. */
-function kindOf(e: Entry) {
+export function kindOf(e: Entry) {
   if (e.kind === 'ask') return t(`manage.inbox.ask.${e.card.ask === 'new' ? (e.card.spot ? 'newPlace' : 'newEvent') : e.card.ask}`);
   return t(`manage.inbox.kind.${isFound(e) ? 'found' : e.kind}`);
 }
@@ -92,32 +91,38 @@ function thumb(e: Entry) {
   return <ThumbIcon icon={ICON[e.kind]} />;
 }
 
-export function InboxRow({
+/**
+ * Memoized, and every prop is a value or a callback that stays the same: moving the selection, a claim or the minute
+ * re-renders the rows whose words changed, not the list. `lines`: `rowLines` (the screen holds the clock).
+ * `held`: another admin has it open (their name; null when unknown).
+ */
+export const InboxRow = memo(function InboxRow({
   entry,
-  clock,
+  lines,
+  held,
   selected,
-  onPress,
+  onOpen,
   onSwipe,
 }: {
   entry: Entry;
-  clock: number;
+  lines: string;
+  held?: string | null;
   selected?: boolean;
-  onPress: () => void;
+  onOpen: (key: string) => void;
   /** Phone: swipe right = the tile's main button (Freigeben / Gesehen / Passt). A shortcut only; the button is in the tile. */
-  onSwipe?: () => void;
+  onSwipe?: (entry: Entry) => void;
 }) {
-  const held = heldByOther(entry, clock);
   const badges: (BadgeSpec | false)[] = [
-    held && { label: t('manage.inbox.heldBy', { name: entry.claim?.name ?? t('manage.inbox.someone') }), tone: 'default' },
+    held !== undefined && { label: t('manage.inbox.heldBy', { name: held ?? t('manage.inbox.someone') }), tone: 'default' },
     // Urgent is a word, never a colour.
     entry.kind === 'ask' && entry.card.urgent && { label: t('manage.inbox.urgent'), tone: 'default' },
   ];
-  const row = <ItemRow thumb={thumb(entry)} title={entry.title} subtitle={rowLines(entry, clock)} badges={badges} selected={selected} onPress={onPress} />;
-  if (!onSwipe || held) return row;
+  const row = <ItemRow thumb={thumb(entry)} title={entry.title} subtitle={lines} badges={badges} selected={selected} onPress={() => onOpen(entry.key)} />;
+  if (!onSwipe || held !== undefined) return row;
   const label = entry.kind === 'foundPlace' ? t('manage.admin.finds.osmPlace.ok') : t(entry.lane === 'look' ? 'manage.inbox.swipeSeen' : 'manage.inbox.swipeApprove');
   return (
-    <SwipeAction edge="start" icon="check" label={label} onAction={onSwipe}>
+    <SwipeAction edge="start" icon="check" label={label} onAction={() => onSwipe(entry)}>
       {row}
     </SwipeAction>
   );
-}
+});

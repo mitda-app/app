@@ -14,7 +14,7 @@ import { t } from '@/i18n';
 
 import { Actions, StubRow } from '../../page';
 import { useRowAction } from '../actions';
-import { dots } from '../panes';
+import { dots, MoreRow, useShown } from '../panes';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
 type Deal = Venue['program']['deals'][number];
@@ -40,12 +40,14 @@ export function Program({ v, placeId }: { v: Venue; placeId?: string }) {
     );
     setSwitching(({ [d._id]: _, ...rest }) => rest);
   };
-  const { events, deals } = v.program;
+  // The first rows of each list: a venue with a full calendar or many deals mounts the rest on demand.
+  const events = useShown(v.program.events);
+  const deals = useShown(v.program.deals);
 
   return (
     <>
       <Section title={t('manage.venues.program.events')}>
-        {events.map((e) => (
+        {events.shown.map((e) => (
           <StubRow
             key={e._id}
             time={e.startsAt}
@@ -57,10 +59,11 @@ export function Program({ v, placeId }: { v: Venue; placeId?: string }) {
             trailing={e.review === 'pending' ? approve('event', e._id) : undefined}
           />
         ))}
-        {events.length === 0 ? <Message icon="calendar" title={t('manage.venues.program.noEvents')} /> : null}
+        {events.rest > 0 ? <MoreRow key="more" rest={events.rest} onPress={events.more} /> : null}
+        {v.program.events.length === 0 ? <Message icon="calendar" title={t('manage.venues.program.noEvents')} /> : null}
       </Section>
       <Section title={t('manage.venues.program.deals')}>
-        {deals.map((d) => (
+        {deals.shown.map((d) => (
           <View key={d._id}>
             <ListRow
               title={d.title}
@@ -75,7 +78,8 @@ export function Program({ v, placeId }: { v: Venue; placeId?: string }) {
             )}
           </View>
         ))}
-        {deals.length === 0 ? <Message icon="deal" title={t('manage.venues.program.noDeals')} /> : null}
+        {deals.rest > 0 ? <MoreRow key="more" rest={deals.rest} onPress={deals.more} /> : null}
+        {v.program.deals.length === 0 ? <Message icon="deal" title={t('manage.venues.program.noDeals')} /> : null}
       </Section>
       <Actions>
         <Button variant="tonal" icon="add" label={t('manage.venues.program.addEvent')} onPress={go(`/manage/${v._id}/event/new${at}`)} />

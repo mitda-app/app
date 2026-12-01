@@ -182,7 +182,7 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 - **iOS:** content is flat. Separate layers by background contrast (`groupedBackground` vs `surface`), not shadows. Depth comes from glass chrome.
 - **Android:** tonal elevation: step up `surfaceContainerLowest → Highest`. No shadows on content.
-- **Two shadow tokens** (`boxShadow`, never legacy shadow/elevation props): `shadow.floating = '0 4px 16px rgba(0,0,0,0.12)'` for the non-glass floating fallback and the toast, and `shadow.sticker = '0 2px 6px rgba(0,0,0,0.18)'` for the deal sticker on a picture.
+- **Three shadow tokens** (`boxShadow`, never legacy shadow/elevation props): `shadow.floating = '0 4px 16px rgba(0,0,0,0.12)'` for the non-glass floating fallback and the toast, none on Android (tonal elevation instead); `shadow.fab`, the same value on every platform, for a floating action button (`Fab`, map controls, the reroll button), the one shadow Android keeps; and `shadow.sticker = '0 2px 6px rgba(0,0,0,0.18)'` for brand art: the deal sticker on a picture, the surprise deck, the crop ring.
 
 ## Icons
 

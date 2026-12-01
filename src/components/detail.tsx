@@ -2,7 +2,7 @@ import { GlassView } from 'expo-glass-effect';
 import { Link, Stack, useIsFocused, useRouter } from 'expo-router';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import { StatusBar } from 'expo-status-bar';
-import { createContext, useCallback, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, Fragment, isValidElement, useCallback, useRef, useState, type ComponentProps, type ReactElement, type ReactNode } from 'react';
 import { StyleSheet, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import Animated, {
   interpolate,
@@ -22,6 +22,8 @@ import { IconButton } from '@/components/icon-button';
 import { useColumnHeader } from '@/components/page';
 import { PageMenu, type PageMenuItem } from '@/components/page-menu';
 import { Badge } from '@/components/badge';
+import { Button } from '@/components/button';
+import { Fab, FloatingToolbar } from '@/components/fab';
 import { Icon } from '@/components/icon';
 import { DealSticker, Media, ProofSticker, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
@@ -36,7 +38,7 @@ import { useToastClearance } from '@/components/toast';
 import { ZoomHero } from '@/components/zoom-hero';
 import { TipSpot } from '@/components/tip';
 import { bump } from '@/utils/tips';
-import { actionBarInset, colors, control, detailArt, detailHero, detailHeroMax, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space } from '@/constants/theme';
+import { actionBarInset, colors, control, detailArt, fab, detailHero, detailHeroMax, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
@@ -101,8 +103,8 @@ export function DetailPage({
   const [banner, setBanner] = useState(0);
   const headerHeight = useHeaderHeight();
   const columnHeader = useColumnHeader();
-  // First frame: one button row, so the end of the page doesn't jump once the bar is measured.
-  const [barHeight, setBarHeight] = useState(bar ? control.md + space.sm * 2 + insets.bottom : 0);
+  // First frame: one button row, so the end of the page doesn't jump once the bar is measured (Android: the floating toolbar's line).
+  const [barHeight, setBarHeight] = useState(bar ? (os === 'android' ? fab.toolbar + space.lg : control.md + space.sm * 2) + insets.bottom : 0);
   // Toasts sit above the action bar, never on its buttons (the bar's height counts the home indicator; the toast adds it itself).
   useToastClearance(Math.max(0, barHeight - insets.bottom));
   // Pages with a picture seen so far, counted once per page, for the double-tap tip.
@@ -254,11 +256,21 @@ export function DetailPage({
 
 /**
  * The pinned action bar: one filled button (flex 1) and at most two icon buttons. Each platform's own bar, like the
- * pinned title of a tab root: a floating Liquid Glass capsule on iOS (solid before iOS 26), a solid docked bar on
- * Android (the M3 bottom app bar), a solid one over a hairline on web. On iOS it is one of the screen's floating glass
- * controls (PLATFORMS.md "Liquid Glass rules").
+ * pinned title of a tab root: a floating Liquid Glass capsule on iOS (solid before iOS 26), on Android the M3 Expressive
+ * floating toolbar with the icon buttons and the filled button as an extended FAB beside it, a solid one over a hairline
+ * on web. On iOS it is one of the screen's floating glass controls (PLATFORMS.md "Liquid Glass rules").
  */
 function ActionBar({ bottom, children }: { bottom: number; children: ReactNode }) {
+  const { main, quiet } = os === 'android' ? splitBar(children) : { main: undefined, quiet: [] };
+  if (main) {
+    const p = main.props;
+    return (
+      <View pointerEvents="box-none" style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: bottom + space.lg }}>
+        {quiet.length ? <FloatingToolbar>{Children.toArray(quiet)}</FloatingToolbar> : <View />}
+        <Fab icon={p.icon} label={p.label} onPress={p.onPress} busy={p.busy} disabled={p.disabled} accessibilityLabel={p.accessibilityLabel} accessibilityState={p.accessibilityState} />
+      </View>
+    );
+  }
   const row = <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>{children}</View>;
   if (os === 'ios') {
     // No overflow or opacity on the glass or around it.
@@ -269,7 +281,7 @@ function ActionBar({ bottom, children }: { bottom: number; children: ReactNode }
       </View>
     );
   }
-  // Android: the M3 bottom app bar's container (a tone above the page); web: the page's own colour over a hairline. Solid, so nothing shows through.
+  // Android without a filled button: the M3 bottom app bar's container (a tone above the page); web: the page's own colour over a hairline. Solid, so nothing shows through.
   return (
     <View
       style={[
@@ -279,6 +291,20 @@ function ActionBar({ bottom, children }: { bottom: number; children: ReactNode }
       {row}
     </View>
   );
+}
+
+
+/**
+ * Android: the bar's filled `Button` (its main action) and the rest. Screens pass the bar as plain buttons for every
+ * platform; this reads the filled one's props for the `Fab`, so they keep one bar. Fragments are opened.
+ */
+function splitBar(bar: ReactNode) {
+  const all: ReactNode[] = [];
+  const open = (node: ReactNode) =>
+    Children.forEach(node, (c) => (isValidElement<{ children?: ReactNode }>(c) && c.type === Fragment ? open(c.props.children) : c != null && c !== false && all.push(c)));
+  open(bar);
+  const main = all.find((c): c is ReactElement<ComponentProps<typeof Button>> => isValidElement(c) && c.type === Button && ((c.props as ComponentProps<typeof Button>).variant ?? 'filled') === 'filled');
+  return { main, quiet: all.filter((c) => c !== main) };
 }
 
 /**

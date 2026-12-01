@@ -20,7 +20,7 @@ import { formatDate, formatTime } from '@/utils/format';
 
 import { Actions } from '../page';
 import { Diff } from '../tile';
-import { AdminScreen, ListSkeleton, StaggerRow, VenueFilter } from './panes';
+import { AdminScreen, ListSkeleton, MoreRow, StaggerRow, useShown, VenueFilter } from './panes';
 
 type LogRow = FunctionReturnType<typeof api.admin.auditLog>[number];
 
@@ -73,7 +73,7 @@ function Detail({ action, detail }: { action: string; detail: string }) {
  * Audit rows to scan (an array, so a `Section` draws its hairlines): who and when on the first line, what they did in
  * words, what changed, and the way to the thing it was done to.
  */
-export function logRows(rows: LogRow[], open: (path: string) => void) {
+export function logRows(rows: readonly LogRow[], open: (path: string) => void) {
   return rows.map((row, i) => {
     const path = targetPath(row);
     return (
@@ -118,6 +118,8 @@ export function AdminLog({ target, organizer }: { target?: string; organizer?: s
   const actors = new Map<string, string>(actor ? [[actor.id, actor.name]] : []);
   for (const row of rows ?? []) actors.set(row.actorId, row.actorName ?? t('manage.admin.unknown'));
   const filtered = !!(organizerId || actor || item);
+  // Up to 100 rows come back: the first ones are mounted, the rest on demand.
+  const { shown, rest, more } = useShown(rows ?? []);
 
   return (
     <AdminScreen title={t('manage.admin.nav.log')} section="log">
@@ -161,7 +163,9 @@ export function AdminLog({ target, organizer }: { target?: string; organizer?: s
             />
           ) : (
             <Section footer={rows.length >= 100 ? t('manage.admin.logCapped') : undefined}>
-              {logRows(rows, (path) => router.push(path as Href))}
+              {logRows(shown, (path) => router.push(path as Href))}
+              {/* Only while rows wait: an empty child would still get the section's hairline. */}
+              {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
             </Section>
           )}
         </Swap>

@@ -45,6 +45,9 @@ export const de = {
   links: 'Mehr dazu',
   place: 'Zum Ort',
   fullFormHint: 'Programmpunkte und Serie',
+  fitRange: 'passt für %{from} bis %{to}',
+  fitFrom: 'passt ab %{age}',
+  fitTo: 'passt bis %{age}',
 };
 
 export const en: typeof de = {
@@ -88,4 +91,7 @@ export const en: typeof de = {
   links: 'More',
   place: 'Open place',
   fullFormHint: 'Line-up and series',
+  fitRange: 'suits %{from} to %{to}',
+  fitFrom: 'suits %{age} and up',
+  fitTo: 'suits up to %{age}',
 };

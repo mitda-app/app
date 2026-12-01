@@ -1,12 +1,17 @@
 // What every inbox tile shares (docs/tech/ADMIN.md "The fact contract"): the keys of the open tile, its decisions in
-// the tile, read-only fact cells, and the words asked for with a "no".
+// the tile, read-only fact cells, and the words asked for with a "no" (a sheet: a tile never grows a field).
+import { useQuery } from 'convex/react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 
+import { api } from '@convex/_generated/api';
+import { fill as fillReply } from '@convex/lib/reply';
 import { Button } from '@/components/button';
+import { Chip } from '@/components/chip';
 import { Field, Section } from '@/components/form';
 import { openLink } from '@/components/link-card';
 import { Appear } from '@/components/motion';
+import { Sheet, SheetHost } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -15,7 +20,6 @@ import { confirm } from '@/utils/confirm';
 import { Actions } from '../../page';
 import { Fact, Facts, type FactState } from '../../tile';
 import type { Line } from '../panes';
-import { SavedReplies } from '../replies';
 import type { Entry, EntryOf } from './decide';
 
 /** What a key press does on the open tile (wide web). Only the keys the tile offers. */
@@ -27,8 +31,6 @@ export type Props = {
   bulk: number;
   /** The admin committed to a decision: the screen moves on to the next entry (before the server answers). */
   onDecided: () => void;
-  /** A join became a venue: the screen offers the way to its page. */
-  onJoined: (venue: { organizerId: string; name: string }) => void;
   onKeys: (keys: CardKeys | null) => void;
   /** Wide web: the buttons say their key. */
   wide: boolean;
@@ -64,12 +66,7 @@ export function KeyLine({ wide, keys }: { wide: boolean; keys: [keyof CardKeys, 
   );
 }
 
-/** A form piece pads itself for a `Section`; inside a tile it gives the tile's own padding back. */
-export function Inset({ children }: { children: ReactNode }) {
-  return <View style={{ marginHorizontal: -space.lg }}>{children}</View>;
-}
-
-export type Cell = { label: string; value: Line; state?: FactState; origin?: string; wide?: boolean; lines?: number; open?: boolean; onPress?: () => void };
+export type Cell = { label: string; value: Line; state?: FactState; origin?: string; wide?: boolean; lines?: number; onPress?: () => void };
 
 /** Facts as cells that only say what is there: an empty one stays, marked missing (a tile never leaves a fact out). */
 export function Cells({ cells }: { cells: (Cell | false | null | undefined)[] }) {
@@ -78,7 +75,7 @@ export function Cells({ cells }: { cells: (Cell | false | null | undefined)[] })
       {cells
         .filter((c): c is Cell => !!c)
         .map((c) => (
-          <Fact key={c.label} label={c.label} value={c.value || t('manage.inbox.none')} state={c.value ? (c.state ?? 'ok') : 'missing'} origin={c.origin} wide={c.wide} lines={c.lines} open={c.open} onPress={c.onPress} />
+          <Fact key={c.label} label={c.label} value={c.value || t('manage.inbox.none')} state={c.value ? (c.state ?? 'ok') : 'missing'} origin={c.origin} wide={c.wide} lines={c.lines} onPress={c.onPress} />
         ))}
     </Facts>
   );
@@ -89,7 +86,7 @@ type Choice = { label: string; run: () => void };
 /**
  * The decisions of a tile, inside the tile. While an editor holds unsaved changes (`state.dirty`) they wait: a decision
  * is about what you see. `gaps`: the main one asks first when facts are missing, and names them. `mainKey` 'seen': the
- * look lane's "Gesehen" (A and S). `no.key` false: only by hand. `hidden`: its words are being asked for below the tile.
+ * look lane's "Gesehen" (A and S). `no.key` false: only by hand.
  */
 export function Decide({
   state = STILL,
@@ -98,7 +95,6 @@ export function Decide({
   gaps,
   edit,
   no,
-  hidden,
   locked,
   onKeys,
   wide,
@@ -110,7 +106,6 @@ export function Decide({
   gaps?: boolean;
   edit?: Choice;
   no?: Choice & { key?: false };
-  hidden?: boolean;
   locked: boolean;
   children?: ReactNode;
 } & Pick<Props, 'onKeys' | 'wide'>) {
@@ -120,7 +115,7 @@ export function Decide({
       : main.run();
   const byKey = no && no.key !== false ? no : undefined;
   useKeys(onKeys, locked || state.dirty ? null : { approve: go, ...(mainKey === 'seen' && { seen: go }), ...(edit && { edit: edit.run }), ...(byKey && { return: byKey.run }) });
-  if (locked || hidden) return null;
+  if (locked) return null;
   return (
     <>
       <Actions>
@@ -142,17 +137,17 @@ export function Decide({
 }
 
 /**
- * Asks for the words of a decision (return, take down, decline): saved replies above a text field. `required`: the
- * button waits for text. Mounted while open, so every use starts empty. Sits under its tile.
+ * Asks for the words of a decision (return, take down, decline) in a sheet: saved replies above a text field.
+ * `required`: the button waits for text. Mount it while it is open, so every use starts empty.
  */
-export function ReasonBox({
+export function WordsSheet({
   title,
   hint,
   action,
   fill,
   required,
   onSubmit,
-  onCancel,
+  onClose,
 }: {
   title: string;
   hint: string;
@@ -160,22 +155,32 @@ export function ReasonBox({
   fill?: { venue?: string; title?: string };
   required?: boolean;
   onSubmit: (reason: string | undefined) => void;
-  onCancel: () => void;
+  onClose: () => void;
 }) {
   const [text, setText] = useState('');
+  // The chips only (not `SavedReplies`): its link to the replies page would leave with the sheet still open.
+  const replies = useQuery(api.replies.list, { kind: 'return' });
   const reason = text.trim();
+  const submit = () => {
+    onClose();
+    onSubmit(reason || undefined);
+  };
   return (
-    <Appear style={stack}>
-      <Section title={title}>
-        <View style={{ paddingHorizontal: space.lg, paddingTop: space.lg }}>
-          <SavedReplies kind="return" fill={fill} onPick={setText} />
-        </View>
-        <Field label={t('manage.inbox.message')} hint={hint} value={text} onChangeText={setText} multiline maxLength={300} />
-      </Section>
-      <Actions>
-        <Button variant="tonal" tone="destructive" label={action} style={grow} disabled={required && !reason} onPress={() => onSubmit(reason || undefined)} />
-        <Button variant="plain" label={t('manage.inbox.cancel')} style={grow} onPress={onCancel} />
-      </Actions>
-    </Appear>
+    <SheetHost onClose={onClose}>
+      <Sheet title={title} onClose={onClose} actions={<Button variant="plain" tone="destructive" label={action} disabled={required && !reason} onPress={submit} />}>
+        {replies && replies.length > 0 ? (
+          <Appear>
+            <View accessibilityLabel={t('manage.threads.replies.pick')} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+              {replies.map((r) => (
+                <Chip key={r._id} label={r.title} selected={false} onPress={() => setText(fillReply(r.body, fill ?? {}))} />
+              ))}
+            </View>
+          </Appear>
+        ) : null}
+        <Section>
+          <Field label={t('manage.inbox.message')} hint={hint} value={text} onChangeText={setText} multiline maxLength={300} />
+        </Section>
+      </Sheet>
+    </SheetHost>
   );
 }

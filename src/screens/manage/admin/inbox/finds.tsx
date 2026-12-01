@@ -8,6 +8,7 @@ import { View } from 'react-native';
 import { MAX_DESCRIPTION } from '@convex/lib/description';
 import { Button } from '@/components/button';
 import { Field, Section } from '@/components/form';
+import { Sheet, SheetHost } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -20,7 +21,7 @@ import { Diff, Tile } from '../../tile';
 import { useRowAction } from '../actions';
 import { dots, type Line } from '../panes';
 import { useDecisions, type Ask as Row } from './decide';
-import { category, Cells, Decide, grow, host, Inset, saved, stack, useKeys, web, type Cell, type KindProps } from './kit';
+import { category, Cells, Decide, grow, host, saved, stack, useKeys, web, type Cell, type KindProps } from './kit';
 
 const f = (key: string, options?: Record<string, unknown>) => t(`manage.admin.finds.${key}`, options);
 const c = (key: string) => t(`manage.inbox.cell.${key}`);
@@ -112,6 +113,32 @@ function newCells(r: Row): Cell[] {
   ];
 }
 
+/** The draft of a found event's description, changed in its own sheet: it goes out with the answer that makes the event. */
+function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => void; onKeep: (text: string) => void }) {
+  const [text, setText] = useState(value);
+  return (
+    <SheetHost onClose={onClose}>
+      <Sheet
+        title={t('manage.content.about.draftLabel')}
+        onClose={onClose}
+        actions={
+          <Button
+            icon="check"
+            label={t('manage.inbox.draftKeep')}
+            onPress={() => {
+              onClose();
+              onKeep(text);
+            }}
+          />
+        }>
+        <Section>
+          <Field label={c('description')} hint={t('manage.content.about.draftHint')} value={text} onChangeText={setText} multiline maxLength={MAX_DESCRIPTION} />
+        </Section>
+      </Sheet>
+    </SheetHost>
+  );
+}
+
 /** One question of a source: what it is about, both sides where two things are compared, and the answers. */
 export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
   const router = useRouter();
@@ -123,6 +150,7 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
   // live only with the answer that makes the event ('new': yes; a source's 'duplicate': "not the same").
   const draft = r.kind === 'event' && r.fact?.description != null && (r.ask === 'new' || (r.ask === 'duplicate' && !!r.source));
   const [about, setAbout] = useState(r.fact?.description ?? '');
+  const [drafting, setDrafting] = useState(false);
   const creates = (yes: boolean) => draft && (r.ask === 'new' ? yes : !yes);
   const reply = (yes: boolean, keepThis?: boolean) => () => {
     onDecided();
@@ -168,7 +196,11 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
       )}
     </Actions>
   );
-  const draftField = draft ? <Field label={t('manage.content.about.draftLabel')} hint={t('manage.content.about.draftHint')} value={about} onChangeText={setAbout} multiline maxLength={MAX_DESCRIPTION} /> : null;
+  // A cell like the others: it says what would go live, and leads to its sheet.
+  const draftCell = draft ? (
+    <Cells cells={[{ label: t('manage.content.about.draftLabel'), value: about, state: 'guess', wide: true, lines: 8, onPress: locked ? undefined : () => setDrafting(true) }]} />
+  ) : null;
+  const draftSheet = drafting && !locked ? <DraftSheet value={about} onClose={() => setDrafting(false)} onKeep={setAbout} /> : null;
   const links =
     r.source?.url || (r.ask === 'new' && r.spot) || page ? (
       <Actions>
@@ -188,27 +220,31 @@ export function Ask({ entry, onDecided, onKeys, locked }: KindProps<'ask'>) {
           {r.source ? null : quiet(f('ours'))}
         </View>
         <Twins r={r} />
-        {draftField ? <Section>{draftField}</Section> : null}
+        {draftCell}
         {links}
         {answers}
+        {draftSheet}
       </View>
     );
   }
   return (
-    <Tile
-      leading={starts !== undefined ? <Stub time={starts} day /> : <ThumbIcon icon="place" />}
-      title={name}
-      subtitle={(r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? r.spot.address : r.fact?.venue) || undefined}
-      // Urgent is a word, never a colour.
-      kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
-      {r.ask === 'change' ? <Diff rows={changes(r)} /> : null}
-      {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
-      {r.ask === 'gone' && r.source ? quiet(f('goneAt', { source: r.source.name })) : null}
-      {r.ask === 'change' && r.kind === 'event' ? quiet(f('changeHint')) : null}
-      {draftField ? <Inset>{draftField}</Inset> : null}
-      {links}
-      {answers}
-    </Tile>
+    <>
+      <Tile
+        leading={starts !== undefined ? <Stub time={starts} day /> : <ThumbIcon icon="place" />}
+        title={name}
+        subtitle={(r.event ? r.event.placeName : r.place ? r.place.address : r.spot ? r.spot.address : r.fact?.venue) || undefined}
+        // Urgent is a word, never a colour.
+        kind={dots(r.urgent && t('manage.inbox.urgent'), what)}>
+        {r.ask === 'change' ? <Diff rows={changes(r)} /> : null}
+        {r.ask === 'new' ? <Cells cells={newCells(r)} /> : null}
+        {r.ask === 'gone' && r.source ? quiet(f('goneAt', { source: r.source.name })) : null}
+        {r.ask === 'change' && r.kind === 'event' ? quiet(f('changeHint')) : null}
+        {draftCell}
+        {links}
+        {answers}
+      </Tile>
+      {draftSheet}
+    </>
   );
 }
 

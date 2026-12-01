@@ -18,6 +18,7 @@ export const de = {
     bannedSince: 'Gesperrt seit',
     reason: 'Grund der Sperre',
     noReason: 'Kein Grund notiert',
+    one: 'Konto',
   },
   drop: {
     state: {
@@ -29,6 +30,9 @@ export const de = {
     blurbOf: 'Dein Satz zu Pick %{n}',
     picks: 'Picks',
     picksOf: '%{count} von %{max} Picks',
+    noBlurb: 'Noch kein Satz dazu',
+    blurbDone: 'Fertig',
+    position: 'Platz im Drop',
   },
   links: {
     all: 'Alle Links (%{count}), davon %{shown} in Entdecken',
@@ -92,6 +96,7 @@ export const en: typeof de = {
     bannedSince: 'Blocked since',
     reason: 'Reason for the block',
     noReason: 'No reason noted',
+    one: 'Account',
   },
   drop: {
     state: {
@@ -103,6 +108,9 @@ export const en: typeof de = {
     blurbOf: 'Your line on pick %{n}',
     picks: 'Picks',
     picksOf: '%{count} of %{max} picks',
+    noBlurb: 'No line yet',
+    blurbDone: 'Done',
+    position: 'Place in the drop',
   },
   links: {
     all: 'All links (%{count}), %{shown} of them in Discover',

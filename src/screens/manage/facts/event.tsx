@@ -1,8 +1,8 @@
 // An event as a tile of facts (docs/tech/ADMIN.md "Rework v4: the fact contract"): every fact of `EVENT_FACTS` a cell,
-// each edited in place and saved on its own. The cells, the editor frame and the save are ./kit; here is the list.
+// each edited on its own surface (./editor, the route /fact) and saved on its own. Here is the list.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionArgs } from 'convex/server';
-import { useRouter, type Href } from 'expo-router';
+import type { Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 
 import { api } from '@convex/_generated/api';
@@ -21,10 +21,11 @@ import { PickOne, usePlaces } from '../content/shared';
 import { Stub } from '../page';
 import { Tile } from '../tile';
 import { awarenessEdit, categoriesControl, descriptionControl, LINK, pictureEdit, textControl } from './controls';
+import { FactEditor } from './editor';
 import { fact, FactCells, HeadSkeleton, type ControlProps, type Spec } from './kit';
 import { EVENT_KEYS, host, programShort } from './model';
 
-/** What a tile's actions get: the live card (null while loading or gone) and whether an editor holds unsaved changes. */
+/** What a tile's actions get: the live card (undefined while loading, null when gone) and the labels of its missing facts. `dirty` is always false since the editors left the tile (kept so callers read the same). */
 export type EventTileState = { card: EventCard | null | undefined; dirty: boolean; missing: string[] };
 
 type Args = Omit<FunctionArgs<typeof api.facts.patchEvent>, 'eventId'>;
@@ -131,14 +132,13 @@ const FACTS: Spec<EventCard, Args>[] = [
       Control: textControl('manage.content.title', { maxLength: 120 }),
       args: (title) => ({ title }),
       bad: (title) => title.trim().length < 2,
-      ownTitle: true,
     },
   }),
   one({
     fact: 'startsAt',
     value: (c) => when(c.startsAt),
     verb: 'fillIn',
-    edit: { keys: EVENT_KEYS.startsAt, initial: (c) => c.startsAt, Control: StartControl, args: (startsAt) => ({ startsAt }), ownTitle: true },
+    edit: { keys: EVENT_KEYS.startsAt, initial: (c) => c.startsAt, Control: StartControl, args: (startsAt) => ({ startsAt }) },
   }),
   one({
     fact: 'endsAt',
@@ -197,7 +197,6 @@ const FACTS: Spec<EventCard, Args>[] = [
       initial: (c) => c.ticketUrl ?? '',
       Control: textControl('manage.content.ticketUrl', LINK),
       args: (ticketUrl) => ({ ticketUrl: ticketUrl.trim() || null }),
-      ownTitle: true,
     },
   }),
   one({
@@ -241,30 +240,29 @@ const FACTS: Spec<EventCard, Args>[] = [
 // The contract's order, whatever the list above is sorted by.
 const SPECS = EVENT_FACTS.map((name) => FACTS.find((f) => f.fact === name)).filter((f) => !!f);
 
+// shortcut: the programme has no editor of its own (acts, times, stages), so its cell opens the venue's event form; an event without a venue has none and the cell is read-only. Build one for /fact when acts are edited often.
+const programLink = (name: string, c: EventCard) => (name === 'program' && c.organizerId ? (`/manage/${c.organizerId}/event/${c._id}` as Href) : undefined);
+
 /**
- * Every fact of an event as cells, each edited in place and saved on its own (`facts.patchEvent`). Self-loading
- * (`facts.event`). `onState`: the card and the dirty flag, for the caller's actions.
+ * Every fact of an event as cells; a tap opens that fact's editor (`factHref('event', eventId, fact)`). Self-loading
+ * (`facts.event`). `onState`: the card and its missing facts, for the caller's actions.
  */
 export function EventFacts({ eventId, onState }: { eventId: string; onState?: (state: EventTileState) => void }): ReactNode {
-  const router = useRouter();
+  const card = useQuery(api.facts.event, { eventId });
+  return <FactCells kind="event" id={eventId} card={card} specs={SPECS} link={programLink} onState={onState} />;
+}
+
+/** The body of /fact for an event: one fact's editor over the live card, saved on its own (`facts.patchEvent`). */
+export function EventFactEditor({ eventId, fact: name }: { eventId: string; fact: string }): ReactNode {
   const card = useQuery(api.facts.event, { eventId });
   const patch = useMutation(api.facts.patchEvent);
-  return (
-    <FactCells
-      card={card}
-      specs={SPECS}
-      patch={(args: Args) => patch({ eventId, ...args })}
-      // shortcut: the programme's editor (acts, times, stages) is too big for a tile, so its cell opens the venue's event form; an event without a venue has none and the cell is read-only. Build an in-tile editor when acts are edited often.
-      press={(name, c) => (name === 'program' && c.organizerId ? () => router.push(`/manage/${c.organizerId}/event/${c._id}` as Href) : undefined)}
-      onState={onState}
-    />
-  );
+  return <FactEditor card={card} specs={SPECS} name={name} patch={(args: Args) => patch({ eventId, ...args })} />;
 }
 
 /**
  * The whole tile: head (picture or time stub, title, one line, `kind` = "Neuer Ort"), `EventFacts`, then the
- * caller's actions. `children` as a function gets the state: disable a decision while `dirty`, list `missing` (the
- * labels of missing facts) before approving.
+ * caller's actions. `children` as a function gets the state: list `missing` (the labels of missing facts) before
+ * approving.
  */
 export function EventTile({ eventId, kind, children }: { eventId: string; kind?: string; children?: ReactNode | ((state: EventTileState) => ReactNode) }): ReactNode {
   // The same subscription as the cells': the head and the actions are never a frame behind them.

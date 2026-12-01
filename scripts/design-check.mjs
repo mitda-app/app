@@ -317,7 +317,7 @@ export function check(rel, source) {
       if (TYPE_PROPS.has(name) && (value !== undefined || (ts.isStringLiteralLike(init) && init.text !== 'inherit'))) report('raw-type', node, `Found \`${node.getText(sf)}\`.`);
       if (SPACE_PROP.test(name) && value) report('raw-space', node, `Found \`${node.getText(sf)}\`.`);
       if (RADIUS_PROP.test(name) && value) report('raw-radius', node, `Found \`${node.getText(sf)}\`.`);
-      if (SHADOW_PROPS.has(name)) report('banned-api', node, `\`${name}\`: use \`boxShadow: shadow.floating\` or \`shadow.sticker\`.`);
+      if (SHADOW_PROPS.has(name)) report('banned-api', node, `\`${name}\`: use \`boxShadow: shadow.floating\`, \`shadow.fab\` or \`shadow.sticker\`.`);
       if ((name === 'duration' || name === 'delay') && value) report('raw-motion', node, `Found \`${node.getText(sf)}\`.`);
       if ((name === 'damping' || name === 'stiffness' || name === 'mass') && value !== undefined) report('raw-motion', node, `Found \`${node.getText(sf)}\`.`);
     }

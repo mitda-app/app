@@ -11,13 +11,13 @@ import { ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Icon } from '@/components/icon';
 import { Message } from '@/components/screen-state';
-import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
+import { MoreRow, StaggerRow, useShown } from './admin/panes';
 import { ago } from './ago';
 import { Actions, ListSkeleton, Page } from './page';
 import { VenueReports } from './reports';
@@ -93,6 +93,8 @@ export function ManageActivity({ org }: { org: string }) {
   const rows = useQuery(api.notify.mine, all ? {} : { organizerId: org as Id<'organizers'> });
   const markRead = useMutation(api.notify.markRead);
   const title = t('manage.shell.activity');
+  // Up to 50 notices come back: the first ones are mounted, the rest on demand.
+  const { shown, rest, more } = useShown(rows ?? []);
 
   if (!rows) {
     return (
@@ -151,11 +153,14 @@ export function ManageActivity({ org }: { org: string }) {
           <Message icon="bell" title={t('manage.shell.notice.emptyTitle')} body={t('manage.shell.notice.empty')} action={{ label: t('manage.shell.notice.back'), onPress: () => router.back() }} />
         ) : (
           <Section>
-            {rows.map((n, i) => (
-              <StaggerIn key={n._id} index={i}>
+            {shown.map((n, i) => (
+              // Only the first rows arrive; the others carry no animation of their own.
+              <StaggerRow key={n._id} index={i}>
                 <Row n={n} now={now} onPress={() => open(n)} />
-              </StaggerIn>
+              </StaggerRow>
             ))}
+            {/* Only while rows wait: an empty child would still get the section's hairline. */}
+            {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
           </Section>
         )}
       </Appear>

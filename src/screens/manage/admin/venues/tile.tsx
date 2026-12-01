@@ -1,4 +1,5 @@
 import type { FunctionReturnType } from 'convex/server';
+import { memo } from 'react';
 import { View } from 'react-native';
 
 import type { api } from '@convex/_generated/api';
@@ -49,15 +50,17 @@ export function Journey({ journey }: { journey: Record<JourneyKey, boolean> }) {
 /**
  * A venue in the list (mock-up admin-rework-2 "Venues: the list"): who it is, how far it got, whose move it is and what
  * for, and the next action as a button. The head opens the venue; the buttons act where they are.
+ * Memoized, and its callbacks take the venue's id: a pick re-renders two tiles, not the list.
  */
-export function VenueTile({ v, selected, onOpen, onTalk }: { v: Row; selected: boolean; onOpen: () => void; onTalk: () => void }) {
+export const VenueTile = memo(function VenueTile({ v, selected, onOpen, onTalk }: { v: Row; selected: boolean; onOpen: (id: string) => void; onTalk: (id: string) => void }) {
   const step = nextStep(v);
-  const actions = useStepActions(v, { onTalk, onProfile: onOpen });
+  const open = () => onOpen(v._id);
+  const actions = useStepActions(v, { onTalk: () => onTalk(v._id), onProfile: open });
   // "Since when" is the stage's age: said only for a step that is the stage (a message or an entry came later).
   const stuck = step.kind === 'publish' || step.kind === 'profile' || step.kind === 'post' ? stuckFor(v.stage, v.stuckDays) : null;
   return (
     <Card style={{ borderWidth: 1, borderColor: selected ? colors.label : 'transparent' }}>
-      <Touchable accessibilityRole="button" accessibilityState={{ selected }} onPress={onOpen} style={{ gap: space.md }}>
+      <Touchable accessibilityRole="button" accessibilityState={{ selected }} onPress={open} style={{ gap: space.md }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
           <Thumb image={v.image} kind="place" seed={v._id} />
           <View style={{ flex: 1, gap: space.xxs }}>
@@ -96,4 +99,4 @@ export function VenueTile({ v, selected, onOpen, onTalk }: { v: Row; selected: b
       ) : null}
     </Card>
   );
-}
+});

@@ -417,11 +417,11 @@ export function Surprise() {
       </Animated.ScrollView>
       <Deck phase={phase} cards={stops.length} top={deckY} />
 
-      {/* The one brand-filled action, always in reach. Pressing it mid-shuffle just shuffles on. */}
+      {/* The one brand-filled action, always in reach: an extended FAB, so it keeps its shadow on Android too. Pressing it mid-shuffle just shuffles on. */}
       <Appear
         onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
         style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center', pointerEvents: 'box-none' }}>
-        <Button icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} style={{ boxShadow: shadow.floating }} />
+        <Button icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} style={{ boxShadow: shadow.fab }} />
       </Appear>
     </ThemedView>
   );

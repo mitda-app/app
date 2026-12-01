@@ -1,5 +1,6 @@
-// The page of one event (docs/tech/ADMIN.md "Rework v4"): its tile with every fact edited in place, then everything
-// an admin does with an event, where it is. Beside the week on the desk, a pushed page on the phone.
+// The page of one event (docs/tech/ADMIN.md "Rework v4"): its tile with its facts, then everything an admin does with
+// an event. Beside the week on the desk, a pushed page on the phone. The page has no fields: the ranking shows as a row
+// and is set on its own page.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
@@ -18,7 +19,7 @@ import { RankSection } from '../../content/rank';
 import { EventTile } from '../../facts/event';
 import { Actions, NotFound, PageSkeleton } from '../../page';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
-import type { PaneProps } from '../panes';
+import { AdminScreen, DetailTitle, dots, type PaneProps } from '../panes';
 
 type Extra = NonNullable<FunctionReturnType<typeof api.program.event>>;
 
@@ -115,7 +116,11 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
   );
 }
 
-/** One event: the tile, the decisions in it, the ranking, then the quiet ways on. */
+/** The ages an event suits best, in words; nothing when none are set. */
+const fitAge = (from: number | null, to: number | null) =>
+  from !== null && to !== null ? p('fitRange', { from, to }) : from !== null ? p('fitFrom', { age: from }) : to !== null ? p('fitTo', { age: to }) : undefined;
+
+/** One event: the tile, the decisions in it, the ranking as it is set, then the quiet ways on. */
 export function EventPane({ id, done }: PaneProps) {
   const router = useRouter();
   const e = useQuery(api.program.event, { eventId: id });
@@ -128,7 +133,16 @@ export function EventPane({ id, done }: PaneProps) {
       <EventTile eventId={id} kind={e.found && e.review === 'pending' ? p('found') : undefined}>
         {({ dirty, missing }) => <Decisions e={e} dirty={dirty} missing={missing} done={done} />}
       </EventTile>
-      <RankSection event={e} />
+      {/* What is set, as a row: its fields (a choice, two ages, the label) are a page of their own. */}
+      <Section title={t('manage.admin.tier.title')}>
+        <ListRow
+          icon="chart"
+          title={t(`manage.admin.tier.${e.tier ?? 'place'}`)}
+          subtitle={dots(fitAge(e.fitAgeMin, e.fitAgeMax), `${t('manage.admin.hype.title')}: ${t(`manage.admin.hype.${e.hypeOverride ?? 'auto'}`)}`)}
+          accessory="edit"
+          onPress={go(`/manage/admin/event-rank/${e._id}`)}
+        />
+      </Section>
       <Section title={p('links')}>
         {e.placeId ? <ListRow icon="place" title={p('place')} onPress={go(`/manage/admin/place/${e.placeId}`)} /> : null}
         {e.organizerId ? <ListRow icon="store" title={t('manage.admin.openVenue')} onPress={go(`/manage/admin/organizer/${e.organizerId}`)} /> : null}
@@ -139,5 +153,27 @@ export function EventPane({ id, done }: PaneProps) {
         {e.organizerId ? <ListRow icon="edit" title={t('manage.admin.finds.fullForm')} subtitle={p('fullFormHint')} onPress={go(`/manage/${e.organizerId}/event/${e._id}`)} /> : null}
       </Section>
     </>
+  );
+}
+
+/** /manage/admin/event-rank/<id>: an event's tier, the ages it suits and its forced label, with their one save. */
+export function AdminEventRank({ id }: { id: string }) {
+  const router = useRouter();
+  const e = useQuery(api.program.event, { eventId: id });
+  const back = () => (router.canGoBack() ? router.back() : router.replace(`/manage/admin/event/${id}` as Href));
+  return (
+    <AdminScreen title={t('manage.admin.tier.title')} section="program">
+      {e === undefined ? (
+        <PageSkeleton />
+      ) : e ? (
+        <>
+          <DetailTitle>{e.title}</DetailTitle>
+          {/* Mounted once loaded: its fields start from the stored values. */}
+          <RankSection key={e._id} event={e} />
+        </>
+      ) : (
+        <NotFound back={p('title')} onBack={back} />
+      )}
+    </AdminScreen>
   );
 }

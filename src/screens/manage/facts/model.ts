@@ -1,6 +1,15 @@
 // The pure part of the fact cells (docs/tech/ADMIN.md "The fact contract"): which stored keys a fact is, which facts
 // lack, and how a value reads in a cell. No UI and no copy, so it runs under `node --test`.
+import type { Href } from 'expo-router';
+
 import type { EventFact, PlaceFact } from '@convex/lib/facts';
+
+/** The editor of one fact, on its own surface (src/app/fact.tsx): what a cell's tap pushes, and a "next step" button. */
+export const factHref = (kind: 'place' | 'event', id: string, fact: PlaceFact | EventFact) => `/fact?kind=${kind}&id=${encodeURIComponent(id)}&fact=${fact}` as Href;
+
+const CLIP = 120;
+/** A stored value in one line above its editor: a long one (a description) is cut, the field below has it whole. */
+export const clip = (value: string) => (value.length > CLIP ? `${value.slice(0, CLIP).trimEnd()} …` : value);
 
 /** The card keys a fact's editor shows and patches: what goes into `expectOf`. A picture is not compared. */
 export const PLACE_KEYS: Record<PlaceFact, readonly string[]> = {

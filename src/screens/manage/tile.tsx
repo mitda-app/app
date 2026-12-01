@@ -1,5 +1,6 @@
 // The dashboard's tile (docs/design/mockups/admin-rework.html): a thing with its facts as cells, so what is there, what
-// is missing and what is only a guess shows at a glance, and a tap on one fact fixes that fact where it is.
+// is missing and what is only a guess shows at a glance. A tile only shows: a tap on one fact opens that fact's editor
+// on its own surface (the route /fact), nothing that asks for input ever sits between the cells.
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 
@@ -17,7 +18,7 @@ export type FactState = 'ok' | 'missing' | 'guess' | 'waiting';
 // The state is a mark and a border, never colour alone.
 const MARK = { ok: 'check', missing: 'add', guess: 'help', waiting: 'time' } as const;
 
-/** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts, editors and actions. */
+/** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts and actions. */
 export function Tile({ leading, title, subtitle, kind, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; children?: ReactNode }) {
   return (
     <Card>
@@ -50,8 +51,9 @@ export function Facts({ children }: { children: ReactNode }) {
 }
 
 /**
- * One fact as a cell. `value` of a missing fact is what a tap does ("Eintragen"). `open`: its editor shows under the
- * facts right now. Without `onPress` it only says what is there. `origin`: who or what set it, in a word ("KI"), or
+ * One fact as a cell: information, never an input. `value` of a missing fact is what a tap does ("Eintragen"). With
+ * `onPress` it goes somewhere (its editor) and says so with the row's chevron; without, it only says what is there.
+ * `open`: what it opens shows right now (a caller's own detail). `origin`: who or what set it, in a word ("KI"), or
  * why it is missing ("Quelle hatte nichts"); it follows the label. `wide`: a row of its own with up to `lines` lines
  * (a description, tags). An `ok` cell is calm; a missing one is dashed, a guess and a waiting one are outlined.
  */
@@ -98,6 +100,8 @@ export function Fact({
         <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={2} style={{ flex: 1 }}>
           {origin ? `${label} · ${origin}` : label}
         </ThemedText>
+        {/* The one sign that a cell can be changed: the chevron of every row that goes somewhere (`ListRow`). */}
+        {onPress ? <Icon name="chevron" size="inline" color={colors.tertiaryLabel} /> : null}
       </View>
       {/* A live value that changes while you look at it cross-fades. */}
       <Swap id={value}>

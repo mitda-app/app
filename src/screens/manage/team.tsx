@@ -11,6 +11,7 @@ import { Button } from '@/components/button';
 import { ListRow, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Segmented } from '@/components/segmented';
+import { Sheet, SheetHost } from '@/components/sheet';
 import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
@@ -22,11 +23,31 @@ import { formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
 import { useRowAction } from './admin/actions';
-import { Actions, DangerButton, ExpandRow, ListSkeleton, Page, Submit, Tray } from './page';
+import { Actions, DangerButton, ListSkeleton, Page } from './page';
 
 const ROLE_OPTIONS = ROLES.map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
 
-/** Members for everyone on the team; roles, removal and invite links for owners. */
+/** Inviting someone: the role on its own sheet. The new link goes to the share sheet and shows under "open invites". */
+function InviteSheet({ organizerId, share, onClose }: { organizerId: Id<'organizers'>; share: (token: string) => Promise<unknown>; onClose: () => void }) {
+  const createInvite = useMutation(api.team.createInvite);
+  const [role, setRole] = useState<Role>('manager');
+  const { busy, error, run } = useRun();
+  return (
+    <SheetHost onClose={onClose}>
+      <Sheet
+        title={t('manage.team.invite')}
+        body={t('manage.team.inviteHint')}
+        onClose={onClose}
+        status={{ text: error, error: true }}
+        // Shared from the open sheet, which closes afterwards: a share sheet can't come up while this one is leaving.
+        actions={<Button icon="share" label={t('manage.team.createInvite')} busy={busy} onPress={() => run(() => createInvite({ organizerId, role }), ({ token }) => void share(token).finally(onClose))} />}>
+        <Segmented options={ROLE_OPTIONS} value={role} onChange={setRole} />
+      </Sheet>
+    </SheetHost>
+  );
+}
+
+/** Members for everyone on the team; roles, removal and invite links for owners, each on its own sheet. */
 export function ManageTeam({ org }: { org: string }) {
   const organizerId = org as Id<'organizers'>;
   const router = useRouter();
@@ -43,13 +64,11 @@ export function ManageTeam({ org }: { org: string }) {
     const mine = store.getQuery(api.manage.myOrganizers, {});
     if (mine) store.setQuery(api.manage.myOrganizers, {}, { ...mine, organizers: mine.organizers.filter((o) => o._id !== org) });
   });
-  const createInvite = useMutation(api.team.createInvite);
   const revokeInvite = useMutation(api.team.revokeInvite);
-  const [open, setOpen] = useState<string>(); // member whose owner actions are shown
-  const [inviteRole, setInviteRole] = useState<Role>('manager');
-  // The members and invites are rows without a form: their actions answer with a toast. The invite has its own button.
+  const [open, setOpen] = useState<string>(); // member whose owner actions are on the sheet
+  const [inviting, setInviting] = useState(false);
+  // The members and invites are rows without a form: their actions answer with a toast. The invite sheet has its own button.
   const act = useRowAction();
-  const inviting = useRun();
   const shareLink = useShareLink();
 
   if (!team) {
@@ -62,6 +81,9 @@ export function ManageTeam({ org }: { org: string }) {
 
   const me = team.members.find((m) => m.isMe);
   const isOwner = team.myRole === 'owner';
+  const nameOf = (m: { name?: string | null }) => m.name ?? t<string>('manage.team.noName');
+  const opened = isOwner ? team.members.find((m) => m.membershipId === open) : undefined;
+  const close = () => setOpen(undefined);
   // Copying fires its own haptic (copyLink).
   const share = (token: string) => shareLink(`/invite/${token}`, t('manage.team.shareText'), t('manage.team.copied'));
   const leave = (membershipId: Id<'memberships'>) => {
@@ -88,63 +110,25 @@ export function ManageTeam({ org }: { org: string }) {
   return (
     <Page title={t('manage.team.title')}>
       <Section title={t('manage.team.members')}>
-        {team.members.map((m, i) => {
-          const name = m.name ?? t<string>('manage.team.noName');
-          const shown = isOwner && open === m.membershipId;
-          return (
-            <StaggerIn key={m.membershipId} index={i}>
-              <ExpandRow
-                title={name}
-                subtitle={t(`manage.team.role.${m.role}`)}
-                badge={m.isMe ? { label: t('manage.team.you'), tone: 'muted' } : undefined}
-                open={shown}
-                onToggle={isOwner ? () => setOpen(shown ? undefined : m.membershipId) : undefined}
-              />
-              {shown ? (
-                <Tray>
-                  <View style={{ width: '100%' }}>
-                    <Segmented options={ROLE_OPTIONS} value={m.role} onChange={(role) => act(() => setRole({ organizerId, membershipId: m.membershipId, role }), t('manage.team.roleChanged'))} />
-                  </View>
-                  {m.isMe ? null : (
-                    <Button
-                      variant="plain"
-                      tone="destructive"
-                      icon="trash"
-                      label={t('manage.team.remove')}
-                      onPress={() =>
-                        confirm({
-                          title: t('manage.team.remove'),
-                          body: t('manage.team.removeConfirm', { name }),
-                          action: t('manage.team.remove'),
-                          onConfirm: () => act(() => removeMember({ organizerId, membershipId: m.membershipId }), t('manage.team.removed', { name })),
-                        })
-                      }
-                    />
-                  )}
-                </Tray>
-              ) : null}
-            </StaggerIn>
-          );
-        })}
+        {team.members.map((m, i) => (
+          <StaggerIn key={m.membershipId} index={i}>
+            {/* Owners open a member: the role and "remove" are on the member's sheet, the list stays a list. */}
+            <ListRow
+              title={nameOf(m)}
+              subtitle={t(`manage.team.role.${m.role}`)}
+              badge={m.isMe ? { label: t('manage.team.you'), tone: 'muted' } : undefined}
+              onPress={isOwner ? () => setOpen(m.membershipId) : undefined}
+            />
+          </StaggerIn>
+        ))}
         {me ? (
           <DangerButton icon="signOut" label={t('manage.team.leave')} onPress={() => leave(me.membershipId)} />
         ) : null}
       </Section>
 
       {isOwner ? (
-        <Section title={t('manage.team.invite')} footer={t('manage.team.inviteHint')}>
-          <View style={{ padding: space.lg, gap: space.md }}>
-            <Segmented options={ROLE_OPTIONS} value={inviteRole} onChange={setInviteRole} />
-            <Submit
-              icon="share"
-              label={t('manage.team.createInvite')}
-              busyLabel={t('manage.team.createInvite')}
-              busy={inviting.busy}
-              error={inviting.error}
-              // The new link shows under "open invites" and goes straight to the share sheet.
-              onPress={() => inviting.run(() => createInvite({ organizerId, role: inviteRole }), ({ token }) => void share(token))}
-            />
-          </View>
+        <Section>
+          <ListRow icon="add" title={t('manage.team.invite')} subtitle={t('manage.team.inviteHint')} accessory="add" onPress={() => setInviting(true)} />
         </Section>
       ) : null}
       {team.invites.length > 0 ? (
@@ -181,6 +165,38 @@ export function ManageTeam({ org }: { org: string }) {
           <ListRow key={r.value} title={r.label} subtitle={t(`manage.team.roleHint.${r.value}`)} />
         ))}
       </Section>
+
+      {opened ? (
+        <SheetHost onClose={close}>
+          <Sheet
+            title={nameOf(opened)}
+            body={t(`manage.team.roleHint.${opened.role}`)}
+            onClose={close}
+            actions={
+              opened.isMe ? undefined : (
+                <Button
+                  variant="plain"
+                  tone="destructive"
+                  icon="trash"
+                  label={t('manage.team.remove')}
+                  onPress={() => {
+                    // The question is a sheet of its own: this one makes room first.
+                    close();
+                    confirm({
+                      title: t('manage.team.remove'),
+                      body: t('manage.team.removeConfirm', { name: nameOf(opened) }),
+                      action: t('manage.team.remove'),
+                      onConfirm: () => act(() => removeMember({ organizerId, membershipId: opened.membershipId }), t('manage.team.removed', { name: nameOf(opened) })),
+                    });
+                  }}
+                />
+              )
+            }>
+            <Segmented options={ROLE_OPTIONS} value={opened.role} onChange={(role) => act(() => setRole({ organizerId, membershipId: opened.membershipId, role }), t('manage.team.roleChanged'))} />
+          </Sheet>
+        </SheetHost>
+      ) : null}
+      {inviting ? <InviteSheet organizerId={organizerId} share={share} onClose={() => setInviting(false)} /> : null}
     </Page>
   );
 }

@@ -2,13 +2,12 @@
 // series, deals and places as a switch on the same page; the picked event or place opens beside it on the desk.
 import { useQuery } from 'convex/react';
 import { usePathname, useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ListRow, Section } from '@/components/form';
 import { MenuPill } from '@/components/menu-pill';
@@ -22,7 +21,7 @@ import { t } from '@/i18n';
 import { SheetHost } from '../actions';
 import { AdminScreen, ListOrDetail, SearchField, useSelection, VenueFilter } from '../panes';
 import { PlacePane } from '../place';
-import { Week, type Adding } from './days';
+import { Week } from './days';
 import { Rows, type Kind } from './lists';
 import { EventPane } from './pane';
 
@@ -45,13 +44,10 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
   const onList = usePathname().endsWith('/program');
   const { wide, selected, open, swap, done } = useSelection(initial, pathOf(view));
   const [search, setSearch] = useState('');
-  // The search field keeps its own text: a new key empties it.
-  const [searchKey, setSearchKey] = useState(0);
   const [status, setStatus] = useState<string>();
   const [organizerId, setOrganizerId] = useState<Id<'organizers'>>();
   const [flags, setFlags] = useState(NO_FLAGS);
   const [asking, setAsking] = useState(false);
-  const [adding, setAdding] = useState<Adding>();
 
   const organizers = useQuery(api.admin.organizers);
   const { slug } = useCity();
@@ -63,7 +59,6 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
   const show = (next: Kind) => {
     if (next === view) return;
     setStatus(undefined);
-    setAdding(undefined);
     // The view is in the address, and the pick leaves it: an event is not a place.
     if (onList) router.setParams({ view: next, id: undefined } as object);
     else router.replace(`/manage/admin/program?view=${next}` as Href);
@@ -75,13 +70,8 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
   };
   const create = (kind: Kind) => () => {
     setAsking(false);
-    if (kind === 'events') {
-      // The quick form sits in the week, on the picked day: a search would cover it.
-      setSearch('');
-      setSearchKey(searchKey + 1);
-      show('events');
-      return setAdding('pick');
-    }
+    // The quick form is a page of its own: nothing is appended to the week.
+    if (kind === 'events') return router.push('/manage/admin/event/new' as Href);
     if (kind === 'places') {
       if (!wide || !onList) return router.push('/manage/admin/place/new' as Href);
       return router.setParams({ view: 'places', id: 'new' } as object);
@@ -97,14 +87,18 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
     </Appear>
   );
   const pictures = view === 'places' || view === 'events';
-  const filter = { search, status, organizerId, noImage: pictures && flags.noImage, stale: view === 'places' && flags.stale, review: flags.review, gaps: view === 'places' && flags.gaps };
+  // One object per filter state: the week's memoized days and the list's key compare it.
+  const filter = useMemo(
+    () => ({ search, status, organizerId, noImage: pictures && flags.noImage, stale: view === 'places' && flags.stale, review: flags.review, gaps: view === 'places' && flags.gaps }),
+    [search, status, organizerId, pictures, flags, view],
+  );
   const week = view === 'events' && !search;
 
   return (
     <AdminScreen
       title={p('title')}
       section="program"
-      accessory={<Button variant="tonal" icon="add" label={t('manage.admin.new')} onPress={() => setAsking(true)} />}
+      add={{ label: t('manage.admin.new'), onPress: () => setAsking(true) }}
       detail={view === 'events' ? (selected ? <EventPane key={selected} id={selected} swap={swap} done={done} /> : null) : view === 'places' ? (selected ? <PlacePane key={selected} id={selected} swap={swap} done={done} /> : null) : undefined}>
       <View style={{ gap: space.md }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
@@ -112,7 +106,7 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
             <Chip key={v} label={t(`manage.admin.tab.${v}`)} selected={v === view} onPress={() => show(v)} />
           ))}
         </ScrollView>
-        <SearchField key={searchKey} label={p('search')} onSearch={setSearch} autoFocus={false} />
+        <SearchField label={p('search')} onSearch={setSearch} autoFocus={false} />
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
           {view === 'places' ? flag('stale') : null}
           {view === 'places' ? flag('gaps') : null}
@@ -134,7 +128,7 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
       <Animated.View layout={slide}>
         <Swap id={week ? 'week' : view}>
           {week ? (
-            <Week wide={wide} filter={filter} selected={selected} onOpen={open} adding={adding} setAdding={setAdding} day={day} />
+            <Week wide={wide} filter={filter} selected={selected} onOpen={open} day={day} />
           ) : (
             <Rows view={view} filter={filter} selected={selected} open={open} onReset={reset} onNew={() => setAsking(true)} />
           )}

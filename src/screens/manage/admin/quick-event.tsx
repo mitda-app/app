@@ -1,5 +1,6 @@
-// The quick form (`finds.saveEvent`): add an event at any place of the city from the Eingang ("Event hinzufügen"), or
-// fill in what a found one lacks. The venue form stays one tap away for everything else (programme, picture, awareness).
+// The quick form (`finds.saveEvent`): add an event at any place of the city ("Event hinzufügen" in the Eingang and the
+// Programm, on its own page /manage/admin/event/new), or fill in what a found one lacks. The venue form stays one tap
+// away for everything else (programme, picture, awareness).
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
@@ -13,6 +14,7 @@ import { ChoiceChips, DateTimeField, Field, ListRow, MoneyField, Section, Switch
 import { Appear, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EVENT_CATEGORIES } from '@/utils/categories';
@@ -20,6 +22,7 @@ import { EVENT_CATEGORIES } from '@/utils/categories';
 import { EventPresets, PickOne } from '../content/shared';
 import { DescriptionField } from '../description';
 import { Submit } from '../page';
+import { AdminScreen, ListSkeleton } from './panes';
 
 type Found = FunctionReturnType<typeof api.finds.newEvents>[number];
 type Picked = { _id: Id<'places'>; name: string };
@@ -59,9 +62,9 @@ export function PlacePicker({ cityId, value, onChange }: { cityId: Id<'cities'>;
 
 /**
  * The quick form. `event`: a found event (its gaps are named on top and go as they are filled; "Speichern & freigeben"
- * publishes it); none: a new event, live on save. `onDone` closes the form.
+ * publishes it); none: a new event, live on save. `onDone` closes the form; after a save it gets the event's id.
  */
-export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?: Found; cityId: Id<'cities'>; /** A new event's start (Programm: the day it was added on). */ startsAt?: number; onDone: () => void }) {
+export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?: Found; cityId: Id<'cities'>; /** A new event's start (Programm: the day it was added on). */ startsAt?: number; onDone: (savedId?: string) => void }) {
   const router = useRouter();
   const save = useMutation(api.finds.saveEvent);
   const { busy, error, run } = useRun();
@@ -99,7 +102,11 @@ export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?:
       description: description.trim() ? description : event?.description ? '' : undefined,
       publish,
     };
-    if (await run(() => save(args), event ? f(publish ? 'filledLive' : 'filled') : f('added'))) onDone();
+    let savedId: string | undefined;
+    const call = async () => {
+      savedId = await save(args);
+    };
+    if (await run(call, event ? f(publish ? 'filledLive' : 'filled') : f('added'))) onDone(savedId);
   };
 
   return (
@@ -157,8 +164,23 @@ export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?:
         {event?.organizerId ? (
           <Button variant="plain" icon="edit" label={f('fullForm')} onPress={() => router.push(`/manage/${event.organizerId}/event/${event._id}` as Href)} />
         ) : null}
-        <Button variant="plain" label={t('manage.admin.finds.close')} onPress={onDone} />
+        <Button variant="plain" label={t('manage.admin.finds.close')} onPress={() => onDone()} />
       </Submit>
     </>
+  );
+}
+
+/**
+ * /manage/admin/event/new(?start=<ms>): the quick form on its own page, in the admin's current region. Saved, the new
+ * event's page takes this one's place (back is where the form was opened from).
+ */
+export function AdminNewEvent({ start }: { start?: number }) {
+  const router = useRouter();
+  const { city } = useCity();
+  const back = () => (router.canGoBack() ? router.back() : router.replace('/manage/admin/program' as Href));
+  return (
+    <AdminScreen title={f('addEvent')} section="program">
+      {city ? <QuickEvent cityId={city._id} startsAt={start} onDone={(id) => (id ? router.replace(`/manage/admin/event/${id}` as Href) : back())} /> : <ListSkeleton rows={4} thumb={false} />}
+    </AdminScreen>
   );
 }

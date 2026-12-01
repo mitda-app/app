@@ -16,6 +16,7 @@ export const de = {
   // The venue's tabs (screens/manage/venue/shell.tsx) and the way out of a tab's first page.
   tab: { today: 'Heute', program: 'Programm', messages: 'Nachrichten', place: 'Place', unread: { one: '1 ungelesen', other: '%{count} ungelesen' } },
   leave: { list: 'Zu allen Places', app: 'Zurück zur App' },
+  links: { add: 'Link hinzufügen', addHint: 'Füg den Link ein. Titel und Bild holen wir selbst.', inFeed: 'In Entdecken' },
   // "Heute" (home.tsx): one line under the name while the venue is setting up, and the blocks of the page.
   home: {
     line: {
@@ -292,6 +293,7 @@ export const en: typeof de = {
   standing: { live: 'Everything goes live at once', setup: 'Setting up: we take a quick look at the first entries', suspended: 'Paused. Write to us if you have questions.' },
   tab: { today: 'Today', program: 'Programme', messages: 'Messages', place: 'Place', unread: { one: '1 unread', other: '%{count} unread' } },
   leave: { list: 'To all Places', app: 'Back to the app' },
+  links: { add: 'Add a link', addHint: 'Paste the link. We fetch the title and picture ourselves.', inFeed: 'In Discover' },
   home: {
     line: {
       hidden: 'We are publishing your place right now.',

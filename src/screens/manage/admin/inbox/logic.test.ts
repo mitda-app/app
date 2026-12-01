@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, step, typing, viewCounts, waited, without } from './logic.ts';
+import { dueIn, isFound, keyAction, lacks, laneOf, nextKey, step, swipeOf, typing, viewCounts, viewLane, waited, without } from './logic.ts';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -102,4 +102,24 @@ test('a row names what the feed would lack', () => {
   assert.deepEqual(lacks({ ...full, placeId: null, image: null }), ['place', 'picture']);
   assert.deepEqual(lacks({ ...full, priceMin: null }), ['price']);
   assert.deepEqual(lacks({ ...full, priceMin: null, isFree: true, categories: [] }), ['categories']); // free needs no price
+});
+
+test('the address names a lane, anything else is all of them', () => {
+  assert.equal(viewLane('find'), 'find');
+  assert.equal(viewLane('nope'), 'all');
+  assert.equal(viewLane(undefined), 'all');
+});
+
+test('a swipe is the main decision only where it needs no second look', () => {
+  const event = { placeId: 'p', categories: ['club'], isFree: true, priceMin: null, image: 'i', source: 'organizer' };
+  assert.equal(swipeOf({ lane: 'review', kind: 'event', card: event }), 'approve');
+  assert.equal(swipeOf({ lane: 'review', kind: 'event', card: { ...event, image: null } }), null); // gaps: the tile names them
+  assert.equal(swipeOf({ lane: 'look', kind: 'event', card: { ...event, image: null } }), 'seen');
+  assert.equal(swipeOf({ lane: 'look', kind: 'place', card: {} }), 'seen');
+  assert.equal(swipeOf({ lane: 'review', kind: 'awareness', card: {} }), 'awareness');
+  assert.equal(swipeOf({ lane: 'review', kind: 'placeChange', card: {} }), 'approve');
+  assert.equal(swipeOf({ lane: 'find', kind: 'foundPlace', card: {} }), 'check');
+  assert.equal(swipeOf({ lane: 'find', kind: 'ask', card: {} }), null);
+  assert.equal(swipeOf({ lane: 'request', kind: 'join', card: {} }), null);
+  assert.equal(swipeOf({ lane: 'report', kind: 'report', card: {} }), null);
 });

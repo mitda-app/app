@@ -1,5 +1,6 @@
-// The page of one place, for admins (docs/tech/ADMIN.md "Rework v4"): its tile with every fact edited in place, then
-// what only we set, each saved where it is. Only a new place has a form, and a short one: the rest is filled in as facts.
+// The page of one place, for admins (docs/tech/ADMIN.md "Rework v4"): its tile with its facts, then what only we set as
+// cells that say what is stored. The page has no fields: a tap on a cell opens a choice in a sheet, an ask, or (the
+// site's size and entrances, which is a map) its own page. Only a new place has a form, and a short one.
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
@@ -8,11 +9,11 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { OVERRIDES, type HypeOverride } from '@convex/lib/hype';
 import { TIERS } from '@convex/lib/rank';
-import { Button } from '@/components/button';
-import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
-import { Appear } from '@/components/motion';
+import { ChoiceChips, Field, ListRow, Section, useLeaveGuard } from '@/components/form';
 import type { LatLng } from '@/components/pin-picker';
+import { Sheet } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
@@ -24,18 +25,20 @@ import { formatDate } from '@/utils/format';
 import { PLACE_PRESETS } from '@/utils/presets';
 
 import { AddressField } from '../address-field';
-import { HypeSection } from '../content/rank';
 import { PlaceTile } from '../facts/place';
 import { gapLabel } from '../gaps';
 import { LinksSection } from '../links';
-import { Actions, NotFound, PageSkeleton, SegmentedRow } from '../page';
-import { useRowAction } from './actions';
-import { AdminScreen, dots, Submit, VenueFilter, type PaneProps } from './panes';
+import { NotFound, PageSkeleton } from '../page';
+import { Fact, Facts } from '../tile';
+import { SheetHost, useRowAction } from './actions';
+import { AdminScreen, DetailTitle, dots, Submit, VenueFilter, type PaneProps } from './panes';
 import { EntrancesSection, PinField, type Entrance } from './pin';
 
 type Place = NonNullable<FunctionReturnType<typeof api.adminContent.place>>;
 
 const TIER_OPTIONS = TIERS.map((value) => ({ value, label: t(`manage.admin.tier.${value}`) }));
+const HYPE_OPTIONS = (['auto', ...OVERRIDES] as const).map((value) => ({ value, label: t(`manage.admin.hype.${value}`) }));
+const sitePath = (id: string) => `/manage/admin/place-site/${id}`;
 const PRESETS = Object.keys(PLACE_PRESETS).map((value) => ({ value, label: t(`manage.shell.preset.${value}`) }));
 const padded = { padding: space.lg } as const;
 
@@ -94,55 +97,114 @@ function Create({ swap }: Pick<PaneProps, 'swap'>) {
   );
 }
 
+/** One choice in a sheet: a tap on another option saves it and closes. `hint`: what the choice means, as fine print. */
+function ChoiceSheet<T extends string>({ title, hint, options, value, onPick, onClose }: { title: string; hint: string; options: readonly { value: T; label: string }[]; value: T; onPick: (value: T) => void; onClose: () => void }) {
+  return (
+    <SheetHost onClose={onClose}>
+      <Sheet title={title} footnote={hint} onClose={onClose}>
+        <Section>
+          <ChoiceChips
+            single
+            options={options}
+            value={[value]}
+            onChange={([next]) => {
+              onClose();
+              if (next !== value) onPick(next);
+            }}
+          />
+        </Section>
+      </Sheet>
+    </SheetHost>
+  );
+}
+
 /**
- * Visible or hidden, and "Stimmt noch", under the tile's cells. `dirty`: an editor holds unsaved changes, so the place
- * is not published as it stands on screen (contract rule 6). Publishing with gaps names them first, and never blocks.
+ * What only we set, as cells under the place's facts: visible or hidden, when it was last checked, the site's size, the
+ * ranking and the forced label. Each says what is stored; a tap asks (visible, "Stimmt noch"), opens a choice in a sheet
+ * or the site's page. `dirty`: an editor holds unsaved changes, so the place is not published as it stands on screen
+ * (contract rule 6). Publishing with gaps names them first, and never blocks.
  */
-function Visibility({ place, dirty }: { place: Place; dirty: boolean }) {
+function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
+  const router = useRouter();
   const act = useRowAction();
   const updatePlace = useMutation(api.admin.updatePlace);
+  const [choosing, setChoosing] = useState<'tier' | 'hype'>();
+  const close = () => setChoosing(undefined);
   const published = place.status === 'published';
   const gaps = place.gaps.map(gapLabel).join(' · ');
   const set = (status: Place['status'], done: string) => () => void act(() => updatePlace({ placeId: place._id, status }), done);
-  const publish = set('published', t('manage.venues.published'));
+  const visibility = () =>
+    published
+      ? confirm({ title: t('manage.venues.place.hideTitle', { name: place.name }), body: t('manage.venues.place.hideBody'), action: t('manage.venues.place.hide'), destructive: false, onConfirm: set('hidden', t('manage.venues.place.hiddenDone')) })
+      : confirm({
+          title: t('manage.venues.publishTitle', { name: place.name }),
+          body: gaps ? t('manage.admin.publishWithGaps', { list: gaps }) : t('manage.venues.publishBody', { address: place.address }),
+          action: t('manage.venues.place.publish'),
+          destructive: false,
+          onConfirm: set('published', t('manage.venues.published')),
+        });
+  const check = () =>
+    confirm({
+      title: t('manage.venues.place.checkTitle', { name: place.name }),
+      body: t('manage.venues.place.checkBody'),
+      action: t('manage.admin.stillRight'),
+      destructive: false,
+      onConfirm: () => void act(() => updatePlace({ placeId: place._id, verified: true }), t('manage.admin.verifiedDone')),
+    });
+  const hype = place.hypeOverride ?? 'auto';
   return (
     <View style={{ gap: space.sm }}>
-      <ThemedText variant="subhead" tone="secondaryLabel">
-        {dots(t(published ? 'manage.venues.place.isVisible' : 'manage.venues.place.isHidden'), t(place.stale ? 'manage.admin.verifiedStale' : 'manage.admin.verifiedAt', { date: formatDate(place.verifiedAt) }))}
+      <ThemedText variant="caption" tone="secondaryLabel">
+        {t('manage.venues.place.ours')}
       </ThemedText>
+      <Facts>
+        <Fact
+          label={t('manage.venues.place.visibility')}
+          value={t(published ? 'manage.venues.place.visible' : 'manage.venues.place.hidden')}
+          state={published ? 'ok' : 'missing'}
+          onPress={dirty ? undefined : visibility}
+        />
+        <Fact label={t('manage.venues.place.checked')} value={formatDate(place.verifiedAt)} state={place.stale ? 'guess' : 'ok'} origin={place.stale ? t('manage.venues.place.stale') : undefined} onPress={check} />
+        <Fact
+          label={t('manage.venues.place.siteTitle')}
+          value={place.radiusM ? dots(t('manage.venues.place.siteRadius', { m: place.radiusM }), t('manage.venues.place.siteEntrances', { count: place.entrances.length })) : t('manage.venues.place.sitePoint')}
+          onPress={() => router.push(sitePath(place._id) as Href)}
+        />
+        <Fact label={t('manage.admin.tier.title')} value={t(`manage.admin.tier.${place.tier}`)} onPress={() => setChoosing('tier')} />
+        <Fact
+          label={t('manage.admin.hype.title')}
+          value={t(`manage.admin.hype.${hype}`)}
+          origin={hype === 'auto' ? t(`manage.admin.hype.${place.hype ?? 'none'}`) : undefined}
+          onPress={() => setChoosing('hype')}
+        />
+      </Facts>
       <StatusLine text={dirty ? t('manage.venues.place.saveFirst') : undefined} />
-      <Actions>
-        {published ? (
-          <Button
-            variant="tonal"
-            icon="eyeOff"
-            label={t('manage.venues.place.hide')}
-            disabled={dirty}
-            onPress={() =>
-              confirm({ title: t('manage.venues.place.hideTitle', { name: place.name }), body: t('manage.venues.place.hideBody'), action: t('manage.venues.place.hide'), destructive: false, onConfirm: set('hidden', t('manage.venues.place.hiddenDone')) })
-            }
-          />
-        ) : (
-          <Button
-            variant="tonal"
-            icon="eye"
-            label={t('manage.venues.place.publish')}
-            disabled={dirty}
-            onPress={() =>
-              gaps
-                ? confirm({ title: t('manage.venues.publishTitle', { name: place.name }), body: t('manage.admin.publishWithGaps', { list: gaps }), action: t('manage.venues.place.publish'), destructive: false, onConfirm: publish })
-                : publish()
-            }
-          />
-        )}
-        <Button variant="tonal" icon="shield" label={t('manage.admin.stillRight')} onPress={() => void act(() => updatePlace({ placeId: place._id, verified: true }), t('manage.admin.verifiedDone'))} />
-      </Actions>
+      {choosing === 'tier' ? (
+        <ChoiceSheet
+          title={t('manage.admin.tier.title')}
+          hint={t('manage.admin.tier.hint')}
+          options={TIER_OPTIONS}
+          value={place.tier}
+          onPick={(tier) => void act(() => updatePlace({ placeId: place._id, tier }), t('manage.venues.place.tierSaved'))}
+          onClose={close}
+        />
+      ) : null}
+      {choosing === 'hype' ? (
+        <ChoiceSheet<HypeOverride | 'auto'>
+          title={t('manage.admin.hype.title')}
+          hint={t('manage.admin.hype.hint', { now: t(`manage.admin.hype.${place.hype ?? 'none'}`) })}
+          options={HYPE_OPTIONS}
+          value={hype}
+          onPick={(next) => void act(() => updatePlace({ placeId: place._id, hypeOverride: next === 'auto' ? null : next }), t('manage.venues.place.hypeSaved'))}
+          onClose={close}
+        />
+      ) : null}
     </View>
   );
 }
 
-/** A big site's reach and its ways in, saved together and on their own: the entrances are checked against the reach. */
-function Site({ place }: { place: Place }) {
+/** A big site's reach and its ways in, saved together: the entrances are checked against the reach. The body of its own page. */
+function Site({ place, onDone }: { place: Place; onDone: () => void }) {
   const updatePlace = useMutation(api.admin.updatePlace);
   const { busy, error, run } = useRun();
   const stored = { radius: place.radiusM ? String(place.radiusM) : '', entrances: place.entrances.map((e) => ({ name: e.name ?? '', lat: e.lat, lng: e.lng })) };
@@ -151,42 +213,33 @@ function Site({ place }: { place: Place }) {
   const [entrances, setEntrances] = useState<Entrance[]>(() => stored.entrances.map((e, i) => ({ ...e, key: i + 1 })));
   const value = entrances.map(({ name, lat, lng }) => ({ name, lat, lng }));
   const dirty = radius !== stored.radius || JSON.stringify(value) !== JSON.stringify(stored.entrances);
+  const allow = useLeaveGuard(dirty);
   const radiusM = Number(radius);
+  const save = async () => {
+    // Both always go along: 0 and [] make the place a point without entrances again.
+    if (!(await run(() => updatePlace({ placeId: place._id, radiusM, entrances: value }), t('manage.venues.place.siteSaved')))) return;
+    allow();
+    onDone();
+  };
   return (
     <>
-      <Section title={t('manage.venues.place.siteTitle')} footer={t('manage.admin.siteHint')}>
+      <DetailTitle>{place.name}</DetailTitle>
+      <Section footer={t('manage.admin.siteHint')}>
         <Field label={t('manage.admin.siteRadius')} value={radius} onChangeText={(text) => setRadius(text.replace(/\D/g, ''))} placeholder="0" keyboardType="number-pad" maxLength={4} />
       </Section>
       <EntrancesSection pin={{ lat: place.lat, lng: place.lng }} radiusM={radiusM} value={entrances} onChange={setEntrances} />
-      {dirty ? (
-        <Appear>
-          {/* Both always go along: 0 and [] make the place a point without entrances again. */}
-          <Submit variant="tonal" label={t('manage.shell.save')} busy={busy} error={error} onPress={() => run(() => updatePlace({ placeId: place._id, radiusM, entrances: value }), t('manage.venues.place.siteSaved'))} />
-        </Appear>
-      ) : null}
+      <Submit label={t('manage.shell.save')} busy={busy} disabled={!dirty} error={error} onPress={save} />
     </>
   );
 }
 
 function PlacePage({ place }: { place: Place }) {
   const router = useRouter();
-  const act = useRowAction();
-  const updatePlace = useMutation(api.admin.updatePlace);
   const go = (path: string) => () => router.push(path as Href);
   const org = place.organizerId;
   return (
     <>
-      <PlaceTile placeId={place._id}>{({ dirty }) => <Visibility place={place} dirty={dirty} />}</PlaceTile>
-      <Site place={place} />
-      {/* A single choice saves on the tap. */}
-      <Section title={t('manage.admin.tier.title')} footer={t('manage.admin.tier.hint')}>
-        <SegmentedRow options={TIER_OPTIONS} value={place.tier} onChange={(tier) => void act(() => updatePlace({ placeId: place._id, tier }), t('manage.venues.place.tierSaved'))} />
-      </Section>
-      <HypeSection
-        computed={place.hype}
-        value={place.hypeOverride ?? 'auto'}
-        onChange={(hype) => void act(() => updatePlace({ placeId: place._id, hypeOverride: hype === 'auto' ? null : hype }), t('manage.venues.place.hypeSaved'))}
-      />
+      <PlaceTile placeId={place._id}>{({ dirty }) => <Ours place={place} dirty={dirty} />}</PlaceTile>
       <LinksSection placeId={place._id} />
       <Section>
         {org ? <ListRow icon="add" title={t('manage.admin.eventHere')} onPress={go(`/manage/${org}/event/new?place=${place._id}`)} /> : null}
@@ -216,6 +269,18 @@ export function AdminPlace({ id }: { id: string }) {
   return (
     <AdminScreen title={t(id === 'new' ? 'manage.admin.newPlace' : 'manage.venues.place.title')} section="organizers">
       <PlacePane key={id} id={id} swap={(next) => router.replace(`/manage/admin/place/${next}` as Href)} done={back} />
+    </AdminScreen>
+  );
+}
+
+/** /manage/admin/place-site/<id>: the size of a big site and its entrances, on a page of its own (a map and a row per entrance). */
+export function AdminPlaceSite({ id }: { id: string }) {
+  const router = useRouter();
+  const place = useQuery(api.adminContent.place, { placeId: id });
+  const back = () => (router.canGoBack() ? router.back() : router.replace(`/manage/admin/place/${id}` as Href));
+  return (
+    <AdminScreen title={t('manage.venues.place.siteTitle')} section="organizers">
+      {place === undefined ? <PageSkeleton /> : place ? <Site key={place._id} place={place} onDone={back} /> : <NotFound back={t('manage.shell.notice.back')} onBack={back} />}
     </AdminScreen>
   );
 }

@@ -1,7 +1,9 @@
 // The inbox tile (docs/tech/ADMIN.md "Inbox", "The fact contract"): the thing with its facts as cells, fixed where they
 // are, and the decision in the tile. One component per kind; the screen (../index.tsx) owns the list, the selection
-// and the keys. What the sources ask and found: ./finds.tsx.
+// and the keys. A tile shows information only: whatever asks for input is a sheet (a reason, a venue) or a page
+// (./pages.tsx: the answer to a conversation, the pin of a new venue). What the sources ask and found: ./finds.tsx.
 import { useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
@@ -9,9 +11,9 @@ import { View } from 'react-native';
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { Button } from '@/components/button';
-import { Section } from '@/components/form';
 import { Appear } from '@/components/motion';
-import type { LatLng } from '@/components/pin-picker';
+import { Sheet, SheetHost } from '@/components/sheet';
+import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
@@ -26,11 +28,11 @@ import { Actions, InfoCard, ThumbIcon } from '../../page';
 import { Diff, Tile } from '../../tile';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
 import { dots, VenueFilter } from '../panes';
-import { PinField } from '../pin';
-import { AdminThread } from '../thread';
-import { useClaim, useDecisions, type Entry, type EntryOf } from './decide';
+import { ThreadView, useThreadPages } from '../../thread/view';
+import type { ThreadAbout, ThreadTarget } from '../thread';
+import { setJoined, useClaim, useDecisions, type Entry, type EntryOf } from './decide';
 import { Ask, FoundPlace } from './finds';
-import { category, Cells, Decide, grow, Inset, ReasonBox, stack, STILL, useKeys, web, type Cell, type KindProps, type Props, type TileState } from './kit';
+import { category, Cells, Decide, grow, stack, STILL, useKeys, web, WordsSheet, type Cell, type KindProps, type Props, type TileState } from './kit';
 import { isFound, waited } from './logic';
 
 export type { CardKeys } from './kit';
@@ -192,7 +194,6 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
           <Decide
             state={state}
             locked={locked}
-            hidden={asking}
             onKeys={onKeys}
             wide={wide}
             // The feed would show an event's gaps as they are; a name change is not about the profile's gaps.
@@ -228,14 +229,14 @@ function Review({ entry, bulk, onDecided, onKeys, wide, locked }: KindProps<'eve
       {locked || !asking ? null : found ? (
         <DiscardSheet eventId={entry.id} onClose={() => setAsking(false)} onDone={onDecided} />
       ) : (
-        <ReasonBox
+        <WordsSheet
           title={t('manage.inbox.returnTitle')}
           hint={t('manage.inbox.returnHint')}
           action={t('manage.inbox.return')}
           fill={{ venue, title: entry.title }}
           required
           onSubmit={(reason) => decide(false, reason)}
-          onCancel={() => setAsking(false)}
+          onClose={() => setAsking(false)}
         />
       )}
     </>
@@ -265,7 +266,6 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
           <Decide
             state={state}
             locked={locked}
-            hidden={asking}
             onKeys={onKeys}
             wide={wide}
             mainKey="seen"
@@ -276,7 +276,7 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
         )}
       />
       {asking && !locked ? (
-        <ReasonBox
+        <WordsSheet
           title={t('manage.inbox.pullTitle')}
           hint={t(entry.kind === 'place' ? 'manage.inbox.pullHintPlace' : 'manage.inbox.pullHint', { venue })}
           action={t('manage.inbox.pull')}
@@ -286,7 +286,7 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
             onDecided();
             run(() => pull({ kind: entry.kind, id: entry.id, reason: reason! }), t('manage.inbox.pulled', { venue }));
           }}
-          onCancel={() => setAsking(false)}
+          onClose={() => setAsking(false)}
         />
       ) : null}
     </>
@@ -318,7 +318,6 @@ function Awareness({ entry, onDecided, onKeys, wide, locked }: KindProps<'awaren
       <Decide
         state={state}
         locked={locked}
-        hidden={asking}
         onKeys={onKeys}
         wide={wide}
         main={{ label: t('manage.admin.approve'), run: () => decide(true) }}
@@ -339,54 +338,80 @@ function Awareness({ entry, onDecided, onKeys, wide, locked }: KindProps<'awaren
         </PlaceTile>
       )}
       {asking && !locked ? (
-        <ReasonBox
+        <WordsSheet
           title={t('manage.inbox.returnTitle')}
           hint={t('manage.inbox.returnHint')}
           action={t('manage.inbox.return')}
           fill={{ venue: venueName(entry), title: a.title }}
           onSubmit={(reason) => decide(false, reason)}
-          onCancel={() => setAsking(false)}
+          onClose={() => setAsking(false)}
         />
       ) : null}
     </>
   );
 }
 
-/** join | claim: who asks, as cells; the pin and "gleich veröffentlichen" of a join are cells too, set in the tile. */
-function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join' | 'claim'>) {
+type ThreadPage = FunctionReturnType<typeof api.threads.adminGet>;
+// A tile shows the end of the conversation, enough to know what to answer.
+const TALK = 3;
+
+/** A conversation to read, in a tile: its last messages (`whole`: all of them). Writing is the thread page's. `wait`: there are messages, so their room is held while they load. */
+function Talk({ target, whole, wait }: { target: ThreadTarget; whole?: boolean; wait?: boolean }) {
+  const pages = useThreadPages<ThreadPage>(api.threads.adminGet, target);
+  const [now] = useState(() => Date.now());
+  const data = pages.first;
+  if (!data) return wait ? <Skeleton height={space.xxxl * 2} /> : null;
+  if (pages.messages.length === 0) return null;
+  return (
+    <Appear>
+      <ThreadView
+        messages={whole ? pages.messages : pages.messages.slice(-TALK)}
+        viewer="admin"
+        name={data.name}
+        org={data.organizerId as string | undefined}
+        now={now}
+        more={whole && pages.more}
+        loadingMore={pages.loadingMore}
+        onMore={pages.loadMore}
+        empty={null}
+      />
+    </Appear>
+  );
+}
+
+/** The page where a conversation is answered (./pages.tsx `AdminInboxThread`). */
+const threadPage = (target: ThreadTarget, about?: ThreadAbout) =>
+  ({ pathname: '/manage/admin/thread', params: { ...target, ...(about && { aboutKind: about.kind, aboutId: about.id, aboutTitle: about.title }) } }) as unknown as Href;
+
+/** What an accepted request says, and the way to the new venue for the list. `took`: it took over a listing that was there. */
+export const accepted = (r: { kind: string; venueName: string }, took: boolean) => (done: FunctionReturnType<typeof api.admin.approveRequest>) => {
+  if (r.kind !== 'join' || took) return t('manage.inbox.claimed', { name: r.venueName });
+  setJoined({ organizerId: done.organizerId, name: r.venueName });
+  return t(done.published ? 'manage.inbox.joinedLive' : 'manage.inbox.joinedHidden', { name: r.venueName });
+};
+
+/**
+ * join | claim: who asks, as cells. "Annehmen" takes it as it came (the pin of the address or the listing, live when
+ * the address was found); another pin or "erst versteckt" is set on the accept page (./pages.tsx), and a join whose
+ * address came without a position goes there first.
+ */
+function Request({ entry, onDecided, onKeys, locked }: KindProps<'join' | 'claim'>) {
+  const router = useRouter();
   const run = useRowAction();
   const { approveRequest, rejectRequest } = useDecisions();
   const r = entry.card;
   const join = r.kind === 'join';
-  const start = r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : null;
-  const [pin, setPin] = useState<LatLng | null>(start);
-  const [moved, setMoved] = useState(false);
-  const [publish, setPublish] = useState(r.located);
-  // A join without a position starts with the map open: its pin is a guess in the city centre.
-  const [mapOpen, setMapOpen] = useState(join && !r.located);
   const [asking, setAsking] = useState(false);
   useKeys(onKeys, null); // a new venue is created by hand, never by a key
 
-  // A claim keeps the listing's pin unless it was moved; a join always sends the one it shows.
-  const at = join || moved ? (pin ?? {}) : {};
+  // A claim keeps the listing's pin; a join sends the one its address gave.
+  const at = join && r.lat != null && r.lng != null ? { lat: r.lat, lng: r.lng } : {};
   const accept = (placeId?: Id<'places'>) => {
     onDecided();
-    run(
-      () => approveRequest({ requestId: r._id, ...at, ...(placeId && { placeId }), ...(join && !placeId && { publish }) }),
-      (done) => {
-        if (join && !placeId) {
-          onJoined({ organizerId: done.organizerId, name: r.venueName });
-          return t(done.published ? 'manage.inbox.joinedLive' : 'manage.inbox.joinedHidden', { name: r.venueName });
-        }
-        return t('manage.inbox.claimed', { name: r.venueName });
-      },
-    );
+    run(() => approveRequest({ requestId: r._id, ...at, ...(placeId && { placeId }), ...(join && !placeId && { publish: r.located }) }), accepted(r, !!placeId));
   };
-  const movePin = (next: LatLng) => {
-    setPin(next);
-    setMoved(true);
-  };
-  const guessed = join && !r.located && !moved;
+  const guessed = join && !r.located;
+  const toAccept = () => router.push({ pathname: '/manage/admin/accept', params: { entry: entry.key } } as unknown as Href);
 
   return (
     <>
@@ -400,37 +425,30 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
             !join && { label: c('profile'), value: r.gaps.length > 0 ? r.gaps.map(gapLabel).join(' · ') : val('complete'), state: r.gaps.length > 0 ? 'missing' : 'ok', wide: true },
             r.match && { label: c('match'), value: `${r.match.name}, ${r.match.address}`, state: 'guess', wide: true },
             r.nudgedAt != null && { label: c('nudged'), value: formatDate(r.nudgedAt), state: 'waiting' },
-            {
-              label: c('pin'),
-              value: val(moved ? 'pinMoved' : !join ? 'pinListing' : r.located ? 'pinAddress' : 'pinCentre'),
-              state: guessed ? 'guess' : 'ok',
-              open: mapOpen,
-              onPress: locked ? undefined : () => setMapOpen(!mapOpen),
-            },
-            // A single choice: the tap sets it.
-            join && { label: c('visible'), value: val(publish ? 'publishNow' : 'publishLater'), onPress: locked ? undefined : () => setPublish(!publish) },
+            // Both lead to the accept page, where they are set.
+            { label: c('pin'), value: val(!join ? 'pinListing' : r.located ? 'pinAddress' : 'pinCentre'), state: guessed ? 'guess' : 'ok', onPress: locked ? undefined : toAccept },
+            join && { label: c('visible'), value: val(r.located ? 'publishNow' : 'publishLater'), onPress: locked ? undefined : toAccept },
           ]}
         />
-        {mapOpen ? (
-          <Appear style={stack}>
-            <Inset>
-              <PinField value={pin} onChange={movePin} address={r.address} />
-            </Inset>
-            {join ? quiet(t(r.located ? 'manage.inbox.pinLocated' : 'manage.inbox.pinGuessed')) : null}
-          </Appear>
-        ) : null}
         {r.message ? words(`„${r.message}“`) : null}
-        {join && !publish ? quiet(t('manage.admin.joinNext')) : null}
-        {locked || asking ? null : (
+        {/* What was asked back and answered so far; "Erst nachfragen" writes on. */}
+        <Talk target={{ requestId: r._id }} />
+        {locked ? null : (
           <Actions>
-            <Button variant="tonal" icon="check" label={t('manage.inbox.accept')} style={grow} onPress={() => accept()} />
+            {guessed ? (
+              <Button variant="tonal" icon="place" label={t('manage.inbox.acceptPin')} style={grow} onPress={toAccept} />
+            ) : (
+              <Button variant="tonal" icon="check" label={t('manage.inbox.accept')} style={grow} onPress={() => accept()} />
+            )}
             {r.match ? <Button variant="plain" icon="store" label={t('manage.admin.takeOver')} style={grow} onPress={() => accept(r.match!.placeId)} /> : null}
+            {/* Ask the requester first: the conversation moves to the venue on approval. */}
+            <Button variant="plain" icon="crew" label={t('manage.inbox.askFirst')} style={grow} onPress={() => router.push(threadPage({ requestId: r._id }, { kind: 'request', id: r._id, title: r.venueName }))} />
             <Button variant="plain" tone="destructive" label={t('manage.inbox.decline')} style={grow} onPress={() => setAsking(true)} />
           </Actions>
         )}
       </Tile>
       {asking && !locked ? (
-        <ReasonBox
+        <WordsSheet
           title={t('manage.inbox.declineTitle')}
           hint={t('manage.inbox.declineHint')}
           action={t('manage.inbox.decline')}
@@ -439,15 +457,9 @@ function Request({ entry, onDecided, onJoined, onKeys, locked }: KindProps<'join
             onDecided();
             run(() => rejectRequest({ requestId: r._id, reason }), t('manage.inbox.declined'));
           }}
-          onCancel={() => setAsking(false)}
+          onClose={() => setAsking(false)}
         />
       ) : null}
-      {/* Ask the requester first: the conversation moves to the venue on approval. */}
-      <Section title={t('manage.inbox.askFirst')}>
-        <View style={{ padding: space.lg }}>
-          <AdminThread compact target={{ requestId: r._id }} about={{ kind: 'request', id: r._id, title: r.venueName }} />
-        </View>
-      </Section>
     </>
   );
 }
@@ -549,9 +561,13 @@ function CloseRound({ roundId }: { roundId: Id<'rounds'> }) {
   );
 }
 
-/** message: the venue, a requester or a mail contact wrote last. It stays until it is answered or marked done here. */
-function Conversation({ entry, onDecided, onKeys }: KindProps<'thread'>) {
+/**
+ * message: the venue, a requester or a mail contact wrote last. The tile shows what they wrote; "Antworten" opens the
+ * page with the field. It stays until it is answered or marked done here.
+ */
+function Conversation({ entry, onDecided, onKeys, locked }: KindProps<'thread'>) {
   const m = entry.card;
+  const router = useRouter();
   const run = useRowAction();
   const read = useMutation(api.threads.adminRead);
   useKeys(onKeys, null);
@@ -564,57 +580,74 @@ function Conversation({ entry, onDecided, onKeys }: KindProps<'thread'>) {
       kind={t('manage.inbox.kind.thread')}>
       {m.about ? <Cells cells={[{ label: c('attached'), value: m.about.title, wide: true }]} /> : null}
       {/* A mail contact has no venue page to read the rest on: its tile shows the whole exchange. */}
-      <AdminThread compact={!m.email} target={target} onSent={onDecided} />
-      {/* Nothing to answer (a thank-you, spam): it leaves the inbox without a reply. */}
-      <Actions>
-        <Button
-          variant="plain"
-          tone="secondaryLabel"
-          icon="check"
-          label={t('manage.inbox.threadDone')}
-          onPress={() => {
-            onDecided();
-            run(() => read({ threadId: m.threadId, done: true }), t('manage.inbox.threadDoneToast'));
-          }}
-        />
-      </Actions>
+      <Talk target={target} whole={!!m.email} wait />
+      {locked ? null : (
+        <Actions>
+          <Button variant="tonal" icon="edit" label={t('manage.inbox.answer')} style={grow} onPress={() => router.push(threadPage(target))} />
+          {/* Nothing to answer (a thank-you, spam): it leaves the inbox without a reply. */}
+          <Button
+            variant="plain"
+            tone="secondaryLabel"
+            icon="check"
+            label={t('manage.inbox.threadDone')}
+            style={grow}
+            onPress={() => {
+              onDecided();
+              run(() => read({ threadId: m.threadId, done: true }), t('manage.inbox.threadDoneToast'));
+            }}
+          />
+        </Actions>
+      )}
     </Tile>
   );
 }
 
-/** mail: a mail we could not put into a conversation, readable in full. Zuordnen (to a venue) or Verwerfen. */
+/** "Zuordnen": which venue a mail belongs to. Its own sheet; the venues load when it opens. */
+function AttachSheet({ onClose, onPick }: { onClose: () => void; onPick: (organizerId: Id<'organizers'>) => void }) {
+  const organizers = useQuery(api.admin.organizers);
+  const [venue, setVenue] = useState<Id<'organizers'>>();
+  return (
+    <SheetHost onClose={onClose}>
+      <Sheet
+        title={t('manage.inbox.attachTo')}
+        onClose={onClose}
+        actions={
+          <Button
+            icon="check"
+            label={t('manage.inbox.attach')}
+            disabled={!venue}
+            onPress={() => {
+              onClose();
+              if (venue) onPick(venue);
+            }}
+          />
+        }>
+        <View style={{ flexDirection: 'row' }}>
+          <VenueFilter organizers={organizers} value={venue} onChange={setVenue} />
+        </View>
+      </Sheet>
+    </SheetHost>
+  );
+}
+
+/** mail: a mail we could not put into a conversation, readable in full. Zuordnen (to a venue, picked in a sheet) or Verwerfen. */
 function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
   const run = useRowAction();
   const { attach, dismiss } = useDecisions();
-  const organizers = useQuery(api.admin.organizers);
-  const [venue, setVenue] = useState<Id<'organizers'>>();
+  const [attaching, setAttaching] = useState(false);
   const m = entry.card;
   const id = entry.id as Id<'inboundMail'>;
   useKeys(onKeys, null);
 
   return (
-    <Tile leading={<ThumbIcon icon="mail" />} title={m.subject ?? m.from} subtitle={t('manage.inbox.mailFrom', { from: m.from })} kind={t('manage.inbox.kind.mail')}>
-      {m.reason ? quiet(t(`manage.inbox.mailWhy.${m.reason}`, { defaultValue: m.reason })) : null}
-      {words(m.text ?? t('manage.inbox.noText'))}
-      {locked ? null : (
-        <>
-          <ThemedText variant="label">{t('manage.inbox.attachTo')}</ThemedText>
-          <View style={{ flexDirection: 'row' }}>
-            <VenueFilter organizers={organizers} value={venue} onChange={setVenue} />
-          </View>
+    <>
+      <Tile leading={<ThumbIcon icon="mail" />} title={m.subject ?? m.from} subtitle={t('manage.inbox.mailFrom', { from: m.from })} kind={t('manage.inbox.kind.mail')}>
+        {m.reason ? quiet(t(`manage.inbox.mailWhy.${m.reason}`, { defaultValue: m.reason })) : null}
+        {words(m.text ?? t('manage.inbox.noText'))}
+        {locked ? null : (
           <Actions>
-            <Button
-              variant="tonal"
-              icon="check"
-              label={t('manage.inbox.attach')}
-              style={grow}
-              // Ready once a venue is picked and there is text to post.
-              disabled={!venue || !m.text}
-              onPress={() => {
-                onDecided();
-                run(() => attach({ id, organizerId: venue }), t('manage.inbox.attached'));
-              }}
-            />
+            {/* Only a mail with text can be posted into a conversation. */}
+            <Button variant="tonal" icon="store" label={t('manage.inbox.attach')} style={grow} disabled={!m.text} onPress={() => setAttaching(true)} />
             <Button
               variant="plain"
               tone="destructive"
@@ -633,9 +666,18 @@ function Mail({ entry, onDecided, onKeys, locked }: KindProps<'mail'>) {
               }
             />
           </Actions>
-        </>
-      )}
-    </Tile>
+        )}
+      </Tile>
+      {attaching && !locked ? (
+        <AttachSheet
+          onClose={() => setAttaching(false)}
+          onPick={(organizerId) => {
+            onDecided();
+            run(() => attach({ id, organizerId }), t('manage.inbox.attached'));
+          }}
+        />
+      ) : null}
+    </>
   );
 }
 

@@ -7,10 +7,10 @@ import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, ease, radius, space, useBrand, wave, type icons } from '@/constants/theme';
+import { colors, control, ease, pressedCorner, radius, space, useBrand, wave, type icons } from '@/constants/theme';
 
 /**
- * Content-layer button. Capsule on every platform (HIG capsule = M3 Expressive round button).
+ * Content-layer button. Capsule on every platform (HIG capsule = M3 Expressive round button); on Android it squares off while pressed.
  * `filled` uses the brand accent: max one per screen. Inside native trees (sheets, forms) use `@expo/ui` Button.
  * @use An action or a link with a text label in content: `filled` for the screen's one main action, `tonal` for a second one, `plain` for a quiet or destructive one.
  * @not Icon only (`IconButton`). A filter or toggle (`Chip`). A line in a group that leads somewhere (`ListRow`). Inside an `@expo/ui` tree: its own Button. A capsule hand-built from `Touchable`: extend this instead.
@@ -82,6 +82,8 @@ export function Button({
       onPress={onPress}
       href={href}
       ripple={fg}
+      // Android squares off while pressed: `control.md` (48 dp) is an M3 small button (`pressedCorner`).
+      morph={pressedCorner.sm}
       style={[
         {
           minHeight: control.md,

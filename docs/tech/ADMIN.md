@@ -141,18 +141,25 @@ Build order, each step looked at on a device before the next: 1 tile kit, 2 Eing
 
 The owner's questions, and the rule that answers each. Every tile and page in the dashboard follows these; the code is `convex/facts.ts`, `convex/lib/facts.ts`, `src/screens/manage/facts/` and `src/screens/manage/tile.tsx`.
 
-1. **Quick edit.** A tap on a cell opens the editor of that one fact inside the tile, under the cells, with its control ready. One editor per tile at a time. No page, no long form, no search for the field.
+1. **Quick edit, on its own surface.** A tap on a cell opens the editor of that one fact at `/fact` (a modal page in the app, a dialog on the web: `src/app/fact.tsx`, `facts/editor.tsx`), with the fact's label as the title, a line that says what is stored now and where it came from, and its control ready. Never inside the tile (see "Two rules for every screen" below). No long form, no search for the field.
 2. **A save sends one fact.** `facts.patchPlace` / `facts.patchEvent` change only what is sent, so a save can never overwrite another fact. A single choice (inside / outside, price level) saves on the tap; text, hours, a picture and several chips have "Speichern" in the editor.
 3. **You cannot overwrite what you have not seen.** The editor sends what it showed (`expect`, `expectOf`); if the stored value is no longer that, the server refuses ('changed') and the editor shows the new value with "Trotzdem speichern".
 4. **After a save the tile stays.** The editor closes, the cell shows the new value and its mark, a toast says "Gespeichert" with undo (the old value is patched back). A tile leaves a list only on a decision (Freigeben, Passt, Verwerfen), never on a save.
 5. **Tiles are live.** They read `facts.place` / `facts.event`, so there is no old data on a card: someone else's change appears in the cell while you look at it.
-6. **A decision is about what you see.** While an editor holds unsaved changes the tile's decision buttons are disabled.
+6. **A decision is about what you see.** Editing happens on another surface, so a tile under your finger never holds an unsaved draft; leaving an editor with one asks first.
 7. **Everything a guest will see is a cell, always, in a fixed order** (`PLACE_FACTS`, `EVENT_FACTS`): a tile never leaves a fact out because it is empty. Description and tags are wide cells with their text.
 8. **Each cell says where its value came from** (`Origin`: Venue, Wir, Quelle, KI, Symbolbild, Standard) and its state: *there* (a person set or confirmed it), *ungeprüft* (a source, the model, stock or a rule set it and nobody confirmed), *fehlt*, or *wartet* (a venue's change waits for review; the proposed value shows in the editor). A missing fact says why when we know (`Why`: not read yet, the source had none, the model wrote none). "Stimmt so" in an editor confirms a guess without changing it (`confirm`).
 9. **Approving with gaps asks first** and names them.
 10. **Where to show what.** A thing you decide about or work on is a full tile (every cell). A thing in a long list you browse (the week, the venue list) is a summary row with its count of gaps; opening it shows the full tile beside the list (desk) or as its page (phone).
 
 Origins are stored per fact (`places.origins`, `events.origins`) from now on and inferred for older rows from what the data has (`hours.source`, `imageCredit`, `stockImage`, `events.source`, the source's `fact`, `finds.edits`); where nothing tells, a value on a row no source brought counts as a person's.
+
+#### Two rules for every screen (owner, 2026-12-01, after using the first build)
+
+"Instead of appending a card, and a new card … use sheets or new pages. You can't differentiate what is information and what is a field." and "It is very slow to open something … so many entries that need to get loaded or rerendered."
+
+1. **An editor never grows the thing it belongs to.** A tile, a row and a page show information; input lives on its own surface: a sheet for something short (a reason, one choice, one or two fields: `Sheet` in `SheetHost`, `confirm()`), a page for anything longer (the fact editor, the quick event form at `/manage/admin/event/new`, a request's pin at `/manage/admin/accept`, an answer at `/manage/admin/thread`, a place's size and entrances at `…/place-site/[id]`, an event's ranking at `…/event-rank/[id]`). No `Field`, input chips or expander with fields between information. A switch that is a row's action (a deal on / off) stays in the row. A cell that can be changed carries the row chevron; a read-only one does not.
+2. **A long list mounts only what is needed, and opening one thing does not re-render the rest.** Lists that can pass 30 rows mount the first 30 (`useShown`, `MoreRow`, `LIST_STEP` in `admin/panes.tsx`; render `MoreRow` only while rows wait). A thing never opens between its neighbours: on a phone it is a pushed page (an inbox entry: `/manage/admin/item?entry=`), at the desk the pane. Rows are summary rows; the full tile with its actions belongs to the opened thing. No live query per row, no animated wrapper per row past `stagger.max`. List queries return what a row shows (`adminContent.places` / `events` / `deals` / `series` are slim; the single-row queries keep everything), and the inbox's claims are their own query (`inbox.claims`), so opening an entry no longer resends the list.
 
 #### Routes and who owns what (the parallel build of 2026-11-30)
 

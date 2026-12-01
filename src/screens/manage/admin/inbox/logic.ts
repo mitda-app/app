@@ -6,6 +6,24 @@ import { DAY, HOUR, MIN } from '../../../../../convex/lib/time.ts';
 export const VIEW_LANES = ['report', 'message', 'request', 'review', 'find', 'look', 'mail'] as const;
 export type ViewLane = (typeof VIEW_LANES)[number];
 
+/** The lane an address names (`?lane=`); anything else is all of them. */
+export const viewLane = (param: string | undefined): ViewLane | 'all' => VIEW_LANES.find((l) => l === param) ?? 'all';
+
+/**
+ * The main decision a swipe on a row stands for, where it needs no second look; null: open the entry.
+ * `ask`: every question has its own answers. An event with gaps is approved in its tile, which names them and asks first.
+ */
+export function swipeOf(e: { lane: string; kind: string; card: object }): 'check' | 'seen' | 'awareness' | 'approve' | null {
+  if (e.kind === 'ask') return null;
+  if (e.kind === 'foundPlace') return 'check';
+  const item = e.kind === 'event' || e.kind === 'deal' || e.kind === 'series';
+  if (e.lane === 'look') return item || e.kind === 'place' ? 'seen' : null;
+  if (e.lane !== 'review') return null;
+  if (e.kind === 'awareness') return 'awareness';
+  if (e.kind === 'event' && lacks(e.card as Parameters<typeof lacks>[0]).length > 0) return null;
+  return item || e.kind === 'placeChange' ? 'approve' : null;
+}
+
 // Entered by a venue or by us; anything else was read from a source (docs/tech/FINDS.md).
 const OWN_SOURCES = ['organizer', 'manual', 'sample'];
 type Laned = { lane: string; kind: string; card: object };

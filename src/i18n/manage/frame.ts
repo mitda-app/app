@@ -2,6 +2,8 @@
 export const de = {
   nav: { label: 'Admin-Bereiche', inbox: 'Eingang', program: 'Programm', organizers: 'Venues', numbers: 'Zahlen', more: 'Mehr' },
   exit: 'Zur Übersicht',
+  showMore: { one: '1 weiteren anzeigen', other: '%{count} weitere anzeigen' },
+  showMoreRest: { one: '1 noch nicht geladen', other: '%{count} noch nicht geladen' },
   searchKey: 'Ctrl K',
   waiting: { one: '1 wartet im Eingang', other: '%{count} warten im Eingang' },
   more: {
@@ -37,6 +39,8 @@ export const de = {
 export const en: typeof de = {
   nav: { label: 'Admin sections', inbox: 'Inbox', program: 'Programme', organizers: 'Venues', numbers: 'Numbers', more: 'More' },
   exit: 'To the overview',
+  showMore: { one: 'Show 1 more', other: 'Show %{count} more' },
+  showMoreRest: { one: '1 not loaded yet', other: '%{count} not loaded yet' },
   searchKey: 'Ctrl K',
   waiting: { one: '1 waiting in the inbox', other: '%{count} waiting in the inbox' },
   more: {

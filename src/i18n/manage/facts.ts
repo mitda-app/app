@@ -1,4 +1,4 @@
-// Fact cells and their editors (src/screens/manage/facts/, tile.tsx).
+// Fact cells and their editors (src/screens/manage/facts/, tile.tsx, the route /fact).
 export const de = {
   state: { missing: 'fehlt', guess: 'ungeprüft', waiting: 'wartet auf Prüfung' },
   origin: { venue: 'Venue', admin: 'Wir', source: 'Quelle', ai: 'KI', stock: 'Symbolbild', default: 'Standard' },
@@ -35,12 +35,12 @@ export const de = {
     savedWaiting: 'Gespeichert. Das prüfen wir noch kurz.',
     anyway: 'Trotzdem speichern',
     discard: 'Verwerfen',
-    close: 'Schließen',
+    // The line above an editor's control: what is stored, then where it came from ("Jetzt: Di – Sa 17–1 · Quelle").
+    now: 'Jetzt: %{value}',
+    nowEmpty: 'Noch nichts eingetragen',
     changed: 'Inzwischen geändert. Jetzt steht dort: %{value}',
     changedEmpty: 'Inzwischen geändert. Jetzt steht dort nichts mehr.',
-    waiting: 'Das hier wartet auf Prüfung. Live ist noch: %{value}',
-    leaveTitle: 'Änderung verwerfen?',
-    leaveBody: '%{fact} ist geändert, aber nicht gespeichert.',
+    waiting: 'Unten steht die Änderung, die noch auf Prüfung wartet.',
     hasEnd: 'Mit Ende',
     imageLinkOnly: 'Ohne Venue geht nur ein Link, kein Upload.',
   },
@@ -83,12 +83,11 @@ export const en: typeof de = {
     savedWaiting: 'Saved. We’ll briefly review it.',
     anyway: 'Save anyway',
     discard: 'Discard',
-    close: 'Close',
+    now: 'Now: %{value}',
+    nowEmpty: 'Nothing here yet',
     changed: 'Changed in the meantime. It now says: %{value}',
     changedEmpty: 'Changed in the meantime. It is empty now.',
-    waiting: 'This is waiting for review. Live is still: %{value}',
-    leaveTitle: 'Discard the change?',
-    leaveBody: '%{fact} was changed but not saved.',
+    waiting: 'Below is the change that is still waiting for review.',
     hasEnd: 'With an end',
     imageLinkOnly: 'Without a venue only a link works, no upload.',
   },

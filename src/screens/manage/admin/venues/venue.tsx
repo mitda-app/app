@@ -1,6 +1,7 @@
 // A venue's page (docs/tech/ADMIN.md "Rework v4", mock-up admin-rework-2 sections 4 and 6): venue and place are one
 // page. Who it is, then what it needs next with its button, its profile as fact cells, its programme, the conversation;
-// what only we set sits under "Intern". Phone: a switch between the four. Desk: two columns, the conversation in view.
+// what only we set sits under "Intern", as rows that open a sheet. Phone: a switch between the four. Desk: two columns,
+// the conversation alone in the second, so its composer grows into nothing.
 import { useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import * as Clipboard from 'expo-clipboard';
@@ -196,7 +197,7 @@ function VenuePage({ v }: { v: Venue }) {
   const reach = v.members.length === 0 ? 'nobody' : v.members.some((m) => m.hasEmail) ? 'mail' : 'app';
   const talk = (
     <Block title={t('manage.venues.talk.title')} hint={t(`manage.venues.talk.${reach}`)}>
-      <AdminThread target={{ organizerId: v._id }} />
+      <AdminThread page target={{ organizerId: v._id }} />
     </Block>
   );
   const profile = <Profile v={v} place={place} onPick={setPlaceId} />;
@@ -213,14 +214,10 @@ function VenuePage({ v }: { v: Venue }) {
               <Next v={v} />
               {profile}
               {program}
-            </>
-          }
-          right={
-            <>
-              {talk}
               <Intern v={v} />
             </>
           }
+          right={talk}
         />
       </>
     );

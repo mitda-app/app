@@ -1,29 +1,27 @@
-// The cells of a thing and the one editor under them (docs/tech/ADMIN.md "The fact contract"). A place and an event
-// differ only in their list of facts (`Spec`): what a cell says, and the control its editor shows. The frame, the
-// draft, the save with `expect`, the undo and "inzwischen geändert" are here, once.
-import { useEffect, useEffectEvent, useState, type ComponentType } from 'react';
+// The cells of a thing and the state of one fact's editor (docs/tech/ADMIN.md "The fact contract"). A place and an
+// event differ only in their list of facts (`Spec`): what a cell says, and the control its editor shows. The cells only
+// show; a tap opens the fact's editor on its own surface (./editor, the route /fact). The draft, the save with
+// `expect`, the undo and "inzwischen geändert" are here, once.
+import { router, type Href } from 'expo-router';
+import { memo, useEffect, useEffectEvent, useState, type ComponentType } from 'react';
 import { View } from 'react-native';
 
 import { expectOf, type FactInfo, type Side } from '@convex/lib/facts';
-import { Button } from '@/components/button';
-import { Appear } from '@/components/motion';
+import { useLeaveGuard } from '@/components/form';
 import { Message } from '@/components/screen-state';
+import { useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
-import { StatusLine } from '@/components/status-line';
-import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { colors, control, manageLayout, radius, space, touchTarget } from '@/constants/theme';
+import { control, manageLayout, space, touchTarget } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { confirm } from '@/utils/confirm';
 import { errorCode, errorText } from '@/utils/manage-error';
 
-import { Actions } from '../page';
-import { Fact, Facts } from '../tile';
-import { isWide, missingFacts, same } from './model';
+import { Fact, Facts, type FactState } from '../tile';
+import { factHref, isWide, missingFacts, same } from './model';
 
-type CardBase = { side: Side; facts: Record<string, FactInfo> };
-type PatchBase = { expect?: string; confirm?: string[] };
+export type CardBase = { side: Side; facts: Record<string, FactInfo> };
+export type PatchBase = { expect?: string; confirm?: string[] };
 /** `waiting` (a place) / `review` (an event): the patch waits for our review. */
 export type Patch<A> = (args: A) => Promise<{ waiting?: boolean; review?: boolean }>;
 
@@ -45,8 +43,6 @@ export type Edit<C, A, D> = {
   bad?: (draft: D) => boolean;
   /** A single choice: the control saves on the tap, there is no "Speichern". */
   instant?: boolean;
-  /** The control carries the fact's label itself (a labelled field, a titled section). */
-  ownTitle?: boolean;
   /** `false`: the old value cannot be patched back (a replaced upload is deleted). */
   undo?: false;
 };
@@ -69,17 +65,22 @@ export type Spec<C, A> = {
 export const fact = <C, A, D>(spec: Omit<Spec<C, A>, 'edit'> & { edit?: Edit<C, A, D> }): Spec<C, A> => spec;
 
 const f = (key: string) => t(`manage.facts.${key}`);
-const label = (name: string) => f(`label.${name}`);
+export const label = (name: string) => f(`label.${name}`);
 const e = (key: string, options?: Record<string, unknown>) => t(`manage.facts.edit.${key}`, options);
-const OK: FactInfo = { state: 'ok' };
+export const OK: FactInfo = { state: 'ok' };
+/** Whose value it is when not this side's own; for a missing one, why. */
+export const originOf = (card: CardBase, info: FactInfo) =>
+  (info.state === 'missing' ? info.why && f(`why.${info.why}`) : info.origin && info.origin !== card.side ? f(`origin.${info.origin}`) : undefined) || undefined;
 
 /**
  * The state of one open editor. The draft starts from the card it opened with (`opened`); a save sends `expect` built
  * from that card. The card is live: while the draft is untouched the editor follows it, once touched a change
- * underneath makes it `stale` ("inzwischen geändert": save anyway, without `expect`, or discard).
+ * underneath makes it `stale` ("inzwischen geändert": save anyway, without `expect`, or discard). A save or "Stimmt
+ * so" closes the surface, and the toast (with undo) shows on the screen underneath; leaving a touched draft asks first.
  */
-function useFactEdit<C extends CardBase, A extends PatchBase, D>(card: C, name: string, edit: Edit<C, A, D>, patch: Patch<A>, onClose: () => void) {
+export function useFactEdit<C extends CardBase, A extends PatchBase, D>(card: C, name: string, edit: Edit<C, A, D>, patch: Patch<A>) {
   const toast = useToast();
+  const back = useGoBack();
   const start = (c: C) => edit.proposed?.(c) ?? edit.initial(c);
   const sig = (c: C) => (edit.keys.length ? JSON.stringify(start(c)) : '');
   const [st, setSt] = useState(() => ({ opened: card, draft: start(card), rev: 0 }));
@@ -90,13 +91,18 @@ function useFactEdit<C extends CardBase, A extends PatchBase, D>(card: C, name: 
   const touched = !same(st.draft, start(st.opened));
   const moved = sig(card) !== sig(st.opened);
   if (moved && !touched && !refused) setSt({ opened: card, draft: start(card), rev: st.rev + 1 });
+  const allow = useLeaveGuard(touched);
+  const onClose = () => {
+    allow();
+    back();
+  };
 
   const send = (draft: D, force = false) =>
     run(
       () => patch({ ...edit.args(draft, st.opened), ...(!force && edit.keys.length > 0 && { expect: expectOf(st.opened, edit.keys) }) }),
       (saved) => {
-        const back = edit.args(edit.initial(st.opened), st.opened);
-        const undo = () => void patch(back).catch((err) => toast.show(errorText(err)));
+        const before = edit.args(edit.initial(st.opened), st.opened);
+        const undo = () => void patch(before).catch((err) => toast.show(errorText(err)));
         toast.show(e(saved.waiting || saved.review ? 'savedWaiting' : 'saved'), edit.undo === false ? undefined : { undo });
         onClose();
       },
@@ -136,42 +142,6 @@ function useFactEdit<C extends CardBase, A extends PatchBase, D>(card: C, name: 
   };
 }
 
-/** The one editor frame: the fact's label, its control, what to know, the buttons. Outlined like its open cell. */
-function Editor<C extends CardBase, A extends PatchBase, D>({ card, spec, edit, patch, onClose, onTouched }: { card: C; spec: Spec<C, A>; edit: Edit<C, A, D>; patch: Patch<A>; onClose: () => void; onTouched: (touched: boolean) => void }) {
-  const state = useFactEdit(card, spec.fact, edit, patch, onClose);
-  const { touched, draft } = state;
-  useEffect(() => onTouched(touched), [onTouched, touched]);
-  const info = card.facts[spec.fact] ?? OK;
-  const live = spec.value(card);
-  const note = state.stale ? (live ? e('changed', { value: live }) : e('changedEmpty')) : info.state === 'waiting' && live ? e('waiting', { value: live }) : undefined;
-  return (
-    <View style={{ gap: space.md, padding: space.md, borderRadius: radius.md, borderCurve: 'continuous', borderWidth: 1, borderColor: colors.label, backgroundColor: colors.fill }}>
-      {edit.ownTitle ? null : (
-        <ThemedText variant="headline" accessibilityRole="header" aria-level={4}>
-          {label(spec.fact)}
-        </ThemedText>
-      )}
-      <edit.Control key={state.rev} card={card} draft={draft} set={state.set} save={state.save} />
-      <StatusLine text={note} />
-      <StatusLine text={state.error} error />
-      {state.stale ? (
-        <Actions>
-          <Button variant="tonal" label={e('anyway')} busy={state.busy} disabled={edit.bad?.(draft)} onPress={() => state.send(draft, true)} />
-          <Button variant="plain" label={e('discard')} onPress={state.discard} />
-        </Actions>
-      ) : (
-        <Actions>
-          {edit.instant ? null : (
-            <Button variant="tonal" label={t('manage.shell.save')} busy={state.busy} disabled={!(touched || state.accepts) || edit.bad?.(draft)} onPress={() => state.send(draft)} />
-          )}
-          {info.state === 'guess' && !touched ? <Button variant="plain" icon="check" label={e('confirm')} onPress={state.agree} /> : null}
-          <Button variant="plain" tone="secondaryLabel" label={e(touched ? 'discard' : 'close')} onPress={onClose} />
-        </Actions>
-      )}
-    </View>
-  );
-}
-
 /** The cells of a tile while its card loads. */
 function CellsSkeleton() {
   return (
@@ -198,76 +168,52 @@ export function HeadSkeleton() {
   );
 }
 
+type CellProps = { label: string; value: string; state: FactState; origin?: string; wide: boolean; href?: Href };
+// Told in plain values, so a tile that renders again (its card, its parent) leaves the cells that say the same alone.
+const Cell = memo(function Cell({ href, ...cell }: CellProps) {
+  return <Fact {...cell} onPress={href ? () => router.push(href) : undefined} />;
+});
+
 /**
- * Every fact of `specs` as a cell, in that order, never one left out, and the editor of the tapped one directly under
- * them (one at a time). `card`: the live card; undefined shows the skeleton, null a quiet "gone". `press`: a cell
- * whose tap goes somewhere else (the programme). `onState`: the card, whether an editor holds an unsaved draft, and
- * the labels of the missing facts, for the caller's decision buttons.
+ * Every fact of `specs` as a cell, in that order, never one left out. The cells only show: a tap on one this side may
+ * edit opens its editor on its own surface (`factHref`), nothing is ever appended here. `card`: the live card;
+ * undefined shows the skeleton, null a quiet "gone". `link`: a cell whose tap goes somewhere else (the programme).
+ * `onState`: the card and the labels of the missing facts, for the caller's decision buttons (`dirty` is always false).
  */
-export function FactCells<C extends CardBase, A extends PatchBase>({
+export function FactCells<C extends CardBase>({
+  kind,
+  id,
   card,
   specs,
-  patch,
-  press,
+  link,
   onState,
 }: {
+  kind: 'place' | 'event';
+  id: string;
   card: C | null | undefined;
-  specs: readonly Spec<C, A>[];
-  patch: Patch<A>;
-  press?: (fact: string, card: C) => (() => void) | undefined;
+  // `any`: the cells never patch.
+  specs: readonly Spec<C, any>[];
+  link?: (fact: string, card: C) => Href | undefined;
   onState?: (state: { card: C | null | undefined; dirty: boolean; missing: string[] }) => void;
 }) {
-  const [open, setOpen] = useState<string>();
-  const [touched, setTouched] = useState(false);
-  const dirty = open !== undefined && touched;
   const missing = card ? missingFacts(specs.map((s) => s.fact), card.facts).map(label) : [];
-  const report = useEffectEvent(() => onState?.({ card, dirty, missing }));
+  const report = useEffectEvent(() => onState?.({ card, dirty: false, missing }));
   const missingKey = missing.join('|');
-  useEffect(() => report(), [card, dirty, missingKey]);
+  useEffect(() => report(), [card, missingKey]);
 
   if (card === undefined) return <CellsSkeleton />;
   if (card === null) return <Message icon="eyeOff" title={t('manage.facts.gone')} />;
 
-  const go = (next: string | undefined) => {
-    setTouched(false);
-    setOpen(next);
-  };
-  // Another cell, or the same one again: an unsaved draft is asked about first.
-  const tap = (name: string) => {
-    const next = open === name ? undefined : name;
-    if (dirty && open) confirm({ title: e('leaveTitle'), body: e('leaveBody', { fact: label(open) }), action: e('discard'), onConfirm: () => go(next) });
-    else go(next);
-  };
-  const editing = specs.find((s) => s.fact === open);
   return (
-    <>
-      <Facts>
-        {specs.map((s) => {
-          const info = card.facts[s.fact] ?? OK;
-          const text = info.state === 'missing' ? undefined : s.value(card);
-          const value = text || f(`verb.${s.verb}`);
-          // Whose value it is when not this side's own; for a missing one, why.
-          const origin = info.state === 'missing' ? info.why && t(`manage.facts.why.${info.why}`) : info.origin && info.origin !== card.side ? t(`manage.facts.origin.${info.origin}`) : undefined;
-          const editable = !!s.edit && !s.locked?.(card);
-          return (
-            <Fact
-              key={s.fact}
-              label={label(s.fact)}
-              value={value}
-              state={info.state}
-              origin={origin}
-              wide={s.wide ?? isWide(value)}
-              open={editable ? open === s.fact : undefined}
-              onPress={press?.(s.fact, card) ?? (editable ? () => tap(s.fact) : undefined)}
-            />
-          );
-        })}
-      </Facts>
-      {editing?.edit ? (
-        <Appear key={editing.fact}>
-          <Editor card={card} spec={editing} edit={editing.edit} patch={patch} onClose={() => go(undefined)} onTouched={setTouched} />
-        </Appear>
-      ) : null}
-    </>
+    <Facts>
+      {specs.map((s) => {
+        const info = card.facts[s.fact] ?? OK;
+        const text = info.state === 'missing' ? undefined : s.value(card);
+        const value = text || f(`verb.${s.verb}`);
+        const editable = !!s.edit && !s.locked?.(card);
+        const href = link?.(s.fact, card) ?? (editable ? factHref(kind, id, s.fact as Parameters<typeof factHref>[2]) : undefined);
+        return <Cell key={s.fact} label={label(s.fact)} value={value} state={info.state} origin={originOf(card, info)} wide={s.wide ?? isWide(value)} href={href} />;
+      })}
+    </Facts>
   );
 }
