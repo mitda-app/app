@@ -26,6 +26,7 @@ import { t } from '@/i18n';
 import { ResumeInvite } from '@/components/resume-invite';
 import { RootError } from '@/components/root-error';
 import { convex } from '@/utils/convex';
+import { Flags } from '@/utils/flags';
 import { reportError, withErrorReports } from '@/utils/error-reports';
 import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
@@ -84,6 +85,8 @@ function RootLayout() {
       api={{ refreshSession: api.auth.refreshSession, signOut: api.auth.signOut, isAuthenticated: api.auth.isAuthenticated }}>
       {/* Above every screen and their error boundary: a build too old for the backend sees only the update screen. */}
       <UpdateGate>
+      {/* Flags (docs/tech/FLAGS.md): on a first start the splash waits up to 800 ms for them. */}
+      <Flags>
       <ClaimGuestVotes />
       <DeviceSync />
       <Pulse />
@@ -133,8 +136,15 @@ function RootLayout() {
           <Stack.Screen name="region" options={{ title: t('account.region'), ...sheetScreenOptions }} />
           {/* confirm(): our "are you sure?" sheet, never a native alert. */}
           <Stack.Screen name="confirm" options={sheetScreenOptions} />
+          {/* The admin chat's Antwort-Knöpfe and saved replies (src/screens/manage/admin/chat-sheet). */}
+          <Stack.Screen name="chat-sheet" options={sheetScreenOptions} />
+          {/* Team (Mein Place): invite a person (role, then QR code and link) and one member's role. */}
+          <Stack.Screen name="team-invite" options={{ title: t('manage.team.invite'), ...sheetScreenOptions }} />
+          <Stack.Screen name="team-member" options={{ title: t('manage.team.title'), ...sheetScreenOptions }} />
           {/* One fact's editor (dashboard tiles): long forms, and a sheet cannot scroll, so a modal page; the dialog on web. */}
           <Stack.Screen name="fact" options={process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }} />
+          {/* A Schalter's editor (admin flags): the same surface as a fact's, for the same reason. */}
+          <Stack.Screen name="flag-edit" options={{ title: t('manage.flags.title'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md). */}
           <Stack.Screen name="home" options={{ title: t('home.title'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title. */}
@@ -196,6 +206,7 @@ function RootLayout() {
         </Stack>
         </ToastProvider>
       </ThemeProvider>
+      </Flags>
       </UpdateGate>
     </ConvexAuthProvider>
     </GestureHandlerRootView>

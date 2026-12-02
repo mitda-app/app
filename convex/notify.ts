@@ -142,6 +142,8 @@ async function tokensOf(ctx: QueryCtx, userId: Id<'users'>) {
 function urlOf(ctx: QueryCtx, n: { kind: string; organizerId?: Id<'organizers'>; target?: string }) {
   if (n.kind.startsWith('admin.')) {
     const venue = n.organizerId ?? (n.target ? ctx.db.normalizeId('organizers', n.target) : null);
+    // A message opens its conversation (a venue's), or the desk of conversations (a requester's, a mail contact's).
+    if (n.kind === 'admin.message') return venue ? `/manage/admin/thread?organizerId=${venue}` : '/manage/admin/talk';
     return venue ? `/manage/admin/organizer/${venue}` : '/manage/admin';
   }
   // Without a venue it is a requester's conversation: its request card is on the join page.

@@ -285,6 +285,7 @@ export const de = {
     claim: 'Deal sichern',
     left: { day: 'Heute noch %{count} frei', week: 'Diese Woche noch %{count} frei', month: 'Diesen Monat noch %{count} frei' },
     soldOut: 'Gerade alle weg',
+    paused: 'Einlösen ist gerade pausiert',
     open: 'Weiter zum Deal',
     again: 'Wieder ab %{date}',
     used: 'Schon eingelöst',

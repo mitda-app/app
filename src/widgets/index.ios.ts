@@ -51,13 +51,26 @@ const CREW_KEY = 'mitda.widgets.crew';
 const IMAGES_KEY = 'mitda.widgets.images';
 const PUSH_TASK = 'widgets-push';
 
+const KINDS: Kind[] = ['HeuteAbend', 'AlsNaechstes', 'Crew'];
+const link = (path: string) => `${LIVE_URL}${path.replace(/^\//, '')}`;
 const made = new Map<Kind, Widget<WidgetProps>>();
-function write(kind: Kind, slots: Slot[]) {
+/**
+ * The widget, its layout stored. Until a layout is stored the extension draws an empty box, so this runs before any
+ * fetch, with a card that needs no data to show until the first timeline arrives.
+ */
+function widget(kind: Kind): Widget<WidgetProps> {
+  const known = made.get(kind);
+  if (known) return known;
   if (typeof CardLayout !== 'string') throw new Error('widget layout was not compiled as a widget');
-  const widget = made.get(kind) ?? widgets!.createWidget<WidgetProps>(kind, CardLayout as never);
-  made.set(kind, widget);
-  const link = (path: string) => `${LIVE_URL}${path.replace(/^\//, '')}`;
-  widget.updateTimeline(slots.map((s) => ({ date: new Date(s.from), props: { card: { ...s.card, url: link(s.card.url) }, paint: widgetPaint } })));
+  const first = kind === 'Crew' ? { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/crew' } : empty();
+  const w = widgets!.createWidget<WidgetProps>(kind, CardLayout as never, { card: { ...first, url: link(first.url) }, paint: widgetPaint });
+  w.reload();
+  made.set(kind, w);
+  return w;
+}
+
+function write(kind: Kind, slots: Slot[]) {
+  widget(kind).updateTimeline(slots.map((s) => ({ date: new Date(s.from), props: { card: { ...s.card, url: link(s.card.url) }, paint: widgetPaint } })));
   // Which pictures each widget still shows: the rest is deleted (`sweep`).
   const used = { ...store.json<Record<string, string[]>>(IMAGES_KEY, {}), [kind]: slots.flatMap((s) => s.card.image ?? []) };
   store.set(IMAGES_KEY, JSON.stringify(used));
@@ -90,6 +103,8 @@ function sweep() {
 const once = <Q extends FunctionReference<'query'>>(query: Q, args: Q['_args']) => convex.query(query, args) as Promise<FunctionReturnType<Q>>;
 const credit = (c?: { creator: string } | null) => (c ? t('widgets.credit', { name: c.creator }) : undefined);
 const nightEnd = (ms: number) => feedWindow('tonight', ms, CITY_TZ)[1];
+/** For a guest, in place of what needs an account: a tap goes to sign in. */
+const signIn = (kicker: string, title: string): Card => ({ kicker, title, line: t('widgets.signInLine'), url: '/account' });
 const empty = (): Card => ({ kicker: t('widgets.tonight'), title: t('widgets.emptyTitle'), line: t('widgets.emptyLine'), url: '/' });
 
 type FeedEvent = FunctionReturnType<typeof api.feed.list>[number];
@@ -190,16 +205,22 @@ async function syncNext(viewer: WidgetViewer, now: number) {
       ? { kicker: t('widgets.voting'), title: open.options.filter((o) => !o.cancelled).map((o) => o.title).join(' · '), line: t('widgets.votingLine'), image: await picture(lead), credit: credit(lead.credit), url: `/v/${open.token}` }
       : saved
         ? { kicker: t('widgets.saved'), title: saved.title, line: [saved.startsAt == null ? null : formatShort(saved.startsAt), saved.placeName].filter(Boolean).join(' · '), image: await picture(saved), credit: credit(saved.credit), url: `/${saved.kind === 'place' ? 'p' : 'e'}/${saved._id}` }
-        : (tonightLead ?? empty());
+        : viewer.authed
+          ? (tonightLead ?? empty())
+          : signIn(t('widgets.next'), t('widgets.plansTitle'));
   write('AlsNaechstes', nextSlots(fixed, { kicker: t('widgets.next'), today: t('widgets.today'), ask: t('widgets.ask'), askKicker: t('widgets.askKicker') }, rest, now, ASK_MS));
 }
 
-type CrewSaved = { plans: CrewPlan[]; crew: boolean };
+/** `authed` false: the push task leaves the widget alone (a late push after signing out). */
+type CrewSaved = { plans: CrewPlan[]; crew: boolean; authed?: boolean };
 /** The Crew widget from what the server said at `heardAt`. Also from the push task, with no network and no session. */
 function writeCrew(out: CrewState, saved: CrewSaved, heardAt: number, now: number) {
-  const quiet: Card = saved.crew
-    ? { kicker: t('widgets.crew'), title: t('widgets.quietTitle'), line: t('widgets.quietLine'), url: '/crew' }
-    : { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/plans' };
+  const quiet: Card =
+    saved.authed === false
+      ? signIn(t('widgets.crew'), t('widgets.noCrewTitle'))
+      : saved.crew
+        ? { kicker: t('widgets.crew'), title: t('widgets.quietTitle'), line: t('widgets.quietLine'), url: '/crew' }
+        : { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/plans' };
   const people: CrewOut[] = out.map((o) => ({ name: o.name, title: o.title, line: o.startsAt ? formatTime(o.startsAt) : undefined }));
   const labels = { kicker: t('widgets.crew'), tonight: t('widgets.crewTonight'), one: t('widgets.outOne'), many: t('widgets.outMany'), and: t('widgets.and'), quiet };
   write('Crew', crewSlots(people, saved.plans, labels, heardAt, now, nightEnd(now)));
@@ -211,6 +232,7 @@ async function syncCrew(viewer: WidgetViewer, now: number) {
   const saved: CrewSaved = {
     plans: upcoming.map((p) => ({ title: p.title, line: `${formatShort(p.startsAt)} · ${names(p.names, t('widgets.and'))}`, startsAt: p.startsAt })),
     crew: !!crew?.members.length,
+    authed: viewer.authed,
   };
   // Kept for the push task, which has only the push's own content.
   store.set(CREW_KEY, JSON.stringify(saved));
@@ -218,23 +240,39 @@ async function syncCrew(viewer: WidgetViewer, now: number) {
 }
 
 let running: Promise<void> | undefined;
+/** A call that came while a sync ran: done right after it, so a sign-in or sign-out is never lost. */
+let queued: WidgetViewer | undefined;
+/** Who "Heute Abend" was last ranked for: someone else (signed in, new interests) is ranked again at once. */
+let tonightFor = '';
 /**
  * Writes all three widgets from the server's current answer. Called when the app comes to the front and when it
  * leaves (src/widgets/sync.tsx). Never throws: offline, the widgets keep the timeline they have.
  */
 export function syncWidgets(viewer: WidgetViewer): Promise<void> {
   if (!widgets) return Promise.resolve();
-  running ??= (async () => {
+  if (running) {
+    queued = viewer;
+    return running;
+  }
+  running = (async () => {
     const now = Date.now();
+    const who = JSON.stringify(viewer);
     try {
-      if (now - tonightAt >= TONIGHT_EVERY_MS) await syncTonight(viewer, now);
-      await Promise.all([syncNext(viewer, now), syncCrew(viewer, now)]);
+      KINDS.forEach(widget);
+      // Each widget on its own: one failing query must not leave the other two as they were.
+      const tonight = now - tonightAt >= TONIGHT_EVERY_MS || who !== tonightFor ? await syncTonight(viewer, now).then(() => null, (e: unknown) => e) : null;
+      const failed = [tonight, ...(await Promise.allSettled([syncNext(viewer, now), syncCrew(viewer, now)])).map((r) => (r.status === 'rejected' ? r.reason : null))];
+      failed.forEach((e, i) => e && console.warn(`widgets: ${KINDS[i]} sync failed`, e));
+      if (!tonight) tonightFor = who;
       sweep();
     } catch (e) {
       console.warn('widgets: sync failed', e);
     } finally {
       running = undefined;
     }
+    const next = queued;
+    queued = undefined;
+    if (next) await syncWidgets(next);
   })();
   return running;
 }
@@ -265,7 +303,8 @@ if (widgets && requireOptionalNativeModule('ExpoTaskManager')) {
       // Where the payload sits differs by how iOS hands the push over: under `data`, or at the top.
       const out = parseCrewPush((data as { data?: unknown }).data) ?? parseCrewPush(data);
       const now = Date.now();
-      if (out) writeCrew(out, store.json<CrewSaved>(CREW_KEY, { plans: [], crew: true }), now, now);
+      const saved = store.json<CrewSaved>(CREW_KEY, { plans: [], crew: true });
+      if (out && saved.authed !== false) writeCrew(out, saved, now, now);
     } catch (e) {
       console.warn('widgets: crew push failed', e);
     }

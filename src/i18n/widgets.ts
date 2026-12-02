@@ -31,6 +31,9 @@ export const de = {
   // No account, or no crew yet.
   noCrewTitle: 'Deine Crew',
   noCrewLine: 'Entsteht von selbst, wenn ihr zusammen plant',
+  // No account: what needs one stays a notice, with a tap to sign in.
+  plansTitle: 'Deine Pläne',
+  signInLine: 'Mit Konto siehst du sie hier',
 };
 
 export const en: typeof de = {
@@ -60,4 +63,6 @@ export const en: typeof de = {
   quietLine: 'Tell your crew you’re heading out',
   noCrewTitle: 'Your crew',
   noCrewLine: 'Forms by itself when you plan together',
+  plansTitle: 'Your plans',
+  signInLine: 'Sign in to see them here',
 };

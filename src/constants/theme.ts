@@ -448,6 +448,9 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
  * px of scrolling, each over `span` px (`range`: the same in % of `cover`, for a browser that takes no lengths there).
  * `mock`: the venue page's phone screens (venue-screens.tsx): the side of the sign's colour square.
  * `faq`: the accordion (shell.tsx `Faq`): how long an answer takes to open or close, the question's type, and the + ring's width.
+ * `cost`: "Was es kostet" on /for-places (venue-cost.tsx): from `wide` px of window the comparison is one table, its
+ * `columns` sharing a row in these parts; `head` the founding column's name; `thumb` a partner's picture, `overlap` px it
+ * slides under the one before, `ring` px of the strip's colour around it.
  */
 export const siteShell = {
   // Native tracks looser: there the negative spacing narrows the word space too, and "Abend in" reads as one word.
@@ -470,6 +473,14 @@ export const siteShell = {
   faq: { ms: 320, q: { fontSize: fluid(18, 1.6, 22, 18), lineHeight: fluid(24, 2.1, 30, 24) }, edge: 1.5 },
   week: { rows: 6, dot: 40, drop: 14, from: 0.9, beat: 140, wait: 600, quiet: 0.35, label: 0.7, gap: 40, span: 80, range: { from: 30, step: 4, span: 8 } },
   mock: { swatch: 64, ring: 168 },
+  cost: {
+    wide: 900,
+    columns: [1.1, 0.9, 0.9, 1.4],
+    head: { fontFamily: DISPLAY_FONT, fontSize: fluid(16, 1.4, 18, 16), lineHeight: fluid(21, 1.9, 24, 21), letterSpacing: -0.3 },
+    thumb: 44,
+    overlap: 12,
+    ring: 3,
+  },
 } as const;
 
 /**
@@ -536,6 +547,11 @@ export const pressFeedback = { scale: 0.97, dim: 0.7, retention: 16 } as const;
 export const pressedCorner = { xs: radius.sm, sm: radius.sm, md: radius.md, lg: radius.lg, xl: radius.lg } as const;
 /** Picture bubbles for people (src/components/avatar-stack.tsx). `overlap` is the share of the diameter a bubble covers of its neighbour. */
 export const avatar = { size: { sm: 24, md: 32, lg: 44 }, overlap: 0.28, ring: 2 } as const;
+/**
+ * A conversation (screens/manage/thread): a bubble's widest (share of the column, and pt at the desk), a photo's width
+ * and shape (width / height) in it, a letter card's widest, and the bar's field before it scrolls (about five lines).
+ */
+export const chat = { bubble: '82%', bubbleDesk: 560, photo: 220, photoShape: 0.8, letter: 620, field: 132 } as const;
 /** Width of a card in the feed's picks rail: one and a half cards show on a phone, so it reads as scrollable. */
 export const railCard = 232;
 /** The lead card on Entdecken: `aspect` of its picture (width / height). */
@@ -548,6 +564,11 @@ export const stubMaxScale = 1.4;
 export const posterMaxScale = 1.6;
 /** The time ring of a deal's claim and live screen (`TimeRing`): its widest (pt), its widest on the claimed screen (the deal card and the position card share it), and the ring's width. */
 export const timeRing = { max: 248, claimed: 184, stroke: space.md } as const;
+/**
+ * The monthly recap (screens/manage/recap.tsx): one dot per guest, a group's dots side by side; the weekday bars' height;
+ * the founding seal's number disc; the track of "So läuft's" on the costs page (node, line).
+ */
+export const recap = { dot: 7, dotGap: 2, chart: 72, seal: avatar.size.sm, node: avatar.size.sm, line: 3 } as const;
 /**
  * Scroll-linked parallax (the lead card's picture): the picture is drawn `scale` times too large and moves at
  * `factor` of the scroll, never further than the extra room. Off under Reduce Motion.
@@ -805,6 +826,8 @@ export const icons = {
   warning: icon('exclamationmark.triangle.fill', 'warning'),
   help: icon('questionmark.circle.fill', 'help'),
   add: icon('plus', 'add'),
+  send: icon('arrow.up', 'arrow_upward'), // a chat's send button
+  replies: icon('text.bubble.fill', 'chat'), // saved replies by a chat's field
   minus: icon('minus', 'remove'),
   calendar: icon('calendar', 'event'),
   repeat: icon('repeat', 'repeat'),
@@ -817,8 +840,10 @@ export const icons = {
   close: icon('xmark', 'close'),
   info: icon('info.circle.fill', 'info'),
   terms: icon('doc.text.fill', 'description'),
+  file: icon('doc.fill', 'draft'), // a mail's attachment
   partnerTerms: icon('signature', 'signature'),
   thanks: icon('heart.fill', 'favorite'),
+  costs: icon('eurosign.circle.fill', 'euro'), // "Was kostet mitda?"
   rate: icon('star.fill', 'star'), // Konto's "mitda bewerten"
   feedback: icon('bubble.left.fill', 'chat_bubble'),
   plans: icon('hand.wave.fill', 'waving_hand'),
@@ -844,6 +869,13 @@ export const icons = {
   water: icon('drop.fill', 'water_drop'),
   quietRoom: icon('leaf.fill', 'spa'),
   flag: icon('flag.fill', 'flag'),
+  // Schalter (admin flags): a kill switch, a test, this device, a share, the winner, undo.
+  power: icon('power.circle.fill', 'power_settings_new'),
+  flask: icon('flask.fill', 'science'),
+  phone: icon('iphone.gen3', 'smartphone'),
+  percent: icon('percent', 'percent'),
+  trophy: icon('trophy.fill', 'emoji_events'),
+  undo: icon('arrow.uturn.backward.circle.fill', 'undo'),
   haptics: icon('iphone.radiowaves.left.and.right', 'vibration'),
   list: icon('list.bullet', 'list'),
   /** "Heute": something of yours is on today (iOS: pulses, MOTION.md "Symbol effects"). */

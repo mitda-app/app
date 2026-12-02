@@ -61,7 +61,7 @@ export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const ready = !!inbox && (!finds || (!!queue && !!places));
   // One list: the finds take their place by urgency among the server's entries.
   const all = useMemo<Entry[]>(
-    () => (inbox && (!finds || (queue && places)) ? [...inbox.entries, ...findEntries((queue ?? []).slice(0, ASKS), places?.places ?? [], now)].sort((a, b) => b.urgency - a.urgency) : []),
+    () => (inbox && (!finds || (queue && places)) ? [...inbox.entries.filter((e) => e.lane !== 'message'), ...findEntries((queue ?? []).slice(0, ASKS), places?.places ?? [], now)].sort((a, b) => b.urgency - a.urgency) : []),
     [inbox, queue, places, finds, now],
   );
   return { ready, inbox, queue, places, all, claims };

@@ -187,7 +187,8 @@ export function Sheet({
 export function SheetHost({ onClose, children }: { onClose: () => void; children: ReactNode }) {
   const { width } = useWindowDimensions();
   return (
-    <BottomSheet isPresented onDismiss={onClose} contentPadding={0}>
+    // Web: the dialog's own surface is white or black; ours, so no band of another colour shows around the handle.
+    <BottomSheet isPresented onDismiss={onClose} contentPadding={0} containerColor={process.env.EXPO_OS === 'web' ? (colors.background as string) : undefined}>
       {/* Native: the sheet sizes to its content, so without a width chips and titles run off the screen instead of wrapping. */}
       <View style={{ width: process.env.EXPO_OS === 'web' ? '100%' : width }}>{children}</View>
     </BottomSheet>

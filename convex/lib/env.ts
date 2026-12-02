@@ -30,4 +30,5 @@ export const env = {
   // Mail replies into conversations (docs/tech/ADMIN.md): no secret = /resend/inbound answers 503; no domain = no reply_to.
   RESEND_WEBHOOK_SECRET: read('RESEND_WEBHOOK_SECRET'),
   REPLY_DOMAIN: read('REPLY_DOMAIN').toLowerCase(),
+  FEES_ANNOUNCED_AT: read('FEES_ANNOUNCED_AT'), // ms; unset = fees not announced, every accepted venue is a founding partner
 };

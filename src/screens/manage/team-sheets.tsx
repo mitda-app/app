@@ -1,0 +1,102 @@
+// The team's two sheets as sheet routes (like /crew-link), not BottomSheets inside the team page: a route sheet sizes
+// to its content on every platform, and the share sheet can come up over it (docs/tech/MANAGE.md "Team").
+import { useMutation, useQuery } from 'convex/react';
+import { useLocalSearchParams } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+
+import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { ROLES, type Role } from '@convex/lib/roles';
+import { Button } from '@/components/button';
+import { QrCode } from '@/components/qr-code';
+import { Segmented } from '@/components/segmented';
+import { Sheet, useGoBack } from '@/components/sheet';
+import { iconSize } from '@/constants/theme';
+import { useRun } from '@/hooks/use-run';
+import { useShareLink } from '@/hooks/use-share-link';
+import { t } from '@/i18n';
+import { publicUrl } from '@/utils/share';
+
+import { useRowAction } from './admin/actions';
+
+const ROLE_OPTIONS = ROLES.map((value) => ({ value, label: t(`manage.team.role.${value}`) }));
+const QR = iconSize.illustration * 1.5;
+
+/**
+ * /team-invite?org=…[&token=…]: pick the role, make the link, then show it as a QR code for the person next to you and
+ * "Link teilen" for everyone else. With `token` (an open invite's "Link teilen") it opens on the code.
+ */
+export function TeamInviteSheet() {
+  const { org, token: given } = useLocalSearchParams<{ org: string; token?: string }>();
+  const createInvite = useMutation(api.team.createInvite);
+  const share = useShareLink();
+  const [role, setRole] = useState<Role>('manager');
+  const [token, setToken] = useState(given);
+  const { busy, error, run } = useRun();
+  const path = `/invite/${token}`;
+  if (!token) {
+    return (
+      <Sheet
+        title={t('manage.team.invite')}
+        body={t('manage.team.inviteHint')}
+        status={{ text: error, error: true }}
+        actions={<Button icon="link" label={t('manage.team.createLink')} busy={busy} onPress={() => run(() => createInvite({ organizerId: org as Id<'organizers'>, role }), (r) => setToken(r.token))} />}>
+        <Segmented options={ROLE_OPTIONS} value={role} onChange={setRole} />
+      </Sheet>
+    );
+  }
+  return (
+    <Sheet
+      title={t('manage.team.inviteReady')}
+      body={t('manage.team.inviteReadyBody')}
+      actions={<Button icon="share" label={t('manage.team.shareAgain')} onPress={() => share(path, t('manage.team.shareText'), t('manage.team.copied'))} />}>
+      <View style={{ alignItems: 'center' }}>
+        <QrCode value={publicUrl(path)} label={t('manage.team.inviteQr')} size={QR} />
+      </View>
+    </Sheet>
+  );
+}
+
+/** /team-member?org=…&id=…: an owner's sheet for one member, its role and "Entfernen", which asks again in place. */
+export function TeamMemberSheet() {
+  const { org, id } = useLocalSearchParams<{ org: string; id: string }>();
+  const organizerId = org as Id<'organizers'>;
+  const close = useGoBack();
+  const [now] = useState(() => Date.now());
+  const team = useQuery(api.team.members, { organizerId, now });
+  const setRole = useMutation(api.team.setRole);
+  const removeMember = useMutation(api.team.removeMember);
+  const act = useRowAction();
+  const [asking, setAsking] = useState(false);
+  const member = team?.members.find((m) => m.membershipId === id);
+  if (!member) return null;
+  const name = member.name ?? t<string>('manage.team.noName');
+  if (asking) {
+    return (
+      <Sheet
+        title={t('manage.team.remove')}
+        body={t('manage.team.removeConfirm', { name })}
+        actions={
+          <Button
+            variant="tonal"
+            tone="destructive"
+            label={t('manage.team.remove')}
+            onPress={() => {
+              close();
+              void act(() => removeMember({ organizerId, membershipId: member.membershipId }), t('manage.team.removed', { name }));
+            }}
+          />
+        }
+      />
+    );
+  }
+  return (
+    <Sheet
+      title={name}
+      body={t(`manage.team.roleHint.${member.role}`)}
+      actions={member.isMe ? undefined : <Button variant="plain" tone="destructive" icon="trash" label={t('manage.team.remove')} onPress={() => setAsking(true)} />}>
+      <Segmented options={ROLE_OPTIONS} value={member.role} onChange={(role) => act(() => setRole({ organizerId, membershipId: member.membershipId, role }), t('manage.team.roleChanged'))} />
+    </Sheet>
+  );
+}

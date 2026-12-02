@@ -25,6 +25,9 @@ crons.daily('materialize event series', { hourUTC: 3, minuteUTC: 30 }, internal.
 // Wochenend-Drop (MANAGE.md): publish scheduled drops that are due and send the push once.
 crons.interval('publish due drops', { minutes: 10 }, internal.drop.publishDue, {});
 
+// Flags (FLAGS.md §8): flips planned for a time, at most a minute late; a failed run leaves them for the next.
+crons.interval('apply flag schedules', { minutes: 1 }, internal.flags.applyDue, {});
+
 // Weather-aware feed (WEATHER.md): next 72 h from DWD via Bright Sky.
 crons.hourly('weather sync', { minuteUTC: 5 }, internal.weather.sync, {});
 

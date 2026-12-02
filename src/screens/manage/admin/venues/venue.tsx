@@ -31,7 +31,7 @@ import { PlaceFacts } from '../../facts/place';
 import { Actions, Block, Columns, countText, NotFound, PageSkeleton, Thumb } from '../../page';
 import { SheetHost } from '../actions';
 import { dots, useWide, type PaneProps } from '../panes';
-import { AdminThread } from '../thread';
+import { ThreadPeek } from '../thread';
 import { Intern } from './intern';
 import { Program } from './program';
 import { nextStep, reachOf, stuckFor, type Step } from './status';
@@ -197,7 +197,7 @@ function VenuePage({ v }: { v: Venue }) {
   const reach = v.members.length === 0 ? 'nobody' : v.members.some((m) => m.hasEmail) ? 'mail' : 'app';
   const talk = (
     <Block title={t('manage.venues.talk.title')} hint={t(`manage.venues.talk.${reach}`)}>
-      <AdminThread page target={{ organizerId: v._id }} />
+      <ThreadPeek target={{ organizerId: v._id }} />
     </Block>
   );
   const profile = <Profile v={v} place={place} onPick={setPlaceId} />;

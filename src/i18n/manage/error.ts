@@ -85,6 +85,8 @@ export const de = {
   badBody: 'Die Nachricht ist leer oder zu lang (höchstens 4000 Zeichen).',
   badAbout: 'Der angehängte Eintrag passt so nicht. Nimm ihn raus und schick die Nachricht nochmal.',
   badTarget: 'Dieses Gespräch gibt es so nicht.',
+  badPhotos: 'Ein Foto ging nicht: höchstens 10 Bilder (JPG, PNG oder WebP), je bis 5 MB. Wähl sie nochmal aus.',
+  badChoices: 'Höchstens 4 Antwort-Knöpfe mit je bis zu 40 Zeichen.',
   badInput: 'Titel (bis 80 Zeichen) und Text (bis 4000 Zeichen) dürfen nicht leer sein.',
 };
 
@@ -170,5 +172,7 @@ export const en: typeof de = {
   badBody: 'The message is empty or too long (4000 characters at most).',
   badAbout: 'The attached entry doesn’t work. Remove it and send the message again.',
   badTarget: 'This conversation doesn’t exist like that.',
+  badPhotos: 'A photo didn’t work: at most 10 pictures (JPG, PNG or WebP), up to 5 MB each. Pick them again.',
+  badChoices: 'At most 4 answer buttons of up to 40 characters each.',
   badInput: 'Title (up to 80 characters) and text (up to 4000 characters) can’t be empty.',
 };

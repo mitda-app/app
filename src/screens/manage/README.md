@@ -9,6 +9,7 @@ Spec: `docs/tech/MANAGE.md`. Read this instead of the shell's code.
 | `/manage/[org]` (tabs Heute, Programm, Nachrichten, Place: `venue/shell.tsx`, MANAGE.md "Rework v4") | `home.tsx`: "Heute" (hero + status line, the status card and "Dein Start" (`journey.ts`, MANAGE.md "Rework v3"), rejected / waiting items, tonight, week, deal switches, redemptions live, numbers, quick actions, places, team). Staff: redemptions only |
 | `/manage/[org]/activity` | `activity.tsx`: notifications, newest first; a tap opens the item and marks it read. `org` = `all` (linked from `/manage`) lists every venue |
 | `/manage/[org]/redemptions` | `redemptions.tsx`: numbers, today's full list, each deal's last 30 days. Staff may open it |
+| `/manage/[org]/costs` | `costs.tsx`: "Was kostet mitda?", the founding certificate, promises, what stays free. The month card on "Heute" is `recap.tsx` |
 | `/manage/[org]/place`, `…/place/[id]` | `place.tsx`: the place as a tile of fact cells (no form), rejected change with its reason, public page / share / copy link, links, reports, team, guide |
 | `/manage/join` | `join.tsx`: a waiting request as a card on top (ask for an answer, change, withdraw), else "So geht's weiter" + the join form (`AddressField`, contact from the account); decided requests below |
 | `/manage/[org]/guide` | `guide.tsx`: "So funktioniert mitda", static copy (`i18n/manage/guide.ts`) |

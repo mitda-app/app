@@ -1,7 +1,10 @@
+import { experimentStep, type FlagKey } from '@convex/lib/flags';
 import { pickStep } from '@convex/lib/picks';
 import type { FUNNEL_STEPS } from '@convex/lib/plan';
-import type { UseStep } from '@convex/lib/pulse';
+import { dayOf, type UseStep } from '@convex/lib/pulse';
 import { savedCity } from '@/hooks/use-city';
+import { appStore } from '@/utils/app-store';
+import { exposed, goalsReached, parseJson, parseSeen, type Seen } from '@/utils/flags-core';
 import { CONVEX_HTTP as SITE } from '@/utils/origins';
 
 export type FunnelStep = (typeof FUNNEL_STEPS)[number];
@@ -12,7 +15,7 @@ export type FunnelStep = (typeof FUNNEL_STEPS)[number];
  * nothing to await. `keepalive` lets it finish when the page is left right after (the way to a store). `city`: a region's
  * slug, for the steps counted per region (`trackUse`).
  */
-export function track(step: FunnelStep, city?: string): void {
+export function track(step: FunnelStep | `x:${string}`, city?: string): void {
   try {
     fetch(`${SITE}/funnel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, city }), keepalive: true }).catch(() => {});
   } catch {
@@ -60,5 +63,29 @@ export function trackUse(step: UseStep, city?: string): void {
     track(`use_${step}`, city ?? savedCity());
   } catch {
     // No storage to read the region from: a missing count is fine.
+  }
+  try {
+    const { steps, next } = goalsReached(seenExperiments(), step, dayOf(Date.now()));
+    if (!steps.length) return;
+    appStore.set(SEEN, JSON.stringify(next));
+    for (const s of steps) track(s);
+  } catch {
+    // No storage: a missing goal is fine.
+  }
+}
+
+// Experiments this install was shown (docs/tech/FLAGS.md §7): only day counts leave the device, this record stays.
+const SEEN = 'mitda.flags.seen';
+const seenExperiments = (): Seen => parseSeen(parseJson(appStore.get(SEEN)));
+
+/** An experiment's variant was shown (`useVariant`): `x:<key>:<variant>:seen`, once a UTC day per install. Never throws. */
+export function trackExposure(key: FlagKey, variant: string): void {
+  try {
+    const next = exposed(seenExperiments(), key, variant, dayOf(Date.now()));
+    if (!next) return;
+    appStore.set(SEEN, JSON.stringify(next));
+    track(experimentStep(key, variant, 'seen') as `x:${string}`);
+  } catch {
+    // No storage: a missing count is fine.
   }
 }

@@ -3,7 +3,7 @@
 import { useQuery } from 'convex/react';
 import { Slot, Stack, useRouter, type Href } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { createContext, useContext } from 'react';
+import { createContext, useContext, type ReactElement } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -22,11 +22,13 @@ const ios = process.env.EXPO_OS === 'ios';
  * The leading button of a stack's first page, which has no back entry of its own. iOS: the bar's own button (round, on
  * glass), which only a screen can set, so it is rendered inside the page. Elsewhere `headerLeft` draws ours.
  */
-export function BarLeading({ icon, label, onPress }: { icon: 'back' | 'close'; label: string; onPress: () => void }) {
+export function BarLeading({ icon, label, onPress, beside }: { icon: 'back' | 'close'; label: string; onPress: () => void; beside?: ReactElement }) {
   if (!ios) return null;
   return (
     <Stack.Toolbar placement="left">
       <Stack.Toolbar.Button icon={icons[icon].ios} accessibilityLabel={label} onPress={onPress} />
+      {/* Beside the button, without glass of its own: a picture, not a control (the chat's faces). */}
+      {beside ? <Stack.Toolbar.View hidesSharedBackground>{beside}</Stack.Toolbar.View> : null}
     </Stack.Toolbar>
   );
 }
@@ -145,11 +147,11 @@ function useLeave(org: string) {
 }
 
 /** The ··· of a tab root: the other venues, the list of all, the admin area. Only with somewhere to switch to. */
-export function VenueMenu({ org }: { org: string }) {
+export function VenueMenu({ org, beside }: { org: string; beside?: ReactElement }) {
   const router = useRouter();
   const { mine, several } = useVenue(org);
   const leave = useLeave(org);
-  const leading = <BarLeading icon="close" {...leave} />;
+  const leading = <BarLeading icon="close" {...leave} beside={beside} />;
   if (!mine || !several) return leading;
   return (
     <>

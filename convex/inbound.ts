@@ -2,6 +2,7 @@
 // we fetch the body and file it into its conversation, or into the inbox's `mail` lane when we can't. A person's mail to
 // our contact address gets a receipt (at most one a day); nothing else is answered automatically.
 // Never logs bodies or addresses: reasons and ids only.
+import { richFor } from './lib/mailHtml';
 import { ConvexError, v } from 'convex/values';
 
 import { components, internal } from './_generated/api';
@@ -91,6 +92,7 @@ export const fetch = internalAction({
       to: [...strings(mail.to), ...strings(mail.received_for), ...row.to],
       subject: typeof mail.subject === 'string' ? mail.subject.slice(0, 500) : row.subject,
       text: (typeof mail.text === 'string' && mail.text.trim() ? mail.text : typeof mail.html === 'string' ? textOf(mail.html) : '').slice(0, RAW_MAX * 2),
+      html: typeof mail.html === 'string' ? mail.html.slice(0, RAW_MAX * 4) : undefined,
       headers,
       dmarc: typeof mail.authentication?.dmarc === 'string' ? mail.authentication.dmarc.toLowerCase() : undefined,
     });
@@ -130,6 +132,7 @@ export const file = internalMutation({
     to: v.array(v.string()),
     subject: v.optional(v.string()),
     text: v.string(),
+    html: v.optional(v.string()),
     headers: v.record(v.string(), v.string()),
     dmarc: v.optional(v.string()),
   },
@@ -159,11 +162,12 @@ export const file = internalMutation({
       // here too, not in the venue's conversation (no lookup of an account by address); add one when that confuses.
       const email = addressOf(a.from);
       const body = cap(contactBody(a.subject, cut), BODY_MAX);
+      const subject = a.subject?.trim() ? cap(a.subject.trim(), 300) : undefined;
       if (!/^[^@\s]+@[^@\s]+$/.test(email)) return set('unmatched', 'bad sender', { text: cut });
       if (!body) return set('skipped', 'empty');
       const own = await threadFor(ctx, { email });
       if (!(await tryHit(ctx, `mailin:${own._id}`, MAILS_PER_HOUR, HOUR))) return set('unmatched', 'rate limited', { threadId: own._id, text: cut });
-      const posted = await post(ctx, own, { from: 'venue', via: 'mail', body, raw: cap(a.text, RAW_MAX) });
+      const posted = await post(ctx, own, { from: 'venue', via: 'mail', body, raw: cap(a.text, RAW_MAX), subject, sender: email, rich: richFor(a.html, cut) });
       await set('posted', 'contact', { threadId: own._id });
       // A person's mail gets one receipt per sender a day. Not when DMARC fails: a forged sender would turn us into a
       // mailer at someone else. Auto-Submitted keeps their autoresponder from answering the receipt.
@@ -178,7 +182,7 @@ export const file = internalMutation({
     if (a.dmarc === 'fail') return set('unmatched', 'dmarc fail', { threadId: thread._id, text: cut });
     if (!cut) return set('skipped', 'only a quote', { threadId: thread._id });
     if (!(await tryHit(ctx, `mailin:${thread._id}`, MAILS_PER_HOUR, HOUR))) return set('unmatched', 'rate limited', { threadId: thread._id, text: cut });
-    const posted = await post(ctx, thread, { from: 'venue', via: 'mail', body: cut, raw: cap(a.text, RAW_MAX), userId: sender.userId });
+    const posted = await post(ctx, thread, { from: 'venue', via: 'mail', body: cut, raw: cap(a.text, RAW_MAX), userId: sender.userId, subject: a.subject?.trim() ? cap(a.subject.trim(), 300) : undefined, sender: addressOf(a.from), rich: richFor(a.html, cut) });
     await set('posted', 'ok', { threadId: thread._id });
     return posted;
   },

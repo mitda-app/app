@@ -64,3 +64,11 @@ test('an attached item opens the right form on each side', () => {
   assert.equal(aboutPath({ kind: 'deal', id: 'd1' }, { admin: true }), null);
   assert.equal(aboutPath({ kind: 'request', id: 'r1' }, { admin: true }), '/manage/admin');
 });
+
+test('runs: one person in a row, close together; system lines and mail alone', async () => {
+  const { runs } = await import('./model.ts');
+  const m = (at: number, from: string, author?: string, via = 'app') => ({ _creationTime: at, from, author, via });
+  const MIN = 60_000;
+  const items = [m(0, 'venue', 'Marie'), m(MIN, 'venue', 'Marie'), m(2 * MIN, 'admin', 'Felix'), m(3 * MIN, 'admin', 'Leon'), m(20 * MIN, 'admin', 'Leon'), m(21 * MIN, 'system'), m(22 * MIN, 'system'), m(23 * MIN, 'venue', 'Marie', 'mail'), m(24 * MIN, 'venue', 'Marie', 'mail')];
+  assert.deepEqual(runs(items).map((r) => r.length), [2, 1, 1, 1, 1, 1, 1, 1]);
+});

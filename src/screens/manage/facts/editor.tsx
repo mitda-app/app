@@ -2,13 +2,14 @@
 // where you read, this is where you type. Native: a modal page under the native bar, since a sheet cannot scroll and
 // hours, a picture or a description are long. Web: the house dialog, which scrolls its body and pins its buttons.
 import { Stack } from 'expo-router';
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
 import { IconButton } from '@/components/icon-button';
-import { slide } from '@/components/motion';
+import { fadeIn, slide } from '@/components/motion';
+import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
@@ -23,30 +24,46 @@ import { clip } from './model';
 const os = process.env.EXPO_OS;
 const e = (key: string, options?: Record<string, unknown>) => t(`manage.facts.edit.${key}`, options);
 
-/** The surface: the fact's label as the title, what is stored now, the control, how it went, the buttons. */
-function Frame({ title, line, note, error, actions, children }: { title: string; line?: string; note?: string; error?: string; actions?: ReactNode; children: ReactNode }) {
+/**
+ * The surface: the fact's label as the title, what is stored now, the control, how it went, the buttons. Also the Schalter editor's (admin/flags/edit.tsx).
+ * `step`: an editor of several steps on this one surface names the one it shows, so each starts at its top instead of
+ * where the last one was scrolled to.
+ */
+export function Frame({ title, line, note, error, actions, step, children }: { title: string; line?: string; note?: string; error?: string; actions?: ReactNode; step?: string; children: ReactNode }) {
   const back = useGoBack();
+  // Web: the dialog stays (remounting it would open it again), so its scroller goes back to the top.
+  const top = useRef<ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (os !== 'web') return;
+    for (let el = (top.current as unknown as HTMLElement | null)?.parentElement; el; el = el.parentElement) if (el.scrollTop) el.scrollTop = 0;
+  }, [step]);
   if (os === 'web') {
     return (
       <Sheet title={title} body={line} status={{ text: error || note, error: !!error }} actions={actions}>
+        <View ref={top} style={{ display: 'none' }} />
         {children}
       </Sheet>
     );
   }
   return (
-    <Page title={title}>
-      {/* iOS: a modal has no back button of its own (Android's bar has the arrow); swiping down closes too. */}
-      {os === 'ios' ? <Stack.Screen options={{ headerLeft: () => <IconButton icon="close" variant="plain" label={t('sheet.close')} onPress={back} /> }} /> : null}
-      {line ? <ThemedText tone="secondaryLabel">{line}</ThemedText> : null}
-      {children}
-      <View style={{ gap: space.sm }}>
-        <StatusLine text={note} />
-        <StatusLine text={error} error />
-        <Animated.View layout={slide} style={{ gap: space.sm }}>
-          {actions}
+    // The first step is simply there; a later one is a new page from its top that fades in.
+    <LayoutAnimationConfig skipEntering>
+      <Page key={step} title={title}>
+        {/* iOS: a modal has no back button of its own (Android's bar has the arrow); swiping down closes too. */}
+        {os === 'ios' ? <Stack.Screen options={{ headerLeft: () => <IconButton icon="close" variant="plain" label={t('sheet.close')} onPress={back} /> }} /> : null}
+        <Animated.View entering={fadeIn} style={{ gap: pageContent.gap }}>
+          {line ? <ThemedText tone="secondaryLabel">{line}</ThemedText> : null}
+          {children}
+          <View style={{ gap: space.sm }}>
+            <StatusLine text={note} />
+            <StatusLine text={error} error />
+            <Animated.View layout={slide} style={{ gap: space.sm }}>
+              {actions}
+            </Animated.View>
+          </View>
         </Animated.View>
-      </View>
-    </Page>
+      </Page>
+    </LayoutAnimationConfig>
   );
 }
 

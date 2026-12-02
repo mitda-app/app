@@ -58,8 +58,8 @@ Built 2026-11-30 for iOS (owner: Heute Abend, Als Nächstes and Crew first; the 
 | Widget | Shows | Without data | Tap |
 |---|---|---|---|
 | **Heute Abend** (`HeuteAbend`) | The feed's lead for the night: the Wochenend-Drop while it is the week's, else the best event by the feed's own ranking, with time, place and the deal burst. Medium adds the next two | "Was geht heute?" | The event, or the Drop |
-| **Als Nächstes** (`AlsNaechstes`) | The next fixed thing (a plan's winner or a round), "Heute" on its day, "Wie war's?" the morning after until the early afternoon | An open vote, else something saved, else tonight's pick | The event, place or round; the vote; Pläne |
-| **Crew** (`Crew`) | Who of the crew is out tonight, as faces and names, and where if they said | The crew's next fixed plan of the week, else "Heute noch keiner unterwegs" | The crew page |
+| **Als Nächstes** (`AlsNaechstes`) | The next fixed thing (a plan's winner or a round), "Heute" on its day, "Wie war's?" the morning after until the early afternoon | An open vote, else something saved, else tonight's pick. Without an account: "Deine Pläne · Mit Konto siehst du sie hier" (tap: sign in) | The event, place or round; the vote; Pläne |
+| **Crew** (`Crew`) | Who of the crew is out tonight, as faces and names, and where if they said | The crew's next fixed plan of the week, else "Heute noch keiner unterwegs". Without an account: "Deine Crew · Mit Konto siehst du sie hier" (tap: sign in), and a late push is ignored | The crew page |
 
 Sizes: small, medium, and on the Lock Screen the rectangle and the line. One layout serves all three (`card.ios.tsx`); what a card says and when is decided in `core.ts` (pure, tested).
 
@@ -67,13 +67,13 @@ Sizes: small, medium, and on the Lock Screen the rectangle and the line. One lay
 
 **How a widget stays right.** A widget can't fetch and has no session; the app hands it a timeline of cards, each with the moment it starts to apply, and iOS switches them with the app closed.
 
-- The app writes all three when the account has loaded, each time it comes to the front and once more when it leaves. The week of Heute Abend is fetched at most every 30 minutes.
+- The app writes all three when the account has loaded, each time it comes to the front and once more when it leaves. The week of Heute Abend is fetched at most every 30 minutes, and at once when the viewer changes (signing in or out, new interests). A call that comes while a sync runs is done right after it, so a sign-in is never lost.
 - Heute Abend: seven nights ahead. Within a night the card moves on when its event is over; after the seventh night it says "Was geht heute?" instead of something old.
 - Als Nächstes: every fixed thing in order, each to the end of its night (06:00). A vote that closes or a time that changes while the app is closed shows at the next opening.
 - Crew: who is out is shown for **30 minutes** after the server last said so, and never past the night's end (owner: at most 30 minutes behind). So that it stays while it is true, the server sends the crew's state as a silent push on every change (`setOut`) and again every 15 minutes while anyone is out (`crew.pushWidget`, cron `crew widget`); the app's push task writes the widget from the push alone, with no network and no session. iOS delivers silent pushes when it sees fit and not at all to an app the person swiped away: the widget then falls back to the crew's next plan, it never shows an old claim.
 - Pictures are downloaded into the shared widgets directory, named by their URL, and deleted once no widget shows them. A file over 1.5 MB is left out (the widget extension has little memory).
 
-**Config.** `app.json`: the three entries under `expo-widgets` → `widgets` (their `name` is what `createWidget` gets), `contentMarginsDisabled` so the photo reaches the edge; `enableBackgroundRemoteNotifications` on `expo-notifications` for the silent push. Needs a new build. Until the app has run once after install, a widget is empty (no `initialLayout`).
+**Config.** `app.json`: the three entries under `expo-widgets` → `widgets` (their `name` is what `createWidget` gets), `contentMarginsDisabled` so the photo reaches the edge; `enableBackgroundRemoteNotifications` on `expo-notifications` for the silent push. Needs a new build. Until the app has run once after install, a widget is empty (no `initialLayout`). The app stores the layouts before it fetches anything (with a starting card), and each widget syncs on its own, so a failing query never leaves a widget blank.
 
 **Android: not built.** `expo-widgets` 58 on Android can't open the app from a tap (a tap only reaches the widget's own code), has no timelines and never redraws by itself, so a widget there could neither be tapped nor change at 06:00. Either the package grows these, or we write the three widgets in Kotlin (Glance) in a local module.
 

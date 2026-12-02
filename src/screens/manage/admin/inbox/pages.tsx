@@ -14,9 +14,9 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 
 import { NotFound, Submit } from '../../page';
-import { AdminScreen, DetailTitle, ListSkeleton } from '../panes';
+import { AdminScreen, DetailTitle, ListSkeleton, useWide } from '../panes';
 import { PinField } from '../pin';
-import { AdminThread, type ThreadAbout } from '../thread';
+import { AdminChat, type ThreadAbout } from '../thread';
 import { accepted, InboxCard } from './cards';
 import { heldNow, inView, useDecisions, useInbox, type Entry, type EntryOf } from './decide';
 import { nextKey, viewLane } from './logic';
@@ -90,16 +90,24 @@ export function AdminInboxItem({ entryKey, lane: laneParam, venue }: { entryKey?
 }
 
 /**
- * /manage/admin/thread?organizerId= | requestId= | threadId=(&aboutKind=&aboutId=&aboutTitle=): where a conversation of
- * the inbox is answered. Sending goes back: the entry is answered and leaves the inbox.
+ * /manage/admin/thread?organizerId= | requestId= | threadId=(&aboutKind=&aboutId=&aboutTitle=): a conversation as a chat,
+ * where it is read whole and answered (the phone's way in from the inbox, the conversations and a venue's page). It
+ * stays open after an answer, for a follow-up; "Erledigt" goes back.
  */
 export function AdminInboxThread({ organizerId, requestId, threadId, about }: { organizerId?: string; requestId?: string; threadId?: string; about?: ThreadAbout }) {
   const back = useBack();
+  const wide = useWide();
   const target = organizerId ? { organizerId } : requestId ? { requestId } : threadId ? { threadId } : null;
+  if (!target) {
+    return (
+      <AdminScreen title={t('manage.inbox.answer')} section="inbox">
+        <NotFound back={t('manage.inbox.title')} onBack={back} />
+      </AdminScreen>
+    );
+  }
   return (
-    <AdminScreen title={t('manage.inbox.answer')} section="inbox">
-      {/* A mail contact (by id) has no venue page for the rest: the whole exchange. Otherwise its end, as the tile had it. */}
-      {target ? <AdminThread compact={!('threadId' in target)} target={target} about={about} onSent={back} /> : <NotFound back={t('manage.inbox.title')} onBack={back} />}
+    <AdminScreen title={t('manage.inbox.answer')} section="inbox" fill>
+      <AdminChat target={target} about={about} wide={wide} onDone={back} />
     </AdminScreen>
   );
 }

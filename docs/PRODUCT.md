@@ -171,14 +171,33 @@ Details live in the technical docs. Start at [tech/README.md](tech/README.md). L
 | Week-4 retention of planners | Habit |
 | % feed items still correct | Content trust |
 
-Gate for monetisation and city #2 (initial guess, revise with data): consistent weekly growth for 3 months, ≥20 active partner venues, and venues reporting measurable extra groups.
+Gate for city #2 (initial guess, revise with data): consistent weekly growth for 3 months, ≥20 active partner venues, and venues reporting measurable extra groups. Fees don't wait for city #2: they start in Chemnitz, a set time after release (owner, 2026-12-02; see §12.1).
 
-## 12. Monetisation (after gates)
+## 12. Monetisation
 
-1. **Performance fee per redeemed group deal** (venue pays). It's free for users, always.
-2. Labelled sponsored placement in the feed / Wochenend-Drop.
-3. Affiliate ticket links.
-4. Paid venue dashboard tier.
+1. **Performance fee per redeemed group deal** (venue pays), with a monthly cap so small venues aren't afraid of open bills. It's free for users, always.
+2. **Paid "Dienstags-Retter" pushes:** a venue pays to push its last-minute weak-night deal to matching people nearby; at most 1–2 a night per city.
+3. **Paid venue dashboard tier:** statistics ("43 groups came via mitda"), deals planned ahead, several places and team, bringing past groups back.
+4. **Grants and public money:** the only item that can start before the gates (Capital of Culture 2025 legacy and night-culture funds, EXIST, SAB, Prototype Fund).
+5. **Labelled sponsored placement ("Anzeige")** in the feed, a rail or the Wochenend-Drop; never inside the editorial picks.
+6. **Brand sponsors that aren't venues** (e.g. transit or taxi for Heimweg, a bank for the Erstiwoche kit, a brewery for the Kneipentour); alcohol brands only to a known age of 18+ ([tech/AGE.md](tech/AGE.md)).
+7. **Affiliate links:** ride apps on Heimweg, ticket shops (e.g. Eventim) for big events.
+8. **Ticket platform, maybe:** our own ticketing for organizers and businesses, the organizer pays the fee (e.g. self-hosted pretix). Still a non-goal for the MVP (§6).
+9. **Job ads from venues:** bars hiring student staff.
+
+Owner noted these for later (2026-12-02); none is decided or built. Never: a user subscription, banner ads, selling personal data.
+
+### 12.1 From free to paid, without losing venues (owner, 2026-12-02)
+
+Venues use mitda free now; fees come later, in Chemnitz itself. The aim is that no venue is surprised and every venue has reasons to stay. **Built (v1, 2026-12-02):** the monthly recap and "Was kostet mitda?" in Mein Place ([tech/MANAGE.md](tech/MANAGE.md)), the "Was es kostet" section on /for-places ([tech/SITE.md](tech/SITE.md)), founding-partner numbers by acceptance order, ended by `FEES_ANNOUNCED_AT`. Not built: billing, the opt-in at the switch, the recap's story card ("Teilen"), the founders' real signature and photos.
+
+1. **Said from day one.** The written agreement with each venue (§10.2) states it: free from release for a set time; later a fee per redeemed group deal with a monthly cap; we announce the start **2 months** ahead; the venue decides then whether to go on. Draft wording: [tech/LEGAL.md](tech/LEGAL.md#fees-for-places-draft).
+2. **Free for good, stated plainly:** the Place, its events, series, hours, descriptions, pictures and followers. Fees only ever touch deals, paid pushes and the paid dashboard tier. A venue that doesn't pay keeps its listing; only its deals pause, and one tap switches them back on. This also keeps the city complete for guests (P4).
+3. **Founding partners:** venues that join before fees start pay a lower price for a fixed time after the start (size and length still open, §14). Terms only, no badge guests see, so it can't read as paid placement.
+4. **The value shows before it costs: the "Schattenrechnung".** Every month Mein Place shows what mitda brought ("34 Gruppen, 118 Leute", the weeknights apart) and "Kosten für dich: 0 €", counted exactly as a fee would be (activated in front of staff). No "would have cost": the price isn't public (point 7). Built on the activated-redemption counts Mein Place already has ([tech/MANAGE.md](tech/MANAGE.md#redemption-claim-then-activate-in-front-of-staff)). Venues see the value and get used to the price months before paying.
+5. **Opt-in at the switch.** When fees start, each venue accepts the fee terms in the app. Without that, its deals pause and nothing is billed. The Partnerbedingungen already promise this ("nur mit einer gesonderten Vereinbarung, der ihr ausdrücklich zustimmen müsst"). Who doesn't accept tells us honestly whether we're worth the price.
+6. **Value that grows with time, never a trap:** followers (Folgen), past groups to win back, "Wie war's?" ratings. No cancellation maze; pausing stays one tap.
+7. **No price in public before the announcement** (owner, 2026-12-02): copy, flyers, the agreement and Mein Place name no amount, discount or date. They promise only what holds at any price: a fixed amount per group that was really there, a monthly cap, price and start in writing 2 months ahead, nothing without the venue's yes, founding partners pay less than later venues for a fixed time, founding status only until the fees are announced. Mock-ups: `docs/design/mockups/free-to-paid.html`.
 
 ## 13. Growth
 
@@ -222,7 +241,9 @@ Gate for monetisation and city #2 (initial guess, revise with data): consistent 
   - Design: [tech/DATA_MODEL.md](tech/DATA_MODEL.md#big-sites), [tech/RANKING.md](tech/RANKING.md#several-days).
 - [x] Regions (decided 2026-11-28): users, places and events come from Chemnitz **and the towns around it** (Flöha, Frankenberg, Limbach-Oberfrohna, …), more cities later. A region (`cities` row) is a city plus its towns (`towns` rows); a place's town comes from its address. Cards name the town only outside the city itself; the filter sheet can narrow to one town. The app takes the region nearest to where you are or live, remembers it, and offers a switch in Konto once there are two. Chemnitz looks exactly as before. See [tech/DATA_MODEL.md](tech/DATA_MODEL.md#regions)
 - [x] Categories v2 (decided and built 2026-11-29): food places under one kind, **Essen** (`food`: restaurants and Imbiss alike, imported from OpenStreetMap), which events can carry too (a tasting, a street-food night); **Comedy** and **Kino** (`film`) split out of Kultur. "Überrasch mich" can now open an evening with dinner. Keys: `src/i18n/de.ts` → `category`
-- [ ] Deal fee model and first 5–10 partner venues
+- [x] Free now, paid later (decided 2026-12-02, §12.1): fees start in Chemnitz a set time after release, announced 2 months ahead, opt-in per venue; listing stays free for good; founding partners get a lower price for a fixed time; a monthly "Schattenrechnung" shows the value first.
+- [ ] Deal fee model (price per group, monthly cap) and first 5–10 partner venues
+- [ ] How long after release fees start; founding-partner discount and how long it lasts
 - [ ] Legal entity before taking money
 
 - [x] Places dashboard (decided 2026-11-29): the application stays short (plus the kind of place) and a guided setup follows after acceptance; a weekday without an answer saves but is flagged to the venue and to us, and guests see no times for it instead of "closed"; the dashboard's home carries the brand (status card, guide), forms stay calm but assisted. Detail: [tech/MANAGE.md](tech/MANAGE.md) "Rework v3".

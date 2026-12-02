@@ -561,47 +561,6 @@ function CloseRound({ roundId }: { roundId: Id<'rounds'> }) {
   );
 }
 
-/**
- * message: the venue, a requester or a mail contact wrote last. The tile shows what they wrote; "Antworten" opens the
- * page with the field. It stays until it is answered or marked done here.
- */
-function Conversation({ entry, onDecided, onKeys, locked }: KindProps<'thread'>) {
-  const m = entry.card;
-  const router = useRouter();
-  const run = useRowAction();
-  const read = useMutation(api.threads.adminRead);
-  useKeys(onKeys, null);
-  const target = m.organizerId ? { organizerId: m.organizerId } : m.requestId ? { requestId: m.requestId } : { threadId: m.threadId };
-  return (
-    <Tile
-      leading={<ThumbIcon icon={m.email ? 'mail' : 'crew'} />}
-      title={entry.title}
-      subtitle={dots(m.email !== entry.title && m.email, m.via === 'mail' && t('manage.inbox.viaMail'), t('manage.inbox.unread', { count: m.unread })) || undefined}
-      kind={t('manage.inbox.kind.thread')}>
-      {m.about ? <Cells cells={[{ label: c('attached'), value: m.about.title, wide: true }]} /> : null}
-      {/* A mail contact has no venue page to read the rest on: its tile shows the whole exchange. */}
-      <Talk target={target} whole={!!m.email} wait />
-      {locked ? null : (
-        <Actions>
-          <Button variant="tonal" icon="edit" label={t('manage.inbox.answer')} style={grow} onPress={() => router.push(threadPage(target))} />
-          {/* Nothing to answer (a thank-you, spam): it leaves the inbox without a reply. */}
-          <Button
-            variant="plain"
-            tone="secondaryLabel"
-            icon="check"
-            label={t('manage.inbox.threadDone')}
-            style={grow}
-            onPress={() => {
-              onDecided();
-              run(() => read({ threadId: m.threadId, done: true }), t('manage.inbox.threadDoneToast'));
-            }}
-          />
-        </Actions>
-      )}
-    </Tile>
-  );
-}
-
 /** "Zuordnen": which venue a mail belongs to. Its own sheet; the venues load when it opens. */
 function AttachSheet({ onClose, onPick }: { onClose: () => void; onPick: (organizerId: Id<'organizers'>) => void }) {
   const organizers = useQuery(api.admin.organizers);
@@ -726,9 +685,6 @@ export function InboxCard(props: Props & { clock: number }) {
       break;
     case 'report':
       body = <Report {...p} entry={entry} />;
-      break;
-    case 'thread':
-      body = <Conversation {...p} entry={entry} />;
       break;
     case 'mail':
       body = <Mail {...p} entry={entry} />;

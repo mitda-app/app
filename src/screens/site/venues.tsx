@@ -9,6 +9,7 @@ import { PhoneStory } from './phone';
 import { TileCard, type Tile } from './features';
 import { JoinBar, jumpTo } from './join-bar';
 import { Band, Closing, CONTACT, Cta, Faq, onInk, P, Pitch, SiteHero, SiteLink, SitePage } from './shell';
+import { VenueCost } from './venue-cost';
 import { VenueForm } from './venue-form';
 import { DealScreen, LiveScreen, ShopScreen } from './venue-screens';
 import { EmptyTuesday } from './week';
@@ -82,6 +83,10 @@ export function Venues() {
             { title: t('site.venues.see'), body: t('site.venues.seeBody'), family: 'green', screen: <ShopScreen /> },
           ]}
         />
+      </Band>
+
+      <Band style={{ gap: space.xxl }}>
+        <VenueCost onJoin={join} />
       </Band>
 
       <Band style={{ gap: space.xxl }}>

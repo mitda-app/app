@@ -95,7 +95,7 @@ export function usePlaceFields(place: Fields | undefined, name: string, pending 
 /**
  * The tab "Place" (/manage/[org]/place) and /manage/[org]/place/[id], which opens on that place: the place as a tile of
  * fact cells, each filled or changed where it is and saved on its own (docs/tech/ADMIN.md "The fact contract"; a cell
- * says so when its change waits for us). Below it the public page, Presse & Posts, open reports, the team and the guide.
+ * says so when its change waits for us). Below it the public page, Presse & Posts, open reports, the team, what mitda costs and the guide.
  */
 export function ManagePlace({ org, id }: { org: string; id?: string }) {
   const router = useRouter();
@@ -135,6 +135,7 @@ export function ManagePlace({ org, id }: { org: string; id?: string }) {
       <VenueReports org={org} />
       <Section>
         <ListRow icon="group" title={t('manage.shell.team')} subtitle={t('manage.shell.teamHint')} onPress={go('team')} />
+        <ListRow icon="costs" title={t('manage.costs.recap.row')} subtitle={t('manage.costs.recap.rowHint')} onPress={() => router.push(`/manage/${org}/costs` as Href, { withAnchor: true })} />
         <ListRow icon="help" title={t('manage.shell.journey.guide')} onPress={go('guide')} />
       </Section>
     </Page>

@@ -7,7 +7,7 @@ import type { MutationCtx } from '../_generated/server';
 
 /** The item a message is about; `kind` as in notices: 'event' | 'deal' | 'series' | 'place' | 'request'. */
 export type About = { kind: string; id: string; title: string };
-export type NewMessage = { from: Doc<'messages'>['from']; body: string; userId?: Id<'users'>; via?: Doc<'messages'>['via']; raw?: string; about?: About };
+export type NewMessage = Pick<Doc<'messages'>, 'from' | 'body'> & Partial<Pick<Doc<'messages'>, 'userId' | 'via' | 'raw' | 'about' | 'attachments' | 'subject' | 'sender' | 'choices' | 'rich'>>;
 
 // By name: keeps this file out of the api type cycle (as lib/notify.ts does).
 const deliver = makeFunctionReference<'action', { messageId: Id<'messages'> }>('threads:deliver');

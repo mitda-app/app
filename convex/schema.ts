@@ -1,6 +1,8 @@
 import { defineSchema, defineTable } from 'convex/server';
 import { v } from 'convex/values';
 
+import { richBlocks } from './lib/mailHtml';
+
 import { homeAnswerV } from './lib/reminder';
 import { hintV, ratingV } from './lib/visits';
 
@@ -113,6 +115,23 @@ export const spot = v.object({
 // Who set each guest-visible fact of a place or an event, or why it has none (convex/lib/facts.ts `Mark`): fact name →
 // 'venue' | 'admin' | 'source' | 'ai' | 'stock' | 'default' | 'none:source' | 'none:ai'. Unset on older rows (inferred).
 const origins = v.optional(v.record(v.string(), v.string()));
+
+// One flag's rule (docs/tech/FLAGS.md §4; FlagRule in convex/lib/flags.ts). Values are checked on write by `ruleProblem`.
+const surfaceV = v.union(v.literal('ios'), v.literal('android'), v.literal('web'));
+export const flagRuleV = v.object({
+  state: v.union(v.literal('default'), v.literal('targeted'), v.literal('everyone')),
+  value: v.optional(v.union(v.boolean(), v.string())),
+  weights: v.optional(v.record(v.string(), v.number())),
+  audience: v.object({
+    account: v.optional(v.union(v.literal('yes'), v.literal('no'))),
+    surfaces: v.optional(v.array(surfaceV)),
+    cities: v.optional(v.array(v.string())),
+    minVersion: v.optional(v.string()),
+    maxVersion: v.optional(v.string()),
+    admins: v.optional(v.boolean()),
+  }),
+  percent: v.number(),
+});
 
 export default defineSchema({
   // A region: the city and the towns around it (`towns`). Everything is scoped by it (docs/tech/DATA_MODEL.md "Regions").
@@ -926,6 +945,10 @@ export default defineSchema({
     attachments: v.optional(v.array(v.object({ storageId: v.id('_storage'), name: v.string(), type: v.string(), size: v.number() }))),
     // The item a message is about (returned with a reason, asked about): opens its form.
     about: v.optional(v.object({ kind: v.string(), id: v.string(), title: v.string() })),
+    subject: v.optional(v.string()), // mail only: its subject (the letter card's title)
+    sender: v.optional(v.string()), // mail only: the address it came from (admins see it)
+    rich: v.optional(richBlocks), // mail only: its formatting (lib/mailHtml.ts), beside `body`
+    choices: v.optional(v.array(v.string())), // ours only: answers the venue can tap ("Ja, gerne!"), shown while it is the last message
   }).index('by_thread', ['threadId']),
 
   // Mail that reached REPLY_DOMAIN. `emailId` (Resend's) is the dedupe key. 'new' = body not fetched yet; 'posted' = in its
@@ -945,4 +968,11 @@ export default defineSchema({
 
   // An admin's canned texts. `return`: reasons for "Zurückgeben"; `message`: anything else. Placeholders {venue}, {title}.
   savedReplies: defineTable({ title: v.string(), body: v.string(), kind: v.union(v.literal('return'), v.literal('message')) }),
+
+  // Flags (docs/tech/FLAGS.md): one rule per flag key of convex/lib/flags.ts. No row = the build's default. Changes go to auditLog ('flag.set').
+  flags: defineTable({ key: v.string(), rule: flagRuleV, updatedBy: v.id('users'), updatedAt: v.number() }).index('by_key', ['key']),
+  // Flips planned for later (FLAGS.md §8), applied by the minute cron; gone once applied or cancelled.
+  flagSchedules: defineTable({ key: v.string(), at: v.number(), rule: flagRuleV, by: v.id('users') })
+    .index('by_at', ['at'])
+    .index('by_key', ['key', 'at']),
 });

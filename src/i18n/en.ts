@@ -275,6 +275,7 @@ export const en: Strings = {
     claim: 'Claim deal',
     left: { day: '%{count} left today', week: '%{count} left this week', month: '%{count} left this month' },
     soldOut: 'All gone for now',
+    paused: 'Claiming is paused right now',
     open: 'Go to your deal',
     again: 'Again from %{date}',
     used: 'Already redeemed',

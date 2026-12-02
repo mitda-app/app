@@ -5,6 +5,7 @@ import { internal } from './_generated/api';
 import { httpAction, type ActionCtx } from './_generated/server';
 import { appReturnUrl } from './lib/authReturn';
 import { env } from './lib/env';
+import { isExperimentStep } from './lib/flags';
 import { FUNNEL_STEPS } from './lib/plan';
 import { clientIp, saltedHash } from './lib/rateLimit';
 import { verifySvix } from './lib/reply';
@@ -68,7 +69,8 @@ postRoute('/vote', async (ctx, body, req) => {
 /** Vote page funnel (convex/funnel.ts): one anonymous count per step. */
 postRoute('/funnel', async (ctx, body, req) => {
   const step = body.step;
-  if (typeof step !== 'string' || !(FUNNEL_STEPS as readonly string[]).includes(step)) return 'bad step';
+  // Experiment counts (docs/tech/FLAGS.md §7): `x:<key>:<variant>:<seen|goal>` of an experiment in the registry.
+  if (typeof step !== 'string' || !((FUNNEL_STEPS as readonly string[]).includes(step) || isExperimentStep(step))) return 'bad step';
   // `city`: only the app's `use_` steps count per city.
   await ctx.runMutation(internal.funnel.count, { step, ipHash: await ipOf(req), city: strOf(body)('city').slice(0, 60) || undefined });
 });

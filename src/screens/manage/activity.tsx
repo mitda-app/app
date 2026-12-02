@@ -108,9 +108,10 @@ export function ManageActivity({ org }: { org: string }) {
     const venue = n.organizerId ?? (all ? undefined : org);
     let path = venue ? `/manage/${venue}` : '/manage';
     if (n.kind.startsWith('admin.')) {
-      // A venue's message carries the venue as `target`, a requester's the request (`targetKind`): that one waits in the inbox.
+      // A venue's message carries the venue as `target` and opens its conversation; a requester's (the request as
+      // `target`, `targetKind`) opens the desk of conversations.
       const of = n.organizerId ?? (n.targetKind === 'request' ? undefined : n.target);
-      path = n.kind === 'admin.message' && of ? `/manage/admin/organizer/${of}` : '/manage/admin';
+      path = n.kind === 'admin.message' ? (of ? `/manage/admin/thread?organizerId=${of}` : '/manage/admin/talk') : '/manage/admin';
     } else if (n.kind === 'message.new') {
       // No venue yet: the conversation of the request, on the join page's card.
       path = venue ? `/manage/${venue}/messages` : '/manage/join';

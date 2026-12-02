@@ -201,7 +201,7 @@ Owner decision 2026-11-29: a found event shows the picture its source shows for 
 - **Replacing it** (an upload or another link in the event form) drops the credit. "Bild zeigen" off hides it.
 - Without a picture the event falls back as before: its place's picture, else a stock photo.
 - Places from OpenStreetMap get no picture from there; they get a stock photo as every new place does.
-- **Rights:** a credit is not a licence. A venue's event picture used to announce that venue's event is rarely objected to, but it is the venue's (or a photographer's) work: see [LEGAL.md](LEGAL.md). Take a picture down when asked ("Stimmt was nicht?" reaches the admins).
+- **Rights:** a credit is not a licence. A venue's event picture used to announce that venue's event is rarely objected to, but it is the venue's (or a photographer's) work. Partners grant it in Partnerbedingungen § 5; other venues need the Bildfreigabe ([LEGAL.md](LEGAL.md#picture-rights-owner-2026-12-02)). Take a picture down when asked ("Stimmt was nicht?" reaches the admins).
 
 ## What the model may fill in
 

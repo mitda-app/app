@@ -10,7 +10,7 @@ import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, radius, space, touchTarget } from '@/constants/theme';
+import { colors, radius, space, touchTarget, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 /** `ok`: we have it. `missing`: nobody gave it. `guess`: a source or the model said so, nobody checked. `waiting`: a venue's change waits for review. */
@@ -18,8 +18,8 @@ export type FactState = 'ok' | 'missing' | 'guess' | 'waiting';
 // The state is a mark and a border, never colour alone.
 const MARK = { ok: 'check', missing: 'add', guess: 'help', waiting: 'time' } as const;
 
-/** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts and actions. */
-export function Tile({ leading, title, subtitle, kind, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; children?: ReactNode }) {
+/** One thing: what it is (`leading`, `title`, `subtitle`, `kind` = "Neuer Ort"), then its facts and actions. `menu`: its ··· button, last in the head. */
+export function Tile({ leading, title, subtitle, kind, menu, children }: { leading?: ReactNode; title: string; subtitle?: string; kind?: string; menu?: ReactNode; children?: ReactNode }) {
   return (
     <Card>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
@@ -35,10 +35,12 @@ export function Tile({ leading, title, subtitle, kind, children }: { leading?: R
           ) : null}
         </View>
         {kind ? (
-          <View style={{ alignSelf: 'flex-start' }}>
+          // Beside a menu button the tag sits on the button's centre line, not on its top edge.
+          <View style={[{ alignSelf: 'flex-start' }, menu ? { minHeight: touchTarget, justifyContent: 'center' } : null]}>
             <Badge label={kind} />
           </View>
         ) : null}
+        {menu ? <View style={{ alignSelf: 'flex-start' }}>{menu}</View> : null}
       </View>
       {children}
     </Card>
@@ -56,12 +58,15 @@ export function Facts({ children }: { children: ReactNode }) {
  * `open`: what it opens shows right now (a caller's own detail). `origin`: who or what set it, in a word ("KI"), or
  * why it is missing ("Quelle hatte nichts"); it follows the label. `wide`: a row of its own with up to `lines` lines
  * (a description, tags). An `ok` cell is calm; a missing one is dashed, a guess and a waiting one are outlined.
+ * `icon`: a cell that is not a fact somebody fills in (a date, the last change, a result) leads with its own glyph
+ * instead of the state's mark, and its state is not read out: the outline alone sets it off.
  */
 export function Fact({
   label,
   value,
   state = 'ok',
   origin,
+  icon,
   wide,
   lines = wide ? 4 : 2,
   open,
@@ -71,6 +76,7 @@ export function Fact({
   value: string;
   state?: FactState;
   origin?: string;
+  icon?: keyof typeof icons;
   wide?: boolean;
   lines?: number;
   open?: boolean;
@@ -81,7 +87,8 @@ export function Fact({
     flexGrow: 1,
     flexBasis: wide ? '100%' : '45%',
     minHeight: touchTarget,
-    justifyContent: 'center',
+    // From the top, so the labels of two cells in a row line up when one value runs onto a second line.
+    justifyContent: 'flex-start',
     gap: space.xxs,
     paddingHorizontal: space.md,
     paddingVertical: space.sm,
@@ -96,7 +103,7 @@ export function Fact({
   const body = (
     <>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-        <Icon name={MARK[state]} size="inline" color={colors.secondaryLabel} />
+        <Icon name={icon ?? MARK[state]} size="inline" color={colors.secondaryLabel} />
         <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={2} style={{ flex: 1 }}>
           {origin ? `${label} · ${origin}` : label}
         </ThemedText>
@@ -111,7 +118,7 @@ export function Fact({
       </Swap>
     </>
   );
-  const spoken = [label, value, state === 'ok' ? null : t(`manage.facts.state.${state}`), origin].filter(Boolean).join(', ');
+  const spoken = [label, value, state === 'ok' || icon ? null : t(`manage.facts.state.${state}`), origin].filter(Boolean).join(', ');
   if (!onPress) {
     return (
       <View accessible accessibilityLabel={spoken} style={style}>

@@ -95,6 +95,23 @@ export const brandSurface = {
   onDealMuted: 'rgba(255, 255, 255, 0.8)',
   onDealEdge: 'rgba(255, 255, 255, 0.4)',
   onDealFill: 'rgba(255, 255, 255, 0.2)',
+  /**
+   * The monthly recap on Mein Place "Heute" (docs/tech/MANAGE.md "Free now, paid later"): plum running into ink, the
+   * same in light and dark. `recap` is the gradient's lightest stop: the solid ground and the one text is measured on.
+   */
+  recap: '#8E3A6A',
+  recapGradient: 'linear-gradient(160deg, #8E3A6A 0%, #5E1F45 55%, #2A0A1E 100%)',
+  /** The recap's foot strip ("0 € · Kosten für dich"): a darker band at its bottom. */
+  recapFoot: 'rgba(20, 4, 14, 0.38)',
+  /** Text on the recap: near-white (flamingo is too weak for small text there), and a quieter one for the note. */
+  onRecap: '#FFF0F8',
+  onRecapMuted: 'rgba(255, 240, 248, 0.82)',
+  /** Shapes on the recap: the dim weekend bars, the seal's and the pill's edge, the foot's hairline. Bright ones are flamingo. */
+  recapDim: 'rgba(250, 199, 225, 0.4)',
+  recapEdge: 'rgba(250, 199, 225, 0.35)',
+  /** The founding certificate ("Was kostet mitda?"): a plum glow in the corner of ink, and the faint big number on it. */
+  certGlow: 'radial-gradient(80% 60% at 100% 100%, rgba(165, 70, 124, 0.55) 0%, rgba(165, 70, 124, 0) 70%)',
+  inkFaint: 'rgba(250, 199, 225, 0.16)',
 } as const;
 
 /**
@@ -152,7 +169,11 @@ export const pairings = {
   ink: {
     surfaces: ['brandSurface.ink', 'categoryColors.on', 'brandArt.pill.event.bg'],
     text: ['brandSurface.onInk', 'brandSurface.onInkMuted', 'brandSurface.flamingo', 'categoryColors.*.soft', 'brandArt.pill.event.fg'],
+    // The certificate's big number: decorative and hidden from screen readers.
+    quiet: ['brandSurface.inkFaint'],
   },
+  // The monthly recap: near-white only. Its bars and dots are shapes (flamingo, `recapDim`).
+  recap: { surfaces: ['brandSurface.recap', 'brandSurface.recapFoot'], text: ['brandSurface.onRecap', 'brandSurface.onRecapMuted'] },
   poster: { surfaces: ['poster.bg'], text: ['poster.fg', 'poster.muted'], bare: true },
   posterChip: { surfaces: ['poster.on'], text: ['poster.onFg'] },
   // The public site's poster: CSS variables that follow the clock, so not measured here (theme.ts `sitePoster`).

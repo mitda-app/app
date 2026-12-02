@@ -63,6 +63,7 @@ const HOME = {
   replies: 'more',
   log: 'more',
   sources: 'more',
+  flags: 'more',
 } as const satisfies Record<string, Destination['key']>;
 export type SectionKey = keyof typeof HOME;
 
@@ -141,6 +142,7 @@ export function AdminScreen({
   accessory: own,
   add,
   detail,
+  fill,
   children,
 }: {
   title: string;
@@ -149,6 +151,8 @@ export function AdminScreen({
   accessory?: ReactNode;
   add?: { label: string; onPress: () => void };
   detail?: ReactNode;
+  /** The content fills the screen and scrolls by itself (a conversation with its pinned bar): no page scroll, no title in the content. */
+  fill?: boolean;
   children: ReactNode;
 }) {
   const wide = useWide();
@@ -197,7 +201,9 @@ export function AdminScreen({
       {/* `title` still names the browser tab and the back entry. */}
       <Stack.Screen options={{ title, headerTitle: hero ? noBarTitle : title }} />
       {wide ? null : <AdminBar search={section !== undefined} leading={leading} />}
-      {wide ? (
+      {fill ? (
+        <View style={{ flex: 1, width: '100%', maxWidth: MaxWideWidth }}>{children}</View>
+      ) : wide ? (
         <View style={{ flex: 1, flexDirection: 'row', width: '100%', maxWidth: MaxWideWidth }}>
           <ScrollView style={detail === undefined || side ? { flex: 1 } : { width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={scroll}>
             {body}

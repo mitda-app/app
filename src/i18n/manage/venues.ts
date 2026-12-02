@@ -97,7 +97,6 @@ export const de = {
   lastMessage: 'Letzte Nachricht',
   fromUs: 'Wir: %{text}',
   reply: 'Antworten …',
-  replyTo: 'Antwort an %{name}',
   write: 'Nachricht schreiben',
   program: {
     events: 'Kommende Events',
@@ -268,7 +267,6 @@ export const en: typeof de = {
   lastMessage: 'Last message',
   fromUs: 'Us: %{text}',
   reply: 'Answer …',
-  replyTo: 'Reply to %{name}',
   write: 'Write a message',
   program: {
     events: 'Upcoming events',

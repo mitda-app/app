@@ -3,7 +3,8 @@
 import { DAY, HOUR, MIN } from '../../../../../convex/lib/time.ts';
 
 /** The lanes as the screen shows them: the server's, plus what the sources found and ask (composed on the client, ../index.tsx). */
-export const VIEW_LANES = ['report', 'message', 'request', 'review', 'find', 'look', 'mail'] as const;
+// The server's `message` lane is not one: conversations have their own desk (../talk.tsx), with the open ones first.
+export const VIEW_LANES = ['report', 'request', 'review', 'find', 'look', 'mail'] as const;
 export type ViewLane = (typeof VIEW_LANES)[number];
 
 /** The lane an address names (`?lane=`); anything else is all of them. */

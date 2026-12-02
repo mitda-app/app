@@ -13,21 +13,73 @@ import { hit } from './lib/rateLimit';
 import { BODY_MAX, cap, subjectOf } from './lib/reply';
 import { mailTo } from './lib/send';
 import { post, threadFor, type About, moveTo } from './lib/thread';
-import { HOUR } from './lib/time';
+import { DAY, HOUR } from './lib/time';
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageFor } from './lib/images';
 import { claimKey, clearClaim } from './lib/inbox';
 
 const PAGE = 50; // messages per read, newest; `before` pages further back
 const SENDS_PER_HOUR = 30; // per venue (or request): one account must not flood the inbox
 const KINDS = ['event', 'deal', 'series', 'place', 'request'];
+const PHOTOS_MAX = 10; // per message
+const CHOICES_MAX = 4;
+const CHOICE_MAX = 40; // characters
+const PHOTO_FRESH_MS = DAY; // as manage.ts: a photo is a fresh upload, not someone else's older file
 
 const about = v.optional(v.object({ kind: v.string(), id: v.string(), title: v.string() }));
+const photos = v.optional(v.array(v.id('_storage')));
 
-/** Body as typed: line breaks kept, outer whitespace off, 1–4000 characters. */
-function bodyOf(raw: string) {
+/** Body as typed: line breaks kept, outer whitespace off, at most 4000 characters; empty only beside photos. */
+function bodyOf(raw: string, withPhotos = false) {
   const body = raw.replace(/\r\n?/g, '\n').trim();
-  if (!body || body.length > BODY_MAX) throw new ConvexError('bad body');
+  if ((!body && !withPhotos) || body.length > BODY_MAX) throw new ConvexError('bad body');
   return body;
 }
+
+/** Uploaded photos as a message's attachments: pictures we draw, at most 5 MB, uploaded within the day, at most 10. */
+async function photosOf(ctx: MutationCtx, ids: Id<'_storage'>[] | undefined) {
+  if (!ids?.length) return undefined;
+  if (ids.length > PHOTOS_MAX || new Set(ids).size !== ids.length) throw new ConvexError('bad photos');
+  return Promise.all(
+    ids.map(async (storageId, i) => {
+      // The upload URL accepts anything: check what actually arrived.
+      const file = await ctx.db.system.get(storageId);
+      const type = file?.contentType ?? '';
+      if (!file || !IMAGE_TYPES.includes(type) || file.size > MAX_IMAGE_BYTES || file._creationTime < Date.now() - PHOTO_FRESH_MS) throw new ConvexError('bad photos');
+      return { storageId, name: `Foto ${i + 1}.${type.split('/')[1]}`, type, size: file.size };
+    }),
+  );
+}
+
+/** Tap answers for the venue: 1–4 distinct texts of at most 40 characters. */
+function choicesOf(raw: string[] | undefined) {
+  if (!raw?.length) return undefined;
+  const choices = [...new Set(raw.map((c) => c.trim()).filter(Boolean))];
+  if (choices.length === 0 || choices.length > CHOICES_MAX || choices.some((c) => c.length > CHOICE_MAX)) throw new ConvexError('bad choices');
+  return choices;
+}
+
+/** A message's item as a card: an event's or place's picture and an event's start. Gone or unknown: the title only. */
+async function aboutCard(ctx: QueryCtx, a: NonNullable<Doc<'messages'>['about']>) {
+  if (a.kind === 'event') {
+    const id = ctx.db.normalizeId('events', a.id);
+    const event = id && (await ctx.db.get(id));
+    if (!event) return a;
+    const place = event.placeId ? await ctx.db.get(event.placeId) : null;
+    return { ...a, image: (await imageFor(ctx, event, place)).image, at: event.startsAt };
+  }
+  if (a.kind === 'place') {
+    const id = ctx.db.normalizeId('places', a.id);
+    const place = id && (await ctx.db.get(id));
+    return place ? { ...a, image: (await imageFor(ctx, place)).image } : a;
+  }
+  return a;
+}
+
+/** "Felix" for "Felix Muster": a venue sees which of us wrote by first name, as on "Was kostet mitda?". */
+const firstName = (name: string | undefined) => name?.trim().split(/\s+/)[0] || undefined;
+
+/** What a notice or mail says for a message: its first line, or that it is photos. */
+const summary = (m: Pick<Doc<'messages'>, 'body' | 'attachments'>) => firstLine(m.body) || (m.attachments?.length === 1 ? 'Ein Foto' : `${m.attachments?.length ?? 0} Fotos`);
 
 function aboutOf(a: About | undefined) {
   if (!a) return undefined;
@@ -51,23 +103,26 @@ async function page(ctx: QueryCtx, thread: Doc<'threads'> | null, before: number
   const files = new Map<Id<'messages'>, { name: string; type: string; size: number; url: string | null }[]>();
   for (const m of rows)
     if (m.attachments) files.set(m._id, await Promise.all(m.attachments.map(async (a) => ({ name: a.name, type: a.type, size: a.size, url: await ctx.storage.getUrl(a.storageId) }))));
-  const messages = rows
-    .slice(0, PAGE)
-    .reverse()
-    .map((m) => ({
-      _id: m._id,
-      _creationTime: m._creationTime,
-      from: m.from,
-      via: m.via,
-      body: m.body,
-      about: m.about,
-      attachments: files.get(m._id),
-      // A venue sees "mitda" for us, never which admin wrote.
-      author: m.userId && (admin || m.from === 'venue') ? names.get(m.userId) : undefined,
-      ...(admin ? { raw: m.raw } : {}),
-    }));
+  const shown = rows.slice(0, PAGE).reverse();
+  const cards = await Promise.all(shown.map((m) => (m.about ? aboutCard(ctx, m.about) : undefined)));
+  const messages = shown.map((m, i) => ({
+    _id: m._id,
+    _creationTime: m._creationTime,
+    from: m.from,
+    via: m.via,
+    body: m.body,
+    about: cards[i],
+    attachments: files.get(m._id),
+    subject: m.subject,
+    rich: m.rich,
+    choices: m.choices,
+    // A venue sees which of us wrote by first name only (older builds show "mitda" whatever comes).
+    author: m.userId ? (admin || m.from === 'venue' ? names.get(m.userId) : firstName(names.get(m.userId))) : undefined,
+    ...(admin ? { raw: m.raw, sender: m.sender } : {}),
+  }));
   const { _id, lastAt, lastFrom, adminUnread, venueUnread } = thread;
-  return { thread: { _id, lastAt, lastFrom, unread: admin ? adminUnread : venueUnread }, messages, more: rows.length > PAGE };
+  // `seen`: the other side has read everything the viewer's side wrote (its counter is back at 0).
+  return { thread: { _id, lastAt, lastFrom, unread: admin ? adminUnread : venueUnread, seen: (admin ? venueUnread : adminUnread) === 0 }, messages, more: rows.length > PAGE };
 }
 
 const byOrganizer = (ctx: QueryCtx, organizerId: Id<'organizers'>) =>
@@ -116,14 +171,16 @@ export const read = mutation({
 
 /** The venue writes to us (also the first message: "Frag uns"). An admin acting as the venue writes as us. */
 export const send = mutation({
-  args: { organizerId: v.string(), body: v.string(), about },
+  // `photos`: uploads (api.manage.generateImageUploadUrl); the body may then be empty.
+  args: { organizerId: v.string(), body: v.string(), about, photos },
   handler: async (ctx, args): Promise<Id<'messages'>> => {
     const access = await gateManager(ctx, args.organizerId);
-    const body = bodyOf(args.body);
+    const body = bodyOf(args.body, !!args.photos?.length);
+    const attachments = await photosOf(ctx, args.photos);
     const thread = await threadFor(ctx, { organizerId: access.organizer._id });
-    if (access.asAdmin) return adminPost(ctx, access.user, thread, body, aboutOf(args.about));
+    if (access.asAdmin) return adminPost(ctx, access.user, thread, { body, about: aboutOf(args.about), attachments });
     await hit(ctx, `msg:${access.organizer._id}`, SENDS_PER_HOUR, HOUR);
-    return post(ctx, thread, { from: 'venue', body, userId: access.user._id, about: aboutOf(args.about) });
+    return post(ctx, thread, { from: 'venue', body, userId: access.user._id, about: aboutOf(args.about), attachments });
   },
 });
 
@@ -158,10 +215,12 @@ export const sendForRequest = mutation({
 
 // --- Admin side ---
 
-async function adminPost(ctx: MutationCtx, user: Doc<'users'>, thread: Doc<'threads'>, body: string, a: About | undefined) {
-  const id = await post(ctx, thread, { from: 'admin', body, userId: user._id, about: a });
+type Ours = { body: string; about?: About; attachments?: Doc<'messages'>['attachments']; choices?: string[] };
+
+async function adminPost(ctx: MutationCtx, user: Doc<'users'>, thread: Doc<'threads'>, m: Ours) {
+  const id = await post(ctx, thread, { from: 'admin', userId: user._id, ...m });
   await ctx.db.patch(thread._id, { adminUnread: 0 }); // answering reads it
-  await audit(ctx, { user, asAdmin: true }, 'admin.message.send', { organizerId: thread.organizerId, target: thread._id, detail: firstLine(body) });
+  await audit(ctx, { user, asAdmin: true }, 'admin.message.send', { organizerId: thread.organizerId, target: thread._id, detail: summary(m) });
   return id;
 }
 
@@ -226,7 +285,7 @@ export const adminGet = query({
     await requireAdmin(ctx);
     // A card can still be open on a conversation that was just moved onto a venue (and merged away): empty, not an error.
     const found = await resolve(ctx, args).catch((e) => (args.threadId ? null : Promise.reject(e)));
-    if (!found) return { ...(await page(ctx, null, undefined, true)), organizerId: undefined, requestId: undefined, email: undefined, name: '', members: [], reach: 'app' as const, replyByMail: !!env.REPLY_DOMAIN };
+    if (!found) return { ...(await page(ctx, null, undefined, true)), organizerId: undefined, requestId: undefined, email: undefined, name: '', venue: null, members: [], reach: 'app' as const, replyByMail: !!env.REPLY_DOMAIN };
     const { thread, of } = found;
     const people = await recipients(ctx, of);
     return {
@@ -235,6 +294,7 @@ export const adminGet = query({
       requestId: 'requestId' in of ? of.requestId : undefined,
       email: 'email' in of ? of.email : undefined, // a mail contact: our answer goes out by mail only
       name: (await nameOf(ctx, of)) ?? '',
+      venue: 'organizerId' in of ? await venueImage(ctx, of.organizerId) : null,
       members: people.map((p) => ({ userId: p.userId, name: p.name, role: p.role, mail: !!p.email })),
       reach: people.some((p) => p.email) ? ('mail' as const) : ('app' as const),
       replyByMail: !!env.REPLY_DOMAIN,
@@ -262,37 +322,56 @@ export const adminMove = mutation({
 
 /** We write to a venue or requester; the conversation is created if there is none. */
 export const adminSend = mutation({
-  args: { ...target, body: v.string(), about },
+  // `choices`: tap answers the venue gets under this message; `photos`: uploads, the body may then be empty.
+  args: { ...target, body: v.string(), about, photos, choices: v.optional(v.array(v.string())) },
   handler: async (ctx, args): Promise<Id<'messages'>> => {
     const user = await requireAdmin(ctx);
-    const body = bodyOf(args.body);
+    const body = bodyOf(args.body, !!args.photos?.length);
+    const attachments = await photosOf(ctx, args.photos);
     const { thread, of } = await resolve(ctx, args);
     const target = thread ?? (await threadFor(ctx, of));
     await clearClaim(ctx, claimKey('message', target._id)); // answered: the inbox card is free again
-    return adminPost(ctx, user, target, body, aboutOf(args.about));
+    return adminPost(ctx, user, target, { body, about: aboutOf(args.about), attachments, choices: choicesOf(args.choices) });
   },
 });
 
 export const adminRead = mutation({
   // `done`: "Ohne Antwort erledigt" in the inbox. A conversation without a venue page (a mail contact, a requester) is
   // only read that way or by answering: merely opening it must not take it out of the inbox, whatever a client sends.
-  args: { threadId: v.id('threads'), done: v.optional(v.boolean()) },
+  // `unread`: "Ungelesen" on the desk's list: it comes back as open, as if the venue had just written.
+  args: { threadId: v.id('threads'), done: v.optional(v.boolean()), unread: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { threadId, done }) => {
+  handler: async (ctx, { threadId, done, unread }) => {
     await requireAdmin(ctx);
     const thread = await ctx.db.get(threadId);
-    if (thread && thread.adminUnread > 0 && (done || thread.organizerId)) await ctx.db.patch(threadId, { adminUnread: 0 });
+    if (thread && unread && thread.adminUnread === 0) await ctx.db.patch(threadId, { adminUnread: 1 });
+    else if (thread && !unread && thread.adminUnread > 0 && (done || thread.organizerId)) await ctx.db.patch(threadId, { adminUnread: 0 });
     return null;
   },
 });
 
-/** Conversations, newest first; `unreadOnly`: those where the venue wrote and no admin has read it. */
+/** A venue's picture for the desk: its first place's. */
+async function venueImage(ctx: QueryCtx, organizerId: Id<'organizers'> | undefined) {
+  if (!organizerId) return null;
+  const place = await ctx.db
+    .query('places')
+    .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId))
+    .first();
+  return place ? { placeId: place._id, image: (await imageFor(ctx, place)).image } : null;
+}
+
+/**
+ * The desk's conversations, newest first. `filter`: 'open' = the venue wrote and none of us answered or marked it done
+ * (the default; `unreadOnly` is its older name), 'mail' = people who mailed our contact address, 'all'.
+ */
 export const adminList = query({
-  args: { unreadOnly: v.optional(v.boolean()) },
-  handler: async (ctx, { unreadOnly }) => {
+  args: { unreadOnly: v.optional(v.boolean()), filter: v.optional(v.union(v.literal('open'), v.literal('all'), v.literal('mail'))) },
+  handler: async (ctx, { unreadOnly, filter = unreadOnly === false ? 'all' : 'open' }) => {
     await requireAdmin(ctx);
     // shortcut: the 200 newest-created (or 200 unread) threads, sorted by last message in memory; add an index on lastAt past that
-    const rows = await (unreadOnly ? ctx.db.query('threads').withIndex('by_admin_unread', (q) => q.gt('adminUnread', 0)) : ctx.db.query('threads').order('desc')).take(200);
+    const rows = (await (filter === 'open' ? ctx.db.query('threads').withIndex('by_admin_unread', (q) => q.gt('adminUnread', 0)) : ctx.db.query('threads').order('desc')).take(200)).filter(
+      (t) => filter !== 'mail' || (!t.organizerId && !t.requestId),
+    );
     rows.sort((a, b) => b.lastAt - a.lastAt);
     return Promise.all(
       rows.map(async (t) => {
@@ -302,15 +381,18 @@ export const adminList = query({
           .order('desc')
           .first();
         const of = ofThread(t);
+        const author = last?.userId ? (await ctx.db.get(last.userId))?.name : undefined;
         return {
           _id: t._id,
           organizerId: t.organizerId,
           requestId: t.requestId,
+          email: t.organizerId || t.requestId ? undefined : t.email,
           name: (await nameOf(ctx, of)) ?? '',
+          image: (await venueImage(ctx, t.organizerId))?.image ?? null,
           lastAt: t.lastAt,
           lastFrom: t.lastFrom,
           adminUnread: t.adminUnread,
-          last: last ? firstLine(last.body) : '',
+          last: last ? { text: last.subject ?? summary(last), author: firstName(author), via: last.via, photos: last.attachments?.filter((a) => a.type.startsWith('image/')).length ?? 0, files: last.attachments?.length ?? 0 } : null,
         };
       }),
     );
@@ -349,11 +431,11 @@ export const fanOut = internalMutation({
         .query('users')
         .withIndex('by_admin', (q) => q.eq('isAdmin', true))
         .take(100);
-      const notice = { kind: 'admin.message' as const, title: name, detail: firstLine(m.body), target: thread.organizerId ?? thread.requestId, ...(thread.organizerId ? {} : { targetKind: 'request' as const }) };
+      const notice = { kind: 'admin.message' as const, title: name, detail: summary(m), target: thread.organizerId ?? thread.requestId, ...(thread.organizerId ? {} : { targetKind: 'request' as const }) };
       await Promise.all(admins.filter((a) => !a.bannedAt).map((a) => notifyUser(ctx, a._id, notice)));
       return;
     }
-    const notice = { kind: 'message.new' as const, title: name, detail: firstLine(m.body) };
+    const notice = { kind: 'message.new' as const, title: name, detail: summary(m) };
     if ('organizerId' in of) await notifyOrganizer(ctx, of.organizerId, notice);
     else if ('requestId' in of) {
       const request = await ctx.db.get(of.requestId);
@@ -363,23 +445,24 @@ export const fanOut = internalMutation({
     const path = 'organizerId' in of ? `/manage/${of.organizerId}/messages` : '/manage';
     // A mail contact has no dashboard: the answer is a plain mail. Without a reply domain an answer goes to our sender
     // address, which comes in the same way and finds this conversation by the sender.
+    const photoLine = m.attachments?.length ? [m.attachments.length === 1 ? 'Dazu ein Foto, in Mein Place zu sehen.' : `Dazu ${m.attachments.length} Fotos, in Mein Place zu sehen.`] : [];
     const contact = {
-      preheader: firstLine(m.body),
+      preheader: summary(m),
       title: 'Antwort von mitda.',
-      lines: [m.body],
+      lines: [m.body || summary(m)],
       after: ['Antworte einfach auf diese Mail.'],
       footer: 'Du bekommst diese Mail, weil du uns geschrieben hast.',
     };
     const mail = 'email' in of ? contact : {
-      preheader: firstLine(m.body),
+      preheader: summary(m),
       title: 'Neue Nachricht von mitda.',
-      lines: [m.body, ...(m.about ? [`Es geht um: ${m.about.title}`] : [])],
+      lines: [...(m.body ? [m.body] : []), ...photoLine, ...(m.about ? [`Es geht um: ${m.about.title}`] : [])],
       cta: { label: 'In Mein Place öffnen ›', url: `${env.SITE_URL}${path}` },
       after: [replyTo ? 'Antworte einfach auf diese Mail oder in Mein Place.' : 'Antworte in Mein Place.'],
       footer: 'organizerId' in of ? 'Du bekommst diese Mail, weil du ein Place bei mitda verwaltest.' : 'Du bekommst diese Mail, weil du bei mitda ein Place angefragt hast.',
     };
     // `thread.email`: a contact that was moved onto this venue keeps getting our answers.
     const emails = new Set([...(await recipients(ctx, of)).map((p) => p.email), thread.email].filter((e): e is string => !!e));
-    await Promise.all([...emails].map((to) => mailTo(ctx, to, subjectOf(m.body), mail, 2000, { replyTo })));
+    await Promise.all([...emails].map((to) => mailTo(ctx, to, subjectOf(m.body || summary(m)), mail, 2000, { replyTo })));
   },
 });

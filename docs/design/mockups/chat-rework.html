@@ -1,0 +1,461 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Chat rework: mock-ups, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts). Direction C (owner, 2026-12-02): the place gets a messenger with our faces,
+     we get a desk; letter cards for mail; photos inline, places send photos, quick replies. Flamingo = mitda's words, on
+     both sides, so "who is talking" never flips with the viewer. */
+  .m { --bg:#FFFCFD; --grp:#F6F0F3; --sf:#FFFFFF; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --l3:rgba(42,10,30,.38); --sep:#E6DBE1;
+       --blue:#004AFD; --pink:#FAC7E1; --ink:#2A0A1E; --plum:#A5467C; --dealText:#A5467C; --glass:rgba(255,255,255,.74); --scrim:rgba(42,10,30,.32); --sheet:#FFFFFF;
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --grp:#1F0F19; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --l3:rgba(255,240,248,.38); --sep:#3A2532;
+       --blue:#3A67FF; --dealText:#E58BBE; --glass:rgba(60,40,52,.66); --scrim:rgba(0,0,0,.55); --sheet:#1E0E18; }
+  .m *{box-sizing:border-box} .m :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.08}
+  .ctl{display:flex;gap:8px;margin:0 0 6px;flex-wrap:wrap} .ctl button{padding:7px 12px;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui}
+  .ctl button[aria-pressed=true]{background:var(--primary,#111);color:var(--primary-foreground,#fff)}
+  h2.cap{font:600 16px/1.3 var(--font-sans,system-ui);margin:30px 0 4px;color:var(--foreground,#111)}
+  p.cap{margin:0 0 14px;color:var(--muted-foreground,#595959);font:13px/1.5 var(--font-sans,system-ui);max-width:78ch}
+  .row{display:flex;flex-wrap:wrap;gap:18px;align-items:flex-start}
+  .why{width:340px;color:var(--muted-foreground,#666);font:13px/1.5 var(--font-sans,system-ui);margin-top:8px} .why b{color:var(--foreground,#111)}
+
+  /* ---- phone frame, iOS 26 ---- */
+  .ph{width:340px;height:700px;background:var(--bg);border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);display:flex;flex-direction:column}
+  .sb{height:40px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font:600 14px system-ui}
+  .nav{height:56px;flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:0 12px;position:relative;z-index:2}
+  .glass{width:40px;height:40px;border-radius:99px;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 1px 3px rgba(0,0,0,.16);font-size:17px;color:var(--label)}
+  .who{display:flex;flex-direction:column;align-items:center;gap:2px;line-height:1.15}
+  .who b{font-size:15px} .who small{color:var(--l2);font-size:11.5px}
+  .stack{display:flex} .stack img{width:26px;height:26px;border-radius:50%;border:2px solid var(--bg);background:var(--pink);object-fit:cover} .stack img+img{margin-left:-9px}
+  .stack.lg img{width:44px;height:44px;border-width:3px} .stack.lg img+img{margin-left:-14px}
+
+  /* the conversation: newest at the bottom, it opens there */
+  .feed{flex:1;overflow:auto;display:flex;flex-direction:column;gap:2px;padding:6px 12px 10px;min-height:0;scrollbar-width:none}
+  .feed::-webkit-scrollbar{display:none}
+  .day{align-self:center;color:var(--l2);font-size:12px;font-weight:600;margin:14px 0 8px}
+  .g{display:flex;gap:8px;align-items:flex-end;margin-top:10px} .g.me{flex-direction:row-reverse}
+  .g .av{width:28px;height:28px;border-radius:50%;flex:none;background:var(--pink);object-fit:cover}
+  .g .col{display:flex;flex-direction:column;gap:2px;max-width:78%;min-width:0} .g.me .col{align-items:flex-end}
+  .g .name{font-size:12px;color:var(--l2);margin:0 0 2px 12px}
+  .b{padding:8px 13px;border-radius:20px;background:var(--sf);box-shadow:0 0 0 1px var(--sep) inset;white-space:pre-line;overflow-wrap:anywhere}
+  .us .b{background:var(--pink);color:var(--ink);box-shadow:none}
+  /* grouped corners: the run of one sender reads as one block */
+  .g:not(.me) .b:not(:last-of-type){border-bottom-left-radius:6px} .g:not(.me) .b+.b{border-top-left-radius:6px}
+  .g.me .b:not(:last-of-type){border-bottom-right-radius:6px} .g.me .b+.b{border-top-right-radius:6px}
+  .t{font-size:11px;color:var(--l2);margin:3px 10px 0} .g.me .t{text-align:right}
+  .seen{font-size:11px;color:var(--l2);align-self:flex-end;margin:2px 10px 0}
+  .sys{align-self:center;text-align:center;color:var(--l2);font-size:13px;max-width:80%;margin:12px 0 4px}
+
+  /* an item the message is about: its card, not a grey pill */
+  .item{display:flex;gap:10px;align-items:center;padding:8px;border-radius:18px;background:var(--sf);box-shadow:0 0 0 1px var(--sep) inset;min-width:210px;text-align:left}
+  .item .im{width:52px;height:52px;border-radius:12px;flex:none;background:url(../../../assets/images/site-chemnitz.jpg) center/cover}
+  .item .im.deal{background:var(--plum);display:grid;place-items:center;color:#fff;font:800 13px Unbounded,system-ui}
+  .item b{display:block;font-size:14px;line-height:1.2} .item small{color:var(--l2);font-size:12px} .item .go{margin-left:auto;color:var(--l2);font-size:18px;padding-right:4px}
+
+  /* photos: inline, the size they need, a tap opens them full */
+  .photo{border-radius:20px;overflow:hidden;width:210px;aspect-ratio:4/5;background:url(../../../assets/images/site-chemnitz.jpg) 30% center/cover;position:relative}
+  .photo.wide{aspect-ratio:4/3;width:230px}
+  .photo .up{position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.28)}
+  .photo .up i{width:40px;height:40px;border-radius:50%;border:3px solid rgba(255,255,255,.35);border-top-color:#fff;animation:spin 1s linear infinite}
+  @keyframes spin{to{transform:rotate(1turn)}}
+  .pics{display:grid;grid-template-columns:1fr 1fr;gap:3px;width:230px;border-radius:20px;overflow:hidden} .pics i{aspect-ratio:1;background:url(../../../assets/images/site-chemnitz.jpg) center/cover} .pics i:nth-child(2){background-position:80% 40%} .pics i:nth-child(3){background-position:10% 70%}
+  .pics i:nth-child(4){position:relative;background-position:50% 90%} .pics i:nth-child(4)::after{content:"+3";position:absolute;inset:0;display:grid;place-items:center;background:rgba(0,0,0,.42);color:#fff;font:700 20px system-ui}
+
+  /* the letter: a mail, as a mail */
+  .letter{background:var(--sf);border-radius:20px;box-shadow:0 0 0 1px var(--sep) inset;padding:14px 16px 12px;width:100%;max-width:520px}
+  .letter .lh{display:flex;gap:10px;align-items:center;margin-bottom:10px}
+  .letter .lh .mk{width:34px;height:34px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-size:15px;flex:none}
+  .letter .lh b{display:block;font-size:14px} .letter .lh small{color:var(--l2);font-size:12px;display:block}
+  .letter .lh .tm{margin-left:auto;color:var(--l2);font-size:12px;align-self:flex-start}
+  .letter .subj{font-weight:700;font-size:16px;margin:0 0 6px;line-height:1.25}
+  .letter p{margin:0 0 8px;line-height:1.5}
+  .letter .sig{color:var(--l2);font-size:13px;white-space:pre-line;margin-top:6px}
+  .letter .q{display:none;border-left:3px solid var(--fill);padding:2px 0 2px 10px;color:var(--l2);font-size:13px;white-space:pre-line;margin:6px 0}
+  .letter.open .q{display:block}
+  .letter .lf{display:flex;gap:6px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--sep);margin-top:10px;padding-top:10px}
+  .letter .lf .att{display:flex;gap:8px;align-items:center;padding:4px 10px 4px 4px;border-radius:12px;background:var(--grp);font-size:13px}
+  .letter .lf .att u{width:36px;height:36px;border-radius:9px;background:url(../../../assets/images/site-chemnitz.jpg) center/cover;flex:none}
+  .letter .lf .att.pdf u{background:var(--fill);display:grid;place-items:center;text-decoration:none;font:700 11px system-ui;color:var(--l2)}
+  .letter .lf .att small{display:block;color:var(--l2);font-size:11px}
+  .lnk{color:var(--l2);font-weight:600;font-size:13px;padding:6px 2px} .lnk:hover{color:var(--label)}
+  .letter.ours{background:var(--pink);color:var(--ink);box-shadow:none} .letter.ours .lh small,.letter.ours .tm{color:rgba(42,10,30,.62)}
+
+  /* quick replies (the place's side): above the bar, they go as soon as one is tapped */
+  .quick{display:flex;gap:6px;overflow:auto;padding:4px 12px 8px;flex:none;scrollbar-width:none}
+  .quick button{white-space:nowrap;padding:8px 14px;border-radius:99px;background:var(--sf);box-shadow:0 0 0 1px var(--sep) inset;font-weight:600;font-size:14px}
+  .quick button:active{background:var(--fill)}
+
+  /* the bar: + , the field, send; pinned above the keyboard */
+  .bar{flex:none;display:flex;gap:8px;align-items:flex-end;padding:6px 10px 26px}
+  .bar .plus{width:38px;height:38px;border-radius:50%;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 1px 3px rgba(0,0,0,.14);display:grid;place-items:center;font-size:22px;font-weight:300;flex:none}
+  .bar .field{flex:1;min-height:38px;border-radius:20px;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 1px 3px rgba(0,0,0,.14);display:flex;align-items:center;padding:0 6px 0 14px;gap:6px}
+  .bar .field input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:var(--label)} .bar .field input::placeholder{color:var(--l2)}
+  .bar .send{width:30px;height:30px;border-radius:50%;background:var(--blue);color:#fff;display:grid;place-items:center;font-size:16px;font-weight:700;flex:none;transition:transform .2s,opacity .2s}
+  .bar .send[disabled]{opacity:0;transform:scale(.6)}
+  .bar .tool{height:38px;padding:0 12px;border-radius:19px;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 1px 3px rgba(0,0,0,.14);display:flex;align-items:center;gap:6px;font-weight:600;font-size:13px;flex:none}
+
+  /* native menu from + (UIMenu look) */
+  .menu{position:absolute;left:10px;bottom:76px;width:230px;border-radius:22px;background:var(--glass);backdrop-filter:blur(24px);box-shadow:0 10px 40px rgba(0,0,0,.25);overflow:hidden;transform-origin:bottom left;transform:scale(.4);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.2,.9,.2,1.05),opacity .2s;z-index:5}
+  .menu.open{transform:none;opacity:1;pointer-events:auto}
+  .menu button{display:flex;justify-content:space-between;width:100%;padding:12px 16px;font-size:15px;text-align:left} .menu button+button{border-top:1px solid var(--sep)}
+  .menu button span{color:var(--l2)}
+
+  /* empty conversation: who you talk to */
+  .hello{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:22px 20px 6px}
+  .hello .U{font-size:20px} .hello p{margin:0;color:var(--l2);font-size:14px;max-width:250px}
+
+  /* ---- admin: the desk (web, wide) ---- */
+  .scroll{overflow-x:auto;padding-bottom:6px}
+  .desk{width:1180px;height:720px;display:grid;grid-template-columns:300px 1fr 300px;background:var(--bg);border:1px solid var(--sep);border-radius:16px;overflow:hidden}
+  .list{border-right:1px solid var(--sep);display:flex;flex-direction:column;min-height:0;background:var(--grp)}
+  .list .top{padding:16px 14px 8px;display:flex;flex-direction:column;gap:10px}
+  .list .top .h{display:flex;align-items:center;justify-content:space-between} .list .top .h b{font-size:20px}
+  .search{height:36px;border-radius:10px;background:var(--fill);display:flex;align-items:center;padding:0 10px;gap:8px;color:var(--l2);font-size:14px}
+  .seg{display:flex;background:var(--fill);border-radius:10px;padding:2px} .seg button{flex:1;padding:8px 10px;border-radius:8px;font-weight:600;font-size:13px;color:var(--l2)} .seg button.on{background:var(--sf);color:var(--label);box-shadow:0 1px 2px rgba(0,0,0,.1)}
+  .convs{overflow:auto;flex:1;padding:4px 8px 10px}
+  .cv{display:flex;gap:10px;padding:10px 8px;border-radius:12px;width:100%;text-align:left;align-items:flex-start}
+  .cv.on{background:var(--sf);box-shadow:0 0 0 1px var(--sep) inset}
+  .cv .pic{width:44px;height:44px;border-radius:12px;flex:none;background:url(../../../assets/images/site-chemnitz.jpg) center/cover}
+  .cv .pic.p2{background-position:80% 30%} .cv .pic.p3{background-position:10% 80%} .cv .pic.mail{background:var(--fill);display:grid;place-items:center;font-size:18px}
+  .cv .tx{flex:1;min-width:0} .cv .ln1{display:flex;gap:6px;align-items:baseline} .cv .ln1 b{flex:1;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .cv .ln1 small{color:var(--l2);font-size:12px;flex:none}
+  .cv .sn{color:var(--l2);font-size:13px;line-height:1.3;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:2px}
+  .cv.new .ln1 b{font-weight:800} .cv.new .sn{color:var(--label)}
+  .dot{width:9px;height:9px;border-radius:50%;background:var(--blue);flex:none;margin-top:6px}
+  .cv .tags{display:flex;gap:4px;margin-top:5px} .tg{font-size:11px;font-weight:600;padding:2px 7px;border-radius:6px;background:var(--fill);color:var(--l2)}
+
+  .mid{display:flex;flex-direction:column;min-width:0;min-height:0}
+  .mh{height:60px;flex:none;display:flex;align-items:center;gap:10px;padding:0 18px;border-bottom:1px solid var(--sep)}
+  .mh .pic{width:36px;height:36px;border-radius:10px;background:url(../../../assets/images/site-chemnitz.jpg) center/cover}
+  .mh b{font-size:16px;display:block} .mh small{color:var(--l2);font-size:12px}
+  .mh .sp{flex:1} .btn{height:34px;padding:0 14px;border-radius:99px;background:var(--fill);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:6px}
+  .mid .feed{padding:8px 28px 12px}
+  .mid .g .col{max-width:62%}
+  .dock{flex:none;padding:8px 18px 16px;display:flex;flex-direction:column;gap:8px}
+  .att-now{display:flex;gap:6px;align-items:center;font-size:12px;color:var(--l2)}
+  .chip{display:inline-flex;gap:6px;align-items:center;padding:4px 6px 4px 4px;border-radius:12px;background:var(--grp);color:var(--label);font-size:13px;font-weight:600}
+  .chip u{width:22px;height:22px;border-radius:6px;background:url(../../../assets/images/site-chemnitz.jpg) center/cover} .chip i{font-style:normal;color:var(--l2);padding:0 4px}
+  .box{border-radius:18px;background:var(--sf);box-shadow:0 0 0 1px var(--sep) inset;padding:10px 12px;display:flex;flex-direction:column;gap:8px}
+  .box textarea{border:0;outline:0;resize:none;background:none;font:inherit;color:var(--label);min-height:44px}
+  .box .tools{display:flex;gap:6px;align-items:center} .box .tools .sp{flex:1}
+  .ib{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;color:var(--l2);font-size:16px} .ib:hover{background:var(--fill)}
+  .how{font-size:12px;color:var(--l2)}
+  .sendb{height:34px;padding:0 16px;border-radius:99px;background:var(--blue);color:#fff;font-weight:600;font-size:14px}
+  .kbd{font-size:11px;color:var(--l2)}
+  /* saved replies: a popover list over the field */
+  .pop{position:absolute;left:18px;bottom:128px;width:340px;border-radius:16px;background:var(--sheet);box-shadow:0 10px 40px rgba(0,0,0,.22),0 0 0 1px var(--sep);padding:6px;display:none;z-index:5}
+  .pop.open{display:block}
+  .pop .pi{display:block;width:100%;text-align:left;padding:8px 10px;border-radius:10px} .pop .pi:hover{background:var(--grp)} .pop .pi b{display:block;font-size:14px} .pop .pi small{color:var(--l2);font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .pop .ph2{font-size:12px;color:var(--l2);padding:6px 10px 4px;display:flex;justify-content:space-between}
+
+  .side{border-left:1px solid var(--sep);background:var(--grp);overflow:auto;padding:16px 14px;display:flex;flex-direction:column;gap:14px}
+  .side .hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:6px;padding:6px 0 4px}
+  .side .hero .pic{width:72px;height:72px;border-radius:20px;background:url(../../../assets/images/site-chemnitz.jpg) center/cover}
+  .side .hero b{font-size:17px} .side .hero small{color:var(--l2);font-size:13px}
+  .grp{background:var(--sf);border-radius:14px;overflow:hidden}
+  .gl{font-size:12px;font-weight:600;color:var(--l2);margin:0 4px 6px}
+  .ri{display:flex;gap:10px;align-items:center;padding:9px 12px;font-size:13px} .ri+.ri{border-top:1px solid var(--sep)}
+  .ri .k{color:var(--l2);flex:1} .ri .v{font-weight:600} .ri .ic{width:26px;height:26px;border-radius:8px;background:var(--fill);display:grid;place-items:center;font-size:12px;flex:none}
+  .ri img{width:26px;height:26px;border-radius:50%}
+  .ri .st{font-size:11px;color:var(--l2)}
+  .warn{color:var(--dealText)}
+
+  /* ---- admin phone: list ---- */
+  .bigt{padding:4px 18px 8px} .bigt b{font:800 30px/1.1 system-ui;letter-spacing:-.02em}
+  .ph .convs{padding:0 8px}
+  .ph .cv{border-radius:0;padding:10px 10px} .ph .cv+.cv{border-top:1px solid var(--sep)}
+  .ph .seg{margin:0 16px 8px}
+
+  .note{font:13px/1.5 var(--font-sans,system-ui);color:var(--muted-foreground,#555)}
+</style>
+
+<div class="m" id="root">
+  <div class="ctl">
+    <button aria-pressed="true" data-mode="light">Hell</button>
+    <button aria-pressed="false" data-mode="dark">Dunkel</button>
+  </div>
+
+  <h2 class="cap">1 · The place: a messenger with our faces (iPhone)</h2>
+  <p class="cap">It opens at the newest message, the bar is pinned above the keyboard. Our messages always sit on flamingo, with Felix's or Leon's bush beside them, theirs on plain white. Times only at the end of a run, "Gelesen" under their last one. Tap a quick reply: it goes at once. Tap "+": the native menu.</p>
+  <div class="row">
+    <div>
+      <div class="ph" id="venue">
+        <div class="sb"><span>20:14</span><span>●●● ⌁</span></div>
+        <div class="nav">
+          <span class="glass">‹</span>
+          <div class="who">
+            <div class="stack"><img src="../../../assets/images/avatars/bush-green600.png" alt=""><img src="../../../assets/images/avatars/bush-orange600.png" alt=""></div>
+            <b>mitda</b>
+            <small>Felix und Leon · meist am selben Tag</small>
+          </div>
+          <span></span>
+        </div>
+        <div class="feed" id="vfeed">
+          <div class="day">Gestern</div>
+          <div class="g me"><div class="col">
+            <div class="b">Hi! Wir haben am Freitag ein Akustik-Konzert, wie tragen wir das ein, wenn der Eintritt auf Spende ist?</div>
+          </div></div>
+          <div class="g us">
+            <img class="av" src="../../../assets/images/avatars/bush-green600.png" alt="">
+            <div class="col">
+              <div class="name">Felix</div>
+              <div class="b">Hey Marie! Bei Preis einfach „Spende“ wählen, dann steht auf der Karte „Eintritt auf Spende“.</div>
+              <div class="b">Ich hab’s dir schon mal vorbereitet, schau kurz drüber:</div>
+              <button class="item"><span class="im"></span><span><b>Akustik am Freitag</b><small>Fr, 6. Dez · 20:00 · Entwurf</small></span><span class="go">›</span></button>
+              <div class="t">21:40</div>
+            </div>
+          </div>
+          <div class="day">Heute</div>
+          <div class="g me"><div class="col">
+            <div class="photo"></div>
+            <div class="b">So sieht die Bühne jetzt aus, könnt ihr das Foto nehmen?</div>
+            <div class="t">18:02</div>
+          </div></div>
+          <div class="g us">
+            <img class="av" src="../../../assets/images/avatars/bush-orange600.png" alt="">
+            <div class="col">
+              <div class="name">Leon</div>
+              <div class="b">Mega Foto! Ist drin. Sollen wir das Event morgen früh gleich mit veröffentlichen?</div>
+              <div class="t">20:11</div>
+            </div>
+          </div>
+        </div>
+        <div class="quick" id="quick">
+          <button>Ja, gerne!</button><button>Noch nicht</button><button>Ich schau’s mir an</button>
+        </div>
+        <div class="bar">
+          <button class="plus" id="plus" aria-label="Anhängen">+</button>
+          <div class="field"><input id="vin" placeholder="Nachricht an mitda"><button class="send" id="vsend" disabled aria-label="Senden">↑</button></div>
+        </div>
+        <div class="menu" id="menu">
+          <button>Foto aufnehmen <span>◉</span></button>
+          <button>Aus Fotos wählen <span>▢</span></button>
+          <button>Event anhängen <span>▤</span></button>
+          <button>Deal anhängen <span>✦</span></button>
+        </div>
+      </div>
+      <p class="why"><b>Why:</b> names and faces make it a conversation with people, not a support form. Quick replies show only when our last message asks something (we mark it when we send), so they never get in the way.</p>
+    </div>
+
+    <div>
+      <div class="ph">
+        <div class="sb"><span>11:20</span><span>●●● ⌁</span></div>
+        <div class="nav">
+          <span class="glass">‹</span>
+          <div class="who"><b>mitda</b></div>
+          <span></span>
+        </div>
+        <div class="feed" style="justify-content:flex-end">
+          <div class="hello">
+            <div class="stack lg"><img src="../../../assets/images/avatars/bush-green600.png" alt=""><img src="../../../assets/images/avatars/bush-orange600.png" alt=""></div>
+            <div class="U">Felix und Leon</div>
+            <p>Wir haben mitda gebaut und lesen jede Nachricht selbst. Frag uns alles, schick uns Fotos, Flyer oder dein Programm.</p>
+          </div>
+          <div class="g me" style="margin-top:22px"><div class="col">
+            <div class="pics"><i></i><i></i><i></i><i></i></div>
+            <div class="b">Unser Dezember-Programm, könnt ihr das eintragen?</div>
+            <div class="seen">Wird gesendet · 3 von 7</div>
+          </div></div>
+        </div>
+        <div class="bar">
+          <button class="plus">+</button>
+          <div class="field"><input placeholder="Nachricht an mitda"><span class="send" style="opacity:0"></span></div>
+        </div>
+      </div>
+      <p class="why"><b>The first time</b> it says who's on the other side. Photos go as a group (up to 10), the bar says how far the upload is, and the message waits until they're all up.</p>
+    </div>
+  </div>
+
+  <h2 class="cap">2 · Us at the desk (web, wide)</h2>
+  <p class="cap">Three panes: conversations, the chat, the place. Mail is a letter: sender, subject, body, quoted text folded, attachments with a preview. Tap "Zitat zeigen" on the letter, or "Antworten ⌘/" for the saved replies. Enter sends, Shift+Enter is a new line. The pane on the right is what we need while answering, so nobody opens a second tab.</p>
+  <div class="scroll">
+    <div class="desk" style="position:relative">
+      <div class="list">
+        <div class="top">
+          <div class="h"><b>Gespräche</b><span class="btn" style="height:30px">＋ Neu</span></div>
+          <div class="search">⌕ Suchen</div>
+          <div class="seg"><button class="on">Offen <b>4</b></button><button>Alle</button><button>Mail</button></div>
+        </div>
+        <div class="convs">
+          <button class="cv on new"><span class="pic"></span><span class="tx"><span class="ln1"><b>Café Moskau</b><small>9:41</small></span><span class="sn">Hallo zusammen, anbei unser Programm für Dezember …</span><span class="tags"><span class="tg">Mail</span><span class="tg">2 Anhänge</span></span></span><span class="dot"></span></button>
+          <button class="cv new"><span class="pic p2"></span><span class="tx"><span class="ln1"><b>Weltecho</b><small>gestern</small></span><span class="sn">Marie: So sieht die Bühne jetzt aus, könnt ihr das Foto nehmen?</span><span class="tags"><span class="tg">Foto</span></span></span><span class="dot"></span></button>
+          <button class="cv new"><span class="pic mail">✉</span><span class="tx"><span class="ln1"><b>jonas@posteo.de</b><small>Mo</small></span><span class="sn">Frage zur Werbung auf eurer Seite</span><span class="tags"><span class="tg">Kein Place</span></span></span><span class="dot"></span></button>
+          <button class="cv new"><span class="pic p3"></span><span class="tx"><span class="ln1"><b>Lokomov</b><small>Mo</small></span><span class="sn">Wir wollen uns eintragen, wie geht das mit Deals?</span><span class="tags"><span class="tg">Anfrage</span></span></span><span class="dot"></span></button>
+          <button class="cv"><span class="pic p2"></span><span class="tx"><span class="ln1"><b>Aaltra</b><small>28. Nov</small></span><span class="sn">Du: Super, ist live!</span></span></button>
+          <button class="cv"><span class="pic"></span><span class="tx"><span class="ln1"><b>Nikola Tesla</b><small>27. Nov</small></span><span class="sn">Du: Danke dir, bis bald 👋</span></span></button>
+        </div>
+      </div>
+
+      <div class="mid">
+        <div class="mh">
+          <span class="pic"></span>
+          <span><b>Café Moskau</b><small>Erreicht per App und Mail · Sandra antwortet meist per Mail</small></span>
+          <span class="sp"></span>
+          <span class="btn">✓ Erledigt</span>
+        </div>
+        <div class="feed">
+          <div class="day">Montag</div>
+          <div class="g me us"><div class="col">
+            <div class="name" style="margin:0 12px 2px 0;text-align:right">Felix</div>
+            <div class="b">Hi Sandra, schick uns gern euer Programm für Dezember, dann tragen wir alles für euch ein.</div>
+            <div class="t">Mo 14:20 · gelesen</div>
+          </div></div>
+          <div class="day">Heute</div>
+          <div class="g"><div class="letter" id="letter">
+            <div class="lh"><span class="mk">✉</span><span><b>Sandra Köhler</b><small>sandra@cafe-moskau.de · Mitglied im Team</small></span><span class="tm">9:41</span></div>
+            <div class="subj">Programm Dezember</div>
+            <p>Hallo zusammen,</p>
+            <p>anbei unser Programm für Dezember. Die Lesung am 12. ist neu, die anderen Termine sind wie jedes Jahr. Könnt ihr beim Weihnachtsmarkt-Abend dazuschreiben, dass wir bis 2 Uhr offen haben?</p>
+            <p>Danke euch und liebe Grüße</p>
+            <div class="sig">Sandra Köhler
+Café Moskau · Straße der Nationen 56</div>
+            <div class="q">Am 25.11. um 14:20 schrieb mitda:
+> Hi Sandra, schick uns gern euer Programm für Dezember …</div>
+            <div class="lf">
+              <span class="att"><u></u><span>flyer-dez.jpg<small>1,2 MB</small></span></span>
+              <span class="att pdf"><u>PDF</u><span>programm-dezember.pdf<small>340 KB</small></span></span>
+              <span style="flex:1"></span>
+              <button class="lnk" id="qbtn">Zitat zeigen</button>
+              <button class="lnk">Original</button>
+            </div>
+          </div></div>
+        </div>
+        <div class="dock">
+          <div class="att-now">Dazu: <span class="chip"><u></u>Weihnachtsmarkt-Abend<i>✕</i></span></div>
+          <div class="box">
+            <textarea placeholder="Antwort an Café Moskau">Hi Sandra, danke! Ist alles eingetragen, beim Weihnachtsmarkt-Abend steht jetzt „bis 2 Uhr“. Schau gern noch mal drüber:</textarea>
+            <div class="tools">
+              <button class="ib" title="Foto">▢</button>
+              <button class="ib" title="Event oder Deal anhängen">▤</button>
+              <button class="btn" id="rbtn" style="height:30px;white-space:nowrap" title="⌘/">❝ Antworten</button>
+              <button class="btn" style="height:30px;white-space:nowrap" title="Der Place bekommt Antwort-Knöpfe">＋ Antwort-Knöpfe</button>
+              <span class="sp"></span>
+              <span class="how">Geht in die App und per Mail an Sandra</span>
+              <button class="sendb">Senden</button>
+            </div>
+          </div>
+        </div>
+        <div class="pop" id="pop">
+          <div class="ph2"><span>Gespeicherte Antworten</span><span>↑↓ ⏎</span></div>
+          <button class="pi"><b>Ist eingetragen</b><small>Hi {name}, danke! Ist alles eingetragen, schau gern noch mal drüber …</small></button>
+          <button class="pi"><b>Foto fehlt</b><small>Hast du ein Foto für {title}? Am besten quer, ohne Text drauf …</small></button>
+          <button class="pi"><b>Deal erklären</b><small>Mit einem Deal sehen Gruppen sofort, warum sie zu euch kommen …</small></button>
+        </div>
+      </div>
+
+      <div class="side">
+        <div class="hero"><span class="pic"></span><b>Café Moskau</b><small>Café · Bar · Zentrum</small></div>
+        <div>
+          <div class="gl">Team</div>
+          <div class="grp">
+            <div class="ri"><img src="../../../assets/images/avatars/bush-yellow600.png" alt=""><span class="k" style="color:var(--label)">Sandra Köhler<br><span class="st">Inhaberin · App und Mail</span></span></div>
+            <div class="ri"><img src="../../../assets/images/avatars/bush-lime600.png" alt=""><span class="k" style="color:var(--label)">Tom<br><span class="st">Nur App</span></span></div>
+          </div>
+        </div>
+        <div>
+          <div class="gl">Offen bei ihnen</div>
+          <div class="grp">
+            <div class="ri"><span class="ic">▤</span><span class="k">Lesung 12. Dez</span><span class="v warn">Kein Foto</span></div>
+            <div class="ri"><span class="ic">✦</span><span class="k">Deal</span><span class="v">Noch keiner</span></div>
+            <div class="ri"><span class="ic">◷</span><span class="k">Öffnungszeiten</span><span class="v">Vollständig</span></div>
+          </div>
+        </div>
+        <div>
+          <div class="gl">Gerade</div>
+          <div class="grp">
+            <div class="ri"><span class="k">Events diesen Monat</span><span class="v">6</span></div>
+            <div class="ri"><span class="k">Gruppen im Nov</span><span class="v">14</span></div>
+            <div class="ri"><span class="k">Dabei seit</span><span class="v">Okt 2026</span></div>
+          </div>
+        </div>
+        <span class="btn" style="align-self:flex-start">Place öffnen ›</span>
+      </div>
+    </div>
+  </div>
+
+  <h2 class="cap">3 · Us on the phone</h2>
+  <p class="cap">The same desk, one pane at a time: the list, then the chat. The place's info sits behind its name in the bar (a sheet). The bar has the saved replies one tap away, and the letter reads as a letter here too.</p>
+  <div class="row">
+    <div class="ph">
+      <div class="sb"><span>9:52</span><span>●●● ⌁</span></div>
+      <div class="nav"><span class="glass">‹</span><span></span><span class="glass">⌕</span></div>
+      <div class="bigt"><b>Gespräche</b></div>
+      <div class="seg"><button class="on">Offen <b>4</b></button><button>Alle</button><button>Mail</button></div>
+      <div class="convs" style="flex:1;overflow:auto">
+        <button class="cv new"><span class="pic"></span><span class="tx"><span class="ln1"><b>Café Moskau</b><small>9:41</small></span><span class="sn">Hallo zusammen, anbei unser Programm für Dezember …</span><span class="tags"><span class="tg">Mail</span><span class="tg">2 Anhänge</span></span></span><span class="dot"></span></button>
+        <button class="cv new"><span class="pic p2"></span><span class="tx"><span class="ln1"><b>Weltecho</b><small>gestern</small></span><span class="sn">Marie: So sieht die Bühne jetzt aus, könnt ihr das Foto nehmen?</span><span class="tags"><span class="tg">Foto</span></span></span><span class="dot"></span></button>
+        <button class="cv new"><span class="pic mail">✉</span><span class="tx"><span class="ln1"><b>jonas@posteo.de</b><small>Mo</small></span><span class="sn">Frage zur Werbung auf eurer Seite</span><span class="tags"><span class="tg">Kein Place</span></span></span><span class="dot"></span></button>
+        <button class="cv new"><span class="pic p3"></span><span class="tx"><span class="ln1"><b>Lokomov</b><small>Mo</small></span><span class="sn">Wir wollen uns eintragen, wie geht das mit Deals?</span><span class="tags"><span class="tg">Anfrage</span></span></span><span class="dot"></span></button>
+        <button class="cv"><span class="pic p2"></span><span class="tx"><span class="ln1"><b>Aaltra</b><small>28. Nov</small></span><span class="sn">Du: Super, ist live!</span></span></button>
+      </div>
+      <p class="note" style="padding:6px 16px 22px;margin:0;text-align:center">Swipe left: Erledigt · Swipe right: ungelesen</p>
+    </div>
+
+    <div class="ph">
+      <div class="sb"><span>9:53</span><span>●●● ⌁</span></div>
+      <div class="nav">
+        <span class="glass">‹</span>
+        <div class="who"><b>Café Moskau ›</b><small>App und Mail · Sandra</small></div>
+        <span class="glass">✓</span>
+      </div>
+      <div class="feed">
+        <div class="day">Heute</div>
+        <div class="letter">
+          <div class="lh"><span class="mk">✉</span><span><b>Sandra Köhler</b><small>Programm Dezember</small></span><span class="tm">9:41</span></div>
+          <p>Hallo zusammen,</p>
+          <p>anbei unser Programm für Dezember. Die Lesung am 12. ist neu, die anderen Termine sind wie jedes Jahr. Könnt ihr beim Weihnachtsmarkt-Abend dazuschreiben, dass wir bis 2 Uhr offen haben?</p>
+          <p style="margin:0">Danke euch und liebe Grüße</p>
+          <div class="lf">
+            <span class="att"><u></u><span>flyer-dez.jpg</span></span>
+            <span class="att pdf"><u>PDF</u><span>programm.pdf</span></span>
+          </div>
+        </div>
+        <div class="g me us"><div class="col">
+          <div class="b">Hi Sandra, danke! Ist alles eingetragen, beim Weihnachtsmarkt-Abend steht jetzt „bis 2 Uhr“. Schau gern noch mal drüber:</div>
+          <button class="item"><span class="im"></span><span><b>Weihnachtsmarkt-Abend</b><small>Sa, 14. Dez · 18:00</small></span><span class="go">›</span></button>
+          <div class="t">Wird gesendet …</div>
+        </div></div>
+      </div>
+      <div class="bar">
+        <button class="plus">+</button>
+        <button class="tool" title="Gespeicherte Antworten">❝</button>
+        <div class="field"><input placeholder="Antwort an Café Moskau"><span class="send" style="opacity:0"></span></div>
+      </div>
+    </div>
+    <p class="why"><b>Why one bar for both sides:</b> the same pieces (bubble run, letter, item card, photo, bar) build both views, so the place's chat and our desk can't drift apart. Android gets the same layout in Material 3 Expressive (round 2, once you like this).</p>
+  </div>
+</div>
+
+<script>
+  const root = document.getElementById('root');
+  document.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+    root.classList.toggle('dark', b.dataset.mode === 'dark');
+    document.querySelectorAll('[data-mode]').forEach(x => x.setAttribute('aria-pressed', x === b));
+  });
+  document.querySelectorAll(".feed").forEach(f => f.scrollTop = f.scrollHeight); const feed = document.getElementById("vfeed");
+  const vin = document.getElementById('vin'), vsend = document.getElementById('vsend');
+  const post = text => {
+    const g = document.createElement('div'); g.className = 'g me';
+    g.innerHTML = '<div class="col"><div class="b"></div><div class="seen">Gesendet</div></div>';
+    g.querySelector('.b').textContent = text;
+    feed.querySelectorAll('.seen').forEach(s => s.remove());
+    g.animate([{opacity:0,transform:'translateY(12px)'},{opacity:1,transform:'none'}], {duration:260, easing:'cubic-bezier(.2,.9,.2,1)'});
+    feed.appendChild(g); feed.scrollTo({top: feed.scrollHeight, behavior:'smooth'});
+    const q = document.getElementById('quick');
+    if (q.style.display !== 'none') q.animate([{opacity:1},{opacity:0}], {duration:160}).onfinish = () => q.style.display = 'none';
+  };
+  vin.oninput = () => vsend.disabled = !vin.value.trim();
+  vsend.onclick = () => { post(vin.value.trim()); vin.value = ''; vsend.disabled = true; };
+  vin.onkeydown = e => { if (e.key === 'Enter' && vin.value.trim()) vsend.onclick(); };
+  document.querySelectorAll('#quick button').forEach(b => b.onclick = () => post(b.textContent));
+  const menu = document.getElementById('menu');
+  document.getElementById('plus').onclick = e => { e.stopPropagation(); menu.classList.toggle('open'); };
+  document.addEventListener('click', () => menu.classList.remove('open'));
+  const letter = document.getElementById('letter'), qbtn = document.getElementById('qbtn');
+  qbtn.onclick = () => { letter.classList.toggle('open'); qbtn.textContent = letter.classList.contains('open') ? 'Zitat ausblenden' : 'Zitat zeigen'; };
+  const pop = document.getElementById('pop');
+  document.getElementById('rbtn').onclick = e => { e.stopPropagation(); pop.classList.toggle('open'); };
+  document.addEventListener('click', () => pop.classList.remove('open'));
+</script>

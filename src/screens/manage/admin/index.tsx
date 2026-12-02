@@ -281,6 +281,17 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
           ))}
         </View>
       ) : null}
+      {counts && digest ? (
+        // Every conversation, answered or not, has its own desk (./talk.tsx); open ones are also entries here.
+        <Section>
+          <ListRow
+            icon="replies"
+            title={t('manage.talk.open')}
+            badge={inbox?.counts.message ? { label: String(inbox.counts.message), tone: 'default' } : undefined}
+            href={'/manage/admin/talk' as Href}
+          />
+        </Section>
+      ) : null}
       {joined ? (
         <Appear>
           <InfoCard

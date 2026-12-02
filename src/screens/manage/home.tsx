@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
 import { GAP_TOTAL } from '@convex/lib/placeGaps';
 import { CITY_TZ, nightOf } from '@convex/lib/time';
 import { Button } from '@/components/button';
@@ -24,6 +25,7 @@ import { errorText } from '@/utils/manage-error';
 
 import { gapLabel } from './gaps';
 import { profileDone, stageOf, type Stage } from './journey';
+import { Recap, type RecapData } from './recap';
 import { factHref } from './facts/model';
 import { PlaceFacts } from './facts/place';
 import { Actions, Block, Columns, countText, Hero, InfoCard, Page, PageSkeleton, StubRow, useWide } from './page';
@@ -240,6 +242,8 @@ export function ManageHome({ org }: { org: string }) {
   const home = useQuery(api.manage.home, mine && !staff ? { organizerId: org, now } : 'skip');
   // "Heute" only knows the next 7 days; a first event may be further out. Asked with the page, so nothing arrives late.
   const check = useQuery(api.manage.checklist, mine && !staff ? { organizerId: org, now } : 'skip');
+  // "Dein Monat": with the page too, so the card is there on the first frame and nothing below it moves.
+  const recap = useQuery(api.recap.forOrganizer, mine && !staff ? { organizerId: org as Id<'organizers'>, now } : 'skip');
   // With the page too: the sign and the numbers sit above tonight's events and must not push them down.
   const red = useRedemptions(org);
   const { data } = red;
@@ -259,17 +263,17 @@ export function ManageHome({ org }: { org: string }) {
       </Page>
     );
   }
-  if (!home || !check || !data) return <HomeSkeleton />;
-  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} />;
+  if (!home || !check || !data || recap === undefined) return <HomeSkeleton />;
+  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} recap={recap} />;
 }
 
 /**
  * "Heute" for owners and managers, in the two states of the mock-up (docs/design/mockups/admin-rework-2.html, section 5).
  * Still setting up: the next step, the profile as fact cells, what waits with us, "+ Event" / "+ Deal".
- * Running: the sign of the night, the numbers, tonight's events, the deal switches, redemptions as they come in.
+ * Running: the sign of the night, the numbers, tonight's events, the deal switches, redemptions as they come in, the month.
  * Mounted once the page has loaded, so it can remember what it opened with.
  */
-function Today({ org, now, home, check, red }: { org: string; now: number; home: Home; check: Check; red: Redemptions }) {
+function Today({ org, now, home, check, red, recap }: { org: string; now: number; home: Home; check: Check; red: Redemptions; recap: RecapData | null }) {
   const router = useRouter();
   const toast = useToast();
   const wide = useWide();
@@ -497,6 +501,8 @@ function Today({ org, now, home, check, red }: { org: string; now: number; home:
   const rest = (
     <>
       {deals.length > 0 || red.data.counts.month > 0 ? <Redeemed org={org} red={red} how={false} /> : null}
+      {/* The month so far, once the venue is running (docs/tech/MANAGE.md "Free now, paid later"). */}
+      {recap && !setup ? <Recap data={recap} noDeal={deals.length === 0} go={go} /> : null}
       <Block title={t('manage.shell.actions')}>
         <View style={{ gap: space.sm }}>
           {/* The screen's one brand-filled button, unless the status card above asks for something first. */}

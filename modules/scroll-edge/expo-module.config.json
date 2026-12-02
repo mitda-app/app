@@ -1,6 +1,6 @@
 {
   "platforms": ["apple"],
   "apple": {
-    "modules": ["ScrollEdgeModule"]
+    "modules": ["ScrollEdgeModule", "TabBarGuideModule"]
   }
 }

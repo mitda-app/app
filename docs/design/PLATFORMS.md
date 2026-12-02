@@ -55,7 +55,7 @@ Glass is a **functional layer that floats above content**: tab bar, headers/tool
 
 1. **Never in the content layer.** No glass cards, glass rows, glass list backgrounds. Content uses semantic backgrounds.
 2. **Remove custom bar backgrounds.** Don't set `headerStyle.backgroundColor`, `headerBlurEffect` or tab-bar backgrounds on iOS. Let the system draw glass and the scroll-edge effect.
-3. **Custom glass (`GlassView` from `expo-glass-effect`) only for floating controls over content**, max 1–2 per screen. Allowed examples: back/share/save buttons over the full-bleed event hero image; map controls; a floating "Plan teilen" capsule. Use `isInteractive` for pressables.
+3. **Custom glass (`GlassView` from `expo-glass-effect`) only for floating controls over content**, max 1–2 per screen. Allowed examples: back/share/save buttons over the full-bleed event hero image; map controls; a floating "Plan teilen" capsule; a chat's writing bar (`MessageBar`: its buttons and its field, the conversation scrolling under them), as wide as the tab bar under it. That width is read off the system (`TabBarGuide` in `modules/scroll-edge`, the tab bar's drawn frame), never a guessed margin: it differs by device. Use `isInteractive` for pressables.
 4. **Group neighbours** in a `GlassContainer` (shared sampling, shapes can merge). Never glass on glass.
 5. **Regular vs clear:** regular (default) everywhere. `clear` only over photos/video, with a 35 % black dim layer *under* the glass if the image is bright.
 6. **Tint sparingly.** Only the single most likely action may be tinted (brand accent). Toolbar icons stay monochrome.

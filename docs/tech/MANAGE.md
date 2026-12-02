@@ -39,7 +39,7 @@ First admin: `npx convex run users:setAdmin '{"userId":"<id>","isAdmin":true}'`.
 1. **Join request ("Join mitda"):** sign in → form (venue, address, contact) → `requests` (kind `join`) → admin approves → organizer + hidden place are created, the requester becomes owner. The admin sets the place's coordinates and publishes it.
    - **Public join form** (`requests.apply`, the form at the bottom of `/for-places`): the same request without an account, with an `email`. Rate limited per caller and per address, disposable addresses refused, a honeypot field (`website`) answered as if it worked; the requester gets a receipt mail. The queue shows "no account yet" and, when a published place in the city has the same name (`convex/lib/requests.ts` `sameName`), offers **Bestehenden übernehmen**: `approveRequest` with `placeId` then runs the claim path on that place. Approving makes an owner **invite** (`invites`, role `owner`, 14 days, created by the admin) and mails its `/invite/<token>` link; rejecting mails the reason and deletes the request after 180 days (`requests.forget`). Signed in, the form ties the request to the account as before. `/manage/join` stays for the app.
 2. **Claim a listing:** "Das ist mein Place" on a place page → `requests` (kind `claim`) → admin checks by phone or in person → the place and its events get the `organizerId`; the requester becomes owner (or joins the existing organizer if they already own one).
-3. **Team invite:** owner creates a link for a role → shares it (WhatsApp/email) → the invitee signs in and joins. Single use, 7 days. Owners can remove members; the last owner can't be removed.
+3. **Team invite:** owner creates a link for a role → shares it (WhatsApp/email) → the invitee signs in and joins. Single use, 7 days. Owners can remove members; the last owner can't be removed. Both team sheets are sheet routes (`/team-invite`, `/team-member`, `src/screens/manage/team-sheets.tsx`), not `SheetHost`: the invite shows the new link as a QR code with "Link teilen", like the crew link, and an open invite's "Link teilen" reopens that code; removing a member asks again inside the same sheet.
 4. **Venue home ("Heute"):** tonight's events, a pause switch per deal, "new event" / "new deal".
 5. **Duplicate and template:** "Duplizieren" on any event or deal opens the create form prefilled; "Aus früherem Event" picks a past event as the template. No template table: past items are the templates.
 6. **Admin:** queue (requests, claims, items in review, place changes), organizer list, act as venue, stale content (`verifiedAt` older than 30 days on places).
@@ -70,10 +70,19 @@ New tables: `organizers`, `memberships`, `invites`, `requests`, `eventSeries`, `
 | `src/app/manage/`, `src/screens/manage/` | Screens |
 | `src/app/invite/[token].tsx` | Invite landing page |
 
+## Free now, paid later
+
+[PRODUCT.md §12.1](../PRODUCT.md#121-from-free-to-paid-without-losing-venues-owner-2026-12-02); mock-up `docs/design/mockups/free-to-paid.html`, sections 1 and 2. No price, discount size or date anywhere: nothing in the app knows one.
+
+- **The month on "Heute"** (`src/screens/manage/recap.tsx`, owners and managers, once the venue is running): asked with the page (`api.recap.forOrganizer`, same `now` as the home query), so it is there on the first frame. With groups this month, the plum card: the month, the founding seal, the groups in big, the people, "↑ N mehr als zur gleichen Zeit im <Vormonat>" only when it went up, one dot per guest per group, the Mon–Thu / Fri–Sun bars, and "0 € · Kosten für dich". Without, "Der Tisch ist gedeckt." with the city's planning (only from `DEMAND_MIN_PLANS`) and "Ersten Deal anlegen" while the venue has no deal. Under either, the row to the costs page.
+- **How it counts** (`convex/lib/recap.ts`, `summarize`): one group per *activated* redemption (in front of staff, as a fee would count), by the night it belongs to; `prev` is the month before up to the same day of the month; `weeknights` is Mon–Thu. Counted on read (`SCAN` rows, `truncated` past it).
+- **"Was kostet mitda?"** (`/manage/[org]/costs`, route in the Place tab like the guide, `src/screens/manage/costs.tsx`; rows on "Heute" and the Place tab): the founding certificate signed by Felix and Leon, four promises, what stays free with real counts (places, followers, upcoming published events), the three stops (now free · announcement 2 months ahead · your yes, or deals pause), and the way into the conversation with us.
+- **Founding partners:** a venue's number is its place in the order its city accepted venues (`foundingNumber`). Setting `FEES_ANNOUNCED_AT` (ms, Convex env) ends founding status: venues accepted after it get no number, and the certificate drops the founding sentence.
+
 ## Not in v1 (and why)
 
 - **Code redemption / staff scanner:** its own P1 piece; the role exists, so no migration later.
-- **Venue statistics:** no redemption data yet.
+- **Venue statistics beyond the counts and the month:** activated redemptions are counted (today, 7 and 30 days, group size), and the monthly recap shows what mitda brought ([Free now, paid later](#free-now-paid-later)). Not built: what it would have cost (no price exists yet), a story card of the month to share, per-group weekdays in the recap's dots.
 - **iCal import:** repeating events cover most of it.
 - **Menu / drink prices:** needs a new structure; not chosen.
 - **Inviting guests or regulars:** a growth feature, not a dashboard feature.

@@ -8,6 +8,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { authUserId, requireAdmin, requireRole, requireUser } from './lib/access';
 import { dealValidAt } from './lib/deals';
 import { deviceKey, deviceStatus } from './lib/device';
+import { flagOn } from './flags';
 import { env } from './lib/env';
 import { hit } from './lib/rateLimit';
 import {
@@ -159,7 +160,8 @@ export const claim = mutation({
     const s = standing(await limitRows(ctx, deal, user._id, night, device), now, night);
     if (s.open) return s.open._id;
 
-    if (!live(deal, place)) throw new ConvexError('deal unavailable');
+    // Kill switch (docs/tech/FLAGS.md): off, every build gets the error it already shows for a deal that is gone.
+    if (!live(deal, place) || !(await flagOn(ctx, 'dealClaims'))) throw new ConvexError('deal unavailable');
     if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
     const pick = redeemPerk(deal, groupSize, ageOf(user, now));
     if (typeof pick === 'string') throw new ConvexError(pick);
@@ -213,7 +215,8 @@ export const activate = mutation({
     const now = Date.now();
     if (r.claimedUntil! <= now) throw new ConvexError('claim expired');
     const { deal, place, city } = await load(ctx, r.dealId);
-    if (!live(deal, place)) throw new ConvexError('deal unavailable');
+    // Kill switch (docs/tech/FLAGS.md): off, every build gets the error it already shows for a deal that is gone.
+    if (!live(deal, place) || !(await flagOn(ctx, 'dealClaims'))) throw new ConvexError('deal unavailable');
     if (!dealValidAt(deal, now, city.timezone)) throw new ConvexError('deal not valid now');
     // Rate-limited apart from claims: a guest can't probe positions to find the venue's edge.
     await hit(ctx, 'activate:' + r.userId, 20, HOUR);

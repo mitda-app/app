@@ -313,6 +313,7 @@ export function SwitchRow({
   onValueChange,
   accessibilityLabel,
   icon,
+  flush,
 }: {
   label: string;
   hint?: string;
@@ -320,11 +321,13 @@ export function SwitchRow({
   value: boolean;
   onValueChange: (value: boolean) => void;
   accessibilityLabel?: string;
+  /** Inside a surface that pads itself (a tile's cell): no padding of its own. */
+  flush?: boolean;
 }) {
   // The words in the row's own type (`ListRow`: headline over subhead), the native switch alone at the end. The whole
   // row toggles; a screen reader reaches the switch, which carries the label.
   return (
-    <Touchable row accessible={false} onPress={() => onValueChange(!value)} style={[pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
+    <Touchable row accessible={false} onPress={() => onValueChange(!value)} style={[flush ? null : pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
       {icon ? <Icon name={icon} size="button" /> : null}
       <View style={{ flex: 1, gap: space.xxs }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <ThemedText variant="headline">{label}</ThemedText>
@@ -334,9 +337,14 @@ export function SwitchRow({
           </ThemedText>
         ) : null}
       </View>
-      <Host matchContents ignoreSafeArea="all">
-        <Switch value={value} onValueChange={onValueChange} modifiers={switchLabel(accessibilityLabel ?? label)} />
-      </Host>
+      {/* The switch takes its own touch (native: the responder; web: the click, which bubbled up twice, from the label
+          and from its input): without this the row's press fired too, and one tap called the handler up to three
+          times (unseen while each sets the same value; a handler that asks first opened its sheet as often). */}
+      <View onStartShouldSetResponder={() => true} {...(os === 'web' ? ({ onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() } as object) : null)}>
+        <Host matchContents ignoreSafeArea="all">
+          <Switch value={value} onValueChange={onValueChange} modifiers={switchLabel(accessibilityLabel ?? label)} />
+        </Host>
+      </View>
     </Touchable>
   );
 }

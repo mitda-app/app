@@ -22,6 +22,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [MANAGE.md](MANAGE.md) | Venue & admin dashboard: roles, review, join/claim requests, team invites, repeating events | PRODUCT §3 P1/P5, §7 |
 | [SOCIAL.md](SOCIAL.md) | Auch solo, Offene Runde (age pools), Crew, friend signals, Folgen, Listen | PRODUCT §4, §7.2 |
 | [VISITS.md](VISITS.md) | "Wie war's?": the morning-after question, the hints that someone was there, what an answer does to ranking, hype and the crew line | PRODUCT §4, §7.2 |
+| [FLAGS.md](FLAGS.md) | Schalter: kill switches, staged rollouts by account, surface, version, city and percent; scheduled flips; A/B experiments as day counts; the admin page and the checks | PRODUCT §11 |
 | [RELEASE.md](RELEASE.md) | Releasing without breaking older app builds: deploy order, compatible backend changes, minimum version and update screen, EAS Update, the API check | — |
 | [DEVICE_TESTING.md](DEVICE_TESTING.md) | Dev-client builds on real phones without developer accounts: local Android APK, iOS IPA via GitHub Actions + Feather | — |
 | [ERRORS.md](ERRORS.md) | Crash and error reports to our self-hosted GlitchTip: setup, what a report may hold, source maps | — |

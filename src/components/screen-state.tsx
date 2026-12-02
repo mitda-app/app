@@ -29,6 +29,7 @@ const illustrations = {
   'desert-cacti': { src: require('@/assets/images/illustrations/desert-cacti.png'), ar: 461 / 396 },
   'one-way-sign': { src: require('@/assets/images/illustrations/one-way-sign.png'), ar: 280 / 684 },
   'shovel-sand': { src: require('@/assets/images/illustrations/shovel-sand.png'), ar: 464 / 744 },
+  'round-table': { src: require('@/assets/images/illustrations/round-table.png'), ar: 732 / 913 },
 };
 
 export type IllustrationName = keyof typeof illustrations;

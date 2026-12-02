@@ -54,3 +54,21 @@ export function aboutPath(a: { kind: string; id: string }, side: { admin: boolea
   if (side.admin && a.kind === 'place') return `/manage/admin/place/${a.id}`;
   return side.org ? `/manage/${side.org}/${a.kind}/${a.id}` : null;
 }
+
+const RUN_GAP = 5 * 60_000; // a pause longer than this starts a new run, with its own time
+
+/**
+ * Messages of one day (oldest first) in runs: what one person wrote in a row, close together, reads as one block with one
+ * name, one picture and one time. A system line and a mail (a letter) always stand alone.
+ */
+export function runs<T extends { _creationTime: number; from: string; via: string; author?: string }>(items: readonly T[]) {
+  const out: T[][] = [];
+  for (const m of items) {
+    const run = out.at(-1);
+    const last = run?.at(-1);
+    const joins = last && m.from !== 'system' && m.via !== 'mail' && last.via !== 'mail' && last.from === m.from && last.author === m.author && m._creationTime - last._creationTime <= RUN_GAP;
+    if (joins) run!.push(m);
+    else out.push([m]);
+  }
+  return out;
+}

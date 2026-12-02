@@ -1,0 +1,309 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Free now, paid later: mock-ups, round 3</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@600;800&family=DM+Sans:wght@400;500;600&family=Caveat:wght@600&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts). PRODUCT.md §12.1. Round 3: richer surfaces, every element tied to an effect (see the notes). */
+  body{margin:0;padding:24px;background:#f4f1f3;font:14px/1.45 system-ui,sans-serif;color:#222}
+  h1{font:800 22px Unbounded,system-ui;margin:0 0 4px} h2{font:600 16px system-ui;margin:34px 0 4px} p.n{margin:0 0 10px;color:#555;max-width:920px}
+  ul.fx{margin:0 0 16px;padding-left:18px;color:#444;max-width:920px} ul.fx li{margin:2px 0} ul.fx b{color:#111}
+  .bar{display:flex;gap:8px;margin:12px 0} .bar button{padding:7px 12px;border-radius:99px;border:0;background:#e5dde2;font:600 12px system-ui;cursor:pointer}
+  .row{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+
+  .m { --bg:#FFFCFD; --grp:#F6F0F3; --sf:#FFFFFF; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --sep:#E6DBE1;
+       --blue:#004AFD; --flam:#FAC7E1; --plum:#A5467C; --dealText:#A5467C; --ink:#2A0A1E; --ok:#18773F;
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .dark .m { --bg:#140810; --grp:#1F0F19; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.66); --sep:#3A2532; --dealText:#E58BBE; --ok:#5BD08B; }
+  .m *{box-sizing:border-box}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+  .tab{font-variant-numeric:tabular-nums}
+  .ph{width:372px;background:var(--bg);border-radius:36px;overflow:hidden;border:1px solid var(--sep)}
+  .sb{height:42px;display:flex;justify-content:space-between;align-items:center;padding:0 28px;font:600 14px system-ui}
+  .nav{text-align:center;font-weight:600;padding:2px 0 10px;position:relative} .nav i{position:absolute;left:16px;color:var(--blue);font-style:normal}
+  .sc{padding:0 16px 26px}
+  .lt{font-size:30px;margin:6px 0 16px}
+  .gh{font:600 13px system-ui;color:var(--l2);margin:24px 4px 8px}
+  .ghost{opacity:.4;pointer-events:none}
+
+  /* ---------- 1 · the month recap: a monthly moment, so it may be rich ---------- */
+  .recap{border-radius:26px;overflow:hidden;color:#FFF0F8;position:relative;
+         background:linear-gradient(160deg,#8E3A6A 0%,#5E1F45 55%,#2A0A1E 100%)}
+  .recap .in{padding:18px 18px 0}
+  .recap .ey{display:flex;justify-content:space-between;align-items:center;font:600 13px system-ui;color:#FFF0F8}
+  .seal{display:flex;align-items:center;gap:7px;background:rgba(250,199,225,.16);border:1px solid rgba(250,199,225,.35);padding:4px 10px 4px 4px;border-radius:99px;color:#FFF0F8}
+  .seal b{width:24px;height:24px;border-radius:99px;background:#FAC7E1;color:#2A0A1E;display:grid;place-items:center;font:800 11px Unbounded,system-ui}
+  .recap .hl{font-size:52px;margin:16px 0 0} .recap .hl small{font-size:22px;margin-left:6px}
+  .recap .sub{font-size:16px;margin:6px 0 0;color:#FFF0F8}
+  .recap .up{display:inline-flex;gap:6px;align-items:center;margin-top:10px;font:600 13px system-ui;background:rgba(255,255,255,.12);padding:5px 10px;border-radius:99px}
+  .people{display:flex;flex-wrap:wrap;gap:7px 9px;margin:18px 0 4px}
+  .grp{display:flex;gap:2px} .grp i{width:7px;height:7px;border-radius:99px;background:#FAC7E1}
+  .grp.wk i{background:rgba(250,199,225,.42)}
+  .legend{display:flex;gap:14px;font-size:12px;color:#FFF0F8;margin:6px 0 0} .legend span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:99px;background:#FAC7E1;margin-right:6px;vertical-align:1px}
+  .legend span.wk::before{background:rgba(250,199,225,.42)}
+  .week{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;align-items:end;height:74px;margin:18px 0 6px}
+  .week div{display:flex;flex-direction:column;align-items:center;gap:5px;height:100%;justify-content:flex-end}
+  .week i{width:100%;border-radius:6px 6px 3px 3px;background:#FAC7E1} .week .we i{background:rgba(250,199,225,.38)}
+  .week span{font:600 12px system-ui;color:#FFF0F8}
+  .recap .note{font-size:13px;color:rgba(255,240,248,.82);margin:8px 0 0}
+  .recap .foot{display:flex;justify-content:space-between;align-items:center;margin-top:18px;padding:14px 18px;background:rgba(20,4,14,.38);border-top:1px solid rgba(250,199,225,.18)}
+  .recap .foot .U{font-size:24px} .recap .foot small{display:block;font:500 12px system-ui;color:#FFF0F8}
+  .pill{display:inline-flex;align-items:center;gap:6px;padding:10px 16px;border-radius:99px;font-weight:600;font-size:14px}
+  .pill.w{background:#FFF0F8;color:#2A0A1E}
+  .pill.b{background:var(--blue);color:#fff}
+  .lnk{display:flex;justify-content:space-between;align-items:center;margin-top:12px;padding:14px 16px;background:var(--grp);border-radius:16px;font-weight:600}
+  .lnk span{color:var(--l2);font-weight:400;font-size:13px;display:block}
+
+  /* first month: demand instead of a zero */
+  .first{background:var(--grp);border-radius:26px;padding:20px 18px;text-align:left;position:relative;overflow:hidden}
+  .first img{width:132px;display:block;margin:-4px auto 6px}
+  .first .U{font-size:24px;margin:4px 0 8px} .first p{margin:0;color:var(--l2)}
+  .demand{display:flex;gap:10px;margin:16px 0}
+  .demand div{flex:1;background:var(--sf);border:1px solid var(--sep);border-radius:16px;padding:12px}
+  .demand .U{font-size:24px;display:block} .demand small{color:var(--l2);font-size:12px}
+
+  /* ---------- 2 · cost page ---------- */
+  .cert{border-radius:26px;padding:22px 20px 18px;background:radial-gradient(80% 60% at 100% 100%,rgba(165,70,124,.55) 0,rgba(165,70,124,0) 70%),#2A0A1E;color:#FFF0F8;position:relative;overflow:hidden}
+  .cert .ey{font:600 12px system-ui;letter-spacing:.08em;text-transform:uppercase;color:#FAC7E1}
+  .cert .nr::before{content:attr(data-n)} .cert .nr{position:absolute;right:18px;top:16px;font:800 64px/1 Unbounded,system-ui;color:rgba(250,199,225,.16)}
+  .cert .U{font-size:30px;margin:10px 0 8px;color:#FAC7E1}
+  .cert p{margin:0;font-size:15px;color:#FFF0F8;max-width:280px}
+  .cert .sig{display:flex;justify-content:space-between;align-items:flex-end;margin-top:20px;padding-top:14px;border-top:1px solid rgba(250,199,225,.22)}
+  .cert .sig b{font:600 28px/1 Caveat,cursive;color:#FAC7E1} .cert .sig small{display:block;font-size:12px;color:rgba(255,240,248,.7);margin-top:4px}
+  .cert .since{font-size:12px;text-align:right;color:rgba(255,240,248,.7)} .cert .since b{display:block;font:600 14px system-ui;color:#FFF0F8}
+  .prom{background:var(--grp);border-radius:22px;overflow:hidden}
+  .pr{display:flex;gap:14px;padding:14px 16px} .pr + .pr{border-top:1px solid var(--sep)}
+  .pr .n{font:800 22px/1 Unbounded,system-ui;color:var(--dealText);width:22px;flex:none}
+  .pr b{display:block;font-weight:600;font-size:16px} .pr small{display:block;color:var(--l2);font-size:13px;margin-top:2px}
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tile{background:var(--sf);border:1px solid var(--sep);border-radius:18px;padding:14px;min-height:96px;display:flex;flex-direction:column;justify-content:space-between}
+  .tile .ic{width:32px;height:32px;border-radius:10px;background:var(--fill);display:grid;place-items:center;font-size:15px}
+  .tile b{font-weight:600} .tile small{display:block;color:var(--l2);font-size:12px}
+  .free{display:inline-block;margin-left:6px;font:600 11px system-ui;color:var(--ok)}
+  .path{background:var(--grp);border-radius:22px;padding:40px 16px 18px}
+  .track{display:grid;grid-template-columns:repeat(3,1fr);position:relative;margin-bottom:12px}
+  .track::before{content:"";position:absolute;left:16%;right:16%;top:11px;height:3px;background:var(--sep);border-radius:3px}
+  .track::after{content:"";position:absolute;left:16%;width:12%;top:11px;height:3px;background:var(--plum);border-radius:3px}
+  .node{text-align:center;position:relative} .node i{display:block;width:24px;height:24px;border-radius:99px;margin:0 auto 8px;background:var(--bg);border:3px solid var(--sep)}
+  .node.on i{background:var(--plum);border-color:var(--plum);box-shadow:0 0 0 6px rgba(165,70,124,.18)}
+  .node b{display:block;font-size:13px} .node small{font-size:12px;color:var(--l2)}
+  .here{position:absolute;top:-30px;left:50%;transform:translateX(-50%);white-space:nowrap;font:600 11px system-ui;background:var(--ink);color:var(--flam);padding:3px 8px;border-radius:99px}
+  .dark .here{background:var(--flam);color:var(--ink)}
+  .path p{margin:6px 0 0;font-size:13px;color:var(--l2)}
+  .us{display:flex;gap:12px;align-items:center;background:var(--grp);border-radius:22px;padding:14px 16px}
+  .faces{display:flex} .faces i{width:40px;height:40px;border-radius:99px;border:2px solid var(--grp);display:grid;place-items:center;font:800 13px Unbounded,system-ui;font-style:normal;color:#2A0A1E}
+  .faces i + i{margin-left:-10px} .faces .f{background:#FFE3BF} .faces .l{background:#CDE6FF}
+  .us div b{display:block} .us div small{color:var(--l2);font-size:13px}
+
+  /* ---------- 3 · site section (inside /for-places, not the hero) ---------- */
+  .web{width:880px;background:#FFFCFD;border:1px solid #E6DBE1;border-radius:14px;overflow:hidden;font-family:"DM Sans",system-ui;color:#2A0A1E}
+  .web .prev{padding:22px 48px;color:rgba(42,10,30,.66);font-size:13px;border-bottom:1px dashed #E6DBE1}
+  .sec3{padding:56px 48px 52px}
+  .sec3 .eyb{font-weight:600;color:#A5467C;font-size:14px}
+  .sec3 .U{font-size:40px;margin:8px 0 12px} .sec3 .lede{font-size:18px;max-width:560px;margin:0 0 30px;color:rgba(42,10,30,.78)}
+  .cmp{display:grid;grid-template-columns:1.25fr 1fr 1fr 1.15fr;align-items:stretch}
+  .cmp > div{padding:13px 16px;border-bottom:1px solid #EFE6EB;font-size:15px;display:flex;align-items:center}
+  .cmp .h{font:600 14px "DM Sans";color:rgba(42,10,30,.6);border-bottom:2px solid #E6DBE1;align-items:flex-end}
+  .cmp .k{font-weight:600}
+  .cmp .y{color:#18773F;font-weight:600} .cmp .y::before{content:"✓";margin-right:8px}
+  .cmp .best{background:#2A0A1E;color:#FFF0F8;border-bottom-color:rgba(250,199,225,.16)}
+  .cmp .best.y{color:#7FE0A6}
+  .cmp .best.h{color:#FAC7E1;flex-direction:column;align-items:flex-start;justify-content:flex-end;border-radius:18px 18px 0 0;padding-top:16px;border-bottom:1px solid rgba(250,199,225,.25)}
+  .cmp .best.h small{font:600 12px system-ui;background:#FAC7E1;color:#2A0A1E;padding:3px 8px;border-radius:99px;margin-bottom:8px}
+  .cmp .best.h b{font:800 16px Unbounded,system-ui;color:#FFF0F8}
+  .cmp .best.last{border-radius:0 0 18px 18px;border-bottom:0}
+  .cmp .muted{color:rgba(42,10,30,.62)}
+  .proof{display:flex;justify-content:space-between;align-items:center;gap:24px;margin-top:34px;padding:20px 22px;background:#F6F0F3;border-radius:20px}
+  .thumbs{display:flex} .thumbs i{width:44px;height:44px;border-radius:12px;border:3px solid #F6F0F3;background:#c9b3bf center/cover}
+  .thumbs i + i{margin-left:-12px}
+  .thumbs i:nth-child(1){background:#7a5a4b}.thumbs i:nth-child(2){background:#3f5560}.thumbs i:nth-child(3){background:#9b6a3c}.thumbs i:nth-child(4){background:#5b3f61}.thumbs i:nth-child(5){background:#476b52}
+  .proof .t{flex:1} .proof .t b{display:block;font-size:16px} .proof .t span{color:rgba(42,10,30,.64);font-size:14px}
+  .btn{display:inline-block;background:#004AFD;color:#fff;font-weight:600;padding:13px 22px;border-radius:99px;white-space:nowrap}
+  .sign{display:flex;gap:16px;align-items:center;margin-top:26px;color:rgba(42,10,30,.72);font-size:15px}
+  .sign b{font:600 30px/1 Caveat,cursive;color:#2A0A1E}
+
+  .a5{width:420px;height:595px;border-radius:6px;overflow:hidden;box-shadow:0 6px 30px rgba(0,0,0,.18);font-family:"DM Sans",system-ui;color:#2A0A1E;position:relative}
+  .front{background:radial-gradient(70% 45% at 100% 100%,#e9a3c9 0,#FAC7E1 75%);padding:34px 30px}
+  .front .wm{font:800 22px Unbounded,system-ui} .front .q{margin-top:70px;font-size:17px;font-weight:600}
+  .front .U{font-size:46px;margin:6px 0 16px} .front p{font-size:16px;margin:0 0 10px;max-width:300px}
+  .stamp{position:absolute;right:26px;top:28px;transform:rotate(8deg);background:#2A0A1E;color:#FAC7E1;font:800 13px Unbounded,system-ui;padding:12px 14px;border-radius:14px;text-align:center;line-height:1.2}
+  .qr{position:absolute;left:30px;bottom:30px;display:flex;gap:14px;align-items:center}
+  .qr i{width:84px;height:84px;background:repeating-conic-gradient(#2A0A1E 0 25%,#fff 0 50%) 0 0/14px 14px;border:6px solid #fff;border-radius:8px}
+  .qr b{display:block} .qr span{font-size:13px}
+  .back{background:#FFFCFD;padding:30px}
+  .back .U{font-size:22px;margin:0 0 12px} .back h3{font:600 13px system-ui;color:#A5467C;margin:18px 0 6px;text-transform:uppercase;letter-spacing:.06em}
+  .back ul{margin:0;padding-left:18px} .back li{margin:3px 0}
+  .back .small{position:absolute;bottom:24px;left:30px;right:30px;font-size:12px;color:rgba(42,10,30,.72)}
+
+</style>
+
+<h1>Free now, paid later · round 3</h1>
+<p class="n">PRODUCT.md §12.1. Round 3: the plain lists became a monthly moment, a founding certificate and a comparison inside /for-places. No price, discount size or date anywhere. Every number on these screens is real data from the app or left out; nothing counts down. Light and dark:</p>
+<div class="bar"><button onclick="document.body.classList.toggle('dark')">Light / dark</button></div>
+
+<h2>1 · Mein Place "Heute": "Dein November"</h2>
+<ul class="fx">
+  <li><b>Concreteness / picture superiority:</b> 129 people drawn as dots in their groups, not one number. Tables you can see beat a statistic.</li>
+  <li><b>Endowment and identity:</b> "Gründungspartner Nr. 7" on the card every month. A numbered status is owned, and owned things are kept.</li>
+  <li><b>Momentum:</b> "+9 gegenüber Oktober" (only when it went up; a dip shows nothing, never a red number).</li>
+  <li><b>Anchoring on value, not price:</b> the weeknights are the bright bars; the line names them as the nights we filled. The cost line says 0 € right under the value.</li>
+  <li><b>Public commitment:</b> "Teilen" makes a story card ("34 Gruppen kamen im November über mitda"). A venue that posted it has told its guests it works with us, and guests learn about mitda.</li>
+  <li><b>First month, no sad zero:</b> real demand instead (people planning nights in Chemnitz this week), and the one next step.</li>
+</ul>
+<div class="row">
+  <div class="m"><div class="ph">
+    <div class="sb"><span>21:14</span><span>● ● ●</span></div>
+    <div class="sc">
+      <div class="lt U">Heute</div>
+      <div class="gh">Dein Monat</div>
+      <div class="recap"><div class="in">
+        <div class="ey"><span>Dein November mit mitda</span><span class="seal"><b>07</b>Gründungspartner</span></div>
+        <div class="hl U tab">34<small>Gruppen</small></div>
+        <div class="sub">129 Leute an deinen Tischen</div>
+        <span class="up">↑ 9 mehr als im Oktober</span>
+        <div class="people" id="people"></div>
+        <div class="legend"><span>unter der Woche</span><span class="wk">am Wochenende</span></div>
+        <div class="week">
+          <div><i style="height:30%"></i><span>Mo</span></div><div><i style="height:62%"></i><span>Di</span></div><div><i style="height:48%"></i><span>Mi</span></div><div><i style="height:70%"></i><span>Do</span></div>
+          <div class="we"><i style="height:100%"></i><span>Fr</span></div><div class="we"><i style="height:84%"></i><span>Sa</span></div><div class="we"><i style="height:14%"></i><span>So</span></div>
+        </div>
+        <div class="note">21 Gruppen kamen von Montag bis Donnerstag. Gezählt wird nur, wer seinen Deal vor deinem Team aktiviert hat.</div>
+      </div>
+      <div class="foot"><div><span class="U tab">0 €</span><small>Kosten für dich</small></div><span class="pill w">Teilen</span></div>
+      </div>
+      <div class="lnk"><div>Was kostet mitda?<span>Was frei bleibt und was wir dir versprechen</span></div>›</div>
+    </div>
+  </div></div>
+
+  <div class="m"><div class="ph">
+    <div class="sb"><span>18:02</span><span>● ● ●</span></div>
+    <div class="sc">
+      <div class="lt U">Heute</div>
+      <div class="gh">Dein Monat</div>
+      <div class="first">
+        <img src="../../../assets/images/illustrations/round-table.png" alt="">
+        <div class="U">Der Tisch ist gedeckt.</div>
+        <p>Sobald die erste Gruppe deinen Deal einlöst, siehst du hier jeden Monat, wer über mitda kam.</p>
+        <div class="demand">
+          <div><span class="U tab">412</span><small>Pläne in Chemnitz diese Woche</small></div>
+          <div><span class="U tab">1.180</span><small>Leute haben abgestimmt</small></div>
+        </div>
+        <span class="pill b">Ersten Deal anlegen</span>
+      </div>
+      <div class="lnk"><div>Was kostet mitda?<span>Zurzeit nichts. Was wir dir versprechen</span></div>›</div>
+    </div>
+  </div></div>
+</div>
+
+<h2>2 · Mein Place: "Was kostet mitda?"</h2>
+<ul class="fx">
+  <li><b>Liking and authority:</b> it opens with a certificate signed by Felix and Leon, not a price table. People trust people, and two founders who visit in person are our edge over any platform.</li>
+  <li><b>Reciprocity:</b> "Du warst früh dabei. Das vergessen wir nicht." We thank first; the ask comes months later.</li>
+  <li><b>Commitment we make, numbered:</b> four promises in our voice ("Wir…"), each one checkable. Specific promises read as true; vague ones as small print.</li>
+  <li><b>Endowment:</b> what stays free is shown as the venue's own things (its Place, its 214 followers), with real counts.</li>
+  <li><b>Goal gradient / clarity:</b> one track with "Du bist hier". No surprises is the whole message.</li>
+</ul>
+<div class="row">
+  <div class="m"><div class="ph">
+    <div class="sb"><span>21:14</span><span>● ● ●</span></div>
+    <div class="nav"><i>‹ Heute</i>Was kostet mitda?</div>
+    <div class="sc">
+      <div class="cert">
+        <div class="nr" aria-hidden="true" data-n="07"></div>
+        <div class="ey">Gründungspartner Nr. 7</div>
+        <div class="U">Zurzeit kostet dich mitda nichts.</div>
+        <p>Du warst früh dabei. Das vergessen wir nicht: Wenn Gebühren kommen, zahlst du für eine feste Zeit weniger als alle, die später kommen.</p>
+        <div class="sig"><div><b>Felix &amp; Leon</b><small>mitda, Chemnitz</small></div><div class="since">dabei seit<b>14. November 2026</b></div></div>
+      </div>
+
+      <div class="gh">Was wir dir versprechen</div>
+      <div class="prom">
+        <div class="pr"><span class="n">1</span><div><b>Du zahlst nur für Gruppen, die da waren.</b><small>Gezählt wird, wer den Deal vor deinem Team aktiviert. Wie hier jeden Monat.</small></div></div>
+        <div class="pr"><span class="n">2</span><div><b>Jeden Monat mit Deckel.</b><small>Mehr als den Deckel zahlst du nie, egal wie viele kommen.</small></div></div>
+        <div class="pr"><span class="n">3</span><div><b>Preis und Start 2 Monate vorher.</b><small>Schriftlich, bevor sich irgendwas ändert.</small></div></div>
+        <div class="pr"><span class="n">4</span><div><b>Ohne dein Ja kostet nichts.</b><small>Sagst du nein, pausieren nur die Deals. Dein Place bleibt.</small></div></div>
+      </div>
+
+      <div class="gh">Deins, und bleibt kostenlos</div>
+      <div class="tiles">
+        <div class="tile"><span class="ic">⌂</span><div><b>Dein Place</b><small>Zeiten, Bilder, Text</small></div></div>
+        <div class="tile"><span class="ic">♥</span><div><b>214 Follower</b><small>hören von jedem Event</small></div></div>
+        <div class="tile"><span class="ic">▦</span><div><b>12 Events</b><small>und alle, die kommen</small></div></div>
+        <div class="tile"><span class="ic">▲</span><div><b>Deine Zahlen</b><small>und dein Team</small></div></div>
+      </div>
+
+      <div class="gh">So läuft's</div>
+      <div class="path">
+        <div class="track">
+          <div class="node on"><span class="here">Du bist hier</span><i></i><b>Jetzt</b><small>kostenlos</small></div>
+          <div class="node"><i></i><b>Ankündigung</b><small>2 Monate vorher</small></div>
+          <div class="node"><i></i><b>Dein Ja</b><small>oder Deals pausieren</small></div>
+        </div>
+        <p>Bis zur Ankündigung siehst du jeden Monat, wie viele Gruppen kamen. Du entscheidest mit echten Zahlen, nicht mit einem Versprechen.</p>
+      </div>
+
+      <div class="gh">Fragen?</div>
+      <div class="us"><div class="faces"><i class="f">F</i><i class="l">L</i></div><div><b>Schreib uns direkt</b><small>Felix und Leon antworten selbst.</small></div></div>
+    </div>
+  </div></div>
+</div>
+
+<h2>3 · /for-places: "Was es kostet" (a section in the page)</h2>
+<ul class="fx">
+  <li><b>Decoy / compromise effect:</b> three columns, the founding column dark and on the right, the only one that is better than "später". It is the one people pick.</li>
+  <li><b>Scarcity, true and dateless:</b> "nur bis zur Ankündigung". No countdown, no invented date.</li>
+  <li><b>Social proof:</b> real partner pictures and the live count, shown only from 5 partners on.</li>
+  <li><b>Pratfall / transparency:</b> "Ehrlich." and the costs on the page before anyone asks. Venues expect small print; showing it first earns trust.</li>
+  <li><b>Liking:</b> the same signature as in the app, and the CTA names the status, not a form ("Gründungspartner werden").</li>
+</ul>
+<div class="web">
+  <div class="prev">… "Was Sie bekommen" (the perks) above · this section · "Was Sie wissen sollten" (the FAQ) below …</div>
+  <div class="sec3">
+    <div class="eyb">Was es kostet</div>
+    <div class="U">Zurzeit nichts. Später ehrlich.</div>
+    <p class="lede">Sie zahlen erst, wenn mitda Ihnen Gruppen bringt, und erst, wenn Sie Ja sagen. Wer jetzt einsteigt, zahlt danach weniger als alle anderen.</p>
+    <div class="cmp">
+      <div class="h"></div><div class="h">Heute</div><div class="h">Nach dem Start</div><div class="h best"><small>Nur bis zur Ankündigung</small><b>Gründungspartner</b></div>
+      <div class="k">Place, Events, Zeiten</div><div class="y">kostenlos</div><div class="y">kostenlos</div><div class="best y">kostenlos</div>
+      <div class="k">Follower und Ihre Zahlen</div><div class="y">kostenlos</div><div class="y">kostenlos</div><div class="best y">kostenlos</div>
+      <div class="k">Gruppen-Deals</div><div class="y">kostenlos</div><div class="muted">fester Betrag pro Gruppe, mit Deckel</div><div class="best">weniger als alle Späteren, für eine feste Zeit</div>
+      <div class="k">Ohne Ihr Ja</div><div class="muted">–</div><div class="muted">kostet nichts, Deals pausieren</div><div class="best last">kostet nichts, Deals pausieren</div>
+    </div>
+    <div class="proof">
+      <div class="thumbs"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="t"><b>12 Places in Chemnitz sind schon Gründungspartner.</b><span>Preis und Start erfahren Sie 2 Monate vorher, schriftlich.</span></div>
+      <span class="btn">Gründungspartner werden</span>
+    </div>
+    <div class="sign"><b>Felix &amp; Leon</b><span>Wir kommen gern vorbei und richten alles mit Ihnen ein.</span></div>
+  </div>
+</div>
+
+<h2>4 · Print: A5 flyer to leave at venues</h2>
+<p class="n">For the in-person visits (no cold mail, PRODUCT §10.4). Front: the poster look with one promise. Back: what stays free, what costs later, the founding offer, and the contact. The QR goes to /for-places with <code>src=flyer</code> so the Numbers page can count it.</p>
+<div class="row">
+  <div class="a5 front">
+    <div class="wm">mitda</div>
+    <div class="stamp">Gründungs-<br>partner<br>gesucht</div>
+    <div class="q">Dienstag, 21 Uhr, halb leer?</div>
+    <div class="U">Wir bringen Gruppen.</div>
+    <p>Sie legen einen Deal ab 4 Leuten fest. Gruppen aus Chemnitz finden ihn in mitda und lösen ihn bei Ihnen ein.</p>
+    <p><b>Zurzeit kostenlos. Ohne Gerät, ohne Bindung. Später zahlen Sie nur für Gruppen, die da waren.</b></p>
+    <div class="qr"><i></i><div><b>mitda.de/for-places</b><span>Eintragen dauert 2 Minuten.</span></div></div>
+  </div>
+  <div class="a5 back">
+    <div class="U">Was es kostet. Ehrlich.</div>
+    <h3>Bleibt immer kostenlos</h3>
+    <ul><li>Ihr Place, Öffnungszeiten, Bilder</li><li>Events und Reihen</li><li>Follower und Ihre Zahlen</li></ul>
+    <h3>Kostet später</h3>
+    <ul><li>Nur Gruppen, die wirklich da waren: ein fester Betrag pro Gruppe, mit Deckel im Monat</li><li>Preis und Start 2 Monate vorher, schriftlich</li><li>Erst nach Ihrem Ja. Sonst pausieren Ihre Deals, Ihr Place bleibt.</li></ul>
+    <h3>Für Gründungspartner</h3>
+    <ul><li>Kostenlos, solange wir aufbauen</li><li>Danach eine feste Zeit lang günstiger als alle, die später kommen</li><li>Nur, bis wir die Gebühren ankündigen</li><li>Jeden Monat sehen Sie in „Mein Place“, wie viele Gruppen kamen</li></ul>
+    <div class="small">Felix Kinze &amp; Leon Trepesch GbR · hallo@mitda.de · mitda.de/legal/partners</div>
+  </div>
+</div>
+
+<script>
+  // 34 groups, 129 people: dots in groups, weekday groups bright.
+  const sizes=[4,3,5,4,3,6,4,3,4,5,3,4,3,4,8,3,4,3,5,4,3,4,3,4,3,3,4,3,4,3,3,4,3,3];
+  document.getElementById('people').innerHTML=sizes.map((n,i)=>`<span class="grp${i>=21?' wk':''}">${'<i></i>'.repeat(n)}</span>`).join('');
+</script>

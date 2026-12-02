@@ -29,7 +29,8 @@ export const count = internalMutation({
     const use = step.startsWith('use_');
     // The picks and the app's use steps count in their own windows, so a feed session never uses up the vote page's counts on the same IP.
     // Per IP: big enough for a group voting from one Wi-Fi; only counts are at stake.
-    await hit(ctx, `${step.startsWith('pick_') ? 'picks' : use ? 'use' : 'funnel'}:${ipHash}`, 600, 10 * MIN);
+    const window = step.startsWith('pick_') ? 'picks' : step.startsWith('x:') ? 'x' : use ? 'use' : 'funnel';
+    await hit(ctx, `${window}:${ipHash}`, 600, 10 * MIN);
     await bump(ctx, dayOf(Date.now()), use && city && (await cityBySlug(ctx, city)) ? `${step}@${city}` : step);
   },
 });

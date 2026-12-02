@@ -4,12 +4,24 @@ import * as ImagePicker from 'expo-image-picker';
 import type { Id } from '@convex/_generated/dataModel';
 
 // The server's own rules (convex/manage.ts imageDoc checks them again).
+import { IMAGE_TYPES } from '@convex/lib/images';
+
 export { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@convex/lib/images';
 
 /** Convex answers an upload with `{ storageId }`. */
 function storageId(status: number, body: string) {
   if (status < 200 || status >= 300) throw new Error('upload failed');
   return (JSON.parse(body) as { storageId: Id<'_storage'> }).storageId;
+}
+
+/**
+ * POSTs a picked file through the app's own networking. Not `File.upload` (expo-file-system): its native upload task
+ * crashed the app on iOS when a chat photo was sent (GlitchTip MITDA-APP, EXC_BREAKPOINT in ExpoFileSystem, 2026-12-02).
+ */
+async function uploadUri(url: string, uri: string, type: string) {
+  const blob = await (await fetch(uri)).blob();
+  const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': type }, body: blob });
+  return storageId(res.status, await res.text());
 }
 
 /**
@@ -48,9 +60,51 @@ export async function pickImage() {
     uri: asset.uri,
     type,
     size: asset.fileSize ?? file.size,
-    upload: async (url: string) => {
-      const res = await file.upload(url, { headers: { 'Content-Type': type } });
-      return storageId(res.status, res.body);
-    },
+    upload: (url: string) => uploadUri(url, asset.uri, type),
   };
+}
+
+/**
+ * Up to `max` pictures at once (a chat's photos), in the order picked; [] when cancelled. Each as `pickImage` gives it.
+ * Only the types the server takes come back: a HEIC or a GIF is left out rather than failing the whole send.
+ */
+export async function pickImages(max: number) {
+  if (process.env.EXPO_OS === 'web') {
+    const files = await new Promise<globalThis.File[]>((resolve) => {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = IMAGE_TYPES.join(',');
+      input.multiple = true;
+      input.onchange = () => resolve([...(input.files ?? [])]);
+      input.oncancel = () => resolve([]);
+      input.click();
+    });
+    return files
+      .filter((f) => IMAGE_TYPES.includes(f.type))
+      .slice(0, max)
+      .map((file) => ({
+        uri: URL.createObjectURL(file),
+        type: file.type,
+        size: file.size,
+        upload: async (url: string) => {
+          const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+          return storageId(res.status, await res.text());
+        },
+      }));
+  }
+  const picked = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8, allowsMultipleSelection: true, selectionLimit: max });
+  if (picked.canceled) return [];
+  return picked.assets
+    .map((asset) => {
+      const file = new File(asset.uri);
+      const type = asset.mimeType ?? file.type;
+      return {
+        uri: asset.uri,
+        type,
+        size: asset.fileSize ?? file.size,
+          upload: (url: string) => uploadUri(url, asset.uri, type),
+      };
+    })
+    .filter((p) => IMAGE_TYPES.includes(p.type))
+    .slice(0, max);
 }

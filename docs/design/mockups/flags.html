@@ -1,0 +1,469 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Schalter (admin flags): mock-ups, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts) on iOS, a Material You sample (pink wallpaper seed, as android-m3.html) on Android.
+     Design: docs/tech/FLAGS.md §6–8. One template per section, drawn into both phones, so iOS and Android always show the same state. */
+  .m { --bg:#FFFCFD; --grp:#F6F0F3; --sf:#FFFFFF; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --l3:rgba(42,10,30,.34); --sep:#E6DBE1;
+       --blue:#004AFD; --flam:#FAC7E1; --plum:#A5467C; --pick:#2A0A1E; --onpick:#FAC7E1; --red:#FF3B30; --on:#34C759;
+       --sheet:rgba(255,252,253,.86); --glass:rgba(255,255,255,.72); --scrim:rgba(42,10,30,.28); --menu:rgba(250,246,248,.84);
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --grp:#1F0F19; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --l3:rgba(255,240,248,.34); --sep:#3A2532;
+       --blue:#3A67FF; --pick:#FFF0F8; --onpick:#2A0A1E; --red:#FF453A; --on:#30D158;
+       --sheet:rgba(36,19,32,.86); --glass:rgba(60,40,52,.62); --scrim:rgba(0,0,0,.5); --menu:rgba(44,28,38,.86); }
+  .m .and { --bg:#FFF8F8; --grp:#F5EBED; --sf:#FBF1F3; --fill:#EFE5E7; --label:#22191C; --l2:#514347; --l3:#847377; --sep:#D6C2C6;
+       --pri:#8C4A60; --onpri:#FFFFFF; --sec:#F2DDE2; --onsec:#2A1A1F; --sheet:#FBF1F3; --menu:#F5EBED; --red:#BA1A1A; font-family:Roboto,system-ui,sans-serif; }
+  .m.dark .and { --bg:#191113; --grp:#261D1F; --sf:#221A1C; --fill:#31282A; --label:#EFDFE2; --l2:#D6C2C6; --l3:#9F8C90; --sep:#514347;
+       --pri:#FFB0C8; --onpri:#541D32; --sec:#5A3F47; --onsec:#FFD9E1; --sheet:#261D1F; --menu:#31282A; --red:#FFB4AB; }
+  .m *{box-sizing:border-box} .m :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:inherit}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.08}
+  .tab{font-variant-numeric:tabular-nums}
+  svg.i{width:1em;height:1em;fill:currentColor;vertical-align:-.14em;flex:none}
+  .ios .A, .and .I{display:none!important}
+
+  /* page chrome of the mock-up itself */
+  .bar{display:flex;gap:8px;margin:0 0 4px;flex-wrap:wrap} .bar button,.ctl button{padding:7px 12px;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui}
+  .ctl{display:flex;gap:6px;flex-wrap:wrap;grid-column:1/-1;margin:0} .ctl button[aria-pressed=true]{background:var(--primary,#111);color:var(--primary-foreground,#fff)}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,360px));gap:14px 18px}
+  h1.s{margin:0 0 6px;color:var(--foreground,#111);font:700 20px/1.2 var(--font-sans,system-ui)}
+  h3.s{grid-column:1/-1;margin:30px 0 0;color:var(--foreground,#111);font:600 15px/1.3 var(--font-sans,system-ui)}
+  p.s,.note{grid-column:1/-1;margin:-6px 0 0;color:var(--muted-foreground,#666);font:13px/1.5 var(--font-sans,system-ui);max-width:80ch}
+  .note{margin:0} .lab{font:600 11px/1 system-ui;letter-spacing:.05em;text-transform:uppercase;color:var(--muted-foreground,#666);margin:0 0 6px}
+
+  /* phone */
+  .ph{background:var(--bg);border-radius:42px;overflow:hidden;position:relative;border:1px solid var(--sep);height:760px;display:flex;flex-direction:column}
+  .and .ph,.ph.and{border-radius:30px}
+  .sb{height:40px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 14px system-ui}
+  .sb i{font-style:normal;letter-spacing:2px;font-size:11px}
+  .nb{height:50px;flex:none;display:grid;grid-template-columns:44px 1fr 44px;align-items:center;padding:0 12px} .nb b{text-align:center;font-size:17px}
+  .gb{width:40px;height:40px;border-radius:99px;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(12px);box-shadow:0 1px 3px rgba(0,0,0,.16);font-size:18px}
+  .ab{height:64px;flex:none;display:flex;align-items:center;gap:14px;padding:0 8px 0 4px} .ab b{font-size:22px;font-weight:400;flex:1} .ib{width:48px;height:48px;border-radius:99px;display:grid;place-items:center;font-size:20px;color:var(--l2)}
+  .scroll{flex:1;overflow:auto;padding:4px 14px 90px;scrollbar-width:none;position:relative}
+  .and .scroll{padding:4px 16px 90px}
+
+  /* filter chips: capsules on iOS, M3 filter chips on Android; picked is ink */
+  .chips{display:flex;gap:6px;overflow:auto;margin:0 -14px 12px;padding:0 14px;scrollbar-width:none}
+  .chip{white-space:nowrap;height:34px;padding:0 13px;border-radius:99px;background:var(--fill);font-weight:600;font-size:14px;display:inline-flex;align-items:center;gap:5px}
+  .chip b{font-weight:700;opacity:.6} .chip.on{background:var(--pick);color:var(--onpick)}
+  .and .chip{height:32px;border-radius:8px;background:none;border:1px solid var(--sep);font-weight:500;color:var(--l2)} .and .chip.on{background:var(--pick);border-color:var(--pick);color:var(--onpick)}
+  .gh{font:700 13px/1 system-ui;color:var(--l2);margin:14px 4px 8px;display:flex;justify-content:space-between} .gh span{font-weight:500}
+
+  /* the tile */
+  .tile{background:var(--sf);border-radius:22px;padding:12px;margin-bottom:10px;box-shadow:0 0 0 1.5px transparent;transition:box-shadow .3s}
+  .and .tile{border-radius:20px}
+  .th{display:flex;gap:10px;align-items:center}
+  .kic{width:40px;height:40px;border-radius:12px;flex:none;display:grid;place-items:center;font-size:20px;background:var(--fill);color:var(--label);transition:background .3s,color .3s}
+  .kic.k{background:var(--pick);color:var(--onpick)} .kic.x{background:var(--flam);color:#2A0A1E}
+  .tt{min-width:0;flex:1} .tt b{display:block;font-size:16px;line-height:1.2} .tt small{display:block;color:var(--l2);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kb{align-self:flex-start;font:600 11px/1 system-ui;padding:6px 8px;border-radius:8px;background:var(--fill);white-space:nowrap}
+  .dots{width:32px;height:32px;display:grid;place-items:center;color:var(--l2);font-size:18px;align-self:flex-start;margin:-4px -4px 0 0;border-radius:99px}
+  .st{display:flex;gap:10px;align-items:center;margin:10px 2px 0;font-weight:600;font-size:15px;line-height:1.3} .st .swap{flex:1}
+  .swap{display:grid} .swap>*{grid-area:1/1;transition:opacity .25s,transform .35s cubic-bezier(.2,.9,.1,1)}
+  .facts{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:10px}
+  .fact{display:flex;flex-direction:column;gap:1px;padding:8px 10px;border-radius:12px;background:var(--grp);min-height:48px;width:100%}
+  .fact small{font-size:11.5px;color:var(--l2);display:flex;gap:4px;align-items:center} .fact span{font-weight:600;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .fact.w{grid-column:1/-1;flex-direction:row;align-items:center;gap:8px} .fact.w span{flex:1} .fact.w .ch{color:var(--l3)}
+  .fact.warn{box-shadow:inset 0 0 0 1.5px var(--plum)} .fact.warn small{color:var(--plum)}
+  .fact.res{background:var(--flam);color:#2A0A1E} .fact.res .i{font-size:16px} .fact.res .ch{color:rgba(42,10,30,.5)}
+  .fact.few{background:none;box-shadow:inset 0 0 0 1.5px var(--l3)}
+  .ovr{display:inline-flex;align-items:center;gap:6px;margin:10px 0 0;height:30px;padding:0 6px 0 10px;border-radius:99px;background:var(--pick);color:var(--onpick);font:600 12.5px system-ui}
+  .ovr .x{width:20px;height:20px;border-radius:99px;display:grid;place-items:center;background:rgba(255,255,255,.18);font-size:11px}
+
+  /* switches: native look per platform */
+  .sw{flex:none;position:relative;width:51px;height:31px;border-radius:99px;background:var(--fill);transition:background .25s}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .35s cubic-bezier(.3,1.3,.5,1)}
+  .sw.on{background:var(--on)} .sw.on::after{transform:translateX(20px)}
+  .and .sw{width:52px;height:32px;background:var(--fill);box-shadow:inset 0 0 0 2px var(--l3)} .and .sw::after{top:8px;left:8px;width:16px;height:16px;background:var(--l3);box-shadow:none;transition:all .3s cubic-bezier(.2,0,0,1)}
+  .and .sw.on{background:var(--pri);box-shadow:none} .and .sw.on::after{top:4px;left:24px;width:24px;height:24px;background:var(--onpri);transform:none}
+  /* the kill switch follows the section's state, not its class */
+  [data-s=off] .kill .sw.on{background:var(--fill)} [data-s=off] .kill .sw.on::after{transform:none}
+  [data-s=off] .and .kill .sw.on{background:var(--fill);box-shadow:inset 0 0 0 2px var(--l3)}
+  [data-s=off] .and .kill .sw.on::after{top:8px;left:8px;width:16px;height:16px;background:var(--l3)}
+
+  /* kill switch: normal / killed. Text swaps in place, the tile does not change size. */
+  .kill .off-t{opacity:0;transform:translateY(6px)} [data-s=off] .kill .on-t{opacity:0;transform:translateY(-6px)} [data-s=off] .kill .off-t{opacity:1;transform:none}
+  [data-s=off] .kill{box-shadow:0 0 0 1.5px var(--red)} [data-s=off] .kill .kic{background:var(--red);color:#fff} [data-s=off] .kill .off-t{color:var(--red)}
+
+  /* buttons */
+  .btn{min-height:50px;border-radius:99px;font-weight:600;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;width:100%;transition:transform .15s,border-radius .2s}
+  .btn:active{transform:scale(.97)} .and .btn:active{transform:none;border-radius:14px}
+  .btn.p{background:var(--blue);color:#fff} .btn.d{background:var(--red);color:#fff} .and .btn.d{color:#fff}
+  .btn.q{min-height:40px;color:var(--l2)} .btn.t{background:var(--fill)}
+  .and .btn{min-height:56px;font-size:16px;font-weight:500}
+  .sbtn{flex:none;height:32px;padding:0 12px;border-radius:99px;background:var(--fill);font-weight:600;font-size:13px;display:inline-flex;align-items:center;gap:5px}
+  .and .sbtn{background:var(--sec);color:var(--onsec);font-weight:500}
+
+  /* sheets: glass, inset, on iOS; M3 bottom sheet on Android. All slide on a spring, never pop. */
+  .scrim{position:absolute;inset:0;background:var(--scrim);opacity:0;transition:opacity .3s;pointer-events:none;z-index:4}
+  .sheet{position:absolute;left:8px;right:8px;bottom:8px;top:64px;background:var(--sheet);backdrop-filter:blur(30px) saturate(1.6);border-radius:36px;padding:8px 18px 16px;
+         display:flex;flex-direction:column;z-index:5;transform:translateY(105%);transition:transform .5s cubic-bezier(.2,.9,.1,1);box-shadow:0 -6px 30px rgba(0,0,0,.12)}
+  .sheet.short{top:auto}
+  .and .sheet{left:0;right:0;bottom:0;border-radius:28px 28px 0 0;backdrop-filter:none;box-shadow:none;padding:8px 20px 18px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 12px;flex:none} .and .grab{width:32px;height:4px;margin:14px auto 16px}
+  .sheet h4{margin:0;font-size:22px} .sheet .sub{color:var(--l2);margin:4px 0 14px;font-size:14px}
+  .shown .scrim{opacity:1;pointer-events:auto} .shown .sheet{transform:none}
+  .panes{position:relative;flex:1;min-height:0}
+  .pane{position:absolute;inset:0;display:flex;flex-direction:column;opacity:0;transform:translateX(28px);pointer-events:none;transition:opacity .25s,transform .45s cubic-bezier(.2,.9,.1,1)}
+  .grow{flex:1}
+
+  /* grouped rows inside sheets: our Section + ListRow, every row with an icon */
+  .grp{background:var(--sf);border-radius:16px;margin-bottom:12px} .ios .grp{background:color-mix(in srgb,var(--sf) 80%,transparent)}
+  .and .grp{background:var(--bg);border-radius:20px}
+  .r{display:flex;align-items:center;gap:12px;padding:0 12px;min-height:44px;font-size:15px} .r+.r{border-top:1px solid var(--sep)}
+  .r>.i{font-size:19px;color:var(--l2)} .r .v{margin-left:auto;color:var(--l2);display:flex;align-items:center;gap:4px;white-space:nowrap} .r .v .ch{color:var(--l3)}
+  .r .tx{flex:1;line-height:1.25;padding:8px 0} .r .tx small{display:block;color:var(--l2);font-size:12.5px}
+  .gl{font:600 12px/1 system-ui;color:var(--l2);margin:2px 12px 7px;text-transform:uppercase;letter-spacing:.03em} .and .gl{text-transform:none;letter-spacing:0;font-size:13px;color:var(--pri)}
+
+  /* segmented: native picker on iOS, connected button group on Android */
+  .seg{display:flex;background:var(--fill);border-radius:99px;padding:2px;margin-bottom:12px} .seg span{flex:1;text-align:center;padding:7px 0;border-radius:99px;font-weight:600;font-size:13.5px}
+  .seg .on{background:var(--sf);box-shadow:0 2px 6px rgba(0,0,0,.12)} .m.dark .ios .seg .on{background:#5a4050}
+  .and .seg{background:none;padding:0;gap:2px} .and .seg span{background:var(--fill);border-radius:8px;padding:9px 0;font-weight:500}
+  .and .seg span:first-child{border-radius:99px 8px 8px 99px} .and .seg span:last-child{border-radius:8px 99px 99px 8px} .and .seg .on{background:var(--pick);color:var(--onpick);border-radius:99px;box-shadow:none}
+  .mini{margin:0 0 0 auto;width:150px;font-size:12px} .mini span{padding:5px 0;font-size:12.5px} .and .mini span{padding:7px 0}
+  .tg{margin-left:auto;display:flex;gap:4px} .tg span{height:28px;padding:0 9px;border-radius:99px;background:var(--fill);font-size:12.5px;font-weight:600;display:inline-flex;align-items:center;gap:3px}
+  .tg .on{background:var(--pick);color:var(--onpick)} .and .tg span{border-radius:8px}
+
+  /* slider: thin with a round knob on iOS, M3 Expressive thick track with a bar handle on Android */
+  .sl{position:relative;height:28px;margin:4px 2px 0} .sl::before{content:"";position:absolute;left:0;right:0;top:12px;height:4px;border-radius:9px;background:var(--fill)}
+  .sl i{position:absolute;left:0;top:12px;height:4px;width:var(--v);border-radius:9px;background:var(--blue)}
+  .sl i::after{content:"";position:absolute;right:-14px;top:-12px;width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 2px 6px rgba(0,0,0,.22)}
+  .and .sl{height:44px} .and .sl::before{top:14px;height:16px;left:calc(var(--v) + 6px);background:var(--sec);border-radius:4px 99px 99px 4px}
+  .and .sl i{top:14px;height:16px;background:var(--pri);border-radius:99px 4px 4px 99px} .and .sl i::after{right:-6px;top:-14px;width:4px;height:44px;border-radius:9px;background:var(--pri);box-shadow:none}
+  .scale{display:flex;justify-content:space-between;font-size:12px;color:var(--l2);margin:2px 2px 0} .scale b{color:var(--label)}
+
+  .reach{display:flex;gap:10px;align-items:center;padding:10px 12px;border-radius:14px;background:var(--flam);color:#2A0A1E;font-size:14px;line-height:1.3;margin:0 0 10px}
+  .reach .i{font-size:20px} .reach small{display:block;opacity:.7;font-size:12px}
+  .diff{display:grid;grid-template-columns:78px 1fr;gap:6px 10px;margin:0 0 12px;font-size:14px} .diff dt{color:var(--l2)} .diff dd{margin:0} .diff s{color:var(--l2)} .diff b{background:var(--flam);color:#2A0A1E;padding:1px 5px;border-radius:5px;font-weight:600}
+  .ba{display:grid;gap:6px;margin-bottom:12px} .ba div{padding:10px 12px;border-radius:14px;background:var(--grp);font-size:14px;font-weight:600;line-height:1.3} .ba small{display:block;font:600 11px/1.4 system-ui;color:var(--l2);text-transform:uppercase;letter-spacing:.04em}
+  .ba .now{background:var(--pick);color:var(--onpick)} .ba .now small{color:inherit;opacity:.7}
+  .pk{height:32px;padding:0 12px;border-radius:9px;background:var(--fill);font-weight:600;display:inline-flex;align-items:center} .and .pk{border-radius:4px;background:none;box-shadow:inset 0 0 0 1px var(--l3);height:40px}
+
+  /* toast: ours, at the top, on every platform */
+  .toast{position:absolute;left:50%;top:48px;transform:translate(-50%,-220px);background:var(--label);color:var(--bg);border-radius:99px;padding:6px 6px 6px 16px;font-weight:600;font-size:14px;
+         display:flex;gap:10px;align-items:center;white-space:nowrap;z-index:7;box-shadow:0 8px 24px rgba(0,0,0,.2);transition:transform .5s cubic-bezier(.2,.9,.1,1)}
+  .toast button{background:color-mix(in srgb,var(--bg) 18%,transparent);border-radius:99px;padding:7px 12px;font-weight:700}
+
+  /* native menus */
+  .menu{position:absolute;right:20px;top:140px;width:250px;border-radius:24px;background:var(--menu);backdrop-filter:blur(24px) saturate(1.6);box-shadow:0 18px 50px -12px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.08);
+        padding:6px;z-index:6;transform-origin:92% 0;transform:scale(.6);opacity:0;transition:transform .35s cubic-bezier(.2,.9,.1,1),opacity .2s;pointer-events:none}
+  .and .menu{border-radius:16px;padding:8px 0;width:236px;backdrop-filter:none;box-shadow:0 6px 18px rgba(0,0,0,.22);transform:scaleY(.7)}
+  .mi{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:16px;font-size:16px;width:100%} .mi .i{margin-left:auto;font-size:19px}
+  .and .mi{border-radius:0;padding:12px 16px;gap:14px} .and .mi .i{margin-left:0;order:-1;color:var(--l2)}
+  .mi+.mi{border-top:1px solid var(--sep)} .and .mi+.mi{border:0}
+
+  /* ghost list behind sheets */
+  .ghost .tile{height:112px} .ghost .tile:nth-child(2){height:150px}
+
+  /* result */
+  .var{display:grid;grid-template-columns:auto 1fr;gap:8px 12px;align-items:center;padding:12px;border-radius:16px;background:var(--grp);margin-bottom:8px}
+  .vl{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;font-weight:800;background:var(--fill)} .vl.win{background:var(--pick);color:var(--onpick)}
+  .vn b{display:block} .vn small{color:var(--l2);font-size:12.5px}
+  .nums{grid-column:1/-1;display:grid;grid-template-columns:repeat(3,1fr);gap:4px;font-size:12px;color:var(--l2)} .nums b{display:block;font-size:17px;color:var(--label)}
+  .rate{grid-column:1/-1;height:8px;border-radius:9px;background:var(--fill);overflow:hidden} .rate i{display:block;height:100%;width:var(--w);background:var(--label);border-radius:9px;transition:width .6s cubic-bezier(.2,.9,.1,1)}
+  .few-only{opacity:0} [data-s=few] .few-only{opacity:1} [data-s=few] .enough-only{opacity:0;pointer-events:none}
+  [data-s=few] .nums b{color:var(--l2)} [data-s=few] .rate i{background:var(--l3)}
+  .verdict{padding:12px;border-radius:14px;background:var(--flam);color:#2A0A1E;font-size:14px;line-height:1.35} .verdict b{font-size:16px;display:block}
+  .verdict.few{background:none;color:var(--label);box-shadow:inset 0 0 0 1.5px var(--l3)}
+
+  /* override options */
+  .opt{display:flex;align-items:center;gap:12px;padding:0 12px;min-height:54px} .opt+.opt{border-top:1px solid var(--sep)} .opt>.i{font-size:19px;color:var(--l2)}
+  .opt .tx{flex:1;line-height:1.25} .opt .tx small{display:block;color:var(--l2);font-size:12.5px} .opt .ck{color:var(--blue);font-size:18px;opacity:0} .opt.on .ck{opacity:1}
+  .and .opt .ck{opacity:1;width:20px;height:20px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--l3);font-size:0} .and .opt.on .ck{box-shadow:inset 0 0 0 2px var(--pri),inset 0 0 0 5px var(--sheet),inset 0 0 0 10px var(--pri)}
+  [data-k=rel] .k-exp,[data-k=exp] .k-rel{display:none!important}
+
+  /* states per section (data-s on the section, set by the buttons) */
+  [data-s=confirm] .c-sheet,[data-s=log] .l-sheet,[data-s=sheet] .o-sheet,[data-s=enough] .x-sheet,[data-s=few] .x-sheet,
+  [data-s=edit] .e-sheet,[data-s=review] .e-sheet,[data-s=sched] .e-sheet{transform:none}
+  [data-s=confirm] .c-scrim,[data-s=log] .scrim,[data-s=sheet] .scrim,[data-s=enough] .scrim,[data-s=few] .scrim,[data-s=edit] .scrim,[data-s=review] .scrim,[data-s=sched] .scrim{opacity:1;pointer-events:auto}
+  [data-s=edit] .p-edit,[data-s=review] .p-review,[data-s=sched] .p-sched{opacity:1;transform:none;pointer-events:auto}
+  [data-s=edit] .p-review,[data-s=edit] .p-sched{transform:translateX(28px)} [data-s=review] .p-edit,[data-s=sched] .p-edit,[data-s=sched] .p-review{transform:translateX(-28px)}
+  [data-s=off] .toast{transform:translate(-50%,0)}
+  [data-s=menu] .menu{transform:none;opacity:1;pointer-events:auto}
+  [data-s=menu] .dim-bg::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.06);z-index:3}
+  @media (prefers-reduced-motion:reduce){.m *{transition-duration:.15s!important;transition-property:opacity,background,color!important}}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="power" viewBox="0 0 24 24"><path d="M11 2h2v10h-2zM6.3 5.3l1.4 1.4A7 7 0 1 0 16.3 6.7l1.4-1.4A9 9 0 1 1 6.3 5.3z"/></symbol>
+  <symbol id="flag" viewBox="0 0 24 24"><path d="M5 3h2v18H5zM8 4h11l-2.5 4.5L19 13H8z"/></symbol>
+  <symbol id="flask" viewBox="0 0 24 24"><path d="M8.5 2h7v2h-1v5.2l5.4 9.4A2.3 2.3 0 0 1 17.9 22H6.1a2.3 2.3 0 0 1-2-3.4L9.5 9.2V4h-1z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5h-2v6.1l4.8 2.9 1-1.7-3.8-2.3z"/></symbol>
+  <symbol id="hourglass" viewBox="0 0 24 24"><path d="M6 2h12v6l-4 4 4 4v6H6v-6l4-4-4-4z"/></symbol>
+  <symbol id="phone" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7.5 1h9A2.5 2.5 0 0 1 19 3.5v17a2.5 2.5 0 0 1-2.5 2.5h-9A2.5 2.5 0 0 1 5 20.5v-17A2.5 2.5 0 0 1 7.5 1zM10 19.5v1h4v-1z"/></symbol>
+  <symbol id="history" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M13 3a9 9 0 0 0-9 9H1l4 4 4-4H6a7 7 0 1 1 2.1 5l-1.4 1.4A9 9 0 1 0 13 3zm1 4h-2v6l4.5 2.7 1-1.6-3.5-2.1z"/></symbol>
+  <symbol id="undo" viewBox="0 0 24 24"><path d="M12.5 8c-2.6 0-5 1-6.9 2.6L2 7v9h9l-3.6-3.6A8 8 0 0 1 20.2 16l2.4-.8A10.5 10.5 0 0 0 12.5 8z"/></symbol>
+  <symbol id="person" viewBox="0 0 24 24"><path d="M12 12a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a7 7 0 0 0-7 7c0 5 7 13 7 13s7-8 7-13a7 7 0 0 0-7-7zm0 9.5a2.5 2.5 0 1 1 0-5 2.5 2.5 0 0 1 0 5z"/></symbol>
+  <symbol id="devices" viewBox="0 0 24 24"><path d="M3 5h15v2H5v10h7v3H1v-3h2zM14.5 9h7a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-7a1 1 0 0 1-1-1V10a1 1 0 0 1 1-1z"/></symbol>
+  <symbol id="tag" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M3 3h8.2L21 12.8 12.8 21 3 11.2zm4.5 6a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3z"/></symbol>
+  <symbol id="team" viewBox="0 0 24 24"><path d="M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM9 13c-3.5 0-7 1.8-7 4.5V20h14v-2.5C16 14.8 12.5 13 9 13zm8 0c-.6 0-1.2 0-1.8.1 1.2.9 1.8 2 1.8 3.4V20h5v-2.5c0-2.6-2.5-4.5-5-4.5z"/></symbol>
+  <symbol id="pie" viewBox="0 0 24 24"><path d="M11 3a9 9 0 1 0 10 10H11zM13 1v10h10A10 10 0 0 0 13 1z"/></symbol>
+  <symbol id="toggle" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 6h10a6 6 0 0 1 0 12H7A6 6 0 0 1 7 6zm10 9.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z"/></symbol>
+  <symbol id="toggleoff" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 6h10a6 6 0 0 1 0 12H7A6 6 0 0 1 7 6zm0 2a4 4 0 0 0 0 8h10a4 4 0 0 0 0-8zm0 7.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h2a1 1 0 0 1 1 1v4H4V5a1 1 0 0 1 1-1h2zM4 10h16v10a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="chart" viewBox="0 0 24 24"><path d="M3 20h18v2H3zM4 18v-7h4v7zm6 0V5h4v13zm6 0V9h4v9z"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.5-2.5h-5A2.5 2.5 0 0 0 12 22zm7-6v-5a7 7 0 0 0-5.5-6.8V3a1.5 1.5 0 0 0-3 0v1.2A7 7 0 0 0 5 11v5l-2 2v.5h18V18z"/></symbol>
+  <symbol id="pencil" viewBox="0 0 24 24"><path d="M3 17.2V21h3.8L17.8 10 14 6.2zM20.7 7a1 1 0 0 0 0-1.4l-2.3-2.3a1 1 0 0 0-1.4 0l-1.8 1.8 3.7 3.7z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></symbol>
+  <symbol id="trophy" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M7 3h10v2h4v3a4 4 0 0 1-4 4h-.3A5 5 0 0 1 13 15v3h4v3H7v-3h4v-3a5 5 0 0 1-3.7-3H7a4 4 0 0 1-4-4V5h4zm10 4v3a2 2 0 0 0 2-2V7zM5 7v1a2 2 0 0 0 2 2V7z"/></symbol>
+  <symbol id="info" viewBox="0 0 24 24"><path fill-rule="evenodd" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></symbol>
+  <symbol id="search" viewBox="0 0 24 24"><path d="M10 3a7 7 0 0 1 5.6 11.2l5.6 5.6-1.4 1.4-5.6-5.6A7 7 0 1 1 10 3zm0 2a5 5 0 1 0 0 10 5 5 0 0 0 0-10z"/></symbol>
+</svg>
+
+<h1 class="s">Schalter (/manage/admin/flags): mock-ups, round 1</h1>
+<p class="note">Design: docs/tech/FLAGS.md. Left iOS (Liquid Glass), right Android (Material 3 Expressive, sample Material You palette). Both phones in a section are drawn from one template and share its state: the buttons above each section step through it, and most things inside the phones are tappable too. Admins only, so the copy is internal but still du-form German.</p>
+
+<div class="m dark" id="m">
+  <div class="bar" style="margin-top:12px"><button onclick="m.classList.toggle('dark')">Dark / light</button></div>
+  <div class="grid">
+
+<!-- ===================== 1 + 3 · List and kill switch ===================== -->
+<section class="grid" style="grid-column:1/-1" data-s="on">
+  <h3 class="s">1 · The list: one tile per Schalter, Notschalter first · 3 · A Notschalter in one tap</h3>
+  <p class="s">Every tile says its state in a sentence, so nobody has to read a rule. Below it the facts as cells, like every other admin tile: next planned flip, expiry, the last change (a tap opens the Verlauf). A tile tap opens the edit sheet, "···" the menu (section 6). A Notschalter carries the native switch right on the tile: tap it, confirm in our sheet, and it is off for everyone within a second, with "Rückgängig" in the toast. Tap the dealClaims switch to try it.</p>
+  <div class="ctl"><button data-go="s:on" aria-pressed="true">Normal</button><button data-go="s:confirm">Switch tapped: confirm sheet</button><button data-go="s:off">Off for everyone, toast</button></div>
+  <template id="t-list">
+    <div class="sb"><span>21:42</span><i>●●● ▮</i></div>
+    <div class="nb I"><span class="gb">‹</span><b>Schalter</b><span class="gb"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="ab A"><span class="ib">←</span><b>Schalter</b><span class="ib"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="toast"><span>dealClaims ist aus</span><button data-go="s:on">Rückgängig</button></div>
+    <div class="scroll">
+      <div class="chips"><span class="chip on">Alle<b>5</b></span><span class="chip">Notschalter<b>1</b></span><span class="chip">Freigaben<b>2</b></span><span class="chip">Tests<b>2</b></span><span class="chip">Auf diesem Gerät<b>1</b></span></div>
+      <div class="gh">Notschalter</div>
+      <div class="tile kill">
+        <div class="th"><span class="kic k"><svg class="i"><use href="#power"/></svg></span><div class="tt"><b>dealClaims</b><small>Deals einlösen, überhaupt</small></div><span class="kb">Notschalter</span></div>
+        <div class="st"><div class="swap"><span class="on-t">An für alle · Standard</span><span class="off-t">Für alle aus · seit 21:42, Felix</span></div><button class="sw on" data-go="s:confirm" aria-label="dealClaims"></button></div>
+        <div class="facts"><div class="fact"><small><svg class="i"><use href="#hourglass"/></svg>Läuft ab</small><span>nie (Notschalter)</span></div><div class="fact"><small><svg class="i"><use href="#history"/></svg>Zuletzt</small><span>Lena · 14.11.</span></div></div>
+      </div>
+      <div class="gh">Freigaben &amp; Tests <span>nach letzter Änderung</span></div>
+      <div class="tile">
+        <div class="th"><span class="kic"><svg class="i"><use href="#flag"/></svg></span><div class="tt"><b>heimwegLive</b><small>Heimweg als Live-Aktivität</small></div><span class="kb">Freigabe</span><span class="dots">···</span></div>
+        <div class="st">An für 20 % der Android-App in Chemnitz, ab 1.8.0</div>
+        <button class="ovr"><svg class="i"><use href="#phone"/></svg>Auf diesem Gerät: immer an<span class="x">✕</span></button>
+        <div class="facts"><div class="fact"><small><svg class="i"><use href="#clock"/></svg>Geplant</small><span>Fr 18:00 → Für alle</span></div><div class="fact"><small><svg class="i"><use href="#hourglass"/></svg>Läuft ab</small><span>1.2.2027</span></div>
+          <div class="fact w"><svg class="i"><use href="#history"/></svg><span>Felix · gestern 18:02 · 10 % → 20 %</span><b class="ch">›</b></div></div>
+      </div>
+      <div class="tile">
+        <div class="th"><span class="kic"><svg class="i"><use href="#flask"/></svg></span><div class="tt"><b>storyButton</b><small>Story-Knopf: Symbol oder Text</small></div><span class="kb">Test</span><span class="dots">···</span></div>
+        <div class="st">Test läuft · A 50 / B 50 · für alle</div>
+        <div class="facts"><div class="fact w res"><svg class="i"><use href="#chart"/></svg><span>B +6 % Ziel, sicher</span><b class="ch">›</b></div>
+          <div class="fact"><small><svg class="i"><use href="#clock"/></svg>Läuft seit</small><span>12 Tagen</span></div><div class="fact"><small><svg class="i"><use href="#hourglass"/></svg>Läuft ab</small><span>15.1.2027</span></div></div>
+      </div>
+      <div class="tile">
+        <div class="th"><span class="kic"><svg class="i"><use href="#flask"/></svg></span><div class="tt"><b>planNudge</b><small>Erinnerung an offene Pläne</small></div><span class="kb">Test</span><span class="dots">···</span></div>
+        <div class="st">Test läuft · A 50 / B 50 · nur mit Konto</div>
+        <div class="facts"><div class="fact w few"><svg class="i"><use href="#chart"/></svg><span>noch zu wenig Daten · 180 von 300</span><b class="ch">›</b></div>
+          <div class="fact"><small><svg class="i"><use href="#clock"/></svg>Läuft seit</small><span>2 Tagen</span></div><div class="fact"><small><svg class="i"><use href="#hourglass"/></svg>Läuft ab</small><span>1.3.2027</span></div></div>
+      </div>
+      <div class="tile">
+        <div class="th"><span class="kic"><svg class="i"><use href="#flag"/></svg></span><div class="tt"><b>mapClusters</b><small>Karte: Pins bündeln</small></div><span class="kb">Freigabe</span><span class="dots">···</span></div>
+        <div class="st">Standard (aus)</div>
+        <div class="facts"><div class="fact warn"><small><svg class="i"><use href="#hourglass"/></svg>Läuft ab</small><span>in 9 Tagen</span></div><div class="fact"><small><svg class="i"><use href="#history"/></svg>Zuletzt</small><span>Felix · 3.11.</span></div></div>
+      </div>
+    </div>
+    <div class="scrim c-scrim" data-go="s:on"></div>
+    <div class="sheet short c-sheet">
+      <div class="grab"></div>
+      <h4 class="U">dealClaims ausschalten?</h4>
+      <p class="sub">Trifft alle. Das Team bekommt eine Push.</p>
+      <div class="grp"><div class="r"><svg class="i"><use href="#info"/></svg><div class="tx">Wer gerade einen Deal sichern will, sieht „Geht gerade nicht“.<small>Schon gesicherte Deals bleiben gültig.</small></div></div></div>
+      <button class="btn d" data-go="s:off"><svg class="i"><use href="#power"/></svg>Ausschalten</button>
+    </div>
+  </template>
+  <div><div class="lab">iOS · Liquid Glass</div><div class="ph ios" data-t="t-list"></div></div>
+  <div><div class="lab">Android · Material 3 Expressive</div><div class="ph and" data-t="t-list"></div></div>
+  <p class="note">Turning a Notschalter back on goes without a confirm (it restores the normal case), but still logs and pushes. The filter chips count per kind; "Auf diesem Gerät" lists only what this device forces.</p>
+</section>
+
+<!-- ===================== 2 · Edit sheet ===================== -->
+<section class="grid" style="grid-column:1/-1" data-s="edit">
+  <h3 class="s">2 · Editing a Freigabe: one sheet, then a review step, or "Später umschalten…"</h3>
+  <p class="s">Everything is picked, nothing is typed: cities and versions come from lists we already have (the versions with how many installs run them), so the sheet needs no keyboard. The reach line sits right above the button and updates as you pick. "Weiter" shows before → after; "Speichern" saves, "Später umschalten…" turns the same change into a planned flip. Times are Berlin time.</p>
+  <div class="ctl"><button data-go="s:edit" aria-pressed="true">Bearbeiten</button><button data-go="s:review">Prüfen: vorher → nachher</button><button data-go="s:sched">Später umschalten</button></div>
+  <template id="t-edit">
+    <div class="sb"><span>21:42</span><i>●●● ▮</i></div>
+    <div class="nb I"><span class="gb">‹</span><b>Schalter</b><span class="gb"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="ab A"><span class="ib">←</span><b>Schalter</b><span class="ib"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="scroll ghost"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    <div class="scrim"></div>
+    <div class="sheet e-sheet">
+      <div class="grab"></div>
+      <div class="panes">
+        <div class="pane p-edit">
+          <h4 class="U">heimwegLive</h4><p class="sub">Heimweg als Live-Aktivität · Freigabe</p>
+          <div class="seg"><span>Standard</span><span class="on">Zielgruppe</span><span>Für alle</span></div>
+          <div class="grp">
+            <div class="r"><svg class="i"><use href="#toggle"/></svg>Wer drin ist, bekommt<span class="v">An</span><span class="sw on" style="margin-left:6px"></span></div>
+            <div class="r"><svg class="i"><use href="#person"/></svg>Konto<div class="seg mini"><span class="on">Egal</span><span>Ja</span><span>Nein</span></div></div>
+            <div class="r"><svg class="i"><use href="#devices"/></svg>Wo<div class="tg"><span>iOS</span><span class="on"><svg class="i"><use href="#check"/></svg>Android</span><span>Web</span></div></div>
+            <div class="r"><svg class="i"><use href="#pin"/></svg>Städte<span class="v">Chemnitz <b class="ch">›</b></span></div>
+            <div class="r"><svg class="i"><use href="#tag"/></svg>Version<span class="v">ab 1.8.0 · bis egal <b class="ch">›</b></span></div>
+            <div class="r"><svg class="i"><use href="#team"/></svg>Nur das Team<span class="sw" style="margin-left:auto"></span></div>
+          </div>
+          <div class="grp" style="padding:8px 12px 10px">
+            <div style="display:flex;gap:12px;align-items:center"><svg class="i" style="font-size:19px;color:var(--l2)"><use href="#pie"/></svg>Anteil davon<b class="tab" style="margin-left:auto">20 %</b></div>
+            <div class="sl" style="--v:20%"><i></i></div>
+          </div>
+          <div class="grow"></div>
+          <div class="reach"><svg class="i"><use href="#team"/></svg><div><b class="tab">trifft etwa 340 Installationen · 12 % der aktiven</b><small>jetzt etwa 170 · aktiv = letzte 7 Tage</small></div></div>
+          <button class="btn p" data-go="s:review">Weiter</button>
+        </div>
+        <div class="pane p-review">
+          <h4 class="U">Vor dem Speichern</h4><p class="sub">heimwegLive · gilt ab dem nächsten App-Start</p>
+          <div class="ba"><div><small>Vorher</small>An für 10 % der Android-App, ab 1.8.0</div><div class="now"><small>Nachher</small>An für 20 % der Android-App in Chemnitz, ab 1.8.0</div></div>
+          <dl class="diff"><dt>Anteil</dt><dd><s>10 %</s> → <b>20 %</b></dd><dt>Städte</dt><dd><s>alle</s> → <b>Chemnitz</b></dd></dl>
+          <div class="reach"><svg class="i"><use href="#team"/></svg><div><b class="tab">trifft etwa 340 Installationen · 12 % der aktiven</b><small>vorher etwa 170</small></div></div>
+          <div class="grp"><div class="r"><svg class="i"><use href="#clock"/></svg><div class="tx">Geplanten Wechsel behalten<small>Fr 6.12., 18:00 → Für alle · von Lena</small></div><span class="sw on"></span></div></div>
+          <div class="grow"></div>
+          <button class="btn p" data-go="s:edit">Speichern</button>
+          <button class="btn q" data-go="s:sched">Später umschalten…</button>
+        </div>
+        <div class="pane p-sched">
+          <h4 class="U">Später umschalten</h4><p class="sub">Die geprüfte Änderung, zu einer Zeit deiner Wahl</p>
+          <div class="ba"><div class="now"><small>Dann gilt</small>An für 20 % der Android-App in Chemnitz, ab 1.8.0</div></div>
+          <div class="grp">
+            <div class="r"><svg class="i"><use href="#cal"/></svg>Tag<span class="v"><span class="pk">Fr, 6. Dez. 2026</span></span></div>
+            <div class="r"><svg class="i"><use href="#clock"/></svg>Uhrzeit<span class="v"><span class="pk tab">18:00</span></span></div>
+          </div>
+          <p class="sub" style="margin:-4px 4px 14px;font-size:13px">Uhrzeit Berlin. Schaltet spätestens eine Minute danach, auch wenn ein Lauf ausfällt.</p>
+          <div class="gl">Schon geplant</div>
+          <div class="grp"><div class="r"><svg class="i"><use href="#clock"/></svg><div class="tx">So 8.12., 06:00 → Standard<small>von Lena</small></div><span class="v"><b class="ch">›</b></span></div></div>
+          <div class="grow"></div>
+          <button class="btn p" data-go="s:edit">Planen für Fr 18:00</button>
+        </div>
+      </div>
+    </div>
+  </template>
+  <div><div class="lab">iOS · glass sheet</div><div class="ph ios" data-t="t-edit"></div></div>
+  <div><div class="lab">Android · M3 bottom sheet</div><div class="ph and" data-t="t-edit"></div></div>
+  <p class="note">"Standard" and "Für alle" grey out the audience rows instead of removing them, so the sheet does not jump. A change to "Für alle" says in the review step that the team gets a push. Version "bis" stays "egal" unless set.</p>
+</section>
+
+<!-- ===================== 4 · Log ===================== -->
+<section class="grid" style="grid-column:1/-1" data-s="log">
+  <h3 class="s">4 · The tile's Verlauf: the last five changes, each with "Rückgängig"</h3>
+  <p class="s">Opens from the "Zuletzt" cell or the menu. Who, when, what changed as before → after. "Rückgängig" on the newest entry acts at once, with a toast. On an older one it opens the review step first, because setting that "before" also undoes the changes after it.</p>
+  <template id="t-log">
+    <div class="sb"><span>21:42</span><i>●●● ▮</i></div>
+    <div class="nb I"><span class="gb">‹</span><b>Schalter</b><span class="gb"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="ab A"><span class="ib">←</span><b>Schalter</b><span class="ib"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="scroll ghost"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    <div class="scrim"></div>
+    <div class="sheet l-sheet">
+      <div class="grab"></div>
+      <h4 class="U">Verlauf</h4><p class="sub">heimwegLive · die letzten fünf</p>
+      <div class="grp">
+        <div class="r"><svg class="i"><use href="#person"/></svg><div class="tx">10 % → 20 %, Städte: alle → Chemnitz<small>Felix · gestern, 18:02</small></div><button class="sbtn"><svg class="i"><use href="#undo"/></svg>Rückgängig</button></div>
+        <div class="r"><svg class="i"><use href="#clock"/></svg><div class="tx">Standard → Zielgruppe<small>Zeitplan, für Lena · Sa 30.11., 20:00</small></div><button class="sbtn"><svg class="i"><use href="#undo"/></svg>Rückgängig</button></div>
+        <div class="r"><svg class="i"><use href="#person"/></svg><div class="tx">Version ab 1.7.4 → ab 1.8.0<small>Lena · Fr 29.11., 14:11</small></div><button class="sbtn"><svg class="i"><use href="#undo"/></svg>Rückgängig</button></div>
+        <div class="r"><svg class="i"><use href="#person"/></svg><div class="tx">Wo: alle → Android<small>Felix · Mi 27.11., 09:40</small></div><button class="sbtn"><svg class="i"><use href="#undo"/></svg>Rückgängig</button></div>
+        <div class="r"><svg class="i"><use href="#person"/></svg><div class="tx">Neu: Standard (aus)<small>Felix · Mo 25.11., 16:20</small></div><button class="sbtn"><svg class="i"><use href="#undo"/></svg>Rückgängig</button></div>
+      </div>
+      <div class="grp"><div class="r"><svg class="i"><use href="#history"/></svg>Alles im Admin-Protokoll<span class="v"><b class="ch">›</b></span></div></div>
+    </div>
+  </template>
+  <div><div class="lab">iOS</div><div class="ph ios" data-t="t-log"></div></div>
+  <div><div class="lab">Android</div><div class="ph and" data-t="t-log"></div></div>
+</section>
+
+<!-- ===================== 5 · Experiment result ===================== -->
+<section class="grid" style="grid-column:1/-1" data-s="enough">
+  <h3 class="s">5 · A Test's result: per variant, then "Gewinner übernehmen"</h3>
+  <p class="s">Opens from the result cell on the tile. Seen, goals and rate per variant, the difference in points and percent, and whether it is sure (two-proportion test, said in words). Below the minimum sample it shows the same layout greyed, says "noch zu wenig Daten" with an estimate, and offers no winner.</p>
+  <div class="ctl"><button data-go="s:enough" aria-pressed="true">Enough data: B wins</button><button data-go="s:few">Noch zu wenig Daten</button></div>
+  <template id="t-exp">
+    <div class="sb"><span>21:42</span><i>●●● ▮</i></div>
+    <div class="nb I"><span class="gb">‹</span><b>Schalter</b><span class="gb"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="ab A"><span class="ib">←</span><b>Schalter</b><span class="ib"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="scroll ghost"><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+    <div class="scrim"></div>
+    <div class="sheet x-sheet">
+      <div class="grab"></div>
+      <h4 class="U">storyButton</h4><p class="sub">Läuft seit 12 Tagen · Ziel: „Teilen“ getippt</p>
+      <div class="var">
+        <span class="vl">A</span><div class="vn"><b>Symbol</b><small>wie bisher</small></div>
+        <div class="nums tab"><div class="swap"><span class="enough-only"><b>9.412</b>gesehen</span><span class="few-only"><b>180</b>gesehen</span></div><div class="swap"><span class="enough-only"><b>2.918</b>Ziel</span><span class="few-only"><b>52</b>Ziel</span></div><div class="swap"><span class="enough-only"><b>31,0 %</b>Rate</span><span class="few-only"><b>28,9 %</b>Rate</span></div></div>
+        <div class="rate" style="--w:62%"><i></i></div>
+      </div>
+      <div class="var">
+        <span class="vl win">B</span><div class="vn"><b>Text „In deine Story“</b><small>neu</small></div>
+        <div class="nums tab"><div class="swap"><span class="enough-only"><b>9.388</b>gesehen</span><span class="few-only"><b>172</b>gesehen</span></div><div class="swap"><span class="enough-only"><b>3.089</b>Ziel</span><span class="few-only"><b>55</b>Ziel</span></div><div class="swap"><span class="enough-only"><b>32,9 %</b>Rate</span><span class="few-only"><b>32,0 %</b>Rate</span></div></div>
+        <div class="rate" style="--w:66%"><i></i></div>
+      </div>
+      <div class="swap" style="margin-top:4px">
+        <div class="verdict enough-only"><b>B +6 % Ziel, sicher</b>+1,9 Punkte. Dass das Zufall ist: unter 1 %.</div>
+        <div class="verdict few few-only"><b>noch zu wenig Daten</b>180 von 300 gesehen je Variante. Bei diesem Tempo reicht es etwa am Mo 9.12.</div>
+      </div>
+      <div class="grow"></div>
+      <div class="swap">
+        <div class="enough-only"><p class="sub" style="margin:0 4px 10px;font-size:13px">Danach gilt „Für alle: B“ und der Test endet. Der Code für A muss bis 15.1. raus.</p><button class="btn p"><svg class="i"><use href="#trophy"/></svg>Gewinner übernehmen: B</button></div>
+        <div class="few-only" style="align-self:end"><button class="btn q">Test ohne Gewinner beenden…</button></div>
+      </div>
+    </div>
+  </template>
+  <div><div class="lab">iOS</div><div class="ph ios" data-t="t-exp"></div></div>
+  <div><div class="lab">Android</div><div class="ph and" data-t="t-exp"></div></div>
+  <p class="note">Only day counts per variant, as on the Zahlen page: "gesehen" is installs per day, so one person on two days counts twice. That is said once, in the "i" of the Zahlen page, not here.</p>
+</section>
+
+<!-- ===================== 6 · On this device ===================== -->
+<section class="grid" style="grid-column:1/-1" data-s="menu" data-k="rel">
+  <h3 class="s">6 · "Auf diesem Gerät": force a Schalter only here</h3>
+  <p class="s">From the tile's "···" (the native menu, every item with an icon). The sheet is a short list: tapping a choice applies it and closes the sheet; the tile then shows the badge, whose ✕ clears it in one tap. A Freigabe offers an / aus, a Test its variants.</p>
+  <div class="ctl"><button data-go="s:menu" aria-pressed="true">Menu</button><button data-go="s:sheet">Sheet</button><button data-go="k:rel" aria-pressed="true">Freigabe</button><button data-go="k:exp">Test</button></div>
+  <template id="t-ovr">
+    <div class="sb"><span>21:42</span><i>●●● ▮</i></div>
+    <div class="nb I"><span class="gb">‹</span><b>Schalter</b><span class="gb"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="ab A"><span class="ib">←</span><b>Schalter</b><span class="ib"><svg class="i"><use href="#search"/></svg></span></div>
+    <div class="scroll dim-bg">
+      <div class="tile">
+        <div class="th k-rel"><span class="kic"><svg class="i"><use href="#flag"/></svg></span><div class="tt"><b>heimwegLive</b><small>Heimweg als Live-Aktivität</small></div><span class="kb">Freigabe</span><span class="dots" data-go="s:menu">···</span></div>
+        <div class="th k-exp"><span class="kic"><svg class="i"><use href="#flask"/></svg></span><div class="tt"><b>storyButton</b><small>Story-Knopf: Symbol oder Text</small></div><span class="kb">Test</span><span class="dots" data-go="s:menu">···</span></div>
+        <div class="st k-rel">An für 20 % der Android-App in Chemnitz, ab 1.8.0</div><div class="st k-exp">Test läuft · A 50 / B 50 · für alle</div>
+        <div class="facts"><div class="fact"><small><svg class="i"><use href="#clock"/></svg>Geplant</small><span class="k-rel">Fr 18:00 → Für alle</span><span class="k-exp">nichts</span></div><div class="fact"><small><svg class="i"><use href="#hourglass"/></svg>Läuft ab</small><span class="k-rel">1.2.2027</span><span class="k-exp">15.1.2027</span></div></div>
+      </div>
+      <div class="ghost"><div class="tile"></div><div class="tile"></div></div>
+    </div>
+    <div class="menu">
+      <button class="mi" data-go="s:menu">Bearbeiten<svg class="i"><use href="#pencil"/></svg></button>
+      <button class="mi">Später umschalten…<svg class="i"><use href="#clock"/></svg></button>
+      <button class="mi">Verlauf<svg class="i"><use href="#history"/></svg></button>
+      <button class="mi" data-go="s:sheet">Auf diesem Gerät…<svg class="i"><use href="#phone"/></svg></button>
+    </div>
+    <div class="scrim" data-go="s:menu"></div>
+    <div class="sheet short o-sheet">
+      <div class="grab"></div>
+      <h4 class="U">Auf diesem Gerät</h4>
+      <p class="sub">Nur hier, nur für dich. Alle anderen merken nichts, der Server auch nicht.</p>
+      <div class="grp k-rel">
+        <div class="opt"><svg class="i"><use href="#team"/></svg><div class="tx">Wie für alle<small>gerade: aus</small></div><svg class="i ck"><use href="#check"/></svg></div>
+        <div class="opt on"><svg class="i"><use href="#toggle"/></svg><div class="tx">Immer an</div><svg class="i ck"><use href="#check"/></svg></div>
+        <div class="opt"><svg class="i"><use href="#toggleoff"/></svg><div class="tx">Immer aus</div><svg class="i ck"><use href="#check"/></svg></div>
+      </div>
+      <div class="grp k-exp">
+        <div class="opt on"><svg class="i"><use href="#team"/></svg><div class="tx">Wie für alle<small>gerade: B</small></div><svg class="i ck"><use href="#check"/></svg></div>
+        <div class="opt"><svg class="i"><use href="#flask"/></svg><div class="tx">Immer A<small>Symbol</small></div><svg class="i ck"><use href="#check"/></svg></div>
+        <div class="opt"><svg class="i"><use href="#flask"/></svg><div class="tx">Immer B<small>Text „In deine Story“</small></div><svg class="i ck"><use href="#check"/></svg></div>
+      </div>
+      <div class="grp"><div class="r"><svg class="i"><use href="#info"/></svg><div class="tx" style="font-size:13.5px">Prüft der Server diesen Schalter mit, hilft das hier nicht. Dann in der Zielgruppe „Nur das Team“ wählen.</div></div></div>
+    </div>
+  </template>
+  <div><div class="lab">iOS · glass menu, glass sheet</div><div class="ph ios" data-t="t-ovr"></div></div>
+  <div><div class="lab">Android · M3 menu, bottom sheet</div><div class="ph and" data-t="t-ovr"></div></div>
+</section>
+
+  </div>
+</div>
+
+<script>
+  // Draw each template into its phones, then let any [data-go="key:value"] set that key on its section.
+  document.querySelectorAll('[data-t]').forEach(p => p.append(document.getElementById(p.dataset.t).content.cloneNode(true)));
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-go]'); if (!b) return;
+    const sec = b.closest('section'), [k, v] = b.dataset.go.split(':');
+    sec.dataset[k] = v;
+    sec.querySelectorAll('.ctl [data-go]').forEach(c => { const [ck, cv] = c.dataset.go.split(':'); if (ck === k) c.setAttribute('aria-pressed', cv === v); });
+  });
+</script>

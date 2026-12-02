@@ -25,6 +25,7 @@ import { i18n, t } from '@/i18n';
 import { dealTerms, setOffer } from '@/screens/redeem/offer';
 import { queryClock } from '@/utils/clock';
 import { startsInMin, validNow } from '@/utils/deal-window';
+import { useFlag } from '@/utils/flags';
 import { formatCents, formatWeekdays } from '@/utils/format';
 import { learn } from '@/utils/tips';
 
@@ -49,6 +50,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
   const pathname = usePathname();
   const { age } = useAge();
   const { isAuthenticated } = useConvexAuth();
+  const claims = useFlag('dealClaims');
   // Ticks each minute (the deal's window, a claim running out); the server checks again at claiming.
   const now = useNow();
   const shown = deal ? dealFor(deal, age) : null;
@@ -84,7 +86,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
     ? null
     : openId
       ? { label: t('deal.open'), onPress: () => router.push(`/redeem/${openId}` as Href) }
-      : !redeemable
+      : !redeemable || !claims // the kill switch (docs/tech/FLAGS.md): an open claim still leads back to it
         ? null
         : standing === undefined
           ? { label: t('deal.claim') }
@@ -94,7 +96,9 @@ export function useDealClaim(deal: Deal | null | undefined) {
   // Why there is nothing to press right now, or how many are left: one quiet line under the tiers.
   const status = !open || openId
     ? null
-    : !redeemable
+    : !claims
+      ? t('deal.paused') // the kill switch (docs/tech/FLAGS.md)
+      : !redeemable
       ? wait
         ? t('redeem.startsIn', { h: Math.floor(wait / 60), m: wait % 60 })
         : t('redeem.notNow')

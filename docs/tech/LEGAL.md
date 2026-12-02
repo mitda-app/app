@@ -11,6 +11,7 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 - Pictures are copied to our own storage; clients never load third-party image hosts ([DATA_MODEL.md](DATA_MODEL.md#images)).
 - Location ("In der Nähe", the map's locate button) is used on the device only: never sent to our servers, never stored ([ARCHITECTURE.md](ARCHITECTURE.md#location)). Basis: § 25 Abs. 2 Nr. 2 TDDDG, no consent. Privacy text § 12 says so. Pseudonyms (IP, install id, email in bans) are keyed hashes (secret salt); the text calls them "Prüfwert", explained once in § 2. "Meinen Standort verwenden" in the home sheet sends the position once to our own transit server (not stored); § 12 says so. Activating a deal sends the position once to our server to check the guest is within 150 m of the venue; not stored; privacy text § 9 says so (2026-11-27).
 - Counting installs (2026-11-30, [NUMBERS.md](NUMBERS.md)): one row per install with its own keyed hash (not joinable to an account), platform, version, region, first and last seen; lit. f, no consent, gone after 90 days unseen; privacy text § 2 "Wie viele mitda nutzen". No off switch yet. Own counting is not an "Analyse-Tool" in the sense of the site's promise: no third party, no record of what one device did.
+- Flags and experiments (2026-12-02, [FLAGS.md](FLAGS.md)): the app sends install id (or the account), platform, version and region to learn which flags apply; nothing of it is stored on the server. Experiments keep only day counts per variant. Lit. f, no consent, same reasoning as counting installs; privacy text § 2 "Neue Funktionen und Varianten", § 3 names the saved answer on the device. Owner decided the privacy page says so.
 - Retention: plans + votes 90 days, rounds 1 day after the event, rate-limit counters 1 day, redemptions, visits and audit log 3 years, closed reports 6 months. Redemptions lose `userId` and `deviceKey` after 90 days (`redemptions.anonymize`, daily), unless the deal's per-guest limit is 'ever' (2026-11-28).
 
 ## Reports
@@ -40,9 +41,44 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 | No Widerrufsbelehrung: free, and data is used only to provide the service (§ 312 Abs. 1a S. 2 BGB) | — |
 | No ODR link: the EU platform was shut down in July 2025 | — |
 
+## Fees for places (draft)
+
+Product side: [../PRODUCT.md §12.1](../PRODUCT.md#121-from-free-to-paid-without-losing-venues-owner-2026-12-02). Draft for the written agreement with each partner and, later, the Partnerbedingungen. German, not yet checked by a lawyer. It names no price, discount or date on purpose (PRODUCT §12.1 point 7); ask the lawyer whether a discount without a number binds us enough to be worth promising.
+
+> **Was kostet mitda?**
+> Euer Place, eure Events, Reihen, Öffnungszeiten, Beschreibungen, Bilder und Follower sind und bleiben kostenlos.
+> Gruppen-Deals sind zurzeit kostenlos. Später kostet jede Gruppe, die ihren Deal vor eurem Personal aktiviert hat, einen festen Betrag, mit einer Obergrenze pro Monat. Ihr zahlt nur für Gruppen, die wirklich bei euch waren.
+> Preis, Obergrenze und Startdatum bekommt ihr mindestens **2 Monate** vorher schriftlich. Ihr entscheidet dann selbst: Stimmt ihr zu, laufen eure Deals weiter. Stimmt ihr nicht zu, pausieren eure Deals, euer Eintrag bleibt, und es entstehen keine Kosten.
+> Als Gründungspartner (dabei, bevor wir die Gebühren ankündigen) zahlt ihr ab dem Start für eine feste Zeit weniger als Places, die später dazukommen. Wie viel weniger und wie lange, steht in der Ankündigung.
+> Was mitda euch bringt, seht ihr jeden Monat in Mein Place, schon während es kostenlos ist.
+
+## Picture rights (owner, 2026-12-02)
+
+Goal: use venues' and organisers' pictures as widely as the law lets us, including ones we pick ourselves from their website and social profiles. Partnerbedingungen § 5 does it:
+
+- **What it covers:** what partners put into mitda, and pictures, videos and texts they (or someone for them) publish about their place or events: website, social profiles, event and ticket pages, press kits. We pick what fits and copy it into our storage.
+- **Uses named one by one**, because German law grants only the uses a contract names (§ 31 Abs. 5 UrhG): app, web, share images, previews, widgets, stories, the drop, notifications, social media, press, mitda advertising, online and print. Always tied to that place or event. Edits: crop, scale, stills from video, text and logo overlays, machine translation; never distorting (§ 14 UrhG).
+- **Passing rights on** only to our service providers and the platforms we post on, for these uses (Instagram and others take a licence to what we post).
+- **The partner vouches** for photographers' and agencies' rights and for consent of people shown (§ 22 KUG); indemnity (§ 10) covers pictures from their own channels.
+- **Credit:** named when the partner tells us who; otherwise the partner waives it as far as they may (a photographer's own right to be named can't be waived by the venue, so credit any name the source shows).
+- **Off switch:** a partner can switch a picture off or tell us; we remove it within 3 working days. Rights end with the contract; posts already out stay.
+
+Limits no clause fixes: a venue can only grant what it holds. A photographer's picture on a venue's website may carry only a licence for that website; the warranty and indemnity move that risk to the venue, they don't remove it. Pictures of artists, DJs and bands from their agencies are usually press photos for promoting the event, which this use is.
+
+### Bildfreigabe (for venues that are not partners)
+
+For venues whose events we read but who have no account. Send by mail; a reply "Ja, passt" in text form is enough. Keep the reply (mailbox or a note on the place).
+
+> **Dürfen wir eure Bilder zeigen?**
+> Wir zeigen eure Events und euren Place in mitda, der App für Events in Chemnitz. Dafür würden wir gern Bilder, Videos und Texte nutzen, die ihr selbst öffentlich zeigt: auf eurer Website, euren Social-Media-Profilen und Event-Seiten.
+> Wir nutzen sie nur, um auf euren Place und eure Events hinzuweisen: in der App, auf mitda.de, in sozialen Medien und in Werbung für mitda. Wir dürfen sie zuschneiden und mit Text versehen, aber nicht entstellen. Das kostet euch nichts und gilt, bis ihr es zurücknehmt. Dann nehmen wir eure Bilder innerhalb von drei Werktagen heraus; bereits geteilte Posts bleiben.
+> Mit eurem Ja bestätigt ihr, dass ihr uns diese Bilder überlassen dürft, auch für Fotos, die andere für euch gemacht haben, und dass abgebildete Personen einverstanden sind. Soll ein Fotograf genannt werden, sagt uns wer.
+> Passt das? Ein kurzes „Ja“ als Antwort reicht.
+
 ## Open before launch
 
-- [ ] **Pictures from sources** (owner, 2026-11-29, [FINDS.md](FINDS.md#pictures)): found events show the source's own event picture with an automatic credit. A credit is not a licence; have a lawyer confirm this use (and the takedown path) before launch, or ask the venues we read for a blanket OK.
+- [ ] **Pictures from sources** (owner, 2026-11-29, [FINDS.md](FINDS.md#pictures)): found events show the source's own event picture with an automatic credit. A credit is not a licence. Partners are covered by [picture rights](#picture-rights-owner-2026-12-02); venues we only read need the [Bildfreigabe](#bildfreigabe-for-venues-that-are-not-partners) before launch, or a lawyer's OK for the credit-and-takedown approach.
+- [ ] **Picture rights** ([below](#picture-rights-owner-2026-12-02)): have the lawyer check Partnerbedingungen § 5 (scope under § 31 Abs. 5 UrhG, § 307 BGB, the credit waiver under § 13 UrhG, passing rights to platforms) and the Bildfreigabe. Partners who joined before December 2026 get § 5 only after 30 days' notice (§ 12): send it with the next partner mail.
 
 - [x] Address and phone in `OPERATOR` (2026-11-26).
 - [ ] Mailbox hallo@mitda.de must exist and be read (it's the DSA contact point and the report address).
@@ -65,4 +101,5 @@ Product context: [../PRODUCT.md §10.4](../PRODUCT.md#10-weak-spots--risks). Tex
 - [ ] Ask the lawyer: OSM-derived opening hours in our database and ODbL share-alike (derivative vs. collective database).
 - [ ] Device id (`src/utils/device.ts`): ANDROID_ID and a keychain id that outlives uninstalling are read without consent, on § 25 Abs. 2 Nr. 2 TDDDG (needed so deal limits can't be dodged by reinstalling). Privacy § 2 and § 3 say so; ask the lawyer whether fraud prevention counts as strictly necessary there.
 - [ ] Descriptions ([DESCRIPTIONS.md](DESCRIPTIONS.md), 2026-11-30): (1) found events get a summary the model wrote in its own words from the source (a run of 8 words from the source drops it); ask the lawyer whether that is safe under UrhG, or keep drafts to code-read facts only. (2) Partnerbedingungen: venues grant us the right to show, shorten, edit and machine-translate their text. (3) Privacy text: venue texts go to the model for drafts and translation (no personal data meant; a venue could still type a name).
+- [ ] Fees for places ([draft](#fees-for-places-draft)): ask the lawyer (1) whether "bleibt kostenlos" for the listing binds us for good and how to word it so it holds but stays fair to us, (2) the form of the separate fee agreement (in-app acceptance enough for a GbR's B2B customers?), (3) that 2 months' notice satisfies P2B Art. 3 (≥15 days) and the Partnerbedingungen. Then align the Partnerbedingungen ("zurzeit kostenlos") and `/for-places` copy ("Zurzeit nichts.") with the draft: that copy ships, so it needs a version bump.
 - [ ] Lawyer review of all four texts.
