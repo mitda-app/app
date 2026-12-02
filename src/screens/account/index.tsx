@@ -1,4 +1,6 @@
 import { useConvexAuth, useQuery } from 'convex/react';
+import Constants from 'expo-constants';
+import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -20,13 +22,18 @@ import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
 import { categoryColor, categoryColors, markSize, marquee, radius, space, stickerTilt, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
-import { useCity } from '@/hooks/use-city';
+import { hasListings, useCity } from '@/hooks/use-city';
 import { useHomeStop } from '@/hooks/use-home';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import type { Category } from '@/utils/categories';
+import { storeUrls } from '@/utils/app-links';
 import { formatBirth } from '@/utils/format';
+import { trackUse } from '@/utils/funnel';
+import { writeReviewUrl } from '@/utils/review';
+
+import { CONTACT } from './mine';
 
 /**
  * The person's interest stickers in one line. If they don't fit, they drift by as an endless marquee, edge to edge of
@@ -107,6 +114,23 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
   );
 }
 
+const platform = process.env.EXPO_OS === 'ios' || process.env.EXPO_OS === 'android' ? process.env.EXPO_OS : undefined;
+// The store's review page: only in the app, once it is listed (docs/tech/REVIEWS.md).
+const rateUrl = platform && writeReviewUrl(platform, storeUrls[platform]);
+// Native opens the link from `onPress` (Touchable), which counts it first; the web follows `href` by itself.
+const opener = (url: string, step: 'rateRow' | 'feedback') => () => {
+  trackUse(step);
+  void Linking.openURL(url).catch(() => {});
+};
+
+/** A row's value at its end, one line, as in the system's settings: every row of a group then has the same height. */
+const value = (text?: string) =>
+  text ? (
+    <ThemedText tone="secondaryLabel" numberOfLines={1} style={{ flexShrink: 1, maxWidth: '50%' }}>
+      {text}
+    </ThemedText>
+  ) : null;
+
 /**
  * Account tab: who you are, settings and "Mein Place". Signed out: the sign-in poster card. Signed in: your poster card
  * (name, interests), then native grouped rows: profile and settings, sign-out, the venue door; deletion (App Store /
@@ -125,19 +149,30 @@ export function Account() {
   const interests = me ? interestsOf(me) : [];
   const { birth } = useAge();
   // Changing and removing both happen in the age sheet. The row is here for guests too: the answer lives on the device.
-  const ageRow = <ListRow icon="calendar" title={t('account.age')} subtitle={birth ? formatBirth(birth) : t('account.ageUnset')} href={'/age' as Href} />;
+  const ageRow = <ListRow icon="calendar" title={t('account.age')} trailing={value(birth ? formatBirth(birth) : t('account.ageUnset'))} href={'/age' as Href} />;
   // The way home's start (TRANSIT.md): set from any "Wie komm ich heim?", changed here. On the device, like age.
   const { home } = useHomeStop();
-  const homeRow = <ListRow icon="home" title={t('account.home')} subtitle={home?.name ?? t('account.ageUnset')} href={'/home' as Href} />;
+  const homeRow = <ListRow icon="home" title={t('account.home')} trailing={value(home?.name ?? t('account.ageUnset'))} href={'/home' as Href} />;
   // Device settings and the legal pages work signed out too.
   const settingsRow = <ListRow icon="settings" title={t('account.settings')} href={'/settings' as Href} />;
+  const feedbackUrl = `mailto:${CONTACT}?subject=${encodeURIComponent(t('account.feedbackSubject', { version: Constants.expoConfig?.version ?? '', platform: process.env.EXPO_OS ?? '' }))}`;
+  // Rating and feedback stay apart: the feedback row is never a step on the way to the store (no review gating).
+  const usRows = (
+    <Section>
+      {rateUrl ? <ListRow icon="rate" title={t('account.rate')} subtitle={t('account.rateHint')} accessory="external" href={rateUrl as Href} onPress={opener(rateUrl, 'rateRow')} /> : null}
+      <ListRow icon="feedback" title={t('account.feedback')} subtitle={t('account.feedbackHint')} accessory="external" href={feedbackUrl as Href} onPress={opener(feedbackUrl, 'feedback')} />
+    </Section>
+  );
+  const joinRow = <ListRow icon="store" title={t('manage.shell.accountJoin')} subtitle={t('manage.shell.accountJoinHint')} href={'/manage/join' as Href} />;
   // Only once there is a second region to switch to: with Chemnitz alone the row isn't there. Lives on the device, like age.
-  const { city, cities } = useCity();
+  const { slug, city, cities } = useCity();
+  // Counted like the region sheet lists them (`RegionSheet`): ones with listings, and the current one.
   const regionRow =
-    cities && cities.length >= 2 ? <ListRow icon="location" title={t('account.region')} subtitle={city?.name} href={'/region' as Href} /> : null;
+    (cities ?? []).filter((c) => c.slug === slug || hasListings(c)).length >= 2 ? <ListRow icon="location" title={t('account.region')} trailing={value(city?.name)} href={'/region' as Href} /> : null;
 
   return (
-    <TitledScreen title={t('account.hero')} scrollY={scrollY}>
+    // A guest has no account yet: the sign-in poster is the page's headline, the title only names the tab.
+    <TitledScreen title={t(isAuthenticated ? 'account.hero' : 'account.title')} scrollY={scrollY}>
       {(inset) => (
         <Animated.ScrollView
           onScroll={onScroll}
@@ -177,25 +212,24 @@ export function Account() {
 
                 <StaggerIn index={1}>
                   <Section>
-                    <ListRow icon="account" title={t('account.name')} subtitle={me.name} href={'/profile-name' as Href} />
+                    <ListRow icon="account" title={t('account.name')} trailing={value(me.name)} href={'/profile-name' as Href} />
                     <ListRow
                       icon="catActivity"
                       title={t('account.interests')}
-                      subtitle={
+                      trailing={value(
                         me.allInterests
                           ? t('setup.everything')
                           : interests.length > 0
                             ? t('account.interestsCount', {
                                 count: interests.length,
                               })
-                            : t('account.interestsNone')
-                      }
+                            : t('account.interestsNone'),
+                      )}
                       href={'/profile-interests' as Href}
                     />
                     {ageRow}
                     {homeRow}
                     {regionRow}
-                    {settingsRow}
                   </Section>
                 </StaggerIn>
 
@@ -204,7 +238,10 @@ export function Account() {
                   <ListRow icon="crew" accessibilityRole="link" title={t('account.movedTitle')} subtitle={t('account.movedHint')} href={'/plans?focus=people' as Href} onPress={() => router.navigate('/plans?focus=people' as Href)} />
                 </Section>
 
+                {usRows}
+
                 <Section>
+                  {settingsRow}
                   <ListRow icon="signOut" title={t('account.signOut')} href={'/sign-out' as Href} />
                 </Section>
                 {/* Comes a moment after the rest: it fades in and the button below slides down. */}
@@ -214,7 +251,7 @@ export function Account() {
                       {mine.isAdmin || mine.organizers.length > 0 ? (
                         <ListRow icon="store" title={t('manage.shell.title')} href={'/manage' as Href} />
                       ) : (
-                        <ListRow icon="store" title={t('manage.shell.accountJoin')} href={'/manage/join' as Href} />
+                        joinRow
                       )}
                     </Section>
                   </Appear>
@@ -241,12 +278,13 @@ export function Account() {
                     {ageRow}
                     {homeRow}
                     {regionRow}
-                    {settingsRow}
                   </Section>
                 </StaggerIn>
                 {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). */}
+                {usRows}
                 <Section>
-                  <ListRow icon="store" title={t('manage.shell.accountJoin')} href={'/manage/join' as Href} />
+                  {settingsRow}
+                  {joinRow}
                 </Section>
               </>
             )}

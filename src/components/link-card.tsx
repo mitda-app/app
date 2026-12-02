@@ -98,7 +98,7 @@ export function LinkCard({ link, href, wide }: { link: LinkCardData; href?: Href
  * "Presse & Posts" on an event or place page. Nothing while loading or without links: it is an extra.
  * `?link=<id>` (a card in the feed's "Aus Chemnitz" rail): that post comes first, the page scrolls to the section and
  * lights it up once, like Pläne's `?focus=people`.
- * @use The section "Presse & Posts" on an event or place page, after the facts and before the awareness list.
+ * @use The section "Presse & Posts" on an event or place page, in the chapter "Mehr", right before the `DetailFooter`.
  * @not The feed's "Aus Chemnitz" rail (a `Rail` of `LinkCard`s with `href`). A page that is not a `DetailPage`: it scrolls and lights up through that page's context.
  * @limit Once per page. Nothing while loading or without links. Its title is one of the page's one or two editorial headers.
  */

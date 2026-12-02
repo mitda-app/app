@@ -1,0 +1,322 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Place and event page: less wall, more glance</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts). Place page with: A facts as tiles, B glance strip, C hours in one row, E a shape per section, G ordered by question. */
+  .m { --bg:#FFFCFD; --grp:#F6F0F3; --sf:#F4EEF1; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --l3:rgba(42,10,30,.38); --sep:#E6DBE1;
+       --blue:#004AFD; --plum:#A5467C; --dealText:#A5467C; --pink:#F3C9DF; --hero:#F9D3BD; --heroL2:rgba(42,10,30,.6);
+       --aw:#EFE6FA; --awInk:#5B3A8C; --glass:rgba(255,255,255,.72); --sheet:#FFFFFF; --scrim:rgba(42,10,30,.32);
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --grp:#1F0F19; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --l3:rgba(255,240,248,.38); --sep:#3A2532;
+       --blue:#3A67FF; --dealText:#E58BBE; --pink:#5A2645; --hero:#3B241A; --heroL2:rgba(255,240,248,.62);
+       --aw:#2A1D3D; --awInk:#C9B2F0; --glass:rgba(60,40,52,.62); --sheet:#1E0E18; --scrim:rgba(0,0,0,.55); }
+  .m *{box-sizing:border-box} .m :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0;text-align:left}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.08}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:22px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1}
+  .tab{font-variant-numeric:tabular-nums}
+  .ctl{display:flex;gap:8px;margin:0 0 6px;flex-wrap:wrap} .ctl button{padding:7px 12px;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui}
+  .ctl button[aria-pressed=true]{background:var(--primary,#111);color:var(--primary-foreground,#fff)}
+  .grid{display:grid;grid-template-columns:repeat(2,minmax(0,390px));gap:14px;align-items:start}
+  .grid>.wide{grid-column:1/-1;order:9}
+  .head{margin:14px 0 4px;color:var(--foreground,#111);font:600 15px/1.3 var(--font-sans,system-ui)}
+  .note{margin:0;color:var(--muted-foreground,#666);font:13px/1.45 var(--font-sans,system-ui)}
+  .why{color:var(--muted-foreground,#666);font:13px/1.5 var(--font-sans,system-ui)} .why b{color:var(--foreground,#111)} .why p{margin:0 0 10px}
+
+  .ph{background:var(--bg);border-radius:40px;overflow:hidden;position:relative;border:1px solid var(--sep);height:800px}
+  .scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:120px} .scroll::-webkit-scrollbar{display:none}
+  .sb{position:absolute;top:0;left:0;right:0;height:46px;z-index:3;display:flex;justify-content:space-between;align-items:center;padding:0 30px;font:600 15px system-ui;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.4);pointer-events:none}
+  .glass{position:absolute;top:56px;z-index:3;width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 1px 4px rgba(0,0,0,.2);color:var(--label)}
+
+  /* Hero: picture fades into the category colour, title block on it. */
+  .pic{height:250px;position:relative;background:
+      radial-gradient(120px 90px at 78% 40%,rgba(255,255,255,.35),transparent 70%),
+      linear-gradient(135deg,#8DB3B5 0%,#D9C38F 38%,#C86F4E 64%,#3F5C7A 100%)}
+  .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 55%,var(--hero))}
+  .badge{position:absolute;left:18px;bottom:16px;z-index:1;padding:5px 12px;border-radius:99px;background:var(--pink);font-weight:600;font-size:14px;border:2px solid var(--bg)}
+  .title{background:var(--hero);padding:6px 20px 18px;border-radius:0 0 28px 28px}
+  .eyebrow{color:var(--heroL2);font-size:15px}
+  .title h1{margin:4px 0 6px;font-size:36px}
+  .decide{font-weight:700;font-size:19px}
+  /* B: glance strip, the strongest facts as chips under the decision line. */
+  .strip{display:flex;gap:6px;margin:14px -20px 0;padding:0 20px;overflow-x:auto;scrollbar-width:none}
+  .chip{flex:none;display:flex;align-items:center;gap:6px;height:34px;padding:0 12px 0 9px;border-radius:99px;background:rgba(255,255,255,.55);font-weight:600;font-size:14px}
+  .dark .chip{background:rgba(255,255,255,.1)} .chip .ic{font-size:18px}
+  .chip.aw{color:var(--awInk)}
+
+  .sec{padding:0 20px;margin-top:26px}
+  .h2{font-size:20px;font-weight:700;margin:0 0 10px;display:flex;justify-content:space-between;align-items:baseline}
+  .h2 small{font-size:15px;font-weight:600;color:var(--blue)}
+  /* G: a quiet divider names the question the next sections answer. */
+  .q{padding:0 20px;margin-top:34px;display:flex;align-items:center;gap:10px;color:var(--l2);font-size:13px;font-weight:600}
+  .q::after{content:"";flex:1;height:1px;background:var(--sep)}
+
+  /* Deal: the agreed card with the plum tier token. */
+  .deal{background:var(--sf);border-radius:22px;padding:16px}
+  .deal .kind{color:var(--dealText);font-weight:600;display:flex;gap:6px;align-items:center}
+  .deal .U{font-size:24px;margin:6px 0 4px}
+  .deal .when{color:var(--l2);font-size:14px}
+  .tier{display:flex;align-items:center;gap:12px;margin-top:12px;padding-top:12px;border-top:1px solid var(--sep)}
+  .mark{min-width:46px;height:36px;border-radius:10px;background:var(--plum);color:#fff;display:grid;place-items:center;font-size:15px;padding:0 8px}
+  .tier b{font-size:17px}
+  .fine{color:var(--l2);font-size:13px;margin-top:10px}
+
+  /* E: description as plain lead text, no card. */
+  .lead{font-size:18px;line-height:1.45;margin:0}
+
+  /* A: facts as tiles. */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .tile{background:var(--sf);border-radius:18px;padding:12px 12px 13px;display:flex;flex-direction:column;gap:8px;min-height:86px;transition:transform .2s}
+  .tile:active{transform:scale(.97)}
+  .tile .ic{width:34px;height:34px;border-radius:99px;display:grid;place-items:center;background:var(--bg);color:var(--plum);font-size:20px}
+  .dark .tile .ic{color:var(--dealText)}
+  .tile b{font-size:15px;line-height:1.2}
+  /* Awareness: one tinted block, six marks, tap for the sheet. */
+  .aware{background:var(--aw);border-radius:22px;padding:14px 16px 16px;width:100%;display:block}
+  .aware .top{display:flex;justify-content:space-between;align-items:center;color:var(--awInk)}
+  .aware .top b{font-size:17px} .aware .top span{font-size:14px;font-weight:600;display:flex;align-items:center}
+  .marks{display:grid;grid-template-columns:repeat(3,1fr);gap:12px 8px;margin-top:14px}
+  .marks div{display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;font-size:12px;font-weight:600;line-height:1.2;color:var(--label)}
+  .marks .ic{width:40px;height:40px;border-radius:99px;display:grid;place-items:center;background:var(--bg);color:var(--awInk);font-size:22px}
+
+  /* Lists keep the grey card. */
+  .card{background:var(--sf);border-radius:22px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:14px;padding:0 16px;min-height:54px;width:100%}
+  .row+.row,.row+.week,.week+.row{border-top:1px solid var(--sep)}
+  .row .ic{color:var(--label)} .row .tx{flex:1;font-weight:600;font-size:16px;line-height:1.25;padding:10px 0} .row .tx small{display:block;font-weight:400;color:var(--l2);font-size:14px}
+  .row .acc{color:var(--l3);font-size:20px}
+  /* C: hours in one row, the week unfolds under it. */
+  .open{color:#137333} .dark .open{color:#6DD58C}
+  .row .acc.rot{transition:transform .35s cubic-bezier(.2,.9,.1,1)} .hx .row .acc.rot{transform:rotate(180deg)}
+  .week{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.2,.9,.1,1)} .hx .week{grid-template-rows:1fr}
+  .week>div{overflow:hidden} .week table{margin:2px 16px 14px 52px;border-collapse:collapse;font-size:15px}
+  .week td{padding:3px 0} .week td:first-child{color:var(--l2);width:110px} .week tr.today td{font-weight:700;color:var(--label)}
+  /* Heimweg keeps its big pill. */
+  .home{display:flex;align-items:center;gap:14px;padding:14px 16px}
+  .pill{display:flex;align-items:center;gap:8px;padding:6px 14px;border-radius:14px;background:var(--pink)} .pill .U{font-size:28px}
+  .home .tx{flex:1;color:var(--l2)}
+
+  .empty{color:var(--l2);margin:0 0 10px}
+  .btn{display:inline-flex;align-items:center;gap:8px;height:44px;padding:0 18px;border-radius:99px;background:var(--fill);font-weight:600}
+  .foot{padding:0 20px;margin-top:14px;color:var(--l2);font-size:13px;line-height:1.5}
+
+  /* Bottom glass bar. */
+  .bar{position:absolute;left:12px;right:12px;bottom:18px;z-index:3;display:flex;gap:8px;padding:6px;border-radius:99px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 2px 12px rgba(0,0,0,.12)}
+  .bar .go{flex:1;height:50px;border-radius:99px;background:var(--blue);color:#fff;font-weight:600;font-size:17px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .bar .rnd{width:50px;height:50px;border-radius:99px;background:var(--fill);display:grid;place-items:center}
+
+  /* Our sheet. */
+  .scrim{position:absolute;inset:0;z-index:4;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .25s}
+  .sheet{position:absolute;left:8px;right:8px;bottom:8px;z-index:5;background:var(--sheet);border-radius:32px;padding:10px 20px 22px;transform:translateY(110%);transition:transform .45s cubic-bezier(.2,.9,.1,1);max-height:78%;overflow-y:auto}
+  .ph.sh .scrim{opacity:1;pointer-events:auto} .ph.sh .sheet{transform:none}
+  .grab{width:36px;height:5px;border-radius:99px;background:var(--fill);margin:0 auto 14px}
+  .sheet .sic{width:52px;height:52px;border-radius:99px;display:grid;place-items:center;background:var(--sf);color:var(--plum);font-size:28px;margin-bottom:12px}
+  .sheet h3{margin:0 0 6px;font-size:22px} .sheet p{margin:0;color:var(--l2);font-size:16px;line-height:1.45}
+  .sheet .src{margin-top:14px;font-size:13px;color:var(--l3)}
+  .alist{display:flex;flex-direction:column;gap:14px;margin-top:6px} .alist div{display:flex;gap:12px} .alist .ic{flex:none;width:36px;height:36px;border-radius:99px;display:grid;place-items:center;background:var(--aw);color:var(--awInk);font-size:20px}
+  .alist b{display:block} .alist span{color:var(--l2);font-size:14px}
+</style>
+
+<div class="ctl">
+  <button aria-pressed="false" onclick="toggle(this)">Dark</button>
+</div>
+<p class="note">Scroll inside the phones. Tap a fact tile, a chip or the Awareness block to open the sheet with the explanation; tap the hours row to unfold the week.</p>
+
+<div class="m" id="root">
+  <div class="grid">
+    <div class="head">Place · Satir</div>
+    <div class="head">Event · same pieces</div>
+    <div class="head wide" style="order:8">What changed</div>
+
+    <!-- PLACE -->
+    <div class="ph" id="p1">
+      <div class="sb"><span>22:37</span><span>▮▮▮ 50</span></div>
+      <span class="glass" style="left:16px"><span class="ic">chevron_left</span></span>
+      <span class="glass" style="right:16px"><span class="ic">more_horiz</span></span>
+      <div class="scroll">
+        <div class="pic"><span class="badge">Neu</span></div>
+        <div class="title">
+          <div class="eyebrow">Bar · Drinnen</div>
+          <h1 class="U">Satir</h1>
+          <div class="decide">Offen bis 1 · 1 Min. zu Fuß · €€</div>
+          <div class="strip">
+            <button class="chip aw" data-s="aware"><span class="ic">shield_person</span>Awareness-Team</button>
+            <button class="chip" data-s="solo"><span class="ic">waving_hand</span>Solo gut</button>
+            <button class="chip" data-s="free"><span class="ic">confirmation_number</span>Eintritt frei</button>
+            <button class="chip" data-s="nolc"><span class="ic">local_drink</span>Alkoholfrei</button>
+          </div>
+        </div>
+
+        <div class="q">Heute Abend?</div>
+        <div class="sec" style="margin-top:12px">
+          <div class="deal">
+            <div class="kind"><span class="ic" style="font-size:18px">sell</span>Gruppen-Deal</div>
+            <div class="U">Einer geht aufs Haus</div>
+            <div class="when">Gültig: täglich · 1× pro Tag</div>
+            <div class="tier"><span class="mark U">4+</span><b>1 Eintritt gratis</b></div>
+            <div class="fine">Sichern geht überall. Aktiviert wird vor Ort, vor dem Personal.</div>
+          </div>
+        </div>
+        <div class="sec" style="margin-top:22px">
+          <p class="lead">Besuche unsere Bar Satir und genieße eine gemütliche Zeit in unseren Innenräumen. Komm einfach vorbei und verbring einen schönen Abend bei uns.</p>
+        </div>
+
+        <div class="q">Passt das zu mir?</div>
+        <div class="sec" style="margin-top:12px">
+          <div class="tiles">
+            <button class="tile" data-s="solo"><span class="ic">waving_hand</span><b>Auch solo gut</b></button>
+            <button class="tile" data-s="nolc"><span class="ic">local_drink</span><b>Gute alkoholfreie Auswahl</b></button>
+            <button class="tile" data-s="studi"><span class="ic">school</span><b>Studi-freundlich</b></button>
+            <button class="tile" data-s="free"><span class="ic">confirmation_number</span><b>Eintritt frei</b></button>
+          </div>
+        </div>
+        <div class="sec" style="margin-top:10px">
+          <button class="aware" data-s="aware">
+            <div class="top"><b>Awareness</b><span>Alle 6 <span class="ic" style="font-size:20px">chevron_right</span></span></div>
+            <div class="marks">
+              <div><span class="ic">shield_person</span>Team vor Ort</div>
+              <div><span class="ic">rule</span>Konzept</div>
+              <div><span class="ic">favorite</span>Queer-freundlich</div>
+              <div><span class="ic">record_voice_over</span>Ansprechbar</div>
+              <div><span class="ic">water_drop</span>Wasser gratis</div>
+              <div><span class="ic">spa</span>Rückzugsraum</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="q">Wie komm ich hin und heim?</div>
+        <div class="sec" style="margin-top:12px">
+          <div class="card" id="hours">
+            <button class="row" onclick="document.getElementById('hours').classList.toggle('hx')"><span class="ic">schedule</span><span class="tx"><span class="open">Offen</span> · heute 18–1<small>noch 2 Std. 23 Min.</small></span><span class="ic acc rot">expand_more</span></button>
+            <div class="week"><div><table class="tab">
+              <tr class="today"><td>Mo – Fr</td><td>18–1</td></tr>
+              <tr><td>Sa</td><td>18–21</td></tr>
+              <tr><td>So</td><td>zu</td></tr>
+            </table></div></div>
+            <button class="row"><span class="ic">location_on</span><span class="tx">Eulitzstraße 1, Chemnitz<small>Karten-App öffnen</small></span><span class="ic acc">north_east</span></button>
+          </div>
+        </div>
+        <div class="sec" style="margin-top:10px">
+          <div class="card">
+            <div class="home"><span class="pill"><span class="ic">directions_walk</span><span class="U">1 Min.</span></span><span class="tx">zu Fuß nach Hause</span><span class="ic" style="color:var(--l3)">north_east</span></div>
+          </div>
+        </div>
+
+        <div class="q">Mehr</div>
+        <div class="sec" style="margin-top:12px">
+          <p class="empty">Die nächsten zwei Wochen ist hier nichts geplant. Folg dem Ort, dann sagen wir Bescheid.</p>
+          <span class="btn"><span class="ic" style="font-size:20px">notification_add</span>Folgen</span>
+        </div>
+        <div class="sec" style="margin-top:18px">
+          <div class="card">
+            <div class="row"><span class="ic">link</span><span class="tx">satir.de</span><span class="ic acc">north_east</span></div>
+            <div class="row"><span class="ic">auto_awesome</span><span class="tx">Mach eine Tour draus</span><span class="ic acc">chevron_right</span></div>
+          </div>
+        </div>
+        <div class="sec" style="margin-top:10px">
+          <div class="card"><div class="row"><span class="ic">storefront</span><span class="tx">Das ist mein Place</span><span class="ic acc">chevron_right</span></div></div>
+        </div>
+        <div class="foot">Zuletzt geprüft: 1.12.2026<br>Foto: „Hotel Carmen, cocktail bar and lounge …“ · Public domain<br>Daten: DELFI e.V. über GTFS.DE, © OpenStreetMap-Mitwirkende</div>
+      </div>
+      <div class="bar"><span class="go"><span class="ic" style="font-size:20px">sell</span>Deal sichern</span><span class="rnd"><span class="ic">add_circle</span></span><span class="rnd"><span class="ic">bookmark</span></span></div>
+      <div class="scrim"></div><div class="sheet"></div>
+    </div>
+
+    <!-- EVENT -->
+    <div class="ph" id="p2">
+      <div class="sb"><span>22:37</span><span>▮▮▮ 50</span></div>
+      <span class="glass" style="left:16px"><span class="ic">chevron_left</span></span>
+      <span class="glass" style="right:16px"><span class="ic">ios_share</span></span>
+      <div class="scroll">
+        <div class="pic" style="background:radial-gradient(140px 100px at 30% 45%,rgba(255,220,120,.5),transparent 70%),linear-gradient(160deg,#2B1B4A,#7A2E6B 55%,#E0705A)"></div>
+        <div class="title" style="--hero:var(--pink)">
+          <div class="eyebrow">Konzert · Drinnen</div>
+          <h1 class="U" style="font-size:30px">Indie-Abend im Satir</h1>
+          <div class="decide">Fr 20:00 · 8 €</div>
+          <div class="strip">
+            <button class="chip aw" data-s="aware"><span class="ic">shield_person</span>Awareness-Team</button>
+            <button class="chip" data-s="solo"><span class="ic">waving_hand</span>Solo gut</button>
+            <button class="chip" data-s="studi"><span class="ic">school</span>Studi-Preis</button>
+          </div>
+        </div>
+
+        <div class="q">Heute Abend?</div>
+        <div class="sec" style="margin-top:12px">
+          <p class="lead">Drei Bands aus Chemnitz und Leipzig, danach legt Lina bis zwei auf.</p>
+        </div>
+        <div class="sec" style="margin-top:18px">
+          <div class="card">
+            <div class="row"><span class="ic">event</span><span class="tx">Fr, 5. Dez · 20:00 – 2:00<small>Einlass 19:30</small></span><span class="ic acc">add</span></div>
+            <div class="row"><span class="ic">location_on</span><span class="tx">Satir<small>Eulitzstraße 1 · 1 Min. zu Fuß</small></span><span class="ic acc">chevron_right</span></div>
+            <div class="row"><span class="ic">confirmation_number</span><span class="tx">8 € Abendkasse</span><span class="ic acc">north_east</span></div>
+          </div>
+        </div>
+
+        <div class="q">Passt das zu mir?</div>
+        <div class="sec" style="margin-top:12px">
+          <div class="tiles">
+            <button class="tile" data-s="solo"><span class="ic">waving_hand</span><b>Auch solo gut</b></button>
+            <button class="tile" data-s="studi"><span class="ic">school</span><b>Studi-Preis</b></button>
+          </div>
+        </div>
+        <div class="sec" style="margin-top:10px">
+          <button class="aware" data-s="aware">
+            <div class="top"><b>Awareness</b><span>Alle 6 <span class="ic" style="font-size:20px">chevron_right</span></span></div>
+            <div class="marks">
+              <div><span class="ic">shield_person</span>Team vor Ort</div>
+              <div><span class="ic">rule</span>Konzept</div>
+              <div><span class="ic">favorite</span>Queer-freundlich</div>
+              <div><span class="ic">record_voice_over</span>Ansprechbar</div>
+              <div><span class="ic">water_drop</span>Wasser gratis</div>
+              <div><span class="ic">spa</span>Rückzugsraum</div>
+            </div>
+          </button>
+        </div>
+
+        <div class="q">Wie komm ich heim?</div>
+        <div class="sec" style="margin-top:12px">
+          <div class="card"><div class="home"><span class="pill"><span class="ic">tram</span><span class="U">2:14</span></span><span class="tx">letzte Bahn nach Hause</span><span class="ic" style="color:var(--l3)">north_east</span></div></div>
+        </div>
+      </div>
+      <div class="bar"><span class="go"><span class="ic" style="font-size:20px">group_add</span>Runde starten</span><span class="rnd"><span class="ic">bookmark</span></span></div>
+      <div class="scrim"></div><div class="sheet"></div>
+    </div>
+
+    <div class="why wide">
+      <p><b>G · Ordered by question.</b> Quiet dividers name what each part answers: <i>Heute Abend?</i> (deal, what it is), <i>Passt das zu mir?</i> (facts, awareness), <i>Wie komm ich hin und heim?</i> (hours, address, way home), <i>Mehr</i>. You can skip a whole part by its question.</p>
+      <p><b>B · Glance strip.</b> The 3–4 strongest facts sit as chips in the title block, so "is this for me?" is answered before the first scroll. Awareness always leads when present. Chips repeat tiles further down on purpose; a chip opens the same sheet.</p>
+      <p><b>A · Facts as tiles.</b> The checklist becomes a 2-column grid: filled icon and a short label, the sentence moves into a sheet. Awareness is one tinted block of six marks instead of six two-line paragraphs: roughly 1.5 screens shorter.</p>
+      <p><b>C · Hours in one row.</b> "Offen · heute 18–1, noch 2 Std." The week unfolds in place on tap. The maps link joins the address row.</p>
+      <p><b>E · A shape per section.</b> Description loses its card and reads as lead text; deal keeps the plum tier token; facts are tiles; awareness is tinted; the way home keeps its big pill; only real lists (hours/address, links) stay grey cards.</p>
+      <p><b>Not changed here</b> (D, F from the brainstorm): the empty "nichts geplant" block and the footer stay as they are.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+  const SHEETS = {
+    solo: ['waving_hand', 'Auch solo gut', 'Hier kommt man leicht ins Gespräch. Wer allein kommt, sitzt nicht lange allein.'],
+    nolc: ['local_drink', 'Gute alkoholfreie Auswahl', 'Mehr als Cola und Wasser: alkoholfreie Drinks stehen mit auf der Karte.'],
+    studi: ['school', 'Studi-freundlich', 'Preise und Stimmung passen zu Leuten mit kleinem Budget.'],
+    free: ['confirmation_number', 'Eintritt frei', 'Du zahlst keinen Eintritt, nur was du trinkst.'],
+  };
+  const AWARE = [
+    ['shield_person', 'Awareness-Team vor Ort', 'Geschulte Leute, die du jederzeit ansprechen kannst, wenn etwas nicht stimmt.'],
+    ['rule', 'Awareness-Konzept', 'Es gibt feste Regeln gegen Übergriffe und Diskriminierung, und das Team kennt sie.'],
+    ['favorite', 'Queer-freundlich', 'Queere Menschen sind hier ausdrücklich willkommen.'],
+    ['record_voice_over', 'Ansprechbar bei Belästigung', 'Das Personal ist geschult: Sag einfach Bescheid, dann hilft dir jemand, ohne Aufsehen.'],
+    ['water_drop', 'Kostenloses Leitungswasser', 'Leitungswasser bekommst du beim Personal, ohne zu zahlen.'],
+    ['spa', 'Rückzugsraum', 'Ein ruhiger Ort, wenn dir alles zu viel wird.'],
+  ];
+  const src = '<div class="src">Angaben vom Ort, von mitda geprüft.</div>';
+  document.querySelectorAll('[data-s]').forEach(el => el.addEventListener('click', () => {
+    const ph = el.closest('.ph'), k = el.dataset.s, sh = ph.querySelector('.sheet');
+    sh.innerHTML = '<div class="grab"></div>' + (k === 'aware'
+      ? '<h3>Awareness</h3><div class="alist">' + AWARE.map(([i, t, d]) => `<div><span class="ic">${i}</span><span><b>${t}</b><span>${d}</span></span></div>`).join('') + '</div>' + src
+      : `<span class="ic sic">${SHEETS[k][0]}</span><h3>${SHEETS[k][1]}</h3><p>${SHEETS[k][2]}</p>` + src);
+    ph.classList.add('sh');
+  }));
+  document.querySelectorAll('.scrim').forEach(s => s.addEventListener('click', () => s.closest('.ph').classList.remove('sh')));
+  function toggle(btn) { const on = document.getElementById('root').classList.toggle('dark'); btn.setAttribute('aria-pressed', on); }
+</script>

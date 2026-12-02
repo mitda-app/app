@@ -11,11 +11,11 @@ import { dealFor, fitsAge } from '@convex/lib/age';
 import type { Reason } from '@convex/lib/rank';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
-import { CardFrame, DealLine, EventMeta, stubLine, stubOf, useLargeText, type Teaser } from '@/components/card-frame';
+import { CardFrame, DealHem, DealLine, EventMeta, stubLine, stubOf, useLargeText, type Teaser } from '@/components/card-frame';
 import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
 import { CrewSignal } from '@/components/crew-signal';
 import { hoursLabel } from '@/components/hours';
-import { DealSticker, Media } from '@/components/media';
+import { Media } from '@/components/media';
 import { Swap } from '@/components/motion';
 import { RailCard } from '@/components/rail-card';
 import { Skeleton } from '@/components/skeleton';
@@ -39,8 +39,14 @@ export type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
 export type FeedPlace = FunctionReturnType<typeof api.feed.places>[number];
 export type { Teaser };
 
-/** The teaser this viewer gets (docs/tech/AGE.md): the deal, its alcohol-free variant when too young, or none. */
-export const teaserFor = (deal: FeedItem['deal'], age: number | undefined): Teaser => (deal ? (dealFor(deal, age)?.deal ?? null) : null);
+/**
+ * The teaser this viewer gets (docs/tech/AGE.md): the deal, its alcohol-free variant when too young, or none.
+ * A perk in the venue's words starting with "1 " reads as a count: "1× Eintritt gratis", not "1 Eintritt gratis".
+ */
+export const teaserFor = (deal: FeedItem['deal'], age: number | undefined): Teaser => {
+  const tier = deal ? dealFor(deal, age)?.deal.firstTier : null;
+  return tier ? { firstTier: { ...tier, perk: tier.perk.replace(/^1 /, '1× ') } } : null;
+};
 
 /** "Regen erwartet" / "Perfektes Wetter" on outdoor cards (docs/tech/WEATHER.md). */
 const weatherLabel = (w: FeedItem['weather']) => (w === 'rain' ? t('feed.weatherRain') : w === 'sun' ? t('feed.weatherSun') : w === 'cold' ? t('feed.weatherCold') : null);
@@ -78,16 +84,18 @@ const ios = process.env.EXPO_OS === 'ios';
 /** Events opened by tap before the long-press peek is taught. */
 const PEEK_AFTER = 3;
 
-/** "Offen bis 2 · Bar · Club · €€"; unknown hours go last, where a short card may cut them off. */
-const placeMeta = (item: FeedPlace) =>
-  [
-    item.hours && hoursLabel(item.hours),
-    ...categoryWords(item.categories),
-    '€'.repeat(item.priceLevel),
-    !item.hours && hoursLabel(null),
-  ]
+/** A place's price level when nobody set one (convex/lib/facts.ts): on every row it says nothing. */
+const USUAL_PRICE = 2;
+/**
+ * "Bar · Club · Offen bis 2 · €€€": the kind first on every row, so the column scans. Unknown hours are left out (a card
+ * never says "we don't know"; the place page has the look-up row), and so is the usual price.
+ */
+const placeMeta = (item: FeedPlace) => {
+  const hours = hoursLabel(item.hours);
+  return [...categoryWords(item.categories), hours !== t('hours.unknown') && hours, item.priceLevel !== USUAL_PRICE && '€'.repeat(item.priceLevel)]
     .filter(Boolean)
     .join(' · ');
+};
 
 /** What a screen reader hears for an event outside the viewer's age: the grey alone says nothing. */
 const unfitLabel = (item: FeedItem) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, t('feed.ageNoFit')].filter(Boolean).join(', ');
@@ -147,7 +155,8 @@ function PlanToggle({ id, kind }: { id: string; /** A place goes into a plan too
           <SymbolView
             name={icons[inPlan ? 'inPlan' : 'addToPlan']}
             size={glyph}
-            tintColor={(inPlan ? brand.selected : colors.secondaryLabel) as string}
+            // Full ink at rest: the welcome card teaches "+", so it is not the quietest thing on the row. Never blue (not the page's action).
+            tintColor={(inPlan ? brand.selected : colors.label) as string}
             animationSpec={pressed && !reduce ? { effect: { type: 'bounce' } } : undefined}
             accessibilityElementsHidden
             importantForAccessibility="no-hide-descendants"
@@ -326,7 +335,7 @@ export const PickCard = memo(function PickCard({
       line={
         event
           ? [stubLine(event), event.place?.name, event.place?.town].filter(Boolean).join(' · ')
-          : [near, (item as FeedPlace).town, placeMeta(item as FeedPlace)].filter(Boolean).join(' · ')
+          : [placeMeta(item as FeedPlace), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
       }
       reason={reason ? <ReasonLine reason={reason} lines={1} /> : null}
       tier={teaserFor(item.deal, age)?.firstTier}
@@ -372,6 +381,7 @@ export const LeadCard = memo(function LeadCard({
   const near = useNearText(item.place);
   const dim = fits ? undefined : { opacity: unfitOpacity };
   const tier = teaserFor(item.deal, age)?.firstTier;
+  const dealState = useDealState(item.deal, item.place?._id, item.startsAt);
   const reason = useLiveLabel(item) ?? reasonText(why) ?? proofText(item.proof);
   const stub = stubOf(item);
   const actions = eventActions(item, inPlan, share, onWhy && (() => onWhy(item, why)));
@@ -396,12 +406,6 @@ export const LeadCard = memo(function LeadCard({
                   <Animated.View style={drift}>
                     <Media image={item.noImage ? null : item.image} credit={item.credit} crop={item.crop} kind="event" seed={item._id} categories={item.categories} aspect={leadCard.aspect} />
                   </Animated.View>
-                  {/* Outside the moving layer: the sticker belongs to the card, not to the picture. */}
-                  {tier ? (
-                    <View style={{ position: 'absolute', top: space.md, right: space.md }}>
-                      <DealSticker minGroupSize={tier.minGroupSize} />
-                    </View>
-                  ) : null}
                 </View>
               </Link.AppleZoom>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.lg, paddingRight: space.sm }}>
@@ -415,6 +419,11 @@ export const LeadCard = memo(function LeadCard({
                 </View>
                 <PlanToggle id={item._id} />
               </View>
+              {tier ? (
+                <View style={dim}>
+                  <DealHem tier={tier} dealState={dealState} />
+                </View>
+              ) : null}
             </Touchable>
           </Link.Trigger>
           <Link.Preview />
@@ -485,7 +494,8 @@ export const FeedRow = memo(function FeedRow({
           <View style={[{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md }, fits ? null : { opacity: unfitOpacity }]}>
             {large ? null : time}
             {large ? null : (
-              <View style={{ width: timelineRow.thumb, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
+              // Concentric with the card: its radius (xl) minus the row's padding (md).
+              <View style={{ width: timelineRow.thumb, borderRadius: radius.sm, borderCurve: 'continuous', overflow: 'hidden' }}>
                 {/* A stock photo needs its credit, which nobody can read at this size: those get the brand art here. */}
                 <Media image={item.noImage || item.credit ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
               </View>

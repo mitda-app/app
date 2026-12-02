@@ -9,6 +9,8 @@ export type TipAnchorProps = ViewProps & {
   visible: boolean;
   /** Arrow edge preference; default: system chooses. */
   arrowEdge?: 'top' | 'bottom' | 'leading' | 'trailing';
+  /** iOS: the tip's symbol and close button colour; default: the system tint. */
+  tint?: string;
   /** Called once when the user dismisses it (close button, tap outside) or the system removes it. */
   onDismiss?: () => void;
   children: React.ReactNode;
@@ -22,6 +24,6 @@ const NativeTipAnchor: ComponentType<TipAnchorProps> | null = native?.supported
 
 export function TipAnchor(props: TipAnchorProps): JSX.Element {
   if (NativeTipAnchor) return createElement(NativeTipAnchor, props);
-  const { tip: _tip, visible: _visible, arrowEdge: _arrowEdge, onDismiss: _onDismiss, children, ...rest } = props;
+  const { tip: _tip, visible: _visible, arrowEdge: _arrowEdge, tint: _tint, onDismiss: _onDismiss, children, ...rest } = props;
   return createElement(View, rest, children);
 }

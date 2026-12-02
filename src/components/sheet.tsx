@@ -9,7 +9,7 @@ import { Swap } from '@/components/motion';
 import { SheetModal } from '@/components/sheet-modal';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { colors, glassSheet, MaxContentWidth, radius, sheetFrame, space } from '@/constants/theme';
+import { colors, glassSheet, glassSheetTint, MaxContentWidth, radius, sheetFrame, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
@@ -130,9 +130,16 @@ export function Sheet({
           ...column,
           padding: space.xl,
           paddingTop: space.xxl,
+          // iOS 26 floats the sheet with its own margin over the home indicator: less room under the last line.
+          paddingBottom: glassSheet ? space.lg : space.xl,
           // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
           backgroundColor: glassSheet ? undefined : colors.background,
         }}>
+        {/* A thin layer of the canvas, so the page under the glass never reads through. It runs on past this view:
+            the sheet is taller than its content by the home indicator's inset, and a tint that stops short shows as a band. */}
+        {glassSheet ? (
+          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: -sheetFrame.gap, backgroundColor: glassSheetTint }} />
+        ) : null}
         {closeButton}
         {top}
         {bottom}

@@ -13,10 +13,10 @@ export const de = {
   laneEmpty: 'Hier wartet gerade nichts.',
   laneEmptyBody: 'Schau in den anderen Spuren oder unter „Alle“.',
   venueChip: 'Nur %{name}',
-  someVenue: 'dieses Venue',
+  someVenue: 'dieser Place',
 
   // A row
-  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Venue', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', foundPlace: 'Neuer Ort', found: 'Neues Event' },
+  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Place-Konto', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', foundPlace: 'Neuer Place', found: 'Neues Event' },
   trust: { new: 'neu', trusted: 'vertraut', partner: 'Partner' },
   venueLine: '%{name} (%{trust})',
   live: 'schon live',
@@ -36,7 +36,7 @@ export const de = {
   // Who has it
   heldBody: 'Damit ihr nichts doppelt macht: Übernimm erst, dann kannst du entscheiden.',
   takeOver: 'Übernehmen',
-  toVenue: 'Zum Venue',
+  toVenue: 'Zum Place-Konto',
 
   // An entry's own page (phone)
   goneTitle: 'Schon erledigt',
@@ -48,9 +48,9 @@ export const de = {
   editApprove: 'Anpassen & freigeben',
   edit: 'Bearbeiten',
   return: 'Zurückgeben',
-  returnTitle: 'Was soll das Venue ändern?',
-  returnHint: 'Geht als Nachricht an das Venue, mit dem Eintrag dabei. Schreib so, dass es direkt anpassen kann.',
-  returned: 'Zurückgegeben. Das Venue hat deine Nachricht.',
+  returnTitle: 'Was soll der Place ändern?',
+  returnHint: 'Geht als Nachricht an den Place, mit dem Eintrag dabei. Schreib so, dass er direkt anpassen kann.',
+  returned: 'Zurückgegeben. Der Place hat deine Nachricht.',
   message: 'Deine Nachricht',
 
   // Look
@@ -59,9 +59,9 @@ export const de = {
   seenDone: 'Gesehen.',
   pull: 'Rausnehmen',
   pullTitle: 'Warum nimmst du es raus?',
-  pullHint: 'Das nimmt es aus dem Feed und stuft %{venue} eine Stufe runter. Der Grund geht als Nachricht an das Venue.',
+  pullHint: 'Das nimmt es aus dem Feed, und %{venue} rutscht eine Stufe runter. Der Grund geht als Nachricht an den Place.',
   pulled: 'Rausgenommen. %{venue} ist eine Stufe runter.',
-  pullHintPlace: 'Das nimmt die Beschreibung raus (der Place bleibt) und stuft %{venue} eine Stufe runter. Der Grund geht als Nachricht an das Venue.',
+  pullHintPlace: 'Das nimmt die Beschreibung raus (der Place bleibt), und %{venue} rutscht eine Stufe runter. Der Grund geht als Nachricht an das Place-Konto.',
 
   // Report
   threadDone: 'Ohne Antwort erledigt',
@@ -77,7 +77,7 @@ export const de = {
   accept: 'Annehmen',
   acceptPin: 'Pin setzen & annehmen',
   publishNow: 'Gleich veröffentlichen',
-  publishHint: 'An: Der Ort steht sofort auf der Karte. Aus: Er bleibt versteckt, bis du ihn unter Inhalte veröffentlichst.',
+  publishHint: 'An: Der Place steht sofort auf der Karte. Aus: Er bleibt versteckt, bis du ihn unter Inhalte veröffentlichst.',
   pinLocated: 'Der Pin steht da, wo die Adresse liegt. Verschieb ihn, wenn er nicht passt.',
   pinGuessed: 'Die Adresse kam ohne Position, der Pin steht in der Stadtmitte. Setz ihn an die richtige Stelle.',
   decline: 'Ablehnen',
@@ -85,9 +85,9 @@ export const de = {
   declineHint: 'Geht an die Person, die angefragt hat.',
   declined: 'Abgelehnt.',
   joinedLive: '%{name} ist drin und live.',
-  joinedHidden: '%{name} ist drin. Der Ort ist noch versteckt.',
-  joinedLine: '%{name} ist jetzt ein Venue.',
-  claimed: 'Angenommen. Der Ort gehört jetzt %{name}.',
+  joinedHidden: '%{name} ist drin. Der Place ist noch versteckt.',
+  joinedLine: '%{name} ist jetzt ein Place.',
+  claimed: 'Angenommen. Der Place gehört jetzt %{name}.',
   askFirst: 'Erst nachfragen',
 
   // Message
@@ -104,7 +104,7 @@ export const de = {
     'rate limited': 'Zu viele Mails auf einmal in diese Unterhaltung.',
     automated: 'Automatische Mail an unsere Kontaktadresse, etwa ein Bestätigungscode. Wir antworten nicht.',
   },
-  attachTo: 'Zu welchem Venue gehört sie?',
+  attachTo: 'Zu welchem Place gehört sie?',
   attach: 'Zuordnen',
   attached: 'Zugeordnet. Die Mail steht jetzt in der Unterhaltung.',
   noText: 'Die Mail hat keinen Text, den wir übernehmen könnten.',
@@ -115,7 +115,7 @@ export const de = {
 
   // A row, at a glance
   lacks: 'Fehlt: %{list}',
-  lack: { place: 'Ort', categories: 'Kategorie', price: 'Preis', picture: 'Bild' },
+  lack: { place: 'Place', categories: 'Kategorie', price: 'Preis', picture: 'Bild' },
   gaps: { one: '1 Lücke im Profil', other: '%{count} Lücken im Profil' },
   unread: { one: '1 neue Nachricht', other: '%{count} neue Nachrichten' },
   urgent: 'Eilt',
@@ -136,7 +136,7 @@ export const de = {
     period: 'Zeitraum',
     limits: 'Limit',
     age: 'Alter',
-    place: 'Ort',
+    place: 'Place',
     rules: 'Regeln',
     finePrint: 'Kleingedrucktes',
     description: 'Beschreibung',
@@ -178,7 +178,7 @@ export const de = {
   },
 
   // Funde: what the sources ask
-  ask: { change: 'Änderung', gone: 'Verschwunden', duplicate: 'Doppelt?', newPlace: 'Neuer Ort', newEvent: 'Neues Event' },
+  ask: { change: 'Änderung', gone: 'Verschwunden', duplicate: 'Doppelt?', newPlace: 'Neuer Place', newEvent: 'Neues Event' },
   side: { source: 'Laut %{source}', ours: 'Bei uns', newer: 'Neuer', older: 'Älter' },
 
   // Quellen (/manage/admin/sources)
@@ -230,9 +230,9 @@ export const en: typeof de = {
   laneEmpty: 'Nothing waits here right now.',
   laneEmptyBody: 'Check the other lanes or “All”.',
   venueChip: 'Only %{name}',
-  someVenue: 'this venue',
+  someVenue: 'this place',
 
-  kind: { report: 'Report', thread: 'Message', join: 'New venue', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', awareness: 'Awareness', mail: 'Mail', ask: 'Question', foundPlace: 'New place', found: 'New event' },
+  kind: { report: 'Report', thread: 'Message', join: 'New place account', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', awareness: 'Awareness', mail: 'Mail', ask: 'Question', foundPlace: 'New place', found: 'New event' },
   trust: { new: 'new', trusted: 'trusted', partner: 'partner' },
   venueLine: '%{name} (%{trust})',
   live: 'already live',
@@ -251,7 +251,7 @@ export const en: typeof de = {
 
   heldBody: 'So nothing gets done twice: take it over first, then you can decide.',
   takeOver: 'Take over',
-  toVenue: 'Go to venue',
+  toVenue: 'Go to place account',
 
   goneTitle: 'Already done',
   goneBody: 'This entry is no longer in the inbox.',
@@ -261,9 +261,9 @@ export const en: typeof de = {
   editApprove: 'Adjust & approve',
   edit: 'Edit',
   return: 'Send back',
-  returnTitle: 'What should the venue change?',
-  returnHint: 'Goes to the venue as a message, with the item attached. Write it so they can fix it right away.',
-  returned: 'Sent back. The venue has your message.',
+  returnTitle: 'What should the place change?',
+  returnHint: 'Goes to the place as a message, with the item attached. Write it so they can fix it right away.',
+  returned: 'Sent back. The place has your message.',
   message: 'Your message',
 
   lookLine: 'Already live: %{venue} is trusted. Take a quick look.',
@@ -271,9 +271,9 @@ export const en: typeof de = {
   seenDone: 'Seen.',
   pull: 'Take down',
   pullTitle: 'Why are you taking it down?',
-  pullHint: 'This takes it out of the feed and moves %{venue} down one level. The reason goes to the venue as a message.',
+  pullHint: 'This takes it out of the feed and moves %{venue} down one level. The reason goes to the place as a message.',
   pulled: 'Taken down. %{venue} is one level down.',
-  pullHintPlace: 'This takes the description down (the place stays) and moves %{venue} down one level. The reason goes to the venue as a message.',
+  pullHintPlace: 'This takes the description down (the place stays) and moves %{venue} down one level. The reason goes to the place account as a message.',
 
   threadDone: 'Done, no reply needed',
   threadDoneToast: 'Done',
@@ -296,7 +296,7 @@ export const en: typeof de = {
   declined: 'Declined.',
   joinedLive: '%{name} is in and live.',
   joinedHidden: '%{name} is in. The place is still hidden.',
-  joinedLine: '%{name} is a venue now.',
+  joinedLine: '%{name} is a place now.',
   claimed: 'Accepted. The place now belongs to %{name}.',
   askFirst: 'Ask first',
 
@@ -312,7 +312,7 @@ export const en: typeof de = {
     'rate limited': 'Too many mails at once into this conversation.',
     automated: 'Automated mail to our contact address, such as a confirmation code. We don’t answer it.',
   },
-  attachTo: 'Which venue is it from?',
+  attachTo: 'Which place is it from?',
   attach: 'Assign',
   attached: 'Assigned. The mail is in the conversation now.',
   noText: 'The mail has no text we could use.',

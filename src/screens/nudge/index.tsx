@@ -35,19 +35,21 @@ export function Nudge({ from }: { from: NudgeTrigger }) {
       kind="moment"
       hero={<WavingHand size={markSize.md} wave={1} />}
       title={t(`nudge.${from}.title`)}
-      body={t(`nudge.${from}.body`)}
-      actions={
-        <Button
-          variant="plain"
-          tone="secondaryLabel"
-          label={t('auth.emailToggle')}
-          onPress={() => {
-            toEmail.current = true;
-            router.replace('/welcome?email=1' as Href);
-          }}
-        />
-      }>
-      <ProviderButtons reserve />
+      body={t(`nudge.${from}.body`)}>
+      <ProviderButtons
+        reserve
+        more={
+          <Button
+            // The accent, not grey: a real way in for people without Apple or Google, not small print.
+            variant="plain"
+            label={t('auth.emailToggle')}
+            onPress={() => {
+              toEmail.current = true;
+              router.replace('/welcome?email=1' as Href);
+            }}
+          />
+        }
+      />
     </Sheet>
   );
 }

@@ -7,5 +7,5 @@ import { t } from '@/i18n';
  * @not A route's own error boundary (`RouteError`). A failed load or an empty result inside a screen (`Message`, `OfflineMessage`).
  */
 export function RootError({ retry }: { retry: () => void }) {
-  return <ScreenMessage icon="offline" title={t('site.lost.broken.title')} body={t('site.lost.broken.body')} action={{ label: t('site.lost.retry'), onPress: retry }} />;
+  return <ScreenMessage icon="warning" title={t('site.lost.broken.title')} body={t('site.lost.broken.body')} action={{ label: t('site.lost.retry'), onPress: retry, variant: 'tonal' }} />;
 }

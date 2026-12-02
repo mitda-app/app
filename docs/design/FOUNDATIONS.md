@@ -6,7 +6,7 @@
 
 - The colours as plain values and the pairing allow-list are in `src/constants/palette.ts` (no imports, so the check and its test can read it). The app still imports everything from the theme.
 - **One entry point: `src/constants/theme.ts`** (implemented 2026-11-25). Don't add a second `src/theme/` folder. If it grows past ~200 lines, split it into `src/constants/theme/{colors,type,space,motion}.ts` with an `index.ts`, keeping the same import path.
-- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `brandArt`, `brandSurface`, `usePoster()`, `type`, `space`, `radius`, `shadow`, `touchTarget`, `control`, `titleBar`, `MaxContentWidth`, `icons`, `iconSize`, `filledIcons`, `withAlpha`, `stateLayer`, `detailHeroMax`, `mapBase` (the MapLibre base map's colours, Apple Maps look); chrome: `stackScreenOptions` / `useStackScreenOptions()`, `navigationTheme()`, `noBarTitle`, `sheetScreenOptions`, `sheetFrame`, `liquidGlass` / `glassSheet`; motion ([MOTION.md](MOTION.md#2-tokens)): `spring`, `ease`, `duration`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`.
+- Exports: `colors` (semantic, static-safe), `useBrand()` (brand light/dark pairs, hook-only), `brandArt`, `brandSurface`, `usePoster()`, `type`, `space`, `radius`, `shadow`, `touchTarget`, `control`, `titleBar`, `MaxContentWidth`, `icons`, `iconSize`, `outlineIcons`, `withAlpha`, `stateLayer`, `detailHeroMax`, `mapBase` (the MapLibre base map's colours, Apple Maps look); chrome: `stackScreenOptions` / `useStackScreenOptions()`, `navigationTheme()`, `noBarTitle`, `sheetScreenOptions`, `sheetFrame`, `liquidGlass` / `glassSheet`; motion ([MOTION.md](MOTION.md#2-tokens)): `spring`, `ease`, `duration`, `stagger`, `pop`, `shuffle`, `wave`, `stickerFloat`, `marquee`.
 - Web: semantic colors are CSS variables (`var(--label)` …) defined in `src/global.css` with a `prefers-color-scheme` block, so they need no hook and survive static rendering. The brand and poster palettes are CSS variables too (`src/global.css` "Brand palette"); the palette test fails when they differ from `canvas`, `brandPalette` or `posterPalette`.
 - `withAlpha(color, alpha)` is the one way to tint a palette colour (hex gets an alpha suffix; on web the colour is a CSS variable and is mixed). No hand-written `rgba` or hex-plus-alpha strings for palette colours.
 - Shared components: the catalogue is [COMPONENTS.md](COMPONENTS.md). A thing that appears twice is one shared component; screens compose them. Helpers: `utils/haptics.ts` (`haptic.*`), `utils/confirm.ts` (`confirm`), `utils/share.ts` (`shareLink`, `openInMaps`).
@@ -23,7 +23,7 @@
 |---|---|---|---|
 | `background` | `#FFFCFD` / `#0D090B` | `surface` | Screen background (plain) |
 | `groupedBackground` | `#F8F3F5` / `#070506` | `surfaceContainerLow` | Screens made of grouped lists |
-| `surface` | `#F7F1F4` / `#1C1619` | `surfaceContainer` | Feed cards, deal box background |
+| `surface` | `#F7F1F4` / `#1C1619` | `surfaceContainer` | Feed cards, a deal's tier rows |
 | `surfaceRaised` | `#FFFFFF` / `#2A2227` | `surfaceContainerHigh` | Floating-control fallback, raised rows |
 | `fill` | `#EEE6EA` / `#382F34` | `surfaceContainerHighest` | Unselected filter capsule, skeletons |
 | `label` | `#2A0A1E` ink / `#FFF5FA` | `onSurface` | Primary text |
@@ -50,19 +50,19 @@ Three brand colours with fixed roles: **Electric Blue = action, Flamingo = brand
 | `selected` | `#2A0A1E` Ink | `#FAC7E1` Flamingo | A picked chip, the filter disc, checks, saved, the tab bar's selected icon (iOS, web) |
 | `onSelected` | `#FAC7E1` | `#2A0A1E` | Text/icons on `selected` (12.3:1) |
 | `onAccent` | `#FFFFFF` | `#FFFFFF` | Text/icons on `accent` |
-| `accentContainer` | `#FAC7E1` Flamingo | `#3A1430` | Deal box, sticker backgrounds, image fallback, brand surfaces |
+| `accentContainer` | `#FAC7E1` Flamingo | `#3A1430` | Sticker backgrounds, image fallback, brand surfaces |
 | `onAccentContainer` | `#2A0A1E` Ink | `#FAC7E1` | Text on `accentContainer` |
-| `deal` | `#A5467C` Plum | `#A5467C` | Deal burst (the signature deal marker) |
+| `deal` | `#A5467C` Plum | `#A5467C` | The deal: its "4+" mark, a card's hem, the picked tier, the live screen |
 | `onDeal` | `#FFFFFF` | `#FFFFFF` | Text on `deal` |
 | `dealText` | `#A5467C` Plum | `#E58BBE` light plum | Deal lines as text (feed card), 5:1 / 7:1 on `surface` |
 
 - All text pairs meet WCAG AA (≥ 4.5:1). The dark `accent` is picked so both white text on it (4.6:1) and accent text on black (4.6:1) pass. On dark cards (`surface`), use accent as a fill, not as text (3.7:1).
 - `deal` vs. black background is 3.8:1: fine for the burst shape, never for text.
 - **Never put `accent` and `deal` on each other** (1.1:1, they flicker).
-- **Budget: max 2 brand-filled *controls* per screen** (e.g. one CTA + one active filter pill). Pictures don't count: brand art, the kind pill and the deal sticker on a card or hero are content (owner, 2026-11-26: "more of our colours").
+- **Budget: max 2 brand-filled *controls* per screen** (e.g. one CTA + one active filter pill). Pictures don't count: brand art, the kind pill, the proof sticker and a card's deal hem are content (owner, 2026-11-26: "more of our colours").
 - **Category colours** (`categoryColors`, `categoryFamily`, `categoryColor(categories)`): six families, each `soft` (an area, with `categoryColors.on` ink text, ≥ 12:1) and `strong` (a shape or map pin, never text). Families and where they appear: [BRAND.md](BRAND.md#category-colours-owner-2026-11-27). Fixed in light and dark. `Chip` takes `category` and fills with the soft colour when picked.
 - **Map pins** (`mapPin`): the category's `strong` colour. A deal is the deal glyph in the pin on iOS, a larger pin with a thicker ring on Android (`dealRadius`, `dealStroke`) and a larger marker on web (`dealScale`).
-- **Brand art** (`brandArtFor(kind, categories)` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in the category's colours, the same in light and dark. Events have the soft colour as ground, places are ink with the strong colour as the circle, so the kind still reads from the picture. The kind pill on top: Event = ink, Ort = flamingo. The deal sticker (`DealSticker`): a plum pill with a white edge, tilted 4°.
+- **Brand art** (`brandArtFor(kind, categories)` in the theme, `src/components/media.tsx`): the picture of an entry without a photo. Two circles and the category mark in the category's colours, the same in light and dark. Events have the soft colour as ground, places are ink with the strong colour as the circle, so the kind still reads from the picture. The kind pill on top: Event = ink, Ort = flamingo. A deal sits under the picture as the card's plum hem (`DealHem`), never on it.
 - iOS and web: the tab bar's selected tint is `selected`; toolbar/header icons stay monochrome (Liquid Glass rule).
 - Android: native controls use dynamic `primary`. The accent appears only on our own content components and the FAB.
 
@@ -77,7 +77,7 @@ An allow-list (owner, 2026-11-30): a text or icon colour may sit on a surface on
 | `accentContainer` | `onAccentContainer` |
 | `selected` | `onSelected` |
 | `accent` (blue fill) | `onAccent` (white) |
-| `deal` (plum fill), the deal sticker | `onDeal` (white) |
+| `deal` (plum fill): the deal mark, a card's hem, the picked tier, the live screen | `onDeal` (white) |
 | Soft: flamingo, a category's `soft`, the proof sticker | Ink only: `brandSurface.ink`, `categoryColors.on`, `onSoft.*`. Never blue, plum or the canvas labels |
 | The sign of the night (`signColors`) | Full ink only |
 | Ink: `brandSurface.ink`, the event kind pill | Flamingo, a category's `soft`, `onInk` / `onInkMuted` |
@@ -99,9 +99,9 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 
 | Role (`variant`) | iOS (HIG style) | Android (M3 role) | Use |
 |---|---|---|---|
-| `poster` | 44/50 (Android, web: 55), **Unbounded ExtraBold**, −1 tracking | same | The poster headline on sign-in and setup ("Bist du mitda?"), the number of a hero `Stepper` |
-| `display` | 34/41, same font, −0.5 tracking | 36/44, same font | Screen titles (tab roots, pushed consumer pages), `ask` sheet titles |
-| `displaySmall` | 24/28, same font (Android, web: 30) | same | Deal headline, `moment` sheet titles, `editorial` section headers |
+| `poster` | 44/50 (Android, web: 55), **Unbounded ExtraBold**, −0.5 tracking (web: −1) | same | The poster headline on sign-in and setup ("Bist du mitda?"), the number of a hero `Stepper` |
+| `display` | 34/41, same font, no tracking (web: −0.5) | 36/44, same font | Screen titles (tab roots, pushed consumer pages), `ask` sheet titles |
+| `displaySmall` | 24/28, same font (Android, web: 30), no tracking (web: −0.3) | same | Deal headline, `moment` sheet titles, `editorial` section headers |
 | `displayStub` | 17/22, same font | same | The time on feed cards ("ticket stub"), short numbers only |
 | `title` | 22/28 Bold (title2) | 24/32 Regular (headlineSmall) | Section titles inside content |
 | `headline` | 17/22 Semibold (headline) | 16/24 Medium (titleMedium) | Card titles, row titles |
@@ -109,7 +109,7 @@ Sizes are at the default text size. Everything scales with the user's setting (D
 | `subhead` | 15/20 Regular (subheadline) | 14/20 Regular (bodyMedium) | Meta (time · venue), descriptions |
 | `label` | 15/20 Semibold | 14/20 Medium (labelLarge) | Buttons, chips, badges |
 | `caption` | 12/16 Regular (caption1) | 12/16 Regular (bodySmall) | Fine print (deal conditions, attribution) |
-| `captionStrong` | 12/16 Semibold | same | Pills and stickers on pictures (kind pill, deal sticker) |
+| `captionStrong` | 12/16 Semibold | same | Pills and stickers on pictures (kind pill, proof sticker), the perk on a rail card's deal hem |
 
 - **Screen titles** (owner, 2026-11-26; same rule as [PLATFORMS.md](PLATFORMS.md#navigation-structure)). No native large titles anywhere. Tab roots: `display` title at the top of the content, scrolling away with it, only controls pinned (`TitledScreen`, owner 2026-11-27), no native bar (Suche's carries only the search field). Pushed consumer pages: native bar with only the back button; `Page` sets `title` (back labels, web tab) with `headerTitle: ''` and shows the name once as a `display` title in the content (`PageTitle`, `accessibilityRole="header"`). Dashboard pages: the native bar title, no display title. Never both a bar title and a display title.
 - **Display titles** spread `titleBreak()` (`screen-title.tsx`): break between words first, hyphenate a long compound, never mid-word. On web the page's own content carries the only h1 (`noBarTitle` keeps the stack's bar title empty).
@@ -166,11 +166,12 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 | Element | iOS | Android |
 |---|---|---|
-| Feed card, deal box | `xl` 20 | `xl` 20 |
+| Feed card, a deal's tier rows | `xl` 20 | `xl` 20 |
 | Image inside a padded card | concentric: outer − padding (20 − 8 = `md` 12) | same |
 | Filter toggle | `full` capsule | `sm` 8 (M3 chip, system-drawn) |
 | Button | `full` (system) | `full` (M3 Expressive, system) |
-| Sticker and pill on a picture (deal sticker, kind pill) | `full` capsule | same |
+| Sticker and pill on a picture (proof sticker, kind pill) | `full` capsule | same |
+| The deal mark "4+" (`DealMark`) | `md` 12 | same |
 | Badge (price, age, category) | `sm` 8 | `sm` 8 |
 | Floating control | `full` capsule / circle | `lg` 16 (FAB, system) |
 | Sheets, dialogs, menus | system | system |
@@ -188,7 +189,7 @@ Matches the M3 corner scale (extra-small…extra-large, large-increased = 20).
 
 - `SymbolView` from `expo-symbols` with a per-platform name: `name={{ ios: 'calendar.badge.plus', android: 'calendar_add_on', web: 'calendar_add_on' }}`. Keep the mapping for each icon in one place (an `icons` map in the theme), not scattered.
 - Sizes (`iconSize`): `inline` 16 (with caption), `body` 20 (with body), `button` 24 (buttons, toolbar), `hero` 28 (empty states/hero), `art` 44 (the category mark on brand art).
-- Weight matches adjacent text. Outline when inactive, `.fill` / filled when selected. On Android and web an "on" state whose Material glyph has no filled name of its own is listed in `filledIcons` and drawn in the filled style. The Entdecken tab icon is `explore` (a compass on Android).
+- Weight matches adjacent text. **Icons are filled** (owner, 2026-12-01): the `.fill` SF Symbol where one exists, Material Symbols' filled style on Android and web. The outline is only the "off" half of an on/off pair (save / saved, add to plan / in plan), listed in `outlineIcons`. Tab bars: filled in both states, the tint marks the selected one. The Entdecken tab icon is `explore` (a compass on Android).
 - iOS symbol effects carry meaning (see [MOTION.md](MOTION.md#symbol-effects)). Every icon-only control has an `accessibilityLabel`.
 
 ## Imagery
@@ -208,8 +209,8 @@ A home-screen widget can't read the theme at runtime, so its values are one plai
 Only in content, only these devices:
 
 1. **Display font** on hero titles (above).
-2. **Sticker badges.** Qualitative signals from PRODUCT §4 ("Geheimtipp", "Neu", "Heute fast ausgebucht", "Kostenlos"). Rendered as small `captionStrong` pills on images. The one built so far is the deal sticker (`DealSticker` in `src/components/media.tsx`): plum with a 2 px white edge (`brandArt.sticker`), `radius.full`, `shadow.sticker`, rotated **4°**, with the deal icon and the group size. Interest stickers on the brand screens take their tilt from `stickerTilt`. Max **one sticker per card**, only on imagery.
-3. **Deal burst.** The deal marker is a burst/cookie shape (M3 Expressive shape language) in `deal` (plum) with `onDeal` text, shipped as an SVG asset rendered with `expo-image`. It's identical on all platforms because it is brand content. This is our signature element.
+2. **Sticker badges.** Qualitative signals from PRODUCT §4 ("Geheimtipp", "Neu", "Heute fast ausgebucht", "Kostenlos"). Rendered as small `captionStrong` pills on images. The one built so far is the proof sticker (`ProofSticker` in `src/components/media.tsx`): flamingo with a 2 px white edge, `radius.full`, `shadow.sticker`, tilted. The deal has no sticker (owner, 2026-12-01): it is the card's plum hem. Interest stickers on the brand screens take their tilt from `stickerTilt`. Max **one sticker per card**, only on imagery.
+3. **The deal mark.** The group size as "4+" in the display font (`displayStub`) on plum: a rounded tile (`DealMark`) at the head of each tier row, set straight on the card's plum hem (`DealHem`). On the plum row of the tier that is yours it turns flamingo with ink. Identical on all platforms because it is brand content; it replaced the tilted deal sticker and the ticket with a tear line (owner, 2026-12-01). The time ring (`TimeRing`, `timeRing` token: `max` 248 pt, `stroke` 12) carries the deal's deadlines.
 4. **Springy rewards.** Expressive springs + haptic + symbol effect only on the rare moments listed in [MOTION.md](MOTION.md#delight-moments). Text and cards never scale past 100 %; only brand art overshoots (`Pop`, `pop` token).
 5. **Voice.** Short, local, witty, du-form (PRODUCT P4). Emoji are allowed inside editorial copy (Drop descriptions), never as UI icons, and max one per text block.
 6. **Empty and error states** get personality ("Heute ist Chemnitz im Winterschlaf. Wie wär's mit dem Wochenende?") plus one concrete next action.

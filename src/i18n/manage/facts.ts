@@ -1,7 +1,7 @@
 // Fact cells and their editors (src/screens/manage/facts/, tile.tsx, the route /fact).
 export const de = {
   state: { missing: 'fehlt', guess: 'ungeprüft', waiting: 'wartet auf Prüfung' },
-  origin: { venue: 'Venue', admin: 'Wir', source: 'Quelle', ai: 'KI', stock: 'Symbolbild', default: 'Standard' },
+  origin: { venue: 'Place', admin: 'Wir', source: 'Quelle', ai: 'KI', stock: 'Symbolbild', default: 'Standard' },
   why: { notTried: 'noch nicht gelesen', sourceNone: 'Quelle hatte nichts', aiNone: 'KI hat nichts geschrieben' },
   label: {
     name: 'Name',
@@ -19,7 +19,7 @@ export const de = {
     title: 'Titel',
     startsAt: 'Beginn',
     endsAt: 'Ende',
-    place: 'Ort',
+    place: 'Place',
     price: 'Eintritt',
     age: 'Alter',
     ticketUrl: 'Tickets',
@@ -42,7 +42,7 @@ export const de = {
     changedEmpty: 'Inzwischen geändert. Jetzt steht dort nichts mehr.',
     waiting: 'Unten steht die Änderung, die noch auf Prüfung wartet.',
     hasEnd: 'Mit Ende',
-    imageLinkOnly: 'Ohne Venue geht nur ein Link, kein Upload.',
+    imageLinkOnly: 'Ohne Place-Konto geht nur ein Link, kein Upload.',
   },
   gone: 'Das gibt es nicht mehr.',
   loading: 'Wird geladen',
@@ -50,7 +50,7 @@ export const de = {
 
 export const en: typeof de = {
   state: { missing: 'missing', guess: 'unchecked', waiting: 'waiting for review' },
-  origin: { venue: 'Venue', admin: 'Us', source: 'Source', ai: 'AI', stock: 'Stock picture', default: 'Default' },
+  origin: { venue: 'Place', admin: 'Us', source: 'Source', ai: 'AI', stock: 'Stock picture', default: 'Default' },
   why: { notTried: 'not read yet', sourceNone: 'the source had none', aiNone: 'the AI wrote none' },
   label: {
     name: 'Name',
@@ -89,7 +89,7 @@ export const en: typeof de = {
     changedEmpty: 'Changed in the meantime. It is empty now.',
     waiting: 'Below is the change that is still waiting for review.',
     hasEnd: 'With an end',
-    imageLinkOnly: 'Without a venue only a link works, no upload.',
+    imageLinkOnly: 'Without a place account only a link works, no upload.',
   },
   gone: 'This no longer exists.',
   loading: 'Loading',

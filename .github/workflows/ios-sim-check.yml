@@ -1,19 +1,34 @@
 # Smoke test of the standalone Release app on an iOS Simulator: does it launch and keep running with no dev server?
+# Then a screenshot tour of every guest page in light and dark (.maestro/tour.yaml), for UI review.
 # Uploads screenshots, the app log and any crash report. Run manually.
 # The compiled app is cached by native fingerprint: a JS-only change just re-bundles JS into it (~5-8 min); a native change rebuilds (~20-25 min).
+# Changed the build step? Bump the v1 in the cache key.
 name: iOS simulator check
 
-on: workflow_dispatch
+on:
+  workflow_dispatch:
+    inputs:
+      flow:
+        description: tour = every guest page, detail = event, place and a collected plan, all = both
+        type: choice
+        options: [tour, detail, all]
+        default: tour
 
 jobs:
   check:
     runs-on: macos-latest
-    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [light, dark]
+    timeout-minutes: 150
     env:
       EXPO_PUBLIC_CONVEX_URL: ${{ vars.EXPO_PUBLIC_CONVEX_URL }}
       EXPO_PUBLIC_CONVEX_SITE_URL: ${{ vars.EXPO_PUBLIC_CONVEX_SITE_URL }}
       EXPO_PUBLIC_CONVEX_HTTP_URL: ${{ vars.EXPO_PUBLIC_CONVEX_HTTP_URL }}
       EXPO_PUBLIC_WEB_URL: ${{ vars.EXPO_PUBLIC_WEB_URL }}
+      MAESTRO_CLI_NO_ANALYTICS: 1
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
     steps:
       - uses: actions/checkout@v4
       - uses: maxim-lobanov/setup-xcode@v1
@@ -32,7 +47,7 @@ jobs:
         uses: actions/cache/restore@v4
         with:
           path: app/mitda.app
-          key: ios-sim-app-${{ env.FP }}-${{ hashFiles('.github/workflows/ios-sim-check.yml') }}
+          key: ios-sim-app-v1-${{ env.FP }}
       - if: steps.cache.outputs.cache-hit != 'true'
         run: npx expo prebuild --platform ios --clean
       # Ad-hoc signed (no Apple account): an unsigned app has no keychain entitlement, unlike the Feather-signed IPA.
@@ -60,8 +75,18 @@ jobs:
       - name: Launch and capture
         run: |
           mkdir out
-          UDID=$(xcrun simctl list devices available -j | jq -r '[.devices[][] | select(.name | startswith("iPhone"))][0].udid')
+          # Newest iOS runtime (the first listed can be an old one), a plain iPhone 17 when there is one.
+          DEVICE=$(xcrun simctl list devices available -j | jq -c '.devices | to_entries | map(select(.key | test("iOS"))) | sort_by(.key | [scan("[0-9]+") | tonumber]) | last
+            | .key as $os | [.value[] | select(.name | startswith("iPhone"))] | (map(select(.name == "iPhone 17"))[0] // .[0]) | {udid, name, os: $os}')
+          echo "$DEVICE" | tee out/device.json
+          UDID=$(echo "$DEVICE" | jq -r .udid)
+          echo "UDID=$UDID" >> "$GITHUB_ENV"
           xcrun simctl boot "$UDID" && xcrun simctl bootstatus "$UDID"
+          # German, in Chemnitz, with a clean status bar: what people there see.
+          xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLanguages -array de
+          xcrun simctl spawn "$UDID" defaults write "Apple Global Domain" AppleLocale -string de_DE
+          xcrun simctl location "$UDID" set 50.8323,12.9253
+          xcrun simctl status_bar "$UDID" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
           xcrun simctl install "$UDID" app/mitda.app
           xcrun simctl spawn "$UDID" log stream --style compact --predicate 'process == "mitda"' > out/app.log 2>&1 &
           xcrun simctl launch "$UDID" de.mitda.app
@@ -70,9 +95,24 @@ jobs:
           cp ~/Library/Logs/DiagnosticReports/mitda* out/ 2>/dev/null || true
           # Still running after 45 s = it got past startup without a crash.
           xcrun simctl spawn "$UDID" launchctl list | grep -q de.mitda.app && echo "RUNNING" | tee out/status.txt || { echo "NOT RUNNING" | tee out/status.txt; exit 1; }
+      - name: Install Maestro
+        run: |
+          curl -fsSL "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+      # Maestro keeps the screenshots in its own folder, under the path the flow names.
+      - name: Tour
+        continue-on-error: true
+        run: |
+          xcrun simctl ui "$UDID" appearance ${{ matrix.mode }}
+          for f in ${{ inputs.flow == 'all' && 'detail tour' || inputs.flow }}; do maestro --udid "$UDID" test -e MODE=${{ matrix.mode }} .maestro/$f.yaml || true; done
+      - if: always()
+        run: |
+          mkdir -p out/tour out/maestro
+          find ~/.maestro/tests -path '*takeScreenshot*' -name '*.png' -exec cp {} out/tour/ \; || true
+          find ~/.maestro/tests -name '*.log' -exec cp {} out/maestro/ \; || true
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-sim-check
+          name: ios-sim-check-${{ matrix.mode }}
           path: out
           retention-days: 7

@@ -19,7 +19,7 @@ import { hit, tryHit } from './lib/rateLimit';
 import { NOTE_MAX, ROUND_REASON_DEFAULT, ROUND_REASONS } from './lib/report';
 import { roundLivePayload, type RoundLiveState } from './lib/roundLive';
 import { expoSend, isExpoToken } from './lib/send';
-import { ageOf, checkMeet, checkRound, checkTags, firstName, isAdult, isSay, meetAtOf, ROUND_MAX_SPOTS, sayOpen, type Say } from './lib/social';
+import { ageOf, checkMeet, checkRound, checkTags, firstName, homeFrom, isAdult, isSay, meetAtOf, ROUND_MAX_SPOTS, sayOpen, type Say } from './lib/social';
 import { isPub } from './lib/surprise';
 import { CITY_TZ, DAY, deDate, endOf, MIN } from './lib/time';
 import { metersApart } from './lib/town';
@@ -33,7 +33,7 @@ const MEET_PLACES = 6;
 const blocked = (a: Doc<'users'>, b: Doc<'users'>) => !!a.crewRemoved?.includes(b._id) || !!b.crewRemoved?.includes(a._id);
 // Builds from before v2 have no /r route: the event page with `?round=` opens the round page in new builds, and is
 // simply the event page in old ones. Switch to `/r/<id>` once MIN_API_LEVEL leaves those builds behind.
-const roundUrl = (round: Pick<Doc<'rounds'>, '_id' | 'eventId'>) => `/e/${round.eventId}?round=${round._id}`;
+export const roundUrl = (round: Pick<Doc<'rounds'>, '_id' | 'eventId'>) => `/e/${round.eventId}?round=${round._id}`;
 
 /** Everyone accepted (at most the spots), then up to 50 requests: pending ones never push accepted ones out of the read. */
 export async function membersOf(ctx: QueryCtx, roundId: Id<'rounds'>) {
@@ -296,6 +296,9 @@ export const get = query({
       who: inside ? await Promise.all((await visibleIds(ctx, me, [round.hostId, ...accepted.map((m) => m.userId)], user)).map((uid) => person(uid, uid === round.hostId))) : [],
       requests: my === 'host' ? await Promise.all(members.filter((m) => m.status === 'pending').map(async (m) => ({ _id: m._id, userId: m.userId, name: firstName((await user(m.userId))?.name) }))) : [],
       canSay: inside && sayOpen(meetAt, now) && event.status === 'published',
+      // "Bin daheim" (2026-12-01): open longer than the other messages, and leads them once the evening winds down.
+      canHome: inside && sayOpen(meetAt, now, 'home') && event.status === 'published',
+      homeFirst: now >= homeFrom(event),
       live: inside ? { ...(await stateOf(ctx, round, { event, members, says, user })), status: 'on' as const } : null,
     };
   },
@@ -475,8 +478,9 @@ export const leave = mutation({
 });
 
 /**
- * A quick message on the night ("Bin da", "10 Min später", "Wo seid ihr?"): replaces the person's last one, tells the
- * others in the round by push, and updates the live surfaces. Presets only (SAYS): this is no chat.
+ * A quick message on the night ("Bin da", "10 Min später", "Wo seid ihr?", "Bin daheim"): replaces the person's last
+ * one, tells the others in the round by push, and updates the live surfaces. Presets only (SAYS): this is no chat.
+ * New builds send "Bin daheim" through `home.say`, which tells the crew too; this takes it as well.
  */
 export const say = mutation({
   args: { roundId: v.id('rounds'), say: v.string() },
@@ -486,27 +490,66 @@ export const say = mutation({
     const round = await ctx.db.get(roundId);
     const event = round && (await ctx.db.get(round.eventId));
     if (!round || !event) throw new ConvexError('unknown round');
-    const accepted = (await membersOf(ctx, round._id)).filter((m) => m.status === 'accepted').map((m) => m.userId);
-    const inside = [round.hostId, ...accepted];
-    if (!inside.includes(user._id)) throw new ConvexError('unknown round');
-    if (!sayOpen(meetAtOf(event.startsAt, round.meetLead), Date.now()) || event.status !== 'published') throw new ConvexError('not tonight');
-    await hit(ctx, `say:${round._id}:${user._id}`, 20, DAY);
-    const old = (await saysOf(ctx, round._id)).find((s) => s.userId === user._id);
-    if (old?.say === say) return; // the same again tells nobody anything new
-    if (old) await ctx.db.patch(old._id, { say, at: Date.now() });
-    else await ctx.db.insert('roundSays', { roundId: round._id, userId: user._id, say, at: Date.now() });
-    const name = firstName(user.name);
-    const copy: Record<Say, string> = {
-      onWay: `${name} ist unterwegs`,
-      here: `${name} ist da`,
-      late: `${name} kommt 10 Min später`,
-      where: `${name} fragt: Wo seid ihr?`,
-      cantMake: `${name} schafft’s leider nicht`,
-    };
-    await pushTo(ctx, inside.filter((id) => id !== user._id), copy[say], event.title, roundUrl(round));
-    await pushLive(ctx, round);
+    if (!(await insideOf(ctx, round)).includes(user._id)) throw new ConvexError('unknown round');
+    if (!sayOpen(meetAtOf(event.startsAt, round.meetLead), Date.now(), say) || event.status !== 'published') throw new ConvexError('not tonight');
+    await tell(ctx, user, round, event, say);
   },
 });
+
+/** The host and everyone accepted. */
+const insideOf = async (ctx: QueryCtx, round: Doc<'rounds'>) => [round.hostId, ...(await membersOf(ctx, round._id)).filter((m) => m.status === 'accepted').map((m) => m.userId)];
+
+/**
+ * Stores `say` as the person's newest message in the round and updates the live surfaces; `push` (default) also tells
+ * the others. Returns whether it was new: the same message again tells nobody anything.
+ */
+export async function tell(ctx: MutationCtx, user: Doc<'users'>, round: Doc<'rounds'>, event: Doc<'events'>, say: Say, push = true) {
+  await hit(ctx, `say:${round._id}:${user._id}`, 20, DAY);
+  const old = (await saysOf(ctx, round._id)).find((s) => s.userId === user._id);
+  if (old?.say === say) return false;
+  if (old) await ctx.db.patch(old._id, { say, at: Date.now() });
+  else await ctx.db.insert('roundSays', { roundId: round._id, userId: user._id, say, at: Date.now() });
+  const name = firstName(user.name);
+  const copy: Record<Say, string> = {
+    onWay: `${name} ist unterwegs`,
+    here: `${name} ist da`,
+    late: `${name} kommt 10 Min später`,
+    where: `${name} fragt: Wo seid ihr?`,
+    cantMake: `${name} schafft’s leider nicht`,
+    home: `${name} ist daheim`,
+  };
+  if (push) await pushTo(ctx, (await insideOf(ctx, round)).filter((id) => id !== user._id), copy[say], event.title, roundUrl(round));
+  await pushLive(ctx, round);
+  return true;
+}
+
+/**
+ * "Bin daheim" (convex/home.ts): the rounds `me` is in (host or accepted) where it is open now, each with the others in
+ * it that `me` may see. Cancelled events are out: nobody met.
+ */
+export async function homeRounds(ctx: QueryCtx, me: Doc<'users'>, now: number) {
+  const [hosted, joined] = await Promise.all([
+    ctx.db
+      .query('rounds')
+      .withIndex('by_host', (q) => q.eq('hostId', me._id))
+      .take(50),
+    ctx.db
+      .query('roundMembers')
+      .withIndex('by_user', (q) => q.eq('userId', me._id))
+      .take(50),
+  ]);
+  const rounds = [...hosted, ...(await Promise.all(joined.filter((m) => m.status === 'accepted').map((m) => ctx.db.get(m.roundId))))];
+  const out = await Promise.all(
+    rounds.map(async (round) => {
+      const event = round && (await ctx.db.get(round.eventId));
+      if (!round || !event || event.status !== 'published' || !sayOpen(meetAtOf(event.startsAt, round.meetLead), now, 'home')) return null;
+      const others = await visibleIds(ctx, me, (await insideOf(ctx, round)).filter((id) => id !== me._id));
+      const said = (await saysOf(ctx, round._id)).some((s) => s.userId === me._id && s.say === 'home');
+      return { round, event, others, said };
+    }),
+  );
+  return out.filter((r) => r !== null);
+}
 
 /**
  * "Melden": a report about one person in the round (`userId`; unset = the host, as builds before v2 send it). It lands

@@ -32,7 +32,7 @@ test('event changes: cancelled carries the reason, moved and new place say where
     body: 'Der Quizmaster ist krank.',
   });
   assert.deepEqual(copyOf({ kind: 'event.moved', title: 'Quiznacht', detail: 'Fr 21:00' }), { title: 'Neue Zeit: Quiznacht', body: 'Jetzt Fr 21:00' });
-  assert.deepEqual(copyOf({ kind: 'event.newPlace', title: 'Quiznacht', detail: 'Atomino' }), { title: 'Neuer Ort: Quiznacht', body: 'Jetzt: Atomino' });
+  assert.deepEqual(copyOf({ kind: 'event.newPlace', title: 'Quiznacht', detail: 'Atomino' }), { title: 'Neuer Place: Quiznacht', body: 'Jetzt: Atomino' });
 });
 
 test('approved item names the item', () => {

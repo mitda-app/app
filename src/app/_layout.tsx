@@ -29,8 +29,10 @@ import { convex } from '@/utils/convex';
 import { reportError, withErrorReports } from '@/utils/error-reports';
 import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
+import { HomeNudge } from '@/live/home-nudge';
 import { RoundLiveSync } from '@/live/round-live-sync';
 import { QuickActionRoutes } from '@/utils/quick-actions';
+import { noteReview } from '@/utils/store-review';
 // Sets up the Android Heimweg push task before any push arrives (docs/tech/TRANSIT.md "Live surface (native)").
 import '@/live/heimweg';
 import { WidgetSync } from '@/widgets/sync';
@@ -54,7 +56,10 @@ const fonts = process.env.EXPO_OS === 'web' ? { Unbounded_800ExtraBold, DMSans_4
  * in the app. Renders outside this layout's providers, so neither may need Convex.
  */
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
-  useEffect(() => void reportError(error), [error]); // caught here, so the reporter never sees it on its own
+  useEffect(() => {
+    reportError(error); // caught here, so the reporter never sees it on its own
+    noteReview('crash');
+  }, [error]);
   return <RootError retry={retry} />;
 }
 
@@ -99,6 +104,8 @@ function RootLayout() {
         {/* Android colours can't adapt in place (theme.ts `colors`), so a scheme switch remounts the screens. The
             navigation state lives in the container and stays: the same pages come back in the new colours. */}
         <ToastProvider key={process.env.EXPO_OS === 'android' ? (colorScheme ?? 'light') : undefined}>
+        {/* "Gut heimgekommen?": its toast needs the provider; web has no local notifications. */}
+        {process.env.EXPO_OS === 'web' ? null : <HomeNudge />}
         <Stack screenOptions={stackScreenOptions}>
           {/* Bottom tab bar; each tab's own stack owns its header. */}
           <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
@@ -136,6 +143,8 @@ function RootLayout() {
           <Stack.Screen name="place" options={{ title: t('filter.placeOpen'), ...sheetScreenOptions }} />
           {/* "Warum sehe ich das?" behind a pick's reason line (docs/tech/RANKING.md "Weniger davon"). */}
           <Stack.Screen name="why" options={{ title: t('less.title'), ...sheetScreenOptions }} />
+          {/* What a fact of an event or place page means: a tap on a glance chip, a tile or the awareness block. */}
+          <Stack.Screen name="facts" options={{ title: t('awareness.title'), ...sheetScreenOptions }} />
           <Stack.Screen name="report" options={{ title: t('report.link') }} />
           <Stack.Screen name="hours-thanks" options={{ title: t('hours.thanksTitle'), ...sheetScreenOptions }} />
           {/* Redeem a deal: group size in a sheet, then the live screen staff look at (docs/tech/MANAGE.md "Redemption"). */}
@@ -173,6 +182,7 @@ function RootLayout() {
           <Stack.Screen name="legal/partners" options={{ title: t('settings.partners'), headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}
           <Stack.Screen name="hallo" options={{ title: 'mitda', headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="hallo/creator" options={{ title: t('site.creator.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="hallo/testflight" options={{ title: t('site.beta.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />

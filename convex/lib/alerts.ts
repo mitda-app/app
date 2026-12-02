@@ -49,7 +49,7 @@ export function hoppers(rows: Activation[]): Alert[] {
   for (const [userId, list] of byUser) {
     list.sort((a, b) => a.at - b.at);
     const hit = list.some((r, i) => new Set(list.slice(i).filter((x) => x.at - r.at <= HOP_MS).map((x) => x.placeId)).size >= HOP_PLACES);
-    if (hit) out.push({ key: `hop:${userId}`, title: `Auffällig: 1 Konto, ${HOP_PLACES}+ Places in ${HOP_MS / MIN} min`, body: 'Deal-Aktivierungen an mehreren Orten fast gleichzeitig.', url: USERS_URL });
+    if (hit) out.push({ key: `hop:${userId}`, title: `Auffällig: 1 Konto, ${HOP_PLACES}+ Places in ${HOP_MS / MIN} min`, body: 'Deal-Aktivierungen an mehreren Places fast gleichzeitig.', url: USERS_URL });
   }
   return out;
 }

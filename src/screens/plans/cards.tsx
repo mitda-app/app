@@ -17,6 +17,7 @@ import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { stubLine } from '@/components/card-frame';
+import { phaseLabel } from '@/hooks/use-tonight';
 import { Media, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
 import { Appear, Pop, slide, Swap } from '@/components/motion';
@@ -290,6 +291,8 @@ export function RailPoster({ item }: { item: PosterItem }) {
   const event = item.kind === 'event';
   const place = event ? item.placeName : item.title;
   const share = useShareLink();
+  // While it is on (or about to be), the state stands alone: "Läuft gerade · Transit", not "Läuft gerade 23:00".
+  const when = item.startsAt != null ? (phaseLabel({ startsAt: item.startsAt, runsUntil: item.runsUntil }) ?? stubLine({ startsAt: item.startsAt, runsUntil: item.runsUntil })) : null;
   return (
     <RailCard
       href={event ? eventHref(item._id) : placeHref(item._id)}
@@ -301,7 +304,7 @@ export function RailPoster({ item }: { item: PosterItem }) {
       crop={item.crop}
       noImage={item.noImage}
       categories={item.categories}
-      line={item.startsAt != null ? [stubLine({ startsAt: item.startsAt, runsUntil: item.runsUntil }), item.placeName].filter(Boolean).join(' · ') : t('kind.place')}
+      line={when ? [when, item.placeName].filter(Boolean).join(' · ') : t('kind.place')}
       actions={[
         { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/${event ? 'e' : 'p'}/${item._id}`, item.title) },
         ...(place ? [{ title: t('action.maps'), icon: 'map' as const, onPress: () => void openPlaceInMaps(place, null) }] : []),

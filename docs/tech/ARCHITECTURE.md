@@ -67,11 +67,11 @@ Distance labels, "In der Nähe" and the map's locate button (`src/hooks/use-near
 - **The position stays on the device.** It is held in memory, never stored and never sent to Convex: distances are computed on the client from the `lat`/`lng` the queries already return. Only the answer is remembered (`mitda.near`), so later launches read the position again without asking (at start and whenever the app comes back to the front).
 - **Label:** up to 2 km "12 Min. zu Fuß" (straight line × 1.3 at 5 km/h, no routing), beyond that straight-line "4,5 km". A big site is measured to its nearest entrance or its edge and says "Du bist da" on it ([DATA_MODEL.md](DATA_MODEL.md#big-sites)).
 - **No location:** the home stop is the origin if one is set ([TRANSIT.md](TRANSIT.md)) and the label says "von zu Hause". With neither, there is no label.
-- **Sorting:** Entdecken's places are nearest first (except the Regenplan, which stays indoor first). The event timeline stays by time, search results keep their order.
+- **Sorting:** Entdecken's places are open first (open, opening later today, hours unknown, closed: `openRank`, convex/lib/hours.ts), and within that nearest first (except the Regenplan, which stays indoor first). The event timeline stays by time, search results keep their order.
 - **A "no"** gets one inline line with a way into the system settings, in that session only. After it the feed stops offering "In der Nähe"; the map's button still asks.
 - **Soft geofence:** located more than 25 km from our pins (today: the city centre), the same inline line says "Hier gibt’s uns noch nicht. Wir arbeiten dran." Nothing is blocked.
 - **Map:** the position is drawn by the map itself (Apple Maps, MapLibre's puck; on the web MapLibre's location dot).
-- The one exception is older: "Mein Standort verwenden" in the home sheet sends the position to our MOTIS proxy once to name it ([TRANSIT.md](TRANSIT.md#privacy-where-the-home-stop-lives)).
+- The one exception is older: "Meinen Standort verwenden" in the home sheet sends the position to our MOTIS proxy once to name it ([TRANSIT.md](TRANSIT.md#privacy-where-the-home-stop-lives)).
 
 ## Background job rules
 

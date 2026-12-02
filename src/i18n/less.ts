@@ -4,7 +4,7 @@ export const de = {
   title: 'Warum sehe ich das?',
   // One sentence per reason. Keys: the `Reason` kinds of convex/lib/rank.ts, `crew` for the crew line, `none` for a pick without a reason.
   why: {
-    follow: 'Weil du dem Ort oder den Leuten dahinter folgst. Was von ihnen kommt, zeigen wir dir zuerst.',
+    follow: 'Weil du dem Place oder den Leuten dahinter folgst. Was von ihnen kommt, zeigen wir dir zuerst.',
     interest: 'Weil %{category} dein Ding ist: Du hast es ausgesucht, oder du merkst dir so was öfter.',
     hype: 'Weil das gerade viele auf dem Schirm haben: Es wird oft gemerkt und eingeplant.',
     tier: 'Weil wir es für einen der besten Tipps halten. Den Platz kann niemand kaufen.',

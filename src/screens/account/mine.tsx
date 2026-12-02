@@ -1,12 +1,10 @@
-import { useMutation, useQuery } from 'convex/react';
+import { useQuery } from 'convex/react';
 import { reloadAppAsync } from 'expo';
 import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
-import * as Notifications from 'expo-notifications';
 import { type Href } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -15,7 +13,7 @@ import { Appear } from '@/components/motion';
 import { useToast } from '@/components/toast';
 import { Page } from '@/components/page';
 import { Segmented } from '@/components/segmented';
-import { space } from '@/constants/theme';
+import { useDropOptIn } from '@/hooks/use-drop-opt-in';
 import { useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
@@ -24,7 +22,6 @@ import { MyLists } from '@/screens/list';
 import { haptic, setHapticsEnabled } from '@/utils/haptics';
 import { resetTips } from '@/utils/tips';
 import { hapticsOn, saveAppearance, savedAppearance, savedLanguage, saveHaptics, saveLanguage, type Appearance, type Language } from '@/utils/prefs';
-import { syncPushToken } from '@/utils/push';
 
 export const FollowingScreen = () => (
   <Page title={t('social.crew.following')}>
@@ -39,9 +36,8 @@ export const SavedScreen = () => (
 );
 
 // The sender address from docs/tech/AUTH.md; the legal pages name it too (src/screens/legal).
-const CONTACT = 'hallo@mitda.de';
+export const CONTACT = 'hallo@mitda.de';
 const native = process.env.EXPO_OS !== 'web';
-const segment = { paddingHorizontal: space.lg, paddingVertical: space.md } as const;
 
 /** The phone's notification settings for mitda: on Android its own page (app info is two taps further), else the app's settings. */
 const openNotificationSettings = () =>
@@ -58,17 +54,10 @@ export function SettingsScreen() {
   const gate = useGate();
   const toast = useToast();
   const crew = useQuery(api.crew.list, me ? {} : 'skip');
-  const update = useMutation(api.users.updateProfile);
-  const [dropDenied, setDropDenied] = useState(false);
+  const { setDrop: saveDrop, denied: dropDenied } = useDropOptIn();
   const [appearance, setAppearance] = useState(savedAppearance);
   const [haptics, setHaptics] = useState(hapticsOn);
-  // Turning the Drop on needs the phone's permission; a refusal leaves it off and says where to change that.
-  const setDrop = async (on: boolean) => {
-    const granted = !on || !native || (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted;
-    setDropDenied(!granted);
-    if (on && granted) syncPushToken();
-    await update({ dropOptIn: on && granted }).catch(() => {});
-  };
+  const setDrop = (on: boolean) => saveDrop(on).catch(() => {});
   // Texts and date formats are read once at startup, so a new language means a quick restart.
   const setLanguage = (value: Language) => {
     saveLanguage(value);
@@ -82,37 +71,33 @@ export function SettingsScreen() {
       {/* What is there on opening is simply there; only the crew switch, which loads a moment later, fades in. */}
       <LayoutAnimationConfig skipEntering>
         {native ? (
-          <Section title={t('settings.appearance')}>
-            <View style={segment}>
-              <Segmented<Appearance>
-                options={[
-                  { value: 'system', label: t('settings.system') },
-                  { value: 'light', label: t('settings.light') },
-                  { value: 'dark', label: t('settings.dark') },
-                ]}
-                value={appearance}
-                onChange={(value) => {
-                  setAppearance(value);
-                  saveAppearance(value);
-                }}
-              />
-            </View>
+          <Section bare title={t('settings.appearance')}>
+            <Segmented<Appearance>
+              options={[
+                { value: 'system', label: t('settings.system') },
+                { value: 'light', label: t('settings.light') },
+                { value: 'dark', label: t('settings.dark') },
+              ]}
+              value={appearance}
+              onChange={(value) => {
+                setAppearance(value);
+                saveAppearance(value);
+              }}
+            />
           </Section>
         ) : null}
 
-        <Section title={t('settings.language')} footer={t('settings.languageHint')}>
-          <View style={segment}>
-            <Segmented<Language>
-              options={[
-                { value: 'system', label: t('settings.system') },
-                // Each language in its own name, so it can be found from the other one.
-                { value: 'de', label: 'Deutsch' },
-                { value: 'en', label: 'English' },
-              ]}
-              value={savedLanguage()}
-              onChange={setLanguage}
-            />
-          </View>
+        <Section bare title={t('settings.language')} footer={t('settings.languageHint')}>
+          <Segmented<Language>
+            options={[
+              { value: 'system', label: t('settings.system') },
+              // Each language in its own name, so it can be found from the other one.
+              { value: 'de', label: 'Deutsch' },
+              { value: 'en', label: 'English' },
+            ]}
+            value={savedLanguage()}
+            onChange={setLanguage}
+          />
         </Section>
 
         {/* Push only: the web has none, so nothing to switch there. */}
@@ -120,17 +105,18 @@ export function SettingsScreen() {
           <Section title={t('settings.notifications')} footer={dropDenied ? t('account.dropDenied') : undefined}>
             {/* The Drop is sent to accounts: guests get the sign-in sheet instead of a switch that can't be saved. */}
             {me ? (
-              <SwitchRow label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />
+              <SwitchRow icon="drop" label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />
             ) : (
               <ListRow icon="drop" title={t('account.drop')} subtitle={t('account.dropHint')} onPress={() => gate('follow')} />
             )}
-            <ListRow icon="bell" title={t('settings.systemNotifications')} onPress={openNotificationSettings} />
+            <ListRow icon="bell" title={t('settings.systemNotifications')} subtitle={t('settings.systemNotificationsHint')} accessory="external" onPress={openNotificationSettings} />
           </Section>
         ) : null}
 
         {native ? (
           <Section>
             <SwitchRow
+              icon="haptics"
               label={t('settings.haptics')}
               hint={t('settings.hapticsHint')}
               value={haptics}
@@ -148,6 +134,7 @@ export function SettingsScreen() {
             icon="repeat"
             title={t('settings.tipsReset')}
             subtitle={t('settings.tipsResetHint')}
+            accessory={null}
             onPress={() => {
               resetTips();
               haptic.success();
@@ -169,10 +156,10 @@ export function SettingsScreen() {
           <Section title={t('settings.legal')} footer={version ? t('settings.version', { version }) : undefined}>
             <ListRow icon="idCard" title={t('settings.imprint')} href={'/legal/imprint' as Href} />
             <ListRow icon="shield" title={t('settings.privacy')} href={'/legal/privacy' as Href} />
-            <ListRow icon="help" title={t('settings.terms')} href={'/legal/terms' as Href} />
-            <ListRow icon="store" title={t('settings.partners')} href={'/legal/partners' as Href} />
-            <ListRow icon="info" title={t('settings.credits')} href={'/legal/credits' as Href} />
-            <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} href={`mailto:${CONTACT}`} />
+            <ListRow icon="terms" title={t('settings.terms')} href={'/legal/terms' as Href} />
+            <ListRow icon="partnerTerms" title={t('settings.partners')} href={'/legal/partners' as Href} />
+            <ListRow icon="thanks" title={t('settings.credits')} href={'/legal/credits' as Href} />
+            <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} accessory="external" href={`mailto:${CONTACT}`} />
           </Section>
         </Appear>
       </LayoutAnimationConfig>

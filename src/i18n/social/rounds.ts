@@ -4,11 +4,16 @@ export const de = {
   // Guests and people without an age: the one line that says what an account buys here.
   guestHas: 'Hier suchen Leute noch Leute.',
   aroundHas: 'Leute suchen noch Leute zum Mitgehen.', // Pläne: the same line, without a "here"
-  guestNone: 'Allein da? Mach eine Runde auf.',
+  // Under "Runde aufmachen" while the event has no round yet.
+  openHint: 'Allein da? Finde Leute, die mitkommen.',
   ageHint: 'Runden gibt’s nur in deiner Altersgruppe.',
   join: 'Mitkommen',
   joinLabel: 'Bei %{name} mitkommen',
   open: 'Runde aufmachen',
+  newTitle: 'Neue Runde',
+  // The sheet when its link names no event.
+  missingTitle: 'Hier fehlt das Event.',
+  missing: 'Eine Runde machst du auf der Seite eines Events auf.',
   // "Lena + 2": the host and how many come along.
   title: '%{name} + %{count}',
   yours: 'Deine Runde',
@@ -95,8 +100,8 @@ export const de = {
     save: 'Speichern',
   },
   // Quick messages on the night (SAYS). `say*`: what you send; `status*`: how the others see it.
-  say: { here: 'Bin da', onWay: 'Bin unterwegs', late: '10 Min. später', where: 'Wo seid ihr?', cantMake: 'Schaff’s nicht' },
-  status: { here: 'Ist da · %{time}', onWay: 'Unterwegs', late: 'Kommt 10 Min. später', where: 'Fragt: Wo seid ihr?', cantMake: 'Schafft’s nicht' },
+  say: { here: 'Bin da', onWay: 'Bin unterwegs', late: '10 Min. später', where: 'Wo seid ihr?', cantMake: 'Schaff’s nicht', home: 'Bin daheim' },
+  status: { here: 'Ist da · %{time}', onWay: 'Unterwegs', late: 'Kommt 10 Min. später', where: 'Fragt: Wo seid ihr?', cantMake: 'Schafft’s nicht', home: 'Daheim · %{time}' },
   youHere: 'Du bist da',
   sayMore: 'Was anderes sagen',
   saySheet: 'Was gibt’s?',
@@ -131,7 +136,7 @@ export const de = {
     badTags: 'Höchstens drei, und nur aus der Liste.',
     badSign: 'Die Farbe kennt die App noch nicht.',
     badReason: 'Such einen Grund aus.',
-    generic: 'Das hat nicht geklappt. Versuch’s nochmal.',
+    generic: 'Das hat nicht geklappt. Versuch’s noch mal.',
   },
 };
 
@@ -139,11 +144,14 @@ export const en: typeof de = {
   heading: 'Open rounds',
   guestHas: 'People here are looking for people.',
   aroundHas: 'People are looking for people to go with.',
-  guestNone: 'Going alone? Open a round.',
+  openHint: 'On your own? Find people to go with.',
   ageHint: 'Rounds only exist within your age group.',
   join: 'Come along',
   joinLabel: 'Come along with %{name}',
   open: 'Open a round',
+  newTitle: 'New round',
+  missingTitle: 'The event is missing.',
+  missing: 'You open a round on an event’s page.',
   title: '%{name} + %{count}',
   yours: 'Your round',
   spots: { one: '1 spot left', other: '%{count} spots left' },
@@ -221,8 +229,8 @@ export const en: typeof de = {
     tagsBody: 'Up to three. Then the right people come along.',
     save: 'Save',
   },
-  say: { here: 'I’m here', onWay: 'On my way', late: '10 min late', where: 'Where are you?', cantMake: 'Can’t make it' },
-  status: { here: 'Here · %{time}', onWay: 'On the way', late: '10 min late', where: 'Asks: Where are you?', cantMake: 'Can’t make it' },
+  say: { here: 'I’m here', onWay: 'On my way', late: '10 min late', where: 'Where are you?', cantMake: 'Can’t make it', home: 'I’m home' },
+  status: { here: 'Here · %{time}', onWay: 'On the way', late: '10 min late', where: 'Asks: Where are you?', cantMake: 'Can’t make it', home: 'Home · %{time}' },
   youHere: 'You’re here',
   sayMore: 'Say something else',
   saySheet: 'What’s up?',

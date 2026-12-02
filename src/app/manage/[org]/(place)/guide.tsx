@@ -1,8 +1,7 @@
-import { useLocalSearchParams } from 'expo-router';
-
 import { ManageGuide } from '@/screens/manage/guide';
+import { useOrg } from '@/screens/manage/venue/shell';
 
 export default function ManageGuideRoute() {
-  const { org } = useLocalSearchParams<{ org: string }>();
+  const org = useOrg();
   return <ManageGuide org={org} />;
 }

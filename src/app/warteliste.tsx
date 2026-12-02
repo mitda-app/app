@@ -16,7 +16,8 @@ export function generateMetadata() {
   return { title: `${t('site.wait.pageTitle')} · mitda`, robots: 'noindex' };
 }
 
-type Result = 'ok' | 'left' | 'gone';
+// `none`: a link without its token (cut off, mistyped): it never was one, so it did not run out either.
+type Result = 'ok' | 'left' | 'gone' | 'none';
 
 /** The links in the waitlist mail (convex/waitlist.ts): confirms the address, or with `stop=1` takes it off again. */
 export default function WaitlistRoute() {
@@ -25,7 +26,7 @@ export default function WaitlistRoute() {
   const stop = params.stop === '1';
   const confirm = useMutation(api.waitlist.confirm);
   const [answer, setResult] = useState<Result>();
-  const result = token ? answer : 'gone';
+  const result = token ? answer : 'none';
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
@@ -41,7 +42,7 @@ export default function WaitlistRoute() {
 
   return (
     <SitePage>
-      <Band tone="poster" size="loose" style={{ paddingTop: space.lg, gap: space.xxxl }}>
+      <Band tone="poster" size="loose" grow style={{ paddingTop: space.lg, gap: space.xxxl }}>
         <SiteNav />
         {result ? (
           <Appear key={result} style={{ gap: space.lg }}>

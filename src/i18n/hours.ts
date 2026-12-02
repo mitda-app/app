@@ -5,11 +5,18 @@ export const de = {
   openAlways: 'Durchgehend offen',
   opens: 'Öffnet %{time} Uhr',
   closedToday: 'Heute geschlossen',
+  // Open earlier today, done now: not "closed all day".
+  closedNow: 'Schon zu',
+  opensTomorrow: 'Öffnet morgen %{time} Uhr',
   unknown: 'Zeiten unbekannt',
   // A full hour inside those lines: "Offen bis 2". With minutes it is always "2:30".
   hour: '%{h}',
 
   // Place page
+  // The place page's hours row: today, and the week unfolds under it.
+  today: 'Heute %{hours}',
+  todayClosed: 'Heute zu',
+  todayUnset: 'Heute: keine Angabe',
   title: 'Öffnungszeiten',
   closed: 'zu',
   // A weekday nobody has answered yet: not "zu".
@@ -58,10 +65,10 @@ export const de = {
   formError: 'Schau noch mal auf die Öffnungszeiten.',
 
   // Admin: OpenStreetMap import
-  importHint: 'Sucht für Orte ohne Zeiten den passenden Eintrag in OpenStreetMap (gleicher Name, höchstens 50 m entfernt). Was nicht eindeutig lesbar ist, bleibt leer.',
+  importHint: 'Sucht für Places ohne Zeiten den passenden Eintrag in OpenStreetMap (gleicher Name, höchstens 50 m entfernt). Was nicht eindeutig lesbar ist, bleibt leer.',
   import: 'Zeiten aus OpenStreetMap holen',
-  importDone: { zero: 'Nichts gefunden (%{checked} Orte ohne Zeiten).', one: '1 von %{checked} Orten hat jetzt Zeiten.', other: '%{count} von %{checked} Orten haben jetzt Zeiten.' },
-  importNone: 'Alle Orte haben schon Zeiten.',
+  importDone: { zero: 'Nichts gefunden (%{checked} Places ohne Zeiten).', one: '1 von %{checked} Places hat jetzt Zeiten.', other: '%{count} von %{checked} Places haben jetzt Zeiten.' },
+  importNone: 'Alle Places haben schon Zeiten.',
   importFailed: 'OpenStreetMap antwortet gerade nicht. Versuch es später noch mal.',
 };
 
@@ -70,9 +77,14 @@ export const en: typeof de = {
   openAlways: 'Open around the clock',
   opens: 'Opens at %{time}',
   closedToday: 'Closed today',
+  closedNow: 'Closed now',
+  opensTomorrow: 'Opens tomorrow at %{time}',
   unknown: 'Hours unknown',
   hour: '%{h}:00',
 
+  today: 'Today %{hours}',
+  todayClosed: 'Closed today',
+  todayUnset: 'Today: not known',
   title: 'Opening hours',
   closed: 'closed',
   noAnswer: 'not known',

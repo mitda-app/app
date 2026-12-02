@@ -8,8 +8,11 @@ export const de = {
   pick: 'Liste aussuchen',
 
   // Save sheet
-  sheetTitle: 'Auf welche Liste?',
-  newLabel: 'Neue Liste',
+  sheetTitle: 'Welche Liste?',
+  newLabel: 'Name',
+  // The sheet when its link names no entry.
+  saveGoneTitle: 'Hier fehlt was.',
+  saveGone: 'Merken geht auf der Seite eines Events oder Places.',
   newPlaceholder: 'z. B. Bars für Besuch',
   create: 'Liste anlegen',
 
@@ -21,7 +24,7 @@ export const de = {
   label: 'Liste',
   by: 'von %{name}',
   events: 'Events',
-  places: 'Orte',
+  places: 'Places',
   share: 'Liste teilen',
   copied: 'Link kopiert. Ab damit in die Gruppe.',
   rename: 'Umbenennen',
@@ -33,7 +36,7 @@ export const de = {
   removed: 'Liste gelöscht.',
   removeConfirm: 'Die Liste ist dann weg, der Link auch. Wirklich löschen?',
   emptyTitle: 'Hier ist noch nichts drauf.',
-  emptyMine: 'Tipp auf das Lesezeichen bei einem Event oder Ort.',
+  emptyMine: 'Tipp auf das Lesezeichen bei einem Event oder Place.',
   emptyOther: 'Vielleicht ist alles schon vorbei. Im Feed gibt’s Nachschub.',
   toFeed: 'Zum Feed',
   notFound: 'Diese Liste gibt’s nicht (mehr).',
@@ -47,13 +50,13 @@ export const de = {
 
   // Link preview: generic on purpose, the list is a secret link.
   ogTitle: 'Eine Liste für dich.',
-  ogDescription: 'Events und Orte, die sich jemand gemerkt hat. Schau rein, ganz ohne Account.',
+  ogDescription: 'Events und Places, die sich jemand gemerkt hat. Schau rein, ganz ohne Account.',
 
   // Errors
   errorFull: 'Die Liste ist voll. Mehr als 50 passen nicht drauf.',
   errorTooMany: '20 Listen reichen. Lösch erst eine.',
   errorTitle: 'Gib der Liste einen Namen (höchstens 40 Zeichen).',
-  error: 'Das hat nicht geklappt. Versuch’s nochmal.',
+  error: 'Das hat nicht geklappt. Versuch’s noch mal.',
 };
 
 export const en: typeof de = {
@@ -65,7 +68,9 @@ export const en: typeof de = {
   pick: 'Pick a list',
 
   sheetTitle: 'Which list?',
-  newLabel: 'New list',
+  newLabel: 'Name',
+  saveGoneTitle: 'Something’s missing.',
+  saveGone: 'You can save from an event’s or a place’s page.',
   newPlaceholder: 'e.g. Bars for visitors',
   create: 'Create list',
 

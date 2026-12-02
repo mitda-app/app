@@ -97,6 +97,30 @@ export function leading<T extends Option>(options: readonly T[]): T | null {
   return [...options].filter((o) => !o.cancelled).sort((a, b) => b.votes - a.votes || a.startsAt - b.startsAt)[0] ?? null;
 }
 
+type Tier = { minGroupSize: number; perk: string };
+
+/**
+ * Where a group stands on a deal's tiers (ascending): the best tier it has (`reached`), the one after (`next`) and how
+ * many are still missing for that (`missing`, 0 once there is no next). Docs: SHARING.md "Deal progress".
+ */
+export function ladder<T extends Tier>(tiers: readonly T[], people: number) {
+  const reached = tiers.filter((tier) => tier.minGroupSize <= people).at(-1) ?? null;
+  const next = tiers.find((tier) => tier.minGroupSize > people) ?? null;
+  return { reached, next, missing: next ? next.minGroupSize - people : 0 };
+}
+
+/**
+ * The planner's push after a first vote, when the deal is the news: an option this vote took onto a tier, else one it
+ * left one person short. Null: nothing to say about deals ("Vorn: …" then). German only, like every push.
+ */
+export function dealNews(options: readonly { _id: string; title: string; votes: number; cancelled?: boolean; deal: { tiers: readonly Tier[] } | null }[], picks: readonly string[]) {
+  const mine = options.filter((o) => picks.includes(o._id) && !o.cancelled && o.deal);
+  const hit = mine.find((o) => o.deal!.tiers.some((tier) => tier.minGroupSize === o.votes));
+  if (hit) return `Ihr seid ${hit.votes} bei ${hit.title}. Drin: ${ladder(hit.deal!.tiers, hit.votes).reached!.perk}`;
+  const close = mine.map((o) => ({ o, l: ladder(o.deal!.tiers, o.votes) })).find(({ l }) => l.missing === 1);
+  return close ? `${close.o.title}: noch 1, dann ${close.l.next!.perk}` : null;
+}
+
 export type PlanState = 'voting' | 'fixed' | 'over';
 
 /** Where a plan stands. A fixed plan is over with its winner; an open one once none of its options is still ahead. */

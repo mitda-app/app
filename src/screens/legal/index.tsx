@@ -1,10 +1,10 @@
 import { Link, Stack, type Href } from 'expo-router';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 
-import { ScreenTitle } from '@/components/screen-title';
+import { Page, PageTitle } from '@/components/page';
+import { titleBreak } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, noBarTitle, space } from '@/constants/theme';
+import { MaxContentWidth, space } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { Band, SiteNav, SitePage } from '@/screens/site/shell';
 
@@ -27,77 +27,69 @@ type Block = { heading?: string; body: string[] };
 
 const web = process.env.EXPO_OS === 'web';
 const underline = { textDecorationLine: 'underline' } as const;
-// Email and phone become real links wherever they stand in a text.
-const CONTACTS = new RegExp(`(${[OPERATOR.email, OPERATOR.phone].map((v) => v.replace(/[.+]/g, '\\$&')).join('|')})`);
-const contactHref = (s: string) => (s === OPERATOR.email ? `mailto:${s}` : `tel:${s.replace(/\s/g, '')}`);
+// These become real links wherever they stand in a text.
+const LINKS: Record<string, string> = {
+  [OPERATOR.email]: `mailto:${OPERATOR.email}`,
+  [OPERATOR.phone]: `tel:${OPERATOR.phone.replace(/\s/g, '')}`,
+  'kitbitz.art': 'https://kitbitz.art',
+  'OpenStreetMap-Mitwirkende': 'https://www.openstreetmap.org/copyright',
+  OpenFreeMap: 'https://openfreemap.org',
+  'Google Fonts': 'https://fonts.google.com',
+};
+const LINKED = new RegExp(`(${Object.keys(LINKS).map((v) => v.replace(/[.+]/g, '\\$&')).join('|')})`);
+// A citation never breaks inside: "§" stays with its number, "lit. f" with "DSGVO".
+const cite = (s: string) => s.replace(/(§§?|Art\.|Abs\.|Nr\.|lit\.) /g, '$1\u00A0').replace(/ (DSGVO|DSA|DDG|UStG|MStV|JuSchG|TDDDG)\b/g, '\u00A0$1');
 
 /**
  * One legal text: the title as the hero, then headed paragraphs. The texts are German only: the German version is the
  * binding one, and a translation could disagree with it. On the web the page is part of the site (its nav, its footer).
+ * `dated: false` leaves out the "Stand:" line (the credits are thanks, not a legal text).
  */
-function LegalPage({ title, blocks }: { title: string; blocks: Block[] }) {
-  const content = (
-    <>
-      <View style={{ gap: space.xs }}>
-        {web ? (
-          <ThemedText variant="display" accessibilityRole="header" aria-level={1}>
-            {title}
-          </ThemedText>
-        ) : (
-          <ScreenTitle>{title}</ScreenTitle>
-        )}
-        <ThemedText variant="subhead" tone="secondaryLabel">
-          {t('legal.updated', { date: UPDATED })}
+function LegalPage({ title, blocks, dated = true }: { title: string; blocks: Block[]; dated?: boolean }) {
+  const subtitle = [dated && t('legal.updated', { date: UPDATED }), i18n.locale === 'en' && t('legal.germanOnly')].filter(Boolean).join('\n');
+  const content = blocks.map((b, i) => (
+    <View key={i} style={{ gap: space.md }}>
+      {b.heading ? (
+        <ThemedText variant="title" accessibilityRole="header" aria-level={2}>
+          {cite(b.heading)}
         </ThemedText>
-        {i18n.locale === 'en' ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
-            {t('legal.germanOnly')}
-          </ThemedText>
-        ) : null}
-      </View>
-      {blocks.map((b, i) => (
-        <View key={i} style={{ gap: space.sm }}>
-          {b.heading ? (
-            <ThemedText variant="headline" accessibilityRole="header" aria-level={2}>
-              {b.heading}
-            </ThemedText>
-          ) : null}
-          {b.body.map((p, j) => (
-            <ThemedText key={j} selectable>
-              {p.split(CONTACTS).map((part, k) =>
-                k % 2 ? (
-                  <Link key={k} href={contactHref(part) as Href} style={underline}>
+      ) : null}
+      {b.body.map((p, j) => (
+        <ThemedText key={j} selectable {...titleBreak()}>
+          {cite(p)
+            .split(LINKED)
+            .map((part, k) =>
+              k % 2 ? (
+                <Link key={k} href={LINKS[part] as Href} asChild>
+                  <ThemedText tone="accent" style={underline}>
                     {part}
-                  </Link>
-                ) : (
-                  part
-                ),
-              )}
-            </ThemedText>
-          ))}
-        </View>
+                  </ThemedText>
+                </Link>
+              ) : (
+                part
+              ),
+            )}
+        </ThemedText>
       ))}
-    </>
-  );
+    </View>
+  ));
   if (web)
     return (
       <SitePage>
         <Stack.Screen options={{ title, headerShown: false }} />
         <Band style={{ paddingTop: space.lg, gap: space.xl }}>
           <SiteNav />
-          <View style={{ gap: space.xl, maxWidth: MaxContentWidth }}>{content}</View>
+          <View style={{ gap: space.xl, maxWidth: MaxContentWidth }}>
+            <PageTitle title={title} subtitle={subtitle || undefined} />
+            {content}
+          </View>
         </Band>
       </SitePage>
     );
   return (
-    <ThemedView style={{ flex: 1 }}>
-      <Stack.Screen options={{ title, headerTitle: noBarTitle }} />
-      <ScrollView
-        contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={{ padding: space.lg, gap: space.xl, maxWidth: MaxContentWidth, width: '100%', alignSelf: 'center' }}>
-        {content}
-      </ScrollView>
-    </ThemedView>
+    <Page title={title} subtitle={subtitle || undefined}>
+      {content}
+    </Page>
   );
 }
 
@@ -118,14 +110,14 @@ const IMPRINT: Block[] = [
   {
     heading: 'Inhalte von Places und Veranstaltern',
     body: [
-      'Events, Deals und Angaben zu Orten stammen zum Teil von den Places und Veranstaltern selbst. Für diese Inhalte sind sie verantwortlich; wir machen sie uns nicht zu eigen. Neue Einträge sehen wir meist vor der Veröffentlichung durch, bewährte Partner veröffentlichen direkt. Für jede einzelne Angabe einstehen können wir deshalb nicht. Wenn dir ein falscher oder rechtswidriger Inhalt auffällt, nutze bitte „Stimmt was nicht?“ auf der jeweiligen Seite oder schreib uns. Wir kümmern uns zeitnah darum.',
+      'Events, Deals und Angaben zu Places stammen zum Teil von den Places und Veranstaltern selbst. Für diese Inhalte sind sie verantwortlich; wir machen sie uns nicht zu eigen. Neue Einträge sehen wir meist vor der Veröffentlichung durch, bewährte Partner veröffentlichen direkt. Für jede einzelne Angabe einstehen können wir deshalb nicht. Wenn dir ein falscher oder rechtswidriger Inhalt auffällt, nutze bitte „Stimmt was nicht?“ auf der jeweiligen Seite oder schreib uns. Wir kümmern uns zeitnah darum.',
     ],
   },
   {
     heading: 'Quellen',
     body: [
       'Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Kartenkacheln von OpenFreeMap.',
-      'Öffnungszeiten zum Teil aus OpenStreetMap, © OpenStreetMap-Mitwirkende (ODbL). Wo das so ist, steht es beim Ort.',
+      'Öffnungszeiten zum Teil aus OpenStreetMap, © OpenStreetMap-Mitwirkende (ODbL). Wo das so ist, steht es beim Place.',
       'Wetterdaten: Deutscher Wetterdienst, abgerufen über Bright Sky.',
       'Fahrplandaten: DELFI e.V., bereitgestellt von GTFS.DE (CC BY 4.0); Echtzeitdaten: GTFS.DE (CC BY-SA 4.0). Für die Antworten bei „Wie komm ich heim?“ angepasst.',
       'Fotos ohne eigenes Bild des Places: Wikimedia Commons. Urheber und Lizenz stehen jeweils am Bild.',
@@ -189,7 +181,7 @@ const PRIVACY: Block[] = [
   {
     heading: '6. „Für dich“: wie wir sortieren',
     body: [
-      'Für das Highlight oben und die Reihe „Für dich“ wählen wir Events und Orte nach deinen Interessen, danach, ob sie zu deinem Alter passen, und danach, welchen Places du folgst. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Darunter zeigt mitda immer alles nach Zeit sortiert, ohne Auswahl. Deine Interessen änderst oder löschst du unter Konto. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Für das Highlight oben und die Reihe „Für dich“ wählen wir Events und Places nach deinen Interessen, danach, ob sie zu deinem Alter passen, und danach, welchen Places du folgst. Das ist eine Form von Profiling. Es geschieht nur in mitda, es hat keine rechtlichen oder ähnlich erheblichen Folgen für dich, und es entscheidet nicht automatisch über dich im Sinne von Art. 22 DSGVO. Darunter zeigt mitda immer alles nach Zeit sortiert, ohne Auswahl. Deine Interessen änderst oder löschst du unter Konto. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
       '„Beliebt“ und „Gerade angesagt“ berechnen wir aus Zahlen: wie oft Einträge gemerkt, geplant, eingelöst und geöffnet wurden. Aufrufe zählen wir nur pro Eintrag und Tag, ohne Bezug zu dir, und löschen die Zahlen nach fünf Wochen (Art. 6 Abs. 1 lit. f DSGVO).',
       'Um mitda zu verbessern, zählen wir außerdem, wie oft „Für dich“ gezeigt und geöffnet wird, wie oft die Schritte auf Abstimmungsseiten genutzt werden und wie oft Bereiche und Funktionen der App geöffnet werden (zum Beispiel die Karte, die Suche oder das Teilen): nur als Zahl pro Tag, ohne Kennung, ohne IP-Adresse und ohne Bezug zu dir.',
     ],
@@ -199,7 +191,7 @@ const PRIVACY: Block[] = [
     body: [
       'Crew: Deine Crew sind die Leute mit Konto, mit denen du über Abstimmungslinks geplant hast. Wir berechnen sie jedes Mal neu und speichern sie nicht. Gespeichert wird nur, wen du aus deiner Crew entfernt hast.',
       'Crew-Link: Du kannst Leute auch mit deinem Crew-Link oder dem QR-Code dazu in deine Crew holen. Wer ihn öffnet, sieht deinen Vornamen. Nimmt jemand an, speichern wir die Verbindung zwischen euch beiden, bis einer den anderen entfernt oder sein Konto löscht.',
-      'Merken in der Crew: Deine Crew sieht deinen Vornamen bei Events und Orten, die du dir gemerkt oder für die du gestimmt hast („hat’s auf dem Schirm“), und bei Orten und Veranstaltern, denen du folgst („Maya folgt“). Das machen wir, weil gemeinsames Planen der Kern von mitda ist und deine Crew damit rechnet (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Du kannst das unter Konto jederzeit ausschalten.',
+      'Merken in der Crew: Deine Crew sieht deinen Vornamen bei Events und Places, die du dir gemerkt oder für die du gestimmt hast („hat’s auf dem Schirm“), und bei Places und Veranstaltern, denen du folgst („Maya folgt“). Das machen wir, weil gemeinsames Planen der Kern von mitda ist und deine Crew damit rechnet (berechtigtes Interesse, Art. 6 Abs. 1 lit. f DSGVO). Du kannst das unter Konto jederzeit ausschalten.',
       'Offene Runden: Wer eine Runde aufmacht, sieht die Vornamen der Leute, die mitwollen. Wer dabei ist, sieht die Vornamen der anderen in der Runde. Runden sehen nur Leute aus derselben Altersgruppe (unter 18 oder ab 18). Runden löschen wir einen Tag nach dem Event (Art. 6 Abs. 1 lit. b DSGVO).',
       'Listen: Eine Liste sieht nur, wer den Link dazu hat. Den Link teilst nur du.',
     ],
@@ -238,15 +230,15 @@ const PRIVACY: Block[] = [
     heading: '12. Karten',
     body: [
       'Auf dem iPhone zeigt Apple Karten die Karte. Auf Android und im Browser laden wir Kartenkacheln von OpenFreeMap. Dabei erfährt der jeweilige Kartendienst (Apple bzw. OpenFreeMap) deine IP-Adresse und welchen Kartenausschnitt du ansiehst, sonst nichts. Das ist nötig, um dir die Karte zu zeigen, die du öffnest (Art. 6 Abs. 1 lit. f DSGVO).',
-      'Deinen Standort fragen wir nur ab, wenn du „In der Nähe“ oder den Standort-Knopf auf der Karte antippst und es deinem Gerät erlaubst. Die App rechnet damit auf deinem Gerät aus, wie weit es bis zu einem Ort ist, und zeigt dir auf der Karte, wo du bist. Dein Standort bleibt dabei auf deinem Gerät: Wir senden ihn nicht an unsere Server und speichern ihn nicht. Das Auslesen ist nötig für die Funktion, die du damit aufrufst (§ 25 Abs. 2 Nr. 2 TDDDG). Die Freigabe kannst du jederzeit in den Einstellungen deines Geräts zurücknehmen.',
-      '„Wie komm ich heim?“: Dein Zuhause (Adresse, Haltestelle oder Ort) speichern wir nur auf deinem Gerät. Für eine Antwort schickt die App die Koordinaten des Veranstaltungsorts und deines Zuhauses an unseren eigenen Fahrplan-Server; wir speichern sie dabei nicht. Tippst du „Mein Standort verwenden“, senden wir deinen Standort einmal an diesen Server, um die nächste Adresse zu finden, und speichern ihn nicht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
+      'Deinen Standort fragen wir nur ab, wenn du „In der Nähe“ oder den Standort-Knopf auf der Karte antippst und es deinem Gerät erlaubst. Die App rechnet damit auf deinem Gerät aus, wie weit es bis zu einem Event oder Place ist, und zeigt dir auf der Karte, wo du bist. Dein Standort bleibt dabei auf deinem Gerät: Wir senden ihn nicht an unsere Server und speichern ihn nicht. Das Auslesen ist nötig für die Funktion, die du damit aufrufst (§ 25 Abs. 2 Nr. 2 TDDDG). Die Freigabe kannst du jederzeit in den Einstellungen deines Geräts zurücknehmen.',
+      '„Wie komm ich heim?“: Dein Zuhause (Adresse, Haltestelle oder Ort) speichern wir nur auf deinem Gerät. Für eine Antwort schickt die App die Koordinaten des Veranstaltungsorts und deines Zuhauses an unseren eigenen Fahrplan-Server; wir speichern sie dabei nicht. Tippst du „Meinen Standort verwenden“, senden wir deinen Standort einmal an diesen Server, um die nächste Adresse zu finden, und speichern ihn nicht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
       'Schaltest du „Heimweg begleiten“ ein, speichern wir bis wenige Stunden nach dem Abend: die Koordinaten deines Zuhauses auf etwa 100 m gerundet (ohne Adresse), den Ort und die Zeit, die gefundene Verbindung und die Gerätekennung für Mitteilungen. Damit prüfen wir am Abend die Verbindung und schicken dir die Erinnerung (Abschnitt 10). Auf dem iPhone geht die Anzeige auf dem Sperrbildschirm über Apple (Apple Push Notification Service). Schaltest du es aus, löschen wir die Daten sofort. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.',
     ],
   },
   {
     heading: '13. „Wie war’s?“',
     body: [
-      'Am Morgen nach einem Abend fragen wir dich in der App, wie ein Event oder Ort war, bei dem du wahrscheinlich warst. Dafür speichern wir zu deinem Konto, an welchem Abend du wohl wo warst, woran wir das erkennen (ein eingelöster Deal, ein festgelegter Plan, eine offene Runde, eine Heimweg-Erinnerung, „In den Kalender“ oder eine Liste) und deine Antwort. Zwei Hinweise berechnet nur dein Gerät, und nur wenn du „In der Nähe“ eingeschaltet hast: ob es während des Events in der Nähe des Ortes war oder deutlich weit weg. Das prüft es, solange die Event-Seite offen ist, und für Events, die du gespeichert, geplant oder mit einer offenen Runde vorhast, jedes Mal, wenn du die App öffnest. Dein Standort verlässt dabei nie dein Gerät; an uns geht nur „war in der Nähe“ oder „war nicht dort“. Ist es nicht sicher, dass du dort warst, fragen wir zuerst, ob du dabei warst.',
+      'Am Morgen nach einem Abend fragen wir dich in der App, wie ein Event oder Place war, bei dem du wahrscheinlich warst. Dafür speichern wir zu deinem Konto, an welchem Abend du wohl wo warst, woran wir das erkennen (ein eingelöster Deal, ein festgelegter Plan, eine offene Runde, eine Heimweg-Erinnerung, „In den Kalender“ oder eine Liste) und deine Antwort. Zwei Hinweise berechnet nur dein Gerät, und nur wenn du „In der Nähe“ eingeschaltet hast: ob es während des Events in der Nähe war oder deutlich weit weg. Das prüft es, solange die Event-Seite offen ist, und für Events, die du gespeichert, geplant oder mit einer offenen Runde vorhast, jedes Mal, wenn du die App öffnest. Dein Standort verlässt dabei nie dein Gerät; an uns geht nur „war in der Nähe“ oder „war nicht dort“. Ist es nicht sicher, dass du dort warst, fragen wir zuerst, ob du dabei warst.',
       'Deine Antwort nutzen wir für „Für dich“ (Abschnitt 6) und für den Hinweis bei deiner Crew, etwa „Lena fand’s super“ (Abschnitt 7; ausschaltbar unter Konto). Öffentlich ist sie nie, es gibt keine Bewertungen oder Zahlen. „Fand nicht statt“ geht als Meldung an uns (Abschnitt 2). Morgens bekommst du dazu höchstens eine Mitteilung, ab 16 Jahren. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, für den Crew-Hinweis Art. 6 Abs. 1 lit. f DSGVO. Wir löschen die Einträge nach drei Jahren oder mit deinem Konto.',
     ],
   },
@@ -301,7 +293,7 @@ const TERMS: Block[] = [
   {
     heading: '1. Wer wir sind und worum es geht',
     body: [
-      `mitda ist eine kostenlose App und Website für Events, Orte und Gruppen-Deals in Chemnitz. Anbieter ist die ${OPERATOR.name} („wir“, Kontakt im Impressum). Diese Bedingungen regeln, wie du mitda nutzen darfst. Sie gelten, sobald du mitda nutzt, mit oder ohne Konto.`,
+      `mitda ist eine kostenlose App und Website für Events, Places und Gruppen-Deals in Chemnitz. Anbieter ist die ${OPERATOR.name} („wir“, Kontakt im Impressum). Diese Bedingungen regeln, wie du mitda nutzen darfst. Sie gelten, sobald du mitda nutzt, mit oder ohne Konto.`,
       'Für Places und Veranstalter, die eigene Inhalte einstellen, gelten zusätzlich die Partnerbedingungen.',
     ],
   },
@@ -400,7 +392,7 @@ const PARTNERS: Block[] = [
   {
     heading: '1. Für wen diese Bedingungen gelten',
     body: [
-      `Diese Bedingungen gelten für Places, Veranstalter, Vereine und Initiativen („Partner“), die bei mitda Orte, Events oder Deals einstellen oder verwalten. Vertragspartner ist die ${OPERATOR.name} („wir“). Ergänzend gelten die Nutzungsbedingungen. Wer für einen Partner handelt, versichert, dazu berechtigt zu sein.`,
+      `Diese Bedingungen gelten für Places, Veranstalter, Vereine und Initiativen („Partner“), die bei mitda Places, Events oder Deals einstellen oder verwalten. Vertragspartner ist die ${OPERATOR.name} („wir“). Ergänzend gelten die Nutzungsbedingungen. Wer für einen Partner handelt, versichert, dazu berechtigt zu sein.`,
       'Abweichende Bedingungen des Partners gelten nur, wenn wir ihnen ausdrücklich in Textform zustimmen.',
     ],
   },
@@ -457,7 +449,7 @@ const PARTNERS: Block[] = [
     heading: '9. Ranking und eigene Inhalte',
     body: [
       'Wie wir sortieren, steht in den Nutzungsbedingungen unter „Wie wir sortieren“. Die wichtigsten Kriterien sind: Beginn, redaktionelle Hervorhebung, die Interessen und das Alter der Nutzer, ob sie dem Place folgen, ob es einen Gruppen-Deal gibt, wie beliebt ein Eintrag gerade ist und das Wetter. Partner können eine bessere Platzierung zurzeit nicht kaufen.',
-      'Unsere Redaktion („mitda Redaktion“) stellt selbst Orte und Events ein und stellt den Wochenend-Drop zusammen. Diese Inhalte behandeln wir beim Sortieren wie eure, außer dass die Redaktion Einträge als Highlight auswählt.',
+      'Unsere Redaktion („mitda Redaktion“) stellt selbst Places und Events ein und stellt den Wochenend-Drop zusammen. Diese Inhalte behandeln wir beim Sortieren wie eure, außer dass die Redaktion Einträge als Highlight auswählt.',
       'Daten: Ihr seht in der App die Zahlen zu euren eingelösten Deals. Wir nutzen zusammengefasste Nutzungszahlen, um mitda zu verbessern. Personenbezogene Daten von Gästen erhaltet ihr nicht und wir verkaufen keine Daten an Dritte.',
     ],
   },
@@ -472,7 +464,7 @@ const PARTNERS: Block[] = [
     heading: '11. Laufzeit und Kündigung',
     body: [
       'Der Vertrag läuft auf unbestimmte Zeit. Ihr könnt ihn jederzeit beenden, indem ihr uns schreibt. Wir können mit einer Frist von 30 Tagen kündigen und nennen euch die Gründe. Das Recht zur fristlosen Kündigung aus wichtigem Grund bleibt unberührt.',
-      'Nach dem Ende entfernen wir eure Deals und Events. Den Ort selbst können wir weiter als redaktionellen Eintrag mit öffentlichen Angaben zeigen, ohne eure Bilder und Texte.',
+      'Nach dem Ende entfernen wir eure Deals und Events. Den Place selbst können wir weiter als redaktionellen Eintrag mit öffentlichen Angaben zeigen, ohne eure Bilder und Texte.',
     ],
   },
   {
@@ -496,7 +488,7 @@ const PARTNERS: Block[] = [
 // Thanks, not a legal text. Never name our stack here (backend, framework, tooling): competitors could copy it.
 // Only what is visible anyway (illustrations, fonts, map data) and React. The data sources stay in the Impressum ("Quellen").
 const CREDITS: Block[] = [
-  { body: ['mitda steht auf der Arbeit vieler anderer. Danke an alle, die ihre Sachen frei teilen.'] },
+  { body: ['mitda steht auf der Arbeit vieler anderer. An alle, die ihre Sachen frei teilen: Ohne euch gäbe es das hier nicht.'] },
   {
     heading: 'Illustrationen',
     body: ['Die glänzenden Objekte und die kleinen Büsche stammen von Kitbitz (kitbitz.art), freigegeben unter CC0.'],
@@ -509,11 +501,13 @@ const CREDITS: Block[] = [
     heading: 'Karte',
     body: ['Kartendaten © OpenStreetMap-Mitwirkende (ODbL), Kartenkacheln von OpenFreeMap. Alle weiteren Datenquellen stehen im Impressum unter „Quellen“.'],
   },
-  { heading: 'Software', body: ['React und React Native (MIT).'] },
+  { body: ['Und unter allem: React und React Native (MIT).'] },
 ];
 
-export const CreditsScreen = () => <LegalPage title={t('settings.credits')} blocks={CREDITS} />;
+export const CreditsScreen = () => <LegalPage title={t('settings.credits')} blocks={CREDITS} dated={false} />;
 export const ImprintScreen = () => <LegalPage title={t('settings.imprint')} blocks={IMPRINT} />;
 export const PrivacyScreen = () => <LegalPage title={t('settings.privacy')} blocks={PRIVACY} />;
-export const TermsScreen = () => <LegalPage title={t('settings.terms')} blocks={TERMS} />;
-export const PartnersScreen = () => <LegalPage title={t('settings.partners')} blocks={PARTNERS} />;
+// A soft hyphen, so the long German title breaks into two full-size lines ("Nutzungs-/bedingungen"), never mid-syllable.
+const soft = (s: string) => s.replace('bedingungen', '\u00ADbedingungen');
+export const TermsScreen = () => <LegalPage title={soft(t('settings.terms'))} blocks={TERMS} />;
+export const PartnersScreen = () => <LegalPage title={soft(t('settings.partners'))} blocks={PARTNERS} />;

@@ -32,7 +32,7 @@ import { guestToken, type HomeStop } from '@/utils/guest';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
-import { openNearby, openTransitRoute } from '@/utils/share';
+import { openNearby, openRoute, openTransitRoute } from '@/utils/share';
 
 const label = (s: Spot) => (s.area ? `${s.name}, ${s.area}` : s.name);
 /** Street and number, or the stop without its leading town ("Wurzen, Bahnhof" → "Bahnhof"); a town stays itself. */
@@ -136,14 +136,13 @@ export function HomeSheet() {
         maxLength={80}
       />
       <StatusLine text={error} error />
-      {/* Under the field: "Mein Standort" until there is something to look up, then skeleton, no match or the results,
+      {/* Under the field: "Meinen Standort" until there is something to look up, then skeleton, no match or the results,
           each fading into the next. It glides when the error line comes or goes. */}
       <Animated.View layout={slide}>
         <Swap id={q.length < 2 ? 'start' : shown === undefined ? 'loading' : shown.length === 0 ? 'empty' : 'results'}>
           {q.length < 2 ? (
-            <Section>
-              <ListRow icon="location" title={locating ? t('home.locating') : t('home.useLocation')} onPress={locating ? undefined : useMyLocation} />
-            </Section>
+            // An action, not a page: a button under the field, not a row with a chevron.
+            <Button variant="tonal" icon="location" label={locating ? t('home.locating') : t('home.useLocation')} busy={locating} onPress={useMyLocation} />
           ) : shown === undefined ? (
             <Skeleton height={touchTarget * 2} />
           ) : shown.length === 0 ? (
@@ -161,22 +160,20 @@ export function HomeSheet() {
   );
 }
 
-/** A time as a flamingo ticket, on its own line over the words (side by side it squeezed them). */
-function Stub({ ms }: { ms: number }) {
-  return <StubTile icon="transit" big={formatTime(ms)} color={categoryColors.pink.soft} />;
-}
-
-/** The last connection leads with the time to leave (the sheet's promise); the tram says it is a ride, not a walk home. */
-function Leave({ c }: { c: Connection }) {
+/** The answer's one number as a flamingo ticket with a word beside it, on its own line over the row (side by side with the title it squeezed them). */
+function Stub({ icon, big, beside }: { icon: 'transit' | 'walk'; big: string; beside: string }) {
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
-      <Stub ms={leaveAt(c)} />
+      <StubTile icon={icon} big={big} color={categoryColors.pink.soft} />
       <ThemedText variant="subhead" tone="secondaryLabel" style={{ flexShrink: 1 }}>
-        {t('home.leave')}
+        {beside}
       </ThemedText>
     </View>
   );
 }
+
+/** The last connection leads with the time to leave (the sheet's promise); the tram says it is a ride, not a walk home. */
+const Leave = ({ c }: { c: Connection }) => <Stub icon="transit" big={formatTime(leaveAt(c))} beside={t('home.leave')} />;
 
 /**
  * "Heimweg begleiten": push 30 min before leaving, a push only when the answer changes, and the Live Activity / Live
@@ -249,6 +246,7 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
   const mapsApp = visitorPlatform() === 'ios' ? 'apple' : 'google';
   const to = { lat: home.lat, lng: home.lng };
   const route = () => openTransitRoute(mapsApp, from, to);
+  const walkRoute = () => openRoute(from, to, 'walk');
   const cityName = city?.name ?? DEFAULT_CITY_NAME;
   const live = answer?.kind === 'last' ? answer.last.live : answer?.kind === 'gone' ? answer.first.live : false;
   // A notice under the card, with the data credit where the page has none of its own.
@@ -281,7 +279,8 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
       subtitle={t('home.firstFrom', { time: formatTime(answer.first.departs), stop: stopName(answer.first.stop, cityName) })}
     />
   ) : answer.kind === 'walk' ? (
-    <ListRow {...open} icon="home" title={t('home.walk', { min: answer.walkMin })} />
+    // Home is close: the walk in the same ticket as a departure; the row opens walking directions (no Google long-press: it would be transit).
+    <ListRow {...open} onPress={walkRoute} longPress={undefined} above={<Stub icon="walk" big={t('home.walkMin', { min: answer.walkMin })} beside={t('home.walk')} />} />
   ) : answer.kind === 'unpublished' ? (
     <ListRow {...open} icon="transit" title={t('home.unpublished', { date: formatDate(answer.until) })} subtitle={t('home.unpublishedHint')} />
   ) : (

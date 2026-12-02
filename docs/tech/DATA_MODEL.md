@@ -86,12 +86,12 @@ hours
 - "Jetzt offen" (Entdecken filter) narrows places only (`feed.places`, `openNow` + `now`); unknown hours don't count as open.
 - An unanswered weekday (`unset`) counts as closed in the arithmetic, but nobody says so: the place page's week says "keine Angabe", and a card says "Zeiten unbekannt" instead of "Heute geschlossen" on such a day. The venue and the admins see it as a profile gap ([MANAGE.md](MANAGE.md#profile-gaps)). Builds before 1.12 read it as closed.
 - Editing: the venue's place form (`manage.updatePlace`), also for admins acting as the venue. Hours go live at once, no review. A save that touches them drops `source`.
-- **OpenStreetMap import** (`convex/hours.ts`, admin button under Inhalte → Orte): for every place without hours, one [Overpass](https://overpass-api.de) query (no key, 50 places per request, 40 s timeout) for objects with `opening_hours` within 50 m; the nearest one whose name matches loosely wins. `convex/lib/osmHours.ts` reads only the common syntax (day ranges and lists, several time ranges, `off`, past midnight, `24/7`; `PH off` is dropped) and skips everything else, so a place stays unknown rather than wrong. Never overwrites existing hours. Data is ODbL: credited in the Impressum ("Quellen") and on the place page.
+- **OpenStreetMap import** (`convex/hours.ts`, admin button under Inhalte → Places): for every place without hours, one [Overpass](https://overpass-api.de) query (no key, 50 places per request, 40 s timeout) for objects with `opening_hours` within 50 m; the nearest one whose name matches loosely wins. `convex/lib/osmHours.ts` reads only the common syntax (day ranges and lists, several time ranges, `off`, past midnight, `24/7`; `PH off` is dropped) and skips everything else, so a place stays unknown rather than wrong. Never overwrites existing hours. Data is ODbL: credited in the Impressum ("Quellen") and on the place page.
 - Limits: the arithmetic is on wall-clock minutes, so a range crossing a DST switch is off by an hour on two nights a year. No public-holiday calendar; holidays are entered as exceptions. Exceptions are not listed on the place page (they only change that day's line).
 
 ## Big sites
 
-A bar is a point. A festival ground or a park is not, so a `place` can carry two optional fields (owner, 2026-11-27). Both unset = a point, as before. Admins set them next to the pin (Inhalte → Orte; `admin.updatePlace`, `adminContent.createPlace`); venues can't, like the pin itself.
+A bar is a point. A festival ground or a park is not, so a `place` can carry two optional fields (owner, 2026-11-27). Both unset = a point, as before. Admins set them next to the pin (Inhalte → Places; `admin.updatePlace`, `adminContent.createPlace`); venues can't, like the pin itself.
 
 | Field | Meaning |
 |---|---|

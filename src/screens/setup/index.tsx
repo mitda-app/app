@@ -1,5 +1,6 @@
 import { useMutation } from 'convex/react';
 import * as Notifications from 'expo-notifications';
+import { Redirect, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeIn, FadeInRight, FadeOutLeft, LinearTransition, useAnimatedKeyboard, useAnimatedStyle, useReducedMotion } from 'react-native-reanimated';
@@ -335,7 +336,9 @@ export function Setup() {
   const [name, setName] = useState<string>();
   const [error, setError] = useState(false);
 
-  if (!me) return <Poster>{null}</Poster>; // loading: the plain poster, no spinner
+  if (me === undefined) return <Poster>{null}</Poster>; // loading: the plain poster, no spinner
+  // Signed out (a stale link, a sign-out mid-way): to the sign-in poster, which comes back here once signed in.
+  if (me === null) return <Redirect href={'/welcome' as Href} />;
 
   // Decided once per visit: only without a name from Apple/Google. `name` is set once the step was answered.
   const askName = !me.name || name !== undefined;

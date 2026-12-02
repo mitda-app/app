@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { geocodeUrl, inArea, legUrl, nightEnd, pickHome, pickLeg, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
+import { geocodeUrl, inArea, legUrl, nextDoor, nightEnd, pickHome, pickLeg, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (s: string) => Date.parse(s); // ISO with offset
@@ -78,6 +78,13 @@ test('walking distance wins; live data and changes are reported', () => {
   assert.deepEqual(pickHome([walk, ride('27T23:00:00', '27T23:10:00', ['4'])], AFTER, TZ), { kind: 'walk', walkMin: 20 });
   const r = pickHome([ride('27T22:15:00', '27T23:48:00', ['C11', 'RB80'], { live: true })], AFTER, TZ);
   assert.ok(r.kind === 'last' && r.last.live && r.last.changes === 1);
+});
+
+test('next door is a walk without asking the planner', () => {
+  const home = { lat: 50.8325, lng: 12.9235 };
+  assert.deepEqual(nextDoor(home, home), { kind: 'walk', walkMin: 1 });
+  assert.equal(nextDoor({ lat: 50.8327, lng: 12.9236 }, home)?.kind, 'walk'); // a few houses down the street
+  assert.equal(nextDoor({ lat: 50.85, lng: 12.92 }, home), null); // 2 km: ask the planner
 });
 
 test('planUrl searches until the morning and inArea rejects nonsense', () => {

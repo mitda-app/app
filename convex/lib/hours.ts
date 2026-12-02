@@ -78,6 +78,17 @@ export function weekGroups(hours: Hours) {
 /** Nobody has said whether the place is open on this weekday (0 = Mon). */
 export const isUnset = (hours: Hours, day: number) => !!hours.unset?.includes(day);
 
+/** How well a place works at `w`, for "Orte, die immer gehen": 0 open, 1 opens later today, 2 hours unknown today, 3 closed today. */
+export function openRank(hours: Hours | null | undefined, w: Clock) {
+  if (!hours) return 2;
+  const state = hoursState(hours, w);
+  if (state.open) return 0;
+  if (state.next?.day === 0) return 1;
+  // A date of its own is an answer, as in the card's wording (src/components/hours.tsx).
+  const date = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
+  return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? 2 : 3;
+}
+
 /** "18:00", "09:30": the one time format (lib/time.ts `hhmm`). */
 export const clock = hhmm;
 export const formatRanges = (ranges: Range[]) => ranges.map((r) => `${clock(r.from)}-${clock(r.to)}`).join(', ');

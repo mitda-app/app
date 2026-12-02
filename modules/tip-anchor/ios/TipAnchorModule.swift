@@ -30,6 +30,9 @@ public class TipAnchorModule: Module {
       Prop("arrowEdge") { (view: TipAnchorView, edge: String?) in
         view.arrowEdge = edge
       }
+      Prop("tint") { (view: TipAnchorView, tint: UIColor?) in
+        view.tint = tint
+      }
 
       OnViewDidUpdateProps { (view: TipAnchorView) in
         view.sync()
@@ -59,6 +62,8 @@ final class TipAnchorView: ExpoView {
   var spec = TipSpecRecord()
   var visible = false
   var arrowEdge: String?
+  /// The app's action colour for the tip's symbol and close button, in place of the system blue.
+  var tint: UIColor?
 
   private var popover: UIViewController?
   private var popoverDelegate: PopoverDelegate?
@@ -95,6 +100,7 @@ final class TipAnchorView: ExpoView {
       image: spec.symbol.isEmpty ? nil : Image(systemName: spec.symbol)
     )
     let controller = TipUIPopoverViewController(tip, sourceItem: self)
+    if let tint { controller.view.tintColor = tint }
     if let pc = controller.popoverPresentationController {
       pc.permittedArrowDirections = arrowDirections()
       pc.popoverLayoutMargins = chromeMargins(host)

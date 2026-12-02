@@ -80,10 +80,11 @@ export const brandSurface = {
   /** Translucent white for cards on the flamingo surface. */
   card: 'rgba(255, 255, 255, 0.55)',
   cardSelected: '#FFFFFF',
-  gradient: 'radial-gradient(120% 90% at 100% 100%, #A5467C 0%, #D98BB5 35%, #FAC7E1 70%)',
+  /** Wide and soft: the plum starts early and stays light in the corner, never a dark smudge under text. */
+  gradient: 'radial-gradient(140% 110% at 100% 100%, #BE6D9A 0%, #D98BB5 40%, #FAC7E1 80%)',
   /** Under a page of text (the vote page): the same glow, but never darker than ink text can stand on. */
   gradientSoft: 'radial-gradient(120% 90% at 100% 100%, #EBAACD 0%, #FAC7E1 60%)',
-  /** The deal: plum with an ink corner, white text (`onDeal`), the same in light and dark. The deal ticket's top and the live screen. */
+  /** The deal: plum with an ink corner, white text (`onDeal`), the same in light and dark. The live screen (the deal ticket's top is flat plum: the corner smudged against its light stub). */
   dealGradient: 'radial-gradient(120% 90% at 100% 100%, #2A0A1E 0%, #A5467C 75%)',
   sphere: 'radial-gradient(circle at 35% 35%, #ffd9ec, #A5467C 60%, #5a1d42)',
   sphereBlue: 'radial-gradient(circle at 35% 35%, #9fb6ff, #004AFD 65%, #00238a)',

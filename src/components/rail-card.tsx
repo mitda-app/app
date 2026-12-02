@@ -4,16 +4,17 @@ import { View } from 'react-native';
 
 import { cardSurface } from '@/components/card';
 import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
-import { useLargeText } from '@/components/card-frame';
+import { DealHem, useLargeText } from '@/components/card-frame';
 import { CrewSignal } from '@/components/crew-signal';
-import { DealSticker, Media, type Credit, type Kind } from '@/components/media';
+import { Media, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { planCard, railCard, space, unfitOpacity } from '@/constants/theme';
 
 /**
- * The small poster of a `Rail` (`railCard` wide): picture, why, title, one line. The feed's picks and the plans' rails.
+ * The small poster of a `Rail` (`railCard` wide): picture, why, title, one line, and a deal as a plum hem at its foot.
+ * The feed's picks and the plans' rails.
  * iOS: the picture zooms into the detail page, long-press peeks it with its `actions` as a menu; Android opens them on a
  * long-press (`useCardMenu`). `dimmed`: outside the
  * viewer's age. `grow`: as tall as its neighbours, for a card wrapped in a `StaggerIn`.
@@ -52,7 +53,7 @@ export function RailCard({
   categories: string[];
   line: string;
   reason?: ReactNode;
-  tier?: { minGroupSize: number } | null;
+  tier?: { minGroupSize: number; perk: string } | null;
   signal?: string[];
   dimmed?: boolean;
   /** What a screen reader hears instead of the card's text (the greyed card says why). */
@@ -71,12 +72,11 @@ export function RailCard({
           <Touchable accessibilityRole="link" onLongPress={onLongPress} style={{ ...cardSurface, width: railCard, ...(grow && { flexGrow: 1 }) }} accessibilityLabel={label}>
             <Link.AppleZoom>
               <View style={dim}>
-                <Media image={noImage ? null : image} credit={credit} crop={crop} kind={kind} seed={id} categories={categories} aspect={planCard.poster}>
-                  {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
-                </Media>
+                <Media image={noImage ? null : image} credit={credit} crop={crop} kind={kind} seed={id} categories={categories} aspect={planCard.poster} />
               </View>
             </Link.AppleZoom>
-            <View style={[{ padding: space.md, gap: space.xxs }, dim]}>
+            {/* It grows, so in a row of equally tall cards the hem sits on every card's foot. */}
+            <View style={[{ flexGrow: 1, padding: space.md, gap: space.xxs }, dim]}>
               {reason}
               <ThemedText variant="headline" numberOfLines={2}>
                 {title}
@@ -87,6 +87,11 @@ export function RailCard({
               </ThemedText>
               <CrewSignal names={signal} compact />
             </View>
+            {tier ? (
+              <View style={dim}>
+                <DealHem compact tier={tier} />
+              </View>
+            ) : null}
           </Touchable>
         </Link.Trigger>
         <Link.Preview />

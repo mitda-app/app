@@ -6,22 +6,30 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { HOUR } from '@convex/lib/time';
+import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { Appear, skeletonOut } from '@/components/motion';
+import { Appear, skeletonOut, slide, Swap } from '@/components/motion';
 import { Page, pageContent } from '@/components/page';
 import { PosterCard } from '@/components/poster';
-import { ScreenMessage } from '@/components/screen-state';
+import { Message, ScreenMessage } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
+import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { noBarTitle, radius, space, usePoster } from '@/constants/theme';
+import { control, noBarTitle, radius, space, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
+import { useDropOptIn } from '@/hooks/use-drop-opt-in';
+import { useMe } from '@/hooks/use-me';
+import { useGate } from '@/hooks/use-nudge';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
+import { errorText } from '@/utils/manage-error';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
 
 
@@ -76,6 +84,50 @@ export function DropTeaser() {
   );
 }
 
+// Thrown inside `run` when the phone said no, so the action fails with its own words instead of a toast.
+const DENIED = new Error('notifications denied');
+
+/**
+ * Before Thursday's Drop (native): the clock message, then "Sag mir Bescheid", which turns the Drop push on (the same
+ * switch as in Einstellungen; guests get the sign-in sheet), and the quiet way to tonight's feed. Once it is on, the
+ * button gives way to a quiet line in the same room, so nothing below moves.
+ */
+function DropSoon({ onFeed }: { onFeed: () => void }) {
+  const me = useMe();
+  const gate = useGate();
+  const { setDrop } = useDropOptIn();
+  const { busy, error, run } = useRun((e) => (e === DENIED ? t('account.dropDenied') : errorText(e)));
+  const notify = () => {
+    if (gate('follow'))
+      run(async () => {
+        if (!(await setDrop(true))) throw DENIED;
+      }, t('drop.notifyDone'));
+  };
+  const state = me === undefined ? 'loading' : me?.dropOptIn ? 'on' : 'off';
+  return (
+    <ThemedView style={{ flex: 1, justifyContent: 'center' }}>
+      {/* The error line makes room above the action: the message and the actions glide instead of jumping. */}
+      <Animated.View layout={slide}>
+        <Message icon="clock" title={t('drop.emptyTitle')} body={t('drop.emptyBody')} />
+      </Animated.View>
+      {/* Message's padding is for a lone message: pull the actions up to it (as the update screen does). */}
+      <Animated.View layout={slide} style={{ alignItems: 'center', gap: space.sm, marginTop: -space.xxl, paddingHorizontal: space.xl }}>
+        <StatusLine error text={error} align="center" />
+        <Swap id={state} style={{ minHeight: control.md, justifyContent: 'center' }}>
+          {state === 'on' ? (
+            <ThemedText variant="subhead" tone="secondaryLabel" accessibilityLiveRegion="polite" style={{ textAlign: 'center' }}>
+              {t('drop.notifyOn')}
+            </ThemedText>
+          ) : state === 'off' ? (
+            <Button label={t('drop.notify')} icon="bell" onPress={notify} busy={busy} />
+          ) : null}
+        </Swap>
+        <Button variant="plain" label={t('drop.toFeed')} onPress={onFeed} />
+      </Animated.View>
+    </ThemedView>
+  );
+}
+
 /** The Drop itself (/drop, also the push's deep link): title, intro, then each pick as its feed card under the editor's line. */
 export function Drop() {
   const drop = useDrop();
@@ -85,12 +137,17 @@ export function Drop() {
     return (
       <>
         <Stack.Screen options={{ headerTitle: noBarTitle }} />
-        <ScreenMessage
-          icon="clock"
-          title={t('drop.emptyTitle')}
-          body={t('drop.emptyBody')}
-          action={{ label: t('drop.toFeed'), onPress: back }}
-        />
+        {/* The web has no push: nothing to be told, only the way on. */}
+        {process.env.EXPO_OS === 'web' ? (
+          <ScreenMessage
+            icon="clock"
+            title={t('drop.emptyTitle')}
+            body={t('drop.emptyBody')}
+            action={{ label: t('drop.toFeed'), onPress: back }}
+          />
+        ) : (
+          <DropSoon onFeed={back} />
+        )}
       </>
     );
   }

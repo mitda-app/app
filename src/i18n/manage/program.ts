@@ -2,7 +2,7 @@
 export const de = {
   title: 'Programm',
   event: 'Event',
-  search: 'Event, Serie, Deal oder Ort suchen',
+  search: 'Event, Serie, Deal oder Place suchen',
   // The week
   thisWeek: 'Diese Woche',
   weekOf: 'Woche ab %{date}',
@@ -23,7 +23,7 @@ export const de = {
   word: {
     waiting: 'wartet',
     noPicture: 'Bild fehlt',
-    noPlace: 'ohne Ort',
+    noPlace: 'ohne Place',
     missing: { one: '1 Angabe fehlt', other: '%{count} Angaben fehlen' },
   },
   // "+ Neu"
@@ -31,7 +31,7 @@ export const de = {
   newEvent: 'Event',
   newSeries: 'Serie',
   newDeal: 'Deal',
-  newPlace: 'Ort',
+  newPlace: 'Place',
   // Deals
   dealActive: 'Aktiv',
   dealActiveFor: '%{title} aktiv',
@@ -43,7 +43,7 @@ export const de = {
   cancelTitle: '%{name} absagen?',
   cancelHint: 'Gäste sehen den Grund auf der Seite des Events.',
   links: 'Mehr dazu',
-  place: 'Zum Ort',
+  place: 'Zum Place',
   fullFormHint: 'Programmpunkte und Serie',
   fitRange: 'passt für %{from} bis %{to}',
   fitFrom: 'passt ab %{age}',

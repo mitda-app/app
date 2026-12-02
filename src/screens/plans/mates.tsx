@@ -13,6 +13,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { people } from '@/utils/people';
 import { haptic } from '@/utils/haptics';
+import { noteReview } from '@/utils/store-review';
 
 import type { Visit } from './visit-card';
 
@@ -38,7 +39,9 @@ export function MatesAgain({ visit, done }: { visit: Visit; done: () => void }) 
     const sent = await run(
       async () => {
         const results = await Promise.all(picked.map((m) => again({ mateId: m._id, eventId, yes: true })));
-        return picked.filter((_, i) => results[i].crew).map((m) => m.name);
+        const crew = picked.filter((_, i) => results[i].crew).map((m) => m.name);
+        if (crew.length) noteReview('crew');
+        return crew;
       },
       (crew) =>
         crew.length

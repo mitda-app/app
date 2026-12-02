@@ -15,6 +15,8 @@ import { m } from './motion';
 import { Band, Closing, CONTACT, onInk, P, Pitch, SiteLink, SiteNav, SitePage } from './shell';
 import { Waitlist } from './waitlist';
 
+const web = process.env.EXPO_OS === 'web';
+
 // Two blocks side by side when there is room, one under the other on a phone (by flex-basis, never by window width).
 const columns = { flexDirection: 'row', flexWrap: 'wrap', columnGap: space.xxxl, rowGap: space.xxl } as const;
 const column = { flexGrow: 1, flexShrink: 1, flexBasis: site.wide, gap: space.md } as const;
@@ -64,6 +66,9 @@ function Chapter({ n, label, children }: { n: number; label: string; children: R
  */
 export function About() {
   const router = useRouter();
+  const why1 = t('site.about.why1');
+  // After the first sentence (the whole text if it is one).
+  const cut = why1.indexOf('. ') + 1 || why1.length;
   return (
     <SitePage>
       <Band tone="poster" style={{ paddingTop: space.lg, gap: space.xxl }}>
@@ -83,16 +88,18 @@ export function About() {
       <Band style={{ gap: space.xxxl }}>
         <Chapter n={1} label={t('site.about.whyTitle')}>
           <ThemedText {...m('reveal')} variant="display" style={[siteShell.type.quote, { maxWidth: siteShell.pitch }]}>
-            {t('site.about.why1')}
+            {web ? why1 : why1.slice(0, cut)}
           </ThemedText>
+          {/* On a phone screen only the first sentence in display type: three would be a paragraph of it. */}
+          {web || cut === why1.length ? null : <P lead>{why1.slice(cut + 1)}</P>}
           <P>{t('site.about.why2')}</P>
         </Chapter>
         <Chapter n={2} label={t('site.about.missionTitle')}>
-          <View style={{ gap: space.lg }}>
+          <View style={{ gap: web ? space.lg : space.xl }}>
             {GOALS.map((g, i) => (
               <View key={g.key} {...m('reveal', i)} style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg }}>
                 <View style={{ width: control.lg, height: control.lg, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: categoryColors[g.family].soft }}>
-                  <Icon name={g.icon} size="body" color={categoryColors.on} />
+                  <Icon name={g.icon} size={web ? 'body' : 'button'} color={categoryColors.on} />
                 </View>
                 <ThemedText variant="display" style={[siteShell.type.answer, { flex: 1 }]}>
                   {t(`site.about.goals.${g.key}`)}
@@ -148,7 +155,7 @@ export function About() {
         </View>
       </Band>
 
-      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={launched ? () => router.replace('/') : undefined}>
+      <Closing hand title={t('site.closing.title')} cta={t('site.closing.cta')} onPress={launched || !web ? () => router.replace('/') : undefined}>
         <Waitlist center />
       </Closing>
     </SitePage>

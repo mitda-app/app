@@ -2,7 +2,7 @@
 import { ConvexError } from 'convex/values';
 
 import { ageAt } from './age.ts';
-import { HOUR, MIN } from './time.ts';
+import { endOf, HOUR, MIN } from './time.ts';
 
 /** "Lena Schmidt" → "Lena": strangers and crew only ever see a first name. */
 export const firstName = (name: string | undefined) => name?.trim().split(/\s+/)[0] || '';
@@ -45,8 +45,8 @@ export const MEET_LEADS = [0, 15, 30, 60, 90] as const;
 export const MEET_LEAD_DEFAULT = 15;
 /** "Wir tragen was Gelbes": a colour, so people find each other. */
 export const SIGNS = ['pink', 'yellow', 'green', 'blue', 'red', 'white', 'black'] as const;
-/** The quick messages of the night. 'where' asks; the others say where someone is. */
-export const SAYS = ['onWay', 'here', 'late', 'where', 'cantMake'] as const;
+/** The quick messages of the night. 'where' asks; the others say where someone is. 'home': "Bin daheim" (2026-12-01). */
+export const SAYS = ['onWay', 'here', 'late', 'where', 'cantMake', 'home'] as const;
 export type Say = (typeof SAYS)[number];
 export type MeetSpot = (typeof MEET_SPOTS)[number];
 
@@ -71,8 +71,15 @@ export const isSay = (say: string): say is Say => oneOf(SAYS, say);
 /** When the round meets: the lead before the event's start. Rounds from before v2 have none: 15 minutes. */
 export const meetAtOf = (startsAt: number, meetLead: number | undefined) => startsAt - (meetLead ?? MEET_LEAD_DEFAULT) * MIN;
 
-/** Quick messages count on the night only: from 6 hours before the meeting to 6 hours after. */
-export const sayOpen = (meetAt: number, now: number) => now >= meetAt - 6 * HOUR && now <= meetAt + 6 * HOUR;
+/**
+ * Quick messages count on the night only: from 6 hours before the meeting to 6 hours after. "Bin daheim" from the
+ * meeting to 14 hours after, because people get home late (a club night that starts at 23:00 ends after sunrise).
+ */
+export const sayOpen = (meetAt: number, now: number, say?: Say) =>
+  say === 'home' ? now >= meetAt && now <= meetAt + 14 * HOUR : now >= meetAt - 6 * HOUR && now <= meetAt + 6 * HOUR;
+
+/** From when "Bin daheim" leads the quick messages: the event's end, at the latest 3 hours after its start. */
+export const homeFrom = (e: { startsAt: number; endsAt?: number | null }) => Math.min(endOf(e), e.startsAt + 3 * HOUR);
 
 export const ROUND_MAX_GROUP = 10;
 export const ROUND_MAX_SPOTS = 6;

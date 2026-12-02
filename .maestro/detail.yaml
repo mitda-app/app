@@ -1,0 +1,95 @@
+# The pages behind a tap, which no link reaches without an id: an event, a place, and Pläne with something collected.
+# Same rules as tour.yaml. Cards are found by the shape of their label ("Name, 20:00, …" / "… · Bar · €€").
+appId: de.mitda.app
+---
+- launchApp
+- tapOn:
+    text: 'Schließen'
+    index: 0
+    optional: true
+- tapOn:
+    text: 'Wochenende'
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: '.*, \d\d:\d\d, .*'
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/60-event-1
+- scroll
+- takeScreenshot: out/${MODE}/60-event-2
+- scroll
+- takeScreenshot: out/${MODE}/60-event-3
+- scroll
+- takeScreenshot: out/${MODE}/60-event-4
+- scroll
+- takeScreenshot: out/${MODE}/60-event-5
+- scroll
+- takeScreenshot: out/${MODE}/60-event-6
+- launchApp
+- tapOn:
+    text: 'Schließen'
+    index: 0
+    optional: true
+- scrollUntilVisible:
+    element: Geht immer
+    optional: true
+- tapOn:
+    text: '.*(Bar|Club|Café|Essen|Kino) · .*'
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/61-place-1
+- scroll
+- takeScreenshot: out/${MODE}/61-place-2
+- scroll
+- takeScreenshot: out/${MODE}/61-place-3
+- scroll
+- takeScreenshot: out/${MODE}/61-place-4
+- scroll
+- takeScreenshot: out/${MODE}/61-place-5
+- scroll
+- takeScreenshot: out/${MODE}/61-place-6
+- launchApp
+- tapOn:
+    text: 'Schließen'
+    index: 0
+    optional: true
+- tapOn:
+    text: 'Wochenende'
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- tapOn:
+    text: 'Zum Pl.*'
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/62-feed-collected-1
+- tapOn:
+    text: 'Pläne'
+    index: 0
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/63-plans-draft-1
+- scroll
+- takeScreenshot: out/${MODE}/63-plans-draft-2
+- scroll
+- takeScreenshot: out/${MODE}/63-plans-draft-3
+- tapOn:
+    text: 'Karte'
+    index: 0
+    optional: true
+- tapOn:
+    point: 50%,50%
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/64-map-tap-1

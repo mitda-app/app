@@ -71,16 +71,19 @@ export function FilterSheet() {
           />
         </>
       }>
-      <Group title={t('filter.what')}>
+      {/* Groups sit further apart than a label from its chips, and clear of the title and the actions. The title asks "what", so the kind switch needs no label. */}
+      <View style={{ gap: space.xl, paddingVertical: space.sm }}>
         <Segmented options={KINDS.map((k) => ({ value: k, label: t(`filter.${k}`) }))} value={filters.kind} onChange={setKind} />
-        <View style={chips} accessibilityLabel={t('filter.category')}>
-          {CATEGORIES.map((c) => (
-            <Chip key={c} category={c} label={t(`category.${c}`)} selected={filters.category === c} onPress={() => toggleCategory(c)} />
-          ))}
-        </View>
-      </Group>
-      <Group title={t('filter.extras')}>{flagChips(FACT_FLAGS)}</Group>
-      <Group title={t('filter.forYou')}>{flagChips(SOCIAL_FLAGS)}</Group>
+        <Group title={t('filter.category')}>
+          <View style={chips}>
+            {CATEGORIES.map((c) => (
+              <Chip key={c} category={c} label={t(`category.${c}`)} selected={filters.category === c} onPress={() => toggleCategory(c)} />
+            ))}
+          </View>
+        </Group>
+        <Group title={t('filter.extras')}>{flagChips(FACT_FLAGS)}</Group>
+        <Group title={t('filter.forYou')}>{flagChips(SOCIAL_FLAGS)}</Group>
+      </View>
     </Sheet>
   );
 }

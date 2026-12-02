@@ -62,7 +62,7 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       body: d ?? 'Wir haben es rausgenommen. Meld dich bei uns, wenn du Fragen hast.',
     }),
     'place.published': (t) => ({
-      title: t ? `${t} ist jetzt sichtbar` : 'Dein Ort ist jetzt sichtbar',
+      title: t ? `${t} ist jetzt sichtbar` : 'Dein Place ist jetzt sichtbar',
       body: 'Gäste finden dich ab sofort in mitda. Teil deinen Link.',
     }),
     'place.changeApproved': (t) => ({
@@ -87,7 +87,7 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
       body: d ? `Wir haben vorher angepasst: ${d}.` : 'Wir haben vorher eine Kleinigkeit angepasst.',
     }),
     'trust.changed': (t, d) => ({ title: 'Neuer Stand bei mitda', body: d ?? 'Schau in Mein Place nach.' }),
-    'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Venue', body: d ?? 'Schau in den Eingang.' }),
+    'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Place', body: d ?? 'Schau in den Eingang.' }),
     'admin.digest': (t, d) => ({ title: 'mitda heute', body: d ?? 'Im Eingang wartet etwas.' }),
     'request.approved': (t) => ({
       title: `${t ?? 'Dein Place'} ist dabei`,
@@ -99,7 +99,7 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
     }),
     'event.cancelled': (t, d) => ({ title: `Fällt aus: ${t ?? 'ein Event von dir'}`, body: d ?? 'Das findet leider nicht statt.' }),
     'event.moved': (t, d) => ({ title: `Neue Zeit: ${t ?? 'ein Event von dir'}`, body: d ? `Jetzt ${d}` : 'Schau nach, wann es jetzt losgeht.' }),
-    'event.newPlace': (t, d) => ({ title: `Neuer Ort: ${t ?? 'ein Event von dir'}`, body: d ? `Jetzt: ${d}` : 'Schau nach, wo es jetzt stattfindet.' }),
+    'event.newPlace': (t, d) => ({ title: `Neuer Place: ${t ?? 'ein Event von dir'}`, body: d ? `Jetzt: ${d}` : 'Schau nach, wo es jetzt stattfindet.' }),
   },
 };
 

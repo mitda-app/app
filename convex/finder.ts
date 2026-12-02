@@ -437,7 +437,7 @@ export const ingestSpots = internalMutation({
     const gone = await markGone(ctx, s, at);
     await ctx.db.patch(sourceId, { checkedAt: at, okAt: at, fails: 0, error: undefined, count: spots.length, reader: 'osm' });
     const n = asked + gone.gone;
-    const news = [added > 0 && `${added} ${added === 1 ? 'Ort' : 'Orte'} neu aufgenommen`, n > 0 && `${n} ${n === 1 ? 'Ort wartet' : 'Orte warten'}`].filter(Boolean);
+    const news = [added > 0 && `${added} ${added === 1 ? 'Place' : 'Places'} neu aufgenommen`, n > 0 && `${n} ${n === 1 ? 'Place wartet' : 'Places warten'}`].filter(Boolean);
     if (news.length > 0) await tellAdmins(ctx, `OpenStreetMap: ${news.join(', ')}.`, false);
   },
 });

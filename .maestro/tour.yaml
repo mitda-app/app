@@ -1,0 +1,321 @@
+# Screenshot tour of the app as a guest, for UI review (docs/tech/DEVICE_TESTING.md "UI tour").
+# Run by .github/workflows/ios-sim-check.yml, once per appearance: maestro test -e MODE=light .maestro/tour.yaml
+# Every tap is optional: a label that moved costs one screenshot, not the run.
+appId: de.mitda.app
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Entdecken
+    timeout: 30000
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/01-feed-1
+- scroll
+- takeScreenshot: out/${MODE}/01-feed-2
+- scroll
+- takeScreenshot: out/${MODE}/01-feed-3
+- scroll
+- takeScreenshot: out/${MODE}/01-feed-4
+- scroll
+- takeScreenshot: out/${MODE}/01-feed-5
+- scroll
+- takeScreenshot: out/${MODE}/01-feed-6
+- tapOn:
+    text: Karte
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/02-map-1
+- tapOn:
+    text: Pläne
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/03-plans-1
+- scroll
+- takeScreenshot: out/${MODE}/03-plans-2
+- scroll
+- takeScreenshot: out/${MODE}/03-plans-3
+- tapOn:
+    text: Konto
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/04-account-1
+- scroll
+- takeScreenshot: out/${MODE}/04-account-2
+- scroll
+- takeScreenshot: out/${MODE}/04-account-3
+- tapOn:
+    text: Suche
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/05-search-1
+- tapOn:
+    text: Continue|Weiter
+    optional: true
+- inputText: bar
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/05-search-results-1
+- scroll
+- takeScreenshot: out/${MODE}/05-search-results-2
+# Entdecken: the other days, the two header buttons, then into an event and a place.
+- launchApp
+- tapOn:
+    text: Morgen
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/06-feed-tomorrow-1
+- scroll
+- takeScreenshot: out/${MODE}/06-feed-tomorrow-2
+- tapOn:
+    text: Wochenende
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/07-feed-weekend-1
+- scroll
+- takeScreenshot: out/${MODE}/07-feed-weekend-2
+- launchApp
+- tapOn:
+    text: Filter.*
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/08-filter-button-1
+- scroll
+- takeScreenshot: out/${MODE}/08-filter-button-2
+- launchApp
+- tapOn:
+    text: Ort
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/09-place-button-1
+- launchApp
+- tapOn:
+    text: Schließen
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000
+- tapOn:
+    point: 50%,45%
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/10-event-1
+- scroll
+- takeScreenshot: out/${MODE}/10-event-2
+- scroll
+- takeScreenshot: out/${MODE}/10-event-3
+- scroll
+- takeScreenshot: out/${MODE}/10-event-4
+- scroll
+- takeScreenshot: out/${MODE}/10-event-5
+- launchApp
+- scrollUntilVisible:
+    element: Geht immer
+    centerElement: true
+    optional: true
+- takeScreenshot: out/${MODE}/11-places-rail
+- tapOn:
+    point: 25%,68%
+- waitForAnimationToEnd:
+    timeout: 5000
+- takeScreenshot: out/${MODE}/11-place-1
+- scroll
+- takeScreenshot: out/${MODE}/11-place-2
+- scroll
+- takeScreenshot: out/${MODE}/11-place-3
+- scroll
+- takeScreenshot: out/${MODE}/11-place-4
+- scroll
+- takeScreenshot: out/${MODE}/11-place-5
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://settings"
+      NAME: 20-settings
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://welcome"
+      NAME: 21-welcome
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://welcome?email=1"
+      NAME: 22-welcome-email-1
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://nudge"
+      NAME: 23-nudge
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://setup"
+      NAME: 24-setup
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://age"
+      NAME: 25-age
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://region"
+      NAME: 26-region
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://home"
+      NAME: 27-home
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://filter"
+      NAME: 28-filter
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://place"
+      NAME: 29-place
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://why"
+      NAME: 30-why
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://report"
+      NAME: 31-report
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://surprise"
+      NAME: 32-surprise
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://drop"
+      NAME: 33-drop
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://saved"
+      NAME: 34-saved
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://crew"
+      NAME: 35-crew
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://following"
+      NAME: 36-following
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://round/new"
+      NAME: 37-round-new
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://save"
+      NAME: 38-save
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://follow"
+      NAME: 39-follow
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://redeem"
+      NAME: 40-redeem
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://manage"
+      NAME: 41-manage
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://manage/join"
+      NAME: 42-manage-join
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://about"
+      NAME: 43-about
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://hallo"
+      NAME: 44-hallo
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://hallo/testflight"
+      NAME: 45-hallo-testflight
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://for-places"
+      NAME: 46-for-places
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://get"
+      NAME: 47-get
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://warteliste"
+      NAME: 48-warteliste
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://legal/imprint"
+      NAME: 49-legal-imprint
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://legal/privacy"
+      NAME: 50-legal-privacy
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://legal/terms"
+      NAME: 51-legal-terms
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://legal/credits"
+      NAME: 52-legal-credits
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://legal/partners"
+      NAME: 53-legal-partners
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://confirm"
+      NAME: 54-confirm
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://banned"
+      NAME: 55-banned
+- runFlow:
+    file: shot.yaml
+    env:
+      LINK: "mitda://no-such-page"
+      NAME: 56-no-such-page

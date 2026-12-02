@@ -24,10 +24,14 @@ const dayOf = (range: Range, now: number) => {
   const n = nightOffset(range);
   return n === null ? null : nightDay(n, now, TZ);
 };
-/** Before 06:00 "tonight" is the rest of last night, so the names shift by one: Heute Nacht · Heute · Morgen (= day2). */
+/** Before 06:00 "tonight" is the rest of last night, so the names shift by one: Jetzt · Heute · Morgen (= day2). */
 const lateNight = (now: number) => wallClock(now, TZ).h < NIGHT_CUT_H;
 type Name = 'lateNight' | 'today' | 'tonight' | 'tomorrow' | 'weekend';
 const LATE_NAMES: Partial<Record<Range, Name>> = { tonight: 'lateNight', tomorrow: 'tonight', day2: 'tomorrow', weekend: 'weekend' };
+// The order shifts with the names, so the weekend never sits between Heute and Morgen.
+const LATE_RANGES: Range[] = ['tonight', 'tomorrow', 'day2', 'weekend', 'day3', 'day4', 'day5', 'day6'];
+/** The strip's order at `now`. */
+export const rangesAt = (now: number) => (lateNight(now) ? LATE_RANGES : RANGES);
 /** Today is "Heute" until the evening, then "Heute Abend". */
 export const isEvening = (now: number) => wallClock(now, TZ).h >= EVENING_H;
 /** The range's own name, or null when it is called by its weekday. */
@@ -36,7 +40,7 @@ const nameOf = (range: Range, now: number): Name | null =>
 
 /** The strip's entries: Heute · Morgen · Wochenende · Mi · Do … */
 export const dayOptions = (now: number) =>
-  RANGES.map((range) => {
+  rangesAt(now).map((range) => {
     const name = nameOf(range, now);
     if (name) return { value: range, label: t(`feed.range.${name}`) };
     const day = dayOf(range, now)!;

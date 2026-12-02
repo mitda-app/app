@@ -25,7 +25,7 @@ import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Fab, FloatingToolbar } from '@/components/fab';
 import { Icon } from '@/components/icon';
-import { DealSticker, Media, ProofSticker, type Credit, type Kind } from '@/components/media';
+import { Media, ProofSticker, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
 import { DetailState } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
@@ -38,7 +38,7 @@ import { useToastClearance } from '@/components/toast';
 import { ZoomHero } from '@/components/zoom-hero';
 import { TipSpot } from '@/components/tip';
 import { bump } from '@/utils/tips';
-import { actionBarInset, colors, control, detailArt, fab, detailHero, detailHeroMax, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space } from '@/constants/theme';
+import { actionBarInset, colors, control, detailArt, fab, detailHero, detailHeroMax, detailScrim, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
@@ -125,16 +125,17 @@ export function DetailPage({
     const room = (height.get() * (parallax.scale - 1)) / 2;
     return { transform: [{ translateY: interpolate(scrollY.get() * parallax.factor, [-room, room], [-room, room], 'clamp') }, { scale: parallax.scale }] };
   });
-  // Android and web: the buttons over the picture get a top app bar under them once the picture has scrolled away, so
-  // the title never slides under bare buttons (M3 top app bar on scroll). Scroll-linked, so Reduce Motion keeps it.
-  // Web: the bar sits under the app banner, which the header also clears.
+  // The buttons over the picture get a bar under them once the picture has scrolled away, so the title never slides
+  // under the status bar or between bare buttons (M3 top app bar on scroll; iOS: the canvas, as under a native bar).
+  // Scroll-linked, so Reduce Motion keeps it. Web: the bar sits under the app banner, which the header also clears.
   const appBar = headerHeight - banner;
   const heroEnd = useDerivedValue(() => height.get() + (wide ? space.lg : 0) - appBar);
   const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [heroEnd.get() - space.xl, heroEnd.get()], [0, 1], 'clamp') }));
-  // Android: over brand art (the same in both schemes) the status bar takes the art's contrast; under the bar it follows the scheme.
+  // Over the picture the status bar takes its contrast (brand art is the same in both schemes, a photo has the scrim);
+  // under the bar it follows the scheme.
   const [underBar, setUnderBar] = useState(false);
   useAnimatedReaction(
-    () => os === 'android' && scrollY.get() > heroEnd.get(),
+    () => os !== 'web' && scrollY.get() > heroEnd.get(),
     (now, before) => {
       if (now !== before) scheduleOnRN(setUnderBar, now);
     },
@@ -163,7 +164,7 @@ export function DetailPage({
           }),
         }}
       />
-      {os === 'android' && hero && art && focused && !underBar ? <StatusBar style={art === 'light' ? 'dark' : 'light'} /> : null}
+      {os !== 'web' && hero && focused && !underBar ? <StatusBar style={art === 'light' ? 'dark' : 'light'} /> : null}
       {menu?.length ? <PageMenu items={menu} onMedia={!!hero} /> : null}
       <WithAppBanner onHeight={setBanner}>
         <Animated.ScrollView
@@ -178,37 +179,46 @@ export function DetailPage({
             alignSelf: 'center',
           }}>
           {hero ? (
-            // From the second page with a picture: "double-tap to save" points at it, once.
-            <TipSpot tip="doubleTap" symbol="hand.tap" when={!!onDoubleTap && pictures >= 2 && process.env.EXPO_OS !== 'web'} style={{ zIndex: 1 }}>
-              <ZoomHero onDoubleTap={onDoubleTap}>
-                {/* iOS: the card's picture zooms into this one. */}
-                <Link.AppleZoomTarget>
-                  <View
-                    style={[
-                      { overflow: 'hidden' },
-                      // A short or wide window keeps the title on the first screen: the picture is cropped around its middle.
-                      os === 'ios' ? null : { maxHeight: screen * detailHeroMax, justifyContent: 'center' },
-                      wide ? { marginTop: space.lg, marginHorizontal: space.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl } : null,
-                    ]}
-                    onLayout={(e) => {
-                      height.set(e.nativeEvent.layout.height);
-                      heroHeight.current = e.nativeEvent.layout.height;
-                    }}>
-                    <Animated.View style={drift}>{hero}</Animated.View>
-                    {/* The picture fades into the title block's colour, so the two read as one piece. RN draws CSS gradients
-                        natively since 0.80; the type still lacks them. */}
-                    {/* Android, web: not over ink art (places), where ink fading into a pastel only makes a muddy band. */}
-                    {tint && (os === 'ios' || art !== 'dark') ? (
-                      <View
-                        pointerEvents="none"
-                        style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%', backgroundImage: `linear-gradient(to bottom, ${tint}00, ${tint})` } as ViewStyle}
-                      />
-                    ) : null}
-                    {sticker ? <View style={{ position: 'absolute', left: space.lg, bottom: space.md, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>{sticker}</View> : null}
-                  </View>
-                </Link.AppleZoomTarget>
-              </ZoomHero>
-            </TipSpot>
+            <ZoomHero onDoubleTap={onDoubleTap}>
+              {/* iOS: the card's picture zooms into this one. */}
+              <Link.AppleZoomTarget>
+                <View
+                  style={[
+                    { overflow: 'hidden' },
+                    // A short or wide window keeps the title on the first screen: the picture is cropped around its middle.
+                    os === 'ios' ? null : { maxHeight: screen * detailHeroMax, justifyContent: 'center' },
+                    wide ? { marginTop: space.lg, marginHorizontal: space.lg, borderTopLeftRadius: radius.xl, borderTopRightRadius: radius.xl } : null,
+                  ]}
+                  onLayout={(e) => {
+                    height.set(e.nativeEvent.layout.height);
+                    heroHeight.current = e.nativeEvent.layout.height;
+                  }}>
+                  <Animated.View style={drift}>{hero}</Animated.View>
+                  {/* A photo: a short dark fade under the status bar's white text (brand art has no busy top). */}
+                  {art ? null : <View pointerEvents="none" style={{ position: 'absolute', left: 0, right: 0, top: 0, height: insets.top + space.xl, backgroundImage: detailScrim } as ViewStyle} />}
+                  {/* The picture fades into the title block's colour, so the two read as one piece. RN draws CSS gradients
+                      natively since 0.80; the type still lacks them. Clear over the upper part, so the photo is not hazed. */}
+                  {/* Android, web: not over ink art (places), where ink fading into a pastel only makes a muddy band. */}
+                  {tint && (os === 'ios' || art !== 'dark') ? (
+                    <View
+                      pointerEvents="none"
+                      style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: '45%', backgroundImage: `linear-gradient(to bottom, ${tint}00, ${tint}00 30%, ${tint})` } as ViewStyle}
+                    />
+                  ) : null}
+                  {/* From the second page with a picture: "double-tap to save" points at it, once. Anchored low on the
+                      picture with the bubble above, so it covers the photo it is about, never the title under it. */}
+                  <TipSpot
+                    tip="doubleTap"
+                    symbol="hand.tap"
+                    when={!!onDoubleTap && pictures >= 2 && os !== 'web'}
+                    arrowEdge="bottom"
+                    style={{ position: 'absolute', left: 0, right: 0, bottom: space.xxl, height: 1 }}>
+                    {null}
+                  </TipSpot>
+                  {sticker ? <View style={{ position: 'absolute', left: space.lg, bottom: space.md, flexDirection: 'row', alignItems: 'center', gap: space.xs }}>{sticker}</View> : null}
+                </View>
+              </Link.AppleZoomTarget>
+            </ZoomHero>
           ) : null}
           {head ? (
             <OnSoft.Provider value={!!tint}>
@@ -241,8 +251,8 @@ export function DetailPage({
             </Animated.View>
           </DetailScroll.Provider>
         </Animated.ScrollView>
-        {hero && os !== 'ios' ? (
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: appBar, backgroundColor: colors.surface }, barStyle]} />
+        {hero ? (
+          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: appBar, backgroundColor: os === 'ios' ? colors.background : colors.surface }, barStyle]} />
         ) : null}
         {bar ? (
           <View pointerEvents="box-none" onLayout={(e) => setBarHeight(Math.ceil(e.nativeEvent.layout.height))} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
@@ -361,6 +371,27 @@ export function DecisionLine({ parts }: { parts: (string | null | undefined | fa
 }
 
 /**
+ * A chapter of an event or place page: the question its blocks answer, quiet, with a hairline running out after it
+ * (owner, 2026-12-01). "Worum geht's?", "Passt das zu mir?", "Wann und wo", "Mehr": people skip a whole part by its
+ * question. More room above it than below, so it reads as the start of what follows.
+ * @use The start of each part of a `DetailPage`'s content, before its blocks; only when one of them has something to show.
+ * @not A header over one block (`SectionHeader`, `Section` `title`). The page's title (`PageTitle`). A divider between rows (`Section` draws its hairlines).
+ * @limit Event and place pages only, four at most, in the order above. Labels are questions or one word, never a sentence.
+ */
+export function DetailChapter({ title }: { title: string }) {
+  return (
+    // It glides when a block above it comes, goes or grows. Above: the page's gap and a step more; below: a step less.
+    <Animated.View layout={slide} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, marginBottom: -space.sm }}>
+      {/* Web: an <h2> under the page's title (react-native-web makes every header without a level an <h1>). */}
+      <ThemedText variant="label" tone="secondaryLabel" accessibilityRole="header" {...({ 'aria-level': 2 } as object)}>
+        {title}
+      </ThemedText>
+      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
+    </Animated.View>
+  );
+}
+
+/**
  * The end of an event or place page: the quiet actions as one group of rows (claim, report, source), then the small
  * print (checked on, photo and data credits) close together, never spread over the page.
  * @use The last block of an event or place page: `rows` for claim, source and "Stimmt was nicht?", `notes` for the small print.
@@ -381,28 +412,29 @@ export function DetailFooter({ rows, notes }: { rows: ReactNode[]; notes: ReactN
 
 /**
  * A page's `hero` and `still`: the photo, or without one a short band of the category's brand art so the title is on the
- * first screen; none for `noImage`. A stock photo stays still: the moving layer would crop its credit tag (as `LeadCard`).
+ * first screen; none for `noImage`. `footerCredit`: the page's footer carries the full, linked credit (`PhotoCredit`), so
+ * the photo gets no corner tag (it would sit under the fade and the stickers, and say it twice). Without it a stock photo
+ * keeps its tag and stays still: the moving layer would crop the tag (as `LeadCard`).
  */
-export function heroOf(kind: Kind, item: { _id: string; title?: string; name?: string; image: string | null; credit?: Credit | null; crop?: Crop | null; noImage: boolean; categories: string[] }) {
+export function heroOf(
+  kind: Kind,
+  item: { _id: string; title?: string; name?: string; image: string | null; credit?: Credit | null; crop?: Crop | null; noImage: boolean; categories: string[] },
+  footerCredit = false,
+) {
+  const tag = footerCredit ? null : item.credit;
   return {
     hero: item.noImage ? undefined : item.image ? (
-      <Media image={item.image} alt={item.title ?? item.name} credit={item.credit} crop={item.crop} kind={kind} seed={item._id} categories={item.categories} aspect={detailHero} />
+      <Media image={item.image} alt={item.title ?? item.name} credit={tag} crop={item.crop} kind={kind} seed={item._id} categories={item.categories} aspect={detailHero} />
     ) : (
       <Media image={null} kind={kind} seed={item._id} categories={item.categories} aspect={detailArt} dot={false} popMark />
     ),
-    still: !!item.image && !!item.credit,
+    still: !!item.image && !!tag,
     art: item.image ? undefined : kind === 'event' ? ('light' as const) : ('dark' as const),
   };
 }
 
-/** The picture's stickers: the social proof and the deal's smallest group. Null without either. */
-export const detailStickers = (proof: string | null | undefined, tier: { minGroupSize: number } | undefined) =>
-  proof || tier ? (
-    <>
-      {proof ? <ProofSticker label={proof} /> : null}
-      {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
-    </>
-  ) : null;
+/** The picture's sticker: the social proof. The deal has its own section and the page's bar button (owner, 2026-12-01), no sticker. */
+export const detailStickers = (proof: string | null | undefined) => (proof ? <ProofSticker label={proof} /> : null);
 
 /**
  * "Abgesagt" in the eyebrow, with the reason when the organizer gave one.

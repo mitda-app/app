@@ -1,0 +1,295 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Deals rework: mock-ups, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts), scoped to the mock-ups. Toggle dark: the evening use case comes first. */
+  .m { --bg:#FFFCFD; --grp:#F8F3F5; --sf:#FFFFFF; --fill:#EEE6EA; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --sep:#E7DDE2;
+       --blue:#004AFD; --flam:#FAC7E1; --plum:#A5467C; --plumDeep:#7F3160; --dealText:#A5467C; --ink:#2A0A1E; --sheet:#FFFFFF; --scrim:rgba(42,10,30,.28);
+       --cat:#FFE1B8; color:var(--label); font:14px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#160910; --grp:#1E0E18; --sf:#261320; --fill:#33202C; --label:#FFF0F8; --l2:rgba(255,240,248,.66); --sep:#3A2532;
+       --dealText:#E58BBE; --sheet:#22111C; --scrim:rgba(0,0,0,.5); --cat:#5A3A1E; }
+  .m *{box-sizing:border-box} .m :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.05}
+  .tab{font-variant-numeric:tabular-nums}
+  .bar{display:flex;gap:8px;align-items:center;margin:0 0 6px;flex-wrap:wrap}
+  .bar button{padding:7px 12px;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .colh{font:700 13px/1.3 var(--font-sans,system-ui);color:var(--foreground,#111)} .colh small{display:block;font-weight:400;color:var(--muted-foreground,#666)}
+  h3.s{grid-column:1/-1;color:var(--foreground,#111);margin:22px 0 0;font:600 15px/1.3 var(--font-sans,system-ui)} p.s{grid-column:1/-1;margin:-8px 0 0;color:var(--muted-foreground,#666);font:13px/1.45 var(--font-sans,system-ui)}
+  .phone{background:var(--bg);border-radius:30px;padding:14px 12px;overflow:hidden;position:relative;border:1px solid var(--sep)}
+  .full{height:600px;display:flex;flex-direction:column}
+  .eb{font:600 11px/1.2 system-ui;letter-spacing:.08em;text-transform:uppercase}
+  .dot{width:7px;height:7px;border-radius:9px;background:currentColor;display:inline-block;flex:none}
+  .row{display:flex;align-items:center;gap:8px}
+  .x{width:32px;height:32px;border-radius:99px;display:grid;place-items:center;background:var(--fill);margin-left:auto;font-size:14px}
+  svg.tag{width:14px;height:14px;flex:none}
+
+  /* ---------- cards ---------- */
+  .card{background:var(--sf);border-radius:20px;overflow:hidden;box-shadow:0 1px 0 var(--sep)}
+  .pic{height:132px;position:relative;background:linear-gradient(160deg,#4a2a3a,#1d0f18 70%),#333}
+  .pic::after{content:"";position:absolute;inset:0;background:radial-gradient(60% 60% at 30% 35%,rgba(255,190,120,.45),transparent 70%)}
+  .kind{position:absolute;left:10px;top:10px;z-index:1;font:600 11px/1 system-ui;padding:6px 9px;border-radius:99px;background:var(--ink);color:var(--flam)}
+  .cb{padding:12px 14px 14px;display:flex;flex-direction:column;gap:3px}
+  .ttl{font-weight:700;font-size:17px} .meta{color:var(--l2);font-size:13px}
+  .tagA{position:absolute;right:10px;top:10px;z-index:1;min-width:46px;height:46px;padding:0 8px;border-radius:14px;background:var(--plum);color:#fff;display:grid;place-items:center;
+        box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 6px 14px -4px rgba(42,10,30,.55)}
+  .tagA b{font-size:17px}
+  .chipA{margin-top:8px;border-radius:14px;padding:9px 11px;background:color-mix(in srgb,var(--plum) 11%,transparent);display:flex;flex-direction:column;gap:2px}
+  .chipA .eb{color:var(--dealText);display:flex;gap:6px;align-items:center} .chipA span{font-weight:600}
+  .hem{display:flex;align-items:center;gap:10px;background:var(--plum);color:#fff;padding:11px 14px}
+  .hem b{font-size:18px} .hem span{font-weight:600;flex:1} .hem small{font:600 11px system-ui;display:flex;gap:5px;align-items:center}
+
+  /* ---------- A: the pass ---------- */
+  .passw{filter:drop-shadow(0 12px 16px rgba(42,10,30,.28))}
+  .m.dark .passw{filter:drop-shadow(0 12px 18px rgba(0,0,0,.55))}
+  .pt,.ps{color:#fff;--n:11px}
+  .pt{background:var(--plum);border-radius:22px 22px 0 0;padding:16px 16px 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22);
+      -webkit-mask:radial-gradient(circle var(--n) at 0 100%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 100%,#0000 98%,#000) right/51% 100% no-repeat;
+      mask:radial-gradient(circle var(--n) at 0 100%,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 100%,#0000 98%,#000) right/51% 100% no-repeat}
+  .ps{background:var(--plumDeep);border-radius:0 0 22px 22px;padding:14px 16px 16px;position:relative;
+      -webkit-mask:radial-gradient(circle var(--n) at 0 0,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 0,#0000 98%,#000) right/51% 100% no-repeat;
+      mask:radial-gradient(circle var(--n) at 0 0,#0000 98%,#000) left/51% 100% no-repeat,radial-gradient(circle var(--n) at 100% 0,#0000 98%,#000) right/51% 100% no-repeat}
+  .ps::before{content:"";position:absolute;left:18px;right:18px;top:0;height:2px;background:radial-gradient(circle,rgba(255,255,255,.45) 1px,transparent 1.4px) 0 0/7px 2px repeat-x}
+  .mut{color:rgba(255,255,255,.86)}
+  .ladder{display:flex;gap:6px;margin:2px 0 10px}
+  .rung{flex:1;height:40px;border-radius:12px;background:rgba(255,255,255,.12);color:#fff;font-weight:700;font-size:15px;transition:background .25s,color .25s,border-radius .3s}
+  .rung.on{background:var(--flam);color:var(--ink);border-radius:20px}
+  .tierd{display:flex;align-items:baseline;gap:8px;margin-bottom:10px}
+  .tierd b{font-size:17px;flex:1} .tierd s{opacity:.86;font-size:13px}
+  .terms{font-size:12px;display:flex;justify-content:space-between;gap:8px;margin-bottom:12px}
+  .pill{width:100%;min-height:48px;border-radius:99px;background:var(--flam);color:var(--ink) !important;font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px}
+  .pill svg{fill:var(--ink)}
+
+  /* ---------- B: the invitation ---------- */
+  .inv{background:var(--plum);color:#fff;border-radius:22px;padding:18px 16px 16px}
+  .fix{margin:14px 0 6px}
+  .fx{display:flex;align-items:center;gap:12px;padding:10px 0;border-top:1px solid rgba(255,255,255,.16)}
+  .fx .n{width:44px;font-size:20px} .fx span{flex:1;font-weight:600} .fx .p{text-align:right;font-size:13px}
+  .fx .p s{display:block;opacity:.86;font-size:12px}
+  .more{display:flex;justify-content:space-between;padding:12px 0;border-top:1px solid rgba(255,255,255,.16);font-size:13px;margin-bottom:12px}
+
+  /* ---------- sheet ---------- */
+  .under{position:absolute;inset:0;background:var(--bg);padding:20px 12px}
+  .under::after{content:"";position:absolute;inset:0;background:var(--scrim)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:var(--sheet);border-radius:28px 28px 0 0;padding:8px 18px 22px;display:flex;flex-direction:column;gap:14px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--fill);margin:0 auto 4px}
+  .st{font-weight:700;font-size:20px}
+  .mini{background:var(--plum);color:#fff;border-radius:16px;padding:12px 14px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22)}
+  .mini .U{font-size:19px;margin:4px 0 2px}
+  .stepper{display:flex;align-items:center;justify-content:space-between}
+  .sb{width:52px;height:52px;border-radius:99px;background:var(--fill);font-size:24px;font-weight:600}
+  .num{text-align:center} .num b{display:block;font-size:46px;font-weight:700;line-height:1} .num small{color:var(--l2)}
+  .track{position:relative;height:28px;margin:0 6px}
+  .track i{position:absolute;left:0;right:0;top:6px;height:4px;border-radius:9px;background:var(--fill)}
+  .track em{position:absolute;left:0;top:6px;height:4px;border-radius:9px;background:var(--plum);transition:width .35s cubic-bezier(.2,.8,.2,1)}
+  .track span{position:absolute;top:0;transform:translateX(-50%);font:600 11px system-ui;color:var(--l2);padding-top:14px}
+  .track span::before{content:"";position:absolute;left:50%;top:2px;width:12px;height:12px;margin-left:-6px;border-radius:9px;background:var(--sheet);border:3px solid var(--fill);box-sizing:border-box}
+  .track span.on{color:var(--dealText)} .track span.on::before{border-color:var(--plum);background:var(--plum)}
+  .hint{color:var(--l2);font-size:13px;min-height:18px}
+  .cta{width:100%;min-height:52px;border-radius:99px;background:var(--blue);color:#fff !important;font-weight:700;font-size:16px}
+  .foot{color:var(--l2);font-size:12px;text-align:center;margin-top:-6px}
+  .rows{display:flex;flex-direction:column;border-radius:16px;overflow:hidden;background:var(--grp)}
+  .rw{display:flex;align-items:center;gap:12px;padding:11px 14px;transition:background .25s,color .25s}
+  .rw + .rw{border-top:1px solid var(--sep)} .rw .n{width:36px;font-size:17px} .rw span{flex:1;font-weight:600}
+  .rw.on{background:var(--plum);color:#fff} .rw.off{opacity:.45}
+
+  /* ---------- claimed / live / done ---------- */
+  .hold{position:relative;overflow:hidden;width:100%;min-height:54px;border-radius:99px;background:var(--blue);color:#fff !important;font-weight:700;font-size:15px;touch-action:none;user-select:none}
+  .hold i{position:absolute;inset:0;background:rgba(0,0,0,.28);transform-origin:left;transform:scaleX(0)}
+  .hold span{position:relative}
+  .ring{width:42px;height:42px;flex:none}
+  .live{position:absolute;inset:0;background:var(--plum);color:#fff;padding:14px 14px 18px;display:flex;flex-direction:column;gap:14px;clip-path:inset(100% 0 0 0 round 30px);transition:clip-path .7s cubic-bezier(.2,.9,.1,1)}
+  .on-live .live{clip-path:inset(0 0 0 0 round 30px)}
+  .sign{border-radius:24px;background:#FFD84D;color:var(--ink);padding:18px;height:200px;display:flex;flex-direction:column;justify-content:flex-end;position:relative;overflow:hidden}
+  .sign .U{font-size:56px}
+  .sign::after{content:"";position:absolute;inset:-40%;background:linear-gradient(105deg,transparent 42%,rgba(255,255,255,.55) 50%,transparent 58%);animation:sheen 4s infinite}
+  @keyframes sheen{from{transform:translateX(-60%)}to{transform:translateX(60%)}}
+  .idc{display:inline-flex;align-self:flex-start;gap:6px;align-items:center;background:var(--flam);color:var(--ink);font-weight:700;font-size:13px;padding:7px 11px;border-radius:99px}
+  .clock{font-size:46px;font-weight:700;line-height:1}
+  .clock .s{display:inline-block;animation:roll .35s cubic-bezier(.2,.9,.1,1)}
+  @keyframes roll{from{transform:translateY(40%);opacity:0}}
+  .code{display:flex;align-items:center;gap:10px;margin-top:6px}
+  .code b{font:700 18px ui-monospace,Menlo,monospace;background:rgba(255,255,255,.16);padding:4px 10px;border-radius:9px}
+  .prog{flex:1;height:3px;border-radius:9px;background:rgba(255,255,255,.2);overflow:hidden} .prog i{display:block;height:100%;background:#fff;transform-origin:left}
+  .stamp{position:absolute;right:16px;top:112px;width:96px;height:96px;border-radius:99px;border:3px solid var(--dealText);color:var(--dealText);display:grid;place-items:center;text-align:center;font:800 11px/1.25 system-ui;letter-spacing:.06em;transform:rotate(-8deg);background:var(--bg)}
+  .rcpt{background:var(--sf);border-radius:20px;padding:4px 16px}
+  .rcpt div{display:flex;justify-content:space-between;gap:12px;padding:11px 0;font-size:14px} .rcpt div+div{border-top:1px solid var(--sep)} .rcpt div span{color:var(--l2)} .rcpt b{text-align:right}
+  .tonal{width:100%;min-height:50px;border-radius:99px;background:var(--fill);font-weight:700}
+  .replay{position:absolute;right:12px;bottom:12px;z-index:3;font:600 11px system-ui;padding:6px 10px;border-radius:99px;background:rgba(255,255,255,.2);color:#fff}
+  .flood{background:#FFD84D;color:var(--ink)}
+  @media (prefers-reduced-motion:reduce){.sign::after{display:none}.clock .s{animation:none}.live{transition:none}}
+</style>
+
+<div class="m" id="m">
+  <div class="bar"><button onclick="m.classList.toggle('dark')">Dark / light</button><button onclick="document.querySelectorAll('.phone').forEach(p=>p.classList.remove('on-live'))">Reset hold</button></div>
+
+  <div class="grid">
+    <div class="colh">A · The pass (recommended)<small>One object from card to bar: real cut notches, a quiet depth, flamingo only on what you pick.</small></div>
+    <div class="colh">B · The invitation<small>No ticket at all: a flat plum block, the perk in big type, a fixture list of tiers.</small></div>
+
+    <h3 class="s">1 · On a card</h3>
+    <p class="s">The tilted sticker with its shadow is gone in both. A: a straight plum tile with the group size, and the perk in a contained row. B: the card's foot becomes a plum hem.</p>
+    <div class="phone">
+      <div class="card"><div class="pic"><div class="kind">Ort</div><div class="tagA"><b class="U">4+</b></div></div>
+        <div class="cb"><div class="ttl">Bar Ostwind</div><div class="meta">Bar · Sonnenberg · bis 2 Uhr</div>
+          <div class="chipA"><div class="eb"><span class="dot"></span>Läuft jetzt</div><span>Runde Kurze aufs Haus</span></div></div></div>
+    </div>
+    <div class="phone">
+      <div class="card"><div class="pic"><div class="kind">Ort</div></div>
+        <div class="cb"><div class="ttl">Bar Ostwind</div><div class="meta">Bar · Sonnenberg · bis 2 Uhr</div></div>
+        <div class="hem"><b class="U">4+</b><span>Runde Kurze aufs Haus</span><small><span class="dot"></span>Jetzt</small></div></div>
+    </div>
+
+    <h3 class="s">2 · On the place page</h3>
+    <p class="s">Tap the tiers. Unbounded once (the perk), terms on one line, the rest behind "Bedingungen". No badge row, no captions stacked three deep.</p>
+    <div class="phone">
+      <div class="passw" data-ladder>
+        <div class="pt"><div class="eb row"><span class="dot"></span>Gruppen-Deal · Läuft jetzt</div>
+          <div class="U perk" style="font-size:25px;margin:10px 0 6px">Runde Kurze aufs Haus</div>
+          <div class="mut" style="font-size:13px">Do–Sa · 20–23 Uhr</div></div>
+        <div class="ps">
+          <div class="ladder"><button class="rung on" data-i="0">4+</button><button class="rung" data-i="1">6+</button><button class="rung" data-i="2">8+</button></div>
+          <div class="tierd"><b class="tp">Für 4 Leute</b><span class="price tab"></span></div>
+          <div class="terms mut"><span>1× pro Tisch · 1× pro Woche</span><span>Bedingungen ›</span></div>
+          <button class="pill"><svg class="tag" viewBox="0 0 24 24"><path d="M3 12V4a1 1 0 0 1 1-1h8l9 9-9 9-9-9zm5-4.5A1.5 1.5 0 1 0 8 10.5 1.5 1.5 0 0 0 8 7.5z"/></svg>Deal sichern · 3 heute frei</button>
+        </div>
+      </div>
+    </div>
+    <div class="phone">
+      <div class="inv">
+        <div class="eb row"><span class="dot"></span>Gruppen-Deal · Läuft jetzt</div>
+        <div class="U" style="font-size:26px;margin:10px 0 6px">Eine Runde Kurze aufs Haus</div>
+        <div class="mut" style="font-size:13px">Für eure Gruppe ab 4 · Do–Sa, 20–23 Uhr</div>
+        <div class="fix">
+          <div class="fx"><b class="U n">4+</b><span>Runde Kurze</span><div class="p tab">gratis</div></div>
+          <div class="fx"><b class="U n">6+</b><span>Pitcher + Kurze</span><div class="p tab">12 €<s>19 €</s></div></div>
+          <div class="fx"><b class="U n">8+</b><span>Tisch + 2 Pitcher</span><div class="p tab">22 €<s>38 €</s></div></div>
+        </div>
+        <div class="more mut"><span>1× pro Tisch · 1× pro Woche</span><span>Bedingungen ›</span></div>
+        <button class="pill">Deal sichern · 3 heute frei</button>
+      </div>
+    </div>
+
+    <h3 class="s">3 · The claim sheet</h3>
+    <p class="s">Tap − / +. A: the pass itself sits in the sheet and its perk changes with you; the track shows where the next tier is. B: the tier list is the picker, the perk is the title.</p>
+    <div class="phone full" data-sheet="a">
+      <div class="under"></div>
+      <div class="sheet"><div class="grab"></div><div class="st">Wie viele seid ihr?</div>
+        <div class="mini"><div class="eb">Bar Ostwind</div><div class="U perk">Runde Kurze aufs Haus</div><div class="mut tp" style="font-size:13px">Für 4 Leute</div></div>
+        <div class="stepper"><button class="sb" data-d="-1">−</button><div class="num"><b class="tab sz">4</b><small>Personen</small></div><button class="sb" data-d="1">+</button></div>
+        <div class="track"><i></i><em></em><span style="left:0%" data-t="4">4</span><span style="left:50%" data-t="6">6</span><span style="left:100%" data-t="8">8</span></div>
+        <div class="hint"></div>
+        <button class="cta">Deal sichern</button><div class="foot">15 Minuten für euch reserviert</div>
+      </div>
+    </div>
+    <div class="phone full" data-sheet="b">
+      <div class="under"></div>
+      <div class="sheet"><div class="grab"></div>
+        <div><div class="eb" style="color:var(--dealText)">Für 4 Leute</div><div class="U perk" style="font-size:24px;margin-top:6px">Runde Kurze aufs Haus</div></div>
+        <div class="rows"><div class="rw" data-t="4"><b class="U n">4+</b><span>Runde Kurze</span></div><div class="rw" data-t="6"><b class="U n">6+</b><span>Pitcher + Kurze</span></div><div class="rw" data-t="8"><b class="U n">8+</b><span>Tisch + 2 Pitcher</span></div></div>
+        <div class="stepper"><button class="sb" data-d="-1">−</button><div class="num"><b class="tab sz">4</b><small>seid ihr</small></div><button class="sb" data-d="1">+</button></div>
+        <button class="cta">Deal sichern</button><div class="foot">15 Minuten für euch reserviert</div>
+      </div>
+    </div>
+
+    <h3 class="s">4 · Claimed → live (hold the blue button)</h3>
+    <p class="s">The big moment. A: the pass you hold fills the screen from your thumb, plum stays the deal's colour, the sign is a band you read from 2 m. B: tonight's colour floods the whole screen and the deal sits on a plum card at the bottom.</p>
+    <div class="phone full" data-hold>
+      <div class="row"><span class="eb" style="color:var(--dealText)">Gesichert · Bar Ostwind</span><span class="x">✕</span></div>
+      <div class="passw" style="margin-top:18px">
+        <div class="pt"><div class="U" style="font-size:24px">Runde Kurze aufs Haus</div><div class="mut" style="font-size:13px;margin-top:6px">4 Personen · 1× pro Tisch</div></div>
+        <div class="ps row" style="gap:12px"><svg class="ring" viewBox="0 0 42 42"><circle cx="21" cy="21" r="18" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="4"/><circle cx="21" cy="21" r="18" fill="none" stroke="#FAC7E1" stroke-width="4" stroke-linecap="round" stroke-dasharray="113" stroke-dashoffset="30" transform="rotate(-90 21 21)"/></svg>
+          <div><b style="font-size:17px" class="tab">Reserviert bis 22:14</b><div class="mut" style="font-size:12px">Aktivieren am Tresen</div></div></div>
+      </div>
+      <div style="flex:1"></div>
+      <p style="color:var(--l2);font-size:13px;margin:0 0 12px">Zeig dem Personal den Bildschirm, dann gedrückt halten. Dein Standort wird einmal geprüft, nicht gespeichert.</p>
+      <button class="hold"><i></i><span>Gedrückt halten zum Aktivieren</span></button>
+      <button style="color:var(--l2);font-weight:600;margin-top:12px">Freigeben</button>
+      <div class="live">
+        <div class="row"><span class="eb">Aktiviert · Bar Ostwind</span><span class="x" style="background:rgba(255,255,255,.2)">✕</span></div>
+        <div class="sign"><div class="U">Otter</div><div style="font-weight:700;margin-top:6px">Gelb · Zeichen von heute</div></div>
+        <div><div class="U" style="font-size:28px">Runde Kurze aufs Haus</div><div class="mut" style="margin-top:6px;font-weight:600">4 Personen · 1× pro Tisch</div></div>
+        <span class="idc">Alkohol: Ausweis checken</span>
+        <div style="flex:1"></div>
+        <div><div class="clock tab" data-clock></div><div class="code"><b data-code>4F</b><div class="prog"><i data-prog></i></div></div></div>
+        <button class="replay" onclick="this.closest('.phone').classList.remove('on-live')">↺ zurück</button>
+      </div>
+    </div>
+    <div class="phone full" data-hold>
+      <div class="row"><span class="eb" style="color:var(--dealText)">Gesichert · Bar Ostwind</span><span class="x">✕</span></div>
+      <div class="U" style="font-size:30px;margin-top:22px">Runde Kurze aufs Haus</div>
+      <div style="color:var(--l2);margin-top:8px">4 Personen · 1× pro Tisch</div>
+      <div style="margin-top:22px"><div class="eb" style="color:var(--l2)">Reserviert bis</div><div class="tab" style="font-size:40px;font-weight:700">22:14</div></div>
+      <div style="flex:1"></div>
+      <p style="color:var(--l2);font-size:13px;margin:0 0 12px">Zeig dem Personal den Bildschirm, dann gedrückt halten.</p>
+      <button class="hold"><i></i><span>Gedrückt halten zum Aktivieren</span></button>
+      <button style="color:var(--l2);font-weight:600;margin-top:12px">Freigeben</button>
+      <div class="live flood">
+        <div class="row"><span class="eb">Aktiviert · Bar Ostwind</span><span class="x" style="background:rgba(42,10,30,.12)">✕</span></div>
+        <div style="flex:1;display:flex;flex-direction:column;justify-content:center"><div class="U" style="font-size:72px">Otter</div><div style="font-weight:700;font-size:17px;margin-top:8px">Gelb · Zeichen von heute</div></div>
+        <div style="background:var(--plum);color:#fff;border-radius:24px;padding:16px">
+          <div class="U" style="font-size:22px">Runde Kurze aufs Haus</div><div class="mut" style="margin:6px 0 12px;font-weight:600">4 Personen · Ausweis checken</div>
+          <div class="clock tab" data-clock style="font-size:38px"></div><div class="code"><b data-code>4F</b><div class="prog"><i data-prog></i></div></div>
+        </div>
+        <button class="replay" style="background:rgba(42,10,30,.15);color:var(--ink)" onclick="this.closest('.phone').classList.remove('on-live')">↺ zurück</button>
+      </div>
+    </div>
+
+    <h3 class="s">4b · Live, as staff see it</h3>
+    <p class="s">The same two screens after the hold. The seconds roll and the code's hairline runs down; a screenshot freezes both.</p>
+    <div id="liveA"></div><div id="liveB"></div>
+
+    <h3 class="s">5 · Afterwards</h3>
+    <p class="s">The end of the night gets a real ending. A: the same pass shrinks back, quieted, with a stamp. B: a typographic receipt.</p>
+    <div class="phone full" style="height:470px">
+      <div class="row"><span class="eb" style="color:var(--dealText)">Eingelöst · Bar Ostwind</span><span class="x">✕</span></div>
+      <div class="passw" style="margin-top:18px;filter:saturate(.35) drop-shadow(0 8px 12px rgba(42,10,30,.2))">
+        <div class="pt"><div class="U" style="font-size:22px">Runde Kurze aufs Haus</div><div class="mut" style="font-size:13px;margin-top:6px">4 Personen · Fr, 6.12.</div></div>
+        <div class="ps"><b class="tab">Eingelöst um 22:09</b></div>
+      </div>
+      <div class="stamp">EINGELÖST<br>22:09</div>
+      <div class="U" style="font-size:26px;margin-top:22px">Viel Spaß euch.</div>
+      <div style="flex:1"></div><button class="tonal">Fertig</button>
+    </div>
+    <div class="phone full" style="height:470px">
+      <div class="row"><span class="x">✕</span></div>
+      <div class="U" style="font-size:30px;margin:14px 0 16px">Genießt es.</div>
+      <div class="rcpt"><div><span>Eingelöst</span><b class="tab">Fr, 6.12. · 22:09</b></div><div><span>Wo</span><b>Bar Ostwind</b></div><div><span>Gruppe</span><b>4 Personen</b></div><div><span>Deal</span><b>Runde Kurze aufs Haus</b></div></div>
+      <div style="flex:1"></div><button class="tonal">Fertig</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const T=[{n:4,perk:'Runde Kurze aufs Haus',p:''},{n:6,perk:'Pitcher + Kurze',p:'12 € <s>19 €</s>'},{n:8,perk:'Tisch + 2 Pitcher',p:'22 € <s>38 €</s>'}];
+const tierFor=s=>[...T].reverse().find(t=>s>=t.n);
+// A page ladder
+document.querySelectorAll('[data-ladder]').forEach(w=>w.querySelectorAll('.rung').forEach(b=>b.onclick=()=>{
+  w.querySelectorAll('.rung').forEach(x=>x.classList.toggle('on',x===b)); const t=T[b.dataset.i];
+  w.querySelector('.perk').textContent=t.perk; w.querySelector('.tp').textContent=`Für ${t.n} Leute`; w.querySelector('.price').innerHTML=t.p;}));
+// sheets
+document.querySelectorAll('[data-sheet]').forEach(ph=>{let s=4;const draw=()=>{const t=tierFor(s),nx=T.find(x=>x.n>s);
+  ph.querySelector('.sz').textContent=s; ph.querySelectorAll('.perk').forEach(e=>e.textContent=t?t.perk:'Ab 4 geht’s los');
+  ph.querySelectorAll('.tp').forEach(e=>e.textContent=`Für ${s} Leute`); const eb=ph.querySelector('.eb[style*=dealText]'); if(eb)eb.textContent=`Für ${s} Leute`;
+  const h=ph.querySelector('.hint'); if(h)h.textContent=nx?`Noch ${nx.n-s} mehr: ${nx.perk}`:'Mehr geht nicht. Prost.';
+  const em=ph.querySelector('.track em'); if(em)em.style.width=Math.max(0,Math.min(100,(s-4)/4*100))+'%';
+  ph.querySelectorAll('.track span').forEach(x=>x.classList.toggle('on',s>=+x.dataset.t));
+  ph.querySelectorAll('.rw').forEach(r=>{r.classList.toggle('on',t&&+r.dataset.t===t.n);r.classList.toggle('off',+r.dataset.t>s)});};
+  ph.querySelectorAll('.sb').forEach(b=>b.onclick=()=>{s=Math.max(2,Math.min(12,s+ +b.dataset.d));draw()}); draw();});
+// hold to activate
+document.querySelectorAll('[data-hold]').forEach(ph=>{const b=ph.querySelector('.hold'),f=b.querySelector('i');let a;
+  const stop=()=>{if(a){a.cancel();a=null}};
+  b.onpointerdown=()=>{a=f.animate([{transform:'scaleX(0)'},{transform:'scaleX(1)'}],{duration:1200,easing:'linear',fill:'forwards'});a.onfinish=()=>{ph.classList.add('on-live');a=null;setTimeout(()=>f.style.transform='scaleX(0)',50)}};
+  b.onpointerup=b.onpointerleave=stop;});
+// static copies of the live state
+document.querySelectorAll('[data-hold]').forEach((ph,i)=>{const c=ph.cloneNode(true);c.classList.add('on-live');c.removeAttribute('data-hold');c.querySelector('.replay').remove();c.querySelector('.live').style.transition='none';document.getElementById(i?'liveB':'liveA').replaceWith(c)});
+// clock, code, 30 s progress
+const codes=['4F','K7','2Q','9M','X3'];let last='';
+const tick=()=>{const d=new Date(),hm=d.toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}),s=String(d.getSeconds()).padStart(2,'0');
+  document.querySelectorAll('[data-clock]').forEach(c=>c.innerHTML=`${hm}:<span class="s">${s}</span>`);
+  const slot=Math.floor(d/30000),c=codes[slot%codes.length];document.querySelectorAll('[data-code]').forEach(e=>e.textContent=c);
+  document.querySelectorAll('[data-prog]').forEach(p=>p.style.transform=`scaleX(${1-(d%30000)/30000})`);};
+tick();setInterval(tick,1000);
+</script>

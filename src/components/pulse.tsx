@@ -4,6 +4,7 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { pulse } from '@/utils/pulse';
+import { reviewDay } from '@/utils/store-review';
 
 /**
  * Tells the server this install is in use (docs/tech/NUMBERS.md): on app start, on every return to the foreground and
@@ -23,10 +24,13 @@ export function Pulse() {
   useEffect(() => {
     // Once the saved session is read, so the first beat already knows about the account.
     if (!isLoading) pulse(latest.current, true);
+    reviewDay();
   }, [isLoading, signedIn]);
   useEffect(() => {
     const beat = () => {
-      if (AppState.currentState === 'active') pulse(latest.current);
+      if (AppState.currentState !== 'active') return;
+      pulse(latest.current);
+      reviewDay(); // a day of use, for the store review's "not on the first day"
     };
     const sub = AppState.addEventListener('change', beat);
     // Checked by the minute: `pulse` itself keeps the 10 minutes.

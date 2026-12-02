@@ -27,6 +27,8 @@ import { EmptyTuesday } from './week';
 
 // The marketing site is Chemnitz's.
 const CITY = DEFAULT_CITY;
+// The way into the feed: after launch, and always in the app, whose visitor has it already (no waitlist, no "soon").
+const open = launched || process.env.EXPO_OS !== 'web';
 
 /**
  * The start page (/hallo, docs/tech/SITE.md): what a browser that has never been in the feed gets at mitda.de/.
@@ -50,8 +52,8 @@ export function Start() {
   const venueTitle = t('site.venueBand.title').split('\n');
 
   return (
-    <SitePage overlay={launched ? null : <JoinBar top="join-top" bottom="join" />}>
-      <Hero week={launched ? week : []} now={now} onGo={launched ? go : undefined} />
+    <SitePage overlay={open ? null : <JoinBar top="join-top" bottom="join" />}>
+      <Hero week={launched ? week : []} now={now} onGo={open ? go : undefined} />
       {launched ? (
         <>
           <Board week={week} now={now} />
@@ -76,7 +78,7 @@ export function Start() {
         <Pitch>{t('site.but.title')}</Pitch>
         <Faq
           rows={[
-            ...(launched ? [] : (['when'] as const)),
+            ...(open ? [] : (['when'] as const)),
             ...(['sub', 'app', 'account', 'data', 'city'] as const),
             'venue' as const,
           ].map((k) => ({
@@ -110,7 +112,7 @@ export function Start() {
         <SiteLink href="/about" label={t('site.why.link')} chevron />
       </Band>
 
-      <Closing hand title={t('site.closing.title')} body={launched ? undefined : t('site.wait.soon')} cta={t('site.closing.cta')} onPress={launched ? go : undefined}>
+      <Closing hand title={t('site.closing.title')} body={open ? undefined : t('site.wait.soon')} cta={t('site.closing.cta')} onPress={open ? go : undefined}>
         <Waitlist center id="join" />
       </Closing>
     </SitePage>

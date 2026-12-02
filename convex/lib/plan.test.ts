@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atOn, checkName, checkToken, daysAhead, defaultAt, isOver, isTonight, leading, minutesUntil, newShareToken, nextUp, optionIds, optionOf, planState, saneAt, tally } from './plan.ts';
+import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, leading, minutesUntil, newShareToken, nextUp, optionIds, optionOf, planState, saneAt, tally } from './plan.ts';
 
 test('share tokens are url-safe, 22 chars and unique', () => {
   const tokens = new Set(Array.from({ length: 1000 }, newShareToken));
@@ -155,4 +155,30 @@ test('the time of a plan must be ahead (or tonight) and within the 90 days a pla
   assert.equal(saneAt(NOW + 89 * 24 * H, NOW), true);
   assert.equal(saneAt(NOW + 91 * 24 * H, NOW), false);
   assert.equal(saneAt(NaN, NOW), false);
+});
+
+const TIERS = [
+  { minGroupSize: 4, perk: 'Runde Shots' },
+  { minGroupSize: 8, perk: 'Tisch + Pitcher' },
+];
+
+test('ladder: the best tier reached, the next one and how many are missing', () => {
+  assert.deepEqual(ladder(TIERS, 0), { reached: null, next: TIERS[0], missing: 4 });
+  assert.deepEqual(ladder(TIERS, 3), { reached: null, next: TIERS[0], missing: 1 });
+  assert.deepEqual(ladder(TIERS, 4), { reached: TIERS[0], next: TIERS[1], missing: 4 });
+  assert.deepEqual(ladder(TIERS, 8), { reached: TIERS[1], next: null, missing: 0 });
+  assert.deepEqual(ladder(TIERS, 20), { reached: TIERS[1], next: null, missing: 0 });
+  assert.deepEqual(ladder([], 5), { reached: null, next: null, missing: 0 });
+});
+
+test('dealNews: a tier just reached, else one short, else nothing', () => {
+  const opt = (votes: number, extra = {}) => ({ _id: 'a', title: 'Kneipenquiz', votes, deal: { tiers: TIERS }, ...extra });
+  assert.equal(dealNews([opt(4)], ['a']), 'Ihr seid 4 bei Kneipenquiz. Drin: Runde Shots');
+  assert.equal(dealNews([opt(8)], ['a']), 'Ihr seid 8 bei Kneipenquiz. Drin: Tisch + Pitcher');
+  assert.equal(dealNews([opt(7)], ['a']), 'Kneipenquiz: noch 1, dann Tisch + Pitcher');
+  assert.equal(dealNews([opt(5)], ['a']), null);
+  // Only what this person picked, never a cancelled option or one without a deal.
+  assert.equal(dealNews([opt(4)], ['b']), null);
+  assert.equal(dealNews([opt(4, { cancelled: true })], ['a']), null);
+  assert.equal(dealNews([opt(4, { deal: null })], ['a']), null);
 });

@@ -3,7 +3,7 @@ import { SymbolView } from 'expo-symbols';
 import { Text, useWindowDimensions, View, type ColorValue } from 'react-native';
 
 import { glyphs, SYMBOLS_FONT } from '@/components/icon-glyphs';
-import { colors, filledIcons, iconSize, icons } from '@/constants/theme';
+import { colors, iconSize, icons, outlineIcons } from '@/constants/theme';
 
 // Material Symbols' filled style (expo-symbols' own font package); iOS keeps its default weight.
 const filled = { ios: 'unspecified', android: { name: 'MaterialSymbols_400Regular_Filled', font: MaterialSymbols_400Regular_Filled } } as const;
@@ -36,7 +36,7 @@ export function Icon({
     return (
       <View role={label ? 'img' : undefined} aria-label={label} aria-hidden={!label} style={{ width: px, height: px }}>
         {/* design-ok: a glyph of the icon font, sized as the icon, not text */}
-        <Text selectable={false} style={{ fontFamily: filledIcons.has(name) ? filled.android.name : SYMBOLS_FONT, fontSize: px, lineHeight: px, color }}>
+        <Text selectable={false} style={{ fontFamily: outlineIcons.has(name) ? SYMBOLS_FONT : filled.android.name, fontSize: px, lineHeight: px, color }}>
           {code ? String.fromCodePoint(code) : null}
         </Text>
       </View>
@@ -45,10 +45,10 @@ export function Icon({
   return (
     <SymbolView
       // Android: SymbolView loads its font once, on mount, so a switch to the filled style needs a new one (else a missing-glyph box).
-      key={process.env.EXPO_OS === 'android' && filledIcons.has(name) ? 'filled' : 'regular'}
+      key={process.env.EXPO_OS === 'android' && !outlineIcons.has(name) ? 'filled' : 'regular'}
       name={icons[name]}
       size={iconSize[size]}
-      weight={filledIcons.has(name) ? filled : undefined}
+      weight={outlineIcons.has(name) ? undefined : filled}
       tintColor={color as string}
       style={process.env.EXPO_OS === 'android' ? { width: iconSize[size] * fontScale, height: iconSize[size] * fontScale } : undefined}
       accessibilityLabel={label}

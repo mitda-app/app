@@ -4,14 +4,16 @@ import { useMemo, useState } from 'react';
 import { dealFor } from '@convex/lib/age';
 import { EventMap } from '@/components/event-map';
 import { MapControl } from '@/components/map-chrome';
+import { Button } from '@/components/button';
 import { Appear, Swap } from '@/components/motion';
 import { LocateButton, NearHint } from '@/components/near';
+import { useOffline } from '@/components/screen-state';
 import { Floating, TitledScreen } from '@/components/screen-title';
-import { space } from '@/constants/theme';
+import { radius, space } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
 import { DayBar } from '@/screens/feed/day-bar';
-import { filterLabels, placeCentre, placeIn } from '@/screens/feed/filters';
+import { filterLabels, pickRange, placeCentre, placeIn } from '@/screens/feed/filters';
 import { useFeed } from '@/screens/feed/use-feed';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
@@ -100,6 +102,14 @@ export function MapScreen() {
     [dayPins, spot],
   );
 
+  // No connection on the first load: no pins and no word would leave a blank map that looks fine.
+  const { offline, retry } = useOffline(loading);
+  const hint = offline
+    ? { text: t('feed.errorTitle'), action: { label: t('feed.retry'), onPress: retry } }
+    : kept && dayPins.length === 0
+      ? { text: empty, action: range === 'tonight' && !filtered ? { label: t('map.toWeekend'), onPress: () => pickRange('weekend') } : undefined }
+      : null;
+
   // Asks for the location on its first tap, never before (docs/tech/ARCHITECTURE.md "Location").
   const locate = <LocateButton onLocated={(pos) => setCentre({ ...pos })} />;
 
@@ -112,20 +122,27 @@ export function MapScreen() {
         <>
           <DayBar trailing={inRow ? locate : undefined} />
           <NearHint floating />
-          {/* Comes and goes with the day and the filters: it fades, and its words cross-fade from one day to the next. */}
-          {kept && dayPins.length === 0 ? (
+          {/* Comes and goes with the day, the filters and the connection: it fades, and its words cross-fade. One line
+              and its next step: offline a retry (rule 12), tonight's empty map the weekend. */}
+          {hint ? (
             <Appear>
               <Floating
                 style={{
                   alignSelf: 'center',
-                  paddingHorizontal: space.md,
-                  paddingVertical: space.sm,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space.sm,
+                  borderRadius: radius.xl,
+                  paddingStart: space.md,
+                  paddingEnd: hint.action ? space.xs : space.md,
+                  paddingVertical: hint.action ? 0 : space.sm,
                 }}>
-                <Swap id={empty}>
-                  <ThemedText variant="subhead" tone="secondaryLabel" accessibilityLiveRegion="polite">
-                    {empty}
+                <Swap id={hint.text} style={{ flexShrink: 1 }}>
+                  <ThemedText variant="subhead" accessibilityLiveRegion="polite">
+                    {hint.text}
                   </ThemedText>
                 </Swap>
+                {hint.action ? <Button variant="plain" label={hint.action.label} onPress={hint.action.onPress} /> : null}
               </Floating>
             </Appear>
           ) : null}

@@ -13,9 +13,10 @@ import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
-import { Appear, skeletonOut, Spotlight } from '@/components/motion';
+import { Appear, skeletonOut, Spotlight, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
+import { OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
@@ -31,6 +32,7 @@ import { useSharePlan } from '@/hooks/use-share-plan';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
+import { FeedRow } from '@/screens/feed/event-card';
 import { CrewTonight, tonightOf, useCrewTonight } from '@/screens/crew/tonight';
 import { queryClock } from '@/utils/clock';
 import { roundHref } from '@/utils/entry';
@@ -64,9 +66,17 @@ const cardClip = { borderRadius: cardSurface.borderRadius, borderCurve: cardSurf
 const voteHref = (token: string) => ({ pathname: '/v/[token]', params: { token } }) as const;
 const when = (startsAt: number, placeName: string | null) => [formatShort(startsAt), placeName].filter(Boolean).join(' · ');
 
-/** Same shape as the content (title, hero card, a group of rows), so loading → content doesn't jump. */
-function PlansSkeleton() {
-  return (
+/**
+ * Same shape as the content (title, hero card, a group of rows), so loading → content doesn't jump. `starter`: nothing
+ * on this device and no account, so the tab will be the starter: its story card and one group of rows, no headers.
+ */
+function PlansSkeleton({ starter }: { starter: boolean }) {
+  return starter ? (
+    <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
+      <View style={{ ...cardSurface, aspectRatio: 1, backgroundColor: colors.fill }} />
+      <View style={{ ...cardSurface, height: ROW * 2, backgroundColor: colors.fill }} />
+    </Animated.View>
+  ) : (
     <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
       <View style={{ gap: space.sm }}>
         <Skeleton width="40%" height={type.headline.lineHeight} />
@@ -80,7 +90,7 @@ function PlansSkeleton() {
       </View>
       <View style={{ gap: space.sm }}>
         <Skeleton width="30%" height={type.headline.lineHeight} />
-        <Skeleton height={ROW * 2} />
+        <View style={{ ...cardSurface, height: ROW * 2, backgroundColor: colors.fill }} />
       </View>
     </Animated.View>
   );
@@ -150,6 +160,9 @@ export function PlansScreen() {
 
   const ready = plans !== undefined && evenings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
 
+  // No connection and nothing to show for a while: the error with a retry instead of the skeleton (golden rule 12).
+  const { offline, retry } = useOffline(!ready);
+
   // Every plan in its state, and every round by what it asks of me. The compiler keeps each filter until `plans` or the
   // minute changes; a shared array or a helper's result it takes as mutable and skips the whole tab (`landed` below).
   const byState = (state: ReturnType<typeof planState>) => (plans ?? []).filter((p) => planState(p, now) === state);
@@ -187,7 +200,7 @@ export function PlansScreen() {
   const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), starter);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
   const interests = me && !me.allInterests && me.interests?.length ? me.interests : undefined;
-  const picks: PosterItem[] = (tonight ?? [])
+  const best = (tonight ?? [])
     .map((e) => ({
       e,
       score: rank({ ...e, deal: !!e.deal }, { age, interests }).score,
@@ -195,11 +208,12 @@ export function PlansScreen() {
     .filter((x) => x.score > 0)
     .sort((a, b) => b.score - a.score)
     .slice(0, STARTER_SHOWN)
-    .map(({ e }) => ({
-      ...e,
-      kind: 'event',
-      placeName: e.place?.name ?? null,
-    }));
+    .map(({ e }) => e);
+  const picks: PosterItem[] = best.map((e) => ({
+    ...e,
+    kind: 'event',
+    placeName: e.place?.name ?? null,
+  }));
 
   // The vote result lands: a plan seen open is fixed now. Once per plan, and only while the tab is on screen,
   // so the haptic always has its visual: the card arriving under "Als Nächstes" (with a pop when it is the hero).
@@ -216,7 +230,10 @@ export function PlansScreen() {
   // The pinned title names the state.
   const title = !ready
     ? t('plans.title')
-    : next
+    : starter
+      ? // The story card asks the question; the title only names the tab.
+        t('plans.title')
+      : next
       ? isTonight(next.startsAt, now, CITY_TZ)
         ? // An evening starts at 17:00 and runs to the night's end next morning.
           t(wallClock(next.startsAt, CITY_TZ).h >= EVENING_H || wallClock(next.startsAt, CITY_TZ).h < NIGHT_CUT_H ? 'plans.hero.tonight' : 'plans.hero.today')
@@ -411,12 +428,18 @@ export function PlansScreen() {
       </StoryCard>
       {picks.length > 0 ? (
         <Appear style={{ gap: space.sm }}>
-          <SectionHeader title={t('plans.tonight')} />
-          <Rail>
-            {picks.map((item) => (
-              <RailPoster key={item._id} item={item} />
-            ))}
-          </Rail>
+          {/* After midnight the feed's word for what is left of the night. */}
+          <SectionHeader title={t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.range.lateNight' : 'plans.tonight')} />
+          {/* One pick alone: the feed's row, not a rail with nothing beside it. */}
+          {best.length === 1 ? (
+            <FeedRow item={best[0]} age={age} />
+          ) : (
+            <Rail>
+              {picks.map((item) => (
+                <RailPoster key={item._id} item={item} />
+              ))}
+            </Rail>
+          )}
         </Appear>
       ) : null}
     </View>
@@ -456,7 +479,7 @@ export function PlansScreen() {
       <ListRow
         accessibilityRole="link"
         icon="following"
-        title={t('social.crew.following')}
+        title={t('plans.following')}
         subtitle={follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint')}
         onPress={() => gate('follow') && router.push('/following' as Href)}
       />
@@ -536,7 +559,15 @@ export function PlansScreen() {
           }}>
           <VisitCards afterSuper={(visit, done) => <Again visit={visit} done={done} />} />
           {!ready ? (
-            <PlansSkeleton />
+            <Swap id={offline ? 'offline' : 'skeleton'}>
+              {offline ? (
+                <VisibleCenter>
+                  <OfflineMessage onRetry={retry} />
+                </VisibleCenter>
+              ) : (
+                <PlansSkeleton starter={!isAuthenticated && tokens.length + eveningTokens.length + trayCount === 0} />
+              )}
+            </Swap>
           ) : (
             // Arrive: the groups come in one after the other when the tab is opened. Live updates: a group that comes or
             // goes fades, and the ones below slide to their place (`Appear`).

@@ -56,7 +56,7 @@ export const de = {
   badProgram: 'Im Programm stimmt etwas nicht: Jeder Act braucht einen Namen und beginnt, während das Event läuft.',
   notPending: 'Das wurde schon bearbeitet.',
   exists: 'Diese Quelle gibt es schon.',
-  twoVenues: 'Zwei Venues verwalten diese Orte. Bitte erst klären.',
+  twoVenues: 'Zwei Place-Konten verwalten diese Places. Bitte erst klären.',
   // Admin and drop
   noCity: 'Es ist noch keine Stadt angelegt.',
   noOrganizer: 'Diesen Place gibt es nicht (mehr).',
@@ -145,7 +145,7 @@ export const en: typeof de = {
   badProgram: 'Something is off in the programme: every act needs a name and starts while the event is on.',
   notPending: 'This has already been handled.',
   exists: 'This source already exists.',
-  twoVenues: 'Two venues manage these places. Please sort that out first.',
+  twoVenues: 'Two Place accounts manage these Places. Please sort that out first.',
   noCity: 'No city has been set up yet.',
   noOrganizer: 'This Place doesn’t exist (any more).',
   noUser: 'This account doesn’t exist (any more).',

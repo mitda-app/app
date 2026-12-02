@@ -10,7 +10,7 @@ import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
 import { imageFor } from './lib/images';
 import { proofOf } from './lib/hype';
-import { openAt } from './lib/hours';
+import { openAt, openRank } from './lib/hours';
 import { hypeWeight, tierWeight } from './lib/rank';
 import { isSolo } from './lib/social';
 import { cardTime, carried, MAX_RUN_MS } from './lib/span';
@@ -213,7 +213,7 @@ const PLACE_CAP = 30;
 
 /**
  * Places for the feed's "Orte" section: they have no time, so the same filters apply minus the range.
- * Ranked by editorial tier × hype × deal (×2) × tonight's weather factor (rain: indoor first), then by name. The viewer's own
+ * Open now first (with `now`), then by editorial tier × hype × deal (×2) × tonight's weather factor (rain: indoor first), then by name. The viewer's own
  * fit is applied on the client (docs/tech/RANKING.md), so this query stays shared in the cache.
  */
 export const places = query({
@@ -256,15 +256,18 @@ export const places = query({
     });
     const w = args.now === undefined ? null : classify(await forecast(ctx, city._id), ...tonightWindow(args.now, city.timezone), args.now);
     const deals = await activeDeals(ctx);
+    const at = args.now === undefined ? null : wallClock(args.now, city.timezone);
     const withDeals = matching.map((place) => {
       const deal = deals.get(place._id) ?? null;
       const tier = place.tier ?? 'normal';
-      return { place, deal, score: tierWeight[tier] * hypeWeight(proofOf(place, tier)) * (deal ? 2 : 1) * weatherFactor(w, place.setting) };
+      // What works now comes first: open, then opening later today, unknown, closed (convex/lib/hours.ts `openRank`).
+      const open = at ? openRank(place.hours, at) : 0;
+      return { place, deal, open, score: tierWeight[tier] * hypeWeight(proofOf(place, tier)) * (deal ? 2 : 1) * weatherFactor(w, place.setting) };
     });
     return Promise.all(
       withDeals
         .filter(({ deal }) => !args.deals || deal)
-        .sort((a, b) => b.score - a.score || a.place.name.localeCompare(b.place.name))
+        .sort((a, b) => a.open - b.open || b.score - a.score || a.place.name.localeCompare(b.place.name))
         .slice(0, PLACE_CAP)
         .map(({ place, deal }) => placeRow(ctx, place, deal, weatherBadge(w, place.setting), args.now)),
     );

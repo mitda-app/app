@@ -5,10 +5,13 @@ import { RefreshControl, StyleSheet, View, type FlatList } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import { openRank } from '@convex/lib/hours';
 import { pickRail, rank, type Ranked, type Reason, type Viewer } from '@convex/lib/rank';
+import { CITY_TZ, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { LinkCard, type LinkCardData } from '@/components/link-card';
 import { Appear, slide, Swap, useFadeThrough } from '@/components/motion';
 import { PlacesHeader } from '@/components/near';
@@ -19,7 +22,7 @@ import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { colors, iconSize, railCard, shift, space, stagger } from '@/constants/theme';
+import { colors, iconSize, radius, railCard, shift, space, stagger, timelineRow } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { firstName, useMe } from '@/hooks/use-me';
@@ -36,10 +39,11 @@ import { byNearest, metersTo, type Site } from '@/utils/near';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { usePlanCount } from '@/utils/plan-tray';
 import { pull } from '@/utils/pull';
+import { useTip } from '@/utils/tips';
 
 import { AgeCard } from './age-card';
 import { FeedRow, FeedSkeleton, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
-import { FLAGS, RANGES, filterLabels, heroTitle, isEvening, pickRange, placeIn, placeLabel, resetAll, timeGroup } from './filters';
+import { FLAGS, dayOptions, filterLabels, heroTitle, isEvening, pickRange, placeIn, placeLabel, rangesAt, resetAll, setKind, timeGroup } from './filters';
 import { PlanBar } from './plan-bar';
 import { WelcomeCard } from './welcome-card';
 import { DayBar } from './day-bar';
@@ -66,6 +70,8 @@ type Row =
   | { type: 'group'; title: string }
   | { type: 'row'; item: FeedItem | FeedPlace }
   | { type: 'places'; items: FeedPlace[] }
+  /** The end of a capped places list: all of them ("Orte" picked). */
+  | { type: 'more' }
   | { type: 'empty' };
 
 // The "Für dich" rail: the best of the day next to the lead. With the age card it is a rail from one pick on.
@@ -74,6 +80,8 @@ const pageOf = (link: LinkCardData): Href | undefined =>
   link.about ? { pathname: link.about.kind === 'event' ? '/e/[id]' : '/p/[id]', params: { id: link.about._id, link: link._id } } : undefined;
 const PICKS_MAX = 6;
 const RAIL_MIN = 2;
+// On a night without events: the best places, not a directory; "Alle Orte" ends the list.
+const PLACES_LIST = 10;
 const ios = process.env.EXPO_OS === 'ios';
 // The list's first mount and how many screens it keeps around (FlatList's defaults are 10 rows and 21 screens).
 const INITIAL_ROWS = 8;
@@ -94,8 +102,9 @@ const ABOVE: Record<Row['type'], number> = {
   links: space.xl,
   header: space.xxl,
   group: space.lg,
-  row: space.sm,
+  row: space.md,
   places: space.xxl,
+  more: space.md,
   empty: 0,
 };
 
@@ -114,8 +123,10 @@ export function Feed() {
   const { from } = useNear();
   const signals = useSignals();
   const [ageCardGone, setAgeCardGone] = useState(ageCardDismissed);
-  // Not while the account is still loading: its answer may be on the way.
-  const askAge = me !== undefined && age === undefined && !ageCardGone;
+  // Not while the account is still loading: its answer may be on the way. Not beside the welcome card either: one
+  // poster at a time, so the first screen keeps room for the page; it arrives once the welcome card is gone.
+  const welcome = useTip('intro');
+  const askAge = me !== undefined && age === undefined && !ageCardGone && !welcome;
   // This week's Wochenend-Drop leads the page when there is one. Waited for, so the lead doesn't swap after the page is up.
   const drop = useDrop();
   const loading = feedLoading || drop === undefined;
@@ -201,8 +212,10 @@ export function Feed() {
   const rows = useMemo<Row[]>(() => {
     if (loading) return [];
     const e = events ?? [];
-    // Nearest first once we know where the viewer is (or lives). The Regenplan keeps its order: indoor first.
-    const p = byNearest(places ?? [], rainPlan ? undefined : from);
+    // Nearest first once we know where the viewer is (or lives), within what works now: open first, closed last (as the
+    // server ranks them). The Regenplan keeps its order: indoor first.
+    const at = wallClock(now, CITY_TZ);
+    const p = [...byNearest(places ?? [], rainPlan ? undefined : from)].sort((a, b) => openRank(a.hours, at) - openRank(b.hours, at));
     const dropLead: Row[] = hasDrop ? [{ type: 'lead', item: null }] : [];
     if (e.length === 0 && p.length === 0) return [...dropLead, { type: 'empty' }];
 
@@ -218,24 +231,22 @@ export function Feed() {
 
     const list: Row[] = [{ type: 'context' }, ...dropLead];
     if (e.length === 0 && kind !== 'places') {
-      // Nothing on (late, or a quiet day): the places carry the page as the full list, with tomorrow and the deals on top.
+      // Nothing on (late, or a quiet day): the note says "these places work anyway", so the places follow it, the deals
+      // first. Then tomorrow, the age question, Überrasch mich and the links.
       const placeDeals = dealsOnly ? [] : p.filter((x) => teaserFor(x.deal, age)?.firstTier).slice(0, RAIL_MAX);
+      const dealRail = placeDeals.length >= RAIL_MIN;
+      // Nothing twice: a place on the deal rail is not a row again.
+      const rest = dealRail ? p.filter((x) => !placeDeals.includes(x)) : p;
       list.push({ type: 'note' });
+      if (dealRail) list.push({ type: 'deals', items: placeDeals });
+      if (rest.length > 0) list.push({ type: 'header', title: t(rainPlan ? 'feed.rainPlan' : 'feed.placesTitle'), places: true });
+      for (const place of rest.slice(0, PLACES_LIST)) list.push({ type: 'row', item: place });
+      if (rest.length > PLACES_LIST) list.push({ type: 'more' });
       if (next?.length) list.push({ type: 'soon', items: next.slice(0, RAIL_MAX) });
       if (askAge) list.push({ type: 'age' });
-      if (placeDeals.length >= RAIL_MIN) list.push({ type: 'deals', items: placeDeals });
+      list.push({ type: 'surprise' });
       // An admin switched each link on: one is enough for the rail.
-      const linkRow: Row[] = links?.length ? [{ type: 'links', items: links }] : [];
-      list.push(
-        { type: 'surprise' },
-        ...linkRow,
-        {
-          type: 'header',
-          title: t(rainPlan ? 'feed.rainPlan' : 'feed.placesTitle'),
-          places: true,
-        },
-      );
-      for (const place of p) list.push({ type: 'row', item: place });
+      if (links?.length) list.push({ type: 'links', items: links });
       return list;
     }
     if (top) list.push({ type: 'lead', item: top });
@@ -267,7 +278,7 @@ export function Feed() {
       for (const place of p) list.push({ type: 'row', item: place });
     } else if (p.length > 0) list.push({ type: 'places', items: p.slice(0, RAIL_MAX) });
     return list;
-  }, [knowsTaste, loading, events, places, next, kind, range, age, askAge, hasDrop, rainPlan, dealsOnly, scores, from, links, evening]);
+  }, [knowsTaste, loading, events, places, next, kind, range, age, askAge, hasDrop, rainPlan, dealsOnly, scores, from, links, evening, now]);
   // Another day or filter is a fade-through (MOTION.md §3 "Reload"): the last page fades out with the keys it had (so
   // its rows don't remount and arrive again on their way out), the next one arrives once it is there. No skeleton when
   // the answer is fast.
@@ -276,7 +287,8 @@ export function Feed() {
   const shownRows = page?.rows ?? rows;
   // Which way the day moved on the strip: its title glides in from that side.
   const [turn, setTurn] = useState({ range, dir: 0 });
-  if (turn.range !== range) setTurn({ range, dir: Math.sign(RANGES.indexOf(range) - RANGES.indexOf(turn.range)) });
+  const order = rangesAt(now);
+  if (turn.range !== range) setTurn({ range, dir: Math.sign(order.indexOf(range) - order.indexOf(turn.range)) });
   // The swipe is taught on the timeline's first event row only.
   // Derived from `rows` alone, so the compiler keeps it until they change.
   const firstEventRow = rows.find((r): r is Extract<Row, { type: 'row' }> => r.type === 'row' && 'startsAt' in r.item)?.item._id;
@@ -419,19 +431,26 @@ export function Feed() {
             <ThemedText tone="secondaryLabel" style={{ textAlign: 'center' }}>
               {t(range === 'tonight' ? 'feed.noEventsTonight' : 'feed.noEvents')}
             </ThemedText>
+            {/* A single day further out: one next step (tonight has tomorrow's rail for that). */}
+            {range === 'tonight' || range === 'weekend' ? null : <Button variant="plain" label={t('feed.showWeekend')} onPress={() => pickRange('weekend')} />}
           </View>
         );
       case 'soon':
         return (
           <Appear style={{ gap: space.sm }}>
-            <SectionHeader level="editorial" title={t('feed.soonTitle')} accessory={<Button variant="plain" label={t('feed.soonAll')} onPress={() => pickRange('tomorrow')} />} />
-            <Rail>
-              {row.items.map((event, i) => (
-                <StaggerIn key={event._id} index={i} play={tabFocused}>
-                  <PickCard item={event} age={age} reason={reasonOf(event._id)} signal={signals.events[event._id]} />
-                </StaggerIn>
-              ))}
-            </Rail>
+            <SectionHeader level="editorial" title={t('feed.soonTitle', { day: dayOptions(now).find((o) => o.value === 'tomorrow')!.label })} accessory={<Button variant="plain" label={t('feed.soonAll')} onPress={() => pickRange('tomorrow')} />} />
+            {/* One alone would leave the rail's row half empty: it is a row of the list instead. */}
+            {row.items.length === 1 ? (
+              <FeedRow item={row.items[0]} age={age} />
+            ) : (
+              <Rail>
+                {row.items.map((event, i) => (
+                  <StaggerIn key={event._id} index={i} play={tabFocused}>
+                    <PickCard item={event} age={age} reason={reasonOf(event._id)} signal={signals.events[event._id]} />
+                  </StaggerIn>
+                ))}
+              </Rail>
+            )}
           </Appear>
         );
       case 'links':
@@ -453,8 +472,31 @@ export function Feed() {
         );
       case 'surprise':
         return (
+          // The action is the title; the tile has the list rows' thumbnail size, so the text columns line up.
           <Section>
-            <ListRow icon="drop" title={t('feed.surpriseAsk')} subtitle={t('feed.surprise')} href={'/surprise' as Href} />
+            <ListRow
+              leading={
+                <View style={{ width: timelineRow.thumb, height: timelineRow.thumb, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: colors.fill }}>
+                  <Icon name="shuffle" size="button" />
+                </View>
+              }
+              title={t('feed.surprise')}
+              subtitle={t('feed.surpriseAsk')}
+              href={'/surprise' as Href}
+            />
+          </Section>
+        );
+      case 'more':
+        return (
+          <Section>
+            <ListRow
+              icon="place"
+              title={t('feed.placesAll')}
+              onPress={() => {
+                haptic.select();
+                setKind('places');
+              }}
+            />
           </Section>
         );
       case 'header':
@@ -467,14 +509,18 @@ export function Feed() {
         return (
           <View style={{ gap: space.sm }}>
             <PlacesHeader title={t(rainPlan ? 'feed.rainPlan' : 'feed.placesTitle')} />
-            <Rail>
-              {row.items.map((place) => (
-                // The wrapper takes the rail's height, the card fills it (as `StaggerIn` does in the rails above).
-                <View key={place._id}>
-                  <PickCard item={place} age={age} reason={reasonOf(place._id)} signal={signals.places[place._id]} />
-                </View>
-              ))}
-            </Rail>
+            {row.items.length === 1 ? (
+              <FeedRow item={row.items[0]} age={age} />
+            ) : (
+              <Rail>
+                {row.items.map((place) => (
+                  // The wrapper takes the rail's height, the card fills it (as `StaggerIn` does in the rails above).
+                  <View key={place._id}>
+                    <PickCard item={place} age={age} reason={reasonOf(place._id)} signal={signals.places[place._id]} />
+                  </View>
+                ))}
+              </Rail>
+            )}
           </View>
         );
       case 'empty':
@@ -579,7 +625,19 @@ export function Feed() {
               for too long, the error with its retry takes its place. */}
           <Animated.View pointerEvents={offline ? 'box-none' : 'none'} style={[StyleSheet.absoluteFill, { overflow: 'hidden' }, skeletonStyle]}>
             <View style={{ ...pageContent, paddingTop: inset.top }}>
-              <Swap id={offline ? 'offline' : 'skeleton'}>{offline ? <OfflineMessage onRetry={retry} /> : <FeedSkeleton />}</Swap>
+              {/* Offline: centred in the room under the pinned bar, not hanging in the top third. `VisibleCenter` outside
+                  the `Swap`, which moves while it measures. */}
+              {offline ? (
+                <VisibleCenter>
+                  <Swap id="offline">
+                    <OfflineMessage onRetry={retry} />
+                  </Swap>
+                </VisibleCenter>
+              ) : (
+                <Swap id="skeleton">
+                  <FeedSkeleton />
+                </Swap>
+              )}
             </View>
           </Animated.View>
           <PlanBar />

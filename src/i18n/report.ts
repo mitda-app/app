@@ -2,7 +2,8 @@
 export const de = {
   link: 'Stimmt was nicht?',
   title: 'Was stimmt nicht?',
-  body: 'Sag uns kurz, was los ist. Wir schauen es uns an.',
+  body: 'Sag kurz, was los ist. Wir schauen’s uns an.',
+  bodyNamed: '%{name}: sag kurz, was los ist. Wir schauen’s uns an.',
   // Keys: convex/lib/report.ts REASONS
   reason: {
     cancelled: 'Fällt aus',
@@ -25,13 +26,12 @@ export const de = {
   },
   note: 'Was genau? (freiwillig)',
   noteIllegal: 'Was ist das Problem, und warum?',
+  notePlaceholder: 'z. B. was stattdessen stimmt',
   email: 'E-Mail (freiwillig)',
   emailHint: 'Nur damit wir dir den Eingang bestätigen und sagen können, was wir entschieden haben.',
   send: 'Melden',
   thanks: 'Danke, wir schauen uns das an.',
   thanksMail: 'Die Bestätigung kommt gleich per Mail.',
-  needReason: 'Such aus, was nicht stimmt.',
-  needNote: 'Schreib kurz dazu, was das Problem ist.',
   badEmail: 'Die E-Mail-Adresse sieht nicht richtig aus.',
 
   // Dashboard: admin queue and the venue's activity page
@@ -61,6 +61,7 @@ export const en: typeof de = {
   link: 'Something wrong?',
   title: 'What’s wrong?',
   body: 'Tell us briefly what’s up. We’ll take a look.',
+  bodyNamed: '%{name}: tell us briefly what’s up. We’ll take a look.',
   reason: {
     cancelled: 'Cancelled',
     time: 'Wrong time',
@@ -81,13 +82,12 @@ export const en: typeof de = {
   },
   note: 'What exactly? (optional)',
   noteIllegal: 'What’s the problem, and why?',
+  notePlaceholder: 'e.g. what’s right instead',
   email: 'Email (optional)',
   emailHint: 'Only so we can confirm we got it and tell you what we decided.',
   send: 'Report',
   thanks: 'Thanks, we’ll take a look.',
   thanksMail: 'A confirmation is on its way to your inbox.',
-  needReason: 'Pick what’s wrong.',
-  needNote: 'Add a few words about the problem.',
   badEmail: 'That email address doesn’t look right.',
 
   admin: {

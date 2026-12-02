@@ -33,6 +33,7 @@ export const de = {
     late: '%{name} kommt später',
     where: '%{name} fragt: Wo seid ihr?',
     cantMake: '%{name} schafft es nicht',
+    home: '%{name} ist daheim',
     // Android only: "Treffpunkt jetzt · Am Eingang", and the channel in the system settings.
     meetNowTitle: 'Treffpunkt jetzt · %{spot}',
     channel: 'Runden',
@@ -68,6 +69,7 @@ export const en: typeof de = {
     late: '%{name} is running late',
     where: '%{name} asks: where are you?',
     cantMake: '%{name} can’t make it',
+    home: '%{name} is home',
     meetNowTitle: 'Meet now · %{spot}',
     channel: 'Rounds',
   },

@@ -49,7 +49,7 @@ If the weather data is older than 6 h or missing, skip all weather adjustments a
 
 - `convex/weather.ts`: `sync` (hourly cron, replaces the city's rows), `tonight` query (feed's "Regenplan" title). Pure rules + tests: `convex/lib/weather.ts`.
 - Alerts: only DWD severity `moderate` and up count as `bad`; minor ones (frost, light wind) would make every winter night "bad".
-- Feed events stay in time order and only get the badge; the ranking multiplier applies to the "Orte" section (`feed.places`, deal ×2 × weather) and to Überrasch mich.
+- Feed events stay in time order and only get the badge; the ranking multiplier applies to the "Places" section (`feed.places`, deal ×2 × weather) and to Überrasch mich.
 - Attribution: "Wetter: Deutscher Wetterdienst" under the feed when weather data is in use (no attribution screen exists yet; move it there when it does).
 
 ## Data requirement

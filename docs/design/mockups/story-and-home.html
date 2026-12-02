@@ -1,0 +1,301 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Story share + Bin daheim: mock-ups, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts), same base as deals-rework-2.html. */
+  .m { --bg:#FFFCFD; --grp:#F6F0F3; --sf:#FFFFFF; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --sep:#E6DBE1;
+       --blue:#004AFD; --flam:#FAC7E1; --plum:#A5467C; --ink:#2A0A1E; --menu:rgba(250,246,248,.82); --cat:#D9E4FF;
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --grp:#1F0F19; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --sep:#3A2532;
+       --menu:rgba(44,28,38,.82); --cat:#24314F; }
+  .m *{box-sizing:border-box} .m :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.08}
+  .D{font-family:"DM Sans",system-ui}
+  .tab{font-variant-numeric:tabular-nums}
+  svg.i{width:1em;height:1em;fill:currentColor;vertical-align:-.14em;flex:none}
+  .bar{display:flex;gap:8px;margin:0 0 4px} .bar button{padding:7px 12px;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  h3.s{grid-column:1/-1;margin:22px 0 0;color:var(--foreground,#111);font:600 15px/1.3 var(--font-sans,system-ui)}
+  p.s{grid-column:1/-1;margin:-8px 0 0;color:var(--muted-foreground,#666);font:13px/1.5 var(--font-sans,system-ui)}
+  .ph{background:var(--bg);border-radius:34px;overflow:hidden;position:relative;border:1px solid var(--sep);height:640px;display:flex;flex-direction:column}
+  .sb{height:40px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 14px system-ui;position:relative;z-index:3}
+  .sb i{font-style:normal;letter-spacing:2px;font-size:12px}
+  .glassbtn{width:40px;height:40px;border-radius:99px;display:grid;place-items:center;background:rgba(255,255,255,.72);backdrop-filter:blur(10px);color:#2A0A1E;font-size:18px;box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  .photo{background:linear-gradient(160deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.35)),radial-gradient(120% 70% at 70% 20%,#e0794f 0,#8a2f5a 45%,#2b1030 80%)}
+  .photo.b{background:linear-gradient(160deg,rgba(0,0,0,0) 40%,rgba(0,0,0,.35)),radial-gradient(110% 80% at 30% 15%,#5f7fd6 0,#3a2f7a 50%,#160d2c 85%)}
+
+  /* ---------- event page (bottom) ---------- */
+  .hero{height:170px;position:relative;flex:none}
+  .hero .glassbtn{position:absolute;top:50px} .hero .l{left:14px} .hero .r{right:14px}
+  .tblock{background:var(--cat);padding:16px 16px 18px;border-radius:0 0 26px 26px;color:var(--label)}
+  .tblock small{font-weight:600;font-size:13px;opacity:.75} .tblock .U{font-size:26px;margin:4px 0 6px}
+  .rows{margin:16px 16px 0;background:var(--grp);border-radius:18px}
+  .row{display:flex;gap:12px;align-items:center;padding:12px 14px;font-size:15px} .row+.row{border-top:1px solid var(--sep)}
+  .row svg{color:var(--l2);font-size:18px} .row span{color:var(--l2);margin-left:auto;font-size:14px}
+  .scroll{flex:1;overflow:hidden;position:relative}
+  .actbar{flex:none;padding:10px 16px 22px;display:flex;gap:10px;align-items:center;background:var(--bg);border-top:1px solid var(--sep);position:relative}
+  .cta{flex:1;min-height:52px;border-radius:99px;background:var(--blue);color:#fff !important;font-weight:700;font-size:16px;display:flex;gap:8px;align-items:center;justify-content:center}
+  .sq{width:52px;height:52px;border-radius:99px;background:var(--fill);display:grid;place-items:center;font-size:20px;flex:none}
+  .sq.on{outline:3px solid color-mix(in srgb,var(--label) 18%,transparent)}
+  .dim::after{content:"";position:absolute;inset:0;background:rgba(0,0,0,.08);pointer-events:none}
+
+  /* native menu (iOS 26 glass UIMenu), anchored to the share button */
+  .menu{position:absolute;right:12px;bottom:84px;width:250px;border-radius:24px;background:var(--menu);backdrop-filter:blur(24px) saturate(1.6);
+        box-shadow:0 18px 50px -12px rgba(0,0,0,.35),0 0 0 .5px rgba(0,0,0,.08);padding:6px;transform-origin:85% 100%;z-index:4}
+  .mi{display:flex;align-items:center;gap:12px;padding:11px 12px;border-radius:16px;font-size:16px;width:100%;text-align:left}
+  .mi:hover{background:color-mix(in srgb,var(--label) 7%,transparent)}
+  .mi svg{font-size:20px;margin-left:auto} .mi div small{display:block;font-size:12.5px;color:var(--l2)}
+  .mi + .mi{margin-top:2px}
+  /* Android M3 dropdown, for comparison */
+  .m3{position:absolute;right:12px;bottom:84px;width:236px;border-radius:16px;background:var(--grp);box-shadow:0 6px 18px rgba(0,0,0,.22);padding:8px 0;z-index:4}
+  .m3 .mi{border-radius:0;padding:12px 16px;gap:14px} .m3 .mi svg{margin-left:0;color:var(--l2)}
+
+  /* ---------- Instagram story composer (their chrome, sketched only) ---------- */
+  .ig{background:#000;color:#fff}
+  .ig .canvas{position:absolute;inset:0}
+  .ig .shade{position:absolute;inset:0;background:linear-gradient(180deg,rgba(0,0,0,.35),rgba(0,0,0,.15) 30%,rgba(0,0,0,.45))}
+  .igtop{position:absolute;top:44px;left:14px;right:14px;display:flex;justify-content:space-between;z-index:2;font:700 18px system-ui;opacity:.92}
+  .igtop span{width:36px;height:36px;border-radius:99px;background:rgba(0,0,0,.35);display:grid;place-items:center;font-size:15px}
+  .igbot{position:absolute;left:14px;right:14px;bottom:22px;display:flex;gap:10px;z-index:2}
+  .igbot span{flex:1;height:44px;border-radius:99px;background:rgba(255,255,255,.92);color:#000;display:grid;place-items:center;font:600 14px system-ui}
+  .igbot span:last-child{flex:none;width:44px;background:#fff}
+  .linkst{position:absolute;left:50%;bottom:120px;transform:translateX(-50%) rotate(-2deg);z-index:2;background:#fff;color:#2364d6;border-radius:10px;padding:8px 12px;font:700 14px system-ui;display:flex;gap:6px;align-items:center;box-shadow:0 4px 14px rgba(0,0,0,.3)}
+  .ghost{opacity:.55;border:2px dashed rgba(255,255,255,.8);background:transparent;color:#fff}
+
+  /* the sticker: our content, brand surface rules (flamingo, ink text, Unbounded headline, DM Sans body, plum hem for the deal) */
+  .stk{position:absolute;left:50%;top:47%;width:250px;transform:translate(-50%,-50%) rotate(-3deg);z-index:2;border-radius:26px;overflow:hidden;
+       background:var(--flam);color:#2A0A1E;box-shadow:0 20px 50px -10px rgba(0,0,0,.55)}
+  .stk .ph2{height:118px}
+  .stk .bd{padding:14px 16px 14px}
+  .stk .kick{font:700 13px "DM Sans",system-ui;opacity:.72}
+  .stk .tt{font-size:22px;margin:6px 0 8px}
+  .stk .ln{font:500 14px/1.35 "DM Sans",system-ui}
+  .stk .hem{display:flex;align-items:center;gap:10px;background:#A5467C;color:#fff;padding:11px 16px;font:700 14px "DM Sans",system-ui}
+  .stk .hem .U{font-size:16px}
+  .stk .mark{display:flex;justify-content:space-between;align-items:center;padding:10px 16px 12px;font:700 12px "DM Sans",system-ui;border-top:1px solid rgba(42,10,30,.12)}
+  .stk .mark .U{font-size:14px}
+  .seats{display:flex;gap:6px;margin:10px 0 2px}
+  .seats b{width:26px;height:26px;border-radius:99px;background:#2A0A1E}
+  .seats i{width:26px;height:26px;border-radius:99px;border:2.5px dashed #2A0A1E;opacity:.6}
+  .stk.big{top:46%}
+  .brandbg{background:linear-gradient(150deg,#FAC7E1 0,#E79BC4 45%,#A5467C 100%)}
+  .stk.flat{background:#fff}
+
+  /* ---------- lock screen ---------- */
+  .lock{background:radial-gradient(130% 90% at 30% 0,#3b2350 0,#1b1028 55%,#0b0612 100%);color:#fff}
+  .clock{text-align:center;margin-top:20px} .clock small{font:600 17px system-ui;opacity:.85} .clock div{font:300 86px/1 system-ui;letter-spacing:-2px;margin-top:2px}
+  .noti{margin:auto 10px 0;border-radius:24px;background:rgba(255,255,255,.18);backdrop-filter:blur(30px);padding:12px 14px;display:flex;gap:12px}
+  .appic{width:38px;height:38px;border-radius:10px;background:#FAC7E1;color:#004AFD;display:grid;place-items:center;flex:none;font-size:20px}
+  .noti .t{flex:1;min-width:0} .noti .t b{display:block;font-size:15px} .noti .t span{font-size:14px;opacity:.9} .noti time{font-size:13px;opacity:.7}
+  .acts{margin:8px 10px 0;border-radius:22px;background:rgba(255,255,255,.2);backdrop-filter:blur(30px);overflow:hidden}
+  .acts div{padding:13px 16px;display:flex;justify-content:space-between;align-items:center;font-size:16px} .acts div+div{border-top:1px solid rgba(255,255,255,.18)}
+  .lockbot{display:flex;justify-content:space-between;padding:18px 44px 26px;flex:none}
+  .lockbot span{width:48px;height:48px;border-radius:99px;background:rgba(255,255,255,.16);display:grid;place-items:center;font-size:20px}
+
+  /* ---------- round page, on the night ---------- */
+  .top{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;flex:none}
+  .pagett{padding:2px 16px 0} .pagett small{color:var(--l2);font-weight:600;font-size:13px} .pagett .U{font-size:26px;margin-top:4px}
+  .sec{margin:22px 16px 10px;font-weight:700;font-size:17px;display:flex;justify-content:space-between;align-items:baseline}
+  .sec span{font-weight:400;color:var(--l2);font-size:14px}
+  .chips{display:flex;gap:8px;padding:0 16px;overflow:hidden}
+  .chip{flex:none;min-height:38px;padding:0 14px;border-radius:99px;background:var(--fill);display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;white-space:nowrap}
+  .chip.on{background:var(--label);color:var(--bg)}
+  .feedlist{margin:14px 16px 0;background:var(--grp);border-radius:18px}
+  .fl{display:flex;align-items:center;gap:12px;padding:11px 14px} .fl+.fl{border-top:1px solid var(--sep)}
+  .av{width:34px;height:34px;border-radius:99px;display:grid;place-items:center;font-weight:700;font-size:14px;flex:none;color:#2A0A1E}
+  .fl .w{flex:1} .fl .w b{font-weight:600} .fl .w span{display:block;font-size:13px;color:var(--l2)} .fl time{font-size:13px;color:var(--l2)}
+  .home{color:var(--label)}
+  .quiet{display:flex;align-items:center;justify-content:center;gap:8px;margin:14px 16px 0;min-height:44px;font-weight:600;color:var(--l2);font-size:14px;width:calc(100% - 32px)}
+  .toast{position:absolute;left:50%;top:52px;transform:translateX(-50%);background:var(--label);color:var(--bg);border-radius:99px;padding:10px 16px;font-weight:600;font-size:14px;display:flex;gap:8px;align-items:center;white-space:nowrap;z-index:5;box-shadow:0 8px 24px -8px rgba(0,0,0,.4)}
+
+  /* ---------- Pläne: crew card ---------- */
+  .tt2{font-size:30px;padding:4px 16px 0}
+  .crew{margin:14px 16px 0;background:var(--grp);border-radius:22px;overflow:hidden}
+  .crew .hd{padding:14px 14px 4px;display:flex;justify-content:space-between;align-items:center} .crew .hd b{font-size:17px} .crew .hd span{color:var(--l2);font-size:13px}
+  .me{margin:8px 10px 10px;border-radius:16px;background:var(--sf);padding:12px 12px;display:flex;align-items:center;gap:12px}
+  .me .w{flex:1} .me .w b{display:block;font-weight:600} .me .w span{font-size:13px;color:var(--l2)}
+  .tonal{min-height:40px;padding:0 14px;border-radius:99px;background:var(--fill);font-weight:600;font-size:14px;display:flex;align-items:center;gap:6px}
+  .ok{width:40px;height:40px;border-radius:99px;background:var(--label);color:var(--bg);display:grid;place-items:center;font-size:18px}
+  .vs{display:grid;grid-template-columns:1fr 1fr;gap:14px;grid-column:1/-1}
+  .note{grid-column:1/-1;font:13px/1.5 system-ui;color:var(--muted-foreground,#666);border-left:3px solid #ddd;padding:2px 0 2px 12px}
+  .ph .cap{position:absolute;left:0;right:0;bottom:0;padding:6px;text-align:center;font:600 12px system-ui;color:var(--l2);background:var(--bg);z-index:6}
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="share" viewBox="0 0 24 24"><path d="M12 2.5 7.5 7l1.4 1.4L11 6.3V15h2V6.3l2.1 2.1L16.5 7zM5 10v10.5c0 .8.7 1.5 1.5 1.5h11c.8 0 1.5-.7 1.5-1.5V10h-4v2h2v8H7v-8h2v-2z"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0zM8.5 18.4a3.5 3.5 0 0 1-2.5-6l2.6-2.6 1.4 1.4-2.6 2.6a1.5 1.5 0 0 0 2.1 2.1l2.6-2.6 1.4 1.4-2.6 2.6a3.5 3.5 0 0 1-2.4 1.1zm6.9-4.2L14 12.8l2.6-2.6a1.5 1.5 0 1 0-2.1-2.1L11.9 10.7 10.5 9.3l2.6-2.6a3.5 3.5 0 1 1 5 5z"/></symbol>
+  <symbol id="story" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2zm0 2.2a7.8 7.8 0 1 1 0 15.6 7.8 7.8 0 0 1 0-15.6zM11 8v3H8v2h3v3h2v-3h3v-2h-3V8z"/></symbol>
+  <symbol id="house" viewBox="0 0 24 24"><path d="M12 3 3 10.5V21h6.5v-6h5v6H21V10.5z"/></symbol>
+  <symbol id="heart" viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.3C1 8.4 3.2 5 6.6 5c2 0 3.4 1.1 4.4 2.5C12 6.1 13.4 5 15.4 5c3.4 0 5.6 3.4 4.2 6.7C19.5 16.4 12 21 12 21z"/></symbol>
+  <symbol id="plan" viewBox="0 0 24 24"><path d="M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z"/></symbol>
+  <symbol id="bus" viewBox="0 0 24 24"><path d="M6 3h12a2 2 0 0 1 2 2v11a2 2 0 0 1-1 1.7V20a1 1 0 0 1-1 1h-1a1 1 0 0 1-1-1v-1H8v1a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1v-2.3A2 2 0 0 1 4 16V5a2 2 0 0 1 2-2zm0 3v5h12V6zm1.5 7.5a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3zm9 0a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zm-2 7v10h14V9z"/></symbol>
+  <symbol id="pin" viewBox="0 0 24 24"><path d="M12 2a7 7 0 0 0-7 7c0 5.2 7 13 7 13s7-7.8 7-13a7 7 0 0 0-7-7zm0 9.5A2.5 2.5 0 1 1 12 6.5a2.5 2.5 0 0 1 0 5z"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><path d="m9.5 16.2-4.2-4.2-1.4 1.4 5.6 5.6L21 7.4 19.6 6z"/></symbol>
+  <symbol id="wa" viewBox="0 0 24 24"><path d="M12 2a10 10 0 0 0-8.6 15l-1.4 5 5.1-1.3A10 10 0 1 0 12 2zm5.6 14.2c-.2.7-1.4 1.3-2 1.4-.5.1-1.2.1-1.9-.1-.4-.1-1-.3-1.7-.6-3-1.3-5-4.4-5.1-4.6-.2-.2-1.2-1.6-1.2-3s.8-2.2 1-2.5c.3-.3.6-.4.8-.4h.6c.2 0 .4 0 .6.5l.9 2.1c.1.2.1.4 0 .6l-.4.6-.4.5c-.1.1-.3.3-.1.6.2.3.8 1.3 1.7 2.1 1.2 1 2.1 1.4 2.4 1.5.3.1.5.1.7-.1l1-1.2c.2-.3.4-.2.7-.1l2 1c.3.1.5.2.5.3.1.2.1.7-.1 1.4z"/></symbol>
+</svg>
+
+<div class="m" id="m">
+  <div class="bar"><button onclick="m.classList.toggle('dark')">Dark / light</button></div>
+  <div class="grid">
+
+    <!-- ===================== 1 · Story ===================== -->
+    <h3 class="s">1 · "Teilen" becomes a two-item native menu</h3>
+    <p class="s">SYSTEM_INTEGRATION.md says "never a custom share UI", and the share sheet was cut down on purpose, so I'm not adding a mitda share sheet or a fourth button. The share icon you already know opens the system menu (UIMenu on iOS, the M3 dropdown on Android) with two choices. Linking stays what it was, one tap further, and the story is right next to it, where people already look. "In deine Story" only shows when Instagram is installed. The subtitle tells you up front that the link gets copied, because Instagram can't fill in the link sticker for us.</p>
+    <div class="ph">
+      <div class="scroll dim">
+        <div class="hero photo"><span class="glassbtn l">‹</span><span class="glassbtn r">⋯</span></div>
+        <div class="tblock"><small>Party · Fr 6. Dez · 22 Uhr</small><div class="U">Indie Night im Atomino</div><div style="font-size:14px">Atomino · 9 Min. zu Fuß</div></div>
+        <div class="rows">
+          <div class="row"><svg class="i"><use href="#cal"/></svg>Fr 6. Dez, 22–4 Uhr</div>
+          <div class="row"><svg class="i"><use href="#bus"/></svg>Letzte Bahn 1:12<span>Bf Mitte</span></div>
+        </div>
+      </div>
+      <div class="menu">
+        <button class="mi"><div>Link senden</div><svg class="i"><use href="#share"/></svg></button>
+        <button class="mi"><div>In deine Story<small>Link wird kopiert</small></div><svg class="i"><use href="#story"/></svg></button>
+      </div>
+      <div class="actbar"><button class="cta"><svg class="i"><use href="#plan"/></svg>Zum Plan</button><button class="sq"><svg class="i"><use href="#heart"/></svg></button><button class="sq on"><svg class="i"><use href="#share"/></svg></button></div>
+    </div>
+    <div class="ph">
+      <div class="scroll dim">
+        <div class="hero photo"><span class="glassbtn l">‹</span><span class="glassbtn r">⋮</span></div>
+        <div class="tblock"><small>Party · Fr 6. Dez · 22 Uhr</small><div class="U">Indie Night im Atomino</div><div style="font-size:14px">Atomino · 9 Min. zu Fuß</div></div>
+        <div class="rows">
+          <div class="row"><svg class="i"><use href="#cal"/></svg>Fr 6. Dez, 22–4 Uhr</div>
+          <div class="row"><svg class="i"><use href="#bus"/></svg>Letzte Bahn 1:12<span>Bf Mitte</span></div>
+        </div>
+      </div>
+      <div class="m3">
+        <button class="mi"><svg class="i"><use href="#share"/></svg>Link senden</button>
+        <button class="mi"><svg class="i"><use href="#story"/></svg><div>In deine Story<small>Link wird kopiert</small></div></button>
+      </div>
+      <div class="actbar"><button class="cta"><svg class="i"><use href="#plan"/></svg>Zum Plan</button><button class="sq"><svg class="i"><use href="#heart"/></svg></button><button class="sq on"><svg class="i"><use href="#share"/></svg></button></div>
+      <div class="cap">Android: the same two items in the M3 menu</div>
+    </div>
+    <p class="note">The same menu goes on the round page's share button. On the web nothing changes: "Teilen" stays the Web Share link, because a browser can't hand a sticker to Instagram. If Instagram isn't installed, the menu doesn't show and the button shares the link right away, as it does today.</p>
+
+    <h3 class="s">2 · What lands in Instagram: the event's photo, our sticker on top</h3>
+    <p class="s">Instagram gets two pictures. The background is the event's own photo, darkened at the edges so their buttons stay readable. The sticker is a flamingo card the person can move, turn and resize. It uses the brand-surface rules: ink on flamingo, Unbounded for the title, DM Sans for the rest, and the plum hem with "4+" when there's a group deal, like on the feed card. No other people's names. The link sticker is the one thing they add themselves, and the link is already copied (dashed: what they paste).</p>
+    <div class="ph ig">
+      <div class="canvas photo"></div><div class="shade"></div>
+      <div class="igtop"><span>✕</span><span style="background:none;width:auto;gap:14px;display:flex">Aa ☺ ♫ ⋯</span></div>
+      <div class="stk">
+        <div class="ph2 photo"></div>
+        <div class="bd"><div class="kick">Fr 6. Dez · 22 Uhr</div><div class="U tt">Indie Night im Atomino</div><div class="ln">Kommt wer mit?</div></div>
+        <div class="hem"><span class="U">4+</span><span>Runde Kurze aufs Haus</span></div>
+        <div class="mark"><span class="U">mitda</span><span>mitda.de</span></div>
+      </div>
+      <div class="linkst ghost">🔗 MITDA.DE/E/…</div>
+      <div class="igbot"><span>Deine Story</span><span>Enge Freunde</span><span>›</span></div>
+    </div>
+    <div class="ph ig">
+      <div class="canvas photo b"></div><div class="shade"></div>
+      <div class="igtop"><span>✕</span><span style="background:none;width:auto;gap:14px;display:flex">Aa ☺ ♫ ⋯</span></div>
+      <div class="stk big">
+        <div class="bd" style="padding-top:18px"><div class="kick">Offene Runde · Sa 7. Dez · 20 Uhr</div><div class="U tt">Kneipenquiz im Weltecho</div>
+          <div class="seats"><b></b><b></b><b></b><i></i><i></i></div>
+          <div class="ln"><b>Wir sind 3, noch 2 Plätze.</b><br>Treffpunkt vorm Eingang.</div></div>
+        <div class="hem"><span>Noch 2 bis zur Freirunde</span></div>
+        <div class="mark"><span class="U">mitda</span><span>Mitkommen? mitda.de</span></div>
+      </div>
+      <div class="linkst ghost">🔗 MITDA.DE/R/…</div>
+      <div class="igbot"><span>Deine Story</span><span>Enge Freunde</span><span>›</span></div>
+    </div>
+    <p class="note">Round sticker: the seats are filled and empty dots, never faces or names. The hem says what the group deal needs ("Noch 2 bis zur Freirunde") and only shows when the round has one. The link opens the round's request page, and the age split and the host's yes still apply there.</p>
+
+    <h3 class="s">3 · No photo, or the entry turned its photo off</h3>
+    <p class="s">The background turns into the flamingo → plum gradient (BRAND.md: full bleed is allowed on share surfaces), and the sticker drops its photo band. Same card, just shorter.</p>
+    <div class="ph ig">
+      <div class="canvas brandbg"></div>
+      <div class="igtop"><span>✕</span><span style="background:none;width:auto;gap:14px;display:flex">Aa ☺ ♫ ⋯</span></div>
+      <div class="stk flat" style="background:#FAC7E1">
+        <div class="bd" style="padding-top:18px"><div class="kick">Heute · 19:30</div><div class="U tt">Offene Bühne im Lokomov</div><div class="ln">Kommt wer mit?</div></div>
+        <div class="mark"><span class="U">mitda</span><span>mitda.de</span></div>
+      </div>
+      <div class="igbot"><span>Deine Story</span><span>Enge Freunde</span><span>›</span></div>
+    </div>
+    <div class="ph" style="justify-content:center;padding:28px;gap:14px;background:var(--grp)">
+      <b style="font-size:17px">Not built in v1, on purpose</b>
+      <div style="font-size:14px;color:var(--l2);line-height:1.5">
+        · <b>Snapchat</b> (can attach a tappable link, needs its own SDK) → v2 if stories take off.<br>
+        · <b>TikTok, WhatsApp Status</b>: no sticker API. Could get the 9:16 picture through the system share sheet, but that's a third menu item for little use, so not now.<br>
+        · <b>Votes</b> in stories (you said event + round).<br>
+        · <b>Your own first name</b> on the sticker: it's your story, so people already know who's posting. Left out.<br>
+        · Tracking: links from stories carry <code>?src=story</code>, so the Numbers page can count them.
+      </div>
+    </div>
+
+    <!-- ===================== 2 · Bin daheim ===================== -->
+    <h3 class="s">4 · "Bin daheim": the nudge comes to you, at the right time</h3>
+    <p class="s">No location tracking. When the Heimweg reminder is on, the phone already knows the departure and the ride time, so a local notification arrives at the expected arrival time (+10 min). It's only sent if there's someone to tell: a round tonight, or crew who said "Bin dabei" to your "Ich bin heute unterwegs". Long-press gives the one action. The text names who will hear it, so it's clear where it goes.</p>
+    <div class="ph lock">
+      <div class="sb"><span></span><i>●●● ▮</i></div>
+      <div class="clock"><small>Samstag, 7. Dezember</small><div class="tab">1:41</div></div>
+      <div class="noti"><span class="appic"><svg class="i"><use href="#house"/></svg></span><div class="t"><b>Gut heimgekommen?</b><span>Tipp, dann wissen Lena und Max Bescheid.</span></div><time>jetzt</time></div>
+      <div class="lockbot"><span>🔦</span><span>◉</span></div>
+    </div>
+    <div class="ph lock">
+      <div class="sb"><span></span><i>●●● ▮</i></div>
+      <div style="flex:1;display:flex;flex-direction:column;justify-content:center;backdrop-filter:blur(6px)">
+        <div class="noti" style="margin:0 10px"><span class="appic"><svg class="i"><use href="#house"/></svg></span><div class="t"><b>Gut heimgekommen?</b><span>Tipp, dann wissen Lena und Max Bescheid.</span></div><time>jetzt</time></div>
+        <div class="acts"><div>Bin daheim <svg class="i"><use href="#house"/></svg></div></div>
+      </div>
+      <div class="cap" style="background:transparent;color:rgba(255,255,255,.7)">Long-press: one action, sent without opening the app</div>
+    </div>
+    <p class="note">If there's nobody in the app to tell (Heimweg alone), the same notification reads "Gut heimgekommen? Sag's deiner Gruppe" and tapping it opens WhatsApp with "Bin gut daheim 🏠" ready to send. That keeps it useful with nobody else on mitda.</p>
+
+    <h3 class="s">5 · In the round: one more quick message, positive only</h3>
+    <p class="s">"Bin daheim" joins the existing quick messages (Unterwegs · Bin da · 10 Min später · Wo seid ihr?). Late in the night it moves to the front, and the others step back. It works like the others: one push to the round, and it replaces your last message. The list only says who is home. Nobody sees who isn't (your choice A). After you send it, a quiet line offers the same text for WhatsApp.</p>
+    <div class="ph">
+      <div class="sb"><span>1:43</span><i>●●● ▮</i></div>
+      <div class="top"><span class="glassbtn">‹</span></div>
+      <div class="pagett"><small>Deine Runde · heute</small><div class="U">Kneipenquiz im Weltecho</div></div>
+      <div class="sec">Heute Nacht <span>sagt nur, wer will</span></div>
+      <div class="chips"><button class="chip"><svg class="i"><use href="#house"/></svg>Bin daheim</button><button class="chip">Bin da</button><button class="chip">Wo seid ihr?</button></div>
+      <div class="feedlist">
+        <div class="fl"><span class="av" style="background:#FFE3BF">L</span><div class="w"><b>Lena ist daheim</b></div><time class="tab">1:38</time></div>
+        <div class="fl"><span class="av" style="background:#D9E4FF">M</span><div class="w"><b>Max ist da</b></div><time class="tab">20:04</time></div>
+      </div>
+    </div>
+    <div class="ph">
+      <div class="sb"><span>1:44</span><i>●●● ▮</i></div>
+      <div class="toast"><svg class="i"><use href="#check"/></svg>Deiner Runde gesagt</div>
+      <div class="top"><span class="glassbtn">‹</span></div>
+      <div class="pagett"><small>Deine Runde · heute</small><div class="U">Kneipenquiz im Weltecho</div></div>
+      <div class="sec">Heute Nacht <span>sagt nur, wer will</span></div>
+      <div class="chips"><button class="chip on"><svg class="i"><use href="#house"/></svg>Bin daheim</button><button class="chip">Bin da</button><button class="chip">Wo seid ihr?</button></div>
+      <div class="feedlist">
+        <div class="fl"><span class="av" style="background:#FAC7E1">Du</span><div class="w"><b>Du bist daheim</b></div><time class="tab">1:44</time></div>
+        <div class="fl"><span class="av" style="background:#FFE3BF">L</span><div class="w"><b>Lena ist daheim</b></div><time class="tab">1:38</time></div>
+        <div class="fl"><span class="av" style="background:#D9E4FF">M</span><div class="w"><b>Max ist da</b></div><time class="tab">20:04</time></div>
+      </div>
+      <button class="quiet"><svg class="i"><use href="#wa"/></svg>Auch per WhatsApp sagen</button>
+    </div>
+
+    <h3 class="s">6 · The crew, when you said "Ich bin heute unterwegs"</h3>
+    <p class="s">The night card in Pläne already holds your "unterwegs" and who said "Bin dabei". After midnight the switch becomes "Bin daheim", and the crew members who joined you see it in the same card and get one push. Crew who didn't join you tonight hear nothing.</p>
+    <div class="ph">
+      <div class="sb"><span>1:44</span><i>●●● ▮</i></div>
+      <div class="U tt2">Pläne</div>
+      <div class="crew">
+        <div class="hd"><b>Deine Crew</b><span>heute Nacht</span></div>
+        <div class="me"><span class="av" style="background:#FAC7E1">Du</span><div class="w"><b>Du bist unterwegs</b><span>Tom und Ana sind dabei</span></div><button class="tonal"><svg class="i"><use href="#house"/></svg>Bin daheim</button></div>
+        <div class="fl" style="background:transparent"><span class="av" style="background:#D9F2E1">T</span><div class="w"><b>Tom ist daheim</b></div><time class="tab">1:20</time></div>
+      </div>
+    </div>
+    <div class="ph">
+      <div class="sb"><span>1:45</span><i>●●● ▮</i></div>
+      <div class="U tt2">Pläne</div>
+      <div class="crew">
+        <div class="hd"><b>Deine Crew</b><span>heute Nacht</span></div>
+        <div class="me"><span class="av" style="background:#FAC7E1">Du</span><div class="w"><b>Du bist daheim</b><span class="tab">1:45 · Tom und Ana wissen Bescheid</span></div><span class="ok"><svg class="i"><use href="#check"/></svg></span></div>
+        <div class="fl" style="background:transparent"><span class="av" style="background:#D9F2E1">T</span><div class="w"><b>Tom ist daheim</b></div><time class="tab">1:20</time></div>
+      </div>
+      <button class="quiet"><svg class="i"><use href="#wa"/></svg>Auch per WhatsApp sagen</button>
+    </div>
+    <p class="note">Rules behind 4–6: it says "home" and the time, never a place. It's deleted after two days, like the "unterwegs" rows. Nothing escalates and nothing goes to anyone outside tonight's people. The copy never suggests anyone is watching out for you: we aren't a safety service.</p>
+  </div>
+</div>

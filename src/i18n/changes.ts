@@ -3,7 +3,7 @@
 export const de = {
   // Vote page: an option that moved after the plan was made
   newTime: 'Neue Zeit',
-  newPlace: 'Neuer Ort',
+  newPlace: 'Neuer Place',
 
   // Dashboard: cancelling an event
   reasonLabel: 'Grund für die Absage (optional)',

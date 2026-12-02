@@ -32,7 +32,7 @@ export const RoundLayout = (props: RoundProps, env: LiveActivityEnvironment) => 
   const spot =
     props.spot === 'bar' ? t.bar : props.spot === 'place' ? (props.spotName ? `${t.preDrink}: ${props.spotName}` : t.preDrink) : t.entrance;
   const count = t.hereOf.replace('%{n}', String(props.here.length)).replace('%{total}', String(props.total));
-  const says: Record<string, string> = { onWay: t.onWay, here: t.here, late: t.late, where: t.where, cantMake: t.cantMake };
+  const says: Record<string, string> = { onWay: t.onWay, here: t.here, late: t.late, where: t.where, cantMake: t.cantMake, home: t.home };
   const said = props.last && says[props.last.say] ? says[props.last.say].replace('%{name}', props.last.name) : '';
   const detail = meet ? (props.here.length ? props.here.join(', ') : said) : [spot, said].filter(Boolean).join(' · ');
   const symbol = meet ? 'figure.wave' : 'person.2.fill';

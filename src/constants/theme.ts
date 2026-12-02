@@ -212,8 +212,8 @@ export const markSize = { xs: 40, sm: 56, md: 64, lg: 72, xl: 88, wordmark: 112,
 /**
  * The public site's posters (hero, closing) follow the clock in Chemnitz (docs/tech/SITE.md "By the clock"): flamingo
  * by day, a plum dusk from `dusk` o'clock, the ink poster from `night` until `day`. Web only, as CSS variables set
- * before the first paint (src/screens/site/motion.tsx); native keeps the day poster. Ink text holds on every stop of
- * the dusk glow (6.8:1 on its darkest).
+ * before the first paint (src/screens/site/motion.tsx); native takes the day poster in light and the night poster in
+ * dark, like the rest of the app. Ink text holds on every stop of the dusk glow (6.8:1 on its darkest).
  */
 export const sitePhase = { day: 6, dusk: 17, night: 21 } as const;
 export const sitePoster = {
@@ -228,11 +228,23 @@ export const sitePoster = {
   },
   night: { bg: posterPalette.dark.bg, glow: posterPalette.dark.gradient, fg: posterPalette.dark.fg, muted: posterPalette.dark.muted, fill: 'rgba(255, 240, 248, 0.12)', card: posterPalette.dark.card },
 } as const;
-/** Colours on a site poster: the phase's on the web (CSS variables), the day poster's on native. `OnSoft` value `'poster'` gives text these. */
-export const onPoster =
+// Native: one poster colour, day in light and night in dark. iOS adapts by itself; Android reads the scheme on use, like `colors`.
+const posterColor = (key: keyof typeof sitePoster.day): PropertyDescriptor =>
+  ios
+    ? { enumerable: true, value: DynamicColorIOS({ light: sitePoster.day[key], dark: sitePoster.night[key] }) }
+    : { enumerable: true, get: () => sitePoster[Appearance.getColorScheme() === 'dark' ? 'night' : 'day'][key] };
+type PosterColors = { readonly bg: ColorValue; readonly glow: string | undefined; readonly label: ColorValue; readonly secondaryLabel: ColorValue; readonly fill: ColorValue; readonly card: ColorValue };
+/** Colours on a site poster: the phase's on the web (CSS variables), the scheme's on native. `OnSoft` value `'poster'` gives text these. Read them in render. */
+export const onPoster: PosterColors =
   process.env.EXPO_OS === 'web'
-    ? ({ bg: 'var(--site-bg)', glow: 'var(--site-glow)', label: 'var(--site-fg)', secondaryLabel: 'var(--site-muted)', fill: 'var(--site-fill)', card: 'var(--site-card)' } as const)
-    : ({ bg: sitePoster.day.bg, glow: undefined, label: sitePoster.day.fg, secondaryLabel: sitePoster.day.muted, fill: sitePoster.day.fill, card: sitePoster.day.card } as const);
+    ? { bg: 'var(--site-bg)', glow: 'var(--site-glow)', label: 'var(--site-fg)', secondaryLabel: 'var(--site-muted)', fill: 'var(--site-fill)', card: 'var(--site-card)' }
+    : Object.defineProperties({ glow: undefined } as PosterColors, {
+        bg: posterColor('bg'),
+        label: posterColor('fg'),
+        secondaryLabel: posterColor('muted'),
+        fill: posterColor('fill'),
+        card: posterColor('card'),
+      });
 
 const posterWeb = cssVars('poster', posterPalette.light);
 function useNativePoster(): typeof posterWeb {
@@ -269,11 +281,11 @@ export const stickerFloat = { rise: 4, sway: 1.5, period: 2600, stagger: 230, ca
 const hyphenate = (web ? { hyphens: 'auto', hyphenateLimitChars: '8 4 4' } : {}) as TextStyle;
 /** Text roles: iOS = HIG text styles, Android/web = M3 roles. Sizes scale with the user's text size. */
 export const type = {
-  display: { fontFamily: DISPLAY_FONT, fontSize: ios ? 34 : 36, lineHeight: ios ? 41 : 44, letterSpacing: -0.5, ...hyphenate },
+  display: { fontFamily: DISPLAY_FONT, fontSize: ios ? 34 : 36, lineHeight: ios ? 41 : 44, letterSpacing: web ? -0.5 : 0, ...hyphenate },
   /** The poster headline on sign-in and setup ("Bist du mitda?", "Lena ist mitda."). Android and web: Unbounded's line box is 1.24 em, a tighter one clips descenders there. */
-  poster: { fontFamily: DISPLAY_FONT, fontSize: 44, lineHeight: ios ? 50 : 55, letterSpacing: -1, ...hyphenate },
+  poster: { fontFamily: DISPLAY_FONT, fontSize: 44, lineHeight: ios ? 50 : 55, letterSpacing: web ? -1 : -0.5, ...hyphenate },
   /** Brand display font at a smaller size: deal headline, card hero lines. Line height: as `poster`. */
-  displaySmall: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: ios ? 28 : 30, letterSpacing: -0.3, ...hyphenate },
+  displaySmall: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: ios ? 28 : 30, letterSpacing: web ? -0.3 : 0, ...hyphenate },
   /** Brand display font for short numbers: the time on feed cards ("ticket stub"). */
   displayStub: { fontFamily: DISPLAY_FONT, fontSize: 17, lineHeight: 22, letterSpacing: -0.2 },
   title: ios ? { fontSize: 22, lineHeight: 28, fontWeight: '700' } : { fontSize: 24, lineHeight: 32, fontWeight: '400' },
@@ -294,7 +306,7 @@ const fluid = (min: number, vw: number, max: number, native: number) =>
  * `shout`: the one-word answer ("Doch."). `pitch`: a page's or a band's headline, short lines only.
  */
 export const siteType = {
-  shout: { fontFamily: DISPLAY_FONT, fontSize: fluid(64, 17, 176, 64), lineHeight: fluid(68, 17.5, 180, 68), letterSpacing: -2 },
+  shout: { fontFamily: DISPLAY_FONT, fontSize: fluid(64, 17, 176, 64), lineHeight: fluid(68, 17.5, 180, 68), letterSpacing: web ? -2 : -1 },
   pitch: { fontFamily: DISPLAY_FONT, fontSize: fluid(28, 5, 48, 34), lineHeight: fluid(34, 6, 58, 41), letterSpacing: -0.5 },
   /** The one paragraph under a page's headline. Set with `brandBody`. */
   lead: { fontSize: fluid(17, 2.1, 22, 17), lineHeight: fluid(25, 3.1, 32, 22) },
@@ -316,8 +328,8 @@ export const siteCity = {
   drift: 56,
 } as const;
 
-/** `cardRadius`: the corner of a card that is a band of its own (the city photo, the welcome card). `stack`: below this window width the waitlist's field and button stack. */
-export const site = { band: fluid(48, 7, 88, 48), measure: 600, column: 260, wide: 360, rail: 216, cardRadius: 42, stack: 359 } as const;
+/** `cardRadius`: the corner of a card that is a band of its own (the city photo, the welcome card); native: `radius.xxl`, the app's cards. `stack`: below this window width the waitlist's field and button stack. */
+export const site = { band: fluid(48, 7, 88, 48), measure: 600, column: 260, wide: 360, rail: 216, cardRadius: web ? 42 : 28, stack: 359 } as const;
 
 /**
  * The public site's motion (MOTION.md "The public site"), written as CSS so the server's HTML already plays it.
@@ -438,10 +450,11 @@ export const sitePicks = { cluster: 320, shelf: 520, card: 258, edge: 2, grab: 8
  * `faq`: the accordion (shell.tsx `Faq`): how long an answer takes to open or close, the question's type, and the + ring's width.
  */
 export const siteShell = {
+  // Native tracks looser: there the negative spacing narrows the word space too, and "Abend in" reads as one word.
   type: {
-    closing: { fontFamily: DISPLAY_FONT, fontSize: fluid(52, 15, 104, 52), lineHeight: fluid(56, 16, 110, 56), letterSpacing: -2 },
-    statement: { fontFamily: DISPLAY_FONT, fontSize: fluid(36, 9.6, 88, 40), lineHeight: fluid(42, 11, 96, 46), letterSpacing: -1.5 },
-    answer: { fontFamily: DISPLAY_FONT, fontSize: fluid(26, 4.4, 36, 28), lineHeight: fluid(32, 5.4, 44, 34), letterSpacing: -0.5 },
+    closing: { fontFamily: DISPLAY_FONT, fontSize: fluid(52, 15, 104, 52), lineHeight: fluid(56, 16, 110, 56), letterSpacing: web ? -2 : -1 },
+    statement: { fontFamily: DISPLAY_FONT, fontSize: fluid(36, 9.6, 88, 40), lineHeight: fluid(42, 11, 96, 46), letterSpacing: web ? -1.5 : -0.8 },
+    answer: { fontFamily: DISPLAY_FONT, fontSize: fluid(26, 4.4, 36, 26), lineHeight: fluid(32, 5.4, 44, 32), letterSpacing: -0.5 },
     quote: { fontFamily: DISPLAY_FONT, fontSize: fluid(24, 2.9, 40, 26), lineHeight: fluid(32, 3.8, 50, 34), letterSpacing: -0.5 },
   },
   band: { tight: fluid(32, 4.5, 56, 32), loose: fluid(64, 10, 128, 64) },
@@ -456,7 +469,7 @@ export const siteShell = {
   lost: { sign: 220, cone: 160 },
   faq: { ms: 320, q: { fontSize: fluid(18, 1.6, 22, 18), lineHeight: fluid(24, 2.1, 30, 24) }, edge: 1.5 },
   week: { rows: 6, dot: 40, drop: 14, from: 0.9, beat: 140, wait: 600, quiet: 0.35, label: 0.7, gap: 40, span: 80, range: { from: 30, step: 4, span: 8 } },
-  mock: { swatch: 64 },
+  mock: { swatch: 64, ring: 168 },
 } as const;
 
 /**
@@ -533,6 +546,8 @@ export const timelineRow = { time: 60, thumb: 52 } as const;
 export const stubMaxScale = 1.4;
 /** Dynamic Type cap of poster-size numbers and headings (the live screen, the stepper): big already, they must still fit the screen. */
 export const posterMaxScale = 1.6;
+/** The time ring of a deal's claim and live screen (`TimeRing`): its widest (pt), its widest on the claimed screen (the deal card and the position card share it), and the ring's width. */
+export const timeRing = { max: 248, claimed: 184, stroke: space.md } as const;
 /**
  * Scroll-linked parallax (the lead card's picture): the picture is drawn `scale` times too large and moves at
  * `factor` of the scroll, never further than the extra room. Off under Reduce Motion.
@@ -544,6 +559,8 @@ export const detailHero = 4 / 3;
 export const detailHeroMax = 0.5;
 /** The same spot without a photo: a short brand band, so the page starts with its title instead of a placeholder. */
 export const detailArt = 2;
+/** The dark fade at the top of that photo, so the status bar's white text reads on any picture (FOUNDATIONS "Text over images"). */
+export const detailScrim = 'linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0))';
 /** iOS: side margin of the floating action bar of `DetailPage`, so it is as wide as the system's floating tab bar. */
 export const actionBarInset = 21;
 /** Pläne tab cards (src/screens/plans): picture shapes as width / height, and the height of a vote card's share bar. */
@@ -592,6 +609,14 @@ export function useStackScreenOptions() {
 /** iOS 26+: the system draws the sheet as Liquid Glass when our content has no background of its own. */
 export const liquidGlass = ios && isLiquidGlassAvailable();
 export const glassSheet = liquidGlass;
+/**
+ * The canvas laid thinly into a glass sheet's body (owner, 2026-12-01: keep glass, fix legibility): the glass still
+ * shows, but what lies under the sheet never reads as shapes or text through it. Reduce Transparency: the system makes
+ * the sheet opaque itself. Only on glass sheets (`Sheet`).
+ */
+export const glassSheetTint: ColorValue = ios
+  ? DynamicColorIOS({ light: withAlpha(canvas.light.background, 0.72), dark: withAlpha(canvas.dark.background, 0.72) })
+  : 'transparent';
 
 /**
  * Every sheet route (COMPONENTS.md "Sheet"): fits its content, has a grabber, and the OS owns the transition.
@@ -728,10 +753,11 @@ const icon = (iosName: IconName['ios'], material: IconName['android']): IconName
 
 /** One place for every icon: SF Symbol on iOS, Material Symbol on Android/web. */
 export const icons = {
-  share: icon('square.and.arrow.up', 'share'),
+  share: icon('square.and.arrow.up.fill', 'share'),
   link: icon('link', 'link'),
-  map: icon('map', 'map'),
-  directions: icon('arrow.triangle.turn.up.right.diamond', 'directions'),
+  story: icon('camera.fill', 'photo_camera'), // "In deine Story"
+  map: icon('map.fill', 'map'),
+  directions: icon('arrow.triangle.turn.up.right.diamond.fill', 'directions'),
   transit: icon('tram.fill', 'directions_transit'), // "Wie komm ich heim?"
   walk: icon('figure.walk', 'directions_walk'), // a leg on foot (Überrasch mich)
   car: icon('car.fill', 'directions_car'), // a leg by car
@@ -741,55 +767,61 @@ export const icons = {
   chevron: icon('chevron.right', 'chevron_right'),
   back: icon('chevron.left', 'arrow_back'), // over a detail page's picture, where the bar has no back button of its own
   deal: icon('tag.fill', 'sell'),
-  tickets: icon('ticket', 'confirmation_number'),
+  tickets: icon('ticket.fill', 'confirmation_number'),
   external: icon('arrow.up.right', 'open_in_new'),
   place: icon('mappin', 'place'),
-  time: icon('clock', 'schedule'),
+  where: icon('mappin.and.ellipse', 'location_on'), // the day bar's place filter: where, not a place
+  time: icon('clock.fill', 'schedule'),
   group: icon('person.3.fill', 'groups'),
   cancelled: icon('calendar.badge.exclamationmark', 'event_busy'),
-  empty: icon('moon.zzz', 'search_off'),
+  empty: icon('moon.zzz.fill', 'search_off'),
   offline: icon('wifi.slash', 'wifi_off'),
   vote: icon('checklist', 'how_to_vote'),
   checked: icon('checkmark.circle.fill', 'check_circle'),
   unchecked: icon('circle', 'radio_button_unchecked'),
-  mail: icon('envelope', 'mail'),
-  account: icon('person.crop.circle', 'account_circle'),
-  image: icon('photo', 'image'),
-  signOut: icon('rectangle.portrait.and.arrow.right', 'logout'),
-  trash: icon('trash', 'delete'),
+  mail: icon('envelope.fill', 'mail'),
+  account: icon('person.crop.circle.fill', 'account_circle'),
+  image: icon('photo.fill', 'image'),
+  signOut: icon('rectangle.portrait.and.arrow.right.fill', 'logout'),
+  trash: icon('trash.fill', 'delete'),
   search: icon('magnifyingglass', 'search'),
-  bell: icon('bell', 'notifications'),
-  settings: icon('gearshape', 'settings'),
-  chart: icon('chart.bar', 'bar_chart'),
+  bell: icon('bell.fill', 'notifications'),
+  settings: icon('gearshape.fill', 'settings'),
+  chart: icon('chart.bar.fill', 'bar_chart'),
   edit: icon('pencil', 'edit'),
-  eye: icon('eye', 'visibility'),
-  eyeOff: icon('eye.slash', 'visibility_off'),
+  eye: icon('eye.fill', 'visibility'),
+  eyeOff: icon('eye.slash.fill', 'visibility_off'),
   qr: icon('qrcode', 'qr_code_2'),
-  drop: icon('sparkles', 'auto_awesome'),
+  drop: icon('sparkle', 'auto_awesome'), // one sparkle: the three of `sparkles` drew smaller than the row icons beside it
   explore: icon('sparkles', 'explore'), // the Entdecken tab: a compass, as the native Android tab
   filter: icon('line.3.horizontal.decrease', 'filter_list'),
-  copy: icon('doc.on.doc', 'content_copy'),
+  copy: icon('doc.on.doc.fill', 'content_copy'),
   more: icon('ellipsis', 'more_horiz'),
   pause: icon('pause.fill', 'pause'),
   history: icon('clock.arrow.circlepath', 'history'),
-  person: icon('person', 'person'),
-  shield: icon('checkmark.shield', 'verified_user'),
-  idCard: icon('person.text.rectangle', 'badge'),
-  warning: icon('exclamationmark.triangle', 'warning'),
-  help: icon('questionmark.circle', 'help'),
+  person: icon('person.fill', 'person'),
+  shield: icon('checkmark.shield.fill', 'verified_user'),
+  idCard: icon('person.text.rectangle.fill', 'badge'),
+  warning: icon('exclamationmark.triangle.fill', 'warning'),
+  help: icon('questionmark.circle.fill', 'help'),
   add: icon('plus', 'add'),
   minus: icon('minus', 'remove'),
   calendar: icon('calendar', 'event'),
   repeat: icon('repeat', 'repeat'),
-  store: icon('storefront', 'storefront'),
-  admin: icon('shield', 'shield'),
-  inbox: icon('tray', 'inbox'),
-  bolt: icon('bolt', 'bolt'),
+  store: icon('storefront.fill', 'storefront'),
+  admin: icon('shield.fill', 'shield'),
+  inbox: icon('tray.fill', 'inbox'),
+  bolt: icon('bolt.fill', 'bolt'),
   addToPlan: icon('plus.circle', 'add_circle'),
   inPlan: icon('checkmark.circle.fill', 'check_circle'),
   close: icon('xmark', 'close'),
-  info: icon('info.circle', 'info'),
-  plans: icon('hand.wave', 'waving_hand'),
+  info: icon('info.circle.fill', 'info'),
+  terms: icon('doc.text.fill', 'description'),
+  partnerTerms: icon('signature', 'signature'),
+  thanks: icon('heart.fill', 'favorite'),
+  rate: icon('star.fill', 'star'), // Konto's "mitda bewerten"
+  feedback: icon('bubble.left.fill', 'chat_bubble'),
+  plans: icon('hand.wave.fill', 'waving_hand'),
   chevronDown: icon('chevron.down', 'keyboard_arrow_down'),
   check: icon('checkmark', 'check'),
   shuffle: icon('shuffle', 'shuffle'),
@@ -802,7 +834,17 @@ export const icons = {
   following: icon('bell.fill', 'notifications_active'),
   crew: icon('person.2.fill', 'group'),
   solo: icon('figure.wave', 'emoji_people'),
-  flag: icon('flag', 'flag'),
+  // A place's facts and awareness signals on its tiles (src/components/facts.tsx).
+  alcoholFree: icon('waterbottle.fill', 'local_drink'),
+  student: icon('graduationcap.fill', 'school'),
+  awarenessTeam: icon('person.badge.shield.checkmark.fill', 'shield_person'),
+  awarenessConcept: icon('list.clipboard.fill', 'assignment'),
+  queer: icon('heart.fill', 'diversity_1'),
+  approachable: icon('hand.raised.fill', 'front_hand'),
+  water: icon('drop.fill', 'water_drop'),
+  quietRoom: icon('leaf.fill', 'spa'),
+  flag: icon('flag.fill', 'flag'),
+  haptics: icon('iphone.radiowaves.left.and.right', 'vibration'),
   list: icon('list.bullet', 'list'),
   /** "Heute": something of yours is on today (iOS: pulses, MOTION.md "Symbol effects"). */
   live: icon('dot.radiowaves.left.and.right', 'sensors'),
@@ -824,8 +866,11 @@ export const icons = {
   catCafe: icon('cup.and.saucer.fill', 'local_cafe'),
 } as const;
 
-/** Icons drawn in Material Symbols' filled style on Android and web (an "on" state whose glyph has no filled name of its own). */
-export const filledIcons: ReadonlySet<keyof typeof icons> = new Set(['kept']);
+/**
+ * Icons are filled (owner, 2026-12-01). The outline is only the "off" half of an on/off pair: these keep Material Symbols'
+ * regular style on Android and web, every other icon is drawn in the filled one. iOS: the name says it (`.fill`).
+ */
+export const outlineIcons: ReadonlySet<keyof typeof icons> = new Set(['unchecked', 'addToPlan', 'keep', 'save', 'follow']);
 
 export const iconSize = { inline: 16, body: 20, button: 24, hero: 28, art: 44, illustration: 120 } as const;
 

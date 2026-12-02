@@ -15,9 +15,9 @@ import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
 import { expoSend } from './lib/send';
-import { blocked, firstName } from './lib/social';
+import { blocked, firstName, homeFrom } from './lib/social';
 import { isToken, newToken } from './lib/token';
-import { CITY_TZ, DAY, nightOf } from './lib/time';
+import { CITY_TZ, DAY, NIGHT_CUT_H, nightOf, wallClock } from './lib/time';
 import { visitedBy } from './visits';
 
 const PLANS = 30; // newest plans looked at, per direction
@@ -276,6 +276,14 @@ function outRow(ctx: QueryCtx, userId: Id<'users'>, day: string) {
     .unique();
 }
 
+/** When `userId` said "Bin daheim" on `day` (convex/home.ts). */
+export function homeRow(ctx: QueryCtx, userId: Id<'users'>, day: string) {
+  return ctx.db
+    .query('crewHome')
+    .withIndex('by_user_day', (q) => q.eq('userId', userId).eq('day', day))
+    .unique();
+}
+
 async function eventLine(ctx: QueryCtx, eventId: Id<'events'> | undefined) {
   const event = eventId ? await ctx.db.get(eventId) : null;
   if (!event || event.status !== 'published') return null;
@@ -294,23 +302,49 @@ const namesOf = async (ctx: QueryCtx, ids: Id<'users'>[], me: Doc<'users'>) =>
     )
   ).filter(Boolean);
 
-/** Who of `me`'s crew is out on `day`, by name. Only crew members who left `crewVisible` on. */
+/**
+ * Who of `me`'s crew is out on `day`, by name. Only crew members who left `crewVisible` on. Someone who said "Bin
+ * daheim" (`home`) stays only for the people who were out with them; for the rest they are simply no longer out.
+ */
 async function othersOut(ctx: QueryCtx, me: Doc<'users'>, day: string) {
-  const members = (await crewOf(ctx, me)).filter((m) => firstName(m.name) && m.crewVisible !== false);
+  const [members, mine] = await Promise.all([crewOf(ctx, me), outRow(ctx, me._id, day)]);
   const others = (
     await Promise.all(
-      members.map(async (member) => {
-        const row = await outRow(ctx, member._id, day);
-        if (!row) return null;
-        const [event, joined] = await Promise.all([
-          eventLine(ctx, row.eventId),
-          namesOf(ctx, row.joined.filter((id) => id !== me._id && !me.crewRemoved?.includes(id)), me),
-        ]);
-        return { userId: member._id, name: firstName(member.name), event, joined, iJoined: row.joined.includes(me._id) };
-      }),
+      members
+        .filter((m) => firstName(m.name) && m.crewVisible !== false)
+        .map(async (member) => {
+          const row = await outRow(ctx, member._id, day);
+          if (!row) return null;
+          const iJoined = row.joined.includes(me._id);
+          const home = await homeRow(ctx, member._id, day);
+          if (home && !iJoined && !mine?.joined.includes(member._id)) return null;
+          const [event, joined] = await Promise.all([
+            eventLine(ctx, row.eventId),
+            namesOf(ctx, row.joined.filter((id) => id !== me._id && !me.crewRemoved?.includes(id)), me),
+          ]);
+          return { userId: member._id, name: firstName(member.name), event, joined, iJoined, home: home?.at ?? null };
+        }),
     )
   ).filter((o) => o !== null);
   return others.sort((a, b) => a.name.localeCompare(b.name));
+}
+
+/**
+ * The crew `me` is out with on `day`: who said "Bin dabei" to my night out, and whose night out I said it to. Only
+ * people still in my crew. "Bin daheim" goes to them (convex/home.ts).
+ */
+export async function crewWith(ctx: QueryCtx, me: Doc<'users'>, day: string) {
+  const [members, mine] = await Promise.all([crewOf(ctx, me), outRow(ctx, me._id, day)]);
+  const theirs = await Promise.all(members.map(async (m) => ((await outRow(ctx, m._id, day))?.joined.includes(me._id) ? m._id : null)));
+  const crew = new Set<string>(members.map((m) => m._id));
+  return [...new Set([...(mine?.joined ?? []).filter((id) => crew.has(id)), ...theirs.filter((id) => id !== null)])];
+}
+
+/** Whether "Bin daheim" leads tonight: from the event's `homeFrom` when there is one, else from 23:00. */
+function homeLeads(now: number, event: { startsAt: number; endsAt?: number } | null) {
+  if (event) return now >= homeFrom(event);
+  const h = wallClock(now, TZ).h;
+  return h >= 23 || h < NIGHT_CUT_H;
 }
 
 /**
@@ -323,10 +357,17 @@ export const out = query({
     const me = await optionalUser(ctx);
     if (!me) return null;
     const day = tonight(now);
-    const mine = await outRow(ctx, me._id, day);
+    const [mine, others, home, withIds] = await Promise.all([outRow(ctx, me._id, day), othersOut(ctx, me, day), homeRow(ctx, me._id, day), crewWith(ctx, me, day)]);
+    // The evening that decides when "Bin daheim" leads: mine, else the first one I joined.
+    const eventId = mine?.eventId ?? others.find((o) => o.iJoined && o.event)?.event?._id;
+    const event = eventId ? await ctx.db.get(eventId) : null;
     return {
       mine: mine ? { event: await eventLine(ctx, mine.eventId), joined: await namesOf(ctx, mine.joined.filter((id) => !me.crewRemoved?.includes(id)), me) } : null,
-      others: await othersOut(ctx, me, day),
+      others,
+      // "Bin daheim" (2026-12-01): when I said it tonight, who I'm out with, and whether it leads now.
+      home: home?.at ?? null,
+      with: await namesOf(ctx, withIds, me),
+      homeLeads: homeLeads(now ?? Date.now(), event),
     };
   },
 });
@@ -515,7 +556,7 @@ export async function openMates(ctx: QueryCtx, userId: Id<'users'>, eventId: Id<
   return out;
 }
 
-/** Daily (convex/crons.ts): unanswered and "no" mates go after 14 days (a "yes" stays: it is the crew link); nights out after two days. */
+/** Daily (convex/crons.ts): unanswered and "no" mates go after 14 days (a "yes" stays: it is the crew link); nights out and "Bin daheim" after two days. */
 export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {
@@ -525,12 +566,17 @@ export const cleanup = internalMutation({
       ...(await ctx.db.query('roundMates').withIndex('by_wanted', (q) => q.eq('wanted', undefined).lt('_creationTime', cut)).take(250)),
       ...(await ctx.db.query('roundMates').withIndex('by_wanted', (q) => q.eq('wanted', false).lt('_creationTime', cut)).take(250)),
     ];
+    const gone = nightOf(Date.now() - 2 * DAY, TZ);
     const outs = await ctx.db
       .query('crewOut')
-      .withIndex('by_day', (q) => q.lt('day', nightOf(Date.now() - 2 * DAY, TZ)))
+      .withIndex('by_day', (q) => q.lt('day', gone))
       .take(500);
-    await Promise.all([...old, ...outs].map((r) => ctx.db.delete(r._id)));
-    if (old.length >= 250 || outs.length === 500) await ctx.scheduler.runAfter(0, internal.crew.cleanup, {});
+    const homes = await ctx.db
+      .query('crewHome')
+      .withIndex('by_day', (q) => q.lt('day', gone))
+      .take(500);
+    await Promise.all([...old, ...outs, ...homes].map((r) => ctx.db.delete(r._id)));
+    if (old.length >= 250 || outs.length === 500 || homes.length === 500) await ctx.scheduler.runAfter(0, internal.crew.cleanup, {});
   },
 });
 
@@ -548,6 +594,10 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
     .query('crewOut')
     .withIndex('by_user_day', (q) => q.eq('userId', userId))
     .take(100);
+  const homes = await ctx.db
+    .query('crewHome')
+    .withIndex('by_user_day', (q) => q.eq('userId', userId))
+    .take(100);
   // Crew links: mine, and each one's row back to me.
   const links = await linksOf(ctx, userId);
   const back = await Promise.all(
@@ -558,7 +608,7 @@ export async function removeUserCrew(ctx: MutationCtx, userId: Id<'users'>) {
         .unique(),
     ),
   );
-  await Promise.all([...mine, ...theirs, ...outs, ...links, ...back.filter((r) => r !== null)].map((r) => ctx.db.delete(r._id)));
+  await Promise.all([...mine, ...theirs, ...outs, ...homes, ...links, ...back.filter((r) => r !== null)].map((r) => ctx.db.delete(r._id)));
 }
 
 // --- The Crew widget (2026-11-30, docs/design/SYSTEM_INTEGRATION.md "Home-screen widgets") ---
@@ -584,7 +634,8 @@ export const widgetStates = internalQuery({
         ).filter((t) => t.platform === 'ios');
         const me = tokens.length ? await ctx.db.get(userId) : null;
         if (!me) return null;
-        const out = (await othersOut(ctx, me, day)).slice(0, WIDGET_NAMES).map((o) => ({ name: o.name, title: o.event?.title, startsAt: o.event?.startsAt }));
+        // Someone home is no longer out, also for the people who were with them.
+        const out = (await othersOut(ctx, me, day)).filter((o) => o.home === null).slice(0, WIDGET_NAMES).map((o) => ({ name: o.name, title: o.event?.title, startsAt: o.event?.startsAt }));
         return { tokens: tokens.map((t) => t.token), out };
       }),
     );

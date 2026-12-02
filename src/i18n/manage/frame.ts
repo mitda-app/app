@@ -1,6 +1,6 @@
 // Admin: the frame (tabs, sidebar, "Mehr" hub, setup tools). Keys: t('manage.frame.<key>'). German first; `en` has the same shape.
 export const de = {
-  nav: { label: 'Admin-Bereiche', inbox: 'Eingang', program: 'Programm', organizers: 'Venues', numbers: 'Zahlen', more: 'Mehr' },
+  nav: { label: 'Admin-Bereiche', inbox: 'Eingang', program: 'Programm', organizers: 'Place-Konten', numbers: 'Zahlen', more: 'Mehr' },
   exit: 'Zur Übersicht',
   showMore: { one: '1 weiteren anzeigen', other: '%{count} weitere anzeigen' },
   showMoreRest: { one: '1 noch nicht geladen', other: '%{count} noch nicht geladen' },
@@ -37,7 +37,7 @@ export const de = {
 };
 
 export const en: typeof de = {
-  nav: { label: 'Admin sections', inbox: 'Inbox', program: 'Programme', organizers: 'Venues', numbers: 'Numbers', more: 'More' },
+  nav: { label: 'Admin sections', inbox: 'Inbox', program: 'Programme', organizers: 'Place accounts', numbers: 'Numbers', more: 'More' },
   exit: 'To the overview',
   showMore: { one: 'Show 1 more', other: 'Show %{count} more' },
   showMoreRest: { one: '1 not loaded yet', other: '%{count} not loaded yet' },

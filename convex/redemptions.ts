@@ -21,6 +21,7 @@ import {
   nextPeriod,
   nightOf,
   periodStart,
+  pickTier,
   redeemPerk,
   SHOW_MS,
   tally,
@@ -284,6 +285,13 @@ export const get = query({
       sign: isLive && city ? await daySign(env.IP_HASH_SALT, r.placeId, nightOf(r.activatedAt!, city.timezone)) : null,
       // A deleted deal can't say whether it had alcohol: no ID hint then.
       checkId: !!deal && checkId(deal, r.alcoholFree),
+      // The claimed screen's deal card: the tier the group got (its perk is the row's own, it may be the alcohol-free one).
+      tier: (() => {
+        const tier = deal?.tiers.find((x) => x.perk === r.perk || x.perkAlcoholFree === r.perk) ?? (deal && pickTier(deal.tiers, r.groupSize));
+        return tier ? { minGroupSize: tier.minGroupSize, price: tier.price ?? null, regularPrice: tier.regularPrice ?? null } : null;
+      })(),
+      // Where to activate: the claimed screen watches the guest's position against it (`nearVenue`, the same rule as `activate`).
+      place: place ? { name: place.name, address: place.address, lat: place.lat, lng: place.lng, radiusM: place.radiusM ?? null, entrances: place.entrances ?? null } : null,
     };
   },
 });

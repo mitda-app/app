@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import type { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
-import { leading } from '@convex/lib/plan';
+import { ladder, leading } from '@convex/lib/plan';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
@@ -56,6 +56,9 @@ export function leaders(plan: PlanView) {
   return lead ? plan.options.filter((o) => !o.cancelled && o.votes === lead.votes) : [];
 }
 
+/** The plan's deal for this viewer: it follows its planner, and a guest known to be too young gets the alcohol-free variant. */
+const dealOf = (o: PlanView['options'][number], age: number | undefined) => (o.deal && dealFor(o.deal, age)?.deal) || null;
+
 /** What one person says to a plan: the options they would come to, or that they can't come at all. */
 type Answer = { picks: string[]; out: boolean };
 
@@ -66,6 +69,7 @@ type Answer = { picks: string[]; out: boolean };
  */
 export function useVote(token: string, plan: PlanView | null | undefined, onNeedName?: () => void) {
   const me = useMe();
+  const { age } = useAge();
   const accessToken = useAuthToken();
   const nudge = useNudge();
   const [device] = useState(guestToken);
@@ -108,8 +112,19 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
     if (!name && onNeedName) return onNeedName();
     if (!begun.current) track('tap');
     begun.current = true;
-    // The check moves in the same frame (COMPONENTS.md "Feedback": pick).
-    haptic.select();
+    // The check moves in the same frame (COMPONENTS.md "Feedback": pick). A pick that takes the group onto a deal's tier
+    // is the success instead: the line under it says what you just got (SHARING.md "Deal progress"). Not while the
+    // pick waits for a name: until then it isn't counted.
+    const reaches =
+      !!name &&
+      plan.options.some((o) => {
+        const deal = dealOf(o, age);
+        if (!deal || o.cancelled || !next.picks.includes(o._id) || picks.includes(o._id)) return false;
+        const after = o.votes - Number(plan.myVotes.includes(o._id)) + 1;
+        return deal.tiers.some((tier) => tier.minGroupSize === after);
+      });
+    if (reaches) haptic.success();
+    else haptic.select();
     setTapped(next);
     if (name) return void send(next);
     // Everything untapped again: nothing is left to wait for a name.
@@ -212,9 +227,10 @@ function ShareBar({ share, lead }: { share: number; lead: boolean }) {
  * at once), how far a group deal is, and a check for each one you picked (several are fine). Open: a tap picks, "Details"
  * opens the event (or the place) without picking, and "Ich kann diesmal nicht" sits below as the quiet other answer.
  * Closed: the winner is marked and a tap opens its page. A place as an option reads the same: the plan's time, its name. `flat`: only the rows, inside a card (the tab), instead of one card each (the
- * vote page). `onShare`: "Leute dazuholen" under an option you picked whose deal still needs people.
+ * vote page). `onShare`: "Leute dazuholen" under an option you picked whose deal has a tier still ahead; it gets the
+ * message to send, which carries that goal.
  */
-export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vote: ReturnType<typeof useVote>; flat?: boolean; onShare?: () => void }) {
+export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vote: ReturnType<typeof useVote>; flat?: boolean; onShare?: (text: string) => void }) {
   const router = useRouter();
   const brand = useBrand();
   const { age } = useAge();
@@ -243,14 +259,19 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
         // A place taken down is not "abgesagt"; one that is closed at the plan's time says so, and stays votable.
         const off = !o.cancelled ? null : t(o.kind === 'place' ? 'planPlace.gone' : 'event.cancelled');
         const closed = o.closed && !o.cancelled ? t('planPlace.closedThen') : null;
-        // The plan's deal follows its planner; a guest known to be too young gets the alcohol-free variant.
-        const deal = o.deal && dealFor(o.deal, age)?.deal;
+        const deal = dealOf(o, age);
         const meta = [formatShort(o.startsAt), o.placeName].filter(Boolean).join(' · ');
         const voters = withMe(o.voters, mine, plan.myVotes.includes(o._id), vote.who);
         const who = voters.length > 0 ? t('plans.in', { who: people(voters), count: voters.length }) : null;
-        // While the vote runs the deal is a goal: how many are still missing, counted with your own tap.
-        const missing = open && deal ? deal.minGroupSize - o.votes - (voters.length - o.voters.length) : 0;
-        const progress = !open || !deal ? null : missing > 0 ? t('vote.dealMore', { count: missing, perk: deal.perk }) : t('vote.dealReached', { perk: deal.perk });
+        // While the vote runs the deal is a ladder: what the group has, how many are missing for the next tier, counted
+        // with your own tap. Fixed: what the winner's voters got.
+        const step = deal && ladder(deal.tiers, open ? o.votes + (voters.length - o.voters.length) : o.votes);
+        const missing = open && step ? step.missing : 0;
+        const progress = !open || !step
+          ? null
+          : step.next
+            ? t(step.reached ? 'vote.dealNext' : 'vote.dealMore', { count: step.missing, perk: step.next.perk, got: step.reached?.perk })
+            : t('vote.dealReached', { perk: step.reached?.perk });
         const tone = on ? selectedFg : 'secondaryLabel';
         const actions = open && !flat;
         return (
@@ -287,7 +308,7 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
                         {!o.cancelled && o.moved?.place ? <Badge label={t('changes.newPlace')} /> : null}
                         {price != null ? <Badge label={price} /> : null}
                         {/* Open: the progress line below says it, with how many are missing. */}
-                        {deal && !open ? <Badge label={t('feed.deal', { count: deal.minGroupSize, perk: deal.perk })} /> : null}
+                        {deal && !open ? <Badge label={won && step?.reached ? t('vote.dealHave', { perk: step.reached.perk }) : t('feed.deal', { count: deal.minGroupSize, perk: deal.perk })} /> : null}
                     </Appear>
                   ) : null}
                   {progress ? (
@@ -339,9 +360,15 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
                     page();
                   }}
                 />
-                {onShare && mine && missing > 0 ? (
+                {onShare && mine && missing > 0 && step?.next ? (
                   <Appear>
-                    <RowAction role="button" label={t('vote.invite')} icon="share" color={accent} onPress={onShare} />
+                    <RowAction
+                      role="button"
+                      label={t('vote.invite')}
+                      icon="share"
+                      color={accent}
+                      onPress={() => onShare(t('vote.inviteText', { title: o.title, count: missing, perk: step.next!.perk }))}
+                    />
                   </Appear>
                 ) : null}
               </Appear>

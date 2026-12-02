@@ -10,6 +10,6 @@ export function generateMetadata() {
 }
 
 export default function SaveRoute() {
-  const { kind, id } = useLocalSearchParams<{ kind: string; id: string }>();
+  const { kind, id } = useLocalSearchParams<{ kind?: string; id?: string }>();
   return <SaveSheet kind={kind === 'place' ? 'place' : 'event'} id={id} />;
 }

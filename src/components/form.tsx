@@ -22,7 +22,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
-import { colors, control, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type icons, useBrand, WideBreakpoint } from '@/constants/theme';
+import { colors, control, iconSize, MaxWideWidth, outlinedField, radius, selectFade, space, spring, touchTarget, type, type icons, useBrand, WideBreakpoint } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { toHHMM, toYmd } from '@/utils/manage-dates';
@@ -123,7 +123,7 @@ function Outline({ label, floated, focused, error, children }: { label: string; 
  * Labelled text input.
  * @use Typed text with its label above it, one line or `multiline`: a name, an email, a title, a description. In a `Section`, a `Sheet` or a pinned bar.
  * @not A price (`MoneyField`). A date or time (`DateTimeField`). One of a few options (`ChoiceChips`). The search tab's field (`SearchField`). A bare `TextInput` in a screen: extend this instead.
- * @limit `error` and `hint` are about this field and show under it. An error of the whole form goes in a `StatusLine` above the action.
+ * @limit `error` and `hint` are about this field and show under it. An error of the whole form goes in a `StatusLine` above the action. `hideLabel` only where a title right above already names the field (the place sheet's search); `icon` and `hideLabel` are iOS and web: Android keeps its outlined field.
  */
 export function Field({
   label,
@@ -140,6 +140,8 @@ export function Field({
   onSubmit,
   autoComplete,
   flush,
+  hideLabel,
+  icon,
 }: {
   label: string;
   value: string;
@@ -158,6 +160,10 @@ export function Field({
   autoComplete?: TextInputProps['autoComplete'];
   /** Inside a surface that pads itself (a card): no padding of its own. */
   flush?: boolean;
+  /** iOS and web: no visible label above the field, where the sheet's title already says it (a screen reader still reads it). Android keeps its label inside the outline. */
+  hideLabel?: boolean;
+  /** iOS and web: a glyph at the start of the field (a magnifier on a search field). */
+  icon?: keyof typeof icons;
 }) {
   const brand = useBrand();
   // Android draws the M3 outlined text field: the label rests inside and floats into the outline (`Outline`).
@@ -212,6 +218,8 @@ export function Field({
               backgroundColor: colors.fill,
               color: colors.label,
             },
+        // The glyph's row draws the fill and the corners.
+        !outlined && icon ? { flex: 1, paddingLeft: 0, backgroundColor: 'transparent' } : null,
       ]}
     />
   );
@@ -228,12 +236,22 @@ export function Field({
       </View>
     );
   }
+  const box = icon ? (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, paddingLeft: space.md, borderRadius: radius.md, borderCurve: 'continuous', backgroundColor: colors.fill }}>
+      <Icon name={icon} size="inline" color={colors.secondaryLabel} />
+      {input}
+    </View>
+  ) : (
+    input
+  );
   const field = (
     <>
-      <ThemedText variant="subhead" tone="secondaryLabel">
-        {label}
-      </ThemedText>
-      {input}
+      {hideLabel ? null : (
+        <ThemedText variant="subhead" tone="secondaryLabel">
+          {label}
+        </ThemedText>
+      )}
+      {box}
     </>
   );
   return (
@@ -273,9 +291,10 @@ export function MoneyField({ label, cents, onChange }: { label: string; cents: n
 /** Native switch (SwiftUI Toggle / M3 Switch) with its label; the whole row toggles. */
 // The native switch has no accessibilityLabel prop: a modifier per platform, required there only (each loads its native module).
 /* eslint-disable @typescript-eslint/no-require-imports -- loaded only on their platform */
+// iOS also hides the Toggle's own (empty) label, so it takes only the switch's width beside our words.
 const switchLabel = (label: string) =>
   os === 'ios'
-    ? [(require('@expo/ui/swift-ui/modifiers') as typeof import('@expo/ui/swift-ui/modifiers')).accessibilityLabel(label)]
+    ? (({ accessibilityLabel, labelsHidden }) => [labelsHidden(), accessibilityLabel(label)])(require('@expo/ui/swift-ui/modifiers') as typeof import('@expo/ui/swift-ui/modifiers'))
     : os === 'android'
       ? [(require('@expo/ui/jetpack-compose/modifiers') as typeof import('@expo/ui/jetpack-compose/modifiers')).semantics({ contentDescription: label })]
       : undefined;
@@ -293,20 +312,32 @@ export function SwitchRow({
   value,
   onValueChange,
   accessibilityLabel,
+  icon,
 }: {
   label: string;
   hint?: string;
+  icon?: keyof typeof icons;
   value: boolean;
   onValueChange: (value: boolean) => void;
   accessibilityLabel?: string;
 }) {
+  // The words in the row's own type (`ListRow`: headline over subhead), the native switch alone at the end. The whole
+  // row toggles; a screen reader reaches the switch, which carries the label.
   return (
-    <View style={[pad, { gap: space.xs }]}>
-      <Host matchContents={{ vertical: true }} ignoreSafeArea="all" style={{ width: '100%' }}>
-        <Switch label={label} value={value} onValueChange={onValueChange} modifiers={accessibilityLabel ? switchLabel(accessibilityLabel) : undefined} />
+    <Touchable row accessible={false} onPress={() => onValueChange(!value)} style={[pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
+      {icon ? <Icon name={icon} size="button" /> : null}
+      <View style={{ flex: 1, gap: space.xxs }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
+        <ThemedText variant="headline">{label}</ThemedText>
+        {hint ? (
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {hint}
+          </ThemedText>
+        ) : null}
+      </View>
+      <Host matchContents ignoreSafeArea="all">
+        <Switch value={value} onValueChange={onValueChange} modifiers={switchLabel(accessibilityLabel ?? label)} />
       </Host>
-      <Caption hint={hint} />
-    </View>
+    </Touchable>
   );
 }
 
@@ -314,9 +345,9 @@ export function SwitchRow({
  * Grouped form section: one surface, hairline between its children. Wrap anything that isn't a kit piece in a padded View.
  * @use A group of rows, settings or form fields on one surface with hairlines between them, with an optional `group` title above and a footnote below.
  * @not A padded box around a prompt, an info or a result (`Card`). A box per row ("Everything's a Card"): the rows share one `Section`. A content section under a display-font title (`SectionHeader`, `editorial`, over its own content).
- * @limit Children are kit pieces (`ListRow`, `Field`, `SwitchRow`, `ChoiceChips`, `DateTimeField`); anything else goes in a padded `View`. It glides by itself when something above it changes: no `layout` around it.
+ * @limit Children are kit pieces (`ListRow`, `Field`, `SwitchRow`, `ChoiceChips`, `DateTimeField`); anything else goes in a padded `View`. No hairline under `ChoiceChips`: the chips and the field after them are one question. It glides by itself when something above it changes: no `layout` around it. `bare` for a control that is its own surface (a `Segmented`): title and footnote, no card and no hairlines, the control straight on the page.
  */
-export function Section({ title, footer, children }: { title?: string; footer?: string; children: ReactNode }) {
+export function Section({ title, footer, bare, children }: { title?: string; footer?: string; bare?: boolean; children: ReactNode }) {
   // Web: no `entering` in the server's HTML (it would hide the rows until hydration; `useHydrated`).
   const hydrated = useHydrated();
   return (
@@ -325,9 +356,9 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
       <Animated.View layout={slide} style={{ gap: space.sm }}>
         {title ? <SectionHeader title={title} /> : null}
         {/* A row that comes or goes fades, the rows around it slide (MOTION.md "Appear"). Nothing on the first frame. */}
-        <Animated.View layout={slide} style={cardSurface}>
+        <Animated.View layout={slide} style={bare ? null : cardSurface}>
           {/* Keyed by the child's own key, so a row added above doesn't remount (and re-stagger) every row below it. */}
-          {Children.toArray(children).map((child, i) => (
+          {Children.toArray(children).map((child, i, all) => (
             <Animated.View
               key={isValidElement(child) && child.key != null ? child.key : i}
               entering={hydrated ? fadeIn : undefined}
@@ -335,7 +366,8 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
               layout={slide}>
               {/* A hairline of its own, inset from the edge like a native list. A border on this animated view came out
                   black on iOS (the dynamic colour got lost) and ran edge to edge. */}
-              {i === 0 ? null : <View style={{ height: StyleSheet.hairlineWidth, marginLeft: space.lg, backgroundColor: colors.separator }} />}
+              {/* None under a row of chips: the chips and the field after them are one question and its note (the report form). */}
+              {bare || i === 0 || isChips(all[i - 1]) ? null :<View style={{ height: StyleSheet.hairlineWidth, marginLeft: rowInset(child), backgroundColor: colors.separator }} />}
               {child}
             </Animated.View>
           ))}
@@ -343,7 +375,7 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
         {footer ? (
           <Appear>
             <Swap id={footer}>
-              <ThemedText variant="caption" tone="secondaryLabel" style={{ paddingHorizontal: space.xs }}>
+              <ThemedText variant="caption" tone="secondaryLabel">
                 {footer}
               </ThemedText>
             </Swap>
@@ -354,12 +386,21 @@ export function Section({ title, footer, children }: { title?: string; footer?: 
   );
 }
 
+const isChips = (node: ReactNode) => isValidElement(node) && node.type === ChoiceChips;
+
+/** Where a hairline above a row starts: at its words when it leads with an icon (the icon column stays one column), as in a native list. */
+const rowInset = (child: ReactNode) => (isValidElement<{ icon?: unknown }>(child) && (child.type === ListRow || child.type === SwitchRow) && child.props.icon ? rowIndent : space.lg);
+
+/** Where the words of a row with an icon start: a block that belongs to such a row (an unfolded week) lines up with them. */
+export const rowIndent = space.lg + iconSize.button + space.md;
+
 /**
  * The one list row of the app (COMPONENTS.md "Rows"); pressable with a chevron when `onPress` is set.
  * `leading`: anything in front instead of an icon (avatar, thumbnail, time stub, check mark).
  * `meta`: a quiet line above the title (time · place). `badges`: several tags in a row. `trailing` sits before the
  * chevron (a switch, a button, a price). `selected`: the row of a list-detail layout that is open.
- * `accessory`: the glyph at the end of a pressable row that does something other than open a page (add, external).
+ * `accessory`: the glyph at the end of a pressable row that does something other than open a page (add, external);
+ * `null` for a row that acts in place (a reset, a toggle): the chevron promises a page.
  * `longPress`: a second, rarer action (the way home in Google Maps on iOS); screen readers get it as a named action.
  * @use A row in a `Section`: a setting, a fact with one action, a form line, a person, an entry of a short list.
  * @not A feed entry with a picture (`FeedRow`). Running text (`ThemedText`). An empty state (`Message`): never a row used as text. A row hand-built from `View` and `Touchable`: extend this instead.
@@ -378,12 +419,14 @@ export function ListRow({
   trailing,
   accessory = 'chevron',
   selected,
+  expanded,
   accessibilityRole = href ? 'link' : 'button',
   accessibilityLabel,
   above,
   longPress,
 }: {
-  title: string;
+  /** Leave out only when `above` says it all (the way home's walk). */
+  title?: string;
   subtitle?: string;
   meta?: string;
   badge?: BadgeSpec;
@@ -394,8 +437,10 @@ export function ListRow({
   /** Where the row leads: a real link on the web (new tab, copy link), opened on press on native (`Touchable` `href`). */
   href?: Href;
   trailing?: ReactNode;
-  accessory?: keyof typeof icons;
+  accessory?: keyof typeof icons | null;
   selected?: boolean;
+  /** A row that unfolds more under it (the place page's hours): open or not, for screen readers. */
+  expanded?: boolean;
   accessibilityRole?: 'button' | 'link' | 'checkbox';
   accessibilityLabel?: string;
   /** A block on its own line over the title, e.g. the way home's departure tile. */
@@ -412,9 +457,9 @@ export function ListRow({
           style={[StyleSheet.absoluteFill, { backgroundColor: colors.fill, opacity: selected ? 1 : 0 }, selectFade]}
         />
       )}
-      {leading ?? (icon ? <Icon name={icon} color={colors.secondaryLabel} /> : null)}
+      {leading ?? (icon ? <Icon name={icon} size="button" /> : null)}
       <View style={{ flex: 1, gap: space.xxs }}>
-        {above ? <View style={{ marginBottom: space.xs }}>{above}</View> : null}
+        {above ? <View style={title ? { marginBottom: space.xs } : undefined}>{above}</View> : null}
         {meta ? (
           <Swap id={meta}>
             <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
@@ -422,9 +467,11 @@ export function ListRow({
             </ThemedText>
           </Swap>
         ) : null}
-        <Swap id={title}>
-          <ThemedText variant="headline">{title}</ThemedText>
-        </Swap>
+        {title ? (
+          <Swap id={title}>
+            <ThemedText variant="headline">{title}</ThemedText>
+          </Swap>
+        ) : null}
         {subtitle ? (
           <Swap id={subtitle}>
             <ThemedText variant="subhead" tone="secondaryLabel">
@@ -442,7 +489,7 @@ export function ListRow({
         ) : null}
       </View>
       {trailing}
-      {onPress || href ? <Icon name={accessory} size="inline" color={colors.tertiaryLabel} /> : null}
+      {(onPress || href) && accessory ? <Icon name={accessory} size="inline" color={colors.tertiaryLabel} /> : null}
     </>
   );
   const style = [pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }] as const;
@@ -452,7 +499,7 @@ export function ListRow({
       href={href}
       accessibilityRole={accessibilityRole}
       accessibilityLabel={accessibilityLabel}
-      accessibilityState={selected === undefined ? undefined : { selected }}
+      accessibilityState={selected === undefined && expanded === undefined ? undefined : { selected, expanded }}
       onPress={onPress}
       onLongPress={longPress?.onPress}
       accessibilityActions={longPress ? [{ name: 'longPress', label: longPress.label }] : undefined}

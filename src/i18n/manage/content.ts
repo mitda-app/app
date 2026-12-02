@@ -277,7 +277,7 @@ export const en: typeof de = {
   about: {
     label: 'What’s it about?',
     placeholder: 'What can people expect? Who is it for? What makes it special?',
-    placePlaceholder: 'What makes your place yours? Who is it for? What can people only get here?',
+    placePlaceholder: 'What makes your Place yours? Who is it for? What can people only get here?',
     hint: 'A few sentences are enough. Links go in the website or tickets field.',
     count: '%{count} of %{max} characters',
     draft: 'Write a draft',

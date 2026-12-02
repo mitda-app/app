@@ -102,9 +102,10 @@ export function VotePage({ token }: { token: string }) {
   const ios = process.env.EXPO_OS === 'ios';
   const main = ios ? 'tonal' : 'filled';
   const canFix = plan.mine && open && plan.voters > 0;
-  const share = async () => {
+  // `text`: "Leute dazuholen" sends the deal's next goal with the link (SHARING.md "Deal progress").
+  const share = async (text = t('vote.shareTitle')) => {
     track('share');
-    await shareLink(`/v/${token}`, t('vote.shareTitle'));
+    await shareLink(`/v/${token}`, text);
   };
 
   // Narrow: one column. Wide: these two sit side by side.
@@ -199,7 +200,7 @@ export function VotePage({ token }: { token: string }) {
                   variant={plan.mine && open && !canFix ? main : canFix && !ios ? 'plain' : 'tonal'}
                   icon="share"
                   label={t(plan.mine ? 'action.share' : 'vote.invite')}
-                  onPress={share}
+                  onPress={() => share()}
                 />
               </Animated.View>
             </Animated.View>

@@ -1,7 +1,7 @@
-// "Nochmal?" (docs/tech/VISITS.md): the offer a "Wie war's?" card turns into right after "War super".
+// "Noch mal?" (docs/tech/VISITS.md): the offer a "Wie war's?" card turns into right after "War super".
 // The button that starts the vote is `plan.ask`, as everywhere a plan is made.
 export const de = {
-  title: 'Nochmal?',
+  title: 'Noch mal?',
   // `names`: the one or two other options of the vote.
   or: 'Oder: %{names}',
   notNow: 'Heute nicht',

@@ -8,17 +8,20 @@ import Animated from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
-import { CancelledLine, DecisionLine, DetailEyebrow, DetailPage, DetailSkeleton, heroOf } from '@/components/detail';
+import { CancelledLine, DecisionLine, DetailEyebrow, DetailFooter, DetailPage, DetailSkeleton, heroOf } from '@/components/detail';
 import { ListRow, Section, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
+import { PhotoCredit } from '@/components/media';
 import { slide, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
 import type { PageMenuItem } from '@/components/page-menu';
 import { ScreenMessage } from '@/components/screen-state';
+import { ShareButton } from '@/components/share-button';
 import { useGoBack } from '@/components/sheet';
 import { useToast } from '@/components/toast';
 import { categoryColor, space } from '@/constants/theme';
 import { useGate } from '@/hooks/use-nudge';
+import { shareHome, useSayHome } from '@/hooks/use-say-home';
 import { t } from '@/i18n';
 import { roundArgs } from '@/utils/entry';
 import { confirm } from '@/utils/confirm';
@@ -86,6 +89,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
   const leave = useMutation(api.rounds.leave);
   const answer = useMutation(api.rounds.answer);
   const say = useSay();
+  const sayHome = useSayHome();
   const update = useRoundUpdate();
   // Actions here have no form to carry a status line: the reason shows as a toast (COMPONENTS.md "Feedback").
   useEffect(() => {
@@ -130,6 +134,8 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
 
   const mine = me?.say ?? null;
   const here = mine === 'here';
+  // "Bin daheim" leads once the evening winds down, and stays when the other messages are over.
+  const homeNow = inside && round.canHome && (round.homeFirst || !round.canSay);
   const bar =
     live && my === null ? (
       // The one filled action for an outsider.
@@ -141,6 +147,14 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
         disabled={round.spotsLeft <= 0}
         onPress={() => run(() => join({ roundId: round._id }), { done: t('social.rounds.done.joined', { name: round.host }) })}
       />
+    ) : homeNow && mine === 'home' ? (
+      // Said: the same news for the people who aren't in the app.
+      <Button variant="tonal" icon="share" label={t('social.home.whatsapp')} style={{ flex: 1 }} onPress={() => void shareHome()} />
+    ) : homeNow ? (
+      <>
+        <Button icon="home" label={t('social.home.say')} style={{ flex: 1 }} busy={busy} onPress={() => run(sayHome)} />
+        {round.canSay ? <IconButton icon="more" label={t('social.rounds.sayMore')} iconSize="body" onPress={() => edit('say')} /> : null}
+      </>
     ) : inside && round.canSay ? (
       // On the night: "Bin da" is the one tap that matters; the other messages sit behind the icon (and, once there, the button).
       <>
@@ -154,12 +168,15 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
         />
         <IconButton icon="more" label={t('social.rounds.sayMore')} iconSize="body" onPress={() => edit('say')} />
       </>
+    ) : inside && live && !round.crewOnly && round.spotsLeft > 0 ? (
+      // Before the night, seats to fill: the link, or the round in an Instagram story (docs/tech/SHARING.md "Story").
+      <ShareButton path={`/r/${round._id}`} title={event.title} story={{ kind: 'r', id: round._id }} />
     ) : undefined;
 
   return (
     <DetailPage
       title={event.title}
-      {...heroOf('event', event)}
+      {...heroOf('event', event, true)}
       tint={categoryColor(event.categories).soft}
       menu={menu}
       bar={bar}
@@ -279,6 +296,8 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
           />
         ) : null}
       </Animated.View>
+      {/* The photo's full credit in the small print, as on the event page (the corner tag would sit under the fade). */}
+      {event.credit && !event.noImage ? <DetailFooter rows={[]} notes={<PhotoCredit credit={event.credit} />} /> : null}
     </DetailPage>
   );
 }

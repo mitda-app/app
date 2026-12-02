@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, pushTooYoung, samePool, sayOpen, toggleItem } from './social.ts';
+import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, homeFrom, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, pushTooYoung, samePool, sayOpen, toggleItem } from './social.ts';
 
 test('round v2 presets', () => {
   assert.deepEqual(checkTags(['dance', 'dance', 'chill']), ['dance', 'chill']);
@@ -20,6 +20,15 @@ test('round v2 presets', () => {
   assert.equal(meetAtOf(60 * 60_000, 0), 60 * 60_000);
   assert.equal(sayOpen(10 * 3_600_000, 3 * 3_600_000), false);
   assert.equal(sayOpen(10 * 3_600_000, 9 * 3_600_000), true);
+  // "Bin daheim": from the meeting on, long after the other messages closed.
+  assert.equal(sayOpen(10 * 3_600_000, 9 * 3_600_000, 'home'), false);
+  assert.equal(sayOpen(10 * 3_600_000, 20 * 3_600_000, 'here'), false);
+  assert.equal(sayOpen(10 * 3_600_000, 20 * 3_600_000, 'home'), true);
+  assert.equal(sayOpen(10 * 3_600_000, 25 * 3_600_000, 'home'), false);
+  assert.equal(homeFrom({ startsAt: 0, endsAt: 3_600_000 }), 3_600_000);
+  assert.equal(homeFrom({ startsAt: 0, endsAt: 8 * 3_600_000 }), 3 * 3_600_000);
+  assert.equal(homeFrom({ startsAt: 0 }), 2 * 3_600_000);
+  assert.equal(isSay('home'), true);
   assert.equal(isSay('here'), true);
   assert.equal(isSay('hi'), false);
 });

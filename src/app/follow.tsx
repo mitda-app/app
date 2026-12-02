@@ -10,6 +10,6 @@ export function generateMetadata() {
 }
 
 export default function FollowRoute() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  const { id } = useLocalSearchParams<{ id?: string }>();
   return <FollowSheet eventId={id} />;
 }

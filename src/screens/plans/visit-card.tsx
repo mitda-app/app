@@ -21,6 +21,7 @@ import { t } from "@/i18n";
 import { queryClock } from "@/utils/clock";
 import { formatDay } from "@/utils/format";
 import { guestToken, rememberedPlans, store } from "@/utils/guest";
+import { askReview, noteReview } from "@/utils/store-review";
 
 import { MatesAgain } from "./mates";
 
@@ -52,7 +53,7 @@ function take(): { visit: Visit; rating: Answer } | undefined {
  * dabei?": "Nein" is "War nicht da", "Ja" shows the other three. Guests see the card too (a fixed plan this device knows is over); their tap opens the
  * sign-in sheet and is saved once they are in. Nothing to ask: renders nothing. An answered card fades and what is
  * below slides up.
- * `afterSuper`: what a card shows in place of the answers right after "War super" (the "Nochmal?" offer). The card
+ * `afterSuper`: what a card shows in place of the answers right after "War super" (the "Noch mal?" offer). The card
  * then stays until the offer calls `done`; without it the card leaves like after any other answer.
  * After a round night (`mates`), any answer but "War nicht da" and "Fand nicht statt" first swaps in "Gerne wieder?"
  * (`MatesAgain`): people before plans, and the offer follows once it is done.
@@ -95,9 +96,12 @@ export function VisitCards({
   );
   // Answered "War super" with an offer to follow: these stay, in their place, until the offer is done.
   const [offers, setOffers] = useState<Visit[]>([]);
-  const done = (key: string) =>
+  // An offer or "Gerne wieder?" just closed: a calm moment for the store review (docs/tech/REVIEWS.md).
+  const done = (key: string) => {
     setOffers((list) => list.filter((x) => x.key !== key));
-  // Asking "Gerne wieder?": card key → whether the "Nochmal?" offer comes after it.
+    askReview();
+  };
+  // Asking "Gerne wieder?": card key → whether the "Noch mal?" offer comes after it.
   const [friends, setFriends] = useState<Record<string, boolean>>({});
   const friendsDone = (key: string) => {
     const offer = friends[key];
@@ -134,6 +138,11 @@ export function VisitCards({
       setFriends(({ [visit.key]: _, ...rest }) => rest);
       done(visit.key);
     }
+    if (!sent) return;
+    if (rating === "super") noteReview("super");
+    if (rating === "no" || rating === "notHeld") noteReview(rating);
+    // Nothing follows the card: it has left, ask now. Otherwise `done` asks once the follow-up closes.
+    if (!offer && !ask) askReview();
   };
   // Signed in: send the tap that was waiting. After the effect, since `send` also updates the cards.
   useEffect(() => {

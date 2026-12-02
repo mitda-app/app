@@ -10,6 +10,9 @@ export const appAuthReturnUrl = `${SITE}/auth/app`;
 /** Share card PNG for a plan: link preview image and the option B image. */
 export const cardUrl = (token: string) => `${SITE}/card?t=${encodeURIComponent(token)}`;
 
+/** The two pictures of an Instagram story (convex/card.tsx `story`): an event (`e`) or an open round (`r`). */
+export const storyUrl = (kind: 'e' | 'r', id: string, part: 'bg' | 'sticker') => `${SITE}/story?k=${kind}&id=${encodeURIComponent(id)}&p=${part}`;
+
 export type VoteError = 'rate limited' | 'plan closed' | 'network' | 'other';
 
 /**

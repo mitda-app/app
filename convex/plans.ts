@@ -5,22 +5,27 @@ import { internalMutation, mutation, query, type QueryCtx } from './_generated/s
 import { authUserId, optionalUser } from './lib/access';
 import type { Doc, Id } from './_generated/dataModel';
 import { dealFor } from './lib/age';
-import { dealAt, dealTeaser } from './lib/deals';
+import { dealAt, publicDeal } from './lib/deals';
 import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
-import { checkName, checkToken, leading, MAX_VOTE_ROWS, MAX_VOTERS, newShareToken, optionOf, owns, saneAt, tally, type Viewer } from './lib/plan';
+import { checkName, checkToken, dealNews, leading, MAX_VOTE_ROWS, MAX_VOTERS, newShareToken, optionOf, owns, saneAt, tally, type Viewer } from './lib/plan';
 import { caller, countersOf, tryHit, tryHits } from './lib/rateLimit';
 import { firstName, isAdult } from './lib/social';
 import { CITY_TZ, DAY, deWhen, HOUR, MIN, wallClock } from './lib/time';
 import { isToken } from './lib/token';
 
-/** A plan follows its planner (docs/tech/AGE.md): a planner too young for the deal gets its alcohol-free variant, or none. */
+/**
+ * A plan follows its planner (docs/tech/AGE.md): a planner too young for the deal gets its alcohol-free variant, or none.
+ * The first tier at the top (what older builds read), every tier in `tiers` for the vote page's progress (SHARING.md "Deal progress").
+ */
 function planDeal(deal: Doc<'deals'>, plannerAge: number | undefined) {
-  const t = dealTeaser(deal);
-  if (!t.firstTier) return null;
-  const { minGroupSize, perk } = t.firstTier;
-  const pick = dealFor({ minGroupSize, perk, ageMin: t.ageMin, alcoholFree: t.alcoholFree?.firstTier ?? null }, plannerAge);
+  const d = publicDeal(deal);
+  const first = d.tiers[0];
+  if (!first) return null;
+  const tiers = d.tiers.map(({ minGroupSize, perk }) => ({ minGroupSize, perk }));
+  const free = d.alcoholFree && { ...d.alcoholFree.tiers[0], tiers: d.alcoholFree.tiers.map(({ minGroupSize, perk }) => ({ minGroupSize, perk })) };
+  const pick = dealFor({ minGroupSize: first.minGroupSize, perk: first.perk, tiers, ageMin: d.ageMin, alcoholFree: free || null }, plannerAge);
   return pick && (pick.kind === 'full' ? pick.deal : { ...pick.deal, ageMin: null, alcoholFree: null });
 }
 
@@ -373,8 +378,11 @@ export const vote = internalMutation({
     // guest and plan a day (the marker goes with the daily rate-limit cleanup).
     if (!first || !plan.creatorId || planner) return;
     if (!(await tryHit(ctx, `told:${plan._id}:${guestToken}`, 1, DAY))) return;
-    const front = leading((await view(ctx, plan, { userId: null })).options);
-    await pushTo(ctx, [plan.creatorId], `${displayName} ${out ? 'kann diesmal nicht' : 'hat abgestimmt'}`, front ? `Vorn: ${front.title}` : 'Schau, wie es steht.', `/v/${args.token}`);
+    const { options } = await view(ctx, plan, { userId: null });
+    // The deal is the news when this vote moved it (a tier reached, one short); else who is in front.
+    const front = leading(options);
+    const news = dealNews(options, picks) ?? (front ? `Vorn: ${front.title}` : 'Schau, wie es steht.');
+    await pushTo(ctx, [plan.creatorId], `${displayName} ${out ? 'kann diesmal nicht' : 'hat abgestimmt'}`, news, `/v/${args.token}`);
   },
 });
 

@@ -3,6 +3,7 @@
 import { useQuery } from 'convex/react';
 import { Slot, Stack, useRouter, type Href } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
+import { createContext, useContext } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -11,10 +12,24 @@ import { IconButton } from '@/components/icon-button';
 import { PageMenu } from '@/components/page-menu';
 import { ThemedView } from '@/components/themed-view';
 import { WebTabs } from '@/components/web-tabs';
-import { tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
+import { icons, tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
 
 const web = process.env.EXPO_OS === 'web';
+const ios = process.env.EXPO_OS === 'ios';
+
+/**
+ * The leading button of a stack's first page, which has no back entry of its own. iOS: the bar's own button (round, on
+ * glass), which only a screen can set, so it is rendered inside the page. Elsewhere `headerLeft` draws ours.
+ */
+export function BarLeading({ icon, label, onPress }: { icon: 'back' | 'close'; label: string; onPress: () => void }) {
+  if (!ios) return null;
+  return (
+    <Stack.Toolbar placement="left">
+      <Stack.Toolbar.Button icon={icons[icon].ios} accessibilityLabel={label} onPress={onPress} />
+    </Stack.Toolbar>
+  );
+}
 
 /**
  * Who is looking at this venue. `staff`: only "Heute" is theirs (the server refuses the rest). `several`: there is
@@ -27,6 +42,17 @@ export function useVenue(org: string) {
   const several = !!mine && (mine.organizers.length > 1 || mine.isAdmin);
   return { mine, membership, staff, several, tabs: org !== 'all' && !!mine && !staff };
 }
+
+/**
+ * The venue of /manage/[org], from its layout. Pages read it here, not from their own params: a tab's root that the
+ * navigator mounts as an anchor (opening a deal's editor from the admin area mounts "Heute" too) gets no `org` of its own.
+ */
+export const VenueOrg = createContext<string | undefined>(undefined);
+export const useOrg = () => {
+  const org = useContext(VenueOrg);
+  if (!org) throw new Error('useOrg outside /manage/[org]');
+  return org;
+};
 
 /** /manage/[org]: the venue's tabs. Staff and `all` get the "Heute" stack alone, without a tab bar. */
 export function VenueTabs({ org }: { org: string }) {
@@ -53,7 +79,7 @@ export function VenueTabs({ org }: { org: string }) {
     // Same bar as the app's own tabs (src/app/(tabs)/_layout.tsx).
     <NativeTabs tintColor={process.env.EXPO_OS === 'android' ? undefined : brand.selected}>
       <NativeTabs.Trigger name="(today)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'bolt', selected: 'bolt.fill' }} md="bolt" />
+        <NativeTabs.Trigger.Icon sf="bolt.fill" md="bolt" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.today')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(program)">
@@ -61,13 +87,13 @@ export function VenueTabs({ org }: { org: string }) {
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.program')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(messages)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'envelope', selected: 'envelope.fill' }} md="mail" />
+        <NativeTabs.Trigger.Icon sf="envelope.fill" md="mail" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.messages')}</NativeTabs.Trigger.Label>
         {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
         <NativeTabs.Trigger.Badge hidden={!unread}>{unread ? String(unread) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(place)">
-        <NativeTabs.Trigger.Icon sf={{ default: 'storefront', selected: 'storefront.fill' }} md="storefront" />
+        <NativeTabs.Trigger.Icon sf="storefront.fill" md="storefront" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.place')}</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>
@@ -88,7 +114,8 @@ export function VenueStack({ org, root, path = '' }: { org: string; root: string
     <Stack
       screenOptions={({ route, navigation }) => {
         const first = navigation.getState().routes[0]?.key === route.key;
-        if (!first) return options;
+        // iOS: a tab root sets the bar's own button itself (`VenueMenu`, on every tab root).
+        if (!first || (ios && route.name === root)) return options;
         return { ...options, headerLeft: () => <Leading org={org} home={route.name === root ? undefined : home} /> };
       }}
     />
@@ -100,32 +127,40 @@ export function VenueStack({ org, root, path = '' }: { org: string; root: string
 /** `home`: back to the tab's root. Without it: out of this venue, to the list (several venues, admins) or into the app. */
 function Leading({ org, home }: { org: string; home?: Href }) {
   const router = useRouter();
-  const { several } = useVenue(org);
+  const leave = useLeave(org);
   if (home) return <IconButton icon="back" variant="plain" label={t('common.goBack')} onPress={() => router.replace(home)} />;
+  return <IconButton icon="close" variant="plain" {...leave} />;
+}
+
+/** Out of this venue: to the list (several venues, admins) or into the app. */
+function useLeave(org: string) {
+  const router = useRouter();
+  const { several } = useVenue(org);
   const list = several || org === 'all';
-  return (
-    <IconButton
-      icon="close"
-      variant="plain"
-      label={t(list ? 'manage.shell.leave.list' : 'manage.shell.leave.app')}
-      // Pops back to where the dashboard was opened from when that is in the history, and goes there otherwise.
-      onPress={() => router.dismissTo((list ? '/manage' : '/account') as Href)}
-    />
-  );
+  return {
+    label: t(list ? 'manage.shell.leave.list' : 'manage.shell.leave.app'),
+    // Pops back to where the dashboard was opened from when that is in the history, and goes there otherwise.
+    onPress: () => router.dismissTo((list ? '/manage' : '/account') as Href),
+  };
 }
 
 /** The ··· of a tab root: the other venues, the list of all, the admin area. Only with somewhere to switch to. */
 export function VenueMenu({ org }: { org: string }) {
   const router = useRouter();
   const { mine, several } = useVenue(org);
-  if (!mine || !several) return null;
+  const leave = useLeave(org);
+  const leading = <BarLeading icon="close" {...leave} />;
+  if (!mine || !several) return leading;
   return (
-    <PageMenu
-      items={[
-        ...mine.organizers.filter((o) => o._id !== org).map((o) => ({ title: o.name, icon: 'store' as const, onPress: () => router.replace(`/manage/${o._id}` as Href) })),
-        { title: t('manage.shell.allVenues'), icon: 'list' as const, onPress: () => router.dismissTo('/manage' as Href) },
-        ...(mine.isAdmin ? [{ title: t('manage.shell.admin'), icon: 'admin' as const, onPress: () => router.push('/manage/admin' as Href) }] : []),
-      ]}
-    />
+    <>
+      {leading}
+      <PageMenu
+        items={[
+          ...mine.organizers.filter((o) => o._id !== org).map((o) => ({ title: o.name, icon: 'store' as const, onPress: () => router.replace(`/manage/${o._id}` as Href) })),
+          { title: t('manage.shell.allVenues'), icon: 'list' as const, onPress: () => router.dismissTo('/manage' as Href) },
+          ...(mine.isAdmin ? [{ title: t('manage.shell.admin'), icon: 'admin' as const, onPress: () => router.push('/manage/admin' as Href) }] : []),
+        ]}
+      />
+    </>
   );
 }

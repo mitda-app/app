@@ -129,6 +129,18 @@ http.route({
   }),
 });
 
+/** Instagram story pictures (docs/tech/SHARING.md "Story"): /story?k=e|r&id=<event or round id>&p=bg|sticker */
+http.route({
+  path: '/story',
+  method: 'GET',
+  handler: httpAction(async (ctx, req) => {
+    const q = new URL(req.url).searchParams;
+    const arg = (k: string) => (q.get(k) ?? '').slice(0, 64);
+    // Five minutes, like the share card: seats and the deal goal move as people join.
+    return png(ctx, req, 300, () => ctx.runAction(internal.card.story, { kind: arg('k'), id: arg('id'), part: arg('p') }));
+  }),
+});
+
 /** Branded link preview picture for an event, place or site page (docs/tech/SEO.md). /og?k=e|p|s&id=<id or path> */
 http.route({
   path: '/og',

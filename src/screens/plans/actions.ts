@@ -9,6 +9,7 @@ import type { PlanView } from '@/screens/vote/options';
 import { confirm } from '@/utils/confirm';
 import { forgetPlan, guestToken } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
+import { askReview, noteReview } from '@/utils/store-review';
 
 /**
  * What can be done to a plan as a whole, the same from the "Pläne" tab and the vote page. Both ask first (`confirm`).
@@ -33,7 +34,12 @@ export function usePlanActions() {
         action: t('plans.fix'),
         destructive: false,
         // Success needs no toast: the card moves up to "Als Nächstes", the page names the winner.
-        onConfirm: () => lock({ token: plan.token, guestToken: device }).catch(failed),
+        onConfirm: () =>
+          lock({ token: plan.token, guestToken: device }).then(() => {
+            // The vote link did its job: a good moment for the store review (docs/tech/REVIEWS.md).
+            if (plan.voters >= 2) noteReview('fixed');
+            askReview();
+          }, failed),
       }),
     /** `done` runs once it is gone: leave the page, or re-read the device's plans. */
     remove: (plan: PlanView, done?: () => void) =>

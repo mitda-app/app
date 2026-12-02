@@ -5,13 +5,10 @@ import { useEffect, useState } from 'react';
 import { api } from '@convex/_generated/api';
 import { MAX_GROUP, pickTier } from '@convex/lib/redeem';
 import { Button } from '@/components/button';
-import { Card } from '@/components/card';
+import { DealTiers } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
-import { Appear, Swap } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
 import { Stepper } from '@/components/stepper';
-import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { deviceId } from '@/utils/device';
 import { trackUse } from '@/utils/funnel';
@@ -20,9 +17,11 @@ import { haptic } from '@/utils/haptics';
 import { currentOffer, redeemCode, redeemError } from './offer';
 
 /**
- * Claim a deal (/redeem, docs/tech/MANAGE.md "Redemption"): how many you are, what that gets you, then "Deal sichern".
- * Claiming holds a spot for 15 minutes from anywhere, so a plain button is enough; the deliberate hold comes at the bar.
- * Success replaces the sheet with the claim screen.
+ * Claim a deal (/redeem, docs/tech/MANAGE.md "Redemption"; owner, 2026-12-01): a neutral question as the title and the
+ * deal's name under it, both fixed, so a pick never resizes the sheet (owner: not the deal's name as the title). The
+ * deal's tiers are the picker (the one you get turns plum, the ones above your group step back, a tap on one sets the
+ * group to its size), the group size under them, then "Deal sichern". Claiming holds a spot for 15 minutes from anywhere,
+ * so a plain button is enough; the deliberate hold comes at the bar. Success replaces the sheet with the claim screen.
  */
 export function RedeemSheet() {
   const [offer] = useState(currentOffer);
@@ -42,7 +41,7 @@ export function RedeemSheet() {
     const back = at && /^\/[ep]\/[\w-]+$/.test(at) ? at : null;
     return (
       <Sheet
-        title={t('redeem.action')}
+        title={t('redeem.goneTitle')}
         body={t('redeem.gone')}
         actions={<Button label={t(back ? 'redeem.goneBack' : 'redeem.goneFeed')} icon="deal" onPress={() => router.replace((back ?? '/') as Href)} />}
       />
@@ -50,7 +49,6 @@ export function RedeemSheet() {
   }
 
   const tier = pickTier(offer.tiers, size);
-  const next = offer.tiers.find((x) => x.minGroupSize > size);
   // Not `useRun`: two of the failures are no errors but a redirect, with no error haptic.
   const go = async () => {
     if (busy || !tier) return;
@@ -70,59 +68,40 @@ export function RedeemSheet() {
       setBusy(false);
     }
   };
+  // A tap on a tier is the same step as the stepper's: one selection haptic.
+  const pick = (next: number) => {
+    // The tier the group already gets: a tap on it never shrinks the group to its minimum.
+    if (busy || next === size || next === tier?.minGroupSize) return;
+    haptic.select();
+    setSize(next);
+  };
 
   return (
     <Sheet
+      // Fixed words: the plum row says what the group gets, and only colours change on a pick.
       title={t('redeem.title')}
       body={offer.title}
-      status={{ text: error, error: true }}
+      // A group below the first tier: why the button is off, on the line the sheet keeps free anyway.
+      status={error ? { text: error, error: true } : { text: tier ? undefined : t('redeem.tooSmall', { count: offer.tiers[0]?.minGroupSize ?? 0 }) }}
       actions={<Button label={t('redeem.action')} icon="deal" disabled={!tier} busy={busy} onPress={go} />}
-      footnote={[offer.terms.join(' · '), offer.finePrint].filter(Boolean).join('\n') || undefined}>
-      <Stepper
-        variant="hero"
-        value={size}
-        max={MAX_GROUP}
-        onChange={setSize}
-        unit={t('redeem.peopleUnit', { count: size })}
-        label={t('redeem.title')}
-        fewer={t('redeem.fewer')}
-        more={t('redeem.more')}
-        disabled={busy}
-      />
-
-      <Appear>
-        <Card accessible>
-          {/* A step into another tier cross-fades what you get. */}
-          <Swap id={tier ? `${tier.minGroupSize}` : 'none'} style={{ gap: space.xs }}>
-            {tier ? (
-              <>
-                <ThemedText variant="caption" tone="secondaryLabel">
-                  {t('redeem.youGet')}
-                </ThemedText>
-                <ThemedText variant="title" tone="dealText">
-                  {tier.perk}
-                </ThemedText>
-                {tier.condition ? <ThemedText variant="subhead">{tier.condition}</ThemedText> : null}
-              </>
-            ) : (
-              <ThemedText variant="headline">{t('redeem.tooSmall', { count: offer.tiers[0]?.minGroupSize ?? 0 })}</ThemedText>
-            )}
-            {tier && next ? (
-              <ThemedText variant="subhead" tone="secondaryLabel">
-                {t('redeem.nextTier', { count: next.minGroupSize, perk: next.perk })}
-              </ThemedText>
-            ) : null}
-          </Swap>
-        </Card>
-      </Appear>
-
-      {tier ? (
-        <Appear>
-          <Section>
-            <ListRow icon="time" title={t('redeem.holdTitle')} subtitle={t('redeem.holdBody')} />
-          </Section>
-        </Appear>
-      ) : null}
+      footnote={[t('redeem.hold'), offer.terms.join(' · '), offer.finePrint].filter(Boolean).join('\n')}>
+      <DealTiers tiers={offer.tiers} picked={tier?.minGroupSize} reach={size} onPick={pick} />
+      <Section>
+        <ListRow
+          title={t('redeem.group')}
+          trailing={
+            <Stepper
+              value={size}
+              max={MAX_GROUP}
+              onChange={setSize}
+              label={t('redeem.title')}
+              fewer={t('redeem.fewer')}
+              more={t('redeem.more')}
+              disabled={busy}
+            />
+          }
+        />
+      </Section>
     </Sheet>
   );
 }

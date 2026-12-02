@@ -2,7 +2,7 @@
 export const de = {
   title: 'Crew',
   hero: 'Deine Crew.',
-  intro: 'Wer mit Account bei deinen Plänen abstimmt oder deinen Crew-Link annimmt, ist drin.',
+  intro: 'Wer mit Konto bei deinen Plänen abstimmt oder deinen Crew-Link annimmt, ist drin.',
   strip: 'Deine Crew',
 
   // People in one line: "Lena", "Lena und Max", "Lena, Max und 3 weitere".
@@ -24,23 +24,27 @@ export const de = {
 
   following: 'Folge ich',
   followingEmptyTitle: 'Du folgst noch niemandem.',
-  followingEmpty: 'Noch nichts. Folgen kannst du auf der Seite einer Location oder eines Events.',
+  followingEmpty: 'Folgen kannst du auf der Seite eines Places oder eines Events.',
   // /following signed out (W14).
-  followingGuest: 'Folg Places und Veranstaltern, dann hörst du von neuen Events und Deals. Dafür brauchst du ein Konto.',
+  followingGuestTitle: 'Nichts mehr verpassen.',
+  followingGuest: 'Folg Places und Veranstaltern. Wir melden uns, wenn dort was Neues ansteht.',
   organizer: 'Veranstalter',
   unfollow: 'Entfolgen',
   unfollowLabel: '%{name} entfolgen',
   unfollowed: 'Du folgst %{name} nicht mehr.',
 
-  emptyTitle: 'Noch keine Crew',
-  empty: 'Zeig deinen Crew-Code, oder mach einen Plan und schick den Link rum. Wer abstimmt, ist dabei.',
+  emptyTitle: 'Noch keine Crew.',
+  empty: 'Zeig deinen Crew-Code, oder mach einen Plan und schick den Link rum.',
   toFeed: 'Plan machen',
 
-  guestTitle: 'Deine Crew findet sich von allein',
-  guest: 'Wer bei deinen Plänen abstimmt, landet hier. Dafür brauchst du einen Account.',
+  guestTitle: 'Deine Crew findet sich von allein.',
+  // Only what the intro above doesn't say yet.
+  guest: 'Dafür brauchst du nur ein Konto.',
   signIn: 'Anmelden',
 
   follow: 'Folgen',
+  // An event page with one thing to follow: whom, so it is not read as the event.
+  followNamed: '%{name} folgen',
   followed: 'Folge ich',
   // Next to the button: crew members who follow it. Three or more: just the count, so it stays one line.
   followedBy: { one: '%{who} folgt', other: '%{who} folgen' },
@@ -50,8 +54,11 @@ export const de = {
   // The sheet on an event page whose place and organizer can both be followed: a switch each.
   followSheetTitle: 'Wem folgen?',
   followSheetBody: 'Wir melden uns, sobald dort was Neues ansteht.',
-  followPlace: 'Ort: %{name}',
+  followPlace: 'Place: %{name}',
   followOrganizer: 'Veranstalter: %{name}',
+  // The sheet when its event is gone (or the link had none).
+  followGoneTitle: 'Das Event gibt’s nicht mehr.',
+  followGone: 'Folgen kannst du auf der Seite eines Places.',
 
   notify: 'Crew Bescheid sagen',
   notified: 'Crew weiß Bescheid',
@@ -79,10 +86,10 @@ export const de = {
   linkShare: 'Link teilen',
   linkShareText: 'Komm in meine Crew auf mitda',
   linkQr: 'QR-Code zu deinem Crew-Link',
-  linkFailed: 'Das hat nicht geklappt. Mach das Fenster zu und versuch’s nochmal.',
+  linkFailed: 'Das hat nicht geklappt. Mach das Fenster zu und versuch’s noch mal.',
   joinTitle: '%{name} will dich in der Crew.',
   joinBody: 'Ihr seht dann, was der andere vorhat und auf dem Schirm hat. Rausnehmen geht jederzeit.',
-  joinSignIn: 'Dafür brauchst du einen Account.',
+  joinSignIn: 'Dafür brauchst du ein Konto.',
   joined: 'Du und %{name} seid jetzt Crew.',
   joinGone: 'Den Link gibt’s nicht mehr.',
   joinMine: 'Das ist dein eigener Link.',
@@ -116,22 +123,24 @@ export const en: typeof de = {
 
   following: 'Following',
   followingEmptyTitle: 'You’re not following anyone yet.',
-  followingEmpty: 'Nothing yet. You can follow on a place’s or an event’s page.',
-  followingGuest: 'Follow places and organizers to hear about their new events and deals. That takes an account.',
+  followingEmpty: 'You can follow on a place’s or an event’s page.',
+  followingGuestTitle: 'Never miss a thing.',
+  followingGuest: 'Follow places and organizers. We’ll ping you when something new is on there.',
   organizer: 'Organizer',
   unfollow: 'Unfollow',
   unfollowLabel: 'Unfollow %{name}',
   unfollowed: 'You no longer follow %{name}.',
 
-  emptyTitle: 'No crew yet',
-  empty: 'Show your crew code, or make a plan and send the link round. Whoever votes is in.',
+  emptyTitle: 'No crew yet.',
+  empty: 'Show your crew code, or make a plan and send the link round.',
   toFeed: 'Make a plan',
 
-  guestTitle: 'Your crew finds itself',
-  guest: 'Whoever votes on your plans lands here. You need an account for that.',
+  guestTitle: 'Your crew finds itself.',
+  guest: 'All it takes is an account.',
   signIn: 'Sign in',
 
   follow: 'Follow',
+  followNamed: 'Follow %{name}',
   followed: 'Following',
   followedBy: { one: '%{who} follows', other: '%{who} follow' },
   followedByMany: '%{count} friends follow',
@@ -141,6 +150,8 @@ export const en: typeof de = {
   followSheetBody: 'We’ll ping you when something new is on there.',
   followPlace: 'Place: %{name}',
   followOrganizer: 'Organizer: %{name}',
+  followGoneTitle: 'That event is gone.',
+  followGone: 'You can follow on a place’s page.',
 
   notify: 'Tell the crew',
   notified: 'Crew knows',

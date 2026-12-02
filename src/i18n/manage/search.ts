@@ -4,11 +4,11 @@ export const de = {
   open: 'Suchen',
   title: 'Suchen',
   idleTitle: 'Was suchst du?',
-  idle: 'Venues, Orte, Events, Deals und Leute, ab zwei Buchstaben.',
+  idle: 'Place-Konten, Places, Events, Deals und Leute, ab zwei Buchstaben.',
   idleKeys: 'Mit Ctrl K oder / landest du hier, Esc leert das Feld, ↑ ↓ und Enter wählen aus.',
   noneTitle: 'Nichts gefunden',
   none: 'Zu „%{text}“ gibt’s nichts. Probier einen Teil des Namens.',
-  kind: { venue: 'Venues', place: 'Orte', event: 'Events', deal: 'Deals', user: 'Leute' },
+  kind: { venue: 'Place-Konten', place: 'Places', event: 'Events', deal: 'Deals', user: 'Leute' },
 };
 
 export const en: typeof de = {
@@ -16,9 +16,9 @@ export const en: typeof de = {
   open: 'Search',
   title: 'Search',
   idleTitle: 'What are you looking for?',
-  idle: 'Venues, places, events, deals and people, from two letters on.',
+  idle: 'Place accounts, places, events, deals and people, from two letters on.',
   idleKeys: 'Press Ctrl K or / to get here, Esc clears the field, ↑ ↓ and Enter pick.',
   noneTitle: 'Nothing found',
   none: 'Nothing for “%{text}”. Try part of the name.',
-  kind: { venue: 'Venues', place: 'Places', event: 'Events', deal: 'Deals', user: 'People' },
+  kind: { venue: 'Place accounts', place: 'Places', event: 'Events', deal: 'Deals', user: 'People' },
 };

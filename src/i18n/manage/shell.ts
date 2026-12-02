@@ -2,6 +2,9 @@
 export const de = {
   title: 'Mein Place',
   signInIntro: 'Melde dich an, um deinen Place zu verwalten.',
+  // /manage/join signed out: no place yet, and the way there from /manage.
+  signInJoin: 'Melde dich an, um deinen Place einzutragen.',
+  joinPrompt: 'Noch kein Place? Trag ihn ein',
   organizers: 'Deine Places',
   emptyTitle: 'Noch kein Place hier',
   empty: 'Trag deinen Place ein, wir melden uns kurz bei dir. Steht er schon bei mitda? Dann tipp auf seiner Seite auf „Das ist mein Place“.',
@@ -20,7 +23,7 @@ export const de = {
   // "Heute" (home.tsx): one line under the name while the venue is setting up, and the blocks of the page.
   home: {
     line: {
-      hidden: 'Wir schalten deinen Ort gerade frei.',
+      hidden: 'Wir schalten deinen Place gerade frei.',
       profile: { one: 'Noch 1 Angabe, dann ist dein Profil komplett.', other: 'Noch %{count} Angaben, dann ist dein Profil komplett.' },
       first: 'Dein Profil steht. Jetzt fehlt dein erstes Event.',
       review: { one: '1 Eintrag liegt bei uns zur Prüfung.', other: '%{count} Einträge liegen bei uns zur Prüfung.' },
@@ -33,8 +36,8 @@ export const de = {
     tonight: 'Heute Abend',
   },
   // The tab "Place" (place.tsx)
-  noPlaceTitle: 'Noch kein Ort',
-  noPlace: 'Zu diesem Place gehört noch kein Ort. Schreib uns, wir legen ihn an.',
+  noPlaceTitle: 'Noch kein Place',
+  noPlace: 'Zu diesem Place-Konto gehört noch kein Place. Schreib uns, wir legen ihn an.',
   teamHint: 'Wer mitarbeitet, und neue Leute einladen',
   placeRejectedCell: 'Tipp unten auf die Angabe, pass sie an und speicher nochmal.',
   // Hero of "Heute": the status line is built from what is really live.
@@ -53,7 +56,7 @@ export const de = {
     hoursDaysHint: 'Offen oder zu? Ein Tipp pro Tag reicht.',
     picture: 'Eigenes Bild',
     pictureHint: 'Dein Bild ist das Erste, was Gäste von dir sehen.',
-    categories: 'Art des Ortes',
+    categories: 'Art des Places',
     categoriesHint: 'Bar, Café, Kultur: so finden dich Gäste über die Filter.',
     tags: 'Gut zu wissen',
     tagsHint: 'Studipreise, draußen sitzen, alkoholfrei: das, wonach Gäste suchen.',
@@ -67,7 +70,7 @@ export const de = {
     acceptedHint: 'Seit %{date} bist du bei mitda.',
     profile: 'Profil ausfüllen',
     missing: 'Fehlt: %{gaps}',
-    visible: 'Dein Ort ist sichtbar',
+    visible: 'Dein Place ist sichtbar',
     visibleHint: 'Das machen wir: Wir setzen ihn auf die Karte und schalten ihn frei.',
     event: 'Erstes Event',
     deal: 'Erster Deal',
@@ -78,7 +81,7 @@ export const de = {
       hidden: {
         eyebrow: 'Willkommen bei mitda',
         title: 'Du bist dabei!',
-        body: 'Wir setzen %{place} auf die Karte und schalten den Ort frei. Nutz die Zeit für dein Profil.',
+        body: 'Wir setzen %{place} auf die Karte und schalten den Place frei. Nutz die Zeit für dein Profil.',
       },
       profile: {
         eyebrow: 'Dein Profil · %{done} von %{total}',
@@ -230,15 +233,16 @@ export const de = {
   copyPublic: 'Link kopieren',
   linkCopied: 'Link kopiert.',
   notPublic: 'Noch nicht öffentlich',
-  notPublicHint: 'Wir setzen deinen Ort auf die Karte und schalten ihn frei. Danach findest du hier den Link zum Teilen. Dein Profil kannst du jetzt schon ausfüllen.',
+  notPublicHint: 'Wir setzen deinen Place auf die Karte und schalten ihn frei. Danach findest du hier den Link zum Teilen. Dein Profil kannst du jetzt schon ausfüllen.',
   saved: 'Gespeichert.',
   savedPending: 'Gespeichert. Name und Adresse prüfen wir noch kurz.',
   categories: 'Kategorien',
   tags: 'Gut zu wissen',
   presetTitle: 'Vorlage',
-  preset: { bar: 'Bar', studentBar: 'Studi-Kneipe', club: 'Club', beergarden: 'Biergarten', cafe: 'Café', culture: 'Kulturort' },
+  preset: { bar: 'Bar', studentBar: 'Studi-Kneipe', club: 'Club', beergarden: 'Biergarten', cafe: 'Café', culture: 'Kultur' },
   setting: 'Drinnen oder draußen',
-  accountJoin: 'Du hast einen Place? Trag ihn ein',
+  accountJoin: 'Deinen Laden eintragen',
+  accountJoinHint: 'Für Bars, Clubs und Veranstalter',
   // The "Bild" group of the place and event forms (src/screens/manage/image.tsx)
   image: {
     title: 'Bild',
@@ -281,6 +285,8 @@ export const de = {
 export const en: typeof de = {
   title: 'My Place',
   signInIntro: 'Sign in to manage your Place.',
+  signInJoin: 'Sign in to add your Place.',
+  joinPrompt: 'No Place yet? Add it',
   organizers: 'Your Places',
   emptyTitle: 'No Place here yet',
   empty: 'Add your Place and we’ll get in touch. Already listed on mitda? Tap “This is my Place” on its page.',
@@ -296,7 +302,7 @@ export const en: typeof de = {
   links: { add: 'Add a link', addHint: 'Paste the link. We fetch the title and picture ourselves.', inFeed: 'In Discover' },
   home: {
     line: {
-      hidden: 'We are publishing your place right now.',
+      hidden: 'We are publishing your Place right now.',
       profile: { one: '1 more detail, then your profile is complete.', other: '%{count} more details, then your profile is complete.' },
       first: 'Your profile is done. Now your first event is missing.',
       review: { one: '1 entry is with us for review.', other: '%{count} entries are with us for review.' },
@@ -308,8 +314,8 @@ export const en: typeof de = {
     waiting: 'With us for review',
     tonight: 'Tonight',
   },
-  noPlaceTitle: 'No place yet',
-  noPlace: 'This Place has no location yet. Write to us and we will add it.',
+  noPlaceTitle: 'No Place yet',
+  noPlace: 'This Place account has no Place yet. Write to us and we will add it.',
   teamHint: 'Who works with you, and inviting new people',
   placeRejectedCell: 'Tap the detail below, adjust it and save again.',
   status: {
@@ -326,12 +332,12 @@ export const en: typeof de = {
     hoursDaysHint: 'Open or closed? One tap per day is enough.',
     picture: 'Your own picture',
     pictureHint: 'Your picture is the first thing guests see of you.',
-    categories: 'Kind of place',
+    categories: 'Kind of Place',
     categoriesHint: 'Bar, café, culture: this is how guests find you through the filters.',
     tags: 'Good to know',
     tagsHint: 'Student prices, outdoor seating, alcohol-free: what guests look for.',
     description: 'Description',
-    descriptionHint: 'A few sentences on what your place is about. We can write the draft for you.',
+    descriptionHint: 'A few sentences on what your Place is about. We can write the draft for you.',
   },
   journey: {
     title: 'Your start',
@@ -339,7 +345,7 @@ export const en: typeof de = {
     acceptedHint: 'You have been on mitda since %{date}.',
     profile: 'Fill in your profile',
     missing: 'Missing: %{gaps}',
-    visible: 'Your place is visible',
+    visible: 'Your Place is visible',
     visibleHint: 'That is on us: we put it on the map and publish it.',
     event: 'First event',
     deal: 'First deal',
@@ -506,9 +512,10 @@ export const en: typeof de = {
   categories: 'Categories',
   tags: 'Good to know',
   presetTitle: 'Template',
-  preset: { bar: 'Bar', studentBar: 'Student pub', club: 'Club', beergarden: 'Beer garden', cafe: 'Café', culture: 'Culture venue' },
+  preset: { bar: 'Bar', studentBar: 'Student pub', club: 'Club', beergarden: 'Beer garden', cafe: 'Café', culture: 'Culture' },
   setting: 'Indoor or outdoor',
-  accountJoin: 'Got a Place? Add it',
+  accountJoin: 'Add your Place',
+  accountJoinHint: 'For bars, clubs and organisers',
   image: {
     title: 'Picture',
     inherit: 'Events without their own picture show the Place’s.',

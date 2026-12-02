@@ -66,10 +66,11 @@ export function Button({
   }, [icon, wiggle, reduce, tilt]);
   const ring = useAnimatedStyle(() => ({ transform: [{ rotate: `${tilt.get()}deg` }] }));
   const off = disabled || busy;
-  // Disabled (not busy) off iOS, a filled button drops the accent for the tonal fill, as M3 does: half an accent with white
-  // text on it was too faint to read (web W35). iOS keeps its look.
-  const look = disabled && !busy && variant === 'filled' && process.env.EXPO_OS !== 'ios' ? 'tonal' : variant;
-  const fg = color ?? (tone ? colors[tone] : look === 'filled' ? brand.onAccent : look === 'plain' ? brand.accent : colors.label);
+  // Disabled (not busy) is one opaque look, never a faded one: a filled button drops the accent for the tonal fill, as M3
+  // does, and the label turns tertiary. Half an accent read as see-through on glass and a plain one as a broken link.
+  const unready = !!disabled && !busy;
+  const look = unready && variant === 'filled' ? 'tonal' : variant;
+  const fg = unready && !color ? colors.tertiaryLabel : color ?? (tone ? colors[tone] : look === 'filled' ? brand.onAccent : look === 'plain' ? brand.accent : colors.label);
   return (
     <Touchable
       accessibilityRole={accessibilityRole}
@@ -79,6 +80,8 @@ export function Button({
       // Both always stated: TalkBack keeps the last "busy" it heard when the key is left out (A42).
       accessibilityState={{ ...accessibilityState, disabled: !!(off || accessibilityState?.disabled), busy: !!busy }}
       disabled={off}
+      // A brand-surface colour has no tertiary of its own: there the dim stays.
+      ownOff={unready && !color}
       onPress={onPress}
       href={href}
       ripple={fg}
@@ -99,7 +102,7 @@ export function Button({
       ]}>
       {icon ? (
         <Animated.View style={[{ transformOrigin: '50% 20%' }, ring]}>
-          <Icon name={icon} size="inline" color={fg} />
+          <Icon name={icon} size="body" color={fg} />
         </Animated.View>
       ) : null}
       {/* A label that changes ("23 Sachen zeigen" → "8 Sachen zeigen") cross-fades. */}

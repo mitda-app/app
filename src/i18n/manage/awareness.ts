@@ -11,7 +11,7 @@ export const de = {
   queue: 'Awareness-Angaben',
   claimed: 'Neu: %{list}',
   live: 'Schon live: %{list}',
-  kind: { place: 'Ort', event: 'Event' },
+  kind: { place: 'Place', event: 'Event' },
 };
 
 export const en: typeof de = {

@@ -23,7 +23,7 @@ export function useSharePlan() {
   // The i18n key of the last failure: 'rate limited' (convex/plans.ts create) has its own line.
   const [error, setError] = useState<false | 'plan.error' | 'plan.tooMany'>(false);
 
-  // `offer`: these options and their time instead of the tray's, which then stays as it is ("Nochmal?", docs/tech/VISITS.md).
+  // `offer`: these options and their time instead of the tray's, which then stays as it is ("Noch mal?", docs/tech/VISITS.md).
   // Resolves to whether the plan was made.
   const make = async (offer?: { eventIds: string[]; placeIds: string[]; at?: number }) => {
     if (busy) return false;

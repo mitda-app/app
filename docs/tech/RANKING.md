@@ -36,7 +36,7 @@ Outside the legal age ([AGE.md](AGE.md)) the score is 0; the card is greyed as b
 
 ## Where it runs
 
-The feed queries stay viewer-independent (one cached result for everyone): they return `tier` and `fitAge*`, and the **client** scores with the viewer's age (which may live only on the device) and interests. Only the places query uses the tier on the server, because it cuts to 30 rows.
+The feed queries stay viewer-independent (one cached result for everyone): they return `tier` and `fitAge*`, and the **client** scores with the viewer's age (which may live only on the device) and interests. Only the places query uses the tier on the server, because it cuts to 30 rows; it puts the places that are open (or open later today) at the query's `now` first, so the cut drops the closed ones.
 
 ## What the user sees (Entdecken)
 
@@ -47,6 +47,8 @@ The front page (owner, 2026-11-26, replaces the "Nach Zeit / Für dich" switch a
 - **"Warum sehe ich das?" and "Weniger davon"** (owner, 2026-11-27; picks only: the lead and the "Für dich" cards, never the Drop or a timeline row): on iOS the card's long-press menu has the entry (owner, 2026-11-28: the reason line is no longer a button), and every event and place page has "Weniger davon" in its ··· menu (the sheet then skips the why sentence). It opens our sheet (`/why`, `src/screens/feed/why-sheet.tsx`): one sentence on why the pick is there, then the choices, which name what "davon" means: "Weniger {Kategorie}" (the item's two main categories), "Nichts mehr von {Ort}", "Diese Reihe nicht mehr" (a date of a series). A choice is saved on the account (`less.add`; a guest gets the sign-up sheet, trigger `less`), the sheet closes, the card fades out and the next pick slides into its place (the lead cross-fades), and the toast offers "Rückgängig". Turning down a category that was a chosen interest takes it out of the interests (the undo puts it back); picking it as an interest again takes it off the list. **Nothing leaves the timeline, the map or search.** To take it back later: Konto → Interessen lists what is turned down as picked chips (`LessList`). Lists are capped (20 categories, 50 places, 50 series; the oldest goes).
 - **"Mit Gruppendeal" rail:** the day's events with a deal, from 2 on.
 - **The timeline:** every event of the day by start time, as uniform rows. The score decides what gets a poster above, never how big a row is.
+- **A day without events:** the note ("Diese Places gehen trotzdem.") is followed by places: the deal rail, then up to 10 place rows (open first, none that is on the rail) and "Alle Places" (the "Places" filter); then tomorrow's rail, the age question, Überrasch mich and the links.
+- **The age question waits for the welcome card:** it shows once that card is gone, never both at once.
 
 Venues never see a tier, and nothing in the app marks an entry as demoted.
 
@@ -62,7 +64,7 @@ Owner, 2026-11-27: a festival is one event from Friday to Sunday and is in Entde
 ## Admin
 
 - Place form (Inhalte → Orte): **Einordnung** Highlight / Normal / Nur gelistet (`admin.updatePlace`).
-- Event form, admins only: own tier or "Wie der Ort", and "Passt am besten für" age from–to (`admin.rankEvent`, audited). Saved separately, so a venue's edit never changes it.
+- Event form, admins only: own tier or "Wie der Place", and "Passt am besten für" age from–to (`admin.rankEvent`, audited). Saved separately, so a venue's edit never changes it.
 
 Money never buys a tier: deals count in *context*, the tier is editorial.
 

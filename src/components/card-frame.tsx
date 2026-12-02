@@ -5,11 +5,11 @@ import { useWindowDimensions, View } from 'react-native';
 
 import { CrewSignal } from '@/components/crew-signal';
 import { Icon } from '@/components/icon';
-import { DealSticker, KindPill, Media, type Credit, type Kind } from '@/components/media';
+import { KindPill, Media, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
 import { Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { space, stubMaxScale, unfitOpacity, useBrand } from '@/constants/theme';
+import { brandSurface, space, stubMaxScale, unfitOpacity, useBrand } from '@/constants/theme';
 import { phaseLabel } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { formatDay, formatRun, formatTime } from '@/utils/format';
@@ -51,9 +51,9 @@ export function EventMeta({ time, where }: { time: string; where: string }) {
 }
 
 /**
- * The deal line: what the deal is doing right now (`useDealState`), then the deal. `compact`: one small line (the feed's rows).
- * @use The deal in one line on a feed card or row: its state, then the group size and the perk. `compact` on a `FeedRow`.
- * @not The deal on an event or place page (`DealBox`). The deal on a picture (`DealSticker`). Inside a `CardFrame`, which renders it from `deal`.
+ * The deal line: what the deal is doing right now (`useDealState`), then the deal. `compact`: small, at most two lines (the feed's rows).
+ * @use The deal in one line of a feed row (`FeedRow`, `compact`): its state, then the group size and the perk.
+ * @not A card with a picture (`DealHem`; `CardFrame` renders it from `deal`). The deal on an event or place page (`DealBox`).
  */
 export function DealLine({ tier, dealState, compact }: { tier: { minGroupSize: number; perk: string }; dealState?: string; compact?: boolean }) {
   const brand = useBrand();
@@ -62,7 +62,7 @@ export function DealLine({ tier, dealState, compact }: { tier: { minGroupSize: n
       <Icon name="deal" size="inline" color={brand.dealText} />
       {/* The deal's state arrives or changes with the clock: the line cross-fades in place. */}
       <Swap id={dealState ?? ''} style={{ flex: 1 }}>
-        <ThemedText variant={compact ? 'captionStrong' : 'label'} tone="dealText" numberOfLines={compact ? 1 : undefined}>
+        <ThemedText variant={compact ? 'captionStrong' : 'label'} tone="dealText" numberOfLines={compact ? 2 : undefined}>
           {[dealState, t('feed.deal', { count: tier.minGroupSize, perk: tier.perk })].filter(Boolean).join(' · ')}
         </ThemedText>
       </Swap>
@@ -71,7 +71,39 @@ export function DealLine({ tier, dealState, compact }: { tier: { minGroupSize: n
 }
 
 /**
- * The shared card: picture on top (with the kind pill and the deal sticker), then title, one meta line, the deal.
+ * The deal's hem (owner, 2026-12-01): a plum band across the foot of a card, "4+" in the display font, then the perk and
+ * what the deal is doing right now. The card's own edge and corners clip it, so it reads as part of the card.
+ * @use The group deal of an event or place card: `CardFrame` (from `deal`), `LeadCard` and `RailCard` (`compact`: one line, no state).
+ * @not A feed row (`DealLine`). The deal on an event or place page (`DealBox`). Anything that is not a deal: plum is the deal's colour.
+ * @limit Last child of the card's surface, edge to edge, so the card's corners round it. One per card.
+ */
+export function DealHem({ tier, dealState, compact }: { tier: { minGroupSize: number; perk: string }; dealState?: string; compact?: boolean }) {
+  const brand = useBrand();
+  return (
+    <View
+      accessible
+      accessibilityLabel={[dealState, t('feed.deal', { count: tier.minGroupSize, perk: tier.perk })].filter(Boolean).join(', ')}
+      style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: compact ? space.md : space.lg, paddingVertical: compact ? space.sm : space.md, backgroundColor: brand.deal }}>
+      <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ color: brand.onDeal, fontVariant: ['tabular-nums'] }}>
+        {t('deal.tierShort', { count: tier.minGroupSize })}
+      </ThemedText>
+      <ThemedText variant={compact ? 'captionStrong' : 'label'} numberOfLines={compact ? 1 : 2} style={{ flex: 1, color: brand.onDeal }}>
+        {tier.perk}
+      </ThemedText>
+      {/* "Läuft jetzt", "Fast weg", "Heute ab 21 Uhr": arrives or changes with the clock, so it cross-fades in place. */}
+      {compact || !dealState ? null : (
+        <Swap id={dealState} style={{ flexShrink: 1, maxWidth: '40%' }}>
+          <ThemedText variant="captionStrong" numberOfLines={2} style={{ color: brandSurface.onDealMuted, textAlign: 'right' }}>
+            {dealState}
+          </ThemedText>
+        </Swap>
+      )}
+    </View>
+  );
+}
+
+/**
+ * The shared card: picture on top (with the kind pill), then title, one meta line, and the deal as a plum hem at its foot.
  * Hierarchy: picture → title → when/where → deal → small facts. `noImage` entries get the same body without a picture.
  * @use The body of a card for an event or a place, inside the pressable that is the card: the feed's `EventCard` and `PlaceCard`, and the dashboard's preview of them.
  * @not In a screen: take the finished cards from `screens/feed/event-card.tsx` (`EventCard`, `PlaceCard`, `PickCard`, `LeadCard`, `FeedRow`). A box of text (`Card`). A link's card (`LinkCard`).
@@ -124,7 +156,6 @@ export function CardFrame({
     <View style={dimmed ? { opacity: unfitOpacity } : undefined}>
       <Media image={image} credit={credit} crop={crop} kind={kind} seed={id} categories={categories}>
         <KindPill kind={kind} onMedia />
-        {tier ? <DealSticker minGroupSize={tier.minGroupSize} /> : null}
       </Media>
     </View>
   );
@@ -144,12 +175,16 @@ export function CardFrame({
           ) : null}
           <ThemedText variant="title">{title}</ThemedText>
           {meta}
-          {tier ? <DealLine tier={tier} dealState={dealState} /> : null}
           <CrewSignal names={signal} compact />
           {facts}
         </View>
         {trailing}
       </View>
+      {tier ? (
+        <View style={dimmed ? { opacity: unfitOpacity } : undefined}>
+          <DealHem tier={tier} dealState={dealState} />
+        </View>
+      ) : null}
     </>
   );
 }

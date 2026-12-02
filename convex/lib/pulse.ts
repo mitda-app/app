@@ -15,6 +15,11 @@ export const USE_STEPS = [
   'route', // the way there or home was opened
   'surprise', // "Überrasch mich" was started
   'dealOpen', // a deal was opened to redeem
+  'shareStory', // an event or round was sent to an Instagram story
+  'storyOpen', // a link from a story was opened (`?src=story`)
+  'reviewAsk', // the store's review sheet was asked for (src/utils/store-review.ts; the store decides whether it shows)
+  'rateRow', // Konto's "mitda bewerten" was opened
+  'feedback', // Konto's "Feedback an uns" was opened
 ] as const;
 export type UseStep = (typeof USE_STEPS)[number];
 

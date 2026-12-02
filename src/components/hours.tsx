@@ -1,19 +1,18 @@
 // Opening hours of a place in words (docs/tech/DATA_MODEL.md#opening-hours). The logic is convex/lib/hours.ts.
 import { useAuthToken } from '@convex-dev/auth/react';
 import { useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
-import Animated from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { clock, hoursState, isUnset, openFor, weekGroups, type Hours, type Range } from '@convex/lib/hours';
+import { clock, hoursState, isUnset, openFor, spans, weekGroups, type Hours, type Range } from '@convex/lib/hours';
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
 import { CITY_TZ, wallClock } from '@convex/lib/time';
-import { SectionHeader } from '@/components/card';
-import { ListRow, Section } from '@/components/form';
-import { slide } from '@/components/motion';
+import { ListRow, rowIndent } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
+import { colors, space, spring } from '@/constants/theme';
 import { t } from '@/i18n';
 import { weekdayName } from '@/utils/format';
 import { notifiedNoHours, saveNotifiedNoHours } from '@/utils/guest';
@@ -24,7 +23,7 @@ import { postReport } from '@/utils/site';
 const time = (min: number) => (min % 60 === 0 ? t('hours.hour', { h: min / 60 }) : clock(min));
 const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.from)}–${time(r.to)}`);
 
-/** "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Heute geschlossen" · "Zeiten unbekannt", by the clock of the moment it is drawn. */
+/** "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt", by the clock of the moment it is drawn. */
 export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
   if (!hours) return t('hours.unknown');
   const w = wallClock(now, CITY_TZ);
@@ -32,6 +31,9 @@ export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
   // In its last hour a place says when it closes, not that it is open (docs/tech/HYPE.md "Live signals").
   if (state.open) return state.until === null ? t('hours.openAlways') : t(openFor(hours, w, CLOSING_SOON_MIN) ? 'hours.openUntil' : 'tonight.closes', { time: time(state.until) });
   if (state.next?.day === 0) return t('hours.opens', { time: time(state.next.at) });
+  // Open earlier today and done now: "closed today" would say it never opened.
+  const minute = w.h * 60 + w.min;
+  if (spans(hours, w, 1).some(([from, to]) => from >= 0 && to <= minute)) return state.next?.day === 1 ? t('hours.opensTomorrow', { time: time(state.next.at) }) : t('hours.closedNow');
   // Nobody has answered for this weekday: we don't know, so we don't say "closed". A date of its own is an answer.
   const date = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
   return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? t('hours.unknown') : t('hours.closedToday');
@@ -68,8 +70,8 @@ function useLookUp(place: HoursPlace) {
 
 /**
  * Without hours: no section for a non-answer, one row in the place's facts card that looks them up, and a thank-you once back.
- * @use The row in a place page's facts `Section` when we don't know the place's hours: it opens the place in the maps app and tells us once, so we add them.
- * @not A place with known hours (`HoursSection`). The open state on a card, a row or the deciding line (`hoursLabel`). A "we don't know" line: there is none.
+ * @use The row in a place page's "Wann und wo" `Section` (through `useHoursRows`) when we don't know the place's hours: it opens the place in the maps app and tells us once, so we add them.
+ * @not A place with known hours (`useHoursRows`). The open state on a card, a row or the deciding line (`hoursLabel`). A "we don't know" line: there is none.
  */
 export function HoursLookUpRow({ place }: { place: HoursPlace }) {
   const lookUp = useLookUp(place);
@@ -98,36 +100,77 @@ export function HoursLookUpRow({ place }: { place: HoursPlace }) {
   );
 }
 
+/** Today in words, "Heute 18–1": past midnight while last night still runs, that night is today. `day`: its weekday, 0 = Monday. */
+export function todayHours(hours: Hours, now = Date.now()) {
+  const w = wallClock(now, CITY_TZ);
+  const minute = w.h * 60 + w.min;
+  const k = spans(hours, w, 1).some(([from, to]) => from < 0 && minute < to) ? -1 : 0;
+  const day = (w.weekday + 6 + k) % 7;
+  const date = new Date(Date.UTC(w.y, w.m - 1, w.d + k)).toISOString().slice(0, 10);
+  const own = hours.exceptions?.find((e) => e.date === date)?.ranges;
+  // A weekday nobody answered is not "zu".
+  if (!own && isUnset(hours, day)) return { day, text: t('hours.todayUnset') };
+  const ranges = own ?? hours.week[day] ?? [];
+  return { day, text: ranges.length ? t('hours.today', { hours: ranges.map(span).join(', ') }) : t('hours.todayClosed') };
+}
+
 /**
- * The place page's "Öffnungszeiten" when we know them: the week in as few lines as it takes, a row that looks the place
- * up in the maps app (hours change; that is where people double-check), and the OpenStreetMap credit for imported hours.
- * @use A place page's "Öffnungszeiten" when the hours are known: the week in a card, a row to double-check in the maps app, the OpenStreetMap credit.
- * @not "Offen bis 2" on a card, a row or the deciding line (`hoursLabel`). Unknown hours: it renders nothing then, and the facts card gets `HoursLookUpRow`. A week table built in a screen.
+ * The hours as rows of the place page's "Wann und wo" `Section` (owner, 2026-12-01: no whole section for them). Known
+ * hours: one row with today ("Heute 18–1") that unfolds the week under it in place, with the row to double-check in the
+ * maps app and the OpenStreetMap credit for imported hours; the chevron turns on a spring. Unknown hours: the
+ * `HoursLookUpRow`. Keyed rows for the `Section`, which fades rows in and out and glides the rest.
  */
-export function HoursSection({ place }: { place: HoursPlace }) {
+export function useHoursRows(place: HoursPlace): ReactNode[] {
   const lookUp = useLookUp(place);
+  const [open, setOpen] = useState(false);
+  const reduce = useReducedMotion();
+  const turn = useSharedValue(0);
+  const chevron = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.get() * 180}deg` }] }));
   const { hours } = place;
-  if (!hours) return null;
-  return (
-    // It glides when a block above it comes, goes or grows.
-    <Animated.View layout={slide} style={{ gap: space.sm }}>
-      <SectionHeader title={t('hours.title')} />
-      <Section footer={hours.source === 'osm' ? t('hours.osm') : undefined}>
-        <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xs }}>
-          {weekGroups(hours).map((g) => (
+  if (!hours) return [<HoursLookUpRow key="hours" place={place} />];
+  const today = todayHours(hours);
+  const toggle = () => {
+    setOpen(!open);
+    turn.set(reduce ? (open ? 0 : 1) : withSpring(open ? 0 : 1, spring.fast));
+  };
+  return [
+    <ListRow
+      key="hours"
+      icon="time"
+      title={today.text}
+      accessibilityLabel={`${t('hours.title')}, ${today.text}`}
+      expanded={open}
+      accessory={null}
+      trailing={
+        <Animated.View style={chevron}>
+          <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
+        </Animated.View>
+      }
+      onPress={toggle}
+    />,
+    open ? (
+      <View key="week" style={{ paddingLeft: rowIndent, paddingRight: space.lg, paddingVertical: space.md, gap: space.xs }}>
+        {weekGroups(hours).map((g) => {
+          // Today's line is the one that stands out.
+          const now = g.from <= today.day && today.day <= g.to;
+          return (
             <View key={g.from} style={{ flexDirection: 'row', gap: space.md }}>
-              <ThemedText tone="secondaryLabel" style={{ flex: 1 }}>
+              <ThemedText variant={now ? 'label' : 'subhead'} tone={now ? undefined : 'secondaryLabel'} style={{ flex: 1 }}>
                 {g.from === g.to ? weekday(g.from) : `${weekday(g.from)} – ${weekday(g.to)}`}
               </ThemedText>
-              {/* A weekday nobody answered is not "zu". */}
-              <ThemedText tone={g.unset ? 'secondaryLabel' : undefined} style={{ flex: 2, fontVariant: ['tabular-nums'] }}>
+              <ThemedText variant={now ? 'label' : 'subhead'} tone={now || !g.unset ? undefined : 'secondaryLabel'} style={{ flex: 2, fontVariant: ['tabular-nums'] }}>
                 {g.unset ? t('hours.noAnswer') : g.ranges.length ? g.ranges.map(span).join(', ') : t('hours.closed')}
               </ThemedText>
             </View>
-          ))}
-        </View>
-        <ListRow accessibilityRole="link" icon="map" title={t('hours.checkMaps')} accessory="external" onPress={lookUp} />
-      </Section>
-    </Animated.View>
-  );
+          );
+        })}
+        {hours.source === 'osm' ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {t('hours.osm')}
+          </ThemedText>
+        ) : null}
+      </View>
+    ) : null,
+    open ? <ListRow key="maps" accessibilityRole="link" icon="map" title={t('hours.checkMaps')} accessory="external" onPress={lookUp} /> : null,
+  ];
 }

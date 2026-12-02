@@ -55,6 +55,11 @@ Things that write nothing are counted through the existing `POST /funnel` as `us
 | `route` | `openDirections` / `openInMaps` (every way into the maps app) |
 | `surprise` | "Überrasch mich" opened |
 | `dealOpen` | the redeem sheet opened with an offer |
+| `shareStory` | "In deine Story" handed an event or round to Instagram (`shareStory`) |
+| `storyOpen` | an event or round page opened from a link with `?src=story` ([SHARING.md](SHARING.md#story-an-event-or-an-open-round-in-an-instagram-story-2026-12-01)) |
+| `reviewAsk` | the store's review sheet was asked for ([REVIEWS.md](REVIEWS.md)); the store decides whether it shows |
+| `rateRow` | Konto's "mitda bewerten" opened |
+| `feedback` | Konto's "Feedback an uns" opened |
 
 A new step: add it to `USE_STEPS`, call `trackUse`, add its label (`manage.admin.pulse` in `src/i18n/manage/admin.ts`).
 

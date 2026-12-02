@@ -39,7 +39,7 @@ const FIELD_NAMES: Record<string, string> = {
   title: 'Titel',
   titleAlcoholFree: 'Titel',
   description: 'Beschreibung',
-  placeId: 'Ort',
+  placeId: 'Place',
   startsAt: 'Beginn',
   endsAt: 'Ende',
   startTime: 'Uhrzeit',
