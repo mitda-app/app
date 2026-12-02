@@ -50,7 +50,7 @@ jobs:
         run: |
           lower=$(echo "$CONFIG" | tr A-Z a-z)
           cp android/app/build/outputs/apk/$lower/app-$lower.apk mitda-$CONFIG.apk
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mitda-${{ inputs.configuration }}-apk
           path: mitda-${{ inputs.configuration }}.apk

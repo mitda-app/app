@@ -110,7 +110,7 @@ jobs:
           mkdir -p out/tour out/maestro
           find ~/.maestro/tests -path '*takeScreenshot*' -name '*.png' -exec cp {} out/tour/ \; || true
           find ~/.maestro/tests -name '*.log' -exec cp {} out/maestro/ \; || true
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: ios-sim-check-${{ matrix.mode }}
