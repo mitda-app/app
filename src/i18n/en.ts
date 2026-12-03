@@ -456,6 +456,7 @@ export const en: Strings = {
     footerWeb: '%{privacy} · %{terms} · %{imprint}',
     signIn: 'By signing in you accept the %{terms}. How we handle your data: %{privacy}.',
     partnerRequest: 'By sending this you accept the %{partners} and the %{privacy} notice.',
+    partnerTerms: 'By tapping “Accept” you accept the %{partners} for your place.',
   },
   settings: {
     appearance: 'Appearance',

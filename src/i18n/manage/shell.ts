@@ -19,6 +19,24 @@ export const de = {
   // The venue's tabs (screens/manage/venue/shell.tsx) and the way out of a tab's first page.
   tab: { today: 'Heute', program: 'Programm', messages: 'Nachrichten', place: 'Place', unread: { one: '1 ungelesen', other: '%{count} ungelesen' } },
   leave: { list: 'Zu allen Places', app: 'Zurück zur App' },
+  // The venue area waits for the Partnerbedingungen (venue/terms.tsx): new venues, and everyone again when they change.
+  terms: {
+    page: 'Partnerbedingungen',
+    title: 'Einmal kurz zustimmen',
+    body: 'Bevor es mit %{name} weitergeht, brauchen wir dein Okay zu unseren Partnerbedingungen. Das Wichtigste in Kürze:',
+    waiting: 'Bevor es mit %{name} weitergeht, muss jemand mit Inhaber-Rechten unseren Partnerbedingungen zustimmen. Sag ihm Bescheid. Das Wichtigste in Kürze:',
+    // Short and friendly, but every line must hold against the text (src/screens/legal/index.tsx PARTNERS): a rosier summary can void the clause.
+    points: {
+      free: { title: 'Kostenlos', text: 'Place, Events, Bilder und Follower kosten nichts. Gebühren gibt es nur, wenn ihr extra zustimmt.' },
+      seen: { title: 'Wir machen euch sichtbar', text: 'In der App, auf mitda.de und auf Instagram, mit euren Bildern und Texten, auch denen von eurer Website und euren Profilen.' },
+      control: { title: 'Ihr behaltet die Kontrolle', text: 'Ein Bild soll weg? Sagt Bescheid, nach drei Werktagen ist es raus. Aufhören könnt ihr jederzeit.' },
+      true: { title: 'Was von euch kommt, stimmt', text: 'Eure Angaben sind richtig, und ihr dürft die Bilder zeigen, die ihr nutzt.' },
+      data: { title: 'Keine Daten verkauft', text: 'Wir verkaufen keine Daten, weder eure noch die eurer Gäste.' },
+    },
+    read: 'Alles lesen',
+    accept: 'Zustimmen',
+    accepting: 'Einen Moment …',
+  },
   links: { add: 'Link hinzufügen', addHint: 'Füg den Link ein. Titel und Bild holen wir selbst.', inFeed: 'In Entdecken' },
   // "Heute" (home.tsx): one line under the name while the venue is setting up, and the blocks of the page.
   home: {
@@ -299,6 +317,22 @@ export const en: typeof de = {
   standing: { live: 'Everything goes live at once', setup: 'Setting up: we take a quick look at the first entries', suspended: 'Paused. Write to us if you have questions.' },
   tab: { today: 'Today', program: 'Programme', messages: 'Messages', place: 'Place', unread: { one: '1 unread', other: '%{count} unread' } },
   leave: { list: 'To all Places', app: 'Back to the app' },
+  terms: {
+    page: 'Partner terms',
+    title: 'One quick yes',
+    body: 'Before you go on with %{name}, we need your okay to our partner terms. The gist:',
+    waiting: 'Before you go on with %{name}, someone with owner rights has to accept our partner terms. Let them know. The gist:',
+    points: {
+      free: { title: 'Free', text: 'Your place, events, pictures and followers cost nothing. Fees only if you agree to them separately.' },
+      seen: { title: 'We get you seen', text: 'In the app, on mitda.de and on Instagram, with your pictures and texts, also those from your website and profiles.' },
+      control: { title: 'You stay in control', text: 'Want a picture gone? Tell us, it’s out within three working days. You can stop any time.' },
+      true: { title: 'What you give us is right', text: 'Your details are correct, and you may show the pictures you use.' },
+      data: { title: 'No data sold', text: 'We sell no data, neither yours nor your guests’.' },
+    },
+    read: 'Read it all',
+    accept: 'Accept',
+    accepting: 'One moment …',
+  },
   links: { add: 'Add a link', addHint: 'Paste the link. We fetch the title and picture ourselves.', inFeed: 'In Discover' },
   home: {
     line: {

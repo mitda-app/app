@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.42.0",
+    "version": "1.43.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -156,19 +156,22 @@
               "name": "HeuteAbend",
               "displayName": "Heute Abend",
               "description": "Was heute Abend geht, mit Gruppendeal.",
-              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true }
+              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true },
+              "android": null
             },
             {
               "name": "AlsNaechstes",
               "displayName": "Als Nächstes",
               "description": "Dein nächster Plan: wann und wo.",
-              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true }
+              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true },
+              "android": null
             },
             {
               "name": "Crew",
               "displayName": "Crew",
               "description": "Wer aus deiner Crew heute unterwegs ist.",
-              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true }
+              "ios": { "supportedFamilies": ["systemSmall", "systemMedium", "accessoryRectangular", "accessoryInline"], "contentMarginsDisabled": true },
+              "android": null
             }
           ]
         }

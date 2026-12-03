@@ -477,6 +477,7 @@ export const de = {
     footerWeb: '%{privacy} · %{terms} · %{imprint}',
     signIn: 'Mit der Anmeldung akzeptierst du die %{terms}. Wie wir mit deinen Daten umgehen, steht im %{privacy}.',
     partnerRequest: 'Mit dem Absenden akzeptierst du die %{partners} und den %{privacy}.',
+    partnerTerms: 'Mit „Zustimmen“ akzeptierst du die %{partners} für euren Place.',
   },
   settings: {
     appearance: 'Darstellung',

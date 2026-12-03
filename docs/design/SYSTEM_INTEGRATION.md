@@ -53,7 +53,7 @@ The "going out" moment is exactly what Live Activities are for: the planner is o
 
 ## Home-screen widgets
 
-Built 2026-11-30 for iOS (owner: Heute Abend, Als Nächstes and Crew first; the photo fills the widget when there is one; a tap opens the app). Not yet tried on a device. Code: `src/widgets/`.
+Built 2026-11-30 for iOS only: each widget sets `"android": null` in app.json, else Android lists it as an empty box (owner: Heute Abend, Als Nächstes and Crew first; the photo fills the widget when there is one; a tap opens the app). Not yet tried on a device. Code: `src/widgets/`.
 
 | Widget | Shows | Without data | Tap |
 |---|---|---|---|

@@ -30,6 +30,7 @@ const illustrations = {
   'one-way-sign': { src: require('@/assets/images/illustrations/one-way-sign.png'), ar: 280 / 684 },
   'shovel-sand': { src: require('@/assets/images/illustrations/shovel-sand.png'), ar: 464 / 744 },
   'round-table': { src: require('@/assets/images/illustrations/round-table.png'), ar: 732 / 913 },
+  'treasure-map': { src: require('@/assets/images/illustrations/treasure-map.png'), ar: 526 / 321 },
 };
 
 export type IllustrationName = keyof typeof illustrations;

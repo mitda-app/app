@@ -109,6 +109,9 @@ export async function requireRole(ctx: QueryCtx, organizerId: Id<'organizers'>, 
   throw new ConvexError('forbidden');
 }
 
+/** The Partnerbedingungen in force (src/screens/legal/index.tsx). Raise it when they change: every venue's owner accepts again. */
+export const PARTNER_TERMS = '2026-12';
+
 /** Manager access to an organizer whose id arrived from a URL: a malformed id is the same as a foreign one. */
 export async function gateManager(ctx: QueryCtx, organizerId: string) {
   const id = ctx.db.normalizeId('organizers', organizerId);

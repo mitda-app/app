@@ -86,6 +86,7 @@ import type * as lib_links from "../lib/links.js";
 import type * as lib_live from "../lib/live.js";
 import type * as lib_loginCode from "../lib/loginCode.js";
 import type * as lib_mail from "../lib/mail.js";
+import type * as lib_mailHtml from "../lib/mailHtml.js";
 import type * as lib_manage from "../lib/manage.js";
 import type * as lib_match from "../lib/match.js";
 import type * as lib_notify from "../lib/notify.js";
@@ -248,6 +249,7 @@ declare const fullApi: ApiFromModules<{
   "lib/live": typeof lib_live;
   "lib/loginCode": typeof lib_loginCode;
   "lib/mail": typeof lib_mail;
+  "lib/mailHtml": typeof lib_mailHtml;
   "lib/manage": typeof lib_manage;
   "lib/match": typeof lib_match;
   "lib/notify": typeof lib_notify;

@@ -15,6 +15,8 @@ import { WebTabs } from '@/components/web-tabs';
 import { icons, tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
 
+import { TermsGate } from './terms';
+
 const web = process.env.EXPO_OS === 'web';
 const ios = process.env.EXPO_OS === 'ios';
 
@@ -59,11 +61,13 @@ export const useOrg = () => {
 /** /manage/[org]: the venue's tabs. Staff and `all` get the "Heute" stack alone, without a tab bar. */
 export function VenueTabs({ org }: { org: string }) {
   const brand = useBrand();
-  const { mine, tabs } = useVenue(org);
+  const { mine, membership, staff, tabs } = useVenue(org);
   // Asked here once for the badge; the conversation marks itself read when it opens.
   const unread = useQuery(api.threads.unread, tabs ? { organizerId: org } : 'skip') ?? 0;
   // Who it is decides which navigator there is: nothing is mounted before that is known, so no screen starts twice.
   if (org !== 'all' && !mine) return <ThemedView style={{ flex: 1 }} />;
+  // Staff keep "Heute": redeeming at the door must never wait for paperwork.
+  if (membership?.termsDue && !staff) return <TermsGate org={org} name={membership.name} owner={membership.role === 'owner'} />;
   if (!tabs) return <Slot />;
   if (web) {
     return (

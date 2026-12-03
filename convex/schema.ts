@@ -473,6 +473,7 @@ export default defineSchema({
     stageAt: v.optional(v.number()), // … and since when: "stuck longest" in the admin's venue list
     note: v.optional(v.string()), // admins only
     awarenessApproved: v.optional(v.array(v.string())), // signals an admin approved on one of its events: later events need no new check
+    terms: v.optional(v.object({ version: v.string(), at: v.number(), by: v.id('users') })), // the Partnerbedingungen an owner accepted (lib/access PARTNER_TERMS)
   }).index('by_city', ['cityId']),
 
   memberships: defineTable({ userId: v.id('users'), organizerId: v.id('organizers'), role })

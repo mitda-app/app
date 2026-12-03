@@ -65,6 +65,17 @@ Goal: use venues' and organisers' pictures as widely as the law lets us, includi
 
 Limits no clause fixes: a venue can only grant what it holds. A photographer's picture on a venue's website may carry only a licence for that website; the warranty and indemnity move that risk to the venue, they don't remove it. Pictures of artists, DJs and bands from their agencies are usually press photos for promoting the event, which this use is.
 
+### Accepting the terms
+
+Owner decision 2026-12-03: before 2026-12, no venue accepted the Partnerbedingungen (only the in-app join form had a "Mit dem Absenden akzeptierst du …" line; claims, the public form and admin-made venues had nothing).
+
+- **Gate in Mein Place:** while `organizers.terms.version` is not `PARTNER_TERMS` (`convex/lib/access.ts`), `/manage/<org>` shows `TermsGate` (`src/screens/manage/venue/terms.tsx`) instead of the tabs. An owner taps "Zustimmen" (`team.acceptTerms`); managers are told to ask an owner. Staff are never stopped: redeeming at the door can't wait for paperwork. The house venue has nothing to accept.
+- **The gist on the gate** (owner, 2026-12-03): five short rows (free, seen everywhere with your pictures, you stay in control, what you give us is right, no data sold) and "Alles lesen". Friendly, but each line must hold against the text: a summary rosier than the terms can make a clause a surprise (§ 305c BGB) or misleading (§ 5 UWG). Change `manage.shell.terms.points` with the terms.
+- **Stored:** version, time and the accepting user on the venue, plus an audit row (`team.acceptTerms`). Admins can't accept for a venue.
+- **Changed terms:** raise `PARTNER_TERMS` (and `UPDATED` in the texts); every venue sees the gate again. That is the in-app consent § 12 promises; consent makes the 30 days' notice unnecessary, but tell partners by mail anyway.
+- **Blocking**, for existing partners too (owner, 2026-12-03). Declining means mailing us; § 11 lets them end the contract.
+- **Limits:** older app builds don't know the gate and keep working (the server doesn't refuse their writes, see RELEASE.md); the web always has it. Ask the lawyer whether a click-to-accept is enough for B2B terms (it usually is, § 310 Abs. 1 BGB).
+
 ### Bildfreigabe (for venues that are not partners)
 
 For venues whose events we read but who have no account. Send by mail; a reply "Ja, passt" in text form is enough. Keep the reply (mailbox or a note on the place).
@@ -78,7 +89,7 @@ For venues whose events we read but who have no account. Send by mail; a reply "
 ## Open before launch
 
 - [ ] **Pictures from sources** (owner, 2026-11-29, [FINDS.md](FINDS.md#pictures)): found events show the source's own event picture with an automatic credit. A credit is not a licence. Partners are covered by [picture rights](#picture-rights-owner-2026-12-02); venues we only read need the [Bildfreigabe](#bildfreigabe-for-venues-that-are-not-partners) before launch, or a lawyer's OK for the credit-and-takedown approach.
-- [ ] **Picture rights** ([below](#picture-rights-owner-2026-12-02)): have the lawyer check Partnerbedingungen § 5 (scope under § 31 Abs. 5 UrhG, § 307 BGB, the credit waiver under § 13 UrhG, passing rights to platforms) and the Bildfreigabe. Partners who joined before December 2026 get § 5 only after 30 days' notice (§ 12): send it with the next partner mail.
+- [ ] **Picture rights** ([below](#picture-rights-owner-2026-12-02)): have the lawyer check Partnerbedingungen § 5 (scope under § 31 Abs. 5 UrhG, § 307 BGB, the credit waiver under § 13 UrhG, passing rights to platforms) and the Bildfreigabe. Existing partners accept it through the [gate](#accepting-the-terms) (consent instead of the 30 days' notice of § 12).
 
 - [x] Address and phone in `OPERATOR` (2026-11-26).
 - [ ] Mailbox hallo@mitda.de must exist and be read (it's the DSA contact point and the report address).

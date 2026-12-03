@@ -19,7 +19,7 @@ const underline = { textDecorationLine: 'underline' } as const;
  * @not Any other footnote or hint (`ThemedText`, `caption`). "Stimmt was nicht?" (`reportItem` in the page's `PageMenu`). The way to a legal page from settings (`ListRow` with `href`).
  * @limit The wording comes from the `legal.*` strings: another wording is a new `note`, never text passed in. The app's bare footer is links only, each a full touch target.
  */
-export function LegalNote({ note, style }: { note?: 'signIn' | 'partnerRequest'; style?: StyleProp<TextStyle> }) {
+export function LegalNote({ note, style }: { note?: 'signIn' | 'partnerRequest' | 'partnerTerms'; style?: StyleProp<TextStyle> }) {
   const key = note ?? (process.env.EXPO_OS === 'web' ? 'footerWeb' : 'footer');
   // Odd parts are page names (split on the markers around them).
   const parts = t(`legal.${key}`, marks).split(MARK);

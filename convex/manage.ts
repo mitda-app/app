@@ -4,7 +4,7 @@ import { ConvexError, v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { approvedEdit } from './admin';
-import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, requireRole, TRUST_AFTER } from './lib/access';
+import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, PARTNER_TERMS, requireRole, TRUST_AFTER } from './lib/access';
 import { claim, formState } from './lib/awareness';
 import { publicDeal } from './lib/deals';
 import { noteEdit } from './lib/findStats';
@@ -189,7 +189,8 @@ export const myOrganizers = query({
     const organizers = await Promise.all(
       memberships.map(async (m) => {
         const o = await ctx.db.get(m.organizerId);
-        return o && { _id: o._id, name: o.name, role: m.role, trusted: isTrusted(o), status: o.status };
+        // termsDue: the venue area waits until an owner accepts the current Partnerbedingungen (the house has none to accept).
+        return o && { _id: o._id, name: o.name, role: m.role, trusted: isTrusted(o), status: o.status, termsDue: !o.isHouse && o.terms?.version !== PARTNER_TERMS };
       }),
     );
     return { isAdmin: user.isAdmin ?? false, organizers: organizers.filter((o) => o !== null) };

@@ -3,7 +3,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Id } from './_generated/dataModel';
 import { mutation, query, type QueryCtx } from './_generated/server';
-import { audit, authUserId, membershipOf, requireRole, requireUser, roleCovers } from './lib/access';
+import { audit, authUserId, membershipOf, PARTNER_TERMS, requireRole, requireUser, roleCovers } from './lib/access';
 import { hit } from './lib/rateLimit';
 import { INVITE_TTL, isLastOwner } from './lib/team';
 import { HOUR } from './lib/time';
@@ -132,6 +132,17 @@ export const acceptInvite = mutation({
     await ctx.db.patch(row._id, { usedBy: user._id });
     await audit(ctx, { user }, 'team.join', { organizerId: row.organizerId, target: membershipId, detail: row.role });
     return { organizerId: row.organizerId };
+  },
+});
+
+/** An owner accepts the current Partnerbedingungen for the venue (docs/tech/LEGAL.md "Accepting the terms"). Admins can't do it for them. */
+export const acceptTerms = mutation({
+  args: { organizerId: v.id('organizers') },
+  handler: async (ctx, { organizerId }) => {
+    const access = await requireRole(ctx, organizerId, 'owner');
+    if (access.asAdmin) throw new ConvexError('forbidden');
+    await ctx.db.patch(organizerId, { terms: { version: PARTNER_TERMS, at: Date.now(), by: access.user._id } });
+    await audit(ctx, access, 'team.acceptTerms', { organizerId, target: organizerId, detail: PARTNER_TERMS });
   },
 });
 
