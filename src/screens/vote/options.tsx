@@ -10,6 +10,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 import type { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { ladder, leading, MAX_VOTERS, planState } from '@convex/lib/plan';
+import { CITY_TZ, DAY, sameNight } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
@@ -28,9 +29,18 @@ import { formatPrice, formatPriceLevel, formatShort } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName, savedName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
+import { nightWeekday } from '@/utils/night';
 import { postVote, type VoteError } from '@/utils/site';
+import { perkText } from '@convex/lib/perk';
 
 export type PlanView = NonNullable<FunctionReturnType<typeof api.plans.get>>;
+
+/**
+ * The day word for an evening, the same on the vote page's headline and in the share sheet: "Heute", "Morgen", else the
+ * weekday. By nights (a night runs to 06:00). Not for text or pictures that travel: those keep the weekday or date.
+ */
+export const eveningDay = (ms: number, now: number) =>
+  sameNight(ms, now, CITY_TZ) ? t('feed.range.tonight') : sameNight(ms - DAY, now, CITY_TZ) ? t('feed.range.tomorrow') : nightWeekday(ms);
 
 // An option is an event or a place (docs/tech/SHARING.md "Places in a plan"). What differs between the two, in one place:
 type Kind = 'event' | 'place';
@@ -57,7 +67,11 @@ export function leaders(plan: PlanView) {
 }
 
 /** The plan's deal for this viewer: it follows its planner, and a guest known to be too young gets the alcohol-free variant. */
-export const dealOf = (o: Pick<PlanView['options'][number], 'deal'>, age: number | undefined) => (o.deal && dealFor(o.deal, age)?.deal) || null;
+export const dealOf = (o: Pick<PlanView['options'][number], 'deal'>, age: number | undefined) => {
+  const deal = o.deal && dealFor(o.deal, age)?.deal;
+  // Worded here once (`perkText`), for every line of the vote and the plans that names a perk.
+  return deal ? { ...deal, perk: perkText(deal.perk), tiers: deal.tiers.map((tier) => ({ ...tier, perk: perkText(tier.perk) })) } : null;
+};
 
 /** Why the server did not take an answer, one honest line each: "try again" only where trying again can work. */
 const refusal = (failed: VoteError) =>

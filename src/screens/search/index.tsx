@@ -6,7 +6,7 @@ import Animated from 'react-native-reanimated';
 import type { SearchBarCommands } from 'react-native-screens';
 
 import { api } from '@convex/_generated/api';
-import { fold, MIN_QUERY } from '@convex/lib/search';
+import { labelHits, MIN_QUERY } from '@convex/lib/search';
 import { HOUR, NIGHT_CUT_H } from '@convex/lib/time';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
@@ -26,6 +26,7 @@ import { useKept } from '@/hooks/use-kept';
 import { useNear } from '@/hooks/use-near';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
+import { de } from '@/i18n/de';
 import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
 import { kmIn, originOf, placeLabel, townIn, townsWithin, useFilters, useWhen } from '@/screens/feed/filters';
 import { CATEGORIES, type Category } from '@/utils/categories';
@@ -120,8 +121,9 @@ export function Search() {
   }, [text, router]);
 
   const active = text.length >= MIN_QUERY || category !== undefined;
-  // "Musik" finds music events: the labels are translated here, so the server gets the categories they name.
-  const labelHits = text.length >= MIN_QUERY ? CATEGORIES.filter((c) => fold(t(`category.${c}`)).includes(fold(text))) : [];
+  // "Musik" finds music events: the labels are translated here, so the server gets the categories they name (in the
+  // app's language and in German, the language of the entries), and apart those a typo away ("cafee").
+  const labels = labelHits(text.length >= MIN_QUERY ? text : '', CATEGORIES.map((c) => [c, [t(`category.${c}`), de.category[c]]] as const));
   const { slug, city } = useCity();
   // Where Entdecken is narrowed to, as `useFeed` sends it: one town, or the towns of a distance step.
   const filters = useFilters();
@@ -129,7 +131,7 @@ export function Search() {
   const km = kmIn(filters, slug);
   const scope = { citySlug: slug, town: townIn(filters, slug), towns: km !== undefined && city ? townsWithin(city, originOf(city, from), km) : undefined };
   const narrowedTo = placeLabel(filters, { slug, city });
-  const found = useQuery(api.search.find, active ? { ...scope, now, text, category, labelHits } : 'skip');
+  const found = useQuery(api.search.find, active ? { ...scope, now, text, category, labelHits: labels.exact, labelTypos: labels.typos } : 'skip');
   // A search was run, not just the tab opened (`trackUse`: once per session).
   useEffect(() => {
     if (active) trackUse('search', slug);

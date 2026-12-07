@@ -31,14 +31,13 @@ import { planEntry } from '@/screens/plans/calendar';
 import { formatDayDate } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, rememberPlan } from '@/utils/guest';
-import { nightWeekday } from '@/utils/night';
 
 import { AboutMitda } from './about';
 import { EveningVote } from './evening';
 import { ManageLink, useClaim } from './manage-link';
 import { NameBar } from './name-bar';
 import { NextStep } from './next-step';
-import { body, bold, optionPath, useVote, VoteOptions, web, type PlanView } from './options';
+import { body, bold, eveningDay, optionPath, useVote, VoteOptions, web, type PlanView } from './options';
 
 // Plain web CSS: react-native-web passes it through. Typed loosely because RN's ViewStyle has no gradients.
 const webOnly = (style: Record<string, unknown>) => style as ViewStyle;
@@ -104,8 +103,8 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
     ? t('vote.headline')
     : sameNight(first, now, CITY_TZ)
       ? t('vote.posterToday')
-      : // The weekday of the evening, also for what starts after midnight.
-        t('vote.posterDay', { day: nightWeekday(first) });
+      : // "Morgen", else the weekday of the evening, also for what starts after midnight (the share sheet says the same).
+        t('vote.posterDay', { day: eveningDay(first, now) });
   // The poster line stays short (BRAND.md: at most two lines); who asks goes into the line under it.
   const headline = winner ? t('vote.fixedOn', { title: winner.title }) : past ? t('ask.overTitle') : question;
   const from = plan.creatorName && !plan.mine ? plan.creatorName : null;

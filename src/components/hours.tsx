@@ -5,10 +5,10 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { clock, hoursState, isUnset, openFor, spans, unconfirmed, weekGroups, type Hours, type Range } from '@convex/lib/hours';
+import { clock, dayRanges, hoursState, isUnset, openFor, spans, unconfirmed, weekGroups, type Hours, type Range } from '@convex/lib/hours';
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
-import { CITY_TZ, wallClock } from '@convex/lib/time';
+import { CITY_TZ, sameNight, wallClock } from '@convex/lib/time';
 import { ListRow, rowIndent } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { ThemedText } from '@/components/themed-text';
@@ -27,9 +27,17 @@ const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.fr
  * "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt",
  * by the clock of the moment it is drawn. On a public holiday the place entered no hours for: "Zeiten können abweichen".
  * `tz`: the region's time zone, where the caller has it.
+ * `day`: the card stands on another day's list (any instant of that day; tonight's is today). The line then speaks about
+ * that day and names it, since "Offen bis 23" and "Öffnet morgen" are about now: "Sa. 18–1" · "Sa. zu", and
+ * "Zeiten unbekannt" (which cards leave out) where that day is unanswered or a holiday nobody confirmed.
  */
-export function hoursLabel(hours: Hours | null | undefined, now = Date.now(), tz = CITY_TZ) {
+export function hoursLabel(hours: Hours | null | undefined, now = Date.now(), tz = CITY_TZ, day?: number) {
   if (!hours) return t('hours.unknown');
+  if (day !== undefined && !sameNight(day, now, tz)) {
+    const on = wallClock(day, tz);
+    const ranges = dayRanges(hours, on);
+    return ranges ? `${weekdayName(on.weekday, 'short')} ${ranges.length ? ranges.map(span).join(', ') : t('hours.closed')}` : t('hours.unknown');
+  }
   const w = wallClock(now, tz);
   if (unconfirmed(hours, w)) return t('hours.mayDiffer');
   const state = hoursState(hours, w);

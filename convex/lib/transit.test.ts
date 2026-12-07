@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clockAt, geocodeUrl, inArea, legUrl, nextDoor, nightEnd, pickHome, pickLeg, pickWay, planUrl, publishedUntil, toHome, toSpots, unpublished, wayWindow, type Itinerary } from './transit.ts';
+import { clockAt, geocodeUrl, leaveAt, inArea, legUrl, nextDoor, nightEnd, pickHome, pickLeg, pickWay, planUrl, publishedUntil, toHome, toSpots, unpublished, wayWindow, type Itinerary } from './transit.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (s: string) => Date.parse(s); // ISO with offset
@@ -82,7 +82,7 @@ const hours = (w: { since: number; until: number }) => (w.until - w.since) / 3_6
 
 test('wayWindow: from four hours before the moment (or now) to 03:00, searched into the morning', () => {
   const w = wayWindow(at('2026-11-27T23:30:00+01:00'), SEEN, TZ);
-  assert.deepEqual(w, { at: at('2026-11-27T23:30:00+01:00'), since: SEEN - 5 * 60_000, end: at('2026-11-28T03:00:00+01:00'), until: at('2026-11-28T07:00:00+01:00') });
+  assert.deepEqual(w, { at: at('2026-11-27T23:30:00+01:00'), since: SEEN, end: at('2026-11-28T03:00:00+01:00'), until: at('2026-11-28T07:00:00+01:00') });
   // Seen at 15:00 for an event ending 23:00: the search starts at 19:00, not at 14:55 (12 h, not 16).
   const early = wayWindow(at('2026-11-27T23:00:00+01:00'), at('2026-11-27T15:00:00+01:00'), TZ);
   assert.equal(early.since, at('2026-11-27T19:00:00+01:00'));
@@ -91,7 +91,8 @@ test('wayWindow: from four hours before the moment (or now) to 03:00, searched i
   assert.equal(wayWindow(at('2026-12-01T23:30:00+01:00'), SEEN, TZ).since, at('2026-12-01T19:30:00+01:00'));
   assert.equal(wayWindow(at('2026-11-28T01:30:00+01:00'), SEEN, TZ).end, at('2026-11-28T03:00:00+01:00'));
   // A moment in the past is now.
-  assert.equal(wayWindow(SEEN - 3_600_000, SEEN, TZ).at, SEEN - 5 * 60_000);
+  assert.equal(wayWindow(SEEN - 3_600_000, SEEN, TZ).at, SEEN);
+  assert.equal(wayWindow(SEEN - 60_000, SEEN, TZ).since, SEEN);
 });
 
 test('wayWindow: a moment from 03:00 to noon is morning, four hours from it and nothing "tonight"', () => {
@@ -138,6 +139,35 @@ test('pickWay: nothing after the moment gives the last one before it and the fir
   assert.deepEqual(way('2026-11-27T23:30:00+01:00', []), { kind: 'none' });
   assert.deepEqual(toHome({ kind: 'none' }), { kind: 'unknown' });
   assert.deepEqual(toHome({ kind: 'down' }), { kind: 'unknown' });
+});
+
+// The moment is when the person leaves the venue: the walk to the stop starts then (seen on a place page, 2026-12-07:
+// "Uhrzeit" 23:05 answered "22:57 Spätestens los" for a 23:22 ride 25 minutes away).
+test('pickWay: leaving for the ride is never before the moment, whatever the walk to its stop', () => {
+  const far = ride('27T23:22:00', '27T23:50:00', ['RB30'], { walk: 25 }); // leave 22:57
+  const near = ride('27T23:27:00', '27T23:55:00', ['4'], { walk: 8 }); // leave 23:19
+  const farLater = ride('27T23:52:00', '28T00:20:00', ['RB30'], { walk: 25 }); // leave 23:27
+  const all = [ride('27T22:10:00', '27T22:40:00', ['4'], { walk: 8 }), far, near, farLater, NIGHT[3]];
+  const leaves = (moment: string, now = SEEN) => {
+    const r = way(moment, all, now);
+    assert.ok(r.kind === 'next' && leaveAt(r.next) >= at(moment), moment);
+    return r.kind === 'next' ? r.next.departs : 0;
+  };
+  // A picked time: 23:05 skips the 23:22 (leave 22:57) and takes the 23:27 from the near stop.
+  assert.equal(leaves('2026-11-27T23:05:00+01:00'), at('2026-11-27T23:27:00+01:00'));
+  // Exactly its leave time still fits; a minute later does not.
+  assert.equal(leaves('2026-11-27T22:57:00+01:00'), at('2026-11-27T23:22:00+01:00'));
+  assert.equal(leaves('2026-11-27T22:58:00+01:00'), at('2026-11-27T23:27:00+01:00'));
+  // "Zum Ende": the event ends 23:20, the 23:27 would mean leaving at 23:19.
+  assert.equal(leaves('2026-11-27T23:20:00+01:00'), at('2026-11-27T23:52:00+01:00'));
+  // "Jetzt" at 23:00: leaving cannot be in the past, so not the 23:22 (leave 22:57), also with a phone's clock behind.
+  const now = at('2026-11-27T23:00:00+01:00');
+  assert.equal(leaves('2026-11-27T23:00:00+01:00', now), at('2026-11-27T23:27:00+01:00'));
+  const behind = way('2026-11-27T22:56:00+01:00', all, now);
+  assert.ok(behind.kind === 'next' && behind.next.departs === at('2026-11-27T23:27:00+01:00') && leaveAt(behind.next) >= now);
+  // The last one before the moment must still be reachable from now: at 23:00, only the far 23:22 before a 23:10 end is no answer.
+  const before = way('2026-11-27T23:10:00+01:00', [far, NIGHT[4]], now);
+  assert.ok(before.kind === 'gone' && before.first.departs === at('2026-11-28T05:12:00+01:00'));
 });
 
 test('clockAt: a picked time of day is the first one from the anchor on', () => {

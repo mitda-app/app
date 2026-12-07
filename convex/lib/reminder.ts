@@ -3,7 +3,9 @@
 import { v } from 'convex/values';
 
 import { deTime, fromWallClock, HOUR, MIN, wallClock } from './time.ts';
-import type { Connection, HomeAnswer } from './transit.ts';
+import { leaveAt, type Connection, type HomeAnswer } from './transit.ts';
+
+export { leaveAt };
 
 
 const connection = v.object({
@@ -36,7 +38,6 @@ export type Step = 'afternoon' | 'm60' | 'm30' | 'm10' | 'go' | 'end' | 'moved';
 export const STEPS: Step[] = ['afternoon', 'm60', 'm30', 'm10', 'go', 'end', 'moved'];
 
 export const lastOf = (a: HomeAnswer): Connection | null => (a.kind === 'last' ? a.last : null);
-export const leaveAt = (c: Connection) => c.departs - c.walkMin * MIN;
 
 /** When the "time to go" push comes (m30, or m10 once m30 is past, see `decide`); null when none will. */
 export function remindAt(answer: HomeAnswer, now = Date.now()): number | null {

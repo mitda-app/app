@@ -9,7 +9,7 @@ import { hasSignal } from './lib/awareness';
 import { byPlace, dealAt, dealTeaser, pickDeal, standingDeal } from './lib/deals';
 import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
-import { dealIn, inCategories, inPrice, onePerPlace } from './lib/feed';
+import { dealIn, inCategories, inPrice, onePerPlace, placeInPrice } from './lib/feed';
 import { imageFor } from './lib/images';
 import { proofOf } from './lib/hype';
 import { openAt, openRank } from './lib/hours';
@@ -360,9 +360,7 @@ async function placesFor(ctx: QueryCtx, args: ObjectType<typeof placeArgs>, limi
     if (args.solo && !isSolo(null, place)) return false;
     if (args.awareness && !hasSignal(place)) return false;
     if (followed && !followed.has(place._id)) return false;
-    // A Place has a price level, no price: under "Kostenlos" and "bis 10 €" only one tagged free stays.
-    if ((args.free || args.priceMax !== undefined) && !place.tags.includes('free')) return false;
-    if (args.priceLevel !== undefined && place.priceLevel !== args.priceLevel) return false;
+    if (!placeInPrice(place, args)) return false;
     if (args.indoor && place.setting === 'outdoor') return false;
     if (args.outdoor && place.setting === 'indoor') return false;
     if (args.alcoholFree && !place.tags.includes('alcohol_free_friendly')) return false;

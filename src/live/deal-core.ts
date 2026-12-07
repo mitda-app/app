@@ -2,6 +2,7 @@
 // It gets the guest to the bar and into the redeem screen in time. It is not the proof: no live code, no sign of the night.
 // No app imports here, so `node --test src/live/deal-core.test.ts` runs it directly.
 import type { AndroidSpec } from './heimweg-core.ts';
+import { perkText } from '../../convex/lib/perk.ts';
 
 export const DEAL_LIVE_NAME = 'Deal';
 /** "Eingelöst." / "Abgelaufen." stays this long, then the surface goes. */
@@ -33,7 +34,7 @@ export function dealLiveState(r: Row, state: ScreenState, o: { mark: string; hm:
   const on = state === 'live' || state === 'done';
   return {
     mark: o.mark,
-    perk: r.perk,
+    perk: perkText(r.perk),
     checkId: r.checkId,
     trial: r.trial,
     until: on ? r.showUntil : (r.claimedUntil ?? 0),

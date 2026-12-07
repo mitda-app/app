@@ -35,7 +35,7 @@ export const FLAGS = {
 } as const satisfies Record<string, FlagSpec>;
 ```
 
-The first real flag is `dealClaims`, checked in `redemptions.claim` and `redemptions.activate`: off, both throw `deal unavailable`, which every build already shows.
+The first real flag is `dealClaims`, checked in `redemptions.claim` and `redemptions.activate`: off, both throw `deal unavailable`, which every build already shows. `googleSheet` (release, off) is Android's Google account sheet ([AUTH.md](AUTH.md) "Google, Android build"): read by the sign-in buttons and by `auth.startGoogleNative`, which answers `null` instead of throwing, because off means "use the browser", not an error.
 
 - `useFlag('heimwegLive')` and `flagOn(ctx, 'dealClaims')` take only keys from this list: a typo does not compile.
 - **A key is never renamed or reused.** Builds out there hold the old name forever ([RELEASE.md](RELEASE.md)). A removed key moves to `RETIRED` in the same file.

@@ -31,7 +31,8 @@ const dealWords = (deal: Doc<'deals'>) => [deal.title, deal.titleAlcoholFree, ..
  * `text` is matched against the title; the place, the organizer, the programme's acts and stages, the deal's title and
  * perks; the address and the description (and its translation). Ranked before the cut (`ranked`): the title before the
  * other names before the running text, sooner before later; one typo per word counts only when nothing fits as typed.
- * `labelHits` = the categories whose (translated) label the client found the text in, so "Musik" finds music events.
+ * `labelHits` = the categories whose (translated) label the client found the text in, so "Musik" finds music events;
+ * `labelTypos` = those it found one typo away ("cafee"), counted only in the typo pass (`labelHits` in lib/search.ts).
  * `category` narrows to one category (the chips).
  * A series shows its next date only. Rows are the feed's cards, without weather; the events come back by date, as shipped builds list them by day.
  */
@@ -43,6 +44,7 @@ export const find = query({
     text: v.string(),
     category: v.optional(v.string()),
     labelHits: v.optional(v.array(v.string())),
+    labelTypos: v.optional(v.array(v.string())),
   },
   handler: async (ctx, args) => {
     const text = args.text.trim().slice(0, MAX_TEXT);
@@ -66,10 +68,11 @@ export const find = query({
     const organizer = new Map<string, string>(organizers.filter((o) => o.status === 'active' && !o.isHouse).map((o) => [o._id, o.name]));
     const by = (id: string | undefined) => (id ? organizer.get(id) : undefined);
 
-    const opts = <T>(doc: (item: T) => { categories: string[] }) => ({
+    const opts = <T>(doc: (item: T) => { categories: string[] }, typos: boolean) => ({
       limit: LIMIT,
+      typos,
       only: (item: T) => !args.category || doc(item).categories.includes(args.category),
-      also: (item: T) => (args.labelHits ?? []).some((c) => doc(item).categories.includes(c)),
+      also: (item: T) => [...(args.labelHits ?? []), ...((typos && args.labelTypos) || [])].some((c) => doc(item).categories.includes(c)),
     });
     // Soonest first: equals keep that order.
     const events = upcoming
@@ -85,7 +88,7 @@ export const find = query({
       ],
       text: [place?.address, event.description, event.descriptionAlt?.text],
     });
-    const findEvents = (typos: boolean) => ranked(text, events, eventFields, { ...opts<(typeof events)[number]>((x) => x.event), typos, once: (x) => x.event.seriesId });
+    const findEvents = (typos: boolean) => ranked(text, events, eventFields, { ...opts<(typeof events)[number]>((x) => x.event, typos), once: (x) => x.event.seriesId });
     // By the alphabet among equals ("Bar Eins" still before a bar found by its category: a name scores, a category doesn't).
     const places = allPlaces.filter((place) => inTown(place, args.town, args.towns)).sort((a, b) => a.name.localeCompare(b.name));
     const placeFields = (place: Doc<'places'>): Fields => ({
@@ -94,7 +97,7 @@ export const find = query({
       names: [by(place.organizerId), ...(dealsOf.get(place._id) ?? []).filter((d) => dealPhase(d, args.now, city.timezone) === null).flatMap(dealWords)],
       text: [place.address, place.description, place.descriptionAlt?.text],
     });
-    const findPlaces = (typos: boolean) => ranked(text, places, placeFields, { ...opts<Doc<'places'>>((x) => x), typos });
+    const findPlaces = (typos: boolean) => ranked(text, places, placeFields, opts<Doc<'places'>>((x) => x, typos));
 
     let foundEvents = findEvents(false);
     let foundPlaces = findPlaces(false);

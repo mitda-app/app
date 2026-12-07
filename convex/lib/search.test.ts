@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { IDEAS, ideasAsked, matches, near, ranked, relevance } from './search.ts';
+import { IDEAS, ideasAsked, labelHits, matches, near, ranked, relevance } from './search.ts';
 import { HOUR } from './time.ts';
 
 test('finds word parts, ignoring case, accents and ß', () => {
@@ -101,4 +101,35 @@ test('the ideas query answers only the full hour and our own words', () => {
   assert.ok(!ideasAsked(5 * HOUR, [...words].reverse()));
   assert.ok(!ideasAsked(5 * HOUR, [...words, 'x'.repeat(10_000)]));
   assert.ok(!ideasAsked(5 * HOUR, Array(100_000).fill('Karaoke')));
+});
+
+test('a mistyped category label names its category, apart from the ones named as typed', () => {
+  const labels = [
+    ['cafe', ['Café', 'Café']],
+    ['beergarden', ['Beer garden', 'Biergarten']],
+    ['quiz', ['Quiz', 'Quiz']],
+    ['bar', ['Bar', 'Bar']],
+  ] as const;
+  assert.deepEqual(labelHits('cafe', labels), { exact: ['cafe'], typos: [] });
+  assert.deepEqual(labelHits('cafee', labels), { exact: [], typos: ['cafe'] });
+  assert.deepEqual(labelHits('biergartn', labels), { exact: [], typos: ['beergarden'] });
+  assert.deepEqual(labelHits('Biergarten', labels), { exact: ['beergarden'], typos: [] });
+  // Not a category: the title's own typo pass finds "Kneipenquiz". Short words and other words name nothing.
+  assert.deepEqual(labelHits('kneipenquizz', labels), { exact: [], typos: [] });
+  assert.ok(relevance('kneipenquizz', { title: ['Kneipenquiz im Atomino'] }, true)! > 0);
+  assert.deepEqual(labelHits('bat', labels), { exact: [], typos: [] });
+  assert.deepEqual(labelHits('cafee weltecho', labels), { exact: [], typos: [] });
+  assert.deepEqual(labelHits('', labels), { exact: [], typos: [] });
+});
+
+test('in the typo pass a mistyped category brings its entries, behind a name the typo fits', () => {
+  const places = [
+    { name: 'Cortina', categories: ['cafe'] },
+    { name: 'Restaurant und Cafe ankh', categories: ['food'] },
+    { name: 'Atomino', categories: ['club'] },
+  ];
+  const typos = ['cafe'];
+  const find = (pass: boolean) => ranked('cafee', places, (p) => ({ title: [p.name] }), { limit: 9, typos: pass, also: (p) => pass && typos.some((c) => p.categories.includes(c)) }).map((x) => x.item.name);
+  assert.deepEqual(find(false), []);
+  assert.deepEqual(find(true), ['Restaurant und Cafe ankh', 'Cortina']);
 });

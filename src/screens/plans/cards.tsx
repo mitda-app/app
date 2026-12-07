@@ -39,6 +39,7 @@ import { formatDay, formatShort, formatTime } from '@/utils/format';
 
 import { planEntry, type CalendarStop } from './calendar';
 import { EveningRows } from './evening-rows';
+import { perkText } from '@convex/lib/perk';
 
 export type Plan = FunctionReturnType<typeof api.plans.mine>[number];
 /** What `Media` needs of an entry, as the queries hand it out. */
@@ -219,7 +220,7 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
                     {/* Not plum: it is 3.8:1 on flamingo. The icon says "deal". */}
                     <Icon name="deal" size="inline" color={poster.fg} />
                     <ThemedText variant="label" style={{ color: poster.fg, flex: 1 }}>
-                      {t('feed.deal', { count: item.deal.minGroupSize, perk: item.deal.perk })}
+                      {t('feed.deal', { count: item.deal.minGroupSize, perk: perkText(item.deal.perk) })}
                     </ThemedText>
                   </Animated.View>
                 ) : null}

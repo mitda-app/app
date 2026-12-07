@@ -24,7 +24,7 @@ import { useAge } from '@/hooks/use-age';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { CrewNotifyButton } from '@/screens/crew';
-import { optionPrice } from '@/screens/vote/options';
+import { eveningDay, optionPrice } from '@/screens/vote/options';
 import { formatDay, formatShort, formatTime } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName } from '@/utils/guest';
@@ -34,21 +34,22 @@ import { nightWeekday } from '@/utils/night';
 import { publicUrl, shareLink } from '@/utils/share';
 import { syncPushToken } from '@/utils/push';
 import { cardUrl } from '@/utils/site';
+import { perkText } from '@convex/lib/perk';
 
 type Plan = NonNullable<FunctionReturnType<typeof api.plans.get>>;
 // Plans whose "Wann?" was already lined up with their first event this session (ShareSheet).
 const aligned = new Set<string>();
 
 /** One evening (SHARING.md "One evening, yes or no"): its day, then the stops in order: "Samstag", "19:00 Aaltra", … */
-const eveningLines = (stops: NonNullable<Plan['evening']>['stops']) => [nightWeekday(stops[0].at), ...stops.flatMap((s) => (s.title ? `${formatTime(s.at)} ${s.title}` : []))];
+const eveningLines = (stops: NonNullable<Plan['evening']>['stops'], day: string) => [day, ...stops.flatMap((s) => (s.title ? `${formatTime(s.at)} ${s.title}` : []))];
 
 /** Option B text (SHARING.md): short option lines that fit WhatsApp poll options, link at the end. */
 function planText(plan: Plan, link: string, age: number | undefined) {
-  // A yes/no on one evening is no poll: the stops and the link.
-  if (plan.evening) return [t('ask.shareTitle'), ...eveningLines(plan.evening.stops), `${t('share.textLink')} ${link}`].join('\n');
+  // A yes/no on one evening is no poll: the stops and the link. The weekday, not "Heute": the text is read later too.
+  if (plan.evening) return [t('ask.shareTitle'), ...eveningLines(plan.evening.stops, nightWeekday(plan.evening.stops[0].at)), `${t('share.textLink')} ${link}`].join('\n');
   const lines = plan.options.map((o, i) => {
     const deal = o.deal && dealFor(o.deal, age)?.deal;
-    const detail = [formatShort(o.startsAt), optionPrice(o, true), deal ? t('feed.deal', { count: deal.minGroupSize, perk: deal.perk }) : null]
+    const detail = [formatShort(o.startsAt), optionPrice(o, true), deal ? t('feed.deal', { count: deal.minGroupSize, perk: perkText(deal.perk) }) : null]
       .filter(Boolean)
       .join(', ');
     return `${i + 1}) ${o.title}${o.placeName ? ` @ ${o.placeName}` : ''} – ${detail}`;
@@ -196,8 +197,11 @@ export function ShareSheet({ token }: { token: string }) {
     if (loaded) align();
   }, [loaded]);
   // What the plan holds, in the sheet's one line: the group votes on these. Events with their time; places get "Wann?".
+  // Fixed per mount, like "Wann?": the day word doesn't change under the thumb.
+  const [opened] = useState(Date.now);
   const holds = plan?.evening
-    ? eveningLines(plan.evening.stops).join('\n')
+    ? // The sheet is read now: the day word of the vote page's headline ("Heute", "Morgen", else the weekday).
+      eveningLines(plan.evening.stops, eveningDay(plan.evening.stops[0].at, opened)).join('\n')
     : plan?.options.map((o) => (o.kind === 'event' ? `${o.title} · ${formatShort(o.startsAt)}` : o.title)).join('\n');
   const path = `/v/${token}`;
   const { age } = useAge();

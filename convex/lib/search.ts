@@ -39,6 +39,21 @@ const MIN_FUZZY = 4;
 /** `word` with one typo is `token` or its start ("karoke" finds "Karaoke" and "Karaokeabend"). */
 const nearToken = (word: string, token: string) => [word.length - 1, word.length, word.length + 1].some((n) => near(word, token.slice(0, n)));
 
+/** `word` is one typo away from a word of `hay`, in either spelling. */
+const nearHay = (hay: Spelled, word: Spelled) => word[0].length >= MIN_FUZZY && ([0, 1] as const).some((form) => hay[form].split(/[^a-z0-9]+/).some((token) => nearToken(word[form], token)));
+
+/**
+ * The categories a query names by their label, so "Musik" finds music events. `labels`: per category every label to
+ * try (the app's language and German, which is what Places write in). `exact`: every word is in a label.
+ * `typos`: every word is in it or one typo away ("cafee", "biergartn"); the server counts these only in its typo pass.
+ */
+export function labelHits<C extends string>(text: string, labels: readonly (readonly [C, readonly string[]])[]) {
+  const words = wordsOf(text);
+  const hit = (near: boolean) => (words.length ? labels.filter(([, names]) => names.some((name) => words.every((word) => holds(hayOf([name]), word) || (near && nearHay(hayOf([name]), word))))).map(([c]) => c) : []);
+  const exact = hit(false);
+  return { exact, typos: hit(true).filter((c) => !exact.includes(c)) };
+}
+
 /** What an entry is searched by: its own name, the other names on it (place, organizer, acts, deal), and its running text. */
 export type Fields = { title: (string | undefined)[]; names?: (string | undefined)[]; text?: (string | undefined)[] };
 
@@ -56,7 +71,7 @@ export function relevance(query: string, fields: Fields, typos = false): number 
   const [title, names, text] = [fields.title, fields.names ?? [], fields.text ?? []].map(hayOf);
   let score = 0;
   for (const word of wordsOf(query)) {
-    const fuzzy = (hay: Spelled) => typos && word[0].length >= MIN_FUZZY && ([0, 1] as const).some((form) => hay[form].split(/[^a-z0-9]+/).some((token) => nearToken(word[form], token)));
+    const fuzzy = (hay: Spelled) => typos && nearHay(hay, word);
     const points = holds(title, word) ? TITLE : holds(names, word) ? NAMES : holds(text, word) ? TEXT : fuzzy(title) ? TITLE / 2 : fuzzy(names) ? NAMES / 2 : 0;
     if (!points) return null;
     score += points;

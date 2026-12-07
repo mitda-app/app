@@ -42,6 +42,7 @@ import { FIX_WAIT_MS, SEND_WAIT_MS, usableFix, within } from './fix';
 import { NearCard, useVenueNear } from './near-card';
 import { dealTerms, redeemCode, redeemError } from './offer';
 import { ScrollEdge } from '../../../modules/scroll-edge';
+import { perkText } from '@convex/lib/perk';
 
 // A redemption this young was just activated: the plum floods out of the ring and the perk pops (MOTION.md "Delight moments").
 const FRESH_MS = 5000;
@@ -217,7 +218,7 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
   const online = useConvexConnectionState().isWebSocketConnected;
   // "Too far" is answered by getting there: once the card says "Du bist da", that error is over. Others stay until the next hold.
   const error = failed && !(failed === 'too far' && near.kind === 'near') ? redeemError(failed) : undefined;
-  const tier = { minGroupSize: r.tier?.minGroupSize ?? r.groupSize, perk: r.perk, condition: r.condition, price: r.tier?.price, regularPrice: r.tier?.regularPrice };
+  const tier = { minGroupSize: r.tier?.minGroupSize ?? r.groupSize, perk: perkText(r.perk), condition: r.condition, price: r.tier?.price, regularPrice: r.tier?.regularPrice };
   const note = [...dealTerms(r.rules), r.finePrint].filter(Boolean).join(' · ');
 
   const go = async () => {
@@ -469,7 +470,7 @@ export function RedeemLive({ id }: { id: string }) {
             </ThemedText>
           </View>
           <Section>
-            <ListRow icon="deal" title={r.perk} subtitle={r.dealTitle ?? undefined} />
+            <ListRow icon="deal" title={perkText(r.perk)} subtitle={r.dealTitle ?? undefined} />
             {r.placeName ? <ListRow icon="place" title={r.placeName} /> : null}
             <ListRow icon="crew" title={group} />
             <ListRow icon="time" title={t('redeem.live.doneTitle', { time: when })} />
@@ -496,7 +497,7 @@ export function RedeemLive({ id }: { id: string }) {
           {/* One fixed sentence for the screen reader; the ticking parts below are for eyes only, so nothing is announced every second. */}
           <View
             accessible
-            accessibilityLabel={[t('redeem.live.a11y', { at: when, sign: sign ?? '', until: formatTime(r.showUntil) }), r.perk, details].join(' ')}
+            accessibilityLabel={[t('redeem.live.a11y', { at: when, sign: sign ?? '', until: formatTime(r.showUntil) }), perkText(r.perk), details].join(' ')}
             style={{ flex: 1, gap: space.xl }}>
             <View
               ref={ringRef}
@@ -522,7 +523,7 @@ export function RedeemLive({ id }: { id: string }) {
             <View style={{ gap: space.sm, alignItems: 'center' }}>
               <Pop play={fresh}>
                 <ThemedText variant="poster" accessibilityRole="header" aria-level={2} maxFontSizeMultiplier={posterMaxScale} style={{ color: on, textAlign: 'center' }}>
-                  {r.perk}
+                  {perkText(r.perk)}
                 </ThemedText>
               </Pop>
               <ThemedText variant="headline" style={{ color: muted, textAlign: 'center' }}>

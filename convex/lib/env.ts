@@ -8,6 +8,7 @@ export const env = {
   RESEND_API_KEY: read('RESEND_API_KEY'),
   AUTH_EMAIL_FROM: read('AUTH_EMAIL_FROM') || 'mitda <hallo@mitda.de>',
   IP_HASH_SALT: read('IP_HASH_SALT'),
+  AUTH_GOOGLE_CLIENT_ID: read('AUTH_GOOGLE_CLIENT_ID'), // the web client: also the audience of the Android sheet's ID tokens (auth.ts)
   TRANSIT_URL: read('TRANSIT_URL'), // self-hosted MOTIS (docs/tech/TRANSIT.md); empty = transit lines hidden
   // iOS Live Activity pushes for the night reminder (docs/tech/TRANSIT.md); any missing = no iOS live updates.
   APNS_KEY_ID: read('APNS_KEY_ID'),

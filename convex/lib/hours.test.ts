@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { confirmedHours, formatRanges, hoursState, isUnset, openAt, openRank, openFor, unconfirmed, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
+import { confirmedHours, dayRanges, formatRanges, hoursState, isUnset, openAt, openRank, openFor, unconfirmed, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
 import { wallClock } from './time.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -95,6 +95,16 @@ test('a public holiday nobody entered hours for: the week is no answer', () => {
   assert.equal(unconfirmed(bar, at(18, 0, 30)), false);
   assert.equal(unconfirmed(bar, at(19, 0, 30)), true);
   assert.equal(unconfirmed(bar, at(19, 19)), false);
+});
+
+test('dayRanges: what is known of another day, or nothing', () => {
+  assert.deepEqual(dayRanges(bar, at(28, 6)), [r(18, 3)]); // Saturday
+  assert.deepEqual(dayRanges(bar, at(29, 6)), []); // Sunday: closed
+  assert.equal(dayRanges({ ...bar, unset: [6] }, at(29, 6)), null); // nobody answered
+  assert.equal(dayRanges(bar, at(18, 6)), null); // Buß- und Bettag, not confirmed
+  const own = { ...bar, exceptions: [{ date: '2026-11-18', ranges: [r(20, 2)] }, { date: '2026-11-28', ranges: [] }] };
+  assert.deepEqual(dayRanges(own, at(18, 6)), [r(20, 2)]);
+  assert.deepEqual(dayRanges(own, at(28, 6)), []); // closed on that date
 });
 
 test('validHours', () => {

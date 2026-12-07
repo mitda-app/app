@@ -123,19 +123,19 @@ export function geocodeUrl(text: string, near?: LatLng) {
 const BEFORE_MS = 4 * HOUR;
 
 /**
- * What to ask the planner for the moment `at`: departures from `since`, "tonight" until `end`, searched until `until`.
+ * What to ask the planner for the moment `at` (when the person wants to leave the venue; never before `now`): trips
+ * leaving the venue from `since`, "tonight" until `end`, searched until `until`.
  * Evening and night (noon to 03:00): from up to four hours before the moment, so the last ride before it is found
  * too, until a few hours into the morning. Morning (03:00 to noon, also a club night's end at 05:00): the night is
  * over, nothing counts as tonight (`end` = `since`), and the answer is the next ride without a deadline.
  */
 export function wayWindow(at: number, now: number, tz: string) {
-  // Five minutes back: a phone's clock that runs behind must not lose the tram leaving now.
-  const floor = now - 5 * MIN;
-  const moment = Math.max(at, floor);
+  // Leaving cannot lie in the past: a moment before now (an event that is over, a phone's clock running behind) is now.
+  const moment = Math.max(at, now);
   const h = wallClock(moment, tz).h;
   if (h >= NIGHT_END_HOUR && h < 12) return { at: moment, since: moment, end: moment, until: moment + MORNING_MS };
   const end = nightEnd(moment, tz);
-  return { at: moment, since: Math.max(floor, moment - BEFORE_MS), end, until: end + MORNING_MS };
+  return { at: moment, since: Math.max(now, moment - BEFORE_MS), end, until: end + MORNING_MS };
 }
 
 /** 'HH:mm' on the clock in `tz`, the first time at or after `anchor`: what a picked time of day means. */
@@ -206,24 +206,29 @@ function walkHome(itineraries: Itinerary[]) {
   return walkOnly && walkOnly.duration * 1000 <= 45 * MIN ? ({ kind: 'walk', walkMin: Math.max(1, Math.round(walkOnly.duration / 60)) } as const) : null;
 }
 
-/** The rides worth taking that leave from `since` on, earliest first. */
-const rides = (itineraries: Itinerary[], since: number) =>
+/** When to leave the venue for a connection: its departure minus the walk to its stop. The card's "Spätestens los". */
+export const leaveAt = (c: Connection) => c.departs - c.walkMin * MIN;
+
+/** The rides worth taking from `since` on, earliest first. `from`: what must not be before `since`, the departure or leaving the venue for it. */
+const rides = (itineraries: Itinerary[], since: number, from: (c: Connection) => number = (c) => c.departs) =>
   itineraries
     .filter((it) => it.duration * 1000 <= MAX_TRIP_MS)
     .map(connection)
-    .filter((c): c is Connection => c !== null && c.departs >= since)
+    .filter((c): c is Connection => c !== null && from(c) >= since)
     .sort((a, b) => a.departs - b.departs);
 
 /**
- * The answer for a chosen moment from MOTIS itineraries (asked with `wayWindow`): the first ride at or after it tonight;
- * when none runs, the last one before it, never silently (`before`); with nothing tonight the first in the morning.
+ * The answer for a chosen moment from MOTIS itineraries (asked with `wayWindow`): the first ride tonight that can be
+ * left for at or after it; when none runs, the last one before it, never silently (`before`); with nothing tonight the
+ * first in the morning. The moment is when the person leaves the venue, so a ride fits only if leaving for it
+ * (`leaveAt`: the walk to its stop counts) is not before the moment, and no ride asks to leave before `since` (now).
  */
 export function pickWay(itineraries: Itinerary[], w: { at: number; since: number; end: number }): WayAnswer {
   const walk = walkHome(itineraries);
   if (walk) return walk;
-  const options = rides(itineraries, w.since);
+  const options = rides(itineraries, w.since, leaveAt);
   const tonight = options.filter((c) => c.departs < w.end);
-  const next = options.find((c) => c.departs >= w.at);
+  const next = options.find((c) => leaveAt(c) >= w.at);
   if (next && next.departs < w.end) return { kind: 'next', next, last: tonight[tonight.length - 1] };
   const before = tonight[tonight.length - 1];
   if (before) return { kind: 'before', last: before, first: next ?? null };

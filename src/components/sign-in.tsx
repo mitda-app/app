@@ -27,6 +27,8 @@ import { Touchable } from '@/components/touchable';
 import { control, iconSize, providerButton, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
+import { useFlag } from '@/utils/flags';
+import { googleSheet } from '@/utils/google-sheet';
 import { savePendingInvite } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { magicLinkError } from '@/utils/magic-link';
@@ -69,6 +71,26 @@ async function oauth(start: Start, finish: Finish): Promise<boolean> {
 // iOS builds: Apple's own sheet, no website. Expo Go's tokens are for Expo's app, which the server refuses: browser there.
 const nativeApple = process.env.EXPO_OS === 'ios' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
+type SetSession = ReturnType<typeof useAuthActions>['setSession'];
+type NativeResult = { status: 'complete'; tokens: object } | { status: 'error'; userError: { error: string } };
+
+/**
+ * Hands a native sheet's token to the server, which checks it, and takes the session it answers with. When the token
+ * names a key the server lacks (the provider rotated them), the server fetches the keys and the app tries once more.
+ */
+async function redeem<Args>(signIn: (args: Args) => Promise<NativeResult>, refreshKeys: () => Promise<null>, args: Args, setSession: SetSession): Promise<boolean> {
+  let r = await signIn(args);
+  if (r.status === 'error' && r.userError.error === 'KEYS') {
+    await refreshKeys();
+    r = await signIn(args);
+  }
+  // Adding it in Konto: another account's already, or a banned Apple ID or Google account. Thrown, so the buttons say which.
+  if (r.status === 'error' && (r.userError.error === 'TAKEN' || r.userError.error === 'BANNED')) throw new ConvexError(r.userError.error.toLowerCase());
+  if (r.status !== 'complete') return false;
+  await setSession(r.tokens as unknown as Parameters<SetSession>[0]);
+  return true;
+}
+
 /**
  * Sign in with Apple's native sheet: its identity token goes to the server (auth.signInWithAppleNative), which checks it.
  * `link`: the Apple account is added to the signed-in account (Konto → "Anmeldung").
@@ -90,17 +112,31 @@ function useNativeApple(link: boolean) {
     if (!cred.identityToken) return false;
     // Apple gives the name on the first sign-in only.
     const name = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(' ') || undefined;
-    const args = { identityToken: cred.identityToken, name, ...(link && { link }) };
-    let r = await signIn(args);
-    if (r.status === 'error' && r.userError.error === 'KEYS') {
-      await refreshKeys();
-      r = await signIn(args);
-    }
-    // Adding it in Konto: another account's already, or a banned Apple ID. Thrown, so the buttons say which.
-    if (r.status === 'error' && (r.userError.error === 'TAKEN' || r.userError.error === 'BANNED')) throw new ConvexError(r.userError.error.toLowerCase());
-    if (r.status !== 'complete') return false;
-    await setSession(r.tokens as unknown as Parameters<typeof setSession>[0]);
-    return true;
+    return redeem(signIn, refreshKeys, { identityToken: cred.identityToken, name, ...(link && { link }) }, setSession);
+  };
+}
+
+/**
+ * Sign in with Google's account sheet on Android, the sibling of Apple's: its ID token goes to the server
+ * (auth.signInWithGoogleNative), which checks it. `link` as for Apple. Answers null wherever the sheet cannot be
+ * used (not Android, the Schalter is off, the backend has no client id, no Play services, Google refused, offline):
+ * the button then opens the browser flow, as it always did.
+ */
+function useNativeGoogle(link: boolean) {
+  const on = useFlag('googleSheet');
+  const start = useMutation(api.auth.startGoogleNative);
+  const signIn = useMutation(api.auth.signInWithGoogleNative);
+  const refreshKeys = useAction(api.auth.refreshGoogleKeys);
+  const { setSession } = useAuthActions();
+  return async (): Promise<boolean | null> => {
+    if (!on || !googleSheet) return null;
+    // A fresh nonce for the token, and the client it is issued for. A backend from before 1.45 has no such function.
+    const flow = await start({}).catch(() => null);
+    if (!flow) return null;
+    const idToken = await googleSheet(flow.clientId, flow.nonce);
+    if (idToken === 'cancelled') return true; // closed the sheet: not an error
+    if (!idToken) return null;
+    return redeem(signIn, refreshKeys, { idToken, ...(link && { link }) }, setSession);
   };
 }
 
@@ -152,7 +188,8 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
 
 /**
  * One tap to Apple or Google. iOS: Apple first (App Store rule 4.8: at least as prominent as Google).
- * Android: Google only (the rule doesn't apply there). Web: both, since iPhones open the vote page too.
+ * Android: Google only (the rule doesn't apply there), in the system's account sheet where it can, else the browser.
+ * Web: both, since iPhones open the vote page too.
  * @use The Apple and Google buttons where the surface has its own layout around them: the welcome poster, the sign-in nudge sheet (`reserve`), the web vote page's offer card.
  * @not A plain "sign in here" block on a page (`SignIn`, which adds the email link). An Apple or Google button built in a screen: order and prominence are a store rule.
  * @limit It brings its own error line, haptic and legal note: callers add none. `scheme` on a surface that stays light or dark. `link` only in Konto's "Anmeldung" sheet.
@@ -183,6 +220,7 @@ export function ProviderButtons({
   const { flowError } = useOauth();
   const [error, setError] = useState<string>();
   const appleNative = useNativeApple(!!link);
+  const googleNative = useNativeGoogle(!!link);
   const run = async (go: () => Promise<boolean>) => {
     onStart?.();
     setError(undefined);
@@ -197,7 +235,7 @@ export function ProviderButtons({
   const os = process.env.EXPO_OS;
   const shown = (provider: Provider) => !link || link.includes(provider);
   const appleButton = os === 'android' || !shown('apple') ? null : <ProviderButton key="apple" provider="apple" scheme={scheme} onPress={() => run(nativeApple ? appleNative : () => oauth(apple.signIn as Start, apple.signIn as unknown as Finish))} />;
-  const googleButton = !shown('google') ? null : <ProviderButton key="google" provider="google" scheme={scheme} onPress={() => run(() => oauth(google.signIn as Start, google.signIn as unknown as Finish))} />;
+  const googleButton = !shown('google') ? null : <ProviderButton key="google" provider="google" scheme={scheme} onPress={() => run(async () => (await googleNative()) ?? oauth(google.signIn as Start, google.signIn as unknown as Finish))} />;
   return (
     <View style={{ gap: space.md }}>
       <StatusLine text={error ?? flowText ?? undefined} error reserve={reserve} />

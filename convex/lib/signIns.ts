@@ -4,8 +4,8 @@ import { normalEmail } from './loginCode.ts';
 export type Provider = 'apple' | 'google';
 export type Method = Provider | 'email';
 
-/** The provider behind an auth method's name: Apple's native sheet is the same Apple account as the web flow. */
-export const providerOf = (method: string): Provider | null => (method === 'apple' || method === 'appleNative' ? 'apple' : method === 'google' ? 'google' : null);
+/** The provider behind an auth method's name: Apple's and Google's native sheets are the same account as the web flow. */
+export const providerOf = (method: string): Provider | null => (method === 'apple' || method === 'appleNative' ? 'apple' : method === 'google' || method === 'googleNative' ? 'google' : null);
 
 /**
  * The address a sign-in proved, or nothing. Only an address its provider calls verified (or the mailbox a sign-in link

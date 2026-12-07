@@ -29,6 +29,7 @@ import { startsInMin, validNow } from '@/utils/deal-window';
 import { useFlag } from '@/utils/flags';
 import { formatCents, formatDayDate, formatWeekdays } from '@/utils/format';
 import { learn } from '@/utils/tips';
+import { perkText } from '@convex/lib/perk';
 
 type Deal = NonNullable<NonNullable<FunctionReturnType<typeof api.places.get>>['deal']>;
 export type Tier = { minGroupSize: number; perk: string; condition?: string | null; price?: number | null; regularPrice?: number | null };
@@ -298,7 +299,7 @@ export function DealTiers({ tiers, picked, reach, onPick }: { tiers: Tier[]; pic
 function TierRow({ tier, picked, out, onPick }: { tier: Tier; picked: boolean; out: boolean; onPick?: (size: number) => void }) {
   // The tiers the group isn't big enough for step back; the colours of the picked one fade over the row (opacity, not colour).
   const dim = useAnimatedStyle(() => ({ opacity: withSpring(out ? unfitOpacity : 1, spring.effects) }));
-  const label = [t('deal.tier', { count: tier.minGroupSize }), tier.perk, tier.condition, tier.price == null ? null : formatCents(tier.price)].filter(Boolean).join(', ');
+  const label = [t('deal.tier', { count: tier.minGroupSize }), perkText(tier.perk), tier.condition, tier.price == null ? null : formatCents(tier.price)].filter(Boolean).join(', ');
   const body = (
     <>
       <TierContent tier={tier} />
@@ -344,7 +345,7 @@ function TierContent({ tier, onDeal }: { tier: Tier; onDeal?: boolean }) {
       <DealMark minGroupSize={tier.minGroupSize} onDeal={onDeal} />
       <View style={{ flex: 1, gap: space.xxs }}>
         <ThemedText variant="headline" style={on}>
-          {tier.perk}
+          {perkText(tier.perk)}
         </ThemedText>
         {tier.condition ? (
           <ThemedText variant="subhead" tone="secondaryLabel" style={quiet}>

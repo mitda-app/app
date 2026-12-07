@@ -24,6 +24,7 @@ import { queryClock } from '@/utils/clock';
 
 import { useRoundAction } from './action';
 import { tagWords } from './parts';
+import { perkText } from '@convex/lib/perk';
 
 // No new rounds this long after the start: the night has moved on.
 const ROUNDS_UNTIL_MS = 2 * HOUR;
@@ -66,7 +67,7 @@ function RoundRow({ round, deal, run, busy }: { round: Round; deal: Deal; run: R
               {/* Counts down as people join: it cross-fades. */}
               <Swap id={missing} style={{ flex: 1 }}>
                 <ThemedText variant="subhead" tone="dealText">
-                  {missing > 0 ? t('social.rounds.dealMissing', { count: missing, perk: deal.perk }) : t('social.rounds.dealReached', { perk: deal.perk })}
+                  {missing > 0 ? t('social.rounds.dealMissing', { count: missing, perk: perkText(deal.perk) }) : t('social.rounds.dealReached', { perk: perkText(deal.perk) })}
                 </ThemedText>
               </Swap>
             </View>

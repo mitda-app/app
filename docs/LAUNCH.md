@@ -71,6 +71,7 @@ These are free, so don't buy them:
 - [ ] **Google:**
   - [ ] Play Console: create the app, then the identity check and trader details.
   - [ ] Google Cloud: an OAuth client "Web" (`AUTH_GOOGLE_CLIENT_ID` / `_SECRET`) with redirect `<CONVEX_SITE_ORIGIN>/oauth/google/callback`. Set the consent screen to "In production", with the privacy URL `https://mitda.de/legal/privacy`.
+  - [ ] Google Cloud, same project: the OAuth clients "Android" for the account sheet (§5 "Google sheet on Android").
   - [ ] Firebase:
     - create a project and add an Android app `de.mitda.app`;
     - download `google-services.json` (it goes into the repo root, §5 "Android push");
@@ -181,6 +182,19 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - `EXPO_PUBLIC_IOS_STORE_URL` = the App Store link (`https://apps.apple.com/de/app/mitda/id…`) and `EXPO_PUBLIC_ANDROID_STORE_URL` = the Play link, as soon as each exists ([CONVERSION.md](tech/CONVERSION.md)). Without them a build still reaches its store from the update screen (Play by package id; the App Store through Apple's lookup, which only finds a listed app) and Android still shows "mitda bewerten"; the iOS "mitda bewerten" row needs the link.
   - Reference this environment in `eas.json` → `build.production`.
 - [ ] **Android push:** put Firebase's `google-services.json` (§2) into the repo root and commit it. That is the only step: `app.config.js` sets `android.googleServicesFile` when the file is there, and leaves it out when not (the build then works as before, without push, and a `production` build prints a warning). The file holds no secret (the same values ship in every APK). To keep it out of git instead: upload it as an EAS environment variable of type **file** named `GOOGLE_SERVICES_JSON` (expo.dev → project → Environment variables, environments `production` and `preview`); `app.config.js` prefers that. Check: `npx expo config --json` shows `android.googleServicesFile`; after the build a push from the server arrives on an Android phone (§8). The FCM V1 service-account key for sending is a second, separate step (§2).
+- [ ] **Google sheet on Android:** signing in with Google opens Android's own account sheet instead of a browser tab ([AUTH.md](tech/AUTH.md) "Google, Android build"). It is built and off; until both steps are done the button uses the browser, as before. Nothing goes into the app build or the repo, and no new variable: the sheet uses the web client id the backend already has (`AUTH_GOOGLE_CLIENT_ID`, §4).
+  1. **Register the app with Google**, once per signing key. [console.cloud.google.com](https://console.cloud.google.com/) → the **same project** as the "Web" client (§2) → Google Auth Platform → Clients → Create client → Application type **Android** → package name `de.mitda.app` → SHA-1 certificate fingerprint → Create. One client for each key a build is signed with:
+     - the store app: Play Console → the app → Test and release → App integrity → Play app signing → **App signing key certificate** → SHA-1 (not the upload key);
+     - builds installed outside Play (internal EAS builds, the beta APK): `eas credentials --platform android` → the keystore's SHA1 fingerprint;
+     - a build made on this machine (`npm run android`): `keytool -list -v -keystore android/app/debug.keystore -storepass android` → SHA1.
+
+     The client ids Google shows for these are not used anywhere: Google only needs to know the package and key. Changes can take a few minutes, sometimes hours, to apply.
+  2. **Turn it on:** the Schalter page (`/manage/admin/flags`) → `googleSheet` → Bearbeiten. First "Zielgruppe" with "nur Admins": then only signed-in admins get the sheet, which is enough to try it (below). When it works: "Zielgruppe" with Android and a percentage, or "Für alle an". Without a phone at hand: `npx convex run flags:cliSet '{"key":"googleSheet","rule":{"state":"everyone","value":true,"audience":{},"percent":100},"adminId":"<users id>"}'`. A build takes a new Schalter value at its next start.
+  3. **Check** on an Android phone with a build from 1.45 on, signed with a registered key (restart the app once after step 2):
+     - as an admin signed in by email link: Konto → Anmeldung → "Mit Google anmelden": a system window with the phone's Google accounts opens, no browser. Pick one: the sheet lists Google with its address;
+     - signed out (Schalter "Für alle an"): the Google button opens the same window, and picking an account signs in, to the same account as the browser flow did before;
+     - the first sign-in after a deploy takes a moment longer (the backend fetches Google's keys once).
+  4. **If the browser still opens:** the error reports ([ERRORS.md](tech/ERRORS.md)) show why. `DEVELOPER_ERROR` or "28444": this build's fingerprint or the package name is not registered (step 1), or the Android client is in another Google Cloud project than the web client. No report at all: the Schalter is off for this person, the app was not restarted, or `AUTH_GOOGLE_CLIENT_ID` on the backend is still a placeholder. **If the window opens, an account is picked and then nothing happens:** also the fingerprint (Google reports it as "closed"); `adb logcat -s GoogleSignInController` says so. Turn the Schalter off until it is fixed: everyone is back on the browser at their next app start.
 - [ ] **`app.json`:** bump `version` per release; build numbers auto-increment (`appVersionSource: remote`).
 - [ ] **Universal links (iPhone):** `APPLE_TEAM_ID` defaults to `BBXW459564` in `scripts/well-known.mjs`, so the Apple file is written on every web build. Check: `curl -sI https://mitda.de/.well-known/apple-app-site-association` is 200 with `content-type: application/json`. iOS can take up to a day to fetch it; already installed builds may need an update or reinstall.
 - [ ] **Android app links:** one step once the fingerprint exists. Until then `https://mitda.de/.well-known/assetlinks.json` is 404 and every link opens the browser, also with the app installed: sign-in links fail ("open on the device you asked on") and vote links skip the app. The web build says so in capitals, and the web server writes `MISSING /.well-known/assetlinks.json` to its log at every start.
@@ -235,7 +249,7 @@ From PRODUCT §8 and §14. An empty Chemnitz is the biggest launch risk (§4 "gh
 
 With store-signed builds (TestFlight and a Play internal test), on one iPhone and one Android phone, on the **production** backend:
 
-- [ ] Sign-in: email link, Apple, Google. Account deletion.
+- [ ] Sign-in: email link, Apple, Google. Account deletion. On the Android phone Google opens the system's account window, not a browser (§5 "Google sheet on Android"), with the Play-signed build: its key is another one than the internal builds'.
 - [ ] Push: weekend drop, plan result, event changed.
 - [ ] Night reminder:
   - turn on "Heimweg begleiten" for an event tonight;

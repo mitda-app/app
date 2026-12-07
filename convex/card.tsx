@@ -17,6 +17,7 @@ import { storyCopy, type StoryCopy } from './lib/story';
 import { CITY_TZ, deDateTime, deTime, deWhen, HOUR } from './lib/time';
 import { WORDMARK, WORDMARK_RATIO } from './lib/wordmark.generated';
 import { placement } from '../src/utils/photo-fit';
+import { perkText } from './lib/perk';
 
 // Share card (docs/design/BRAND.md "Reference look"): flamingo → plum, Unbounded headline, DM Sans body, the real wordmark
 // (an image, never set in the font: docs/design/logo/README.md).
@@ -61,7 +62,7 @@ function DealMark({ deal, size, lead, pad, radius, top }: { deal: NonNullable<De
   return (
     <div style={{ display: 'flex', alignItems: 'center', gap: Math.round(size / 3), marginTop: top, padding: pad, borderRadius: radius, backgroundColor: PLUM, color: '#FFFFFF', fontSize: size, lineHeight: 1.2, maxWidth: '100%' }}>
       <div style={{ fontFamily: 'Unbounded', fontSize: lead, flexShrink: 0 }}>{`${deal.minGroupSize}+`}</div>
-      <div style={{ display: 'block', lineClamp: 1, flexShrink: 1 }}>{deal.perk}</div>
+      <div style={{ display: 'block', lineClamp: 1, flexShrink: 1 }}>{perkText(deal.perk)}</div>
     </div>
   );
 }
@@ -86,7 +87,7 @@ function LinkCard({ plan }: { plan: CardPlan }) {
     : options.map((o, i) => {
         // A place as an option has a price level instead of a price, and no place line (its name is the title).
         const meta = [deWhen(o.startsAt, CITY_TZ), o.placeName, priceText(o) ?? formatPriceLevel(o.priceLevel)].filter(Boolean).join(' · ');
-        return { lead: String(i + 1), title: o.title, meta: o.deal ? `${meta} · ab ${o.deal.minGroupSize}: ${o.deal.perk}` : meta, deal: null };
+        return { lead: String(i + 1), title: o.title, meta: o.deal ? `${meta} · ab ${o.deal.minGroupSize}: ${perkText(o.deal.perk)}` : meta, deal: null };
       });
   return (
     <div style={{ width: 1200, height: 630, display: 'flex', flexDirection: 'column', padding: 64, color: INK, fontFamily: 'DM Sans', backgroundImage: ground('120% 90%'), position: 'relative' }}>

@@ -29,6 +29,7 @@ import { people } from '@/utils/people';
 import { publicUrl } from '@/utils/share';
 
 import { body, bold, leaders, web, type PlanView, type useVote } from './options';
+import { perkText } from '@convex/lib/perk';
 
 // Holds this page's path while the sign-in offer shows: the emailed link comes back here (src/app/auth/link.tsx), and a sign-in that comes back (OAuth reloads the page) counts once as 'account'.
 export const ASKED = 'mitda.next.asked';
@@ -48,7 +49,7 @@ function Offer({ plan, vote }: Props) {
   const winner = plan.options.find((o) => o._id === plan.winnerId);
   // The deal of what you picked (fixed: of what it became) is the one thing only an account can do: redeem it.
   const deal = (winner ? [winner] : plan.options.filter((o) => vote.picks.includes(o._id))).find((o) => o.deal && !o.cancelled)?.deal;
-  const title = deal ? t('next.dealTitle', { perk: deal.perk }) : winner ? t('next.keepTitle') : vote.out ? t('next.outTitle') : t('next.resultTitle');
+  const title = deal ? t('next.dealTitle', { perk: perkText(deal.perk) }) : winner ? t('next.keepTitle') : vote.out ? t('next.outTitle') : t('next.resultTitle');
   const text = deal ? t('next.dealBody') : winner ? t('next.keepBody') : t('next.resultBody');
   // Live, like the options above: the query moves it. In words, no count (PRODUCT §4), and a tie says so.
   // One evening has no front runner.

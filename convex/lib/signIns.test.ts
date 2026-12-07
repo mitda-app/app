@@ -42,6 +42,7 @@ test('the native Apple sheet is the Apple account', () => {
   assert.equal(providerOf('appleNative'), 'apple');
   assert.equal(providerOf('apple'), 'apple');
   assert.equal(providerOf('google'), 'google');
+  assert.equal(providerOf('googleNative'), 'google');
   assert.equal(providerOf('emailMagicLink'), null);
 });
 

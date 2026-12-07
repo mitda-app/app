@@ -1,6 +1,7 @@
 // The words on an Instagram story sticker (docs/tech/SHARING.md "Story"), drawn by convex/card.tsx `story`.
 import { missingFor } from './social.ts';
 import { CITY_TZ, deDateTime } from './time.ts';
+import { perkText } from './perk.ts';
 
 type Tier = { minGroupSize: number; perk: string };
 export type StoryEvent = { title: string; startsAt: number; place: { name: string } | null; deal: { tiers: Tier[]; alcoholFree: { tiers: Tier[] } | null } | null };
@@ -26,7 +27,7 @@ export function storyCopy(e: StoryEvent, round: StoryRound | null): StoryCopy {
       kicker,
       title: e.title,
       lines: ['Kommt wer mit?'],
-      hem: tier ? { lead: `${tier.minGroupSize}+`, text: tier.perk } : null,
+      hem: tier ? { lead: `${tier.minGroupSize}+`, text: perkText(tier.perk) } : null,
       seats: null,
       foot: 'mitda.de',
     };
@@ -40,7 +41,7 @@ export function storyCopy(e: StoryEvent, round: StoryRound | null): StoryCopy {
     title: e.title,
     lines: [`Offene Runde: wir sind ${round.people}, noch ${seatsWord(round.spotsLeft)}.`, ...(meet ? [meet] : [])],
     // Only a goal the people who join can reach.
-    hem: tier && missing > 0 && missing <= round.spotsLeft ? { lead: null, text: `Noch ${missing}, dann: ${tier.perk}` } : null,
+    hem: tier && missing > 0 && missing <= round.spotsLeft ? { lead: null, text: `Noch ${missing}, dann: ${perkText(tier.perk)}` } : null,
     // A dot per person: the host's group is at most 10, the seats at most 6 (lib/social.ts).
     seats: { taken: round.people, free: round.spotsLeft },
     foot: 'Mitkommen? mitda.de',

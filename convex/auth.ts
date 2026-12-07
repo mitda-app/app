@@ -4,14 +4,17 @@ import type { EmailSenderOptions } from '@convex-dev/auth/methods/email-magic-li
 import { setupGoogle } from '@convex-dev/auth/methods/google/server';
 import { getAuthUserId, setupConvexAuth } from '@convex-dev/auth/server';
 import { makeFunctionReference, type GenericDataModel, type GenericMutationCtx, type RegisteredMutation } from 'convex/server';
-import { ConvexError, v, type ObjectType, type PropertyValidators } from 'convex/values';
+import { ConvexError, v, type GenericId, type ObjectType, type PropertyValidators } from 'convex/values';
 
 import { components, internal } from './_generated/api';
 import { action, internalMutation, internalQuery, mutation, type QueryCtx } from './_generated/server';
 import { requireUser } from './lib/access';
 import { verifyAppleToken } from './lib/appleToken';
 import { env } from './lib/env';
-import { saltedHash } from './lib/rateLimit';
+import { googleProfile, verifyGoogleToken } from './lib/googleToken';
+import { caller, saltedHash, tryHit } from './lib/rateLimit';
+import { HOUR } from './lib/time';
+import { flagOn } from './flags';
 import { bannedSignIn } from './users';
 
 type SendEmailRef = EmailSenderOptions['sendEmail'];
@@ -52,6 +55,7 @@ export const { startSignInWithGoogle, completeSignInWithGoogle } = setupGoogle(a
 // every @convex-dev/auth upgrade (docs/tech/AUTH.md).
 const APP_BUNDLE_ID = 'de.mitda.app';
 const APPLE_KEYS_URL = 'https://appleid.apple.com/auth/keys';
+const GOOGLE_KEYS_URL = 'https://www.googleapis.com/oauth2/v3/certs';
 
 type Tokens = { accessToken: string; refreshToken: string; refreshTokenExpiresAt: number; userId: string };
 type NativeCtx = GenericMutationCtx<GenericDataModel> & {
@@ -111,6 +115,35 @@ export const signInWithEmailMagicLink = emailLink.authMutation({
   },
 });
 
+/**
+ * What both native sheets do once the server has checked their token: sign in the account this Apple or Google
+ * account belongs to, make one, or (`link`: "Anmeldung hinzufügen" in Konto) add it to the signed-in account.
+ * `name` is the bound method, which `users.onSignIn` and the ban check file under its provider (lib/signIns.ts).
+ */
+async function finishNative(
+  ctx: NativeCtx,
+  name: string,
+  authenticatedBy: typeof components.authApple | typeof components.authGoogle,
+  profile: { id: string; email?: string; emailVerified: boolean; name?: string },
+  link: boolean | undefined,
+) {
+  const userId = await ctx.runQuery(authenticatedBy.provider.getUserIdByAccount, { providerAccountId: profile.id });
+  if (link) {
+    // As at sign-up (`users.createUser`): a banned Apple ID, Google account or address gets into no account, a fresh one included.
+    if (await bannedSignIn(ctx as unknown as QueryCtx, { name, profile })) return { status: 'error' as const, userError: { error: 'BANNED' } };
+    const me = await getAuthUserId(ctx);
+    if (!me) return { status: 'error' as const, userError: { error: 'SIGNED_OUT' } };
+    // Another account's way in: nothing is merged and nobody is switched over. The app says so.
+    if (userId !== null && userId !== me) return { status: 'error' as const, userError: { error: 'TAKEN' } };
+    if (userId === null) await ctx.runMutation(authenticatedBy.provider._internal_dangerous_createAccount, { providerAccountId: profile.id, userId: me });
+    return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId: me, profile, authenticatedBy }) };
+  }
+  if (userId !== null) return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId, profile, authenticatedBy }) };
+  const tokens = await ctx.convexAuth.completeSignUp({ profile, authenticatedBy });
+  await ctx.runMutation(authenticatedBy.provider._internal_dangerous_createAccount, { providerAccountId: profile.id, userId: tokens.userId });
+  return { status: 'complete' as const, tokens };
+}
+
 // Its own method name (the library allows one binding per name); users.ts files its bans under 'apple'.
 const appleNative = bind({ name: 'appleNative', createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });
 
@@ -130,22 +163,66 @@ export const signInWithAppleNative = appleNative.authMutation({
       emailVerified: claims.email_verified === true || claims.email_verified === 'true',
       name: name?.trim().slice(0, 60) || undefined,
     };
-    const authenticatedBy = components.authApple;
-    const userId = await ctx.runQuery(components.authApple.provider.getUserIdByAccount, { providerAccountId: profile.id });
-    if (link) {
-      // As at sign-up (`users.createUser`): a banned Apple ID or address gets into no account, a fresh one included.
-      if (await bannedSignIn(ctx as unknown as QueryCtx, { name: 'appleNative', profile })) return { status: 'error' as const, userError: { error: 'BANNED' } };
-      const me = await getAuthUserId(ctx);
-      if (!me) return { status: 'error' as const, userError: { error: 'SIGNED_OUT' } };
-      // Another account's way in: nothing is merged and nobody is switched over. The app says so.
-      if (userId !== null && userId !== me) return { status: 'error' as const, userError: { error: 'TAKEN' } };
-      if (userId === null) await ctx.runMutation(components.authApple.provider._internal_dangerous_createAccount, { providerAccountId: profile.id, userId: me });
-      return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId: me, profile, authenticatedBy }) };
-    }
-    if (userId !== null) return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId, profile, authenticatedBy }) };
-    const tokens = await ctx.convexAuth.completeSignUp({ profile, authenticatedBy });
-    await ctx.runMutation(components.authApple.provider._internal_dangerous_createAccount, { providerAccountId: profile.id, userId: tokens.userId });
-    return { status: 'complete' as const, tokens };
+    return finishNative(ctx, 'appleNative', components.authApple, profile, link);
+  },
+});
+
+/**
+ * Google's account sheet on Android (Credential Manager, no website), the sibling of Apple's sheet above: the app
+ * sends the ID token the sheet gave it. Its audience is our web client (`AUTH_GOOGLE_CLIENT_ID`, the one the browser
+ * flow uses; the Android client only identifies the app to Google), so `sub` finds the same account as the browser
+ * flow. The token must carry a nonce we handed out for this one try (`startGoogleNative`): a token from anywhere
+ * else, or one used before, is refused. Nothing the app says about the person is used: id, address and name are the
+ * token's. docs/tech/AUTH.md "Google, Android build".
+ */
+const googleNative = bind({ name: 'googleNative', createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });
+const NONCE_TTL_MS = 10 * 60_000;
+
+/**
+ * Before the sheet opens: our web client id and a fresh nonce for the token. Null while the sheet is off (Schalter
+ * `googleSheet`) or the backend has no real client id: the app then signs in through the browser, as before.
+ */
+export const startGoogleNative = mutation({
+  args: {},
+  handler: async (ctx): Promise<{ clientId: string; nonce: string } | null> => {
+    const clientId = env.AUTH_GOOGLE_CLIENT_ID;
+    if (!clientId.endsWith('.apps.googleusercontent.com') || !(await flagOn(ctx, 'googleSheet'))) return null;
+    // Each call stores a row for 10 minutes. Over the limit the browser flow takes over, so a full venue's Wi-Fi loses nothing.
+    const who = await caller(ctx);
+    if (!(await tryHit(ctx, `googleNonce:${who.key}`, who.user ? 30 : 300, HOUR))) return null;
+    const nonce = Array.from(crypto.getRandomValues(new Uint8Array(32)), (b) => b.toString(16).padStart(2, '0')).join('');
+    const id = await ctx.db.insert('googleNonces', { hash: await saltedHash(nonce) });
+    await ctx.scheduler.runAfter(NONCE_TTL_MS, internal.auth.dropNonce, { id });
+    return { clientId, nonce };
+  },
+});
+
+export const dropNonce = internalMutation({
+  args: { id: v.id('googleNonces') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    if (await ctx.db.get(id)) await ctx.db.delete(id);
+    return null;
+  },
+});
+
+export const signInWithGoogleNative = googleNative.authMutation({
+  // `link`: "Anmeldung hinzufügen" in Konto, as for Apple.
+  args: { idToken: v.string(), link: v.optional(v.boolean()) },
+  handler: async (ctx, { idToken, link }) => {
+    const row = await ctx.db.query('googleKeys').first();
+    const claims = await verifyGoogleToken(idToken, (row?.keys as JsonWebKey[] | undefined) ?? [], env.AUTH_GOOGLE_CLIENT_ID);
+    // The app fetches Google's current keys (refreshGoogleKeys) and tries once more; the nonce is still unused then.
+    if (claims === 'unknownKey') return { status: 'error' as const, userError: { error: 'KEYS' } };
+    if (!claims) return { status: 'error' as const, userError: { error: 'INVALID_TOKEN' } };
+    const hash = await saltedHash(claims.nonce);
+    const nonce = await ctx.db
+      .query('googleNonces')
+      .withIndex('by_hash', (q) => q.eq('hash', hash))
+      .first();
+    if (!nonce) return { status: 'error' as const, userError: { error: 'INVALID_TOKEN' } };
+    await ctx.db.delete(nonce._id as GenericId<'googleNonces'>);
+    return finishNative(ctx, 'googleNative', components.authGoogle, googleProfile(claims), link);
   },
 });
 
@@ -206,33 +283,40 @@ export const dropLink = internalMutation({
   },
 });
 
-/** Fetches Apple's sign-in keys when they rotated (a token named a key we lack); at most once a minute. */
-export const refreshAppleKeys = action({
-  args: {},
-  returns: v.null(),
-  handler: async (ctx) => {
-    const fetchedAt = await ctx.runQuery(internal.auth.appleKeysFetchedAt, {});
-    if (fetchedAt && Date.now() - fetchedAt < 60_000) return null;
-    const res = await fetch(APPLE_KEYS_URL);
-    if (!res.ok) throw new Error(`Apple keys: ${res.status}`);
-    const { keys } = (await res.json()) as { keys: JsonWebKey[] };
-    await ctx.runMutation(internal.auth.storeAppleKeys, { keys });
-    return null;
-  },
-});
+/** Fetches Apple's or Google's sign-in keys when they rotated (a token named a key we lack); at most once a minute. */
+const refreshKeys = (url: string, google?: true) =>
+  action({
+    args: {},
+    returns: v.null(),
+    handler: async (ctx) => {
+      const fetchedAt = await ctx.runQuery(internal.auth.appleKeysFetchedAt, { google });
+      if (fetchedAt && Date.now() - fetchedAt < 60_000) return null;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Sign-in keys ${url}: ${res.status}`);
+      const { keys } = (await res.json()) as { keys: JsonWebKey[] };
+      await ctx.runMutation(internal.auth.storeAppleKeys, { keys, google });
+      return null;
+    },
+  });
+
+export const refreshAppleKeys = refreshKeys(APPLE_KEYS_URL);
+export const refreshGoogleKeys = refreshKeys(GOOGLE_KEYS_URL, true);
+
+// One row each. `google`: Google's keys in place of Apple's (the names are from when there was only Apple).
+const keyTable = (google?: boolean) => (google ? 'googleKeys' : 'appleKeys');
 
 export const appleKeysFetchedAt = internalQuery({
-  args: {},
-  handler: async (ctx) => (await ctx.db.query('appleKeys').first())?.fetchedAt ?? null,
+  args: { google: v.optional(v.boolean()) },
+  handler: async (ctx, { google }) => (await ctx.db.query(keyTable(google)).first())?.fetchedAt ?? null,
 });
 
 export const storeAppleKeys = internalMutation({
-  args: { keys: v.array(v.any()) },
+  args: { keys: v.array(v.any()), google: v.optional(v.boolean()) },
   returns: v.null(),
-  handler: async (ctx, { keys }) => {
-    const row = await ctx.db.query('appleKeys').first();
+  handler: async (ctx, { keys, google }) => {
+    const row = await ctx.db.query(keyTable(google)).first();
     if (row) await ctx.db.patch(row._id, { keys, fetchedAt: Date.now() });
-    else await ctx.db.insert('appleKeys', { keys, fetchedAt: Date.now() });
+    else await ctx.db.insert(keyTable(google), { keys, fetchedAt: Date.now() });
     return null;
   },
 });

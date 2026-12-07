@@ -421,7 +421,7 @@ export function Feed() {
         <Rail>
           {items.map((item, i) => (
             <StaggerIn key={item._id} index={i} play={tabFocused}>
-              <PickCard item={item} age={age} tz={tz} reserve={reserve} dated={dated} signal={signals.events[item._id] ?? signals.places[item._id]} />
+              <PickCard item={item} age={age} tz={tz} day={dayStart} reserve={reserve} dated={dated} signal={signals.events[item._id] ?? signals.places[item._id]} />
             </StaggerIn>
           ))}
         </Rail>
@@ -620,7 +620,7 @@ export function Feed() {
                 {row.items.map((place) => (
                   // The wrapper takes the rail's height, the card fills it (as `StaggerIn` does in the rails above).
                   <View key={place._id}>
-                    <PickCard item={place} age={age} tz={tz} reason={reasonOf(place._id)} reserve={row.items.some((x) => labelled(x, reasonOf(x._id)))} signal={signals.places[place._id]} />
+                    <PickCard item={place} age={age} tz={tz} day={dayStart} reason={reasonOf(place._id)} reserve={row.items.some((x) => labelled(x, reasonOf(x._id)))} signal={signals.places[place._id]} />
                   </View>
                 ))}
               </Rail>

@@ -13,6 +13,7 @@ import { brandSurface, space, stubMaxScale, unfitOpacity, useBrand } from '@/con
 import { phaseLabel } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { formatDay, formatRun, formatTime } from '@/utils/format';
+import { perkText } from '@convex/lib/perk';
 
 /** From this text size on, the feed's cards reflow instead of squeezing: rows stack, a meta line may wrap once. */
 const LARGE_TEXT = 1.3;
@@ -63,7 +64,7 @@ export function DealLine({ tier, dealState, compact }: { tier: { minGroupSize: n
       {/* The deal's state arrives or changes with the clock: the line cross-fades in place. */}
       <Swap id={dealState ?? ''} style={{ flex: 1 }}>
         <ThemedText variant={compact ? 'captionStrong' : 'label'} tone="dealText" numberOfLines={compact ? 2 : undefined}>
-          {[dealState, t('feed.deal', { count: tier.minGroupSize, perk: tier.perk })].filter(Boolean).join(' · ')}
+          {[dealState, t('feed.deal', { count: tier.minGroupSize, perk: perkText(tier.perk) })].filter(Boolean).join(' · ')}
         </ThemedText>
       </Swap>
     </View>
@@ -82,13 +83,13 @@ export function DealHem({ tier, dealState, compact }: { tier: { minGroupSize: nu
   return (
     <View
       accessible
-      accessibilityLabel={[dealState, t('feed.deal', { count: tier.minGroupSize, perk: tier.perk })].filter(Boolean).join(', ')}
+      accessibilityLabel={[dealState, t('feed.deal', { count: tier.minGroupSize, perk: perkText(tier.perk) })].filter(Boolean).join(', ')}
       style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: compact ? space.md : space.lg, paddingVertical: compact ? space.sm : space.md, backgroundColor: brand.deal }}>
       <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ color: brand.onDeal, fontVariant: ['tabular-nums'] }}>
         {t('deal.tierShort', { count: tier.minGroupSize })}
       </ThemedText>
       <ThemedText variant={compact ? 'captionStrong' : 'label'} numberOfLines={compact ? 1 : 2} style={{ flex: 1, color: brand.onDeal }}>
-        {tier.perk}
+        {perkText(tier.perk)}
       </ThemedText>
       {/* "Läuft jetzt", "Fast weg", "Heute ab 21 Uhr": arrives or changes with the clock, so it cross-fades in place. */}
       {compact || !dealState ? null : (

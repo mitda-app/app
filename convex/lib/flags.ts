@@ -33,6 +33,7 @@ export type FlagSpec =
  */
 export const FLAGS = {
   dealClaims: { kind: 'kill', default: true, owner: 'felix', expires: 'never', about: 'Deals einlösen, überhaupt' },
+  googleSheet: { kind: 'release', default: false, owner: 'felix', expires: '2027-04-01', about: 'Google-Anmeldung auf Android im Konten-Fenster des Systems statt im Browser' },
 } as const satisfies Record<string, FlagSpec>;
 
 /** Keys that were flags once. Never use them again. */

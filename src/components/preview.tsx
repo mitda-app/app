@@ -18,6 +18,7 @@ import { t } from '@/i18n';
 import { categoryWords } from '@/utils/categories';
 import { formatDay, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
 import type { Crop } from '@/utils/photo-fit';
+import { perkText } from '@convex/lib/perk';
 
 // shortcut: a guest's card picks its brand art from the entry's id; the preview has none, so the art variant can differ.
 const SEED = 'preview';
@@ -208,7 +209,7 @@ export function DealPreview({
 }) {
   return (
     <Picture
-      label={[t('deal.heading'), title, ...tiers.map((tier) => `${t('deal.tierShort', { count: tier.minGroupSize })}: ${tier.perk}`)].filter(Boolean).join(', ')}>
+      label={[t('deal.heading'), title, ...tiers.map((tier) => `${t('deal.tierShort', { count: tier.minGroupSize })}: ${perkText(tier.perk)}`)].filter(Boolean).join(', ')}>
       <LayoutAnimationConfig skipEntering>
         <DealSection heading={t('deal.heading')} title={title} description={description}>
           <DealTiers tiers={tiers} />

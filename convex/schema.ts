@@ -978,6 +978,10 @@ export default defineSchema({
     .index('by_auto', ['autoAt']),
   // Apple's public sign-in keys (one row), so the native Apple sign-in mutation can check tokens without fetching (convex/auth.ts).
   appleKeys: defineTable({ keys: v.array(v.any()), fetchedAt: v.number() }),
+  // The same for Google's keys (Android's account sheet), and the nonces its ID tokens must carry: handed out by
+  // `auth.startGoogleNative` (the hash is kept), used once, gone after 10 minutes.
+  googleKeys: defineTable({ keys: v.array(v.any()), fetchedAt: v.number() }),
+  googleNonces: defineTable({ hash: v.string() }).index('by_hash', ['hash']),
 
   // --- Admin area v3 (docs/tech/ADMIN.md) ---
 

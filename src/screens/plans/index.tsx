@@ -50,6 +50,7 @@ import { landedOf, rememberOpen } from './fixed';
 import { EveningCard } from './evening-card';
 import { TrayRows } from './tray';
 import { VisitCards } from './visit-card';
+import { perkText } from '@convex/lib/perk';
 
 // A two-line row, for the skeleton.
 const ROW = control.lg + space.lg;
@@ -487,7 +488,7 @@ export function PlansScreen() {
           key={r._id}
           icon="deal"
           accessibilityRole="link"
-          title={r.perk}
+          title={perkText(r.perk)}
           subtitle={[r.placeName, r.claimed ? t('redeem.mineClaimed', { time: formatTime(r.time + CLAIM_MS) }) : formatShort(r.time)].filter(Boolean).join(' · ')}
           onPress={() => router.push(`/redeem/${r._id}` as Href)}
         />

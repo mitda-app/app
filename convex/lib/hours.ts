@@ -62,6 +62,16 @@ export function unconfirmed(hours: Hours, w: Clock) {
   return !!holidayOn({ y, m, d }) && !hours.exceptions?.some((e) => e.date === isoDate(w, k));
 }
 
+/**
+ * What is known of the calendar day of `w` (a day other than today, so no night is running): its ranges, [] = closed,
+ * null = nothing to say (nobody answered for that weekday, or a public holiday without hours of its own).
+ */
+export function dayRanges(hours: Hours, w: Clock): Range[] | null {
+  const own = hours.exceptions?.find((e) => e.date === isoDate(w));
+  if (own) return own.ranges;
+  return holidayOn(w) || isUnset(hours, w.weekday - 1) ? null : (hours.week[w.weekday - 1] ?? []);
+}
+
 /** The hours where they can be relied on: none on a holiday nobody confirmed (Überrasch mich treats them as unknown). */
 export const confirmedHours = (hours: Hours | undefined, w: Clock) => (hours && !unconfirmed(hours, w) ? hours : undefined);
 

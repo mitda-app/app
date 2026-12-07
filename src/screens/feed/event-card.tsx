@@ -36,6 +36,7 @@ import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
 import { formatDayDate, formatDayMonth, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
 import { useInPlan } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
+import { perkText } from '@convex/lib/perk';
 
 export type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
 export type FeedPlace = FunctionReturnType<typeof api.feed.places>[number];
@@ -51,11 +52,11 @@ export const inRail = (x: FeedItem, now: number) => !everyDay(x) || endingSoon(x
 
 /**
  * The teaser this viewer gets (docs/tech/AGE.md): the deal, its alcohol-free variant when too young, or none.
- * A perk in the venue's words starting with "1 " reads as a count: "1× Eintritt gratis", not "1 Eintritt gratis".
+ * The perk is worded as everywhere (`perkText`).
  */
 export const teaserFor = (deal: FeedItem['deal'], age: number | undefined): Teaser => {
   const tier = deal ? dealFor(deal, age)?.deal.firstTier : null;
-  return tier ? { firstTier: { ...tier, perk: tier.perk.replace(/^1 /, '1× ') } } : null;
+  return tier ? { firstTier: { ...tier, perk: perkText(tier.perk) } } : null;
 };
 
 /** "Regen erwartet" / "Perfektes Wetter" on outdoor cards (docs/tech/WEATHER.md). */
@@ -127,13 +128,14 @@ const PEEK_AFTER = 3;
  * never says "we don't know"; the place page has the look-up row), and so is the usual price. On a holiday nobody
  * entered hours for, the line says no hours either: the row's facts carry "Zeiten können abweichen" (`mayDiffer`).
  */
-const placeMeta = (item: FeedPlace, tz?: string) => {
-  const hours = hoursLabel(item.hours, undefined, tz);
+// `day`: the card stands on another day's list, so the hours are that day's ("Sa. 18–1"), or left out when not known.
+const placeMeta = (item: FeedPlace, tz?: string, day?: number) => {
+  const hours = hoursLabel(item.hours, undefined, tz, day);
   return [...categoryWords(item.categories), hours !== t('hours.unknown') && hours !== t('hours.mayDiffer') && hours, formatPriceLevel(item.priceLevel)]
     .filter(Boolean)
     .join(' · ');
 };
-const mayDiffer = (item: FeedPlace, tz?: string) => (hoursLabel(item.hours, undefined, tz) === t('hours.mayDiffer') ? t('hours.mayDiffer') : null);
+const mayDiffer = (item: FeedPlace, tz?: string, day?: number) => (hoursLabel(item.hours, undefined, tz, day) === t('hours.mayDiffer') ? t('hours.mayDiffer') : null);
 
 /** What a screen reader hears for an event outside the viewer's age: the grey alone says nothing. */
 const unfitLabel = (item: FeedItem) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, t('feed.ageNoFit')].filter(Boolean).join(', ');
@@ -341,6 +343,7 @@ export const PickCard = memo(function PickCard({
   reason: why,
   signal,
   tz,
+  day,
   reserve,
   dated,
   onOpen,
@@ -352,6 +355,8 @@ export const PickCard = memo(function PickCard({
   signal?: string[];
   /** The region's time zone, for a place's hours. */
   tz?: string;
+  /** A place on Entdecken: where the picked day begins, as on `FeedRow`. Its hours line then speaks about that day. */
+  day?: number;
   /** Another card of the rail has a label line (`labelled`): this one keeps it free. */
   reserve?: boolean;
   /** The "Bald" rail, beyond the day strip: the date instead of the weekday ("Sa., 19.12. · 20:00 · Stadthalle"). */
@@ -385,7 +390,7 @@ export const PickCard = memo(function PickCard({
           ? [everyDay(event) ? t('feed.lastDays', { date: formatDayMonth(event.longUntil!) }) : dated ? `${formatDayDate(event.startsAt)} · ${formatTime(event.startsAt)}` : stubLine(event), event.place?.name, event.place?.town]
               .filter(Boolean)
               .join(' · ')
-          : [placeMeta(item as FeedPlace, tz), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
+          : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
       }
       reason={
         web && askWhy ? (
@@ -536,7 +541,7 @@ export const FeedRow = memo(function FeedRow({
         near,
         event.isSample ? t('feed.sample') : null,
       ]
-    : [mayDiffer(item as FeedPlace, tz), near, item.isFree ? t('feed.free') : null];
+    : [mayDiffer(item as FeedPlace, tz, day), near, item.isFree ? t('feed.free') : null];
   // The row's one live label leads its facts ("Heute was los · Gleich los · 5 €"); a greyed row says only why it is grey.
   const live = useLiveLabel(item);
   const dealState = useDealState(item.deal, event ? event.place?._id : item._id, event ? event.startsAt : day);
@@ -578,7 +583,7 @@ export const FeedRow = memo(function FeedRow({
                 {event ? event.title : (item as FeedPlace).name}
               </ThemedText>
               <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
-                {event ? [event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz), (item as FeedPlace).town].filter(Boolean).join(' · ')}
+                {event ? [event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
               </ThemedText>
               {fact ? (
                 // The walking distance arrives once the location is known: it cross-fades in, row by row in place.

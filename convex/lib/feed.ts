@@ -11,6 +11,13 @@ export const inPrice = (event: { isFree: boolean; priceMin?: number | null }, pr
   priceMax === undefined || event.isFree || (event.priceMin != null && event.priceMin <= priceMax);
 
 /**
+ * A Place under the price picks. It has a price level, no price: "Kostenlos" and "bis 10 €" keep only one tagged free,
+ * "€€" keeps its level exactly. The rows and the count of `feed.placePage` both come after this one check.
+ */
+export const placeInPrice = (place: { tags: readonly string[]; priceLevel: number }, picks: { free?: boolean; priceMax?: number; priceLevel?: number }) =>
+  (!(picks.free || picks.priceMax !== undefined) || place.tags.includes('free')) && (picks.priceLevel === undefined || place.priceLevel === picks.priceLevel);
+
+/**
  * A place's deal for a day's page: the one guests get at `from`, else the first that begins before `to` (a bar at
  * 14:00 with a deal from 20:00 has a deal tonight; the card's hem says when it starts).
  * shortcut: looks every half hour, so a deal window shorter than that can be missed.
