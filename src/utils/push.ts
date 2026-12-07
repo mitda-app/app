@@ -6,6 +6,7 @@ import { useRouter, type Href } from 'expo-router';
 import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { CHANNEL, PUSH_KINDS } from '@convex/lib/pushKinds';
 import { t } from '@/i18n';
 
 // Push (docs/design/SYSTEM_INTEGRATION.md, convex/notify.ts). Native only: on web every function here does nothing.
@@ -24,19 +25,27 @@ if (os === 'ios' || os === 'android') {
   });
 }
 
+// The channels this build makes: sent with the token, so the server names a channel only where it exists (convex/notify.ts).
+const CHANNELS = [CHANNEL.default, ...PUSH_KINDS.map((kind) => CHANNEL[kind])];
+// Ids of builds before 1.45. Nothing was ever sent on them, and Android lists channels by id: the new ids sort in the settings' order.
+const OLD_CHANNELS = ['drop', 'plans', 'places'];
+
 /**
- * Android channels, one per kind of push (SYSTEM_INTEGRATION.md), made when <Push /> mounts so they exist before the
- * permission prompt on Android 13+. The server sends without a channel id, so `default` stays for today's pushes;
- * the others wait for the server to name them (needs a backward-compatible `channelId` in convex/notify.ts sendPush).
+ * Android channels, one per kind of push with the names of Einstellungen → Mitteilungen (SYSTEM_INTEGRATION.md), made
+ * when <Push /> mounts so they exist before the permission prompt on Android 13+. `default` is for what has no switch.
  */
 async function ensureChannels() {
   if (os !== 'android') return;
-  const make = (id: string, key: string) =>
-    Notifications.setNotificationChannelAsync(id, { name: t(`push.${key}.name`), description: t(`push.${key}.hint`), importance: AndroidImportance.DEFAULT });
-  await Promise.all([make('default', 'default'), make('drop', 'drop'), make('plans', 'plans'), make('places', 'places')]).catch(() => {});
+  const make = (id: string, name: string, description: string) => Notifications.setNotificationChannelAsync(id, { name, description, importance: AndroidImportance.DEFAULT });
+  await Promise.all([
+    make(CHANNEL.default, t('push.default.name'), t('push.default.hint')),
+    ...PUSH_KINDS.map((kind) => make(CHANNEL[kind], t(`notifications.${kind}.label`), t(`notifications.${kind}.hint`))),
+    ...OLD_CHANNELS.map((id) => Notifications.deleteNotificationChannelAsync(id)),
+  ]).catch(() => {});
 }
 // Set by <Push /> while someone is signed in, so the plain functions below work from any screen.
-let register: ((args: { token: string; platform: Platform }) => Promise<null>) | undefined;
+let register: ((args: { token: string; platform: Platform; channels?: string[] }) => Promise<null>) | undefined;
+const channels = os === 'android' ? CHANNELS : undefined;
 let remove: ((args: { token: string }) => Promise<null>) | undefined;
 let token: string | undefined;
 
@@ -55,7 +64,7 @@ export async function devicePushToken(): Promise<string | undefined> {
   if (os !== 'ios' && os !== 'android') return;
   if (!(await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted) return;
   const next = await expoToken();
-  register?.({ token: next, platform: os }).catch(() => {});
+  register?.({ token: next, platform: os, channels }).catch(() => {});
   return next;
 }
 
@@ -74,7 +83,7 @@ export async function syncPushToken() {
   if ((os !== 'ios' && os !== 'android') || !register) return;
   try {
     if (!(await Notifications.getPermissionsAsync()).granted) return;
-    await register?.({ token: await expoToken(), platform: os });
+    await register?.({ token: await expoToken(), platform: os, channels });
   } catch (e) {
     console.warn('push registration failed', e);
   }

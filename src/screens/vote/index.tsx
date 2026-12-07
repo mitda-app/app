@@ -9,6 +9,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { api } from '@convex/_generated/api';
 import { planState } from '@convex/lib/plan';
 import { CITY_TZ, endOf, sameNight } from '@convex/lib/time';
+import { AddToCalendar } from '@/components/add-to-calendar';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { LegalNote } from '@/components/legal';
@@ -26,6 +27,7 @@ import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { WayHome } from '@/screens/home';
 import { usePlanActions } from '@/screens/plans/actions';
+import { planEntry } from '@/screens/plans/calendar';
 import { formatDayDate } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, rememberPlan } from '@/utils/guest';
@@ -128,7 +130,7 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
   // `text`: "Leute dazuholen" sends the deal's next goal with the link (SHARING.md "Deal progress").
   const share = async (text = t(plan.evening ? 'ask.shareTitle' : 'vote.shareTitle')) => {
     track('share');
-    await shareLink(`/v/${token}`, text);
+    await shareLink(`/v/${token}`, text, 'planLink');
   };
 
   // Narrow: one column. Wide: these two sit side by side.
@@ -227,6 +229,12 @@ export function VotePage({ token, initial }: { token: string; initial?: PlanView
                   />
                 </Animated.View>
               )}
+              {/* Fixed, in the app: the date for the calendar (the web has it in `NextStep`). Nothing once it is over. */}
+              {!web && winner && !winner.cancelled ? (
+                <Appear>
+                  <AddToCalendar variant="tonal" {...planEntry(token, winner, plan.evening?.stops)} />
+                </Appear>
+              ) : null}
             </Animated.View>
 
             {/* A planner without an account is only known by this browser: their own link keeps the plan theirs. Web

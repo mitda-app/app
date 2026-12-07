@@ -152,8 +152,8 @@ async function requestsOf(ctx: QueryCtx, round: Doc<'rounds'>, members: Doc<'rou
   return pending.filter((_, i) => ok[i]);
 }
 
-const sayNo = (ctx: MutationCtx, round: Doc<'rounds'>, userId: Id<'users'>) => pushTo(ctx, [userId], 'Diesmal klappt’s leider nicht', 'Schau, wer sonst noch Leute sucht.', `/e/${round.eventId}`);
-const sayOut = (ctx: MutationCtx, round: Doc<'rounds'>, userId: Id<'users'>) => pushTo(ctx, [userId], 'Du bist nicht mehr in der Runde', 'Schau, wer sonst noch Leute sucht.', `/e/${round.eventId}`);
+const sayNo = (ctx: MutationCtx, round: Doc<'rounds'>, userId: Id<'users'>) => pushTo(ctx, [userId], 'round.no', {}, `/e/${round.eventId}`);
+const sayOut = (ctx: MutationCtx, round: Doc<'rounds'>, userId: Id<'users'>) => pushTo(ctx, [userId], 'round.out', {}, `/e/${round.eventId}`);
 
 /** Ids of the viewer's crew, for crew-only rounds. Computed once per call. */
 async function crewIds(ctx: QueryCtx, me: Doc<'users'>) {
@@ -409,7 +409,7 @@ export const open = mutation({
         const a = ageOf(u, Date.now());
         return a !== undefined && isAdult(a) === isAdult(age);
       });
-      await pushTo(ctx, crew.map((u) => u._id), `${firstName(user.name)} macht eine Runde auf`, `${event.title}. Nur für die Crew.`, roundUrl({ _id: id, eventId }));
+      await pushTo(ctx, crew.map((u) => u._id), 'round.crew', { name: firstName(user.name), event: event.title }, roundUrl({ _id: id, eventId }));
     }
     return id;
   },
@@ -451,7 +451,7 @@ export const update = mutation({
     if (moved && (await tryHit(ctx, `roundMoved:${round._id}`, 1, 10 * MIN))) {
       const accepted = (await membersOf(ctx, round._id)).filter((m) => m.status === 'accepted').map((m) => m.userId);
       const event = await ctx.db.get(round.eventId);
-      await pushTo(ctx, await visibleIds(ctx, user, accepted), 'Neuer Treffpunkt', `${firstName(user.name)} hat den Treffpunkt für ${event?.title ?? 'eure Runde'} geändert.`, roundUrl(round));
+      await pushTo(ctx, await visibleIds(ctx, user, accepted), 'round.meet', { name: firstName(user.name), event: event?.title }, roundUrl(round));
     }
     const fresh = await ctx.db.get(round._id);
     if (fresh) await pushLive(ctx, fresh);
@@ -504,7 +504,7 @@ export const join = mutation({
     if (await clashes(ctx, user, accepted)) throw new ConvexError('unknown round');
     await hit(ctx, `join:${user._id}`, 10, DAY);
     await ctx.db.insert('roundMembers', { roundId, userId: user._id, status: 'pending' });
-    await pushTo(ctx, [host._id], `${firstName(user.name)} will mitkommen`, 'Sag kurz Ja oder Nein.', roundUrl(round));
+    await pushTo(ctx, [host._id], 'round.ask', { name: firstName(user.name), event: event.title }, roundUrl(round));
   },
 });
 
@@ -528,7 +528,7 @@ export const answer = mutation({
     // request (`requestsOf`); a yes that still arrives gets the answer every build has a line for, and no reason.
     if (!(await canAccept(ctx, round, accepted, member.userId))) throw new ConvexError('unknown request');
     await ctx.db.patch(memberId, { status: 'accepted' });
-    await pushTo(ctx, [member.userId], `Du bist dabei bei ${firstName(user.name)}`, 'Treffpunkt und wer noch kommt: in der App.', roundUrl(round));
+    await pushTo(ctx, [member.userId], 'round.yes', { name: firstName(user.name) }, roundUrl(round));
     // Whoever asked as well and can't be in a round with this person gets the usual no now, not a request that waits forever.
     for (const m of members.filter((m) => m.status === 'pending' && m._id !== memberId)) {
       if (await canAccept(ctx, round, [...accepted, member], m.userId)) continue;
@@ -549,7 +549,7 @@ export const leave = mutation({
     if (round.hostId === user._id) {
       const members = await removeRound(ctx, round);
       const told = members.filter((m) => m.status === 'accepted').map((m) => m.userId);
-      await pushTo(ctx, told, 'Die Runde fällt aus', `${firstName(user.name)} hat abgesagt. Schau, wer sonst noch Leute sucht.`, `/e/${round.eventId}`);
+      await pushTo(ctx, told, 'round.cancelled', { name: firstName(user.name) }, `/e/${round.eventId}`);
       return;
     }
     const mine = (await membersOf(ctx, roundId)).find((m) => m.userId === user._id);
@@ -644,17 +644,8 @@ export async function tell(ctx: MutationCtx, user: Doc<'users'>, round: Doc<'rou
   if (old?.say === say) return false;
   if (old) await ctx.db.patch(old._id, { say, at: Date.now() });
   else await ctx.db.insert('roundSays', { roundId: round._id, userId: user._id, say, at: Date.now() });
-  const name = firstName(user.name);
-  const copy: Record<Say, string> = {
-    onWay: `${name} ist unterwegs`,
-    here: `${name} ist da`,
-    late: `${name} kommt 10 Min. später`,
-    where: `${name} fragt: Wo seid ihr?`,
-    cantMake: `${name} schafft’s nicht`,
-    home: `${name} ist daheim`,
-  };
   // Not to someone they removed from their crew (or who removed them): the name would arrive on their lock screen.
-  if (push) await pushTo(ctx, await visibleIds(ctx, user, (await insideOf(ctx, round)).filter((id) => id !== user._id)), copy[say], event.title, roundUrl(round));
+  if (push) await pushTo(ctx, await visibleIds(ctx, user, (await insideOf(ctx, round)).filter((id) => id !== user._id)), 'round.say', { name: firstName(user.name), say, event: event.title }, roundUrl(round));
   await pushLive(ctx, round);
   return true;
 }
@@ -735,7 +726,7 @@ export const adminClose = mutation({
     if (!round) return;
     const members = await removeRound(ctx, round);
     const told = [round.hostId, ...members.map((m) => m.userId)];
-    await pushTo(ctx, told, 'Die Runde fällt aus', 'Wir haben sie geschlossen. Schau, wer sonst noch Leute sucht.', `/e/${round.eventId}`);
+    await pushTo(ctx, told, 'round.closed', {}, `/e/${round.eventId}`);
     await audit(ctx, { user }, 'admin.round.close', { target: roundId, detail: `event ${round.eventId}` });
   },
 });
@@ -949,7 +940,7 @@ export async function removeUserRounds(ctx: MutationCtx, userId: Id<'users'>, te
     .take(200);
   for (const round of hosted) {
     const members = await removeRound(ctx, round);
-    if (tell) await pushTo(ctx, members.map((m) => m.userId), 'Die Runde fällt aus', 'Wir haben sie geschlossen. Schau, wer sonst noch Leute sucht.', `/e/${round.eventId}`);
+    if (tell) await pushTo(ctx, members.map((m) => m.userId), 'round.closed', {}, `/e/${round.eventId}`);
   }
   const joined = await ctx.db
     .query('roundMembers')
@@ -982,7 +973,7 @@ export const dropYoung = internalMutation({
     for (const round of page) {
       if (hostOut(await ctx.db.get(round.hostId))) {
         const members = await removeRound(ctx, round);
-        await pushTo(ctx, members.map((m) => m.userId), 'Die Runde fällt aus', 'Wir haben sie geschlossen. Schau, wer sonst noch Leute sucht.', `/e/${round.eventId}`);
+        await pushTo(ctx, members.map((m) => m.userId), 'round.closed', {}, `/e/${round.eventId}`);
         continue;
       }
       for (const m of await membersOf(ctx, round._id)) {

@@ -93,7 +93,7 @@ Deleted with the account (`removeUserVisits`) and after 3 years (`visits.cleanup
 - `visits.tonight` covers events only: a place that won a plan, a Heimweg reminder (it belongs to a device, not an account) and a place's redemption night are not checked against the position. It reads each source's newest rows (50 lists, 20 plans and votes, 10 rounds).
 - The position is read again only when the app comes back, so an app left open all evening checks once.
 - `round` and `home` are strong guesses but still ask "Warst du dabei?" and get no push. Move them to `sure` if the answers show they nearly always went.
-- No switch to turn the morning push off (apart from the system's notification settings).
+- The morning push has its own switch since 1.45: "Der Morgen danach" in Einstellungen (kind `morning`, on until switched off; [SYSTEM_INTEGRATION.md](../design/SYSTEM_INTEGRATION.md#push-kinds-owner-2026-12-07)). The card shows either way. The push is written in the account's language.
 - An answer can't be changed afterwards: the card is gone. `visits.answer` would take it.
 - A "super" for an event speaks for its place in the hype job, not for the next dates of its series.
 - The morning job reads each source up to 2000 rows per run and the plans without an index on the winner; fine for one city.

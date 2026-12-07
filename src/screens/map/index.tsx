@@ -1,19 +1,22 @@
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useQuery } from 'convex/react';
+import { useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useEffect, useMemo, useState } from 'react';
+import { useWindowDimensions, View } from 'react-native';
 
+import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { EventMap } from '@/components/event-map';
 import { MapControl } from '@/components/map-chrome';
 import { Button } from '@/components/button';
-import { Appear, Swap } from '@/components/motion';
+import { Appear } from '@/components/motion';
 import { LocateButton, NearHint } from '@/components/near';
 import { useOffline } from '@/components/screen-state';
 import { Floating, TitledScreen } from '@/components/screen-title';
-import { radius, space } from '@/constants/theme';
+import { colors, mapCard, MaxContentWidth, radius, shadow, space, tabBarInset } from '@/constants/theme';
 import { ThemedText } from '@/components/themed-text';
 import { t } from '@/i18n';
 import { DayBar } from '@/screens/feed/day-bar';
-import { filterLabels, pickRange, placeCentre, placeIn } from '@/screens/feed/filters';
+import { kmIn, originOf, placeCentre, placeIn, townIn, townsWithin } from '@/screens/feed/filters';
 import { useFeed } from '@/screens/feed/use-feed';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
@@ -21,20 +24,28 @@ import { useKept } from '@/hooks/use-kept';
 import { useNear } from '@/hooks/use-near';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { trackUse } from '@/utils/funnel';
-import { pinsOf } from '@/utils/map-pins';
+import { pinsOf, withQuiet } from '@/utils/map-pins';
 import type { LatLng } from '@/utils/near';
 
+import { PlacePreview } from './preview';
+import { getSelection, selectPin, useSelection } from './selection';
+
 const inRow = process.env.EXPO_OS === 'ios';
+const web = process.env.EXPO_OS === 'web';
 
 /**
- * Every place with events on the chosen day, one pin each; with "Orte" picked in the filters, the places themselves.
- * Day and filters are Entdecken's (one store, one query), so both tabs always show the same selection.
- * Tapping a pin opens the place (its events are listed there).
+ * Every Place of the region, one pin each (convex/map.ts `places`, one light read). A Place with events on the chosen
+ * day keeps the full pin in its category's colour (with "Orte" picked in the filters: the Places that match); every
+ * other one is a small quiet dot, dimmed while it is closed (today only: "closed now" says nothing about Saturday).
+ * Day and filters are Entdecken's (one store, one query), so both tabs always show the same selection; the town or
+ * distance picked there narrows the quiet Places too.
+ * A tap on a pin stays on the map: the Place's preview rises (`PlacePreview`): a sheet route on iOS and Android
+ * (/map-place, the map live above it), a card over the map on the web. A tap on the map closes it.
  * `?focus=<placeId>&lat&lng&name&radius` ("Auf Karte zeigen" on an event or place): the camera flies there and that pin
- * is highlighted; it is added (with its area, for a big site) if the day's pins don't have it.
+ * is highlighted; it is added (with its area, for a big site) if the pins don't have it.
  */
 export function MapScreen() {
-  const { range, filters, events, places, loading } = useFeed();
+  const { range, now, filters, events, places, loading } = useFeed();
   const { age } = useAge();
   // Another region (Account) is another map: it opens on that region's centre.
   const region = useCity();
@@ -76,7 +87,10 @@ export function MapScreen() {
     const at = placeCentre(place, region.city, from);
     if (at) setCentre(at);
   }
-  const filtered = filterLabels(filters).length > 0 || !!place;
+  // The region's Places, in the town or distance step the feed is narrowed to (the same args as `useFeed`).
+  const km = kmIn(filters, slug);
+  const towns = km !== undefined && region.city ? townsWithin(region.city, originOf(region.city, from), km) : undefined;
+  const all = useKept(useQuery(api.map.places, { citySlug: slug, now, town: townIn(filters, slug), towns }), placeKey);
   const target = useLocalSearchParams<{ focus?: string; lat?: string; lng?: string; name?: string; radius?: string }>();
   const spot = useMemo(
     () =>
@@ -91,24 +105,28 @@ export function MapScreen() {
     setFlown(spot);
     if (spot) setCentre({ lat: spot.lat, lng: spot.lng });
   }
-  const emptyText = filtered ? t('feed.emptyFiltered') : range === 'tonight' ? t('map.emptyTonight') : range === 'weekend' ? t('map.empty') : t('map.emptyOther');
-  // Another day or filter: the last pins (and the hint that said there were none) stay until the next ones are there, so
-  // the map never blinks empty in between. Native pins can't fade, so this is the map's fade-through.
-  const fresh = useMemo(() => ({ pins: found, empty: emptyText }), [found, emptyText]);
-  const kept = useKept(loading ? undefined : fresh);
-  const { pins: dayPins, empty } = kept ?? fresh;
-  const pins = useMemo(
-    () => (!spot || dayPins.some((p) => p.id === spot.id) ? dayPins : [...dayPins, { ...spot, count: 0, deal: false, categories: [] }]),
-    [dayPins, spot],
-  );
+  // Another day or filter: the last pins stay until the next ones are there, so the map never blinks empty in between
+  // (and offline they simply stay). Native pins can't fade, so this is the map's fade-through.
+  const fresh = useMemo(() => withQuiet(found, all, range === 'tonight'), [found, all, range]);
+  const mapPins = useKept(loading ? undefined : fresh) ?? fresh;
+  const pins = useMemo(() => (!spot || mapPins.some((p) => p.id === spot.id) ? mapPins : [...mapPins, { ...spot, count: 0, deal: false, categories: [] }]), [mapPins, spot]);
+
+  // The Place whose preview is open; its pin is the selected one. Without one, the pin "Auf Karte zeigen" came for.
+  const { pin: picked, height } = useSelection();
+  const { width } = useWindowDimensions();
+  // A wide web window: the preview is a card beside the pins, starting at the edge the day bar starts at (TitledScreen's column).
+  const wide = web && width > MaxContentWidth;
+  const cardLeft = Math.max(space.lg, (width - MaxContentWidth) / 2 + space.lg);
+  // Escape closes the web's card, as it closes a sheet there.
+  useEffect(() => {
+    if (!web || !picked) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && selectPin(undefined);
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [picked]);
 
   // No connection on the first load: no pins and no word would leave a blank map that looks fine.
   const { offline, retry } = useOffline(loading);
-  const hint = offline
-    ? { text: t('feed.errorTitle'), action: { label: t('common.retry'), onPress: retry } }
-    : kept && dayPins.length === 0
-      ? { text: empty, action: range === 'tonight' && !filtered ? { label: t('map.toWeekend'), onPress: () => pickRange('weekend') } : undefined }
-      : null;
 
   // Asks for the location on its first tap, never before (docs/tech/ARCHITECTURE.md "Location").
   const locate = <LocateButton onLocated={(pos) => setCentre({ ...pos })} />;
@@ -122,27 +140,15 @@ export function MapScreen() {
         <>
           <DayBar trailing={inRow ? locate : undefined} />
           <NearHint floating />
-          {/* Comes and goes with the day, the filters and the connection: it fades, and its words cross-fade. One line
-              and its next step: offline a retry (rule 12), tonight's empty map the weekend. */}
-          {hint ? (
+          {/* Comes and goes with the connection: it fades. One line and its next step, a retry (rule 12). A day with
+              nothing on needs no word any more: the Places are on the map either way. */}
+          {offline ? (
             <Appear>
-              <Floating
-                style={{
-                  alignSelf: 'center',
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  gap: space.sm,
-                  borderRadius: radius.xl,
-                  paddingStart: space.md,
-                  paddingEnd: hint.action ? space.xs : space.md,
-                  paddingVertical: hint.action ? 0 : space.sm,
-                }}>
-                <Swap id={hint.text} style={{ flexShrink: 1 }}>
-                  <ThemedText variant="subhead" accessibilityLiveRegion="polite">
-                    {hint.text}
-                  </ThemedText>
-                </Swap>
-                {hint.action ? <Button variant="plain" label={hint.action.label} onPress={hint.action.onPress} /> : null}
+              <Floating style={{ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: space.sm, borderRadius: radius.xl, paddingStart: space.md, paddingEnd: space.xs }}>
+                <ThemedText variant="subhead" accessibilityLiveRegion="polite" style={{ flexShrink: 1 }}>
+                  {t('feed.errorTitle')}
+                </ThemedText>
+                <Button variant="plain" label={t('common.retry')} onPress={retry} />
               </Floating>
             </Appear>
           ) : null}
@@ -150,21 +156,45 @@ export function MapScreen() {
       }>
       {/* The map fills the screen under the title; its own controls start below it. */}
       {(inset) => (
-        <EventMap
-          key={slug}
-          style={{ flex: 1 }}
-          topInset={inset.top}
-          controls={inRow ? undefined : <MapControl>{locate}</MapControl>}
-          pins={pins}
-          play={tabFocused}
-          me={me}
-          centre={centre}
-          focus={spot?.id}
-          onPinPress={(id) => {
-            trackUse('mapPin', slug);
-            router.push({ pathname: '/p/[id]', params: { id } });
-          }}
-        />
+        <View style={{ flex: 1 }}>
+          <EventMap
+            key={slug}
+            style={{ flex: 1 }}
+            topInset={inset.top}
+            controls={inRow ? undefined : <MapControl>{locate}</MapControl>}
+            pins={pins}
+            play={tabFocused}
+            me={me}
+            centre={centre}
+            focus={picked?.id ?? spot?.id}
+            // What the preview covers, so the tapped pin moves into the room that is left.
+            cover={!picked ? undefined : wide ? { left: cardLeft + mapCard } : { bottom: height && height + (web ? tabBarInset + space.sm : 0) }}
+            onPinPress={(id) => {
+              const pin = pins.find((p) => p.id === id);
+              if (!pin) return;
+              trackUse('mapPin', slug);
+              const closed = !getSelection().pin;
+              selectPin(pin);
+              // iOS and Android: the sheet route, once; another pin only changes what the open sheet shows.
+              if (!web && closed) router.push('/map-place' as Href);
+            }}
+            onMapPress={() => selectPin(undefined)}
+          />
+          {/* Web: the preview is a card over the map, as high as its content (a modal sheet would dim the map and lock
+              it). Wide: at the top, where the day bar starts. Narrow: docked over the tab bar, where a sheet would rise. */}
+          {web && picked ? (
+            <Appear
+              style={
+                wide
+                  ? { position: 'absolute', top: inset.top + space.lg, left: cardLeft, width: mapCard }
+                  : { position: 'absolute', left: space.sm, right: space.sm, bottom: tabBarInset + space.sm }
+              }>
+              <View role="region" aria-label={picked.name} style={{ borderRadius: radius.xl, overflow: 'hidden', backgroundColor: colors.background, boxShadow: shadow.floating }}>
+                <PlacePreview pin={picked} onClose={() => selectPin(undefined)} />
+              </View>
+            </Appear>
+          ) : null}
+        </View>
       )}
     </TitledScreen>
   );

@@ -16,6 +16,7 @@ import { CardFrame, DealHem, DealLine, EventMeta, stubLine, stubOf, useLargeText
 import { linkMenu, useCardMenu, type CardAction } from '@/components/card-menu';
 import { CrewSignal } from '@/components/crew-signal';
 import { hoursLabel } from '@/components/hours';
+import { Icon } from '@/components/icon';
 import { Media } from '@/components/media';
 import { Swap } from '@/components/motion';
 import { RailCard } from '@/components/rail-card';
@@ -24,7 +25,7 @@ import { SwipeAction } from '@/components/swipe-action';
 import { TipSpot } from '@/components/tip';
 import { useNearText } from '@/hooks/use-near';
 import { useShareLink } from '@/hooks/use-share-link';
-import { phaseLabel, useDealState, useLiveLabel } from '@/hooks/use-tonight';
+import { busyLabel, phaseLabel, useDealState, useLiveLabel } from '@/hooks/use-tonight';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, control, detailArt, icons, iconSize, leadCard, parallax, planCard, pop, radius, railCard, space, spring, stubMaxScale, timelineRow, type, unfitOpacity, useBrand } from '@/constants/theme';
@@ -32,7 +33,7 @@ import { t } from '@/i18n';
 import { addToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
-import { formatDayMonth, formatPrice, formatPriceLevel } from '@/utils/format';
+import { formatDayDate, formatDayMonth, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
 import { useInPlan } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
 
@@ -73,23 +74,51 @@ const reasonText = (reason: Reason | undefined): ReasonLabel | undefined =>
         ? t(`proof.${reason.level}`)
         : { text: t('feed.reason.interest'), tag: categoryWords([reason.category])[0] };
 
-/** The reason line of a pick. Live: the hype level can move up while the card is on screen, so it cross-fades. */
-function ReasonLine({ reason, lines }: { reason: ReasonLabel; lines?: number }) {
+/**
+ * The reason line of a pick. Live: the hype level can move up while the card is on screen, so it cross-fades.
+ * `onWhy` (web): the line is the button to "Warum sehe ich das?", marked by the info glyph. The web has no long-press
+ * menu, so the entry is on the card, like its +.
+ */
+function ReasonLine({ reason, lines, onWhy }: { reason: ReasonLabel; lines?: number; onWhy?: () => void }) {
   const text = typeof reason === 'string' ? reason : reason.text;
-  return (
+  const line = (
     <Swap id={typeof reason === 'string' ? reason : `${reason.text}·${reason.tag}`} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, alignSelf: 'flex-start' }}>
       <ThemedText variant="captionStrong" tone="secondaryLabel" numberOfLines={lines}>
         {text}
       </ThemedText>
       {typeof reason === 'string' ? null : <Badge label={reason.tag} />}
+      {onWhy ? <Icon name="info" size="inline" color={colors.secondaryLabel} /> : null}
     </Swap>
+  );
+  if (!onWhy) return line;
+  return (
+    <Touchable
+      accessibilityRole="button"
+      accessibilityLabel={text === t('less.title') ? text : `${text}. ${t('less.title')}`}
+      // Web only, where `hitSlop` does nothing: the padding is the touch target, taken back from the lines around it.
+      style={{ alignSelf: 'flex-start', paddingVertical: space.md, marginVertical: -space.md, paddingRight: space.md }}
+      onPress={(e) => {
+        // The card around it is a link (an <a> on web): the line must not also open the event.
+        e?.preventDefault?.();
+        e?.stopPropagation?.();
+        onWhy();
+      }}>
+      {line}
+    </Touchable>
   );
 }
 
 /** The card's social-proof label (docs/tech/HYPE.md). It takes the reason's line when there is no reason: one line, one label. */
 const proofText = (proof: FeedItem['proof']) => (proof ? t(`proof.${proof}`) : undefined);
 
+/**
+ * Whether a rail card has a label line, as far as its rail can tell (a round looking for people shows only on the
+ * card): when one card of a rail has it, every card keeps the line free, so the titles stand at one height.
+ */
+export const labelled = (item: FeedItem | FeedPlace, why?: Reason) => !!(busyLabel(item) ?? reasonText(why) ?? proofText(item.proof));
+
 const ios = process.env.EXPO_OS === 'ios';
+const web = process.env.EXPO_OS === 'web';
 /** Events opened by tap before the long-press peek is taught. */
 const PEEK_AFTER = 3;
 
@@ -112,7 +141,7 @@ const unfitLabel = (item: FeedItem) => [item.title, stubOf(item).day, stubOf(ite
 type Share = ReturnType<typeof useShareLink>;
 /** Opens the place in the maps app; the pin keeps it exact. */
 const mapsTo = (place: { name: string; town: string | null; lat: number; lng: number }) => void openPlaceInMaps(place.name, place.town, place);
-/** The long-press actions of an event: iOS's menu beside the peek (`linkMenu`), Android's on a long-press (`useCardMenu`). */
+/** The long-press actions of an event: iOS's menu beside the peek (`linkMenu`), Android's on a long-press (`useCardMenu`). The web has neither: its cards carry the + and, on a pick, the reason line as the way to "Warum sehe ich das?". */
 const eventActions = (item: FeedItem, inPlan: boolean, share: Share, /** A pick: "Warum sehe ich das?" with "Weniger davon". */ onWhy?: () => void): CardAction[] => [
   ...(onWhy ? [{ title: t('less.title'), icon: 'questionmark.circle', onPress: onWhy } as const] : []),
   { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id) },
@@ -312,6 +341,8 @@ export const PickCard = memo(function PickCard({
   reason: why,
   signal,
   tz,
+  reserve,
+  dated,
   onOpen,
   onWhy,
 }: {
@@ -321,12 +352,17 @@ export const PickCard = memo(function PickCard({
   signal?: string[];
   /** The region's time zone, for a place's hours. */
   tz?: string;
+  /** Another card of the rail has a label line (`labelled`): this one keeps it free. */
+  reserve?: boolean;
+  /** The "Bald" rail, beyond the day strip: the date instead of the weekday ("Sa., 19.12. · 20:00 · Stadthalle"). */
+  dated?: boolean;
   /** Called with the pick's reason when the card is opened (the pick counts, docs/tech/CONVERSION.md). */
   onOpen?: (reason: Reason | undefined) => void;
-  /** A pick of the "Für dich" rail: the long-press menu (iOS) opens "Warum sehe ich das?" (`why-sheet.tsx`). */
+  /** A pick of the "Für dich" rail: the long-press menu (iOS, Android) opens "Warum sehe ich das?" (`why-sheet.tsx`); on the web the reason line does. */
   onWhy?: (item: FeedItem, reason: Reason | undefined) => void;
 }) {
   const event = 'startsAt' in item ? item : null;
+  const askWhy = event && onWhy ? () => onWhy(event, why) : undefined;
   const inPlan = useInPlan(item._id);
   const share = useShareLink();
   const fits = !event || fitsAge(event, age);
@@ -346,16 +382,29 @@ export const PickCard = memo(function PickCard({
       categories={item.categories}
       line={
         event
-          ? [everyDay(event) ? t('feed.lastDays', { date: formatDayMonth(event.longUntil!) }) : stubLine(event), event.place?.name, event.place?.town].filter(Boolean).join(' · ')
+          ? [everyDay(event) ? t('feed.lastDays', { date: formatDayMonth(event.longUntil!) }) : dated ? `${formatDayDate(event.startsAt)} · ${formatTime(event.startsAt)}` : stubLine(event), event.place?.name, event.place?.town]
+              .filter(Boolean)
+              .join(' · ')
           : [placeMeta(item as FeedPlace, tz), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
       }
-      reason={reason ? <ReasonLine reason={reason} lines={1} /> : null}
+      reason={
+        web && askWhy ? (
+          <ReasonLine reason={reason ?? t('less.title')} lines={1} onWhy={askWhy} />
+        ) : reason ? (
+          <ReasonLine reason={reason} lines={1} />
+        ) : reserve ? (
+          // The line of a neighbour's label, kept free.
+          <ThemedText variant="captionStrong" accessibilityElementsHidden importantForAccessibility="no">
+            {'\u00A0'}
+          </ThemedText>
+        ) : null
+      }
       tier={teaserFor(item.deal, age)?.firstTier}
       signal={signal}
       dimmed={!fits}
       label={event && !fits ? unfitLabel(event) : undefined}
       onOpen={onOpen && (() => onOpen(why))}
-      actions={event ? eventActions(event, inPlan, share, onWhy && (() => onWhy(event, why))) : placeActions(item as FeedPlace, inPlan, share)}
+      actions={event ? eventActions(event, inPlan, share, askWhy) : placeActions(item as FeedPlace, inPlan, share)}
     />
   );
 });
@@ -382,7 +431,7 @@ export const LeadCard = memo(function LeadCard({
   signal?: string[];
   scrollY: SharedValue<number>;
   onOpen?: (reason: Reason | undefined) => void;
-  /** The long-press menu (iOS) opens "Warum sehe ich das?" (`why-sheet.tsx`). */
+  /** The long-press menu (iOS, Android) opens "Warum sehe ich das?" (`why-sheet.tsx`); on the web the reason line does. */
   onWhy?: (item: FeedItem, reason: Reason | undefined) => void;
 }) {
   const reduce = useReducedMotion();
@@ -396,7 +445,8 @@ export const LeadCard = memo(function LeadCard({
   const dealState = useDealState(item.deal, item.place?._id, item.startsAt);
   const reason = useLiveLabel(item) ?? reasonText(why) ?? proofText(item.proof);
   const stub = stubOf(item);
-  const actions = eventActions(item, inPlan, share, onWhy && (() => onWhy(item, why)));
+  const askWhy = onWhy && (() => onWhy(item, why));
+  const actions = eventActions(item, inPlan, share, askWhy);
   const { onLongPress, menu } = useCardMenu(actions);
   const height = useSharedValue(0);
   const drift = useAnimatedStyle(() => {
@@ -422,7 +472,7 @@ export const LeadCard = memo(function LeadCard({
               </Link.AppleZoom>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.lg, paddingRight: space.sm }}>
                 <View style={[{ flex: 1, gap: space.xs }, dim]}>
-                  {reason ? <ReasonLine reason={reason} /> : null}
+                  {web && askWhy ? <ReasonLine reason={reason ?? t('less.title')} onWhy={askWhy} /> : reason ? <ReasonLine reason={reason} /> : null}
                   <ThemedText variant="title" numberOfLines={3}>
                     {item.title}
                   </ThemedText>

@@ -1,5 +1,5 @@
 import { useConvexAuth, useQuery } from 'convex/react';
-import { useFocusEffect, useLocalSearchParams, useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useIsFocused, useLocalSearchParams, useRouter, type Href } from 'expo-router';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
@@ -40,9 +40,10 @@ import { formatDay, formatShort, formatTime } from '@/utils/format';
 import { guestToken, rememberedEvenings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { usePlanCount } from '@/utils/plan-tray';
+import { holdNeeds, needOf, type Need } from '@/utils/plans-tab';
 
 import { useKept } from '@/hooks/use-kept';
-import { fixedPath, NextCard, RailPoster, VoteCard, type Fixed, type PosterItem } from './cards';
+import { fixedPath, NextCard, RailPoster, VoteCard, type Fixed, type Plan, type PosterItem } from './cards';
 import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
@@ -98,8 +99,9 @@ function PlansSkeleton({ starter }: { starter: boolean }) {
 
 /**
  * "Pläne" tab: what you are in on, ordered by state (docs/tech/SOCIAL.md). A plan has a life: collected (the tray) →
- * voting → fixed → tonight → over, and each thing shows where it stands: the next fixed thing as the hero, what needs
- * an answer, the running votes, what you saved, your deal codes, then crew, followed places and what is over.
+ * voting → fixed → tonight → over, and each thing shows where it stands: the next fixed thing as the hero, what waits
+ * on you ("Braucht dich": a vote of yours to fix, round requests, a vote to answer), the votes you have answered, what
+ * you saved, your deal codes, then crew, followed places and what is over.
  * Groups without content are hidden. With nothing planned the tab is a starter: tonight's picks and "Überrasch mich".
  * Votes work without an account (tokens kept on the device); everything else needs one and is simply absent for guests.
  */
@@ -176,6 +178,8 @@ export function PlansScreen() {
             {
               // An event or a place (docs/tech/SHARING.md "Places in a plan"): `kind` and `_id` come with the option.
               ...w,
+              // A whole evening (`plans.createEvening`): the hero lists its stops and opens the plan.
+              stops: p.evening?.stops,
               key: p.token,
               names: w.voters,
               people: w.votes,
@@ -191,6 +195,16 @@ export function PlansScreen() {
   const tonightEvent = tonightOf(fixed, now);
   const later = fixed.filter((x) => x !== next);
   const asking = (rounds ?? []).filter((r) => r.requests > 0);
+  // "Braucht dich": what each open vote asks of me (`needOf`), and with that the group it sits in. The group holds
+  // while the tab is in front, so a card I just answered stays under my thumb; it is sorted again once I leave.
+  const inFront = useIsFocused();
+  const needs: Record<string, Need> = Object.fromEntries(voting.map((p) => [p.token, needOf(p, now)]));
+  const [held, setHeld] = useState({ inFront, needs });
+  const placed = holdNeeds(held.needs, needs, inFront && held.inFront);
+  if (held.inFront !== inFront || JSON.stringify(placed) !== JSON.stringify(held.needs)) setHeld({ inFront, needs: placed });
+  const toFix = voting.filter((p) => placed[p.token] === 'fix');
+  const toAnswer = voting.filter((p) => placed[p.token] === 'answer');
+  const answered = voting.filter((p) => placed[p.token] === 'none');
   const waiting = (rounds ?? []).filter((r) => r.my === 'pending');
   const savedCount = (lists ?? []).reduce((n, l) => n + l.count, 0);
   const saved: PosterItem[] = [...new Map((lists ?? []).flatMap((l) => l.preview).map((x) => [x._id, x])).values()].filter((x) => x.startsAt == null || !isOverEvent({ startsAt: x.startsAt, endsAt: x.endsAt }, now)).slice(0, SAVED_SHOWN);
@@ -264,6 +278,19 @@ export function PlansScreen() {
     />
   );
 
+  // A running vote, answerable in place, wherever it sits.
+  const voteCard = (plan: Plan) => (
+    <Appear key={plan.token} style={cardClip}>
+      <VoteCard
+        plan={plan}
+        ready={needs[plan.token] === 'fix'}
+        onFix={plan.mine && plan.voters > 0 ? () => actions.fix(plan) : undefined}
+        // Gone from the device's list too, so the card leaves without waiting for the next focus.
+        onRemove={() => actions.remove(plan, () => setTokens(rememberedPlans()))}
+      />
+    </Appear>
+  );
+
   // The groups in the order of a plan's life. Each is only there when it has something to show.
   const groups: { key: string; node: ReactNode }[] = [];
   const group = (key: string, show: boolean, node: () => ReactNode) => show && groups.push({ key, node: node() });
@@ -304,44 +331,43 @@ export function PlansScreen() {
     </View>
   ));
 
-  group('needs', asking.length > 0, () => (
+  // Everything that waits on me, and nothing else: my vote that is ready to fix, who wants into my rounds, a vote I
+  // have not answered. No count and no "all done": answered, the group is simply gone on the next visit.
+  group('needs', toFix.length + asking.length + toAnswer.length > 0, () => (
     <View style={{ gap: space.sm }}>
       <SectionHeader title={t('plans.needs')} />
-      <Section>
-        {asking.map((r) => (
-          <ListRow
-            key={r._id}
-            accessibilityRole="link"
-            meta={when(r.startsAt, r.placeName)}
-            title={r.title}
-            // The one filled badge of the tab: someone is waiting for your answer.
-            badge={{
-              label: t('social.rounds.requests', { count: r.requests }),
-              tone: 'default',
-            }}
-            onPress={() => router.push(roundHref(r._id))}
-          />
-        ))}
-      </Section>
+      {toFix.map(voteCard)}
+      {asking.length > 0 ? (
+        <Appear>
+          <Section>
+            {asking.map((r) => (
+              <ListRow
+                key={r._id}
+                accessibilityRole="link"
+                meta={when(r.startsAt, r.placeName)}
+                title={r.title}
+                // Filled: someone is waiting for your answer.
+                badge={{
+                  label: t('social.rounds.requests', { count: r.requests }),
+                  tone: 'default',
+                }}
+                onPress={() => router.push(roundHref(r._id))}
+              />
+            ))}
+          </Section>
+        </Appear>
+      ) : null}
+      {toAnswer.map(voteCard)}
     </View>
   ));
 
   // What is collected for the next vote, item by item (W17), with "Wer ist mitda?" under it.
   group('tray', trayCount > 0, () => <TrayRows draft={draft} hour={hour} />);
 
-  group('running', voting.length + waiting.length > 0, () => (
+  group('running', answered.length + waiting.length > 0, () => (
     <View style={{ gap: space.sm }}>
       <SectionHeader title={t('plans.running')} />
-      {voting.map((plan) => (
-        <Appear key={plan.token} style={cardClip}>
-          <VoteCard
-            plan={plan}
-            onFix={plan.mine && plan.voters > 0 ? () => actions.fix(plan) : undefined}
-            // Gone from the device's list too, so the card leaves without waiting for the next focus.
-            onRemove={() => actions.remove(plan, () => setTokens(rememberedPlans()))}
-          />
-        </Appear>
-      ))}
+      {answered.map(voteCard)}
       {waiting.length > 0 ? (
         <Appear>
           <Section>
@@ -442,6 +468,10 @@ export function PlansScreen() {
           )}
         </Appear>
       ) : null}
+      {/* Voted in the browser, then got the app: the link from the chat brings that vote here (CONVERSION.md "Link einfügen"). Last, so it is in nobody's way. */}
+      <Section>
+        <ListRow accessibilityRole="button" icon="link" title={t('planTab.link')} subtitle={t('planTab.linkHint')} onPress={() => router.push('/plan-link' as Href)} />
+      </Section>
     </View>
   ));
 
@@ -584,7 +614,7 @@ export function PlansScreen() {
             // Comes with the first plan and goes with the last: it fades, and slides with the groups above it.
             <Appear>
               <ThemedText variant="caption" tone="secondaryLabel">
-                {t('plans.signInHint')}
+                {t(process.env.EXPO_OS === 'web' ? 'plans.signInHintWeb' : 'plans.signInHint')}
               </ThemedText>
             </Appear>
           ) : null}

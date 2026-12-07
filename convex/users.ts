@@ -7,6 +7,7 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { authUserId, optionalUser } from './lib/access';
 import { removeUserFollows } from './follows';
 import { addBan, emailValue, identityValue, isBanned, revokeAllSessions, spreadFrom } from './lib/bans';
+import { cityBySlug } from './lib/city';
 import { labels, text } from './lib/manage';
 import { checkPersonName } from './lib/names';
 import { hit } from './lib/rateLimit';
@@ -159,7 +160,7 @@ export const signIns = query({
   },
 });
 
-/** Setup answers (name, interests, Drop), saved step by step; `done` marks setup finished. */
+/** Setup answers (name, interests, Drop), saved step by step; `done` marks setup finished. Also the notification switches and what the app shows (language, region). */
 export const updateProfile = mutation({
   args: {
     name: v.optional(v.string()),
@@ -167,6 +168,11 @@ export const updateProfile = mutation({
     allInterests: v.optional(v.boolean()),
     dropOptIn: v.optional(v.boolean()),
     crewVisible: v.optional(v.boolean()), // docs/tech/SOCIAL.md: off = the crew sees none of my saves and votes
+    // Einstellungen → Mitteilungen: one of the kinds that are on until switched off (lib/notify.ts). The Drop stays `dropOptIn`.
+    push: v.optional(v.object({ kind: v.union(v.literal('plans'), v.literal('places'), v.literal('morning')), on: v.boolean() })),
+    // What the app shows on this device, sent at sign-in and when it changes: pushes and mails follow the language, the Drop's push the region.
+    lang: v.optional(v.union(v.literal('de'), v.literal('en'))),
+    citySlug: v.optional(v.string()),
     birth: v.optional(v.union(v.null(), v.object({ year: v.number(), month: v.number() }))), // null = remove
     done: v.optional(v.boolean()),
   },
@@ -182,7 +188,13 @@ export const updateProfile = mutation({
     }
     const locked = birth !== undefined ? user.birthLocked : undefined;
     if (birth && !samePool(locked, birth, Date.now())) throw new ConvexError('age locked');
+    // An unknown region changes nothing: the device may know one this backend no longer has.
+    const city = args.citySlug ? await cityBySlug(ctx, args.citySlug) : null;
+    const off = args.push && [...(user.pushOff ?? []).filter((k) => k !== args.push!.kind), ...(args.push.on ? [] : [args.push.kind])];
     await ctx.db.patch(userId, {
+      ...(off ? { pushOff: off.length ? off : undefined } : {}),
+      ...(args.lang ? { lang: args.lang } : {}),
+      ...(city ? { cityId: city._id } : {}),
       ...(name !== undefined ? { name } : {}),
       // Interests are always saved as a pair: either the picked list, or the "everything" flag with an empty list.
       ...(args.interests ? { interests: args.allInterests ? [] : labels(args.interests, 40, 'bad interests'), allInterests: args.allInterests ?? false } : {}),

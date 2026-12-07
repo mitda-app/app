@@ -24,8 +24,8 @@ import { body, bold, dealOf, optionPath, optionPrice, OutRow, usePick, web, with
 
 type Stop = NonNullable<PlanView['evening']>['stops'][number];
 
-/** One stop: its picture, "Stopp 2 · ab 20:30", its name, its group deal and what it costs. A tap opens its page. */
-function StopRow({ stop, n }: { stop: Stop; n: number }) {
+/** One stop: its picture, "Stopp 2 · ab 20:30", its name, its group deal and what it costs. A tap opens its page. Also the rows of the Pläne tab's card. */
+export function StopRow({ stop, n }: { stop: Stop; n: number }) {
   const router = useRouter();
   const brand = useBrand();
   const { age } = useAge();

@@ -25,7 +25,8 @@ export function useStaggeredPins(pins: Pin[], play = true): Pin[] {
   const shown = current ? run.shown : 0;
   const { stay, arrive } = useMemo(() => {
     const kept = new Set(keptIds.split(','));
-    return { stay: ordered.filter((p) => kept.has(p.id)), arrive: ordered.filter((p) => !kept.has(p.id)) };
+    // Quiet Places are the map's ground, not the day's news: they are there at once, only the day's pins pop in.
+    return { stay: ordered.filter((p) => p.quiet || kept.has(p.id)), arrive: ordered.filter((p) => !p.quiet && !kept.has(p.id)) };
   }, [ordered, keptIds]);
   const total = arrive.length;
   useEffect(() => {

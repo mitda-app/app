@@ -27,7 +27,7 @@ import { useDropOptIn } from '@/hooks/use-drop-opt-in';
 import { useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
-import { t } from '@/i18n';
+import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
 import { errorText } from '@/utils/manage-error';
 import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-card';
@@ -40,7 +40,7 @@ import { EventCard, EventCardSkeleton, PlaceCard } from '@/screens/feed/event-ca
 export function useDrop() {
   const [now] = useState(() => queryClock(Date.now(), HOUR));
   const { slug } = useCity();
-  const drop = useQuery(api.drop.current, { citySlug: slug, now });
+  const drop = useQuery(api.drop.current, { citySlug: slug, now, lang: i18n.locale });
   return drop && drop.items.length === 0 ? null : drop;
 }
 

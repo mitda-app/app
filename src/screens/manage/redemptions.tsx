@@ -20,6 +20,7 @@ import { haptic } from '@/utils/haptics';
 
 import { MoreRow, StaggerRow, useShown } from './admin/panes';
 import { Block, InfoCard, Page, PageSkeleton, StubRow } from './page';
+import { MonthFile } from './recap';
 
 type Data = FunctionReturnType<typeof api.redemptions.forOrganizer>;
 type Live = NonNullable<FunctionReturnType<typeof api.redemptions.staffLive>>;
@@ -177,19 +178,21 @@ function LiveCode({ code, nameHint }: { code: string; nameHint: string | null })
   );
 }
 
-/** Today / 7 days / 30 days / average group. A number that is still zero is left out; with nothing at all, one friendly line. */
-export function Counts({ counts }: { counts: Data['counts'] }) {
+/**
+ * Today / 7 days / 30 days / average group, and on "Heute" the scans of the printed signs (`scans`, door-sign.tsx).
+ * A number that is still zero is left out; with nothing at all, one friendly line.
+ */
+export function Counts({ counts, scans = 0 }: { counts: Data['counts']; scans?: number }) {
   const tiles = [
-    { key: 'today', value: counts.today },
-    { key: 'week', value: counts.week },
-    { key: 'month', value: counts.month },
-    { key: 'avg', value: counts.avgGroupSize ?? 0 },
-  ].filter((tile) => tile.value > 0) as { key: 'today' | 'week' | 'month' | 'avg'; value: number }[];
+    ...(['today', 'week', 'month'] as const).map((key) => ({ key, value: counts[key], label: t(`manage.shell.redemptions.counts.${key}`) })),
+    { key: 'avg', value: counts.avgGroupSize ?? 0, label: t('manage.shell.redemptions.counts.avg') },
+    { key: 'scans', value: scans, label: t('manage.sign.tile') },
+  ].filter((tile) => tile.value > 0);
   if (tiles.length === 0) return <Message icon="chart" title={t('manage.shell.redemptions.noNumbers')} />;
   return (
     <StatTiles>
       {tiles.map((tile) => (
-        <StatTile key={tile.key} value={tile.value} label={t(`manage.shell.redemptions.counts.${tile.key}`)} />
+        <StatTile key={tile.key} value={tile.value} label={tile.label} />
       ))}
     </StatTiles>
   );
@@ -242,6 +245,7 @@ export function ManageRedemptions({ org }: { org: string }) {
           </Section>
         </Block>
       ) : null}
+      <MonthFile org={org} />
     </Page>
   );
 }

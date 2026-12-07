@@ -99,29 +99,34 @@ export function changeOf(prev: HomeAnswer, next: HomeAnswer): Change {
   return 'none';
 }
 
-// --- Copy (German, du) ---
+// --- Copy (German, du; English for an account that reads English: the reminder's device has no language of its own) ---
 
 export type Copy = { title: string; body: string };
+type Lang = 'de' | 'en';
 
-const where = (c: Connection, tz: string) =>
-  `${deTime(c.departs, tz)} ab ${c.stop}${c.walkMin > 0 ? ` · ${c.walkMin} Min. zu Fuß` : ''}`;
-const goneCopy = (first: Connection, tz: string): Copy => ({
-  title: 'Heute fährt nichts mehr – Taxi?',
-  body: `Erste Verbindung am Morgen: ${deTime(first.departs, tz)} ab ${first.stop}`,
-});
+const where = (c: Connection, tz: string, lang: Lang) =>
+  lang === 'en'
+    ? `${deTime(c.departs, tz)} from ${c.stop}${c.walkMin > 0 ? ` · ${c.walkMin} min on foot` : ''}`
+    : `${deTime(c.departs, tz)} ab ${c.stop}${c.walkMin > 0 ? ` · ${c.walkMin} Min. zu Fuß` : ''}`;
+const goneCopy = (first: Connection, tz: string, lang: Lang): Copy =>
+  lang === 'en'
+    ? { title: 'Nothing runs tonight any more – taxi?', body: `First connection in the morning: ${deTime(first.departs, tz)} from ${first.stop}` }
+    : { title: 'Heute fährt nichts mehr – Taxi?', body: `Erste Verbindung am Morgen: ${deTime(first.departs, tz)} ab ${first.stop}` };
 
 /** The planned "time to go" push. Null when there is nothing to leave for (walk, unknown, unpublished). */
-export function reminderCopy(answer: HomeAnswer, change: Change, now: number, tz: string): Copy | null {
-  if (answer.kind === 'gone') return goneCopy(answer.first, tz);
+export function reminderCopy(answer: HomeAnswer, change: Change, now: number, tz: string, lang: Lang = 'de'): Copy | null {
+  if (answer.kind === 'gone') return goneCopy(answer.first, tz, lang);
   const c = lastOf(answer);
   if (!c) return null;
   const n = Math.round((leaveAt(c) - now) / MIN);
-  return { title: n <= 1 ? 'Jetzt los' : `In ${n} Min. los`, body: `${named(answer, change !== 'none')} ${where(c, tz)}` };
+  const title = lang === 'en' ? (n <= 1 ? 'Leave now' : `Leave in ${n} min`) : n <= 1 ? 'Jetzt los' : `In ${n} Min. los`;
+  return { title, body: `${named(answer, change !== 'none', lang)} ${where(c, tz, lang)}` };
 }
 
 /** "Letzte Verbindung" only when it is the last one tonight (`more`: a reminder for a chosen moment, later ones run). */
-const named = (answer: HomeAnswer, changed: boolean) => {
+const named = (answer: HomeAnswer, changed: boolean, lang: Lang) => {
   const last = answer.kind === 'last' && !answer.more;
+  if (lang === 'en') return changed ? (last ? 'New last connection:' : 'New connection:') : last ? 'Last connection' : 'Connection';
   return changed ? (last ? 'Neue letzte Verbindung:' : 'Neue Verbindung:') : last ? 'Letzte Verbindung' : 'Verbindung';
 };
 
@@ -131,9 +136,9 @@ export const GO_LATE_MS = 2 * MIN;
  * "Jetzt los", at the moment to leave: for a phone with no live surface counting down (it says so itself). Null when
  * there is nothing to leave for, or the step runs late (a departure that moved earlier made it overdue).
  */
-export const goCopy = (answer: HomeAnswer, tz: string, now: number): Copy | null => {
+export const goCopy = (answer: HomeAnswer, tz: string, now: number, lang: Lang = 'de'): Copy | null => {
   const c = lastOf(answer);
-  return c && now - leaveAt(c) <= GO_LATE_MS ? reminderCopy(answer, 'none', leaveAt(c), tz) : null;
+  return c && now - leaveAt(c) <= GO_LATE_MS ? reminderCopy(answer, 'none', leaveAt(c), tz, lang) : null;
 };
 
 // --- The event moved (convex/homeReminders.ts `follow`) ---
@@ -152,12 +157,16 @@ export const movedTimes = (r: { after: number; at?: number }, end: number, shift
 });
 
 /** The push for a changed answer. */
-export function changeCopy(change: Change, answer: HomeAnswer, tz: string): Copy | null {
-  if (change === 'gone' && answer.kind === 'gone') return goneCopy(answer.first, tz);
+export function changeCopy(change: Change, answer: HomeAnswer, tz: string, lang: Lang = 'de'): Copy | null {
+  if (change === 'gone' && answer.kind === 'gone') return goneCopy(answer.first, tz, lang);
   const c = lastOf(answer);
   if (!c || change === 'none' || change === 'gone') return null;
-  const title = { earlier: 'Früher los als gedacht', later: 'Du hast mehr Zeit', stop: 'Anderer Abfahrtsort', back: 'Doch noch ein Weg heim' }[change];
-  return { title, body: `${named(answer, change !== 'back')} ${where(c, tz)}` };
+  const title = (
+    lang === 'en'
+      ? { earlier: 'Leave earlier than planned', later: 'You have more time', stop: 'Another stop to leave from', back: 'A way home after all' }
+      : { earlier: 'Früher los als gedacht', later: 'Du hast mehr Zeit', stop: 'Anderer Abfahrtsort', back: 'Doch noch ein Weg heim' }
+  )[change];
+  return { title, body: `${named(answer, change !== 'back', lang)} ${where(c, tz, lang)}` };
 }
 
 // --- Live surface (Android ongoing notification, iOS Live Activity) ---
@@ -197,11 +206,11 @@ export function toHeimwegState(answer: HomeAnswer, changed: boolean): HeimwegSta
  * change pushes. `go`: that push came at the moment to leave (the planned one then reads "Jetzt los"), so the `go`
  * step has nothing left to say.
  */
-export function decide(o: { step: Step; prev: HomeAnswer; next: HomeAnswer; reminded: boolean; now: number; tz: string }) {
+export function decide(o: { step: Step; prev: HomeAnswer; next: HomeAnswer; reminded: boolean; now: number; tz: string; lang?: Lang }) {
   const answer = o.next.kind === 'unknown' ? o.prev : o.next;
   const change = changeOf(o.prev, o.next);
   const remind = (o.step === 'm30' || o.step === 'm10') && !o.reminded;
-  const push = remind ? reminderCopy(answer, change, o.now, o.tz) : changeCopy(change, answer, o.tz);
+  const push = remind ? reminderCopy(answer, change, o.now, o.tz, o.lang) : changeCopy(change, answer, o.tz, o.lang);
   const c = lastOf(answer);
   return {
     answer,

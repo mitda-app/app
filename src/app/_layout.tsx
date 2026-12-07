@@ -31,6 +31,7 @@ import { Flags } from '@/utils/flags';
 import { reportError, withErrorReports } from '@/utils/error-reports';
 import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
+import { DealLiveSync } from '@/live/deal-live-sync';
 import { HeimwegSync } from '@/live/heimweg-sync';
 import { HomeNudge } from '@/live/home-nudge';
 import { RoundLiveSync } from '@/live/round-live-sync';
@@ -103,9 +104,11 @@ function RootLayout() {
       {/* Push token + tapped notifications; web has no push. */}
       {process.env.EXPO_OS === 'web' ? null : <Push />}
       {process.env.EXPO_OS === 'web' ? null : <RoundLiveSync />}
+      {/* A secured deal's live surface is driven by the redeem screen; this clears one left over (src/live/deal-live-sync.tsx). */}
+      {process.env.EXPO_OS === 'web' ? null : <DealLiveSync />}
       {/* The night's Heimweg without its page open: live surface, its push token, the arrival nudge (docs/tech/TRANSIT.md). */}
       {process.env.EXPO_OS === 'web' ? null : <HeimwegSync />}
-      {process.env.EXPO_OS === 'ios' ? <WidgetSync /> : null}
+      {process.env.EXPO_OS === 'web' ? null : <WidgetSync />}
       <QuickActionRoutes />
       {/* Web: the tab's title follows the page (docs/tech/SEO.md). */}
       {process.env.EXPO_OS === 'web' ? <DocumentTitle /> : null}
@@ -158,10 +161,14 @@ function RootLayout() {
           <Stack.Screen name="flag-edit" options={{ title: t('manage.flags.title'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md). */}
           <Stack.Screen name="home" options={{ title: t('account.home'), ...sheetScreenOptions }} />
-          {/* Entdecken's filters, opened by the button next to its title. */}
-          <Stack.Screen name="filter" options={{ title: t('filter.open'), ...sheetScreenOptions }} />
+          {/* "Link einfügen" on the Pläne tab: a vote made in the browser comes into the app (docs/tech/CONVERSION.md). */}
+          <Stack.Screen name="plan-link" options={{ title: t('planTab.link'), ...sheetScreenOptions }} />
+          {/* Entdecken's filters, opened by the button next to its title: five groups, and a sheet cannot scroll, so a modal page; the dialog on web. */}
+          <Stack.Screen name="filter" options={{ title: t('filter.open'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Where: the pin next to the filter button (a town, a distance, or a search for another city). */}
           <Stack.Screen name="place" options={{ title: t('filter.placeOpen'), ...sheetScreenOptions }} />
+          {/* A Place's preview over the map (a tap on a pin): the sheet stays low and the map above it live and undimmed. */}
+          <Stack.Screen name="map-place" options={{ title: t('map.title'), ...sheetScreenOptions, sheetLargestUndimmedDetentIndex: 'last' }} />
           {/* "Warum sehe ich das?" behind a pick's reason line (docs/tech/RANKING.md "Weniger davon"). */}
           <Stack.Screen name="why" options={{ title: t('less.title'), ...sheetScreenOptions }} />
           {/* What a fact of an event or place page means: a tap on a glance chip, a tile or the awareness block. */}

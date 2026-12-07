@@ -83,6 +83,8 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
       Geburtsmonat: user.birthYear ? `${user.birthYear}-${String(user.birthMonth ?? 1).padStart(2, '0')}` : undefined,
       'Zuerst angegebener Geburtsmonat': user.birthLocked ? `${user.birthLocked.year}-${String(user.birthLocked.month).padStart(2, '0')}` : undefined,
       'Wochenend-Drop': user.dropOptIn ?? false,
+      'Mitteilungen aus': user.pushOff ?? [],
+      Sprache: user.lang ?? null,
       'Crew sieht, was ich mir merke': user.crewVisible ?? true,
       'Weniger davon': user.less && {
         Kategorien: user.less.categories,

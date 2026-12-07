@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- English, and every phone language but German. The words are src/i18n/widgets.ts and the widget names in
+     assets/locales/en.json; src/widgets/android.test.ts keeps them equal. Only what a widget shows before the app has
+     handed it cards, and the widget picker: every other card arrives worded from the app. -->
+<resources>
+  <string name="mitda_widget_tonight_name">Tonight</string>
+  <string name="mitda_widget_tonight_description">What’s on tonight, with a group deal.</string>
+  <string name="mitda_widget_next_name">Up next</string>
+  <string name="mitda_widget_next_description">Your next plan: when and where.</string>
+  <string name="mitda_widget_crew_name">Crew</string>
+  <string name="mitda_widget_crew_description">Who from your crew is out tonight.</string>
+  <string name="mitda_widget_tonight">Tonight</string>
+  <string name="mitda_widget_empty_title">What’s on tonight?</string>
+  <string name="mitda_widget_empty_line">Tap to have a look</string>
+  <string name="mitda_widget_next">Up next</string>
+  <string name="mitda_widget_plans_title">Your plans</string>
+  <string name="mitda_widget_crew">Crew</string>
+  <string name="mitda_widget_no_crew_title">Your crew</string>
+  <string name="mitda_widget_sign_in_line">Sign in to see them here</string>
+</resources>

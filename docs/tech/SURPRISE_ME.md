@@ -4,6 +4,8 @@ Product context: [../PRODUCT.md §7](../PRODUCT.md#7-feature-ideas--status-after
 Goal: the group gives a few inputs, and the app returns a complete evening of 1–4 stops, with deals where possible. **Rule-based with some randomness, no ML.**
 
 > **v2 (decided 2026-11-28):** one evening instead of plans A/B/C, smart times, how to get from stop to stop (walk / ÖPNV / Auto per leg), saving and sharing (`/a/<token>`). See [v2](#v2-2026-11-28) below; where older text on this page differs, v2 wins.
+>
+> **v4 (1.45):** another day, "Das machen wir", age, "Weniger davon". See [v4](#v4-145) at the end; where older text differs, v4 wins.
 
 ## Inputs
 
@@ -12,7 +14,7 @@ Goal: the group gives a few inputs, and the app returns a complete evening of 1�
 | Group size | stepper | 4 |
 | Budget per person | 3 chips (€ / €€ / €€€) | €€ |
 | Vibe | chips: chill, party, kultur, aktiv, essen | none |
-| Time window | "Wann geht's los?" chips: Jetzt, 18–23 Uhr still ahead | Jetzt from 18:00, else 19:00; ends 02:00 |
+| Time window | one pill: the day (Heute · Morgen · the next days), then "Wann geht's los?": Jetzt (tonight only), 18:00–23:00 | Jetzt from 18:00, else 19:00; ends 02:00 |
 | Filters | alcohol-free, free only, indoor only | from user profile |
 | Start | current location (coarse) or a stop | current location |
 
@@ -38,7 +40,7 @@ Greedy search over a small candidate set (top ~30 per stop type) is fast enough.
 
 ## Output → existing flows
 
-- "Das machen wir": creates a `plan` with the evening as one option, or the 3 sequences as options → share via [SHARING.md](SHARING.md) (link first). Backend and vote page built in 1.45: `plans.createEvening` with the evening's stops, a yes/no vote ([SHARING.md](SHARING.md#one-evening-yes-or-no)); the screen's button is wired in the next wave.
+- "Das machen wir" (built in 1.45, see [v4](#v4-145)): `plans.createEvening` with the evening's stops makes a yes/no vote ([SHARING.md](SHARING.md#one-evening-yes-or-no)) → the share sheet (link first) → the vote page.
 - Deals on each stop are shown with their redemption flow ([DATA_MODEL.md](DATA_MODEL.md#deal)).
 
 ## Kneipentour (not a prominent feature)
@@ -58,11 +60,11 @@ The **Erstiwoche kit** uses this engine with a fixed "city starter" template: cl
 Known gaps, as shortcuts in the code:
 - Templates: `essen → event → bar`, `essen → event`, `essen → bar` (since 2026-11-29: places of the category `food`, dinner 17:30–22:30, 60–120 min, only ever first), `bar → event → bar`, `bar → event`, `event → bar`, `event → club`, `bar → club`. A place that is a bar and food counts as a bar. No "essen" vibe chip: food counts for chill and kultur.
 - Opening hours ([DATA_MODEL.md](DATA_MODEL.md#opening-hours)): a place is only picked when it is open for its whole stop (cut at 02:00, the end of the evening). Places with **unknown hours are left out only when the places with known hours are enough to build a combined evening**; otherwise they count as open, as before. This keeps the feature alive until hours are imported everywhere; known-closed places never come back. The start bar of a tour is the guest's own pick and always stays.
-- Not yet: start location, "new to this user" and editorial bonus, swapping a single stop, "Das machen wir" on the screen (its backend and vote page exist since 1.45, [SHARING.md](SHARING.md#one-evening-yes-or-no); before that: a plan can hold places now, [SHARING.md](SHARING.md#places-in-a-plan-2026-11-27), but it is a vote between 2–5 options at one time; an evening is a sequence of stops at different times, so it needs an option that is a whole evening. Until then every stop, place or event, has its + and goes into the tray on its own).
+- Not yet: start location, "new to this user" and editorial bonus, swapping a single stop.
 
 ## Failure behaviour
 
-If fewer than 2 stops fit the constraints, relax them in order (walking distance → budget → vibe) and tell the user which constraint was relaxed. If nothing fits, show "Heute ist wenig los" with the top 3 single items from the feed; there "Neu mischen" is a tonal button under them instead of the floating one.
+If fewer than 2 stops fit the constraints, relax them in order (walking distance → budget → vibe) and tell the user which constraint was relaxed. If nothing fits, show "Heute ist wenig los" ("Samstag ist wenig los." on another day) with the top 3 single items from the feed; there "Neu mischen" is a tonal button under them instead of the pinned bar, and right under the message a button names the next day ("Sonntag mischen").
 
 ## v2 (2026-11-28)
 
@@ -94,3 +96,20 @@ Owner review of v2: the leg looked like plain text, the mode was not the smart o
 - **Smart mode** (`src/screens/surprise/legs.ts`, tested): walk up to 12 min; else walk vs ride by who is on time, walk when at most 5 min slower; walks over 30 min only alone; car when nothing else works. The guest's pick wins.
 - **Re-timing:** a leg arriving after the next stop's time moves a place to the arrival (next 5 min, "Stopp 3 dann ab 22:05", the stop label follows); an event keeps its start and the leg turns red ("12 Min. zu spät", warning node). Display only: the saved evening keeps the engine's times and re-times itself the same way on `/a`.
 
+## v4 (1.45)
+
+Agreed design: `docs/design/mockups/v145-plaene-ueberrasch.html`, section B.
+
+- **Another day.** The day lives in the pill that asks when it starts ("Sa. ab 19:00"): its menu lists the day first (Heute · Morgen · the next days by short weekday), then the time; only tonight has "Jetzt". The days are tonight plus up to six more, as far as the programme reaches (`surprise.horizon`: the start of the region's last published event, one cached answer per region; `src/screens/surprise/start.ts`, tested). The client sends that day's hour as `startAt`; `surprise.build` builds the night `startAt` belongs to: its events (one already running then is joined from the start of the evening), that weekday's opening hours, the deals valid on that day and hour, no hype (no "Gerade gefragt": that is about now). The last connection is asked for that night; beyond the published timetable the planner answers `unpublished` and the row is absent. A cut for the way home is dropped when the day changes. The pill row runs out softly towards a chevron where it hides more (`EdgeMask`, `ScrollHint`), as the day strip does.
+- **A day with too little on:** "Samstag ist wenig los." and a tonal button with the next day's name ("Sonntag mischen"), which moves the pill there and shuffles. With nothing at all on another day: "Samstag steht nichts an." and the same button.
+- **"Das machen wir".** The pinned bar (`ActionBar`, the event page's: glass capsule on iOS, FAB plus toolbar on Android, solid on web) holds the filled "Das machen wir" and "Neu mischen" beside it (tonal; on Android the shuffle icon in the toolbar). It is there only while an evening is built: not on "wenig los", not with nothing. The button calls `plans.createEvening` with the engine's times, the chosen leg modes, the planner's age and the device's guest token (guests can do it; the plan is bound to their device), remembers the plan and opens `/share/<token>`; when that sheet closes the screen moves on to `/v/<token>`. Pressing it again for the same evening opens the same plan. The end of the list keeps "Merken" only.
+- **Age** ([AGE.md](AGE.md) rule 12; `placeAgeMin`, `dealCounts` in `convex/lib/surprise.ts`, tested). Unknown age: everything, as before. Known under 18: a club is never a stop, a bar or beer garden only from 16, events by their own rule; the evening ends at midnight; a deal counts (score, "Deal läuft bis …") only as far as it is theirs: the alcohol-free variant's tiers where there is one, nothing otherwise (the card picks the variant, as everywhere). No Kneipentour: the menu entry is absent, `tour` is ignored on the server, and a tour link from a bar page opens the ordinary evening. The plan made from the evening carries the planner's age.
+- **"Weniger davon"** ([RANKING.md](RANKING.md)): a muted place is never a stop, nor an event at it or of a muted series. A turned-down category is left out first; only when no combined evening can be built without it does it come back (`Candidate.less`, tested). What the guest picked themselves (the tour's start bar, a kept stop) stays.
+- **Every place can be a stop.** The engine read the first 200 published places in creation order. It now reads the region's published places up to 1000 (the limit of the feed's and the search's scan); in a region past that, the places the evening is asked to hold (the events' places, the tour's start, kept stops) are read by id. Past 1000 it needs an index by stop type.
+- **Offline.** No answer and no connection for 8 s: the deck stops and the table shows the feed's error with "Noch mal versuchen" (`useOffline`, `OfflineMessage`); it recovers by itself when the connection is back.
+
+Decisions of the build (Writers' Room, for the owner to overrule):
+- A known under-18 sees the ordinary evening instead of the Kneipentour, without a notice: nothing to read, nothing that names what they may not have.
+- Places have no age rule in the data, so the kind stands in (club 18, bar and beer garden 16) and every known under-18 evening ends at 24:00. Coarse on purpose; a venue's own rule would replace it.
+- The day menu offers what the programme reaches, a week at most: the feed's seven nights, cut where no event is known yet.
+- A failed "Das machen wir" says so in a toast: the bar is pinned and the list's status line may be scrolled away.

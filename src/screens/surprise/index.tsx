@@ -1,25 +1,29 @@
 import { useMutation, useQuery } from 'convex/react';
-import { Stack, useLocalSearchParams } from 'expo-router';
-import { useEffect, useRef, useState } from 'react';
-import { ScrollView, View } from 'react-native';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { View } from 'react-native';
 import { useHeaderHeight } from 'expo-router/react-navigation';
 import Animated, { useAnimatedRef, useDerivedValue, useReducedMotion, useScrollViewOffset, useSharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
 import type { Mode, Vibe } from '@convex/lib/surprise';
-import { CITY_TZ, MIN } from '@convex/lib/time';
+import { CITY_TZ, MIN, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
+import { ActionBar } from '@/components/detail';
+import { IconButton } from '@/components/icon-button';
 import { MenuPill } from '@/components/menu-pill';
-import { Appear, Swap } from '@/components/motion';
+import { Appear, slide, Swap } from '@/components/motion';
 import { pageContent, PageTitle } from '@/components/page';
-import { Message } from '@/components/screen-state';
-import { SaveShareRow } from '@/components/save-share-row';
+import { Message, OfflineMessage, useOffline } from '@/components/screen-state';
+import { EdgeMask, edgeFade, ScrollHint, useScrollHints } from '@/components/scroll-hint';
 import { useGoBack } from '@/components/sheet';
+import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { control, duration, noBarTitle, shadow, shuffle, space, touchTarget } from '@/constants/theme';
+import { useToast, useToastClearance } from '@/components/toast';
+import { control, duration, noBarTitle, shuffle, space, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
@@ -29,18 +33,17 @@ import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
-import { formatTime } from '@/utils/format';
+import { formatDay, formatTime } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
-import { guestToken, rememberEvening, savedName } from '@/utils/guest';
+import { guestToken, rememberEvening, rememberPlan, savedName } from '@/utils/guest';
 import { queryClock } from '@/utils/clock';
 import { haptic } from '@/utils/haptics';
-import { errorText } from '@/utils/manage-error';
-import { shareLink } from '@/utils/share';
+import { errorCode, errorText } from '@/utils/manage-error';
 
 import { Dealt, Deck, DECK_BLOCK, type Phase } from './deck';
 import { HomeLine } from './home-line';
 import { arrival, smartMode } from './legs';
-import { startHours } from './start';
+import { dayOfStart, startDays, startHours, startOn } from './start';
 import { LegRow, spotOf, StopLabel } from './timeline';
 import { homeCheck } from './way-home';
 
@@ -53,14 +56,17 @@ const BUDGETS = [
 const GROUP = { sizes: [1, 2, 3, 4, 5, 6, 8, 10, 12, 15, 20], default: 4 };
 // Android and web: room in the pill row for the pills' hitSlop, which can't reach outside the scroll view there (A35).
 const pillSlop = process.env.EXPO_OS === 'ios' ? 0 : control.slop;
+const android = process.env.EXPO_OS === 'android';
 const newSeed = () => Math.floor(Math.random() * 2 ** 31);
 // The clock the evening is built on, in quarter hours: the query's args change four times an hour, not every second.
 const QUARTER = 15 * MIN;
 
 /**
  * "Überrasch mich" (docs/tech/SURPRISE_ME.md). The evening is the screen: under its title a row of pills (who,
- * budget, from when, what for), each a menu; a change swaps the cards in place. The table holds one evening, its stops
- * as cards and the way between them as legs on a rail (./timeline.tsx), then save and share. A stop can be kept
+ * budget, which day and from when, what for), each a menu; a change swaps the cards in place. The table holds one
+ * evening, its stops as cards and the way between them as legs on a rail (./timeline.tsx), then "Merken". Pinned at the
+ * bottom: "Das machen wir" (the evening becomes a yes/no for the group, `plans.createEvening`, and the share sheet
+ * opens; closing it lands on the vote page) with "Neu mischen" beside it. A stop can be kept
  * ("Behalten"): it stays on the table through "Neu mischen" and the engine builds around it.
  * "Neu mischen" really shuffles: the cards gather into a deck, the deck riffles while the next evening loads, new cards
  * are dealt (./deck.tsx). Changing the setup swaps the cards in place. `?tour=1&start=<placeId>` is the Kneipentour
@@ -76,7 +82,10 @@ export function Surprise() {
   const [groupSize, setGroupSize] = useState(GROUP.default);
   const [budget, setBudget] = useState<'1' | '2' | '3'>('2');
   const [vibe, setVibe] = useState<Vibe>();
-  const [tour, setTour] = useState(params.tour === '1');
+  // AGE.md: a known under-18 is not offered the Kneipentour; a tour link opens the ordinary evening for them.
+  const minor = age !== undefined && age < 18;
+  const [wantsTour, setTour] = useState(params.tour === '1');
+  const tour = wantsTour && !minor;
   const [seed, setSeed] = useState(newSeed);
   // Kept stops (event or place ids): toggled on the table, sent with the next "Neu mischen" only, so a tap never
   // rebuilds the evening under the guest's thumb. `held`: the seats that stay put while the others are shuffled.
@@ -85,13 +94,29 @@ export function Surprise() {
   const [held, setHeld] = useState<number[]>([]);
   // Time moves on: started events drop out, passed start hours go. A new quarter swaps the cards in place.
   const now = queryClock(useNow(MIN), QUARTER);
-  // "Wann geht's los?": a full hour tonight, undefined = now. A chosen hour that has passed counts as now.
+  const { slug } = useCity();
+  // "Wann geht's los?": a full hour tonight or on a later day, undefined = now. A chosen hour that has passed counts as now.
   const [start, setStart] = useState(() => startHours(Date.now(), CITY_TZ).initial);
-  const { hours } = startHours(now, CITY_TZ);
   const startAt = start !== undefined && start > now ? start : undefined;
+  // The day lives in the same pill: tonight, then the days the programme reaches (./start.ts).
+  const days = startDays(now, CITY_TZ, useQuery(api.surprise.horizon, { citySlug: slug }));
+  const day = dayOfStart(days, start, now, CITY_TZ);
+  const tonight = day === days[0];
+  const next: number | undefined = days[days.indexOf(day) + 1];
+  const { hours } = startHours(now, CITY_TZ, day);
+  // "Heute" and "Morgen" by name, then the weekday; before 06:00 the night that is still on is "Jetzt", as in the feed.
+  const named = wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? (['lateNight', 'tonight', 'tomorrow'] as const) : (['tonight', 'tomorrow'] as const);
+  const dayName = (d: number, style: 'short' | 'long' = 'short') => {
+    const name = named[days.indexOf(d)];
+    return name ? t(`feed.range.${name}`) : formatDay(d, style);
+  };
   // Getting home: the evening is cut to end by then (HomeLine's "Rechtzeitig heim"). Kept through "Neu mischen".
   const [endBy, setEndBy] = useState<number>();
-  const { slug } = useCity();
+  // Another day: the same hour there (19:00 from "Jetzt"). A cut for the way home was for the day before.
+  const pickDay = (d: number) => {
+    setEndBy(undefined);
+    setStart(startOn(d, start, now, CITY_TZ));
+  };
   // Opening this page starts an evening (`trackUse`: once per session).
   useEffect(() => trackUse('surprise', slug), [slug]);
 
@@ -110,6 +135,8 @@ export function Surprise() {
     startAt,
     keep,
   });
+  // No connection and no answer for a while: the error with its retry instead of a deck that shuffles on (golden rule 12).
+  const { offline, retry } = useOffline(built === undefined);
 
   // A shuffle runs at least this long, so the deck is seen even when the answer is instant. Round 0 is the first load.
   const [phase, setPhase] = useState<Phase>('deck');
@@ -126,12 +153,15 @@ export function Surprise() {
   // Leg modes the user picked (by stop index) and the saved evening's link: both belong to the evening on the table.
   const [modes, setModes] = useState<Record<number, Mode>>({});
   const [token, setToken] = useState<string>();
+  // The vote made of it by "Das machen wir": pressing again opens the same one.
+  const [planToken, setPlanToken] = useState<string>();
   if (built !== undefined && built !== shown && (phase === 'table' || shuffled)) {
     setShown(built);
     // A live update of the same evening keeps them; another evening starts unsaved, on the engine's modes.
     if (keyOf(built) !== keyOf(shown)) {
       setModes({});
       setToken(undefined);
+      setPlanToken(undefined);
       const ids = new Set(built?.stops.map(idOf));
       setKept(kept.filter((id) => ids.has(id)));
     }
@@ -185,6 +215,11 @@ export function Surprise() {
     setRound(round + 1);
     setSeed(newSeed());
   };
+  // "Sonntag mischen": a day with too little on hands over to the next one.
+  const mixDay = (d: number) => {
+    pickDay(d);
+    reshuffle();
+  };
 
   // "Wenig los": the best single picks lie side by side as one hand, with no legs between them.
   const single = shown?.single ?? false;
@@ -201,27 +236,30 @@ export function Surprise() {
   const last = single ? undefined : stops[stops.length - 1];
   const lastAt = last?.kind === 'place' ? last.place : (last?.event.place ?? undefined);
   const { home, answer } = useWayHome(lastAt, last?.at ?? now);
-  const check = last ? homeCheck(answer, last.end ?? last.at, now) : undefined;
+  const check = last ? homeCheck(answer, last.end ?? last.at, Math.max(now, startAt ?? 0)) : undefined;
   const dealt = phase === 'table';
   const relaxed = shown && shown.relaxed.length > 0 ? t('surprise.relaxed', { list: shown.relaxed.map((r) => t(`surprise.relax.${r}`)).join(', ') }) : null;
 
-  // Save and share (convex/evenings.ts): "Merken" makes the link once; "Teilen" makes it if needed and opens the share sheet.
+  // "Merken" (convex/evenings.ts) makes the evening's own link once. Sharing is "Das machen wir" below.
   const create = useMutation(api.evenings.create);
   const setMode = useMutation(api.evenings.setMode);
   const me = useMe();
   const { busy, error, setError, run } = useRun();
-  const [doing, setDoing] = useState<'save' | 'share'>();
-  const make = async () => {
-    if (token) return token;
-    const key = keyOf(shown);
-    const sent = stops.map((s, i) => ({
+  // The engine's times and the chosen ways, as both mutations take them.
+  const sentStops = () =>
+    stops.map((s, i) => ({
       kind: s.kind,
       id: s.kind === 'event' ? s.event._id : s.place._id,
       at: s.at,
       end: s.end ?? undefined,
       mode: i === 0 ? undefined : modeOf(i),
     }));
-    const made = await create({ citySlug: slug, stops: sent, guestToken: guestToken(), name: firstName(me?.name) ?? (savedName().trim() || undefined) });
+  const myName = () => firstName(me?.name) ?? (savedName().trim() || undefined);
+  const make = async () => {
+    if (token) return token;
+    const key = keyOf(shown);
+    const sent = sentStops();
+    const made = await create({ citySlug: slug, stops: sent, guestToken: guestToken(), name: myName() });
     rememberEvening(made);
     // Reshuffled while it was being saved: the link is for the evening before, not the one on the table now.
     if (tableKey.current !== key) return made;
@@ -233,14 +271,52 @@ export function Surprise() {
     });
     return made;
   };
-  const act = (which: 'save' | 'share') => {
-    setDoing(which);
-    if (which === 'save') return run(make, t('surprise.savedToast'));
-    const text = [t('surprise.shareHead'), ...stops.map((s) => `${formatTime(s.at)} ${spotOf(s).name}`)].join('\n');
-    return run(
-      async () => shareLink(`/a/${await make()}`, text),
-      (how) => (how === 'copied' ? t('action.copied') : undefined),
-    );
+
+  // "Das machen wir" (SURPRISE_ME.md "Output"): the evening as a yes/no vote (the planner's age goes with it, AGE.md
+  // rule 5; a guest's plan is bound to the device), then the share sheet. Once that closes, the vote page: the screen
+  // gets its focus back and moves on to it.
+  const router = useRouter();
+  const toast = useToast();
+  const createPlan = useMutation(api.plans.createEvening);
+  const [deciding, setDeciding] = useState(false);
+  const asked = useRef<{ token: string; left: boolean }>(undefined);
+  useFocusEffect(
+    useCallback(() => {
+      const plan = asked.current;
+      if (plan?.left) {
+        asked.current = undefined;
+        router.push({ pathname: '/v/[token]', params: { token: plan.token } });
+      }
+      return () => {
+        if (asked.current) asked.current.left = true;
+      };
+    }, [router]),
+  );
+  const ask = (plan: string) => {
+    asked.current = { token: plan, left: false };
+    router.push({ pathname: '/share/[token]', params: { token: plan } });
+  };
+  const decide = async () => {
+    // Mid-shuffle there is no evening to say yes to.
+    if (!dealt || deciding) return;
+    if (planToken) return ask(planToken);
+    const key = keyOf(shown);
+    setDeciding(true);
+    try {
+      const made = await createPlan({ citySlug: slug, stops: sentStops(), age, guestToken: guestToken(), name: myName() });
+      rememberPlan(made);
+      haptic.success();
+      // Reshuffled while it was being made: that vote is in Pläne, the table has moved on.
+      if (tableKey.current !== key) return;
+      setPlanToken(made);
+      ask(made);
+    } catch (e) {
+      haptic.error();
+      // A toast, as for a row action: the bar is pinned, the status line sits at the end of the list.
+      toast.show(t(errorCode(e) === 'rate limited' ? 'plan.tooMany' : 'plan.error'));
+    } finally {
+      setDeciding(false);
+    }
   };
   const sendMode = (saved: string, i: number, mode: Mode) =>
     setMode({ token: saved, index: i, mode, guestToken: guestToken() }).catch((e) => {
@@ -253,6 +329,10 @@ export function Surprise() {
   };
   // Text around the cards crossfades with the deal; it never moves.
   const fade = { opacity: dealt ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: duration.small };
+  // Only a built evening can be decided on: no bar while loading, on "wenig los" or with nothing at all.
+  const bar = !!shown && !single;
+  useToastClearance(bar ? Math.max(0, barH - insets.bottom) : 0);
+  const pills = useScrollHints();
 
   return (
     <ThemedView style={{ flex: 1 }} onLayout={(e) => viewH.set(e.nativeEvent.layout.height)}>
@@ -264,75 +344,104 @@ export function Surprise() {
         contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={{
           ...pageContent,
-          // Room for the floating button (measured: it grows with the text size) so the last card can scroll above it.
-          paddingBottom: single ? pageContent.paddingBottom : pageContent.paddingBottom + insets.bottom + space.md + barH,
+          // Room for the pinned bar (measured: it grows with the text size) so the last card can scroll above it.
+          paddingBottom: bar ? pageContent.paddingBottom + barH : pageContent.paddingBottom,
         }}>
         <PageTitle title={tour ? t('surprise.heroTour') : t('surprise.evening')} />
 
-        {/* One row that scrolls sideways, as the filter pills elsewhere (the native pills don't wrap). */}
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginHorizontal: -space.lg }} contentContainerStyle={{ gap: space.sm, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: pillSlop }}>
-          <MenuPill
-            label={t('surprise.people', { count: groupSize })}
-            active={groupSize !== GROUP.default}
-            sections={[{ title: t('surprise.group'), options: GROUP.sizes.map((n) => ({ value: String(n), label: t('surprise.people', { count: n }) })) }]}
-            selected={[String(groupSize)]}
-            onSelect={(v) => setGroupSize(Number(v))}
-          />
-          <MenuPill
-            label={t('surprise.budgetPill', { level: BUDGETS.find((b) => b.value === budget)!.label })}
-            active={budget !== '2'}
-            sections={[{ title: t('surprise.budget'), options: BUDGETS }]}
-            selected={[budget]}
-            onSelect={(v) => setBudget(v as '1' | '2' | '3')}
-          />
-          {hours.length > 0 || startAt !== undefined ? (
-            <MenuPill
-              label={startAt === undefined ? t('surprise.startNow') : t('surprise.startAt', { time: formatTime(startAt) })}
-              active={startAt !== undefined}
-              sections={[{ title: t('surprise.start'), options: [{ value: 'now', label: t('surprise.startNow') }, ...hours.map((ms) => ({ value: String(ms), label: formatTime(ms) }))] }]}
-              selected={[startAt === undefined ? 'now' : String(startAt)]}
-              onSelect={(v) => setStart(v === 'now' ? undefined : Number(v))}
-            />
-          ) : null}
-          <MenuPill
-            label={tour ? t('surprise.tour') : vibe ? t(`surprise.vibes.${vibe}`) : t('surprise.vibePill')}
-            active={tour || !!vibe}
-            sections={[
-              {
-                title: t('surprise.vibe'),
-                options: [
-                  { value: 'any', label: t('surprise.vibeAny') },
-                  ...VIBES.map((v) => ({ value: v, label: t(`surprise.vibes.${v}`) })),
-                  { value: 'tour', label: t('surprise.tour') },
-                ],
-              },
-            ]}
-            selected={[tour ? 'tour' : (vibe ?? 'any')]}
-            onSelect={(v) => {
-              setTour(v === 'tour');
-              setVibe(v === 'tour' || v === 'any' ? undefined : (v as Vibe));
-            }}
-          />
-        </ScrollView>
+        {/* One row that scrolls sideways, as the filter pills elsewhere (the native pills don't wrap). Where it hides more
+            it runs out softly towards a chevron, as the day strip does. */}
+        <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -space.lg }}>
+          <EdgeMask more={pills.more}>
+            <Animated.ScrollView
+              {...pills.scroll}
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              fadingEdgeLength={edgeFade}
+              contentContainerStyle={{ gap: space.sm, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: pillSlop }}>
+              <MenuPill
+                label={t('surprise.people', { count: groupSize })}
+                active={groupSize !== GROUP.default}
+                sections={[{ title: t('surprise.group'), options: GROUP.sizes.map((n) => ({ value: String(n), label: t('surprise.people', { count: n }) })) }]}
+                selected={[String(groupSize)]}
+                onSelect={(v) => setGroupSize(Number(v))}
+              />
+              <MenuPill
+                label={t('surprise.budgetPill', { level: BUDGETS.find((b) => b.value === budget)!.label })}
+                active={budget !== '2'}
+                sections={[{ title: t('surprise.budget'), options: BUDGETS }]}
+                selected={[budget]}
+                onSelect={(v) => setBudget(v as '1' | '2' | '3')}
+              />
+              {/* The day and the hour in one pill ("Sa. ab 19:00"): the day first, then the time; only tonight has "Jetzt". */}
+              <MenuPill
+                label={
+                  startAt === undefined
+                    ? t('surprise.startNow')
+                    : tonight
+                      ? t('surprise.startAt', { time: formatTime(startAt) })
+                      : t('evening.startOn', { day: dayName(day), time: formatTime(startAt) })
+                }
+                active={startAt !== undefined}
+                sections={[
+                  { options: days.map((d, i) => ({ value: `d${i}`, label: dayName(d) })) },
+                  {
+                    title: t('surprise.start'),
+                    options: [...(tonight ? [{ value: 'now', label: t('surprise.startNow') }] : []), ...hours.map((ms) => ({ value: String(ms), label: formatTime(ms) }))],
+                  },
+                ]}
+                selected={[`d${days.indexOf(day)}`, startAt === undefined ? 'now' : String(startAt)]}
+                onSelect={(v) => (v.startsWith('d') ? pickDay(days[Number(v.slice(1))]) : setStart(v === 'now' ? undefined : Number(v)))}
+              />
+              <MenuPill
+                label={tour ? t('surprise.tour') : vibe ? t(`surprise.vibes.${vibe}`) : t('surprise.vibePill')}
+                active={tour || !!vibe}
+                sections={[
+                  {
+                    title: t('surprise.vibe'),
+                    options: [
+                      { value: 'any', label: t('surprise.vibeAny') },
+                      ...VIBES.map((v) => ({ value: v, label: t(`surprise.vibes.${v}`) })),
+                      ...(minor ? [] : [{ value: 'tour', label: t('surprise.tour') }]),
+                    ],
+                  },
+                ]}
+                selected={[tour ? 'tour' : (vibe ?? 'any')]}
+                onSelect={(v) => {
+                  setTour(v === 'tour');
+                  setVibe(v === 'tour' || v === 'any' ? undefined : (v as Vibe));
+                }}
+              />
+            </Animated.ScrollView>
+          </EdgeMask>
+          <ScrollHint side="left" show={pills.more.left} />
+          <ScrollHint side="right" show={pills.more.right} />
+        </View>
 
         {/* The table: the cards are its direct children, so their layout y is in the coordinates of `deckTop`. */}
         <View
           onLayout={(e) => tableY.set(e.nativeEvent.layout.y)}
-          accessibilityLabel={dealt ? undefined : t('surprise.mixing')}
+          accessibilityLabel={dealt || offline ? undefined : t('surprise.mixing')}
           accessibilityLiveRegion="polite"
           // A hand of single picks lies as close as feed cards; an evening's stops keep room for the legs between them.
           style={{ gap: single ? space.md : space.lg, minHeight: shuffle.deck.h + touchTarget }}>
-          {shown === undefined ? null : shown === null ? (
+          {offline ? (
+            <Appear>
+              <OfflineMessage onRetry={retry} />
+            </Appear>
+          ) : shown === undefined ? null : shown === null ? (
             <Animated.View style={fade}>
               <Message
                 icon="sleepy-bed"
-                title={t('surprise.emptyTitle')}
-                body={t('surprise.emptyBody')}
+                title={tonight ? t('surprise.emptyTitle') : t('evening.emptyOn', { day: dayName(day, 'long') })}
+                body={tonight ? t('surprise.emptyBody') : undefined}
                 action={
-                  // Cut for the way home and nothing fits anymore: the way out is to drop the cut.
+                  // Cut for the way home and nothing fits anymore: the way out is to drop the cut. Else the next day, by name.
                   endBy !== undefined
                     ? { label: t('evening.stay'), onPress: () => setEndBy(undefined) }
-                    : { label: t('common.toFeed'), onPress: goBack }
+                    : next !== undefined
+                      ? { label: t('evening.mixDay', { day: dayName(next, 'long') }), onPress: () => mixDay(next) }
+                      : { label: t('common.toFeed'), onPress: goBack }
                 }
               />
             </Animated.View>
@@ -341,8 +450,11 @@ export function Surprise() {
               <Animated.View style={[{ gap: space.sm }, fade]} pointerEvents={dealt ? 'auto' : 'none'}>
                 {single ? (
                   <>
-                    <SectionHeader level="editorial" title={t('surprise.fewTitle')} />
+                    <SectionHeader level="editorial" title={tonight ? t('surprise.fewTitle') : t('evening.fewOn', { day: dayName(day, 'long') })} />
                     <ThemedText tone="secondaryLabel">{t('surprise.fewBody')}</ThemedText>
+                    {next !== undefined ? (
+                      <Button variant="tonal" icon="shuffle" label={t('evening.mixDay', { day: dayName(next, 'long') })} onPress={() => mixDay(next)} style={{ alignSelf: 'flex-start', marginTop: space.sm }} />
+                    ) : null}
                   </>
                 ) : (
                   relaxed ? (
@@ -398,36 +510,47 @@ export function Surprise() {
                 </Dealt>
               ))}
               <Animated.View style={[{ gap: space.lg }, fade]} pointerEvents={dealt ? 'auto' : 'none'}>
-                {single && endBy === undefined ? null : <HomeLine hasHome={!!home} check={check} endBy={endBy} onEndBy={setEndBy} />}
+                {single && endBy === undefined ? null : <HomeLine hasHome={!!home} check={check} endBy={endBy} onEndBy={setEndBy} tonight={tonight} />}
                 {/* "Wenig los": another hand is the least likely next step, so it waits under the picks instead of floating over them. */}
                 {single ? <Button variant="tonal" icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} /> : null}
-                {/* Quieter than "Neu mischen": tonal, side by side. Errors sit right above them. Not for "wenig los": those
-                    picks are alternatives, not a sequence. */}
+                {/* "Merken" alone: sharing is "Das machen wir" in the bar. Its error sits right above it. Not for "wenig los":
+                    those picks are alternatives, not a sequence. */}
                 {single ? null : (
-                  <SaveShareRow
-                    error={error}
-                    saved={!!token}
-                    saving={busy && doing === 'save'}
-                    sharing={busy && doing === 'share'}
-                    onSave={() => (token ? undefined : act('save'))}
-                    onShare={() => act('share')}
-                  />
+                  <View style={{ gap: space.sm }}>
+                    <StatusLine text={error} error />
+                    <Animated.View layout={slide}>
+                      <Button
+                        variant="tonal"
+                        icon={token ? 'saved' : 'save'}
+                        label={t(token ? 'surprise.saved' : 'surprise.save')}
+                        accessibilityState={{ checked: !!token }}
+                        busy={busy}
+                        onPress={() => (token ? undefined : run(make, t('surprise.savedToast')))}
+                      />
+                    </Animated.View>
+                  </View>
                 )}
               </Animated.View>
             </>
           )}
         </View>
       </Animated.ScrollView>
-      <Deck phase={phase} cards={stops.length} top={deckY} />
+      <Deck phase={offline ? 'table' : phase} cards={stops.length} top={deckY} />
 
-      {/* The one brand-filled action, always in reach: an extended FAB, so it keeps its shadow on Android too. Pressing it mid-shuffle just shuffles on. */}
-      {single ? null : (
-        <Appear
-          onLayout={(e) => setBarH(e.nativeEvent.layout.height)}
-          style={{ position: 'absolute', left: space.lg, right: space.lg, bottom: insets.bottom + space.md, alignItems: 'center', pointerEvents: 'box-none' }}>
-          <Button icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} style={{ boxShadow: shadow.fab }} />
+      {/* Pinned, always in reach: deciding is the main action once an evening is built, "Neu mischen" sits beside it
+          (Android: in the toolbar next to the FAB, as an icon). Pressing "Neu mischen" mid-shuffle just shuffles on. */}
+      {bar ? (
+        <Appear onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
+          <ActionBar bottom={insets.bottom}>
+            <Button label={t('evening.decide')} busy={deciding} onPress={decide} style={{ flex: 1 }} />
+            {android ? (
+              <IconButton icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} />
+            ) : (
+              <Button variant="tonal" icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} />
+            )}
+          </ActionBar>
         </Appear>
-      )}
+      ) : null}
     </ThemedView>
   );
 }

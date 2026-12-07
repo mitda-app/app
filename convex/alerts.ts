@@ -20,7 +20,7 @@ import {
   SPIKE_MIN,
   SPIKE_WEEKS,
 } from './lib/alerts';
-import { adminTitle, pushTo } from './lib/notify';
+import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
 import { DAY, HOUR } from './lib/time';
 
@@ -115,8 +115,8 @@ export const check = internalMutation({
     await pushTo(
       ctx,
       admins.map((u) => u._id),
-      adminTitle(push.title),
-      push.body,
+      'admin',
+      { title: push.title, body: push.body },
       push.url,
     );
   },

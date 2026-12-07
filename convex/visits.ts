@@ -629,13 +629,7 @@ async function ask(
     else told.set(name, [userId]);
   }
   for (const [name, userIds] of told)
-    await pushTo(
-      ctx,
-      userIds,
-      "Wie war’s gestern?",
-      `${name}: Sag’s uns mit einem Tippen.`,
-      "/plans",
-    );
+    await pushTo(ctx, userIds, "visit.ask", { name }, "/plans");
 }
 
 /** Hourly (convex/crons.ts); acts per city at 05:00 and 11:00 local time, so the question comes in the late morning everywhere. */

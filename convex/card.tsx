@@ -4,15 +4,19 @@ import { initWasm, Resvg } from '@resvg/resvg-wasm';
 import { v } from 'convex/values';
 import { readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
+import type { ReactNode } from 'react';
 import satori from 'satori';
 
 import { api, internal } from './_generated/api';
 import { internalAction } from './_generated/server';
+import { cardDay, cardPrice, cardWhere, fitTitle, imageSize, optionMeta, type CardOption } from './lib/card';
 import { DM_SANS_600, UNBOUNDED_800 } from './lib/cardFonts.generated';
+import { env } from './lib/env';
 import { formatPriceLevel, priceText } from './lib/euro';
 import { storyCopy, type StoryCopy } from './lib/story';
-import { CITY_TZ, deDateTime, deWhen, HOUR } from './lib/time';
+import { CITY_TZ, deDateTime, deTime, deWhen, HOUR } from './lib/time';
 import { WORDMARK, WORDMARK_RATIO } from './lib/wordmark.generated';
+import { placement } from '../src/utils/photo-fit';
 
 // Share card (docs/design/BRAND.md "Reference look"): flamingo → plum, Unbounded headline, DM Sans body, the real wordmark
 // (an image, never set in the font: docs/design/logo/README.md).
@@ -32,64 +36,184 @@ const ready = (async () => {
 const INK = '#2A0A1E';
 const PLUM = '#A5467C';
 
-/** PNG of a plan's options, or null for an unknown token. 1200×630 fits link previews; WhatsApp crops nothing. */
-export const render = internalAction({
-  args: { token: v.string() },
-  handler: async (ctx, { token }): Promise<ArrayBuffer | null> => {
-    const plan = await ctx.runQuery(api.plans.get, { token });
-    if (!plan) return null;
-    const fonts = await ready;
-    const options = plan.options.slice(0, 5);
+const FLAMINGO = '#FAC7E1';
+const ground = (shape: string) => `radial-gradient(${shape} at 100% 100%, ${PLUM} 0%, #D98BB5 35%, ${FLAMINGO} 70%)`;
+const toPng = (svg: string) => {
+  const png = new Resvg(svg).render().asPng();
+  return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer;
+};
 
-    const svg = await satori(
-      <div
-        style={{
-          width: 1200,
-          height: 630,
-          display: 'flex',
-          flexDirection: 'column',
-          padding: 64,
-          color: INK,
-          fontFamily: 'DM Sans',
-          backgroundImage: `radial-gradient(120% 90% at 100% 100%, ${PLUM} 0%, #D98BB5 35%, #FAC7E1 70%)`,
-          position: 'relative',
-        }}>
-        <img src={WORDMARK} width={148} height={148 / WORDMARK_RATIO} style={{ marginBottom: 28 }} />
-        <div style={{ fontFamily: 'Unbounded', fontSize: 64, lineHeight: 1.02, marginBottom: 32 }}>Wer ist mitda?</div>
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 820 }}>
-          {options.map((o, i) => {
-            // A place as an option has a price level instead of a price, and no place line (its name is the title).
-            const price = priceText(o) ?? formatPriceLevel(o.priceLevel);
-            const meta = [deWhen(o.startsAt, CITY_TZ), o.placeName, price].filter(Boolean).join(' · ');
-            return (
-              <div key={o._id} style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: options.length > 3 ? 26 : 30 }}>
-                <div
-                  style={{
-                    display: 'flex',
-                    width: 44,
-                    height: 44,
-                    borderRadius: 999,
-                    backgroundColor: INK,
-                    color: '#FAC7E1',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontSize: 22,
-                  }}>
-                  {String(i + 1)}
-                </div>
-                <div style={{ display: 'flex', flexDirection: 'column' }}>
-                  <div style={{ fontFamily: 'Unbounded', fontSize: options.length > 3 ? 24 : 28 }}>{o.title}</div>
-                  <div style={{ fontSize: 22, opacity: 0.75 }}>{o.deal ? `${meta} · ab ${o.deal.minGroupSize}: ${o.deal.perk}` : meta}</div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </div>,
-      { width: 1200, height: 630, fonts },
+// ── A plan's share card (docs/tech/SHARING.md "Option B"): 1200×630 behind the link, 1080×1350 as the picture in the chat ──
+
+type Deal = { minGroupSize: number; perk: string } | null;
+type Stop = Pick<CardOption, 'kind' | 'title' | 'placeName' | 'isFree' | 'priceMin' | 'priceLevel' | 'categories'> & { at: number; deal: Deal };
+/** What the card draws of `plans.get`. */
+export type CardPlan = { token: string; options: (CardOption & { deal: Deal })[]; evening: { stops: (Omit<Stop, 'title'> & { title: string | null })[] } | null };
+/** One line of the card: an option under its number, or a stop of an evening under its time. */
+type Item = { lead: string; title: string; meta: string; deal: Deal };
+
+/** The stops of a yes/no evening that are still on, in order. No votes, no names, as on every card. */
+const stopsOf = (plan: CardPlan) => (plan.evening?.stops ?? []).flatMap((s) => (s.title === null ? [] : [{ ...s, title: s.title }]));
+const dayOf = (plan: CardPlan) => cardDay(plan.evening ? stopsOf(plan).map((s) => s.at) : plan.options.filter((o) => !o.cancelled).map((o) => o.startsAt), CITY_TZ);
+
+/** The plum deal mark of the feed's cards: "4+ Runde aufs Haus". `deal` is already the planner's wording (under 18: alcohol-free). */
+function DealMark({ deal, size, lead, pad, radius, top }: { deal: NonNullable<Deal>; size: number; lead: number; pad: string; radius: number; top: number }) {
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: Math.round(size / 3), marginTop: top, padding: pad, borderRadius: radius, backgroundColor: PLUM, color: '#FFFFFF', fontSize: size, lineHeight: 1.2, maxWidth: '100%' }}>
+      <div style={{ fontFamily: 'Unbounded', fontSize: lead, flexShrink: 0 }}>{`${deal.minGroupSize}+`}</div>
+      <div style={{ display: 'block', lineClamp: 1, flexShrink: 1 }}>{deal.perk}</div>
+    </div>
+  );
+}
+
+/** The ink dot with an option's number; a stop's time makes it a pill of a fixed width, so the text beside it has one too. */
+function Lead({ text, dot, size }: { text: string; dot: number; size: number }) {
+  return (
+    <div style={{ display: 'flex', flexShrink: 0, width: leadWidth(text, dot, size), height: dot, borderRadius: 999, backgroundColor: INK, color: FLAMINGO, alignItems: 'center', justifyContent: 'center', fontSize: size }}>
+      {text}
+    </div>
+  );
+}
+const leadWidth = (text: string, dot: number, size: number) => (text.length > 2 ? size * 4 : dot);
+
+/** 1200×630 for the link preview (WhatsApp crops nothing). An evening: its day and its stops with their times. */
+function LinkCard({ plan }: { plan: CardPlan }) {
+  const stops = stopsOf(plan).slice(0, 4);
+  const options = plan.options.slice(0, 5);
+  const firstDeal = stops.findIndex((s) => s.deal);
+  const items: Item[] = plan.evening
+    ? stops.map((s, i) => ({ lead: deTime(s.at, CITY_TZ), title: s.title, meta: '', deal: i === firstDeal ? s.deal : null }))
+    : options.map((o, i) => {
+        // A place as an option has a price level instead of a price, and no place line (its name is the title).
+        const meta = [deWhen(o.startsAt, CITY_TZ), o.placeName, priceText(o) ?? formatPriceLevel(o.priceLevel)].filter(Boolean).join(' · ');
+        return { lead: String(i + 1), title: o.title, meta: o.deal ? `${meta} · ab ${o.deal.minGroupSize}: ${o.deal.perk}` : meta, deal: null };
+      });
+  return (
+    <div style={{ width: 1200, height: 630, display: 'flex', flexDirection: 'column', padding: 64, color: INK, fontFamily: 'DM Sans', backgroundImage: ground('120% 90%'), position: 'relative' }}>
+      <img src={WORDMARK} width={148} height={148 / WORDMARK_RATIO} style={{ marginBottom: 28 }} />
+      <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Unbounded', fontSize: 64, lineHeight: 1.02, marginBottom: 32 }}>
+        {plan.evening && dayOf(plan) ? <div>{dayOf(plan)}</div> : null}
+        <div>Wer ist mitda?</div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 820 }}>
+        {items.map((item, i) => (
+          <div key={i} style={{ display: 'flex', alignItems: item.deal ? 'flex-start' : 'center', gap: 16 }}>
+            <Lead text={item.lead} dot={44} size={22} />
+            <div style={{ display: 'flex', flexDirection: 'column', flex: 1, alignItems: 'flex-start' }}>
+              <div style={{ fontFamily: 'Unbounded', fontSize: items.length > 3 ? 24 : 28, lineHeight: plan.evening ? '44px' : undefined, display: 'block', lineClamp: plan.evening ? 1 : undefined }}>{item.title}</div>
+              {item.meta ? <div style={{ fontSize: 22, opacity: 0.75 }}>{item.meta}</div> : null}
+              {item.deal ? <DealMark deal={item.deal} size={22} lead={20} pad="4px 12px" radius={10} top={0} /> : null}
+            </div>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+const W = 1080;
+const H = 1350;
+const PAD = 64;
+// Two sizes by the number of lines, as the link card has. Nothing on the card is set under 44 of 1080: the picture is
+// about 260 pt wide in a chat bubble, and it has to read there without being opened.
+const BIG = { gap: 30, dot: 88, title: [64, 54], meta: 50, deal: 48, pad: '10px 24px', radius: 18, top: 14 };
+const SMALL = { gap: 26, dot: 74, title: [54, 46], meta: 46, deal: 44, pad: '8px 20px', radius: 16, top: 12 };
+const LEAD = 44;
+const TITLE = { fontFamily: 'Unbounded', lineHeight: 1.14, wordBreak: 'break-word' } as const;
+
+/** 1080×1350, the picture of "Als Bild & Text teilen": the poster set taller. Without `full` it is as tall as its content (to measure). */
+function ChatCard({ day, items, more, foot, s, full }: { day: string | null; items: (Item & { small: boolean })[]; more: string | null; foot: { text: string; size?: number }[]; s: typeof BIG; full: boolean }) {
+  return (
+    // Border-box: the renderer counts the padding on top of the size otherwise, and the foot would fall off the picture.
+    <div style={{ width: W, height: full ? H : undefined, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', padding: PAD, color: INK, fontFamily: 'DM Sans', backgroundImage: ground('95% 46%') }}>
+      <img src={WORDMARK} width={176} height={176 / WORDMARK_RATIO} />
+      <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Unbounded', fontSize: 98, lineHeight: 1.04, letterSpacing: '-0.01em', marginTop: 40 }}>
+        {day ? <div>{day}</div> : null}
+        <div>Wer ist mitda?</div>
+      </div>
+      {/* The lines share the height between headline and foot evenly, so no number of them leaves a hole. */}
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, justifyContent: 'space-evenly', gap: 26, padding: '26px 0' }}>
+        {items.map((item, i) => (
+          <div key={i} style={{ display: 'flex', alignItems: 'flex-start', gap: s.gap }}>
+            <div style={{ display: 'flex', marginTop: -6 }}>
+              <Lead text={item.lead} dot={s.dot} size={LEAD} />
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', flex: 1, alignItems: 'flex-start' }}>
+              <div style={{ ...TITLE, fontSize: s.title[item.small ? 1 : 0], display: 'block', lineClamp: 2 }}>{item.title}</div>
+              {item.meta ? <div style={{ fontSize: s.meta, lineHeight: 1.25, opacity: 0.85, marginTop: 4, display: 'block', lineClamp: 2 }}>{item.meta}</div> : null}
+              {item.deal ? <DealMark deal={item.deal} size={s.deal} lead={44} pad={s.pad} radius={s.radius} top={s.top} /> : null}
+            </div>
+          </div>
+        ))}
+        {more ? <div style={{ fontSize: 46, lineHeight: 1.25, opacity: 0.85, marginLeft: leadWidth(items[0]?.lead ?? '', s.dot, LEAD) + s.gap }}>{more}</div> : null}
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column' }}>
+        {foot.map((line) =>
+          line.size ? (
+            <div key={line.text} style={{ fontSize: line.size, lineHeight: 1.2, wordBreak: 'break-all' }}>{line.text}</div>
+          ) : (
+            <div key={line.text} style={{ fontSize: s.meta, lineHeight: 1.25, opacity: 0.85 }}>{line.text}</div>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The chat card as SVG. Satori cannot say how a text broke, so the card is measured with it: a title's lines by the
+ * height of the title alone, the number of options that fit by the height of the whole card. `address`: where to vote,
+ * without the scheme ("mitda.de/v/k3x9"): the picture cannot be tapped, so it has to be typed.
+ */
+async function chatCard(plan: CardPlan, address: string) {
+  const fonts = await ready;
+  const tall = async (node: ReactNode, width: number) => Number(/ height="([\d.]+)"/.exec(await satori(node, { width, fonts }))?.[1]);
+  const lines = async (text: string, style: Record<string, string | number>, size: number, width: number) =>
+    Math.round((await tall(<div style={{ ...style, fontSize: size, width }}>{text}</div>, width)) / (size * Number(style.lineHeight)));
+  const oneLine = (text: string, size: number) => lines(text, { lineHeight: 1.2, fontFamily: 'DM Sans', wordBreak: 'break-all' }, size, W - 2 * PAD).then((n) => n <= 1);
+
+  const day = dayOf(plan);
+  const all: Item[] = plan.evening
+    ? stopsOf(plan).map((s) => ({ lead: deTime(s.at, CITY_TZ), title: s.title, meta: [cardWhere(s), cardPrice(s)].filter(Boolean).join(' · '), deal: s.deal }))
+    : plan.options.map((o, i) => ({ lead: String(i + 1), title: o.title, meta: optionMeta(o, day !== null, CITY_TZ), deal: o.cancelled ? null : o.deal }));
+  // Two lines either way, so a long address costs no option: beside "Abstimmen:" when it fits there, else under one
+  // line that says both, as big as it goes on one line.
+  const foot = (await oneLine(`Abstimmen: ${address}`, 52))
+    ? [{ text: `Abstimmen: ${address}`, size: 52 }, { text: 'Geht ohne App.' }]
+    : [{ text: 'Abstimmen ohne App:' }, { text: address, size: (await oneLine(address, 52)) ? 52 : (await oneLine(address, 48)) ? 48 : 44 }];
+
+  const build = async (count: number, s: typeof BIG, full: boolean) => {
+    const rest = all.length - count;
+    const items = await Promise.all(
+      all.slice(0, count).map(async (item) => {
+        const width = W - 2 * PAD - leadWidth(item.lead, s.dot, LEAD) - s.gap;
+        const { text, small } = await fitTitle(item.title, 2, (title, down) => lines(title, TITLE, s.title[down ? 1 : 0], width));
+        return { ...item, title: text, small };
+      }),
     );
-    const png = new Resvg(svg).render().asPng();
-    return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer;
+    const more = rest > 0 ? `+ ${rest} ${plan.evening ? (rest === 1 ? 'weiterer Stopp' : 'weitere Stopps') : 'weitere'} im Link` : null;
+    return <ChatCard day={day} items={items} more={more} foot={foot} s={s} full={full} />;
+  };
+  // Up to four, as many as fit; up to three try the bigger size first. One line always goes on.
+  for (let count = Math.min(4, all.length); ; count--) {
+    for (const s of count <= 3 ? [BIG, SMALL] : [SMALL]) {
+      if ((count <= 1 && s === SMALL) || (await tall(await build(count, s, false), W)) <= H) return satori(await build(count, s, true), { width: W, height: H, fonts });
+    }
+  }
+}
+
+/** A plan's card as PNG: `portrait` for the chat, else the link preview. */
+export async function planCard(plan: CardPlan, portrait: boolean, site = env.SITE_URL) {
+  const address = `${site.replace(/^https?:\/\//, '').replace(/\/$/, '')}/v/${plan.token}`;
+  return toPng(portrait ? await chatCard(plan, address) : await satori(<LinkCard plan={plan} />, { width: 1200, height: 630, fonts: await ready }));
+}
+
+/** PNG of a plan's card, or null for an unknown token. */
+export const render = internalAction({
+  args: { token: v.string(), portrait: v.optional(v.boolean()) },
+  handler: async (ctx, { token, portrait }): Promise<ArrayBuffer | null> => {
+    const plan = await ctx.runQuery(api.plans.get, { token });
+    return plan && planCard(plan, portrait === true);
   },
 });
 
@@ -182,15 +306,12 @@ export const og = internalAction({
       card = { ...PAGES[id], image: null };
     }
     if (!card) return null;
-    const svg = await satori(<Poster {...card} />, { width: 1200, height: 630, fonts: await ready });
-    const png = new Resvg(svg).render().asPng();
-    return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer;
+    return toPng(await satori(<Poster {...card} />, { width: 1200, height: 630, fonts: await ready }));
   },
 });
 
 // ── Instagram story: a background and a sticker (docs/tech/SHARING.md "Story") ──────────────────────────────────────────
 
-const FLAMINGO = '#FAC7E1';
 const STORY_W = 1080;
 const STORY_H = 1920;
 const STICKER_W = 720; // the card; the image is wider so the tilt and the shadow fit
@@ -200,8 +321,14 @@ const BAND_H = STICKER_W / 2; // the photo band in the feed's 2:1, so the owner'
 type Crop = { x: number; y: number; zoom: number; fit?: 'fill' | 'whole' } | null;
 type StoryCard = StoryCopy & { image: string | null; crop: Crop };
 
-// shortcut: the focus point and whole/fill are honoured, the zoom is not; add it with `placement` (src/utils/photo-fit.ts) if framed photos look off.
 const focus = (crop: Crop) => (crop ? `${Math.round(crop.x * 100)}% ${Math.round(crop.y * 100)}%` : '50% 50%');
+
+/** Width / height of a picture from `photo`, 0 when its header can't be read (then it is drawn unzoomed, as before). */
+function shapeOf(dataUri: string) {
+  // The size sits in the header; a JPEG's can come after a long profile, so more than a few bytes are looked at.
+  const size = imageSize(Buffer.from(dataUri.slice(dataUri.indexOf(',') + 1, dataUri.indexOf(',') + 400_001), 'base64'));
+  return size?.height ? size.width / size.height : 0;
+}
 
 /** 9:16 behind the sticker: the photo darkened at top and bottom (Instagram's own buttons sit there), else flamingo → plum. */
 function StoryBackground({ image, crop }: { image: string | null; crop: Crop }) {
@@ -228,6 +355,10 @@ function StoryBackground({ image, crop }: { image: string | null; crop: Crop }) 
 function StorySticker({ kicker, title, lines, image, crop, hem, seats, foot }: StoryCard) {
   const size = title.length > 44 ? 44 : title.length > 26 ? 52 : 60;
   const whole = crop?.fit === 'whole';
+  // A framed photo sits as in the feed's 2:1 card: zoomed, the focus point as near the middle as its edges allow.
+  const at = image && crop && !whole ? placement(shapeOf(image), STICKER_W / BAND_H, crop) : null;
+  const px = (pct: string, of: number) => (parseFloat(pct) / 100) * of;
+  const box = at && { left: px(at.left, STICKER_W), top: px(at.top, BAND_H), width: px(at.width, STICKER_W), height: px(at.height, BAND_H) };
   return (
     <div style={{ width: STICKER_W + STICKER_PAD * 2, display: 'flex', padding: STICKER_PAD }}>
       <div
@@ -244,8 +375,12 @@ function StorySticker({ kicker, title, lines, image, crop, hem, seats, foot }: S
           boxShadow: '0 20px 40px rgba(0,0,0,0.35)',
         }}>
         {image && (
-          <div style={{ width: STICKER_W, height: BAND_H, display: 'flex', backgroundColor: INK }}>
-            <img src={image} width={STICKER_W} height={BAND_H} style={{ objectFit: whole ? 'contain' : 'cover', objectPosition: focus(crop) }} />
+          <div style={{ width: STICKER_W, height: BAND_H, display: 'flex', position: 'relative', overflow: 'hidden', backgroundColor: INK }}>
+            {box ? (
+              <img src={image} width={box.width} height={box.height} style={{ position: 'absolute', left: box.left, top: box.top }} />
+            ) : (
+              <img src={image} width={STICKER_W} height={BAND_H} style={{ objectFit: whole ? 'contain' : 'cover', objectPosition: focus(crop) }} />
+            )}
           </div>
         )}
         <div style={{ display: 'flex', flexDirection: 'column', padding: '36px 40px 32px' }}>
@@ -288,6 +423,9 @@ function StorySticker({ kicker, title, lines, image, crop, hem, seats, foot }: S
   );
 }
 
+/** The sticker as PNG, as tall as its content. */
+export const storySticker = async (card: StoryCard) => toPng(await satori(<StorySticker {...card} />, { width: STICKER_W + STICKER_PAD * 2, fonts: await ready }));
+
 /**
  * PNG for `/story?k=e|r&id=…&p=bg|sticker`: an event (`e`) or an open round (`r`), or null for anything unknown, cancelled
  * or a crew round. Fixed German copy, like the share card: a request can never put its own words on it.
@@ -301,11 +439,7 @@ export const story = internalAction({
     const e = await ctx.runQuery(api.events.get, { id: round ? round.eventId : id });
     if (!e || e.cancelled) return null;
     const image = e.noImage ? null : await photo(e.image);
-    const svg =
-      part === 'bg'
-        ? await satori(<StoryBackground image={image} crop={e.crop} />, { width: STORY_W, height: STORY_H, fonts: await ready })
-        : await satori(<StorySticker {...storyCopy(e, round)} image={image} crop={e.crop} />, { width: STICKER_W + STICKER_PAD * 2, fonts: await ready });
-    const png = new Resvg(svg).render().asPng();
-    return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer;
+    if (part === 'bg') return toPng(await satori(<StoryBackground image={image} crop={e.crop} />, { width: STORY_W, height: STORY_H, fonts: await ready }));
+    return storySticker({ ...storyCopy(e, round), image, crop: e.crop });
   },
 });

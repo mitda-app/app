@@ -1,4 +1,4 @@
-import type { CameraRef } from '@maplibre/maplibre-react-native';
+import type { CameraRef, GeoJSONSourceRef } from '@maplibre/maplibre-react-native';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
@@ -11,15 +11,15 @@ import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 import { MapChrome } from './map-chrome';
-import { fitPadding, MAP_STYLE, pinCircle, pinFeatures, pinLabelLayout, pinLabelPaint, usePinBounds } from './map-layers';
+import { fitPadding, MAP_STYLE, pinFeatures, pinLayers, pinSource, usePinBounds } from './map-layers';
 import { MapLibre } from './maplibre-native';
 
 /**
  * Android: MapLibre + OpenFreeMap in the Apple Maps look (`MAP_STYLE`) instead of Google Maps, so pins carry their place name
- * and the map has no fixed Google controls. Pins and labels are map layers, drawn and hit-tested natively.
- * No rotation or tilt: a north-up city map needs no compass to get back.
+ * and the map has no fixed Google controls. Pins, labels and clusters are map layers over one clustered source
+ * (`pinLayers`, `pinSource`), drawn and hit-tested natively. No rotation or tilt: a north-up city map needs no compass to get back.
  */
-export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre, focus, controls, style }: EventMapProps) {
+export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0, me, centre, focus, cover, controls, style }: EventMapProps) {
   const pins = useStaggeredPins(all, play);
   const brand = useBrand();
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
@@ -28,6 +28,7 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
   const { data, areas } = useMemo(() => pinFeatures(pins, focus, brand.selected), [pins, focus, brand.selected]);
 
   const camera = useRef<CameraRef>(null);
+  const source = useRef<GeoJSONSourceRef>(null);
   const start = useMapCentre();
   // The scheme whose map has loaded: a new map (another scheme) fits again once it is there.
   const [ready, setReady] = useState<string>();
@@ -39,6 +40,17 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
   useEffect(() => {
     if (ready === scheme && bounds && !focus) camera.current?.fitBounds(bounds, { padding: fitPadding(topInset), duration: reduced ? 0 : mapCamera.fit, easing: 'ease' });
   }, [ready, scheme, bounds, focus, topInset, reduced]);
+
+  // The selected pin into the room the preview leaves free, at the zoom the map has.
+  const pinsNow = useRef(all);
+  useEffect(() => {
+    pinsNow.current = all;
+  });
+  const [bottom, left] = [cover?.bottom ?? 0, cover?.left ?? 0];
+  useEffect(() => {
+    const pin = focus && (bottom || left) ? pinsNow.current.find((p) => p.id === focus) : undefined;
+    if (pin) camera.current?.easeTo({ center: [pin.lng, pin.lat], padding: { top: topInset, bottom, left, right: 0 }, duration: reduced ? 0 : mapCamera.fit, easing: 'ease' });
+  }, [focus, bottom, left, topInset, reduced]);
 
   if (!MapLibre) return <View style={style} />;
   const { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } = MapLibre;
@@ -55,6 +67,8 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
         attribution={false}
         touchRotate={false}
         touchPitch={false}
+        // MapLibre reports a tap to the map only when no source took it (a pin, a cluster).
+        onPress={onMapPress}
         onDidFinishLoadingMap={() => setReady(scheme)}>
         <Camera ref={camera} initialViewState={{ center: [start.lng, start.lat], zoom: mapZoom.city }} />
         {/* MapLibre's own puck; only once the location permission is there (`me` is set). */}
@@ -65,14 +79,24 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
           <Layer type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': mapArea.line }} />
         </GeoJSONSource>
         <GeoJSONSource
+          ref={source}
           data={data}
-          onPress={(e) => {
-            const id = e.nativeEvent.features[0]?.properties?.id;
-            if (typeof id === 'string') onPinPress?.(id);
+          {...pinSource}
+          onPress={async (e) => {
+            const feature = e.nativeEvent.features[0];
+            const id = feature?.properties?.id;
+            if (typeof id === 'string') return onPinPress?.(id);
+            // A cluster: in to where it opens, on the camera's ease (MapLibre has no spring); at once under Reduce Motion.
+            const cluster = feature?.properties?.cluster_id;
+            if (typeof cluster !== 'number' || feature.geometry.type !== 'Point') return;
+            const zoom = await source.current?.getClusterExpansionZoom(cluster);
+            const [lng, lat] = feature.geometry.coordinates;
+            if (zoom !== undefined) camera.current?.easeTo({ center: [lng, lat], zoom, duration: reduced ? 0 : mapCamera.fit, easing: 'ease' });
           }}>
           {/* as never: the same spec again (see mapStyle above); map-layers types these with the newer copy that the web map uses. */}
-          <Layer type="circle" paint={pinCircle(scheme) as never} />
-          <Layer type="symbol" layout={pinLabelLayout as never} paint={pinLabelPaint(scheme) as never} />
+          {pinLayers(scheme).map((layer) => (
+            <Layer key={layer.id} {...(layer as unknown as Parameters<typeof Layer>[0])} />
+          ))}
         </GeoJSONSource>
       </Map>
       <MapChrome controls={controls} />

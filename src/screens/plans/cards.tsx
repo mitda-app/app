@@ -34,8 +34,11 @@ import { brandArt, colors, icons, iconSize, planCard, radius, space, stubMaxScal
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { optionPath, optionWhere, useVote, VoteOptions } from '@/screens/vote/options';
-import { eventHref, mapsQuery, openPlaceInMaps, placeHref } from '@/utils/entry';
+import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
 import { formatDay, formatShort, formatTime } from '@/utils/format';
+
+import { planEntry, type CalendarStop } from './calendar';
+import { EveningRows } from './evening-rows';
 
 export type Plan = FunctionReturnType<typeof api.plans.mine>[number];
 /** What `Media` needs of an entry, as the queries hand it out. */
@@ -65,10 +68,17 @@ export type Fixed = Picture & {
   lat?: number | null;
   lng?: number | null;
   endsAt?: number | null;
+  /** Plans only: the Place's address, for the calendar. */
+  address?: string | null;
+  /** A fixed evening plan: its stops in order. `title` is then the stops joined, `startsAt` the first stop's, `endsAt` the last one's end. */
+  stops?: (CalendarStop & { _id: string; lat: number | null; lng: number | null })[] | null;
 };
 
-/** Where a fixed thing opens: a round has its own page (`/r/<roundId>`, its `key`); a plan's winner its event or place. */
-export const fixedPath = (x: Fixed) => (x.my ? `/r/${x.key}` : optionPath(x));
+/**
+ * Where a fixed thing opens: a round has its own page (`/r/<roundId>`, its `key`); a plan's winner its event or place;
+ * a whole evening the plan itself, which lists its stops.
+ */
+export const fixedPath = (x: Fixed) => (x.my ? `/r/${x.key}` : x.stops ? `/v/${x.key}` : optionPath(x));
 
 /**
  * "Heute": the pill on the hero's picture while its evening is today. iOS: the symbol pulses (MOTION.md "Symbol
@@ -120,6 +130,7 @@ function useHomeHint(item: Fixed) {
  * "Als Nächstes": the one thing that stands and starts first. The picture and text open the event, or the place that
  * won a plan (iOS: the picture zooms into its hero, long-press peeks); below them the quiet actions the app really has:
  * share and maps.
+ * A fixed evening reads as one: its stops in order with their times instead of one title, and it opens the plan.
  * The card is a poster (owner, 2026-11-27): the brand surface under the text, so its texts take the poster's colours.
  * `celebrate`: the vote result just landed, so the card pops once (MOTION.md "Delight moments"); Reduce Motion: it is just there.
  */
@@ -129,12 +140,14 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
   const tonight = isTonight(item.startsAt, now, CITY_TZ);
   const who = item.names.length > 0 ? t('plans.in', { who: people(item.names, item.people), count: item.names.length }) : null;
   const homeHint = useHomeHint(item);
-  const share = () => void shareLink(optionPath(item), item.title);
-  const where = optionWhere(item);
+  const share = () => void shareLink(item.stops ? fixedPath(item) : optionPath(item), item.title);
+  // An evening starts at its first stop that is still there; the option's own pin is the last one (the way home).
+  const start = item.stops?.find((s) => !s.gone && s.title) ?? item;
+  const where = start.title ? optionWhere({ ...start, title: start.title }) : null;
   const { city } = useCity();
   // shortcut: plan payloads carry no town, so a place outside the city is searched with the region's city name (the pin,
   // where known, keeps it right); add `town` to them once plans span towns.
-  const maps = where ? () => void openPlaceInMaps(where, null, item.lat != null && item.lng != null ? { lat: item.lat, lng: item.lng } : undefined) : undefined;
+  const maps = where ? () => void openPlaceInMaps(where, null, start.lat != null && start.lng != null ? { lat: start.lat, lng: start.lng } : undefined) : undefined;
 
   return (
     <Pop play={celebrate}>
@@ -162,9 +175,24 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
                     {[formatDay(item.startsAt), item.placeName, item.meetAt ? t('plans.meet', { time: formatTime(item.meetAt) }) : null].filter(Boolean).join(' · ')}
                   </ThemedText>
                 </View>
-                <ThemedText variant="title" style={{ color: poster.fg }}>
-                  {item.title}
-                </ThemedText>
+                {item.stops ? (
+                  <View style={{ gap: space.xxs }}>
+                    {item.stops.map((s, i) => (
+                      <View key={`${s._id}${i}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
+                        <ThemedText variant="label" style={{ color: poster.muted, fontVariant: ['tabular-nums'] }}>
+                          {formatTime(s.at)}
+                        </ThemedText>
+                        <ThemedText variant="headline" style={{ color: poster.fg, flex: 1 }}>
+                          {s.title ?? t('planPlace.gone')}
+                        </ThemedText>
+                      </View>
+                    ))}
+                  </View>
+                ) : (
+                  <ThemedText variant="title" style={{ color: poster.fg }}>
+                    {item.title}
+                  </ThemedText>
+                )}
                 {tonight ? <StartsIn startsAt={item.startsAt} now={now} color={poster.fg} /> : null}
                 {who ? (
                   <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
@@ -207,18 +235,8 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
         <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.lg }}>
           <Button variant="tonal" icon="share" label={t('action.share')} onPress={share} style={{ flexGrow: 1 }} />
           {maps ? <Button variant="tonal" icon="directions" label={t('action.route')} onPress={maps} style={{ flexGrow: 1 }} /> : null}
-          {/* It stands, so it can go into the calendar. The plan knows no end and no address: 3 h, and the place by name. */}
-          {item.cancelled ? null : (
-            <AddToCalendar
-              variant="tonal"
-              id={item._id}
-              path={optionPath(item)}
-              title={item.title}
-              startsAt={item.startsAt}
-              location={where ? mapsQuery(where, null, city?.name) : undefined}
-              style={{ flexGrow: 1 }}
-            />
-          )}
+          {/* It stands, so it can go into the calendar: a plan links back to itself, a round to its event. */}
+          {item.cancelled ? null : <AddToCalendar variant="tonal" {...planEntry(item.my ? null : item.key, item, item.stops, city?.name)} style={{ flexGrow: 1 }} />}
         </Animated.View>
       </View>
     </Pop>
@@ -229,15 +247,25 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
  * A running vote, live: every option with who would come (a tap picks it right here, several are fine), how many have
  * voted, and what can be done with the plan. The header opens the vote page. These are your own plan's voters (your
  * friends), so the number is shown (PRODUCT §4). `onFix`: you are its planner and someone has voted, so you may close it.
+ * `ready`: it is time to (`needOf`), which the badge says. An evening plan shows its stops and the two answers instead
+ * of options (`EveningRows`), and counts everyone who answered.
  */
-export function VoteCard({ plan, onFix, onRemove }: { plan: Plan; onFix?: () => void; onRemove: () => void }) {
+export function VoteCard({ plan, ready, onFix, onRemove }: { plan: Plan; ready?: boolean; onFix?: () => void; onRemove: () => void }) {
   const router = useRouter();
   const page = () => router.push({ pathname: '/v/[token]', params: { token: plan.token } });
   // The card has no name field: without a name on this device the vote page asks for it.
   const vote = useVote(plan.token, plan, page);
-  const count = plan.voters > 0 ? t('plans.voted', { count: plan.voters }) : t('plans.noVotes');
+  const count = plan.evening
+    ? plan.answered > 0
+      ? t('planTab.answered', { count: plan.answered })
+      : t('plans.noVotes')
+    : plan.voters > 0
+      ? t('plans.voted', { count: plan.voters })
+      : t('plans.noVotes');
   // "Ich kann diesmal nicht" is an answer too.
   const due = vote.picks.length === 0 && !vote.out;
+  // One badge: what the card asks of you first.
+  const badge = ready ? 'planTab.ready' : due ? 'plans.yourTurn' : 'plans.voting';
 
   return (
     // Swipe left: the trash without aiming for it; it still asks first.
@@ -245,12 +273,12 @@ export function VoteCard({ plan, onFix, onRemove }: { plan: Plan; onFix?: () => 
       <View style={cardSurface}>
         <Touchable
           accessibilityRole="link"
-          accessibilityLabel={[t(due ? 'plans.yourTurn' : 'plans.voting'), count].join(', ')}
+          accessibilityLabel={[t(badge), count].join(', ')}
           onPress={page}
           style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.lg }}>
-          {/* Filled while your own pick is missing: that is what the card asks of you. */}
-          <Swap id={due ? 'due' : 'voting'}>
-            <Badge label={t(due ? 'plans.yourTurn' : 'plans.voting')} muted={!due} />
+          {/* Filled while it waits for you (your pick, or your "Festmachen"): that is what the card asks of you. */}
+          <Swap id={badge}>
+            <Badge label={t(badge)} muted={!ready && !due} />
           </Swap>
           <View style={{ flex: 1 }}>
             <RollingNumber value={plan.voters} variant="subhead" tone="secondaryLabel">
@@ -259,7 +287,7 @@ export function VoteCard({ plan, onFix, onRemove }: { plan: Plan; onFix?: () => 
           </View>
           <Icon name="chevron" size="inline" color={colors.tertiaryLabel} />
         </Touchable>
-        <VoteOptions plan={plan} vote={vote} flat />
+        {plan.evening ? <EveningRows plan={plan} vote={vote} /> : <VoteOptions plan={plan} vote={vote} flat />}
         {/* An option that grows with a name pushes the foot: it slides. The border stays on a plain view: on an animated one its platform colour gets lost on iOS (as in `Section`). */}
         <Animated.View layout={slide}>
           <View style={{ borderTopWidth: 1, borderTopColor: colors.separator, padding: space.sm, gap: space.xs }}>

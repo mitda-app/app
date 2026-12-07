@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 2×2, wider up to the grid's width (4×2). updatePeriodMillis is the net under the widgets' own alarm (WidgetTick.kt). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:minWidth="110dp"
+  android:minHeight="110dp"
+  android:targetCellWidth="2"
+  android:targetCellHeight="2"
+  android:resizeMode="horizontal"
+  android:updatePeriodMillis="3600000"
+  android:description="@string/mitda_widget_crew_description"
+  android:previewLayout="@layout/mitda_widget_preview_crew"
+  android:initialLayout="@layout/glance_default_loading_layout"
+  android:widgetCategory="home_screen" />

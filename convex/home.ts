@@ -52,7 +52,7 @@ export const say = mutation({
     await Promise.all(night.rounds.map((r) => tell(ctx, me, r.round, r.event, 'home', false)));
     if (!(await homeRow(ctx, me._id, night.day))) await ctx.db.insert('crewHome', { userId: me._id, day: night.day, at: now });
     if (night.ids.length && (await tryHit(ctx, `home:${me._id}:${night.day}`, 1, DAY))) {
-      await pushTo(ctx, night.ids, `${firstName(me.name) || 'Jemand'} ist daheim`, 'Gut heimgekommen. Gute Nacht.', night.rounds.length === 1 ? roundUrl(night.rounds[0].round) : '/plans');
+      await pushTo(ctx, night.ids, 'crew.home', { name: firstName(me.name) }, night.rounds.length === 1 ? roundUrl(night.rounds[0].round) : '/plans');
       // The crew's widgets: someone home is no longer out.
       const crew = await crewOf(ctx, me);
       if (crew.length) await ctx.scheduler.runAfter(0, internal.crew.pushWidget, { userIds: crew.map((u) => u._id) });

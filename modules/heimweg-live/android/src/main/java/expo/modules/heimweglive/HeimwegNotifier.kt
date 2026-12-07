@@ -15,15 +15,16 @@ import org.json.JSONObject
 
 /**
  * The live ongoing notifications: Heimweg (src/live/heimweg.android.ts, `AndroidSpec` in src/live/heimweg-core.ts) and,
- * in its own slot, a round on the night (src/live/round-live.android.ts, `"slot": "round"` in the spec).
- * Each slot has its own notification id, channel, prefs and PendingIntent codes, so both can show at once.
+ * each in its own slot, a round on the night (src/live/round-live.android.ts, `"slot": "round"` in the spec) and a
+ * secured deal (src/live/deal-live.android.ts, `"slot": "deal"`).
+ * Each slot has its own notification id, channel, prefs and PendingIntent codes, so all can show at once.
  * Platform Notification.Builder, not RemoteViews: Android 16 promotes only standard styles to Live Updates.
  */
 object HeimwegNotifier {
   const val ACTION_NEXT = "expo.modules.heimweglive.NEXT"
   const val ACTION_DISMISSED = "expo.modules.heimweglive.DISMISSED"
   const val EXTRA_SLOT = "slot"
-  val SLOTS = listOf("heimweg", "round")
+  val SLOTS = listOf("heimweg", "round", "deal")
 
   /** [code]: base PendingIntent request code (open = code, next = code + 1, dismissed = code + 2). */
   private class Slot(val name: String, val id: Int, val channel: String, val channelName: String, val prefs: String, val code: Int)
@@ -31,8 +32,13 @@ object HeimwegNotifier {
   // Heimweg keeps the ids of the builds before slots, so a running one and its scheduled alarm carry over.
   private val HEIMWEG = Slot("heimweg", 7031, "heimweg", "Heimweg", "heimweg_live", 0)
   private val ROUND = Slot("round", 7032, "round", "Runden", "round_live", 3)
+  private val DEAL = Slot("deal", 7033, "deal", "Deals", "deal_live", 6)
 
-  private fun slotOf(name: String?): Slot = if (name == ROUND.name) ROUND else HEIMWEG
+  private fun slotOf(name: String?): Slot = when (name) {
+    ROUND.name -> ROUND
+    DEAL.name -> DEAL
+    else -> HEIMWEG
+  }
 
   fun isActive(ctx: Context, slot: String? = null): Boolean {
     val id = slotOf(slot).id

@@ -104,6 +104,16 @@ export const deWhen = (ms: number, tz: string) => `${DE_DAYS[wallClock(ms, tz).w
 /** "Sa., 5.12., 20:00" */
 export const deDateTime = (ms: number, tz: string) => `${deDate(ms, tz)}, ${deTime(ms, tz)}`;
 
+const EN_MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** `deWhen` in the recipient's language (pushes, mails): "Sa., 20:00" / "Sat, 20:00". */
+export const whenIn = (ms: number, tz: string, lang: 'de' | 'en') => (lang === 'en' ? `${WEEKDAYS[wallClock(ms, tz).weekday - 1]}, ${deTime(ms, tz)}` : deWhen(ms, tz));
+/** `deDateTime` in the recipient's language: "Sa., 5.12., 20:00" / "Sat, 5 Dec, 20:00". */
+export const dateTimeIn = (ms: number, tz: string, lang: 'de' | 'en') => {
+  if (lang !== 'en') return deDateTime(ms, tz);
+  const w = wallClock(ms, tz);
+  return `${WEEKDAYS[w.weekday - 1]}, ${w.d} ${EN_MONTHS[w.m - 1]}, ${deTime(ms, tz)}`;
+};
+
 /** [from, to) for a feed range. Nights end at 06:00 next morning, so "tomorrow" starts where "tonight" ends. */
 export function feedWindow(range: FeedRange, now: number, tz: string): [number, number] {
   const w = wallClock(now, tz);

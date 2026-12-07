@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="mitda_widget_tonight_name">Heute Abend</string>
+  <string name="mitda_widget_tonight_description">Was heute Abend geht, mit Gruppendeal.</string>
+  <string name="mitda_widget_next_name">Als Nächstes</string>
+  <string name="mitda_widget_next_description">Dein nächster Plan: wann und wo.</string>
+  <string name="mitda_widget_crew_name">Crew</string>
+  <string name="mitda_widget_crew_description">Wer aus deiner Crew heute unterwegs ist.</string>
+  <string name="mitda_widget_tonight">Heute Abend</string>
+  <string name="mitda_widget_empty_title">Was geht heute?</string>
+  <string name="mitda_widget_empty_line">Tippen und nachschauen</string>
+  <string name="mitda_widget_next">Als Nächstes</string>
+  <string name="mitda_widget_plans_title">Deine Pläne</string>
+  <string name="mitda_widget_crew">Crew</string>
+  <string name="mitda_widget_no_crew_title">Deine Crew</string>
+  <string name="mitda_widget_sign_in_line">Mit Konto siehst du sie hier</string>
+</resources>

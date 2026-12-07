@@ -48,7 +48,7 @@ const keyOf = (p: { kind: string; id: string }) => `${p.kind}:${p.id}`;
  * One pick on its own surface: the sentence guests read over it, its place in the order, and the way to take it out.
  * What is typed goes straight into the drop's draft, so swiping the sheet away loses nothing; the drop's own buttons save.
  */
-function PickSheet({ pick, index, count, onBlurb, onMove, onRemove, onClose }: { pick: DropPick; index: number; count: number; onBlurb: (text: string) => void; onMove: (to: number) => void; onRemove: () => void; onClose: () => void }) {
+function PickSheet({ pick, index, count, en, onBlurb, onEn, onMove, onRemove, onClose }: { pick: DropPick; index: number; count: number; en: string; onBlurb: (text: string) => void; onEn: (text: string) => void; onMove: (to: number) => void; onRemove: () => void; onClose: () => void }) {
   return (
     <SheetHost onClose={onClose}>
       <Sheet
@@ -63,6 +63,7 @@ function PickSheet({ pick, index, count, onBlurb, onMove, onRemove, onClose }: {
         }>
         <Section>
           <Field label={t('manage.more.drop.blurbOf', { n: index + 1 })} value={pick.blurb} onChangeText={onBlurb} multiline maxLength={200} />
+          <Field label={t('manage.more.drop.blurbEn')} hint={t('manage.more.drop.enHint')} value={en} onChangeText={onEn} multiline maxLength={300} />
         </Section>
         {count > 1 ? (
           <Section title={t('manage.more.drop.position')}>
@@ -121,6 +122,10 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const [intro, setIntro] = useState(drop?.intro ?? '');
   const [publishAt, setPublishAt] = useState(drop?.publishAt ?? slot);
   const [picks, setPicks] = useState<DropPick[]>(drop?.items ?? []);
+  // The English the model wrote, to read and correct. Sent only once touched: untouched, the server keeps it, or
+  // translates again when the German changed (convex/drop.ts `save`).
+  const [en, setEn] = useState(() => ({ title: drop?.en?.title ?? '', intro: drop?.en?.intro ?? '', blurbs: Object.fromEntries((drop?.items ?? []).map((p, i) => [keyOf(p), drop?.en?.blurbs[i] ?? ''])) as Record<string, string>, touched: false }));
+  const editEn = (next: Partial<typeof en>) => setEn({ ...en, ...next, touched: true });
   // The pick whose sheet is open.
   const [openKey, setOpenKey] = useState<string>();
   // A new drop is for the admin's current region (Account); a saved one keeps its own.
@@ -138,6 +143,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       intro: intro.trim() || undefined,
       publishAt,
       items: picks.map(({ kind, id, blurb }) => ({ kind, id, blurb })),
+      ...(en.touched && en.title.trim() && { en: { title: en.title, intro: en.intro.trim() || undefined, blurbs: picks.map((p) => en.blurbs[keyOf(p)] ?? '') } }),
     });
   /** Every action saves first, so what is scheduled or sent is what is on screen. */
   const act = (after: ((dropId: Id<'drops'>) => Promise<unknown>) | undefined, doneText: (result: unknown) => string) =>
@@ -167,6 +173,10 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
         <Field label={t('manage.admin.dropIntro')} value={intro} onChangeText={setIntro} multiline maxLength={400} />
         {published ? null : <DateTimeField label={t('manage.admin.dropPublishAt')} value={publishAt} onChange={setPublishAt} mode="datetime" />}
       </Section>
+      <Section title={t('manage.more.drop.en')} footer={t('manage.more.drop.enHint')}>
+        <Field label={t('manage.admin.dropTitle')} value={en.title} onChangeText={(title) => editEn({ title })} maxLength={120} />
+        <Field label={t('manage.admin.dropIntro')} value={en.intro} onChangeText={(intro) => editEn({ intro })} multiline maxLength={600} />
+      </Section>
 
       {/* The drop in the order guests get it, to read: each pick's sentence is written on the pick's own sheet. */}
       <Section title={t('manage.admin.picks', { count: picks.length, max: MAX_PICKS })}>
@@ -188,7 +198,9 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
           pick={picks[openAt]}
           index={openAt}
           count={picks.length}
+          en={en.blurbs[keyOf(picks[openAt])] ?? ''}
           onBlurb={(blurb) => patch(openAt, blurb)}
+          onEn={(text) => editEn({ blurbs: { ...en.blurbs, [keyOf(picks[openAt])]: text } })}
           onMove={(to) => move(openAt, to)}
           onRemove={() => setPicks(picks.filter((_, j) => j !== openAt))}
           onClose={() => setOpenKey(undefined)}

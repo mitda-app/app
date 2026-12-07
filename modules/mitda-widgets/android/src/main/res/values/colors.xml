@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The poster pair and the deal mark, as `widgetPaint` in src/constants/theme.ts has them (src/widgets/android.test.ts keeps them equal). -->
+<resources>
+  <color name="mitda_widget_bg">#FAC7E1</color>
+  <color name="mitda_widget_fg">#2A0A1E</color>
+  <color name="mitda_widget_deal">#A5467C</color>
+</resources>

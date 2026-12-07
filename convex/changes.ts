@@ -1,13 +1,13 @@
-// Changes to events (docs/tech/SOCIAL.md): a push to everyone involved when an event is cancelled, its start moves by
+// Changes to events (docs/tech/SOCIAL.md): a push (or a mail, where no push reaches) to everyone involved when an event is cancelled, its start moves by
 // 30 minutes or more, or it gets another place. Every mutation that writes an event calls `eventChanged`.
 import { v } from 'convex/values';
 
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, type QueryCtx } from './_generated/server';
-import { changeOf, DEBOUNCE_MS, whenLabel, type Known } from './lib/changes';
+import { changeOf, DEBOUNCE_MS, type Known } from './lib/changes';
 import { eventReminders } from './homeReminders';
-import { copyOf, pushTo } from './lib/notify';
+import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { membersOf } from './rounds';
 import { CITY_TZ } from './lib/time';
@@ -43,7 +43,10 @@ export async function eventChanged(ctx: MutationCtx, before: Doc<'events'>) {
   if (isPublic(after)) await ctx.scheduler.runAfter(DEBOUNCE_MS, internal.changes.flush, { eventId: after._id });
 }
 
-/** Signed-in people involved in the event, each once: saved it, planned or voted with it, or in a round there. */
+/**
+ * Signed-in people involved in the event, each once. `planned`: planned or voted with it, or in a round there ("Pläne
+ * und Runden"); `saved`: only saved it ("Places und Events").
+ */
 async function audience(ctx: QueryCtx, eventId: Id<'events'>) {
   const [lists, plans, rounds] = await Promise.all([
     ctx.db.query('lists').order('desc').take(LIST_SCAN),
@@ -60,14 +63,14 @@ async function audience(ctx: QueryCtx, eventId: Id<'events'>) {
     Promise.all(involved.map((plan) => ctx.db.query('votes').withIndex('by_plan_guest', (q) => q.eq('planId', plan._id)).take(MAX_VOTE_ROWS))),
     Promise.all(rounds.map((round) => membersOf(ctx, round._id))),
   ]);
-  const ids = new Set<Id<'users'>>([
-    ...lists.filter((list) => list.items.some((i) => i.kind === 'event' && i.id === eventId)).map((list) => list.ownerId),
+  const planned = new Set<Id<'users'>>([
     ...involved.flatMap((plan) => (plan.creatorId ? [plan.creatorId] : [])),
     ...votes.flat().flatMap((vote) => (vote.userId ? [vote.userId] : [])),
     ...rounds.map((round) => round.hostId),
     ...members.flat().map((m) => m.userId),
   ]);
-  return [...ids];
+  const saved = new Set(lists.filter((list) => list.items.some((i) => i.kind === 'event' && i.id === eventId)).map((list) => list.ownerId));
+  return { planned: [...planned], saved: [...saved].filter((id) => !planned.has(id)) };
 }
 
 /** Scheduled by `eventChanged`: tell people once about the event as it is now, compared with what they last knew. */
@@ -89,15 +92,12 @@ export const flush = internalMutation({
     const found = e.placeId ? await ctx.db.get(e.placeId) : null;
     const place = found?.status === 'published' ? found.name : undefined;
     const tz = (await ctx.db.get(e.cityId))?.timezone ?? CITY_TZ;
-    const when = whenLabel(e.startsAt, now, tz);
-    const notice =
-      change.kind === 'event.cancelled'
-        ? { title: [e.title, place].filter(Boolean).join(', '), detail: e.cancelReason }
-        : change.kind === 'event.moved'
-          ? { title: e.title, detail: [when, change.place && place].filter(Boolean).join(' · ') }
-          : { title: e.title, detail: place };
-    const { title, body } = copyOf({ kind: change.kind, ...notice });
-    await pushTo(ctx, await audience(ctx, e._id), title, body, `/e/${e._id}`);
+    // The text is written per recipient (lib/notify.ts): a moved event names its place only when that changed too.
+    const args = { title: e.title, place: change.kind === 'event.moved' && !change.place ? undefined : place, reason: e.cancelReason, at: e.startsAt, now, tz };
+    const { planned, saved } = await audience(ctx, e._id);
+    // An account no push reaches (the web) gets the same as one mail.
+    await pushTo(ctx, planned, change.kind, args, `/e/${e._id}`);
+    await pushTo(ctx, saved, change.kind, args, `/e/${e._id}`, { kind: 'places' });
     return null;
   },
 });

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="mitda_widget_bg">#2A0A1E</color>
+  <color name="mitda_widget_fg">#FAC7E1</color>
+</resources>

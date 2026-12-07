@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- `widgetPaint.scrim`, top to bottom (Android writes the alpha first). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <gradient android:angle="270" android:startColor="#332A0A1E" android:endColor="#E02A0A1E" />
+</shape>

@@ -13,7 +13,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, siteShell, space, type } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
-import { t } from '@/i18n';
+import { i18n, t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
 
@@ -35,7 +35,7 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
   const send = async () => {
     if (busy || !email.trim()) return;
     haptic.tap();
-    if (await run(() => join({ email }))) setSent(true);
+    if (await run(() => join({ email, lang: i18n.locale }))) setSent(true);
   };
 
   if (sent)

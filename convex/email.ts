@@ -1,12 +1,15 @@
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import { internalAction, internalMutation, mutation } from './_generated/server';
+import { internalAction, internalMutation, mutation, type MutationCtx } from './_generated/server';
 import { emailValue, isBanned } from './lib/bans';
 import { isDisposable } from './lib/disposable';
 import { checkCode, CODE_TTL_MS, newCode, normalEmail } from './lib/loginCode';
-import { render } from './lib/mail';
-import { hit } from './lib/rateLimit';
+import { loginMail, render } from './lib/mail';
+import { langOf } from './lib/notify';
+import { hit, tryHit } from './lib/rateLimit';
+import { MAIL_DAY, MAIL_KEPT, mailDayKey } from './lib/send';
+import { emailKey } from './lib/signIns';
 import { DAY } from './lib/time';
 
 // Called by the magic-link method with the @convex-dev/resend `sendEmail` arguments (same shape, so it is a drop-in).
@@ -20,7 +23,7 @@ export const send = internalMutation({
     html: v.optional(v.string()),
   },
   handler: async (ctx, { options, from, to, text }) => {
-    // The library's copy is English; mitda speaks German (du-form). Only the link is taken from it.
+    // The library's copy is not ours: only the link is taken from it.
     const link = text?.match(/https?:\/\/\S+/)?.[0];
     const token = link && new URL(link).searchParams.get('code');
     if (!link || !token) throw new Error('magic link missing from email text');
@@ -41,29 +44,58 @@ export const send = internalMutation({
     if (old) await ctx.db.delete(old._id);
     const id = await ctx.db.insert('loginCodes', { email, code, token, tries: 0, expiresAt: Date.now() + CODE_TTL_MS });
     await ctx.scheduler.runAfter(CODE_TTL_MS, internal.email.dropCode, { id });
+    // In the language of the account this address signs in to; a new address has none yet, so German.
+    const known = await ctx.db
+      .query('signIns')
+      .withIndex('by_email', (q) => q.eq('emailKey', emailKey(email)))
+      .first();
+    const { subject, mail } = loginMail(code, link, langOf(known && (await ctx.db.get(known.userId))?.lang));
+    await countMail(ctx, false);
     await ctx.scheduler.runAfter(0, internal.email.deliver, {
       apiKey: options.apiKey,
       from,
       to,
-      subject: `${code} ist dein Code für mitda`,
-      // The code leads (subject and preview show it, so most never open the mail). The device rule is said once, with the way around it.
-      ...render({
-        preheader: 'Gilt 10 Minuten. Tippen oder Code eingeben, beides geht.',
-        title: 'Fast mitda.',
-        lines: ['Ein Tipp, und du bist drin.'],
-        cta: { label: 'Anmelden ›', url: link },
-        codeLabel: 'Oder gib diesen Code dort ein, wo du dich gerade anmeldest:',
-        code,
-        after: [
-          'Gilt 10 Minuten und nur einmal. Der Button klappt nur auf dem Gerät, auf dem du die Mail angefordert hast. Liest du sie woanders, nimm einfach den Code.',
-        ],
-        footer: 'Du wolltest dich nicht anmelden? Dann ignorier die Mail. Ohne den Code kommt niemand in dein Konto.',
-      }),
+      subject,
+      ...render(mail),
       attempt: 0,
       maxAttempts: options.retryAttempts,
       backoffMs: options.initialBackoffMs,
     });
     return 'scheduled';
+  },
+});
+
+/**
+ * Counts one outgoing mail of the UTC day; false when it must not go: a mail that only stands in for a push, once the
+ * share for such mails is used (lib/send.ts). Every other mail is counted and always goes.
+ */
+async function countMail(ctx: MutationCtx, standIn: boolean) {
+  // A cap no day reaches for the mails that always go: they are counted, never stopped here.
+  return tryHit(ctx, mailDayKey(Date.now()), standIn ? MAIL_DAY - MAIL_KEPT : 1_000_000, 2 * DAY);
+}
+
+const vMail = {
+  apiKey: v.string(),
+  from: v.string(),
+  to: v.array(v.string()),
+  subject: v.string(),
+  text: v.string(),
+  html: v.optional(v.string()),
+  replyTo: v.optional(v.string()), // conversations: t-<token>@REPLY_DOMAIN (docs/tech/ADMIN.md)
+  headers: v.optional(v.record(v.string(), v.string())),
+  attempt: v.number(),
+  maxAttempts: v.number(),
+  backoffMs: v.number(),
+};
+
+/** Every mail but the sign-in code passes here (lib/send.ts `mailTo`): counted, then handed to `deliver`. */
+export const out = internalMutation({
+  args: { ...vMail, standIn: v.optional(v.boolean()) },
+  returns: v.null(),
+  handler: async (ctx, { standIn, ...mail }) => {
+    if (await countMail(ctx, !!standIn)) await ctx.scheduler.runAfter(0, internal.email.deliver, mail);
+    else console.warn("mail not sent: the day's share for stand-in mails is used"); // no subject: it can carry a name
+    return null;
   },
 });
 
@@ -98,19 +130,7 @@ export const redeemCode = mutation({
 });
 
 export const deliver = internalAction({
-  args: {
-    apiKey: v.string(),
-    from: v.string(),
-    to: v.array(v.string()),
-    subject: v.string(),
-    text: v.string(),
-    html: v.optional(v.string()),
-    replyTo: v.optional(v.string()), // conversations: t-<token>@REPLY_DOMAIN (docs/tech/ADMIN.md)
-    headers: v.optional(v.record(v.string(), v.string())),
-    attempt: v.number(),
-    maxAttempts: v.number(),
-    backoffMs: v.number(),
-  },
+  args: vMail,
   handler: async (ctx, args) => {
     const { apiKey, attempt, maxAttempts, backoffMs, replyTo, ...mail } = args;
     const res = await fetch('https://api.resend.com/emails', {

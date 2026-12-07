@@ -9,8 +9,9 @@ import { cityBySlug } from './lib/city';
 import { env } from './lib/env';
 import { imageFor } from './lib/images';
 import { DEMAND_MIN_PLANS, foundingNumber, PROOF_MIN_PARTNERS, summarize } from './lib/recap';
-import { counted } from './lib/redeem';
-import { DAY, nightOf } from './lib/time';
+import { monthsOf, type ExportRow } from './lib/recapCsv';
+import { activated, counted } from './lib/redeem';
+import { DAY, fromWallClock, nightOf } from './lib/time';
 
 // shortcut: counted on read like redemptions.forOrganizer; move to a daily rollup when a venue nears these bounds.
 const SCAN = 5000;
@@ -78,6 +79,55 @@ export const forOrganizer = query({
       places: places.length,
       demand,
     };
+  },
+});
+
+/**
+ * "Monat als Datei": the months this venue has counted groups in, newest first. Staff may read it, like the counts.
+ * shortcut: counted on read over the venue's last SCAN redemptions; a venue past that needs the daily rollup first.
+ */
+export const months = query({
+  args: { organizerId: v.id('organizers') },
+  handler: async (ctx, { organizerId }) => {
+    await requireRole(ctx, organizerId, 'staff');
+    const raw = await ctx.db.query('redemptions').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).order('desc').take(SCAN);
+    return monthsOf(raw.filter(counted));
+  },
+});
+
+/**
+ * One month ('YYYY-MM') for the file (convex/lib/recapCsv.ts): every activated redemption with its deal, tier, group size
+ * and perk, trial runs marked. Nothing about a guest: no name, no account, no device.
+ */
+export const exportMonth = query({
+  args: { organizerId: v.id('organizers'), month: v.string() },
+  handler: async (ctx, { organizerId, month }) => {
+    const { organizer } = await requireRole(ctx, organizerId, 'staff');
+    const city = await ctx.db.get(organizer.cityId);
+    const [y, m] = month.split('-').map(Number);
+    if (!city || !/^\d{4}-\d{2}$/.test(month) || m < 1 || m > 12) return null;
+    // A night belongs to the day it began on, and a claim can sit a while before it is activated: a day of slack on both ends.
+    const from = fromWallClock(y, m, 1, 0, city.timezone) - DAY;
+    const to = fromWallClock(y, m + 1, 1, 0, city.timezone) + DAY;
+    const raw = await ctx.db
+      .query('redemptions')
+      .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', from).lt('_creationTime', to))
+      .take(SCAN);
+    const mine = raw.filter((r) => activated(r) && r.day.slice(0, 7) === month);
+    const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).collect();
+    const placeName = new Map(places.map((p) => [p._id as string, p.name]));
+    const deals = new Map(await Promise.all([...new Set(mine.map((r) => r.dealId))].map(async (id) => [id as string, (await ctx.db.get(id))?.title ?? null] as const)));
+    const rows: ExportRow[] = mine.map((r) => ({
+      at: r.activatedAt ?? r._creationTime,
+      day: r.day,
+      place: placeName.get(r.placeId) ?? '',
+      deal: deals.get(r.dealId) ?? null,
+      tier: r.condition ?? null,
+      groupSize: r.groupSize,
+      perk: r.perk,
+      trial: r.trial === true,
+    }));
+    return { venue: organizer.name, month, timezone: city.timezone, several: places.length > 1, rows, truncated: raw.length === SCAN };
   },
 });
 

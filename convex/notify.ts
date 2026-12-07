@@ -8,7 +8,8 @@ import { internalAction, internalMutation, internalQuery, mutation, query } from
 import { authUserId, requireUser } from './lib/access';
 import { mailOf } from './lib/address';
 import { env } from './lib/env';
-import { copyOf } from './lib/notify';
+import { noticeMail } from './lib/mail';
+import { channelFor, copyOf, isPushKey, langOf, pushText, wants, type Lang, type SendKind } from './lib/notify';
 import { expoSend, isExpoToken, mailTo } from './lib/send';
 
 const CHUNK = 100; // users per batch in pushToUsers
@@ -17,9 +18,11 @@ const CHUNK = 100; // users per batch in pushToUsers
 
 /** Call after the OS permission was granted and on every app start (tokens rotate). */
 export const registerPushToken = mutation({
-  args: { token: v.string(), platform: v.union(v.literal('ios'), v.literal('android')) },
+  // `channels`: the Android channels this build made (lib/notify.ts CHANNEL). Builds from before send none and get every push on their default channel.
+  args: { token: v.string(), platform: v.union(v.literal('ios'), v.literal('android')), channels: v.optional(v.array(v.string())) },
   returns: v.null(),
-  handler: async (ctx, { token, platform }) => {
+  handler: async (ctx, { token, platform, ...sent }) => {
+    const channels = sent.channels?.slice(0, 20).map((c) => c.slice(0, 40));
     const user = await requireUser(ctx);
     if (!isExpoToken(token)) throw new ConvexError('bad token');
     const row = await ctx.db
@@ -27,8 +30,8 @@ export const registerPushToken = mutation({
       .withIndex('by_token', (q) => q.eq('token', token))
       .first();
     // One device, one user: a token that belonged to someone else moves to whoever is signed in now.
-    if (row) await ctx.db.patch(row._id, { userId: user._id, platform });
-    else await ctx.db.insert('pushTokens', { userId: user._id, token, platform });
+    if (row) await ctx.db.patch(row._id, { userId: user._id, platform, channels });
+    else await ctx.db.insert('pushTokens', { userId: user._id, token, platform, channels });
     // At most 10 devices per user (also keeps account deletion complete): the oldest go.
     const mine = await ctx.db
       .query('pushTokens')
@@ -131,12 +134,15 @@ export const markRead = mutation({
 
 // --- Delivery ---
 
-async function tokensOf(ctx: QueryCtx, userId: Id<'users'>) {
+type Device = { to: string; channelId?: string };
+
+/** The account's devices, each with the kind's Android channel when its build has it. */
+async function devicesOf(ctx: QueryCtx, userId: Id<'users'>, kind: SendKind): Promise<Device[]> {
   const rows = await ctx.db
     .query('pushTokens')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .take(20);
-  return rows.map((r) => r.token);
+  return rows.map((r) => ({ to: r.token, channelId: channelFor(r, kind) }));
 }
 
 /** Where a notice's push and mail lead. Admin notices carry the venue as `organizerId` or as `target` (docs/tech/ADMIN.md). */
@@ -160,25 +166,36 @@ export const load = internalQuery({
   handler: async (ctx, { notificationId }) => {
     const n = await ctx.db.get(notificationId);
     if (!n) return null;
+    const lang = langOf((await ctx.db.get(n.userId))?.lang);
     return {
-      ...copyOf(n, 'de'),
+      ...copyOf(n, lang),
+      lang,
       url: urlOf(ctx, n),
-      tokens: await tokensOf(ctx, n.userId),
+      devices: await devicesOf(ctx, n.userId, 'default'),
       // The sign-in link's address, or the one Apple or Google verified (lib/address.ts).
       email: OWN_MAIL(n.kind) ? null : await mailOf(ctx, n.userId),
     };
   },
 });
 
-export const tokensOfUsers = internalQuery({
-  args: { userIds: v.array(v.id('users')) },
-  handler: async (ctx, { userIds }) => (await Promise.all(userIds.map((id) => tokensOf(ctx, id)))).flat(),
-});
-
-/** The address of each account that has one (lib/address.ts). */
-export const emailsOfUsers = internalQuery({
-  args: { userIds: v.array(v.id('users')) },
-  handler: async (ctx, { userIds }) => (await Promise.all(userIds.map((userId) => mailOf(ctx, userId)))).filter((e): e is string => !!e),
+/**
+ * Who of `userIds` gets a push of this kind, and how: their language, their devices, and (`mail`) the address of an
+ * account that has one but no device a push could reach. Accounts that switched the kind off are left out.
+ */
+export const recipients = internalQuery({
+  args: { userIds: v.array(v.id('users')), kind: v.string(), mail: v.boolean() },
+  handler: async (ctx, { userIds, mail, ...args }) => {
+    const kind = args.kind as SendKind;
+    const people = await Promise.all(
+      userIds.map(async (userId) => {
+        const user = await ctx.db.get(userId);
+        if (!user || !wants(user, kind)) return null;
+        const devices = await devicesOf(ctx, userId, kind);
+        return { lang: langOf(user.lang), devices, email: mail && devices.length === 0 ? await mailOf(ctx, userId) : null };
+      }),
+    );
+    return people.filter((p) => p !== null);
+  },
 });
 
 export const dropTokens = internalMutation({
@@ -190,8 +207,9 @@ export const dropTokens = internalMutation({
 });
 
 /** Never throws. shortcut: no retry and no receipt polling; add both when a missed push starts to matter. */
-async function sendPush(ctx: ActionCtx, tokens: string[], title: string, body: string, url: string) {
-  const dead = await expoSend(tokens.map((to) => ({ to, title, body, data: { url } })));
+async function sendPush(ctx: ActionCtx, devices: Device[], title: string, body: string, url: string) {
+  // No channel named: the build's default one, as before channels were sent (a build without the channel still shows the push).
+  const dead = await expoSend(devices.map(({ to, channelId }) => ({ to, title, body, data: { url }, ...(channelId && { channelId }) })));
   if (dead.length) await ctx.runMutation(internal.notify.dropTokens, { tokens: dead }).catch((e) => console.error('notify.dropTokens failed', e));
 }
 
@@ -202,15 +220,10 @@ export const deliver = internalAction({
     try {
       const n = await ctx.runQuery(internal.notify.load, { notificationId });
       if (!n) return;
-      await sendPush(ctx, n.tokens, n.title, n.body, n.url);
+      await sendPush(ctx, n.devices, n.title, n.body, n.url);
       if (!n.email) return;
-      await mailTo(ctx, n.email, n.title, {
-        preheader: n.body,
-        title: /[.!?]$/.test(n.title) ? n.title : `${n.title}.`,
-        lines: [n.body],
-        cta: { label: 'In Mein Place öffnen ›', url: `${env.SITE_URL}${n.url}` },
-        footer: 'Du bekommst diese Mail, weil du einen Place bei mitda verwaltest.',
-      });
+      const { subject, mail } = noticeMail(n.title, n.body, `${env.SITE_URL}${n.url}`, n.lang);
+      await mailTo(ctx, n.email, subject, mail, 2000, { standIn: true });
     } catch (e) {
       console.error('notify.deliver failed', e);
     }
@@ -218,25 +231,38 @@ export const deliver = internalAction({
 });
 
 /**
- * One push text to many users (Wochenend-Drop). Picking the audience is the caller's job: opt-in, and no marketing
- * push to users known to be under 16, no alcohol in the text unless all are 18+ (docs/tech/AGE.md rule 8).
+ * One push to many users (lib/notify.ts `pushTo`): each in their language, on the kind's channel, and only to who has
+ * the kind switched on. An account with an address and no device gets the text's mail instead, where it has one
+ * (docs/tech/MAIL.md "Where push cannot reach"). Picking the audience is the caller's job: no marketing push to users
+ * known to be under 16, no alcohol in the text unless all are 18+ (docs/tech/AGE.md rule 8).
  */
 export const pushToUsers = internalAction({
-  // `mail`: also one email (its button and extra copy) to each user with an address (a plan's result: the web vote page promises it, and web has no push).
-  args: { userIds: v.array(v.id('users')), title: v.string(), body: v.string(), url: v.string(), mail: v.optional(v.object({ title: v.string(), lines: v.array(v.string()), cta: v.string(), after: v.array(v.string()), footer: v.string() })) },
-  handler: async (ctx, { userIds, title, body, url, mail }): Promise<void> => {
+  args: {
+    userIds: v.array(v.id('users')),
+    key: v.string(),
+    args: v.record(v.string(), v.union(v.string(), v.number())),
+    url: v.string(),
+    kind: v.optional(v.string()),
+    mail: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { userIds, key, args, url, ...opts }): Promise<void> => {
+    if (!isPushKey(key)) return console.error('notify.pushToUsers: unknown text', key);
+    const texts = new Map<Lang, ReturnType<typeof pushText>>();
+    const textIn = (lang: Lang) => texts.get(lang) ?? texts.set(lang, pushText(key, args, lang)).get(lang)!;
+    const kind = opts.kind ?? textIn('de').kind;
+    const mails = opts.mail !== false && !!textIn('de').mail && !!env.RESEND_API_KEY;
     for (let i = 0; i < userIds.length; i += CHUNK) {
       try {
-        const chunk = userIds.slice(i, i + CHUNK);
-        const tokens = await ctx.runQuery(internal.notify.tokensOfUsers, { userIds: chunk });
-        await sendPush(ctx, tokens, title, body, url);
-        if (!mail || !env.RESEND_API_KEY) continue;
-        const emails = await ctx.runQuery(internal.notify.emailsOfUsers, { userIds: chunk });
-        await Promise.all(
-          emails.map((to) =>
-            mailTo(ctx, to, title, { preheader: body, title: mail.title, lines: mail.lines, cta: { label: mail.cta, url: `${env.SITE_URL}${url}` }, after: mail.after, footer: mail.footer }),
-          ),
-        );
+        const people = await ctx.runQuery(internal.notify.recipients, { userIds: userIds.slice(i, i + CHUNK), kind, mail: mails });
+        for (const lang of ['de', 'en'] as const) {
+          const devices = people.filter((p) => p.lang === lang).flatMap((p) => p.devices);
+          if (devices.length) await sendPush(ctx, devices, textIn(lang).title, textIn(lang).body, url);
+        }
+        for (const p of people) {
+          const { title, body, mail } = textIn(p.lang);
+          if (!p.email || !mail) continue;
+          await mailTo(ctx, p.email, title, { lang: p.lang, preheader: body, title: mail.title, lines: mail.lines, cta: { label: mail.cta, url: `${env.SITE_URL}${url}` }, after: mail.after, footer: mail.footer }, 2000, { standIn: true });
+        }
       } catch (e) {
         console.error('notify.pushToUsers failed', e);
       }

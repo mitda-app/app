@@ -10,12 +10,13 @@ import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Appear } from '@/components/motion';
+import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { Page } from '@/components/page';
 import { Segmented } from '@/components/segmented';
-import { useDropOptIn } from '@/hooks/use-drop-opt-in';
 import { useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
+import { usePushSettings } from '@/hooks/use-push-settings';
 import { t } from '@/i18n';
 import { CrewVisibleSwitch, Following } from '@/screens/crew';
 import { MyLists } from '@/screens/list';
@@ -46,20 +47,22 @@ const openNotificationSettings = () =>
     ? Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [{ key: 'android.provider.extra.APP_PACKAGE', value: Application.applicationId ?? '' }]).catch(() => Linking.openSettings())
     : Linking.openSettings();
 
+const PUSH_ICON = { drop: 'drop', plans: 'plans', places: 'place', morning: 'morning' } as const;
+const phoneSettings = <ListRow key="phone" icon="bell" title={t('settings.systemNotifications')} subtitle={t('settings.systemNotificationsHint')} accessory="external" onPress={openNotificationSettings} />;
+
 /**
  * Einstellungen: what this phone shows and does (appearance, language, haptics; kept on the device), what reaches you
- * (the Drop, the system's notification settings), what your crew sees, then the legal pages and a way to reach us.
+ * (the four kinds of push, the system's notification settings), what your crew sees, then the legal pages and a way to reach us.
  */
 export function SettingsScreen() {
   const me = useMe();
   const gate = useGate();
   const toast = useToast();
   const crew = useQuery(api.crew.list, me ? {} : 'skip');
-  const { setDrop: saveDrop, denied: dropDenied } = useDropOptIn();
+  const push = usePushSettings(me);
   const [appearance, setAppearance] = useState(savedAppearance);
   const [haptics, setHaptics] = useState(hapticsOn);
   const [counting, setCounting] = useState(countingOn);
-  const setDrop = (on: boolean) => saveDrop(on).catch(() => {});
   // Texts and date formats are read once at startup, so a new language means a quick restart.
   const setLanguage = (value: Language) => {
     saveLanguage(value);
@@ -104,14 +107,27 @@ export function SettingsScreen() {
 
         {/* Push only: the web has none, so nothing to switch there. */}
         {native ? (
-          <Section title={t('settings.notifications')} footer={dropDenied ? t('common.pushOff') : undefined}>
-            {/* The Drop is sent to accounts: guests get the sign-in sheet instead of a switch that can't be saved. */}
-            {me ? (
-              <SwitchRow icon="drop" label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />
-            ) : (
-              <ListRow icon="drop" title={t('account.drop')} subtitle={t('account.dropHint')} onPress={() => gate('follow')} />
+          <Section title={t('settings.notifications')}>
+            {/* The phone doesn't allow notifications: the reason and the way out lead, the switches keep their state but can't be moved. */}
+            {push.off ? <ListRow key="off" above={<ThemedText>{t('common.pushOff')}</ThemedText>} /> : null}
+            {push.off ? phoneSettings : null}
+            {push.kinds.map((kind) =>
+              // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
+              me === null ? (
+                <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('follow')} />
+              ) : (
+                <SwitchRow
+                  key={kind}
+                  icon={PUSH_ICON[kind]}
+                  label={t(`notifications.${kind}.label`)}
+                  hint={t(`notifications.${kind}.hint`)}
+                  value={push.on(kind)}
+                  disabled={push.off || push.loading}
+                  onValueChange={(on) => push.set(kind, on).catch(() => toast.show(t('common.error')))}
+                />
+              ),
             )}
-            <ListRow icon="bell" title={t('settings.systemNotifications')} subtitle={t('settings.systemNotificationsHint')} accessory="external" onPress={openNotificationSettings} />
+            {push.off ? null : phoneSettings}
           </Section>
         ) : null}
 

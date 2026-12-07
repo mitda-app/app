@@ -45,6 +45,10 @@ export const de = {
   followedByMany: '%{count} aus deiner Crew folgen',
   followToast: 'Notiert. Wir melden uns, sobald hier was ansteht.',
   followToastNamed: 'Notiert. Wir melden uns, sobald %{name} was Neues hat.',
+  // Where no push can arrive (the web, notifications not allowed): what is true instead.
+  followToastQuiet: 'Notiert. Was hier Neues ansteht, findest du unter „Folge ich“.',
+  followToastQuietNamed: 'Notiert. Neues von %{name} findest du unter „Folge ich“.',
+  followSheetBodyQuiet: 'Was dort Neues ansteht, findest du dann unter „Folge ich“.',
   // The sheet on an event page whose place and organizer can both be followed: a switch each.
   followSheetTitle: 'Wem folgen?',
   followSheetBody: 'Wir melden uns, sobald dort was Neues ansteht.',
@@ -140,6 +144,9 @@ export const en: typeof de = {
   followedByMany: '%{count} from your crew follow',
   followToast: 'Noted. We’ll ping you when something’s on here.',
   followToastNamed: 'Noted. We’ll ping you when %{name} has something new.',
+  followToastQuiet: 'Noted. What’s new here shows under “Following”.',
+  followToastQuietNamed: 'Noted. News from %{name} shows under “Following”.',
+  followSheetBodyQuiet: 'What’s new there then shows under “Following”.',
   followSheetTitle: 'Follow who?',
   followSheetBody: 'We’ll ping you when something new is on there.',
   followPlace: 'Place: %{name}',

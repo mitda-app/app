@@ -73,6 +73,14 @@ Distance labels, "In der Nähe" and the map's locate button (`src/hooks/use-near
 - **Map:** the position is drawn by the map itself (Apple Maps, MapLibre's puck; on the web MapLibre's location dot).
 - The one exception is older: "Meinen Standort verwenden" in the home sheet sends the position to our MOTIS proxy once to name it ([TRANSIT.md](TRANSIT.md#privacy-where-the-home-stop-lives)).
 
+## Map
+
+The Karte tab (`src/screens/map`, `src/components/event-map*.tsx`; design: mock-up `docs/design/mockups/v145-suche-karte.html`, group "Karte"; 1.45).
+
+- **Every Place is on the map.** `map.places` (`convex/map.ts`) is one light, bounded read for the whole region: id, name, position, a big site's radius, categories, and whether the Place is closed at the client's (rounded) clock in the region's time zone. It takes the feed's `town` / `towns`, so the picked town or distance narrows it too. What is on that day still comes from the feed's query the map shares with Entdecken (`useFeed`), so both tabs cannot disagree; `withQuiet` (`src/utils/map-pins.ts`) merges the two: a Place with something on keeps its full category pin, every other one is a quiet dot, dimmed while closed (only when the picked day is today). Never one query per pin.
+- **Clusters (owner, 1.45: with the number).** Below `mapQuiet.zoom`, pins closer than `mapCluster.reach` points gather into a neutral raised disc with the number of Places (Places, never people: PRODUCT §4); a day's pin that stands free stays, a quiet pin that stands free only shows from that zoom on. Android and web: MapLibre's clustered GeoJSON source (`pinSource`, `pinLayers` in `map-layers.ts`); a tap asks the source for the zoom at which the cluster opens. iOS: expo-maps exposes no clustering for Apple Maps, so `clusterPins` applies the same rules in JS to the camera the map last reported (it re-clusters when a move ends), and draws discs and quiet dots as annotation pictures (`assets/images/map`); a tap zooms in `mapCluster.step` levels.
+- **Preview.** A tap on a pin stays on the map: `map.place` (one read for the one selected Place: hours, position with entrances, the deal for the picked day, up to two of that day's events and their `total`) fills `PlacePreview` (`src/screens/map/preview.tsx`). iOS and Android: the sheet route `/map-place` with `sheetLargestUndimmedDetentIndex: 'last'`, so the map stays live above it. Web: a card over the map (a modal sheet would lock the map), docked over the tab bar on a phone, at the day bar's starting edge on a wide window. The selection lives in `src/screens/map/selection.ts` (the route cannot take props); the map moves the selected pin into the room the preview leaves (`EventMap` `cover`). Offline the last pins stay and the preview shows what the pin knows (name, distance, both actions).
+
 ## Background job rules
 
 - Jobs are idempotent and safe to rerun.

@@ -1,4 +1,4 @@
-// Live surfaces (Heimweg, and `round` for a round on the night): iOS Live Activity and the Android ongoing notification (src/live/heimweg.*).
+// Live surfaces (Heimweg, `round` for a round on the night, `deal` for a secured deal): iOS Live Activity and the Android ongoing notification (src/live/heimweg.*).
 // The Live Activity can't read i18n at runtime, so src/live bakes these strings into its layout on start.
 export const de = {
   name: 'Heimweg',
@@ -38,6 +38,22 @@ export const de = {
     meetNowTitle: 'Treffpunkt jetzt · %{spot}',
     channel: 'Runden',
   },
+
+  // A secured deal (src/live/deal-*): Live Activity "Deal" and the Android notification. Never the live code or the sign.
+  deal: {
+    secured: 'Gesichert',
+    // Before the countdown: "noch 12:03"
+    left: 'noch',
+    // "Aktiviert 21:14"
+    activated: 'Aktiviert',
+    checkId: 'Ausweis checken',
+    show: 'Am Tresen: antippen und zeigen.',
+    done: 'Eingelöst.',
+    expired: 'Abgelaufen.',
+    trial: 'Probelauf',
+    // Android only: the channel in the system settings.
+    channel: 'Deals',
+  },
 };
 
 export const en: typeof de = {
@@ -72,5 +88,17 @@ export const en: typeof de = {
     home: '%{name} is home',
     meetNowTitle: 'Meet now · %{spot}',
     channel: 'Rounds',
+  },
+
+  deal: {
+    secured: 'Secured',
+    left: 'ends in',
+    activated: 'Activated',
+    checkId: 'Check ID',
+    show: 'At the bar: tap and show.',
+    done: 'Redeemed.',
+    expired: 'Expired.',
+    trial: 'Trial',
+    channel: 'Deals',
   },
 };

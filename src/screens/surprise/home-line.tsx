@@ -18,11 +18,14 @@ export function HomeLine({
   check,
   endBy,
   onEndBy,
+  tonight = true,
 }: {
   hasHome: boolean;
   check: HomeCheck | undefined;
   endBy: number | undefined;
   onEndBy: (ms: number | undefined) => void;
+  /** false = the evening is on another day: "nothing runs tonight" is said about that night. */
+  tonight?: boolean;
 }) {
   const set = (ms: number | undefined) => {
     haptic.select();
@@ -46,7 +49,7 @@ export function HomeLine({
     ) : check?.kind === 'late' ? (
       <ListRow icon="transit" title={t('evening.late', { time: formatTime(check.last.departs) })} subtitle={where(check.last.stop, check.last.walkMin)} />
     ) : check?.kind === 'gone' ? (
-      <ListRow icon="transit" title={t('evening.gone')} subtitle={t('evening.firstAt', { time: formatTime(check.first.departs) })} />
+      <ListRow icon="transit" title={t(tonight ? 'evening.gone' : 'evening.goneThen')} subtitle={t('evening.firstAt', { time: formatTime(check.first.departs) })} />
     ) : null;
   const action =
     fit !== undefined ? (

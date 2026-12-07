@@ -50,22 +50,36 @@ export function checkReport(input: { kind: ReportKind; reason: string; note?: st
 export const OUTCOMES = ['removed', 'changed', 'kept'] as const;
 export type Outcome = (typeof OUTCOMES)[number];
 export const REASON_MAX = 300;
-const DECIDED: Record<Outcome, string> = {
-  removed: 'Wir haben den Inhalt entfernt.',
-  changed: 'Wir haben den Eintrag geändert.',
-  kept: 'Wir haben keinen Verstoß gegen das Recht oder unsere Nutzungsbedingungen festgestellt. Der Inhalt bleibt, wie er ist.',
+const DECIDED: Record<Outcome, [de: string, en: string]> = {
+  removed: ['Wir haben den Inhalt entfernt.', 'We removed the content.'],
+  changed: ['Wir haben den Eintrag geändert.', 'We changed the entry.'],
+  kept: [
+    'Wir haben keinen Verstoß gegen das Recht oder unsere Nutzungsbedingungen festgestellt. Der Inhalt bleibt, wie er ist.',
+    'We found no breach of the law or of our terms of use. The content stays as it is.',
+  ],
 };
 
-/** The decision mail to the reporter of a DSA notice: what we decided, why (optional), and how to object. */
-export function decisionMail(title: string, outcome: Outcome, reason?: string): { subject: string; mail: Mail } {
+/**
+ * The decision mail to the reporter of a DSA notice: what we decided, why (optional), and how to object. `title`: the
+ * reported item, undefined when it is gone. The admin's reason stays as written.
+ */
+export function decisionMail(title: string | undefined, outcome: Outcome, reason?: string, lang: 'de' | 'en' = 'de'): { subject: string; mail: Mail } {
+  const en = lang === 'en';
+  const about = title ? (en ? `“${title}”` : `„${title}“`) : en ? 'an entry that no longer exists' : 'einem Eintrag, den es nicht mehr gibt';
+  const decided = DECIDED[outcome][en ? 1 : 0];
   return {
-    subject: 'Deine Meldung: unsere Entscheidung',
+    subject: en ? 'Your report: our decision' : 'Deine Meldung: unsere Entscheidung',
     mail: {
-      preheader: `Zu „${title}“. ${DECIDED[outcome]}`,
-      title: 'Entschieden.',
-      lines: [`Wir haben deine Meldung zu „${title}“ geprüft. ${DECIDED[outcome]}`, ...(reason ? [`Begründung: ${reason}`] : [])],
-      after: ['Ein Mensch hat das entschieden, nichts lief automatisch.', 'Nicht einverstanden? Antworte einfach auf diese Mail, dann schauen wir es uns noch einmal an. Der Weg zu den Gerichten steht dir immer offen.'],
-      footer: 'Du bekommst diese Mail, weil du uns einen Inhalt gemeldet und diese Adresse angegeben hast. Wir haben sie jetzt gelöscht.',
+      lang,
+      preheader: en ? `About ${about}. ${decided}` : `Zu ${about}. ${decided}`,
+      title: en ? 'Decided.' : 'Entschieden.',
+      lines: [en ? `We checked your report about ${about}. ${decided}` : `Wir haben deine Meldung zu ${about} geprüft. ${decided}`, ...(reason ? [en ? `Reason: ${reason}` : `Begründung: ${reason}`] : [])],
+      after: en
+        ? ['A person decided this; nothing ran automatically.', 'Don’t agree? Just reply to this mail and we’ll look at it again. The courts are always open to you.']
+        : ['Ein Mensch hat das entschieden, nichts lief automatisch.', 'Nicht einverstanden? Antworte einfach auf diese Mail, dann schauen wir es uns noch einmal an. Der Weg zu den Gerichten steht dir immer offen.'],
+      footer: en
+        ? 'You get this mail because you reported content to us and gave this address. We have deleted it now.'
+        : 'Du bekommst diese Mail, weil du uns einen Inhalt gemeldet und diese Adresse angegeben hast. Wir haben sie jetzt gelöscht.',
     },
   };
 }

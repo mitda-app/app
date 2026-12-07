@@ -26,6 +26,7 @@ import { t } from '@/i18n';
 import { CrewNotifyButton } from '@/screens/crew';
 import { optionPrice } from '@/screens/vote/options';
 import { formatDay, formatShort, formatTime } from '@/utils/format';
+import { track } from '@/utils/funnel';
 import { guestToken, saveName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { nameRefused } from '@/utils/names';
@@ -55,23 +56,29 @@ function planText(plan: Plan, link: string, age: number | undefined) {
   return [t('vote.shareTitle'), ...lines, t('share.textTip'), `${t('share.textLink')} ${link}`].join('\n');
 }
 
+// The picture for the chat: the card in portrait (SHARING.md "Option B"). The link's preview stays the wide one.
+const chatCardUrl = (token: string) => `${cardUrl(token)}&f=p`;
+
+/** Counts as `planImage` once the system's share went out (SHARING.md "Measuring"): not when the web's was dismissed, not for the desktop's copy. */
 async function shareImageAndText(token: string, text: string): Promise<'shared' | 'fallback'> {
   if (process.env.EXPO_OS === 'web') {
-    const blob = await (await fetch(cardUrl(token))).blob();
+    const blob = await (await fetch(chatCardUrl(token))).blob();
     const file = new window.File([blob], 'mitda.png', { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) {
-      await navigator.share({ files: [file], text }).catch(() => {});
+      await navigator.share({ files: [file], text }).then(() => track('planImage'), () => {});
       return 'shared';
     }
     // Desktop browsers can't share files: copy the text and open the image to save.
     await Clipboard.setStringAsync(text);
-    window.open(cardUrl(token), '_blank');
+    window.open(chatCardUrl(token), '_blank');
     return 'fallback';
   }
   // The share sheet takes one file, so the text goes to the clipboard first (pasted into the poll).
   await Clipboard.setStringAsync(text);
-  const image = await File.downloadFileAsync(cardUrl(token), new File(Paths.cache, `mitda-${token}.png`), { idempotent: true });
+  const image = await File.downloadFileAsync(chatCardUrl(token), new File(Paths.cache, `mitda-${token}.png`), { idempotent: true });
   await Sharing.shareAsync(image.uri, { mimeType: 'image/png', UTI: 'public.png', dialogTitle: t('share.b') });
+  // shortcut: the sheet does not say whether it was dismissed, so a closed sheet counts too; share through an API that reports it when the link-versus-picture numbers decide something.
+  track('planImage');
   return 'fallback';
 }
 
@@ -209,7 +216,7 @@ export function ShareSheet({ token }: { token: string }) {
     setNote(undefined);
     setSharing(true);
     try {
-      if ((await shareLink(path, t(plan?.evening ? 'ask.shareTitle' : 'vote.shareTitle'))) === 'copied') setNote({ text: t('action.copied') });
+      if ((await shareLink(path, t(plan?.evening ? 'ask.shareTitle' : 'vote.shareTitle'), 'planLink')) === 'copied') setNote({ text: t('action.copied') });
     } catch {
       haptic.error();
       setNote({ text: t('share.error'), error: true });

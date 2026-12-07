@@ -1,6 +1,7 @@
 // Home-screen widgets (docs/design/SYSTEM_INTEGRATION.md "Home-screen widgets"): what each one shows, and when.
 // Pure (no imports), so node:test loads it. A widget can't fetch: the app hands it every card it will need, each with
-// the moment it starts to apply (`from`), and the layout (card.ios.tsx) picks the one for the entry's time.
+// the moment it starts to apply (`from`), and the layout (card.ios.tsx; on Android the Kotlin in modules/mitda-widgets)
+// picks the one for the entry's time.
 
 /** One face of a widget. Every string is final: the widget runtime has no i18n and no formatter. */
 export type Card = {
@@ -19,6 +20,8 @@ export type Card = {
   rows?: { title: string; line: string }[];
   /** Crew: first letters, one circle each. */
   faces?: string[];
+  /** Android 4×2 only: what a round or a crew plan already knows, beside the card (who is coming as first letters, where it meets). */
+  side?: { faces: string[]; line?: string };
   /** Where a tap goes (an app path). */
   url: string;
 };
@@ -28,6 +31,19 @@ export type Slot = { from: number; card: Card };
 export type Entry = Omit<Card, 'kicker' | 'rows' | 'faces'> & {
   /** From when it is no longer worth showing (it is over). */
   until: number;
+};
+
+/** The names in app.json (`expo-widgets` → `widgets`), and of the Android widgets (modules/mitda-widgets). */
+export type Kind = 'HeuteAbend' | 'AlsNaechstes' | 'Crew';
+/** Where the cards go: iOS's widget extension (target.ios.ts) or the Android module (target.android.ts). */
+export type Target = {
+  /** Before any fetch: the widget shows `first` until its first cards arrive, never an empty box. */
+  start(kind: Kind, first: Card): void;
+  write(kind: Kind, slots: Slot[], first: Card): void;
+  /** The folder (a file URI) the widget can read pictures from. */
+  dir(): string | undefined;
+  /** Android: nothing switches a card but the cards themselves, so one that can go stale gets its own end (`expire`). */
+  strict?: boolean;
 };
 
 export const MIN = 60_000;
@@ -83,8 +99,16 @@ export function nextSlots(
   return dedupe(slots);
 }
 
+/** `card` is never shown past `until`: from then on `then` stands in its place. */
+export function expire(slots: Slot[], card: Card, until: number, then: Card): Slot[] {
+  if (until === Infinity) return slots;
+  const out = slots.map((s) => (s.card === card && s.from >= until ? { ...s, card: then } : s));
+  const showing = out.filter((s) => s.from < until).at(-1)?.card === card;
+  return showing && !out.some((s) => s.from === until) ? dedupe([...out, { from: until, card: then }]) : out;
+}
+
 export type CrewOut = { name: string; title?: string; line?: string };
-export type CrewPlan = { title: string; line: string; startsAt: number };
+export type CrewPlan = { title: string; line: string; startsAt: number; faces?: string[] };
 
 /** "Lena", "Lena und Max", "Lena, Max +2" */
 export function names(list: string[], and: string): string {
@@ -107,7 +131,7 @@ export function crewSlots(
   const url = labels.quiet.url;
   const calm = (at: number): Card => {
     const plan = plans.filter((p) => p.startsAt > at).sort((a, b) => a.startsAt - b.startsAt)[0];
-    return plan ? { kicker: labels.kicker, title: plan.title, line: plan.line, url } : labels.quiet;
+    return plan ? { kicker: labels.kicker, title: plan.title, line: plan.line, ...(plan.faces?.length ? { side: { faces: plan.faces } } : {}), url } : labels.quiet;
   };
   const stale = Math.min(heardAt + CREW_FRESH_MS, nightEnd);
   const slots: Slot[] = [{ from: now, card: calm(now) }];

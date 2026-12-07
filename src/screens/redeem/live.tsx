@@ -32,6 +32,8 @@ import { useKept } from '@/hooks/use-kept';
 import { useGate } from '@/hooks/use-nudge';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
+import { redeemDeadline } from '@/live/deal-core';
+import { releaseDealLive, useDealLive } from '@/live/deal-live-sync';
 import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { noteReview } from '@/utils/store-review';
@@ -277,6 +279,7 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
   const release = async () => {
     try {
       await cancel({ redemptionId: r._id });
+      releaseDealLive(r._id);
       close();
     } catch (e) {
       haptic.error();
@@ -360,7 +363,8 @@ export function RedeemLive({ id }: { id: string }) {
   const at = Math.max(minute, edgeAt);
   // Not before the session is known: a signed-out answer would flash "not found".
   const r = useKept(useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id, now: at }), id);
-  const edge = r?.state === 'claimed' ? r.claimedUntil : r?.state === 'live' ? r.showUntil : null;
+  // One deadline for the screen's clock, the ring and the live surface (lock screen), so they never show different times.
+  const edge = r ? redeemDeadline(r, r.state) : null;
   useEffect(() => {
     if (!edge) return;
     const timer = setTimeout(() => setEdgeAt(Date.now()), Math.max(0, edge - Date.now()) + 1000);
@@ -374,6 +378,8 @@ export function RedeemLive({ id }: { id: string }) {
       : r.state === 'claimed' && at >= (r.claimedUntil ?? 0)
         ? 'expired'
         : r.state;
+  // The deal on the lock screen: it follows this screen's state. Never the sign or the code (src/live/deal-core.ts).
+  useDealLive(id, r, state);
 
   const ringSize = useRingSize();
   // A claim waiting is a page with the native bar (the place as its title, close on the leading side); the live screen

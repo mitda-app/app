@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { circleRing, pinBounds, pinsOf } from './map-pins.ts';
+import { centreFor, circleRing, clusterPins, degPerPx, pinBounds, pinsOf, withQuiet, zoomAt, type Pin } from './map-pins.ts';
 import { metersBetween } from './near.ts';
 
 const place = (id: string) => ({ _id: id, name: id, lat: 1, lng: 2 }) as never;
@@ -43,4 +43,51 @@ test('pinBounds: around all pins, a single pin gets the minimum box around it, n
   const [w1, s1, e1, n1] = pinBounds([one], 800)!;
   assert.ok(Math.abs(metersBetween({ lat: s1, lng: one.lng }, { lat: n1, lng: one.lng }) - 800) < 1);
   assert.ok(Math.abs(metersBetween({ lat: one.lat, lng: w1 }, { lat: one.lat, lng: e1 }) - 800) < 2);
+});
+
+const pin = (id: string, lat: number, lng: number, quiet = false): Pin => ({ id, name: id, lat, lng, count: quiet ? 0 : 1, deal: false, categories: [], quiet });
+const spot = (id: string, closed = false) => ({ _id: id, name: id, lat: 1, lng: 2, radiusM: null, categories: ['bar'], closed });
+
+test('withQuiet: the day’s pin stays, every other Place is quiet, closed only dims today, an unknown day pin is kept', () => {
+  const day = [pin('a', 1, 2), pin('z', 3, 4)];
+  const pins = withQuiet(day, [spot('a', true), spot('b', true), spot('c')], true);
+  assert.deepEqual(
+    pins.map((p) => [p.id, !!p.quiet, !!p.closed]),
+    [
+      ['a', false, false],
+      ['b', true, true],
+      ['c', true, false],
+      ['z', false, false],
+    ],
+  );
+  assert.equal(withQuiet(day, [spot('b', true)], false)[0].closed, false);
+  assert.equal(withQuiet(day, undefined, true), day);
+});
+
+test('degPerPx and zoomAt are each other’s inverse', () => {
+  assert.ok(Math.abs(zoomAt(degPerPx(13.4)) - 13.4) < 1e-9);
+});
+
+test('centreFor: the pin ends up the given points above the middle', () => {
+  const at = { lat: 50.83, lng: 12.92 };
+  const c = centreFor(at, 14, { x: 0, y: 100 });
+  assert.equal(c.lng, at.lng);
+  // 100 points at zoom 14 near Chemnitz: about 300 m south.
+  assert.ok(Math.abs(metersBetween(c, at) - 100 * degPerPx(14) * 111_320 * Math.cos((at.lat * Math.PI) / 180)) < 2);
+  assert.ok(c.lat < at.lat);
+});
+
+test('clusterPins: close pins gather and count Places, a free day pin stays, a free quiet pin waits for the quiet zoom', () => {
+  const near = 10 * degPerPx(12); // 10 points apart at zoom 12
+  const pins = [pin('a', 50.83, 12.92), pin('b', 50.83, 12.92 + near, true), pin('c', 50.83, 12.92 - near, true), pin('free', 50.9, 13.1), pin('lone', 50.7, 12.7, true)];
+  const city = clusterPins(pins, 12.6, 14, 44);
+  assert.deepEqual(city.pins.map((p) => p.id), ['free']);
+  assert.deepEqual(city.clusters.map((c) => [c.count, +c.lng.toFixed(6), +c.lat.toFixed(6)]), [[3, 12.92, 50.83]]);
+  // Close up nothing gathers and every pin is there.
+  assert.deepEqual(clusterPins(pins, 14, 14, 44), { pins, clusters: [] });
+  // The selected Place is never gathered or left out.
+  const kept = clusterPins(pins, 12, 14, 44, 'b');
+  assert.deepEqual(kept.pins.map((p) => p.id), ['b', 'free']);
+  assert.deepEqual(kept.clusters.map((c) => c.count), [2]);
+  assert.deepEqual(clusterPins(pins, 12, 14, 44, 'lone').pins.map((p) => p.id), ['lone', 'free']);
 });

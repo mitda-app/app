@@ -16,6 +16,7 @@ import { mirrorImages } from './mirror';
 import { findStockPhoto } from './stock';
 import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
+import { announceSeries } from './follows';
 
 const HORIZON_DAYS = 56;
 const MAX_FUTURE = 200; // far above 8 weeks of weekly dates plus cancelled leftovers
@@ -165,6 +166,7 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
   }
   await findStockPhoto(ctx, fresh.map((id) => ({ table: 'events' as const, id })));
   await mirrorImages(ctx, uncopied.map((id) => ({ table: 'events' as const, id })));
+  await announceSeries(ctx, s); // followers hear of a new series once, now that it has dates
   return created;
 }
 

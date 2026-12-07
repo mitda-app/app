@@ -195,8 +195,10 @@ export default defineSchema({
     phone: v.optional(v.string()), // '+49371123456': digits with an optional leading plus (lib/manage.ts checkPhone)
     ...awarenessFields,
     unseen: v.optional(v.literal(true)), // a trusted venue's new description is live and no admin has looked yet: the inbox's `look` lane
+    signCode: v.optional(v.string()), // the printed sign's address, mitda.de/s/<code> (convex/scans.ts): made once, never changed, so paper keeps working after a rename
     origins,
   })
+    .index('by_sign_code', ['signCode'])
     .index('by_city_status', ['cityId', 'status']) // also every status of a city (cityId prefix)
     .index('by_city_status_town', ['cityId', 'status', 'townId']) // cities.list: is anything on in a town (one read per town)
     .index('by_status_verified', ['status', 'verifiedAt']) // admin: stale places
@@ -356,6 +358,9 @@ export default defineSchema({
     interests: v.optional(v.array(v.string())), // category keys
     allInterests: v.optional(v.boolean()), // "Mich holt alles raus": every category, also ones added later (interests is then empty)
     dropOptIn: v.optional(v.boolean()), // wants the Wochenend-Drop push
+    pushOff: v.optional(v.array(v.string())), // the other kinds switched off in Einstellungen: 'plans' | 'places' | 'morning' (lib/notify.ts); unset = all on
+    lang: v.optional(v.union(v.literal('de'), v.literal('en'))), // the language the app shows on this account's devices; pushes and mails are written in it. Unset = German
+    cityId: v.optional(v.id('cities')), // the region the app shows: whose Wochenend-Drop is pushed. Unset = the first region
     setupDoneAt: v.optional(v.number()),
     birthYear: v.optional(v.number()), // month + year only (docs/tech/AGE.md)
     birthMonth: v.optional(v.number()), // 1–12
@@ -373,6 +378,7 @@ export default defineSchema({
     terms: v.optional(v.object({ version: v.string(), at: v.number() })), // the Nutzungsbedingungen this account agreed to (convex/lib/terms.ts); unset = the first version
   })
     .index('by_admin', ['isAdmin'])
+    .index('by_drop', ['dropOptIn']) // the Drop's push reads only who wants it (convex/drop.ts)
     .index('by_crew_token', ['crewToken']),
 
   // How an account signs in (docs/tech/AUTH.md "Linking"): one row per account and way in (Apple, Google, the sign-in
@@ -478,6 +484,13 @@ export default defineSchema({
   })
     .index('by_user_day', ['userId', 'day'])
     .index('by_day', ['day']),
+
+  // What a place or organizer (`source`: its id) published in the last minutes and its followers have not heard yet:
+  // one push for all of it (convex/follows.ts). Deleted when that push goes out.
+  followNews: defineTable({
+    source: v.string(),
+    items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('series'), v.literal('deal')), id: v.string(), title: v.string(), placeId: v.optional(v.id('places')), adult: v.optional(v.boolean()) })),
+  }).index('by_source', ['source']),
 
   // "Folgen": a place or an organizer, exactly one of the two per row (convex/follows.ts).
   follows: defineTable({ userId: v.id('users'), placeId: v.optional(v.id('places')), organizerId: v.optional(v.id('organizers')) })
@@ -586,6 +599,7 @@ export default defineSchema({
     review,
     reviewNote: v.optional(v.string()), // admin's reason for a rejection, shown to the venue
     unseen: v.optional(v.literal(true)), // live at once (trusted venue) and no admin has looked yet: the inbox's `look` lane
+    announcedAt: v.optional(v.number()), // followers were told once about the series, not per date (convex/follows.ts)
   })
     .index('by_unseen', ['unseen'])
     .index('by_organizer', ['organizerId'])
@@ -604,7 +618,8 @@ export default defineSchema({
     .index('by_target', ['target']),
 
   // Expo push tokens, one row per device (convex/notify.ts).
-  pushTokens: defineTable({ userId: v.id('users'), token: v.string(), platform: v.string() })
+  // `channels`: the Android channels this build made (lib/notify.ts CHANNEL); a push names one only to a device that has it.
+  pushTokens: defineTable({ userId: v.id('users'), token: v.string(), platform: v.string(), channels: v.optional(v.array(v.string())) })
     .index('by_user', ['userId'])
     .index('by_token', ['token']),
 
@@ -656,6 +671,9 @@ export default defineSchema({
     title: v.string(),
     intro: v.optional(v.string()),
     items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), blurb: v.string() })),
+    // The English of title, intro and the blurbs (in the items' order), written by the model after a save or by an
+    // admin (docs/tech/DESCRIPTIONS.md decision 4). `of`: the German it was made from; it shows only while that still matches.
+    en: v.optional(v.object({ title: v.string(), intro: v.optional(v.string()), blurbs: v.array(v.string()), of: v.string() })),
     publishAt: v.number(),
     status: v.union(v.literal('draft'), v.literal('scheduled'), v.literal('published')),
   }).index('by_city_status', ['cityId', 'status', 'publishAt']),
@@ -791,6 +809,10 @@ export default defineSchema({
   // Anonymous day counters (convex/funnel.ts): the vote page's funnel and the feed's pick counts (docs/tech/CONVERSION.md).
   // How often a step happened per day (YYYY-MM-DD, UTC). No token, no user, no item, no IP.
   funnel: defineTable({ day: v.string(), step: v.string(), count: v.number() }).index('by_day_step', ['day', 'step']),
+
+  // Scans of a Place's printed sign (convex/scans.ts, docs/tech/MANAGE.md "The sign"): how often per day (YYYY-MM-DD, UTC)
+  // and sign (door or table). No user, no device, no IP, no time of day.
+  signScans: defineTable({ placeId: v.id('places'), source: v.union(v.literal('door'), v.literal('table')), day: v.string(), count: v.number() }).index('by_place_day', ['placeId', 'day']),
 
   // One row per app install, signed in or not (convex/pulse.ts, docs/tech/NUMBERS.md): when it was first and last open,
   // for the active and returning counts. key = its own salted hash of the install id, not the one in `devices`, so the two can't be joined. No user, no IP:

@@ -3,7 +3,7 @@ import { ConvexError } from 'convex/values';
 import { text } from './manage.ts';
 import { checkPublicName } from './names.ts';
 import { PICK_STEPS } from './picks.ts';
-import { USE_STEPS } from './pulse.ts';
+import { SHARE_STEPS, USE_STEPS } from './pulse.ts';
 import { DAY, endOf, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
 import { isToken } from './token.ts';
 
@@ -21,6 +21,7 @@ export const FUNNEL_STEPS = [
   ...(['appBanner', 'appBannerTap'] as const),
   ...PICK_STEPS,
   ...USE_STEPS.map((s) => `use_${s}` as const),
+  ...SHARE_STEPS,
 ] as const;
 
 // --- Options: events and places, mixed (docs/tech/SHARING.md "Places in a plan"). Everything below goes by option id. ---
@@ -143,12 +144,15 @@ export function ladder<T extends Tier>(tiers: readonly T[], people: number) {
  * The planner's push after a first vote, when the deal is the news: an option this vote took onto a tier, else one it
  * left one person short. Null: nothing to say about deals ("Vorn: …" then). German only, like every push.
  */
-export function dealNews(options: readonly { _id: string; title: string; votes: number; cancelled?: boolean; deal: { tiers: readonly Tier[] } | null }[], picks: readonly string[]) {
+export function dealNews(options: readonly { _id: string; title: string; votes: number; cancelled?: boolean; deal: { tiers: readonly Tier[] } | null }[], picks: readonly string[], lang: 'de' | 'en' = 'de') {
+  const en = lang === 'en';
   const mine = options.filter((o) => picks.includes(o._id) && !o.cancelled && o.deal);
   const hit = mine.find((o) => o.deal!.tiers.some((tier) => tier.minGroupSize === o.votes));
-  if (hit) return `Ihr seid ${hit.votes} bei ${hit.title}. Drin: ${ladder(hit.deal!.tiers, hit.votes).reached!.perk}`;
+  // The perk is the venue's own wording: it stays as written.
+  const perk = hit && ladder(hit.deal!.tiers, hit.votes).reached!.perk;
+  if (hit) return en ? `You are ${hit.votes} at ${hit.title}. In: ${perk}` : `Ihr seid ${hit.votes} bei ${hit.title}. Drin: ${perk}`;
   const close = mine.map((o) => ({ o, l: ladder(o.deal!.tiers, o.votes) })).find(({ l }) => l.missing === 1);
-  return close ? `${close.o.title}: noch 1, dann ${close.l.next!.perk}` : null;
+  return close ? (en ? `${close.o.title}: 1 more, then ${close.l.next!.perk}` : `${close.o.title}: noch 1, dann ${close.l.next!.perk}`) : null;
 }
 
 export type PlanState = 'voting' | 'fixed' | 'over';

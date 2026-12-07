@@ -19,6 +19,8 @@ export const linkMenu = (actions: readonly CardAction[]) =>
  * No long-press menu here: iOS has the native peek and menu (`linkMenu`), on web a right-click is the browser's.
  * Android: card-menu.android.tsx (the Compose menu at the finger). Put `onLongPress` on the card's pressable and
  * render `menu` beside it.
+ * Web: an action a card must offer is on the card itself, as its + is. "Warum sehe ich das?" is a pick's reason line,
+ * which is a button there (`ReasonLine` in screens/feed/event-card.tsx); share and the route are on the detail page.
  */
 export function useCardMenu(_actions: readonly CardAction[]): { onLongPress: ((e: GestureResponderEvent) => void) | undefined; menu: ReactNode } {
   return { onLongPress: undefined, menu: null };

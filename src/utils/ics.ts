@@ -15,6 +15,12 @@ export type CalendarEntry = {
   description?: string;
 };
 
+/**
+ * One reminder, this long before the start (Writers' Room 2026-12-07, no setting): time to get ready and get there.
+ * A quarter of an hour is too late for a night out, the day before is noise.
+ */
+export const ALARM_MIN = 120;
+
 /** The entry's notes: the description, shortened to a calendar's glance, a blank line, then the link. */
 export const notesFor = (e: Pick<CalendarEntry, 'description' | 'url'>) => (e.description ? `${clip(e.description, 600)}\n\n${e.url}` : e.url);
 
@@ -41,6 +47,11 @@ export function icsFor(e: CalendarEntry, stamp = Date.now()) {
     ...(e.location ? [`LOCATION:${text(e.location)}`] : []),
     `DESCRIPTION:${text(notesFor(e))}`,
     `URL:${e.url}`,
+    'BEGIN:VALARM',
+    'ACTION:DISPLAY',
+    `DESCRIPTION:${text(e.title)}`,
+    `TRIGGER:-PT${ALARM_MIN}M`,
+    'END:VALARM',
     'END:VEVENT',
     'END:VCALENDAR',
     '',

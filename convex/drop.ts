@@ -1,21 +1,25 @@
 // Wochenend-Drop (docs/tech/MANAGE.md "Wochenend-Drop", PRODUCT.md P4): admin editor, publish cron, public query.
 import { ConvexError, v } from 'convex/values';
 
+import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
+import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx } from './_generated/server';
 import { activeDeals, eventCard, eventsIn, placeRow } from './feed';
 import { audit, requireAdmin } from './lib/access';
 import { cityBySlug, requireCity } from './lib/city';
 import { activeDeal } from './lib/deals';
-import { DROP_TTL_MS, checkDrop, eventOver, nextSlot as nextSlotAt } from './lib/drop';
+import { DROP_TRANSLATE_PROMPT, DROP_TRANSLATE_SCHEMA, DROP_TTL_MS, checkDrop, checkDropEn, dropIn, dropInput, dropSource, eventOver, nextSlot as nextSlotAt } from './lib/drop';
 import { itemDoc, publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
+import { gemini } from './lib/reader';
 import { pushTooYoung } from './lib/social';
 
-// Never names alcohol (docs/tech/AGE.md rule 8): the same text goes to every age.
-const PUSH_BODY = 'Deine Tipps fürs Wochenende sind da.';
-const PUSH_CHUNK = 500;
+const PUSH_BATCH = 500; // opted-in accounts read per mutation of the fan-out
 const LIST_CAP = 200;
+const COUNT_CAP = 1000;
+const enValidator = v.object({ title: v.string(), intro: v.optional(v.string()), blurbs: v.array(v.string()) });
+/** The English an admin sees and can correct, or null while there is none for today's German. */
+const englishOf = (drop: Doc<'drops'>) => (drop.en?.of === dropSource(drop) ? { title: drop.en.title, intro: drop.en.intro ?? null, blurbs: drop.en.blurbs } : null);
 
 const itemValidator = v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), blurb: v.string() });
 
@@ -76,6 +80,7 @@ export const adminGet = query({
       citySlug: city?.slug ?? null,
       title: drop.title,
       intro: drop.intro ?? null,
+      en: englishOf(drop),
       status: drop.status,
       publishAt: drop.publishAt,
       items,
@@ -91,8 +96,10 @@ export const save = mutation({
     intro: v.optional(v.string()),
     items: v.array(itemValidator),
     publishAt: v.number(),
+    // The English as the admin corrected it. Left out: what is there stays while the German is unchanged, else the model translates again.
+    en: v.optional(enValidator),
   },
-  handler: async (ctx, { dropId, citySlug, ...input }) => {
+  handler: async (ctx, { dropId, citySlug, en: said, ...input }) => {
     const user = await requireAdmin(ctx);
     const city = await requireCity(ctx, citySlug);
     const fields = checkDrop(input);
@@ -101,16 +108,21 @@ export const save = mutation({
       const cityId = r?.kind === 'event' ? r.event.cityId : r?.place.cityId;
       if (cityId !== city._id) throw new ConvexError('unknown item');
     }
+    const own = said && checkDropEn(said, fields);
+    if (said && !own) throw new ConvexError('bad english');
     if (!dropId) {
-      const id = await ctx.db.insert('drops', { cityId: city._id, status: 'draft', ...fields });
+      const id = await ctx.db.insert('drops', { cityId: city._id, status: 'draft', ...fields, en: own || undefined });
+      if (!own) await ctx.scheduler.runAfter(0, internal.drop.translate, { dropId: id });
       await audit(ctx, { user }, 'drop.create', { target: id, detail: fields.title });
       return id;
     }
     const drop = await ctx.db.get(dropId);
     if (!drop) throw new ConvexError('not found');
     if (drop.cityId !== city._id) throw new ConvexError('mixed cities');
+    const en = own || (drop.en?.of === dropSource(fields) ? drop.en : undefined);
     // A published drop keeps its date (it decides how long the app shows it) and is not sent again.
-    await ctx.db.patch(dropId, drop.status === 'published' ? { ...fields, publishAt: drop.publishAt } : fields);
+    await ctx.db.patch(dropId, { ...fields, en, ...(drop.status === 'published' && { publishAt: drop.publishAt }) });
+    if (!en) await ctx.scheduler.runAfter(0, internal.drop.translate, { dropId });
     await audit(ctx, { user }, 'drop.update', { target: dropId, detail: fields.title });
     return dropId;
   },
@@ -131,8 +143,11 @@ export const publishNow = mutation({
   handler: async (ctx, { dropId }) => {
     const user = await requireAdmin(ctx);
     const drop = await editableDrop(ctx, dropId);
+    await publish(ctx, { ...drop, publishAt: Date.now() });
+    // shortcut: counted from one read of up to COUNT_CAP opted-in accounts, apart from the batches that send; an admin's toast only. Count in `fanOut` once more opt in.
+    const [first, optedIn] = await Promise.all([ctx.db.query('cities').first(), ctx.db.query('users').withIndex('by_drop', (q) => q.eq('dropOptIn', true)).take(COUNT_CAP)]);
     const now = Date.now();
-    const sentTo = await publish(ctx, { ...drop, publishAt: now }, now);
+    const sentTo = optedIn.filter((u) => (u.cityId ?? first?._id) === drop.cityId && !pushTooYoung(u, now)).length;
     await audit(ctx, { user }, 'drop.publish', { target: dropId, detail: `push: ${sentTo}` });
     return { sentTo };
   },
@@ -207,20 +222,84 @@ export const nextSlot = query({
   },
 });
 
+// --- English ---
+
+export const texts = internalQuery({
+  args: { dropId: v.id('drops') },
+  handler: async (ctx, { dropId }) => {
+    const drop = await ctx.db.get(dropId);
+    return drop && !englishOf(drop) ? { title: drop.title, intro: drop.intro, items: drop.items.map((i) => ({ blurb: i.blurb })) } : null;
+  },
+});
+
+/** Stores the model's English only while the German is still the text it was made from and no one wrote one since. */
+export const storeEn = internalMutation({
+  args: { dropId: v.id('drops'), en: v.object({ ...enValidator.fields, of: v.string() }) },
+  returns: v.null(),
+  handler: async (ctx, { dropId, en }) => {
+    const drop = await ctx.db.get(dropId);
+    if (drop && !englishOf(drop) && dropSource(drop) === en.of) await ctx.db.patch(dropId, { en });
+    return null;
+  },
+});
+
+/** Scheduled by `save` when the German changed: title, intro and blurbs in English, as descriptions get theirs. */
+export const translate = internalAction({
+  args: { dropId: v.id('drops') },
+  returns: v.null(),
+  handler: async (ctx, { dropId }) => {
+    const drop = await ctx.runQuery(internal.drop.texts, { dropId });
+    if (!drop) return null;
+    let said: unknown;
+    try {
+      said = await gemini(DROP_TRANSLATE_PROMPT, dropInput(drop), DROP_TRANSLATE_SCHEMA);
+    } catch (e) {
+      // No key (dev, self-hosted without the model): no translation, the German shows. Else: logged, the next save tries again.
+      if ((e as Error).message !== 'no key') console.warn('drop translate failed', dropId, (e as Error).message);
+      return null;
+    }
+    const en = checkDropEn(said, drop);
+    if (en) await ctx.runMutation(internal.drop.storeEn, { dropId, en });
+    return null;
+  },
+});
+
 // --- Publishing ---
 
-/**
- * Marks the drop published and schedules the push, in one transaction, so the push goes out exactly once.
- * Returns how many users it goes to.
- */
-async function publish(ctx: MutationCtx, drop: Doc<'drops'>, now: number) {
+/** Marks the drop published and starts its push (`fanOut`), in one transaction, so the push goes out exactly once. */
+async function publish(ctx: MutationCtx, drop: Doc<'drops'>) {
   await ctx.db.patch(drop._id, { status: 'published', publishAt: drop.publishAt });
-  // shortcut: scans all users (no index on dropOptIn, no city per user); add `users.by_dropOptIn` past ~10k users
-  const users = await ctx.db.query('users').collect();
-  const userIds = users.filter((u) => u.dropOptIn && !pushTooYoung(u, now)).map((u) => u._id);
-  for (let i = 0; i < userIds.length; i += PUSH_CHUNK) await pushTo(ctx, userIds.slice(i, i + PUSH_CHUNK), drop.title, PUSH_BODY, '/drop');
-  return userIds.length;
+  await ctx.scheduler.runAfter(0, internal.drop.fanOut, { dropId: drop._id, cursor: null });
 }
+
+/**
+ * One batch of the Drop's push: the region's people who opted in, read a page at a time so no transaction grows with
+ * the number of accounts. An account without a stored region (a build from before, or one that never opened the app
+ * signed in) counts for the first region. Nobody known to be under 16 (docs/tech/AGE.md rule 8).
+ */
+async function sendBatch(ctx: MutationCtx, drop: Doc<'drops'>, cursor: string | null) {
+  const now = Date.now();
+  const first = (await ctx.db.query('cities').first())?._id;
+  const page = await ctx.db
+    .query('users')
+    .withIndex('by_drop', (q) => q.eq('dropOptIn', true))
+    .paginate({ cursor, numItems: PUSH_BATCH });
+  const userIds = page.page.filter((u) => (u.cityId ?? first) === drop.cityId && !pushTooYoung(u, now)).map((u) => u._id);
+  // Each account gets the title in its language (lib/notify.ts 'drop.out').
+  await pushTo(ctx, userIds, 'drop.out', { title: drop.title, titleEn: englishOf(drop)?.title }, '/drop');
+  if (!page.isDone) await ctx.scheduler.runAfter(0, internal.drop.fanOut, { dropId: drop._id, cursor: page.continueCursor });
+}
+
+/** One batch per run (a mutation may page once), each scheduling the next until every opted-in account was read. */
+export const fanOut = internalMutation({
+  args: { dropId: v.id('drops'), cursor: v.union(v.string(), v.null()) },
+  returns: v.null(),
+  handler: async (ctx, { dropId, cursor }) => {
+    const drop = await ctx.db.get(dropId);
+    if (drop?.status === 'published') await sendBatch(ctx, drop, cursor);
+    return null;
+  },
+});
 
 /** Cron, every 10 minutes: every scheduled drop that is due goes live. Safe to rerun: a published drop is skipped. */
 export const publishDue = internalMutation({
@@ -234,7 +313,7 @@ export const publishDue = internalMutation({
         .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'scheduled').lte('publishAt', now))
         .collect();
       for (const drop of due) {
-        await publish(ctx, drop, now);
+        await publish(ctx, drop);
         published++;
       }
     }
@@ -246,9 +325,10 @@ export const publishDue = internalMutation({
 
 /** The city's newest drop published in the last 7 days, or null. Rows have the shape of `feed.list` / `feed.places`. */
 export const current = query({
-  // Client passes its clock; queries can't use Date.now() without losing caching.
-  args: { citySlug: v.string(), now: v.number() },
-  handler: async (ctx, { citySlug, now }) => {
+  // Client passes its clock; queries can't use Date.now() without losing caching. `lang`: the app's language; 'en' gets
+  // the English of title, intro and blurbs where there is one (builds from before send none and read German).
+  args: { citySlug: v.string(), now: v.number(), lang: v.optional(v.string()) },
+  handler: async (ctx, { citySlug, now, lang }) => {
     const city = await cityBySlug(ctx, citySlug);
     if (!city) return null;
     const drop = await ctx.db
@@ -260,8 +340,10 @@ export const current = query({
       .first();
     if (!drop) return null;
 
+    const said = dropIn(drop, lang);
     const items = await Promise.all(
-      drop.items.map(async ({ kind, blurb, id }) => {
+      drop.items.map(async ({ kind, id }, n) => {
+        const blurb = said.blurbs[n];
         const r = await publishedItem(ctx, { kind, id });
         if (r?.kind === 'event') {
           if (eventOver(r.event, now)) return null;
@@ -272,8 +354,8 @@ export const current = query({
     );
     return {
       _id: drop._id,
-      title: drop.title,
-      intro: drop.intro ?? null,
+      title: said.title,
+      intro: said.intro,
       publishAt: drop.publishAt,
       items: items.filter((i) => i !== null),
     };

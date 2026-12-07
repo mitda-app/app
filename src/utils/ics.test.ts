@@ -18,7 +18,7 @@ const stamp = Date.UTC(2026, 10, 26, 8, 5, 9);
 
 test('one event with UTC times and CRLF line ends', () => {
   const ics = icsFor(entry, stamp);
-  assert.ok(ics.endsWith('END:VEVENT\r\nEND:VCALENDAR\r\n'));
+  assert.ok(ics.endsWith('END:VALARM\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n'));
   // No bare line feed anywhere.
   assert.ok(!/(^|[^\r])\n/.test(ics));
   const lines = ics.split('\r\n');
@@ -41,6 +41,32 @@ test('the UID is the event, whenever it is downloaded', () => {
   const uid = (s: string) => s.split('\r\n').find((l) => l.startsWith('UID:'));
   assert.equal(uid(icsFor(entry, stamp)), 'UID:k57abc@mitda.de');
   assert.equal(uid(icsFor({ ...entry, title: 'Neu', startsAt: entry.startsAt + 3600_000 }, stamp + 1)), 'UID:k57abc@mitda.de');
+});
+
+test('one reminder two hours before, inside the event', () => {
+  const lines = icsFor(entry, stamp).split('\r\n');
+  const [from, to] = [lines.indexOf('BEGIN:VALARM'), lines.indexOf('END:VALARM')];
+  assert.ok(lines.indexOf('BEGIN:VEVENT') < from && to < lines.indexOf('END:VEVENT'));
+  assert.deepEqual(lines.slice(from + 1, to), ['ACTION:DISPLAY', 'DESCRIPTION:Jazz\\; Funk\\, Soul\\nund mehr \\\\ live', 'TRIGGER:-PT120M']);
+  assert.equal(lines.filter((l) => l === 'BEGIN:VALARM').length, 1);
+});
+
+test('an evening plan: one entry from the first stop to the last, the stops in the notes before the plan link', () => {
+  const evening = {
+    id: 'tok123',
+    title: 'Aaltra → Lienau’s Pub',
+    startsAt: entry.startsAt,
+    endsAt: entry.endsAt + 3600_000,
+    location: 'Aaltra, Hainstr. 1',
+    url: 'https://mitda.de/v/tok123',
+    description: '20:00 Aaltra\n21:30 Lienau’s Pub',
+  };
+  const lines = icsFor(evening, stamp).split('\r\n');
+  assert.ok(lines.includes('DTSTART:20261127T190000Z'));
+  assert.ok(lines.includes('DTEND:20261127T230000Z'));
+  assert.ok(lines.includes('LOCATION:Aaltra\\, Hainstr. 1'));
+  assert.ok(lines.includes('DESCRIPTION:20:00 Aaltra\\n21:30 Lienau’s Pub\\n\\nhttps://mitda.de/v/tok123'));
+  assert.equal(lines.filter((l) => l === 'BEGIN:VEVENT').length, 1);
 });
 
 test('no place, no LOCATION line', () => {

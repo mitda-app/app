@@ -30,6 +30,14 @@ One URL for flyers, bios and buttons (`src/app/get.tsx`).
 
 `storeUrlFor('android', token)` (`src/utils/app-links.ts`) appends `referrer=v%3D<token>` to the Play link. Play hands that string to the app after the install (Play Install Referrer, read with `expo-application`). `InstallReferrer` (`src/components/install-referrer.tsx`, root layout) reads it once on the first launch, remembers the plan on the device and opens `/v/<token>`: the plan is there without an account. Only a string that looks like a share token is ever put in or opened (`planToken`). It needs nothing but `EXPO_PUBLIC_ANDROID_STORE_URL`, and a build that contains `expo-application`. iOS has no counterpart; there the account and Safari's banner do it.
 
+## Link einfügen (1.45)
+
+For someone who voted in the browser without an account and then got the app, on any platform: the link from the chat is the bridge.
+
+- `/get?t=<token>` shows one line under the store buttons, "Tipp den Link im Chat nach dem Installieren noch mal an, dann hast du die Abstimmung in der App." The tab stays open behind the store, so it is read after the install too. With the app installed the link opens the vote page there, which remembers the plan.
+- The Pläne tab's starter (nothing planned yet) ends with a row **"Link einfügen"**, which opens the sheet `/plan-link` (`src/screens/plans/link.tsx`): one field, one button. `linkToken` (`src/utils/plans-tab.ts`, tested) takes the token out of what was pasted: a vote link with the chat message around it, the planner's own link (the key behind `#` is ignored), `/get?t=…`, or the bare token. The plan is looked up once (`plans.get`), the device remembers it (`rememberPlan`, as the vote page does) and the tab shows it under "Braucht dich". Honest errors: "Das ist kein Link zu einer Abstimmung.", "Diese Abstimmung gibt es nicht mehr.", and the load error without a network.
+- Known limit: the answer given in the browser belongs to that browser's guest token, so the app shows the vote as unanswered ("Du bist dran"); answering again under the same name adds a second voter. Signing in on both sides is what joins them (`users.claimGuestVotes`).
+
 ## After the answer: the offer
 
 `src/screens/vote/next-step.tsx`, web only (the app has the nudge sheet, [AUTH.md](AUTH.md) "Nudge"). One step per state:
@@ -92,8 +100,10 @@ Known limits: the emailed link only works in the browser that asked (the library
 | `venueJoin` | "Laden eintragen" is tapped on `/for-places` |
 | `appBanner` | the web app's app strip shows ("App banner" above) |
 | `appBannerTap` | it is tapped, on to `/get` |
+| `planLink` | a plan's link went out through the system's share: from the share sheet, or from the vote page (its own share button, "Leute dazuholen") ([SHARING.md](SHARING.md#measuring)) |
+| `planImage` | a plan's picture and text went out through the system's share ("Als Bild & Text teilen") |
 
-Read it with `npx convex run funnel:report` (last 30 days, one row per day and step). Read down the list: `open → voted` is the page doing its job; `voted → offer` should be near 1 (lower: the offer is not seen); `offer → signin` is the promise, `signin → account` the sign-in itself (email: the link has to be opened; `linkfail` is one reason it isn't); `account → store` the bridge.
+Read it on the admins' Zahlen page, "Teilen und abstimmen" (`pulse.adminStats`: each step over 7 and 30 days with its share of the step before, and link against picture; [NUMBERS.md](NUMBERS.md#the-page)), or per day with `npx convex run funnel:report` (last 30 days, one row per day and step). Read down the list: `open → voted` is the page doing its job; `voted → offer` should be near 1 (lower: the offer is not seen); `offer → signin` is the promise, `signin → account` the sign-in itself (email: the link has to be opened; `linkfail` is one reason it isn't); `account → store` the bridge.
 
 The emailed sign-in link finishes on `/auth/link`, which goes back to the vote page that asked (`ASKED` in `next-step.tsx`), so it counts as `account` too. Known limits: Counts are taps, not people.
 

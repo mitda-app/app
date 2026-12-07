@@ -8,14 +8,34 @@
 |---|---|---|
 | Login link + code | `convex/email.ts` `send` | "Fast mitda." |
 | Venue activity (live, needs a change, hidden, request) | `convex/notify.ts` `deliver` | the push title |
-| A plan's result (web voters, who have no push) | `convex/plans.ts` `lock` → `notify.pushToUsers` | "Steht fest." |
+| A plan's result, to an account no push reaches | `convex/plans.ts` `lock` → `notify.pushToUsers` | "Steht fest." |
+| The first vote on a plan, to its planner (same rule) | `convex/plans.ts` `vote` → `notify.pushToUsers` | "Die erste Stimme." |
+| An event of theirs was cancelled, moved or got a new Place (one mail, changes combined as the push is) | `convex/changes.ts` `flush` → `notify.pushToUsers` | "Fällt aus." / "Neue Zeit." / "Neuer Place." |
+| A round: someone asks to join, the host's yes or no | `convex/rounds.ts` `join`, `answer` → `notify.pushToUsers` | "Jemand will mit." / "Du bist dabei." / "Diesmal nicht." |
+| Receipt for a mail to our contact address | `convex/inbound.ts` | "Angekommen." |
+| A venue's request: receipt, welcome with the account link, "not this time" | `convex/requests.ts` `apply`, `convex/admin.ts` | "Danke. Ist angekommen." / "Willkommen bei mitda." / "Diesmal leider nicht." |
+| Our message in a conversation | `convex/threads.ts` `fanOut` | "Neue Nachricht von mitda." / "Antwort von mitda." |
 | Report receipt (DSA Art. 16(4)) | `convex/reports.ts` `send` | "Danke. Ist angekommen." |
 | Report decision (DSA Art. 16(5)): what we decided, the reason if given, how to object | `convex/reports.ts` `resolve` (text: `decisionMail` in `convex/lib/report.ts`) | "Entschieden." |
 | Waitlist opt-in | `convex/waitlist.ts` `join` | "Ein Klick noch." |
 
+## Language (owner, 2026-12-07)
+
+Every mail and push is written in the language selected for the account (`users.lang`: what the app shows, stored by `DeviceSync` at sign-in and whenever it changes; "System" is what the app resolved it to). German is the source and the fallback: an account without a stored language reads German. All words are in two places, each German and English: pushes in `convex/lib/notify.ts` (`COPY` for a venue's activity, `TEXT` for everything else, picked per recipient by `pushText`), mails in `convex/lib/mail.ts` (one function per mail; the frame's own lines follow `Mail.lang`) and `decisionMail` in `convex/lib/report.ts`. What a person wrote (a reason, a message, a deal's perk, a title) stays as written.
+
+**An address without an account gets German.** That is the waitlist, a guest's report receipt and decision, a venue's request from the public form and its welcome or refusal, a mail contact in a conversation. Two exceptions, both because the person used English first: the waitlist mail follows the language of the page the address was typed on (`waitlist.join` `lang`), and the receipt for a mail to our contact address follows the language of that mail (`guessLang`, a count of common words; German unless English clearly leads). The sign-in mail goes in the language of the account the address belongs to; a new address has none, so German. Admin alerts stay German.
+
+## Where push cannot reach (2026-12-07)
+
+The web has no push, and a phone may refuse it. An account that has an address and **no registered device** gets a mail instead of the push for exactly these: an event of theirs was cancelled, moved or got a new Place; the first vote on their plan and its fixed result; a round request to them as host and the host's answer to them. Same text source as the push (`mail` on the entry in `TEXT`), same switch (a kind switched off in Einstellungen stops its mails too), one mail per push, no unsubscribe link: each says why it came and that it stands in for a notification. An account with a device never gets these mails. Guests have no address and hear nothing; the pages say what is true on each platform (the plans hint, the follow toast).
+
+## The daily limit
+
+The sender allows 100 mails a day for everything. Every outgoing mail is counted per UTC day (`rateLimits` key `mailOut:<date>`, `email.out`; the sign-in mail counts itself in `email.send`). A mail that only stands in for a push (`mailTo` `standIn`: the mails above, a venue's activity notice, the receipt for a mail to us) is dropped once **60** went out that day (`MAIL_DAY` − `MAIL_KEPT` in `convex/lib/send.ts`), so the last 40 stay for sign-in codes and the mails someone waits for (a report's receipt and decision, our written answers, a venue's request, the waitlist). Those are counted and never stopped by us. A dropped mail is logged without its subject. Not checked: whether the sender's own day is the UTC day.
+
 ## One shape
 
-Wordmark and a short headline with a full stop on the flamingo poster → one line → **one** blue button with "Button klappt nicht? Öffne <link>" under it → small print (limits, the second way, what happens next) → footer: "Bist du mitda?", why this mail came, "Fragen? Antworte einfach …" (replies reach hallo@mitda.de), Impressum · Datenschutz · Nutzungsbedingungen. Every mail also has a plain-text part with the same words and links. The frame's lines are written in du. A mail to a venue that has no account yet (request receipt, invite) says Sie, and then the frame's lines say Sie too (`formal: true` in `render()`; rule: [BRAND.md](../design/BRAND.md#address)).
+Wordmark and a short headline with a full stop on the flamingo poster → one line → **one** blue button with "Button klappt nicht? Öffne <link>" under it → small print (limits, the second way, what happens next) → footer: "Bist du mitda?", why this mail came, "Fragen? Antworte einfach …" (replies reach hallo@mitda.de), Impressum · Datenschutz · Nutzungsbedingungen. Every mail also has a plain-text part with the same words and links. The frame's lines are written in du, or in English for an English mail. A mail to a venue that has no account yet (request receipt, invite) says Sie, and then the frame's lines say Sie too (`formal: true` in `render()`; rule: [BRAND.md](../design/BRAND.md#address)).
 
 ## The plain letter
 

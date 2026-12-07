@@ -99,6 +99,13 @@ test('history: zero-filled, oldest first, today live, uses summed over the citie
       { day: '2026-11-10', step: 'use_search@leipzig', count: 4 },
       { day: '2026-12-01', step: 'use_surprise', count: 8 },
       { day: '2026-10-01', step: 'use_search', count: 50 }, // older than 30 days
+      { day: '2026-12-02', step: 'planLink', count: 6 },
+      { day: '2026-11-10', step: 'planLink', count: 2 },
+      { day: '2026-12-01', step: 'planImage', count: 1 },
+      { day: '2026-12-01', step: 'open', count: 20 },
+      { day: '2026-11-05', step: 'open', count: 10 },
+      { day: '2026-12-01', step: 'voted', count: 12 },
+      { day: '2026-10-01', step: 'voted', count: 40 }, // older than 30 days
     ],
     { ...none, plans: 1, planners: 1 },
     now,
@@ -126,4 +133,14 @@ test('history: zero-filled, oldest first, today live, uses summed over the citie
   assert.deepEqual(h.uses.map((u) => u.step), [...USE_STEPS]);
   assert.deepEqual(h.uses.find((u) => u.step === 'search'), { step: 'search', week: 3, month: 7 });
   assert.deepEqual(h.uses.find((u) => u.step === 'surprise'), { step: 'surprise', week: 8, month: 8 });
+  assert.deepEqual(h.shares, [
+    { step: 'planLink', week: 6, month: 8 },
+    { step: 'planImage', week: 1, month: 1 },
+  ]);
+  assert.deepEqual(h.funnel.map((f) => f.step), ['open', 'voted', 'offer', 'signin', 'account', 'store']);
+  assert.deepEqual(h.funnel.slice(0, 3), [
+    { step: 'open', week: 20, month: 30 },
+    { step: 'voted', week: 12, month: 12 },
+    { step: 'offer', week: 0, month: 0 },
+  ]);
 });

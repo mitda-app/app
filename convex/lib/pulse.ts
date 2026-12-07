@@ -10,7 +10,7 @@ export const USE_STEPS = [
   'search', // a search was run
   'filter', // the feed's filter was changed
   'mapPin', // a pin on the map was opened
-  'shareItem', // the share sheet of an event, place or plan was opened
+  'shareItem', // the share sheet of an event, place, list or evening was opened (a plan counts as `SHARE_STEPS`)
   'calendar', // an event was added to the calendar
   'route', // the way there or home was opened
   'surprise', // "Überrasch mich" was started
@@ -22,6 +22,16 @@ export const USE_STEPS = [
   'feedback', // Konto's "Feedback an uns" was opened
 ] as const;
 export type UseStep = (typeof USE_STEPS)[number];
+
+/**
+ * A plan sent to the group (docs/tech/SHARING.md "Measuring"): its link, or its picture and text. Counted through POST
+ * /funnel under these names, every time the system's share went out, so the two ways can be compared send for send.
+ */
+export const SHARE_STEPS = ['planLink', 'planImage'] as const;
+export type ShareStep = (typeof SHARE_STEPS)[number];
+
+/** The vote page's funnel as the numbers page reads it, in order (docs/tech/CONVERSION.md "Funnel"). */
+export const VOTE_FUNNEL = ['open', 'voted', 'offer', 'signin', 'account', 'store'] as const;
 
 /** What people make, counted per day from the tables' own rows (convex/pulse.ts `snapshot`). */
 export const ACTION_KEYS = ['accounts', 'plans', 'votes', 'rounds', 'follows', 'redemptions', 'visits', 'evenings', 'reports', 'push', 'opens'] as const;
@@ -109,6 +119,8 @@ export function history(rows: readonly { day: string; step: string; count: numbe
   const sum = (xs: readonly number[]) => xs.reduce((a, b) => a + b, 0);
   const monday = Date.parse(weekOf(now));
   const planners = (day: string) => (day === days[29] ? today.planners : at(day, 'a_planners'));
+  // A step's count over the last 7 and 30 days.
+  const span = (step: string) => ({ step, week: sum(days.slice(-7).map((d) => at(d, step))), month: sum(days.map((d) => at(d, step))) });
   return {
     days: days.map((day) => ({
       day,
@@ -143,5 +155,7 @@ export function history(rows: readonly { day: string; step: string; count: numbe
       const of = (from: string) => sum(rows.filter((r) => r.day >= from && (r.step === `use_${step}` || r.step.startsWith(`use_${step}@`))).map((r) => r.count));
       return { step, week: of(days[23]), month: of(days[0]) };
     }),
+    shares: SHARE_STEPS.map(span),
+    funnel: VOTE_FUNNEL.map(span),
   };
 }

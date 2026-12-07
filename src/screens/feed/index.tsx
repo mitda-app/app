@@ -43,10 +43,11 @@ import { byNearest, metersTo, type Site } from '@/utils/near';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { usePlanCount } from '@/utils/plan-tray';
 import { pull } from '@/utils/pull';
+import { frontRails, mix, RAIL_MIN } from '@/utils/rails';
 import { useTip } from '@/utils/tips';
 
 import { AgeCard } from './age-card';
-import { everyDay, FeedRow, FeedSkeleton, inRail, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
+import { everyDay, FeedRow, FeedSkeleton, inRail, labelled, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
 import { FLAGS, dayOf, dayOptions, filterLabels, heroTitle, isEvening, pickRange, placeIn, placeLabel, rangesAt, resetAll, setKind, timeGroup } from './filters';
 import { PlanBar } from './plan-bar';
 import { WelcomeCard } from './welcome-card';
@@ -61,11 +62,16 @@ type Row =
   | { type: 'lead'; item: FeedItem | null }
   | { type: 'picks'; items: { item: FeedItem; reason: Reason }[]; askAge: boolean }
   | { type: 'age' }
+  /** "Mit Gruppen-Deal": the day's events with a deal, and the Places that have one that day without an event. */
   | { type: 'deals'; items: (FeedItem | FeedPlace)[] }
+  /** "Kostenlos heute". */
+  | { type: 'free'; items: FeedItem[] }
   /** Nothing on in this range: one line saying so. */
   | { type: 'note' }
   /** Tomorrow's events, on a night with none. */
   | { type: 'soon'; items: FeedItem[] }
+  /** "Bald": beyond the day strip (`feed.soon`). */
+  | { type: 'later'; items: FeedItem[] }
   | { type: 'surprise' }
   /** "Aus Chemnitz": press and posts admins put in the feed (docs/tech/LINKS.md). */
   | { type: 'links'; items: LinkCardData[] }
@@ -83,7 +89,6 @@ type Row =
 const pageOf = (link: LinkCardData): Href | undefined =>
   link.about ? { pathname: link.about.kind === 'event' ? '/e/[id]' : '/p/[id]', params: { id: link.about._id, link: link._id } } : undefined;
 const PICKS_MAX = 6;
-const RAIL_MIN = 2;
 // On a night without events: the best places, not a directory; "Alle Orte" ends the list.
 const PLACES_LIST = 10;
 const ios = process.env.EXPO_OS === 'ios';
@@ -104,7 +109,7 @@ const INITIAL_ROWS = 8;
 const WINDOW = 7;
 
 // The blocks that arrive (MOTION.md §3). By type, not only by index, so a timeline row never remounts when a block above it goes.
-const HEAD = new Set<Row['type']>(['context', 'lead', 'picks', 'age', 'deals', 'note', 'soon', 'surprise', 'links', 'empty']);
+const HEAD = new Set<Row['type']>(['context', 'lead', 'picks', 'age', 'deals', 'free', 'note', 'soon', 'later', 'surprise', 'links', 'empty']);
 /** Room above a row: blocks stand apart, the rows of the timeline sit close under their group. */
 const ABOVE: Record<Row['type'], number> = {
   context: 0,
@@ -112,8 +117,10 @@ const ABOVE: Record<Row['type'], number> = {
   picks: space.xl,
   age: space.xl,
   deals: space.xl,
+  free: space.xl,
   note: space.md,
   soon: space.lg,
+  later: space.xxl,
   surprise: space.xl,
   links: space.xl,
   header: space.xxl,
@@ -126,11 +133,12 @@ const ABOVE: Record<Row['type'], number> = {
 
 /**
  * Discover, an edited front page. Pinned: the title names the day, the day strip picks it, one button opens the filters.
- * Below: one context line, a lead, the picks ("for you"), the group deals, Überrasch mich, then every event of the day
- * by start time as one kind of row ("by time"), and the places that always work.
+ * Below: one context line, a lead, at most three rails (the picks "for you", the group deals, what is free today),
+ * Überrasch mich, then every event of the day by start time as one kind of row ("by time"), what is coming up beyond
+ * the strip ("Bald"), and the places that always work. A rail that does not come about is simply not there.
  */
 export function Feed() {
-  const { range, now, filters, events, places, morePlaces, next, loading: feedLoading } = useFeed();
+  const { range, now, filters, args, key, events, places, morePlaces, next, loading: feedLoading } = useFeed();
   const { kind } = filters;
   const planOpen = usePlanCount() > 0;
   const me = useMe();
@@ -168,7 +176,7 @@ export function Feed() {
   const where = placeLabel(filters, region);
   const labels = [...(where ? [where] : []), ...filterLabels(filters)];
   const filtered = labels.length > 0;
-  const filterKey = [range, kind, filters.category, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
+  const filterKey = [range, kind, filters.categories.join('+'), filters.price, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
   useTabUse('tabFeed');
   const reset = () => {
@@ -203,6 +211,14 @@ export function Feed() {
   // What they do (docs/tech/RANKING.md): learned taste, followed places, and what they already saved or planned.
   const mine = useQuery(api.taste.mine, me ? {} : 'skip');
   const knowsTaste = interests !== undefined || Object.keys(mine?.taste ?? {}).length > 0;
+  // "Bald": what is worth knowing about beyond the strip. Not with "Places" (no events) or "Mit Deal" (a deal is
+  // tonight's business). `follows` only from someone who follows something, so everyone else shares one answer; asked
+  // once the account is known, so it is asked once. Like the links it arrives when it is there: it sits below the day.
+  const dealsOnly = !!filters.flags.deals;
+  const later = useKept(
+    useQuery(api.feed.soon, kind === 'places' || dealsOnly || me === undefined || (me && !mine) ? 'skip' : { ...args, now, follows: mine?.follows.length ? true : undefined }),
+    key,
+  );
   const less = me?.less;
   const scores = useMemo(() => {
     const viewer: Viewer = {
@@ -240,8 +256,8 @@ export function Feed() {
   const hasDrop = !!drop;
   const rainPlan = weather?.kind === 'bad';
   const placesTitle = rainPlan ? t(today ? 'feed.rainPlan' : 'weather.rainPlanDay') : weather?.kind === 'good' ? t('weather.goodPlan') : t('feed.placesTitle');
-  const dealsOnly = !!filters.flags.deals;
   const evening = isEvening(now, tz);
+  const freeOnly = filters.price === 'free';
   const rows = useMemo<Row[]>(() => {
     if (loading) return [];
     const e = events ?? [];
@@ -264,23 +280,30 @@ export function Feed() {
     const top = hasDrop ? undefined : ranked.find((x) => !scores.get(x._id)?.less);
     // Not five of the same, and one card outside their taste once we know it ("Mal was anderes").
     const picks = pickRail(ranked.filter((x) => x !== top), (id) => scores.get(id), PICKS_MAX, knowsTaste);
-    // With the filter on, every event has a deal: the rail would repeat the timeline.
-    const deals = dealsOnly ? [] : e.filter((x) => !everyDay(x) && teaserFor(x.deal, age)?.firstTier).slice(0, RAIL_MAX);
+    const hasDeal = (x: FeedItem | FeedPlace) => !!teaserFor(x.deal, age)?.firstTier;
+    // With the filter on, every card has a deal: the rail would repeat the list.
+    const dealEvents = dealsOnly ? [] : e.filter((x) => !everyDay(x) && hasDeal(x));
+    // A bar with a deal that day and no event (the weak-night deal). Not one whose event carries the deal already,
+    // and not with "Places" picked: there they are the rows.
+    const withEvent = new Set<string | undefined>(dealEvents.map((x) => x.place?._id));
+    const dealPlaces = dealsOnly || kind === 'places' ? [] : p.filter((x) => hasDeal(x) && !withEvent.has(x._id));
+    // An exhibition only in its last two weeks ("Nur noch bis …"), as on every rail.
+    const bald = (later ?? []).filter((x) => inRail(x, now));
+    const laterRail: Row[] = bald.length >= RAIL_MIN ? [{ type: 'later', items: bald }] : [];
 
     const list: Row[] = [{ type: 'context' }, ...dropLead];
     if (e.length === 0 && kind !== 'places') {
       // Nothing on (late, or a quiet day): the note says "these places work anyway", so the places follow it, the deals
-      // first. Then tomorrow, the age question, Überrasch mich and the links.
-      const placeDeals = dealsOnly ? [] : p.filter((x) => teaserFor(x.deal, age)?.firstTier).slice(0, RAIL_MAX);
+      // first. "Bald" rises to just under the note. Then tomorrow, the age question, Überrasch mich and the links.
+      const placeDeals = dealPlaces.slice(0, RAIL_MAX);
       const dealRail = placeDeals.length >= RAIL_MIN;
       // Nothing twice: a place on the deal rail is not a row again.
       const rest = dealRail ? p.filter((x) => !placeDeals.includes(x)) : p;
-      list.push({ type: 'note' });
+      list.push({ type: 'note' }, ...laterRail);
       if (dealRail) list.push({ type: 'deals', items: placeDeals });
       if (rest.length > 0) list.push({ type: 'header', title: placesTitle, places: true });
       for (const place of rest.slice(0, PLACES_LIST)) list.push({ type: 'row', item: place });
       if (rest.length > PLACES_LIST) list.push({ type: 'more' });
-      // An exhibition only in its last two weeks ("Nur noch bis …"), as on every rail.
       const soon = (next ?? []).filter((x) => inRail(x, now)).slice(0, RAIL_MAX);
       if (soon.length) list.push({ type: 'soon', items: soon });
       if (askAge) list.push({ type: 'age' });
@@ -289,11 +312,25 @@ export function Feed() {
       if (links?.length) list.push({ type: 'links', items: links });
       return list;
     }
+    // With the age card "Für dich" is a rail from one pick on.
+    const shownPicks = picks.length > 0 && picks.length + (askAge ? 1 : 0) >= RAIL_MIN ? picks : [];
+    // "Kostenlos heute": only on "Heute", only what was entered as free, and not while the filter says so already.
+    const freeToday = today && !freeOnly ? e.filter((x) => x.isFree && !everyDay(x)) : [];
+    // Nothing twice across the lead and the rails, and at most three rails above the day (`frontRails`).
+    const rails = frontRails({
+      taken: [top?._id, ...shownPicks.map((x) => x.item._id)],
+      picks: shownPicks.length,
+      deals: mix(dealPlaces, dealEvents),
+      free: freeToday,
+      crowded: !!links?.length,
+      max: RAIL_MAX,
+    });
     if (top) list.push({ type: 'lead', item: top });
-    if (picks.length > 0 && picks.length + (askAge ? 1 : 0) >= RAIL_MIN) list.push({ type: 'picks', items: picks, askAge });
+    if (shownPicks.length > 0) list.push({ type: 'picks', items: shownPicks, askAge });
     // No rail to end: the age question stands on its own.
     else if (askAge) list.push({ type: 'age' });
-    if (deals.length >= RAIL_MIN) list.push({ type: 'deals', items: deals });
+    if (rails.deals.length > 0) list.push({ type: 'deals', items: rails.deals });
+    if (rails.free.length > 0) list.push({ type: 'free', items: rails.free });
     list.push({ type: 'surprise' });
     if (links?.length) list.push({ type: 'links', items: links });
     if (e.length > 0) {
@@ -308,13 +345,16 @@ export function Feed() {
         list.push({ type: 'row', item: event });
       }
     }
+    list.push(...laterRail);
+    // A place on the deal rail is not on the places' rail again.
+    const rest = p.filter((x) => !rails.deals.includes(x));
     if (p.length > 0 && kind === 'places') {
       // Only places asked for: they are the list, as rows.
       list.push({ type: 'header', title: placesTitle, places: true });
       for (const place of p) list.push({ type: 'row', item: place });
-    } else if (p.length > 0) list.push({ type: 'places', items: p.slice(0, RAIL_MAX) });
+    } else if (rest.length > 0) list.push({ type: 'places', items: rest.slice(0, RAIL_MAX) });
     return list;
-  }, [knowsTaste, loading, events, places, next, kind, range, age, askAge, hasDrop, rainPlan, placesTitle, dealsOnly, scores, from, links, evening, now, tz]);
+  }, [knowsTaste, loading, events, places, next, later, kind, range, today, age, askAge, hasDrop, rainPlan, placesTitle, dealsOnly, freeOnly, scores, from, links, evening, now, tz]);
   // Another day or filter is a fade-through (MOTION.md §3 "Reload"): the last page fades out with the keys it had (so
   // its rows don't remount and arrive again on their way out), the next one arrives once it is there. No skeleton when
   // the answer is fast.
@@ -369,6 +409,23 @@ export function Feed() {
     row.type === 'context'
       ? row.type
       : `${page?.key ?? filterKey}:${row.type}:${'item' in row && row.item && row.type !== 'lead' ? row.item._id : 'title' in row ? row.title : ''}`;
+
+  /** A rail of posters under its title. When one card has a label line, every card keeps it free, so the titles align. */
+  const shelf = (title: string, items: (FeedItem | FeedPlace)[], dated?: boolean) => {
+    const reserve = items.some((x) => labelled(x));
+    return (
+      <Appear style={{ gap: space.sm }}>
+        <SectionHeader level="editorial" title={title} />
+        <Rail>
+          {items.map((item, i) => (
+            <StaggerIn key={item._id} index={i} play={tabFocused}>
+              <PickCard item={item} age={age} tz={tz} reserve={reserve} dated={dated} signal={signals.events[item._id] ?? signals.places[item._id]} />
+            </StaggerIn>
+          ))}
+        </Rail>
+      </Appear>
+    );
+  };
 
   const render = (row: Row) => {
     switch (row.type) {
@@ -444,7 +501,7 @@ export function Feed() {
                 // A pick that goes ("Weniger davon") fades out and the next ones slide into its place. A row, so the card keeps the rail's height.
                 <Appear key={pick._id} style={{ flexDirection: 'row' }}>
                   <StaggerIn index={i} play={tabFocused}>
-                    <PickCard item={pick} age={age} reason={reason} signal={signals.events[pick._id]} onOpen={openPick} onWhy={whyPick} />
+                    <PickCard item={pick} age={age} reason={reason} reserve={row.items.some((x) => labelled(x.item, x.reason))} signal={signals.events[pick._id]} onOpen={openPick} onWhy={whyPick} />
                   </StaggerIn>
                 </Appear>
               ))}
@@ -463,18 +520,11 @@ export function Feed() {
           </Appear>
         );
       case 'deals':
-        return (
-          <Appear style={{ gap: space.sm }}>
-            <SectionHeader level="editorial" title={t('feed.dealsTitle')} />
-            <Rail>
-              {row.items.map((item, i) => (
-                <StaggerIn key={item._id} index={i} play={tabFocused}>
-                  <PickCard item={item} age={age} tz={tz} signal={signals.events[item._id] ?? signals.places[item._id]} />
-                </StaggerIn>
-              ))}
-            </Rail>
-          </Appear>
-        );
+        return shelf(t('feed.dealsTitle'), row.items);
+      case 'free':
+        return shelf(t('feed.freeTitle'), row.items);
+      case 'later':
+        return shelf(t('feed.laterTitle'), row.items, true);
       case 'note':
         // No events, but places are open: the same art as the empty feed, a bit smaller, since the places follow below.
         return (
@@ -498,7 +548,7 @@ export function Feed() {
               <Rail>
                 {row.items.map((event, i) => (
                   <StaggerIn key={event._id} index={i} play={tabFocused}>
-                    <PickCard item={event} age={age} reason={reasonOf(event._id)} signal={signals.events[event._id]} />
+                    <PickCard item={event} age={age} reason={reasonOf(event._id)} reserve={row.items.some((x) => labelled(x, reasonOf(x._id)))} signal={signals.events[event._id]} />
                   </StaggerIn>
                 ))}
               </Rail>
@@ -568,7 +618,7 @@ export function Feed() {
                 {row.items.map((place) => (
                   // The wrapper takes the rail's height, the card fills it (as `StaggerIn` does in the rails above).
                   <View key={place._id}>
-                    <PickCard item={place} age={age} tz={tz} reason={reasonOf(place._id)} signal={signals.places[place._id]} />
+                    <PickCard item={place} age={age} tz={tz} reason={reasonOf(place._id)} reserve={row.items.some((x) => labelled(x, reasonOf(x._id)))} signal={signals.places[place._id]} />
                   </View>
                 ))}
               </Rail>

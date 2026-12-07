@@ -6,7 +6,7 @@ import { CITY_TZ as TZ, EVENING_H, NIGHT_CUT_H, nightDay, nightOffset, wallClock
 import { metersApart, metersToRegion } from '@convex/lib/town';
 import type { Region } from '@/hooks/use-city';
 import { t } from '@/i18n';
-import type { Category } from '@/utils/categories';
+import { CATEGORIES, EVENT_CATEGORIES, VENUE_KINDS, type Category } from '@/utils/categories';
 import { formatDay } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 import { queryClock } from '@/utils/clock';
@@ -85,20 +85,33 @@ export function pickRange(range: Range) {
 export const useWhen = () => useSyncExternalStore(subscribe, getWhen, getWhen);
 
 export type KindFilter = 'all' | 'events' | 'places';
-export type Flag = 'free' | 'deals' | 'indoor' | 'alcoholFree' | 'awareness' | 'openNow' | 'solo' | 'following';
+export type Flag = 'deals' | 'indoor' | 'outdoor' | 'alcoholFree' | 'awareness' | 'student' | 'openNow' | 'solo' | 'following';
 // Extras has two groups: facts about the place, and "Für dich" (docs/tech/SOCIAL.md).
-export const FACT_FLAGS: Flag[] = ['openNow', 'free', 'deals', 'indoor', 'alcoholFree', 'awareness'];
+export const FACT_FLAGS: Flag[] = ['openNow', 'deals', 'indoor', 'outdoor', 'alcoholFree', 'awareness', 'student'];
 export const SOCIAL_FLAGS: Flag[] = ['solo', 'following'];
 export const FLAGS: Flag[] = [...FACT_FLAGS, ...SOCIAL_FLAGS];
 export const KINDS: KindFilter[] = ['all', 'events', 'places'];
+/** One price step, a single pick: free or up to an amount (events), or a Place's price level (with "Places" picked). */
+export type Price = 'free' | 'max10' | 'max20' | 'level1' | 'level2' | 'level3';
+const EVENT_PRICES: Price[] = ['free', 'max10', 'max20'];
+const PLACE_PRICES: Price[] = ['level1', 'level2', 'level3'];
+/** The steps the "Preis" group offers for a kind, and the categories of its "Kategorie" group. */
+export const pricesOf = (kind: KindFilter) => (kind === 'places' ? PLACE_PRICES : EVENT_PRICES);
+export const categoriesOf = (kind: KindFilter) => (kind === 'places' ? VENUE_KINDS : kind === 'events' ? EVENT_CATEGORIES : CATEGORIES);
+/** "Kostenlos", "bis 10 €", "€€" (every level is said here; a card leaves the usual one out). */
+export const priceLabel = (price: Price) =>
+  price === 'free' ? t('filter.free') : price.startsWith('max') ? t('filter.priceMax', { euro: Number(price.slice(3)) }) : '€'.repeat(Number(price.slice(5)));
 
-/** What the feed is narrowed to. `flags` holds only the ones that are on, so equal filters are equal query arguments. */
-export type Filters = { kind: KindFilter; category?: Category; flags: Partial<Record<Flag, true>>; town?: Place };
+/**
+ * What the feed is narrowed to. `categories`: any of them, none = all. `flags` holds only the ones that are on, so
+ * equal filters are equal query arguments.
+ */
+export type Filters = { kind: KindFilter; categories: Category[]; price?: Price; flags: Partial<Record<Flag, true>>; town?: Place };
 /** Where (its own button, `PlaceSheet`): one town of a region (null = its city), or every town within `km` of the viewer. */
 export type Place = { slug: string; id: Id<'towns'> | null } | { slug: string; km: number };
 /** The distance steps the place sheet offers. */
 export const STEPS_KM = [10, 25];
-const NO_FILTERS: Filters = { kind: 'all', flags: {} };
+const NO_FILTERS: Filters = { kind: 'all', categories: [], flags: {} };
 let filters = NO_FILTERS;
 const getFilters = () => filters;
 const setFilters = (next: Filters) => {
@@ -107,13 +120,31 @@ const setFilters = (next: Filters) => {
   emit();
 };
 export const useFilters = () => useSyncExternalStore(subscribe, getFilters, getFilters);
-export const setKind = (kind: KindFilter) => setFilters({ ...filters, kind });
-/** Picking the chosen category again clears it. */
-export const toggleCategory = (category: Category) => setFilters({ ...filters, category: filters.category === category ? undefined : category });
+/** Another kind keeps only the picks it has: its categories, and the price when its steps stay the same. */
+export const setKind = (kind: KindFilter) =>
+  setFilters({ ...filters, kind, categories: filters.categories.filter((c) => categoriesOf(kind).includes(c)), price: filters.price && pricesOf(kind).includes(filters.price) ? filters.price : undefined });
+/** Several can be picked; picking one again takes it out. */
+export const toggleCategory = (category: Category) =>
+  setFilters({ ...filters, categories: filters.categories.includes(category) ? filters.categories.filter((c) => c !== category) : [...filters.categories, category] });
+/** One at a time; picking the chosen step again clears it. */
+export const togglePrice = (price: Price) => setFilters({ ...filters, price: filters.price === price ? undefined : price });
+// Picking one clears the other.
+const OPPOSITE: Partial<Record<Flag, Flag>> = { indoor: 'outdoor', outdoor: 'indoor' };
 export function toggleFlag(flag: Flag) {
-  const { [flag]: on, ...rest } = filters.flags;
+  const { [flag]: on, ...kept } = filters.flags;
+  const rest: Filters['flags'] = kept;
+  const other = OPPOSITE[flag];
+  if (other) delete rest[other];
   setFilters({ ...filters, flags: on ? rest : { ...rest, [flag]: true } });
 }
+/** The filters as the feed queries take them. `priceLevel` is the places' alone (`feed.placePage`). */
+export const filterArgs = ({ categories, price, flags }: Filters) => ({
+  ...flags,
+  categories: categories.length ? categories : undefined,
+  free: price === 'free' ? true : undefined,
+  priceMax: price?.startsWith('max') ? Number(price.slice(3)) * 100 : undefined,
+  priceLevel: price?.startsWith('level') ? Number(price.slice(5)) : undefined,
+});
 /** A place is the region's: kept with its slug, so another region starts on all. Undefined = the whole region. */
 export const setPlace = (town: Place | undefined) => setFilters({ ...filters, town });
 /** This region's place filter, if any. */
@@ -157,9 +188,10 @@ export function placeLabel(f: Filters, { slug, city }: { slug: string; city?: Re
   return (place.id === null ? city?.name : city?.towns.find((x) => x._id === place.id)?.name) ?? t('filter.where');
 }
 
-/** The filter sheet's filters in words, in its order: "Events", "Bars", "Kostenlos". Empty when nothing is filtered. The place: `placeLabel`. */
+/** The filter page's picks in words, in its order: "Events", "Bar", "bis 10 €", "Drinnen"; the day bar's disc counts them. Empty when nothing is filtered. The place: `placeLabel`. */
 export const filterLabels = (f: Filters): string[] => [
   ...(f.kind === 'all' ? [] : [t(`filter.${f.kind}`)]),
-  ...(f.category ? [t(`category.${f.category}`)] : []),
+  ...f.categories.map((c) => t(`category.${c}`)),
+  ...(f.price ? [priceLabel(f.price)] : []),
   ...FLAGS.filter((x) => f.flags[x]).map((x) => t(`filter.${x}`)),
 ];

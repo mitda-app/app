@@ -176,6 +176,8 @@ test('dealNews: a tier just reached, else one short, else nothing', () => {
   assert.equal(dealNews([opt(4)], ['a']), 'Ihr seid 4 bei Kneipenquiz. Drin: Runde Shots');
   assert.equal(dealNews([opt(8)], ['a']), 'Ihr seid 8 bei Kneipenquiz. Drin: Tisch + Pitcher');
   assert.equal(dealNews([opt(7)], ['a']), 'Kneipenquiz: noch 1, dann Tisch + Pitcher');
+  assert.equal(dealNews([opt(4)], ['a'], 'en'), 'You are 4 at Kneipenquiz. In: Runde Shots');
+  assert.equal(dealNews([opt(7)], ['a'], 'en'), 'Kneipenquiz: 1 more, then Tisch + Pitcher');
   assert.equal(dealNews([opt(5)], ['a']), null);
   // Only what this person picked, never a cancelled option or one without a deal.
   assert.equal(dealNews([opt(4)], ['b']), null);

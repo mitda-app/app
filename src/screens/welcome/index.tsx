@@ -32,7 +32,7 @@ export function Welcome({ emailOpen, from, name }: { emailOpen: boolean; from?: 
       ? t('welcome.followName', { name })
       : name && from === 'save'
         ? t('welcome.saveName', { name })
-        : t(`nudge.${from}.body`);
+        : t(`nudge.${from}.${process.env.EXPO_OS === 'web' ? 'bodyWeb' : 'body'}`, { defaultValue: t(`nudge.${from}.body`) });
   return (
     <Poster>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>

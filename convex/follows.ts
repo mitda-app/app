@@ -1,16 +1,21 @@
 // "Folgen": follow a place (bar, club, Studentenclub) or an organizer (a Fachschaft, a collective that plays in other
-// people's venues) to hear once about each new event there, and each new deal of a place (docs/tech/SOCIAL.md).
+// people's venues) to hear about what is new there: events, series and a place's deals, as one push per follower for
+// what was published within ten minutes (docs/tech/SOCIAL.md).
 import { ConvexError, v } from 'convex/values';
 
+import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { crewOf } from './crew';
 import { authUserId, optionalUser, requireUser } from './lib/access';
 import { dealAgeMin } from './lib/age';
-import { pushTo } from './lib/notify';
+import { bundleAt, newsArgs, pushTo } from './lib/notify';
 import { ageOf, firstName, isAdult, pushTooYoung } from './lib/social';
+import { CITY_TZ, DAY } from './lib/time';
 
 const FOLLOW_MAX = 200; // places and organizers together
+const NEWS_MAX = 50; // items in one bundle: a bulk import says "50 neue Events", not a longer row
+const SERIES_NEW_MS = 14 * DAY; // an older series was live before series were announced
 const FAN_OUT = 2000; // shortcut: one read of up to 2000 followers per place or organizer; page through them past that
 
 type Target = { placeId: Id<'places'> } | { organizerId: Id<'organizers'> };
@@ -128,12 +133,33 @@ export const mine = query({
   },
 });
 
+type News = Doc<'followNews'>['items'][number];
+
+/** Adds an item to what the source's followers have not heard yet; the first one sets the moment of the one push. */
+async function queue(ctx: MutationCtx, source: Id<'places'> | Id<'organizers'>, item: News, tz: string) {
+  const row = await ctx.db
+    .query('followNews')
+    .withIndex('by_source', (q) => q.eq('source', source))
+    .first();
+  if (row) {
+    if (!row.items.some((i) => i.id === item.id)) await ctx.db.patch(row._id, { items: [...row.items, item].slice(-NEWS_MAX) });
+    return;
+  }
+  await ctx.db.insert('followNews', { source, items: [item] });
+  await ctx.scheduler.runAt(bundleAt(Date.now(), tz), internal.follows.flush, { source });
+}
+
+/** The published place and the public organizer whose followers hear about something there, or by them. */
+async function sourcesOf(ctx: QueryCtx, placeId: Id<'places'> | undefined, organizerId: Id<'organizers'> | undefined) {
+  const found = placeId ? await ctx.db.get(placeId) : null;
+  return { place: found?.status === 'published' ? found : null, organizer: await publicOrganizer(ctx, organizerId) };
+}
+
 /**
- * Tells the followers of a place about a new event or deal there, and the followers of an event's organizer about the
- * event (with or without a place), once per item (`announcedAt`) and once per person. Deals are a place matter. Call it
- * after every mutation that may have put the item live; it does nothing for drafts, past events, dates of a series and
- * items already announced.
- * Age rules (docs/tech/AGE.md rule 8): nobody known to be under 16, and an alcohol deal only to people known to be old enough.
+ * Notes a new event or deal for the followers of its place, and a new event for the followers of its organizer (with
+ * or without a place), once per item (`announcedAt`). Deals are a place matter. Call it after every mutation that may
+ * have put the item live; it does nothing for drafts, past events, dates of a series (`announceSeries`) and items
+ * already announced. The push goes out later, one for everything the place or organizer published in the window (`flush`).
  */
 export async function announce(ctx: MutationCtx, table: 'events' | 'deals', id: Id<'events'> | Id<'deals'>) {
   const now = Date.now();
@@ -143,33 +169,101 @@ export async function announce(ctx: MutationCtx, table: 'events' | 'deals', id: 
   if (!item || item.announcedAt) return;
   if (event && (event.status !== 'published' || event.seriesId || event.startsAt < now)) return;
   if (deal && deal.status !== 'active') return;
-  const placeId = event ? event.placeId : deal!.placeId;
-  const found = placeId ? await ctx.db.get(placeId) : null;
-  const place = found?.status === 'published' ? found : null;
-  const organizer = event ? await publicOrganizer(ctx, event.organizerId) : null;
+  const { place, organizer } = await sourcesOf(ctx, event ? event.placeId : deal!.placeId, event?.organizerId);
   if (!place && !organizer) return;
   await ctx.db.patch(item._id, { announcedAt: now });
-
-  const [atPlace, ofOrganizer] = await Promise.all([
-    place ? ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', place._id)).take(FAN_OUT) : [],
-    organizer ? ctx.db.query('follows').withIndex('by_organizer', (q) => q.eq('organizerId', organizer._id)).take(FAN_OUT) : [],
-  ]);
-  const minAge = deal ? dealAgeMin(deal) : undefined;
-  const allowed = async (ids: Id<'users'>[]) =>
-    (await Promise.all(ids.map((userId) => ctx.db.get(userId))))
-      .filter((u) => u !== null)
-      .filter((u) => {
-        const age = ageOf(u, now);
-        return !pushTooYoung(u, now) && (minAge === undefined || (age !== undefined && isAdult(age)));
-      })
-      .map((u) => u._id);
-  const body = event ? `Neu: ${event.title}` : `Neuer Deal: ${deal!.title}`;
-  const url = event ? `/e/${event._id}` : `/p/${place!._id}`;
-  // Each person once: who follows both hears it under the place's name.
-  const fans = new Set(atPlace.map((f) => f.userId));
-  if (place) await pushTo(ctx, await allowed([...fans]), place.name, body, url);
-  if (organizer) await pushTo(ctx, await allowed(ofOrganizer.map((f) => f.userId).filter((userId) => !fans.has(userId))), organizer.name, body, url);
+  const tz = (await ctx.db.get(event?.cityId ?? place!.cityId))?.timezone ?? CITY_TZ;
+  const news: News = event
+    ? { kind: 'event', id: event._id, title: event.title, placeId: place?._id }
+    : { kind: 'deal', id: deal!._id, title: deal!.title, placeId: place!._id, ...(dealAgeMin(deal!) !== undefined && { adult: true }) };
+  if (place) await queue(ctx, place._id, news, tz);
+  if (organizer) await queue(ctx, organizer._id, news, tz);
 }
+
+/**
+ * A new series, told once instead of once per date: call it after its dates were written (convex/series.ts
+ * `materialize`). Nothing for a series in review, an ended one, one without a date ahead, or one already told. A
+ * series that was live before this existed is marked without a push: it is not news.
+ */
+export async function announceSeries(ctx: MutationCtx, series: Doc<'eventSeries'>) {
+  if (series.announcedAt || series.status !== 'active' || series.review) return;
+  const now = Date.now();
+  if (series._creationTime < now - SERIES_NEW_MS) {
+    await ctx.db.patch(series._id, { announcedAt: now });
+    return;
+  }
+  const dates = await ctx.db
+    .query('events')
+    .withIndex('by_series_occurrence', (q) => q.eq('seriesId', series._id))
+    .take(20);
+  const next = dates.filter((e) => e.status === 'published' && e.startsAt > now).sort((a, b) => a.startsAt - b.startsAt)[0];
+  if (!next) return;
+  const { place, organizer } = await sourcesOf(ctx, series.placeId, series.organizerId);
+  if (!place && !organizer) return;
+  await ctx.db.patch(series._id, { announcedAt: now });
+  const tz = (await ctx.db.get(series.cityId))?.timezone ?? CITY_TZ;
+  // The push opens the next date: a series has no page of its own.
+  const news: News = { kind: 'series', id: next._id, title: series.title, placeId: place?._id };
+  if (place) await queue(ctx, place._id, news, tz);
+  if (organizer) await queue(ctx, organizer._id, news, tz);
+}
+
+/**
+ * Scheduled by `queue`: one push per follower for what the place or organizer published since. Each person once: who
+ * follows the place too hears an item under the place's name, not again under the organizer's.
+ * Age rules (docs/tech/AGE.md rule 8): nobody known to be under 16, and an alcohol deal only to people known to be old enough.
+ */
+export const flush = internalMutation({
+  args: { source: v.string() },
+  returns: v.null(),
+  handler: async (ctx, { source }) => {
+    const row = await ctx.db
+      .query('followNews')
+      .withIndex('by_source', (q) => q.eq('source', source))
+      .first();
+    if (!row) return null;
+    await ctx.db.delete(row._id);
+    const now = Date.now();
+    const placeId = ctx.db.normalizeId('places', source);
+    const organizerId = placeId ? null : ctx.db.normalizeId('organizers', source);
+    const place = placeId ? await ctx.db.get(placeId) : null;
+    const name = place ? (place.status === 'published' ? place.name : null) : ((await publicOrganizer(ctx, organizerId ?? undefined))?.name ?? null);
+    if (!name) return null;
+    // What is still live: something taken down within the window is no news.
+    const live: News[] = [];
+    for (const item of row.items) {
+      const doc = item.kind === 'deal' ? await ctx.db.get(item.id as Id<'deals'>) : await ctx.db.get(item.id as Id<'events'>);
+      if (doc && ('startsAt' in doc ? doc.status === 'published' && doc.startsAt > now : doc.status === 'active')) live.push(item);
+    }
+    if (!live.length) return null;
+    const followers = placeId
+      ? await ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', placeId)).take(FAN_OUT)
+      : await ctx.db.query('follows').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId!)).take(FAN_OUT);
+    const fansOf = new Map<string, Set<string>>();
+    if (organizerId) {
+      for (const id of new Set(live.flatMap((i) => (i.placeId ? [i.placeId] : [])))) {
+        fansOf.set(id, new Set((await ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', id)).take(FAN_OUT)).map((f) => f.userId)));
+      }
+    }
+    // People who hear the same items share one scheduled push.
+    const groups = new Map<string, { items: News[]; userIds: Id<'users'>[] }>();
+    for (const user of await Promise.all(followers.map((f) => ctx.db.get(f.userId)))) {
+      if (!user || pushTooYoung(user, now)) continue;
+      const age = ageOf(user, now);
+      const items = live.filter((i) => (!i.adult || (age !== undefined && isAdult(age))) && !(i.placeId && fansOf.get(i.placeId)?.has(user._id)));
+      if (!items.length) continue;
+      const key = items.map((i) => i.id).join();
+      const group = groups.get(key) ?? groups.set(key, { items, userIds: [] }).get(key)!;
+      group.userIds.push(user._id);
+    }
+    for (const { items, userIds } of groups.values()) {
+      const [first] = items;
+      const url = items.length === 1 || !placeId ? (first.kind === 'deal' ? `/p/${first.placeId}` : `/e/${first.id}`) : `/p/${placeId}`;
+      await pushTo(ctx, userIds, 'follow.news', { name, ...newsArgs(items) }, url);
+    }
+    return null;
+  },
+});
 
 /** Account deletion: every follow, of places and of organizers. */
 export async function removeUserFollows(ctx: MutationCtx, userId: Id<'users'>) {

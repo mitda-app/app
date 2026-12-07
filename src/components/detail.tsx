@@ -269,8 +269,11 @@ export function DetailPage({
  * pinned title of a tab root: a floating Liquid Glass capsule on iOS (solid before iOS 26), on Android the M3 Expressive
  * floating toolbar with the icon buttons and the filled button as an extended FAB beside it, a solid one over a hairline
  * on web. On iOS it is one of the screen's floating glass controls (PLATFORMS.md "Liquid Glass rules").
+ * @use The pinned bar of a page that is not a `DetailPage` but has one main action over a scrolling list (the surprise screen's "Das machen wir"): the caller pins it to the bottom edge and passes the inset as `bottom`.
+ * @not On a `DetailPage` (pass `bar`). A tab root (the plan tray). A second bar on one screen. Buttons at the end of a list (`Button` in content).
+ * @limit One filled `Button` (flex 1) and at most two quiet ones; on Android the quiet ones are `IconButton`s. One per screen: it counts as the screen's filled control.
  */
-function ActionBar({ bottom, children }: { bottom: number; children: ReactNode }) {
+export function ActionBar({ bottom, children }: { bottom: number; children: ReactNode }) {
   const { main, quiet } = os === 'android' ? splitBar(children) : { main: undefined, quiet: [] };
   if (main) {
     const p = main.props;

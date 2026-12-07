@@ -224,7 +224,7 @@ export const acceptInvite = mutation({
     await hit(ctx, `crewLink:${me._id}`, 20, DAY);
     await ctx.db.insert('crewLinks', { userId: me._id, mateId: owner._id });
     await ctx.db.insert('crewLinks', { userId: owner._id, mateId: me._id });
-    await pushTo(ctx, [owner._id], `${firstName(me.name) || 'Jemand'} ist jetzt in deiner Crew`, 'Über deinen Crew-Link dazugekommen.', '/crew');
+    await pushTo(ctx, [owner._id], 'crew.joined', { name: firstName(me.name) }, '/crew');
     return null;
   },
 });
@@ -299,7 +299,7 @@ export const notifyPlan = mutation({
     await hit(ctx, `crewPush:${me._id}`, 5, DAY);
     const crew = await crewOf(ctx, me);
     await ctx.db.patch(plan._id, { crewNotifiedAt: Date.now() });
-    await pushTo(ctx, crew.map((u) => u._id), `${firstName(me.name) || 'Deine Crew'} plant was`, 'Stimm ab, wo’s hingeht.', `/v/${token}`);
+    await pushTo(ctx, crew.map((u) => u._id), 'crew.plan', { name: firstName(me.name) }, `/v/${token}`);
     return crew.length;
   },
 });
@@ -440,7 +440,7 @@ export const setOut = mutation({
     await ctx.db.insert('crewOut', { userId: me._id, day, eventId: event?._id, joined: [] });
     // On and off again must not be a way to push the crew all evening.
     if (await tryHit(ctx, `crewOut:${me._id}:${day}`, 1, DAY)) {
-      await pushTo(ctx, crew.map((u) => u._id), `${firstName(me.name) || 'Jemand aus deiner Crew'} ist heute unterwegs`, event ? `${event.title}. Kommst du mit?` : 'Kommst du mit?', '/plans');
+      await pushTo(ctx, crew.map((u) => u._id), 'crew.out', { name: firstName(me.name), event: event?.title }, '/plans');
     }
     return null;
   },
@@ -462,7 +462,7 @@ export const joinOut = mutation({
     if (row.joined.length >= CREW_MAX) throw new ConvexError('full');
     await ctx.db.patch(row._id, { joined: [...row.joined, me._id] });
     // Once per person and night: taking it back and saying it again tells nobody twice.
-    if (await tryHit(ctx, `crewJoin:${me._id}:${row._id}`, 1, DAY)) await pushTo(ctx, [userId], `${firstName(me.name) || 'Jemand'} ist dabei`, 'Aus deiner Crew kommt jemand mit.', '/plans');
+    if (await tryHit(ctx, `crewJoin:${me._id}:${row._id}`, 1, DAY)) await pushTo(ctx, [userId], 'crew.coming', { name: firstName(me.name) }, '/plans');
     return null;
   },
 });
@@ -565,7 +565,7 @@ export const again = mutation({
     const mate = await ctx.db.get(mateId);
     if (!mate || blocked(me, mate)) return { crew: false };
     // The other one said yes first: they hear it now; this person sees it in the card.
-    await pushTo(ctx, [mateId], `Du und ${firstName(me.name) || 'jemand'} seid jetzt Crew`, 'Ihr wolltet beide wieder zusammen los.', '/crew');
+    await pushTo(ctx, [mateId], 'crew.mutual', { name: firstName(me.name) }, '/crew');
     return { crew: true };
   },
 });

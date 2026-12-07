@@ -28,6 +28,7 @@ import { dealCap } from './lib/redeem';
 import { env } from './lib/env';
 import { newShareToken } from './lib/plan';
 import { FORGET_AFTER } from './requests';
+import { requestApprovedMail, requestRejectedMail } from './lib/mail';
 import { mailTo } from './lib/send';
 import { sameName } from './lib/requests';
 import { DAY } from './lib/time';
@@ -450,17 +451,9 @@ export const approveRequest = mutation({
       );
     } else if (token && request.email) {
       const url = `${env.SITE_URL}/invite/${token}`;
-      await mailTo(ctx, request.email, `${request.venueName} ist bei mitda`, {
-        preheader: 'Legen Sie Ihr Konto an, dann gehört der Place Ihnen.',
-        title: 'Willkommen bei mitda.',
-        lines: [
-          `Wir haben ${request.venueName} angelegt. Mit dem Link legen Sie Ihr Konto an (eine E-Mail-Adresse reicht) und verwalten den Place ab dann selbst: Deals, Events, Öffnungszeiten.`,
-        ],
-        cta: { label: 'Konto anlegen ›', url },
-        after: ['Der Link gilt 14 Tage und nur einmal. Abgelaufen? Antworten Sie auf diese Mail, wir schicken einen neuen.'],
-        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} bei mitda angefragt haben.`,
-        formal: true,
-      });
+      // No account yet: German (lib/mail.ts).
+      const welcome = requestApprovedMail(request.venueName, url, 'de');
+      await mailTo(ctx, request.email, welcome.subject, welcome.mail);
     }
     return { organizerId, placeId, published };
   },
@@ -501,16 +494,8 @@ export const rejectRequest = mutation({
       await ctx.scheduler.runAfter(FORGET_AFTER, internal.requests.forget, {
         id: requestId,
       });
-      await mailTo(ctx, request.email, `Ihre Anfrage für ${request.venueName}`, {
-        preheader: 'Diesmal hat es leider nicht gepasst.',
-        title: 'Diesmal leider nicht.',
-        lines: [
-          `Wir können ${request.venueName} gerade nicht aufnehmen.${rejectReason ? ` Grund: ${rejectReason}` : ''}`,
-          'Wenn sich etwas ändert oder wir etwas falsch verstanden haben: Antworten Sie einfach auf diese Mail.',
-        ],
-        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} bei mitda angefragt haben.`,
-        formal: true,
-      });
+      const sorry = requestRejectedMail(request.venueName, rejectReason, 'de');
+      await mailTo(ctx, request.email, sorry.subject, sorry.mail);
     }
   },
 });

@@ -22,7 +22,7 @@ import { countFind, noteEdit } from './lib/findStats';
 import { checkEvent, labels, text } from './lib/manage';
 import { parseOpeningHours } from './lib/osmHours';
 import { applied, bestEvent, bestPlace, CLOSE_MS, differs, placeByName, wouldNotify, type Field } from './lib/match';
-import { adminTitle, pushTo } from './lib/notify';
+import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
 import { CITY_TZ, DAY, HOUR } from './lib/time';
 import { cached } from './lib/cache';
@@ -50,7 +50,7 @@ export async function tellAdmins(ctx: MutationCtx, body: string, urgent: boolean
     .query('users')
     .withIndex('by_admin', (q) => q.eq('isAdmin', true))
     .take(50);
-  await pushTo(ctx, admins.map((u) => u._id), adminTitle('Funde'), body, '/manage/admin?lane=find');
+  await pushTo(ctx, admins.map((u) => u._id), 'admin', { title: 'Funde', body }, '/manage/admin?lane=find');
 }
 
 const ask = (kind: NonNullable<Find['ask']>) => ({ ask: kind, askedAt: Date.now() });

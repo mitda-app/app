@@ -28,8 +28,11 @@ import { syncPushToken } from '@/utils/push';
 type Target = { placeId: string } | { organizerId: string };
 type Named = { _id: string; name: string };
 
-/** Whether you follow a place or an organizer, and the flip for it. `onFollowed` runs once a follow (not an unfollow) went through. */
-function useFollow(target: Target, onFollowed?: () => void) {
+/**
+ * Whether you follow a place or an organizer, and the flip for it. `onFollowed` runs once a follow (not an unfollow)
+ * went through, with whether a push can reach this phone (never on the web, not after a refused permission).
+ */
+function useFollow(target: Target, onFollowed?: (reachable: boolean) => void) {
   const following = useQuery(api.follows.state, target) ?? false;
   // Flips with the tap, so the haptic and the new label land in the same frame.
   const set = useMutation(api.follows.toggle).withOptimisticUpdate((store, args) => {
@@ -39,9 +42,10 @@ function useFollow(target: Target, onFollowed?: () => void) {
   const toggle = async () => {
     const now = await set(target as { placeId: Id<'places'> } | { organizerId: Id<'organizers'> }).catch(() => undefined);
     if (!now) return;
-    onFollowed?.();
     // A refusal changes nothing: still following, and the "Folge ich" filter works without pushes.
-    if (process.env.EXPO_OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted) syncPushToken();
+    const reachable = process.env.EXPO_OS !== 'web' && (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted;
+    if (reachable) syncPushToken();
+    onFollowed?.(reachable);
   };
   return { following, toggle };
 }
@@ -94,7 +98,11 @@ export function FollowButton({ name, gateName = name, style, ...target }: Target
   const gate = useGate();
   const toast = useToast();
   // A friendly moment, once per follow: the hand waves in the toast.
-  const { following, toggle } = useFollow(target, () => toast.show(name ? t('social.crew.followToastNamed', { name }) : t('social.crew.followToast'), { hand: true }));
+  // "Wir melden uns" only where a push can arrive; else where the news shows.
+  const { following, toggle } = useFollow(target, (reachable) => {
+    const key = reachable ? 'followToast' : 'followToastQuiet';
+    toast.show(name ? t(`social.crew.${key}Named`, { name }) : t(`social.crew.${key}`), { hand: true });
+  });
   const onPress = () => {
     if (!gate('follow', gateName)) return;
     haptic.select();
@@ -148,7 +156,7 @@ export function FollowSheet({ eventId }: { eventId?: string }) {
     );
   }
   return (
-    <Sheet title={t('social.crew.followSheetTitle')} body={t('social.crew.followSheetBody')}>
+    <Sheet title={t('social.crew.followSheetTitle')} body={t(process.env.EXPO_OS === 'web' ? 'social.crew.followSheetBodyQuiet' : 'social.crew.followSheetBody')}>
       {event ? (
         <Section>
           {event.place ? <FollowSwitch label={t('social.crew.followPlace', { name: event.place.name })} placeId={event.place._id} /> : null}

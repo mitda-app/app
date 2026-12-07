@@ -7,7 +7,7 @@
 1. **One voice.** One field, written by the venue. Admins can edit it; the venue sees that in the existing "approved with edits" notice. No public byline.
 2. **Imports get a draft, never the source's words.** The model writes a short summary in its own words from what a source says about the event. It is a draft: it goes live only when an admin accepts the find. Sources that publish on their own and the hourly "fill empty fields" step never write it. This extends PRODUCT §8.4 (facts only): the summary is ours, and a draft that repeats 8 or more words of the source in a row is thrown away (`copiedFrom`).
 3. **Review like everything else.** Events and series: the existing review (an untrusted venue's edit waits, a trusted venue's goes live and lands in the inbox's look lane). Places: an untrusted venue's description waits in `pendingChange` like a name or address change; a trusted venue's goes live and lands in the look lane; an admin's goes live.
-4. **English from v1.** After every save the model translates the text into the other app language.
+4. **English from v1.** After every save the model translates the text into the other app language. Since 1.45 the Wochenend-Drop's title, intro and blurbs get their English the same way ([MANAGE.md](MANAGE.md#wochenend-drop)).
 
 ## Data
 

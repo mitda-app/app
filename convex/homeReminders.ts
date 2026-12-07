@@ -23,6 +23,7 @@ import {
   type HeimwegState,
   type Step,
 } from './lib/reminder';
+import { langOf } from './lib/notify';
 import { expoSend, isExpoToken } from './lib/send';
 import { paginationOptsValidator } from 'convex/server';
 import { DAY, endOf, HOUR, MIN } from './lib/time';
@@ -166,7 +167,11 @@ export const create = internalMutation({
 
 export const load = internalQuery({
   args: { id: v.id('homeReminders') },
-  handler: (ctx, { id }) => ctx.db.get(id),
+  // `lang`: the language of the account the reminder was set with; a guest's device reads German.
+  handler: async (ctx, { id }) => {
+    const r = await ctx.db.get(id);
+    return r && { ...r, lang: langOf(r.userId && (await ctx.db.get(r.userId))?.lang) };
+  },
 });
 
 export const saved = internalMutation({
@@ -306,7 +311,7 @@ export const check = internalAction({
     }
     if (step === 'go') {
       await ctx.runMutation(internal.homeReminders.saved, { id, step, answer: r.answer, checked: false, reminded: r.reminded, changed: r.changed });
-      const copy = goCopy(r.answer, TZ, now);
+      const copy = goCopy(r.answer, TZ, now, r.lang);
       const state = toHeimwegState(r.answer, r.changed);
       if (!copy || !state) return;
       // "Jetzt los" only where no live surface says it. iOS: no Live Activity is attached. Android: the phone knows
@@ -321,7 +326,7 @@ export const check = internalAction({
       return;
     }
     const next = await ask(r);
-    const d = decide({ step, prev: r.answer, next, reminded: r.reminded, now, tz: TZ });
+    const d = decide({ step, prev: r.answer, next, reminded: r.reminded, now, tz: TZ, lang: r.lang });
     const changed = r.changed || d.change !== 'none';
     await ctx.runMutation(internal.homeReminders.saved, {
       id,

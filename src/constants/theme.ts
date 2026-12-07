@@ -143,16 +143,30 @@ export const mapBase = {
 } as const;
 /** MapLibre paint needs plain hex, not platform colors. Reads on the `mapBase` ground. */
 export const mapPalette = {
-  light: { label: '#1C1C1E', halo: '#FFFFFF', pinStroke: '#FFFFFF' },
-  dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF' },
+  light: { label: '#1C1C1E', halo: '#FFFFFF', pinStroke: '#FFFFFF', raised: canvas.light.surfaceRaised, onRaised: canvas.light.label },
+  dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF', raised: canvas.dark.surfaceRaised, onRaised: canvas.dark.label },
 } as const;
 /** MapLibre pins (Android circles, web markers). A deal pin is bigger with a thicker ring: its colour is the category's. */
 export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, dealScale: 1.3, focusRadius: 13, focusStroke: 3, focusScale: 1.6 } as const;
+/**
+ * A Place with nothing on that day (EventMap): a small dot in the base map's own label grey (`mapBase.minorLabel`) with a
+ * ring in `mapPalette.raised`, so it reads as tappable. `dim`: its opacity while the Place is closed. `zoom`: the
+ * MapLibre zoom from which the dots show; below it they would bury the day's pins.
+ */
+export const mapQuiet = { radius: 5, stroke: 2.5, text: 11, dim: 0.45, zoom: 14 } as const;
+/**
+ * A cluster below `mapQuiet.zoom` (EventMap): a raised disc (`mapPalette.raised`, a soft shadow of opacity `shadow`)
+ * with the number of Places in the label colour. `reach`: pins closer than this many points gather (a touch target).
+ * `step`: how many zoom levels a tap goes in where the map cannot say when the cluster opens (Apple Maps).
+ */
+export const mapCluster = { radius: 17, text: 13, reach: 44, step: 2, shadow: 0.25, shadowColor: '#000000', shadowGrow: 3 } as const;
 /**
  * A big site's area under its pin (EventMap, PinPicker): the pin's colour as a soft fill (`fill`: its opacity) with a thin
  * outline (`line`: its width). `mark`: the numbered dot of an entrance in the pin picker (radius, number size).
  */
 export const mapArea = { fill: 0.16, line: 1.5, mark: 9, markText: 11 } as const;
+/** Width of a Place's preview where it is a card over the map (a wide web window). */
+export const mapCard = 384;
 /** MapLibre camera: `city` shows the whole city, `pin` is close on a set pin (pin picker). */
 export const mapZoom = { city: 12.5, pin: 15 } as const;
 /** The pin picker's pin (Android): between a deal pin and a focused one. */
@@ -596,6 +610,8 @@ export const MaxWideWidth = 1240;
  * loading heading and of a row's two lines.
  */
 export const manageLayout = { nav: 200, list: 420, side: 330, map: 260, bar: { height: 96, width: 36 }, skeleton: { heading: 20, title: 18, line: 14 } } as const;
+/** The sign page of Mein Place (screens/manage/door-sign.tsx): the well's fixed height, and the A4 and A6 sheets' widths in it. */
+export const signPreview = { well: 274, door: 182, table: 138 } as const;
 /** Web only: room for the tab bar at the bottom (src/components/web-tabs.tsx). Native tab bars inset scroll views themselves. */
 export const tabBarInset = process.env.EXPO_OS === 'web' ? 72 : 0;
 // shortcut: the native tab bar's height is the platform default (iOS 49 pt, Material 80 dp), not measured; measure it if a tab bar ever changes size.
@@ -807,6 +823,7 @@ export const icons = {
   trash: icon('trash.fill', 'delete'),
   search: icon('magnifyingglass', 'search'),
   bell: icon('bell.fill', 'notifications'),
+  morning: icon('sunrise.fill', 'wb_twilight'), // "Der Morgen danach" in Einstellungen
   settings: icon('gearshape.fill', 'settings'),
   chart: icon('chart.bar.fill', 'bar_chart'),
   edit: icon('pencil', 'edit'),
@@ -842,6 +859,7 @@ export const icons = {
   info: icon('info.circle.fill', 'info'),
   terms: icon('doc.text.fill', 'description'),
   file: icon('doc.fill', 'draft'), // a mail's attachment
+  print: icon('printer.fill', 'print'), // the Place's sign and the month as a file (Mein Place)
   partnerTerms: icon('signature', 'signature'),
   thanks: icon('heart.fill', 'favorite'),
   costs: icon('eurosign.circle.fill', 'euro'), // "Was kostet mitda?"

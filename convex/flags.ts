@@ -21,7 +21,7 @@ import {
   type Who,
   versionNumber,
 } from './lib/flags';
-import { adminTitle, pushTo } from './lib/notify';
+import { pushTo } from './lib/notify';
 import { dayOf } from './lib/pulse';
 import { DAY } from './lib/time';
 import { flagRuleV } from './schema';
@@ -113,8 +113,8 @@ async function apply(ctx: MutationCtx, key: FlagKey, rule: FlagRule | null, user
     await pushTo(
       ctx,
       admins.filter((a) => a._id !== user._id || via === 'schedule').map((a) => a._id),
-      adminTitle('Schalter geändert'),
-      `${who}: ${key} → ${describe(rule)}`,
+      'admin',
+      { title: 'Schalter geändert', body: `${who}: ${key} → ${describe(rule)}` },
       '/manage/admin/flags',
     );
   }

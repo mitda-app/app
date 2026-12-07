@@ -258,6 +258,8 @@ export function ManageHome({ org }: { org: string }) {
   const recap = useQuery(api.recap.forOrganizer, mine && !staff ? { organizerId: org as Id<'organizers'>, now } : 'skip');
   // With the page too: the sign and the numbers sit above tonight's events and must not push them down.
   const red = useRedemptions(org);
+  // The scans of the printed signs (door-sign.tsx), one more number tile once there are any.
+  const scans = useQuery(api.scans.total, mine && !staff ? { organizerId: org, now } : 'skip');
   const { data } = red;
 
   if (membership && staff) {
@@ -275,8 +277,8 @@ export function ManageHome({ org }: { org: string }) {
       </Page>
     );
   }
-  if (!home || !check || !data || recap === undefined) return <HomeSkeleton />;
-  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} recap={recap} />;
+  if (!home || !check || !data || recap === undefined || scans === undefined) return <HomeSkeleton />;
+  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} recap={recap} scans={scans} />;
 }
 
 /**
@@ -285,7 +287,7 @@ export function ManageHome({ org }: { org: string }) {
  * Running: the sign of the night, the numbers, tonight's events, the deal switches, redemptions as they come in, the month.
  * Mounted once the page has loaded, so it can remember what it opened with.
  */
-function Today({ org, now, home, check, red, recap }: { org: string; now: number; home: Home; check: Check; red: Redemptions; recap: RecapData | null }) {
+function Today({ org, now, home, check, red, recap, scans }: { org: string; now: number; home: Home; check: Check; red: Redemptions; recap: RecapData | null; scans: number }) {
   const router = useRouter();
   const toast = useToast();
   const wide = useWide();
@@ -475,12 +477,12 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
 
   // For whoever stands behind the bar: only once there is a deal a guest could show.
   const sign =
-    deals.length > 0 || red.data.counts.month > 0 ? (
+    deals.length > 0 || red.data.counts.month > 0 || scans > 0 ? (
       <>
         {red.live ? <Signs signs={red.live.signs} /> : null}
-        {red.data.counts.month > 0 ? (
+        {red.data.counts.month > 0 || scans > 0 ? (
           <Block title={t('manage.shell.redemptions.numbers')}>
-            <Counts counts={red.data.counts} />
+            <Counts counts={red.data.counts} scans={scans} />
           </Block>
         ) : null}
       </>

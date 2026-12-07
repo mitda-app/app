@@ -10,6 +10,8 @@ import { claimKey, clearClaim } from './lib/inbox';
 import { normalEmail } from './lib/loginCode';
 import { hit, saltedHash, tryHit } from './lib/rateLimit';
 import { checkReport, decisionMail, NO_HOURS, OUTCOMES, REASON_MAX, venueSees } from './lib/report';
+import { reportReceiptMail } from './lib/mail';
+import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
 import { DAY } from './lib/time';
 const KEEP_CLOSED = 183 * DAY; // 6 months
@@ -76,21 +78,9 @@ export const send = internalMutation({
     // DSA Art. 16(4): confirm receipt. Without a mail key the report still counts. The note isn't quoted: the address is unverified.
     // At most 3 confirmations a day per address (salted hash, no raw address in the counter): the address is anyone's.
     if (email && (await tryHit(ctx, `flagMail:${await saltedHash(normalEmail(email))}`, 3, DAY))) {
-      await mailTo(
-        ctx,
-        email,
-        'Deine Meldung ist angekommen',
-        {
-          preheader: `Zu „${target.title}“. Wir schauen es uns an und melden uns.`,
-          title: 'Danke. Ist angekommen.',
-          lines: [
-            `Deine Meldung zu „${target.title}“ liegt jetzt bei uns. Ein Mensch schaut sie sich an, nichts wird automatisch entschieden.`,
-            'Was wir entschieden haben, schreiben wir dir an diese Adresse.',
-          ],
-          footer: 'Du hast nichts gemeldet? Dann ignorier die Mail einfach. Jemand hat deine Adresse ins Meldeformular getippt.',
-        },
-        30_000,
-      );
+      // An account reads its language; an address typed into the form by a guest gets German.
+      const receipt = reportReceiptMail(target.title, langOf(userId && (await ctx.db.get(userId))?.lang));
+      await mailTo(ctx, email, receipt.subject, receipt.mail, 30_000);
     }
   },
 });
@@ -161,7 +151,8 @@ export const resolve = mutation({
     if (reason && reason.length > REASON_MAX) throw new ConvexError('bad reason');
     if (report.email && !outcome) throw new ConvexError('needs outcome');
     if (report.email && outcome) {
-      const { subject, mail } = decisionMail((await targetOf(ctx, report))?.title ?? 'einem Eintrag, den es nicht mehr gibt', outcome, reason);
+      const lang = langOf(report.userId && (await ctx.db.get(report.userId))?.lang);
+      const { subject, mail } = decisionMail((await targetOf(ctx, report))?.title, outcome, reason, lang);
       await mailTo(ctx, report.email, subject, mail, 30_000);
     }
     await ctx.db.patch(id, { status: 'done', resolvedBy: user._id, resolvedAt: Date.now(), email: undefined, name: undefined });

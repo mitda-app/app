@@ -9,6 +9,7 @@ import { isExperimentStep } from './lib/flags';
 import { FUNNEL_STEPS } from './lib/plan';
 import { clientIp, saltedHash } from './lib/rateLimit';
 import { verifySvix } from './lib/reply';
+import { isBot } from './lib/scans';
 
 const http = httpRouter();
 
@@ -128,13 +129,14 @@ async function png(ctx: ActionCtx, req: Request, maxAge: number, render: () => P
   return new Response(image, { headers: { 'Content-Type': 'image/png', 'Cache-Control': `public, max-age=${maxAge}`, 'Access-Control-Allow-Origin': '*' } });
 }
 
-/** Share card PNG (link preview + option B image). /card?t=<shareToken> */
+/** Share card PNG. /card?t=<shareToken>: 1200×630 for the link preview; with `&f=p` 1080×1350, the picture of option B. */
 http.route({
   path: '/card',
   method: 'GET',
   handler: httpAction(async (ctx, req) => {
-    const token = (new URL(req.url).searchParams.get('t') ?? '').slice(0, 64);
-    return png(ctx, req, 300, () => ctx.runAction(internal.card.render, { token }));
+    const q = new URL(req.url).searchParams;
+    const token = (q.get('t') ?? '').slice(0, 64);
+    return png(ctx, req, 300, () => ctx.runAction(internal.card.render, { token, portrait: q.get('f') === 'p' }));
   }),
 });
 
@@ -159,6 +161,23 @@ http.route({
     // An hour: crawlers fetch it once per share; a changed event shows its new card after that.
     return png(ctx, req, 3600, () => ctx.runAction(internal.card.og, { kind: (q.get('k') ?? '').slice(0, 8), id: (q.get('id') ?? '').slice(0, 64) }));
   }),
+});
+
+/** A Place's printed sign as a picture (convex/doorSign.tsx): /doorsign?c=<code, with `t` for the table card>&bw=1&l=de|en */
+http.route({
+  path: '/doorsign',
+  method: 'GET',
+  handler: httpAction(async (ctx, req) => {
+    const q = new URL(req.url).searchParams;
+    // A day: the code never changes, only a renamed Place makes a new picture.
+    return png(ctx, req, 86400, () => ctx.runAction(internal.doorSign.render, { segment: (q.get('c') ?? '').slice(0, 16), bw: q.get('bw') === '1', lang: (q.get('l') ?? '').slice(0, 2) }));
+  }),
+});
+
+/** One scan of a printed sign (convex/scans.ts), sent by the page behind mitda.de/s/<code>. Previews and crawlers are not scans. */
+postRoute('/scan', async (ctx, body, req) => {
+  if (isBot(req.headers.get('user-agent'))) return;
+  await ctx.runMutation(internal.scans.count, { segment: strOf(body)('code').slice(0, 16), ipHash: await ipOf(req) });
 });
 
 /**

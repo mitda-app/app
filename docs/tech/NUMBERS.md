@@ -50,7 +50,7 @@ Things that write nothing are counted through the existing `POST /funnel` as `us
 | `search` | a query became active |
 | `filter` | `setFilters` (feed) |
 | `mapPin` | a pin was opened |
-| `shareItem` | `shareLink` (events, places, plans, lists, evenings) |
+| `shareItem` | `shareLink` (events, places, lists, evenings). A plan counts on its own, see below |
 | `calendar` | `useAddToCalendar` |
 | `route` | `openDirections` / `openInMaps` (every way into the maps app) |
 | `surprise` | "Überrasch mich" opened |
@@ -62,6 +62,8 @@ Things that write nothing are counted through the existing `POST /funnel` as `us
 | `feedback` | Konto's "Feedback an uns" opened |
 
 A new step: add it to `USE_STEPS`, call `trackUse`, add its label (`manage.admin.pulse` in `src/i18n/manage/admin.ts`).
+
+A plan sent to the group is not a `use_` step: `planLink` and `planImage` (`SHARE_STEPS`) count every send, through the same `POST /funnel` ([SHARING.md](SHARING.md#measuring)).
 
 ## The off switch
 
@@ -77,6 +79,8 @@ Einstellungen → "Nutzung mitzählen" (1.45) is the objection under Art. 21 GDP
 ## The page
 
 `pulse.adminStats({ now })`, admins only: live numbers from one scan of `installs` (newest 5000; beyond that `truncated` and the page says "lower bound"), history from the counter rows (30 days, 8 weeks, 6 months). The page sends a clock that ticks every 2 minutes, so "online" stays the last 15 minutes while the page is open. A week's return share shows a dash until its last new install has had the 1 / 7 / 28 days.
+
+"Teilen und abstimmen" on the page comes from the same counter rows, so the query reads nothing more: `shares` (a plan sent as a link, as picture and text) and `funnel` (the vote page's `open → voted → offer → signin → account → store`, [CONVERSION.md](CONVERSION.md#funnel)), each over 7 and 30 days; a funnel row also says its share of the step before it over 30 days, a dash when that step is 0.
 
 ## Limits, known
 

@@ -68,6 +68,8 @@ New tables: `organizers`, `memberships`, `invites`, `requests`, `eventSeries`, `
 | `convex/manage.ts` | Venue-side: my organizers, home, place/event/deal editing |
 | `convex/team.ts` | Members and invites |
 | `convex/series.ts` | Repeating events and the daily job |
+| `convex/scans.ts`, `convex/doorSign.tsx`, `convex/lib/scans.ts` | The printed sign: its code, its picture, its scans |
+| `convex/recap.ts`, `convex/lib/recap.ts`, `convex/lib/recapCsv.ts` | The monthly recap and the month as a file |
 | `src/app/manage/`, `src/screens/manage/` | Screens |
 | `src/app/invite/[token].tsx` | Invite landing page |
 
@@ -79,6 +81,27 @@ New tables: `organizers`, `memberships`, `invites`, `requests`, `eventSeries`, `
 - **How it counts** (`convex/lib/recap.ts`, `summarize`): one group per *activated* redemption (in front of staff, as a fee would count), by the night it belongs to; `prev` is the month before up to the same day of the month; `weeknights` is Mon–Thu. Counted on read (`SCAN` rows, `truncated` past it).
 - **"Was kostet mitda?"** (`/manage/[org]/costs`, route in the Place tab like the guide, `src/screens/manage/costs.tsx`; rows on "Heute" and the Place tab): the founding certificate signed by Felix and Leon, four promises, what stays free with real counts (places, followers, upcoming published events), the three stops (now free · announcement 2 months ahead · your yes, or deals pause), and the way into the conversation with us.
 - **Founding partners:** a venue's number is its place in the order its city accepted venues (`foundingNumber`). Setting `FEES_ANNOUNCED_AT` (ms, Convex env) ends founding status: venues accepted after it get no number, and the certificate drops the founding sentence.
+
+## The sign (2026-12-07)
+
+Mock-up: [v145-karte-schild.html](../design/mockups/v145-karte-schild.html), section B. A Place prints a sign with a QR code for its door (A4) or its tables (A6); the code leads to the Place's public page ([PRODUCT.md §13](../PRODUCT.md#13-growth)).
+
+- **Where:** Place tab → the group with the public link → "Schild mit QR-Code" (`place.tsx`), which opens `/manage/[org]/sign/[id]` (`door-sign.tsx`, built on `FormScreen` for its pinned button). A Place that is not public shows the row with "Geht, sobald dein Place live ist." and no action. Managers and up (`gateManager`).
+- **The paper** is one picture for the preview and the print, drawn by the server (`convex/doorSign.tsx`, `GET /doorsign?c=<code>&bw=1&l=de|en`, the share card's fonts and wordmark, the per-IP picture limit): the headline, one line with the Place's name, the code black on white with four modules of quiet zone, the address to type, the wordmark. No deal, no price, no "kostenlos": a deal can pause, paper cannot. "Schwarz-weiß" drops the ground. Door: 1654 × 2339 px (A4 at 200 dpi); table: 1240 × 1748 px (A6 at 300 dpi).
+- **Printing:** the web loads the picture into a hidden frame whose page sets the paper size and no margins, and opens the browser's print dialog (`src/utils/print.web.ts`). A phone downloads the picture and hands it to the share sheet (print, save, send).
+- **The address is permanent:** `mitda.de/s/<code>` for the door, `mitda.de/s/<code>t` for the table (`convex/lib/scans.ts`: `signPath`, `parseSign`). The code is five characters, made the first time the sign page opens (`scans.ensureCode`), stored on the place (`places.signCode`) and never changed, so paper survives a rename. `src/app/s/[code].tsx` resolves it (`scans.resolve`, public Places only), counts the scan and shows `/p/<id>`; an unknown code is the 404.
+- **What is stored about a scan:** one counter per Place, sign (door or table) and UTC day (`signScans`). No account, no device, no IP, no time of day. The count goes through `POST /scan` (`convex/http.ts`): a request without a browser's user agent (link previews, crawlers, scripts: `isBot`) is not counted, an IP is counted at most 60 times in 10 minutes (the usual salted-hash `rateLimits` row), and nothing is sent while "Nutzung mitzählen" is off.
+- **Where the numbers show:** on the sign page, "Scans · letzte 30 Tage" with Tür and Tisch side by side ("Noch keine Scans. Häng’s auf." before the first); on "Heute" the tile "Schild-Scans in 30 Tagen" among the numbers, only once there are scans (`scans.total`).
+- **Limits:** the redirect is the app's page, not a server redirect, so a guest waits for the page to load before the Place shows; Android and iOS open `/s/` in the browser (no app link for it). A day counter cannot tell two scans by one guest from two guests. A phone on the web prints through the same hidden frame, which iOS Safari may print as the whole page.
+
+## The month as a file (2026-12-07)
+
+Owner decision: a CSV everywhere and a print view on the web, for the Vorstand or the accountant.
+
+- **Where:** the redemptions page (`/manage/[org]/redemptions`), block "Monat als Datei" (`MonthFile` in `recap.tsx`), for each of the last twelve months that has counted groups (`recap.months`); "Dein Monat" on "Heute" has a row that leads there. "Tabelle (CSV)" opens the share sheet on a phone and downloads on the web; "Drucken oder als PDF sichern" is web only (the browser's print dialog saves the PDF).
+- **What is in it** (`convex/lib/recapCsv.ts`, pure, tested; data from `recap.exportMonth`): a header block (the Place, the month, groups, people, groups Monday to Thursday, trial runs) and one row per activated redemption: date and time of the activation in the city's time, the night it counts for (a Saturday 00:30 belongs to Friday), the deal, the tier, the group size, the perk, and "Probelauf" for the venue's own team. Trial rows are listed and left out of every sum, as in the recap. A venue with several Places gets a Place column. No guest name, account or device.
+- **Format:** semicolons, CRLF and a UTF-8 byte order mark: Excel on a German system splits on the semicolon (the comma is its decimal mark) and only reads UTF-8 umlauts with the mark; Numbers reads both. German column names and dates (07.12.2026) in a German app, English names and ISO dates in an English one. A cell that begins like a formula gets an apostrophe.
+- **Limits:** counted on read like the recap (`SCAN` rows per month and for the list of months). Months older than the last twelve with groups are not offered.
 
 ## Not in v1 (and why)
 
@@ -227,7 +250,7 @@ Blocked activations return `{ blocked }` instead of throwing, so the security ev
 
 ### Wochenend-Drop
 
-`drops`: title, intro, up to 7 picks (event or place, each with a blurb), `publishAt`, status draft / scheduled / published. Admins edit it in the dashboard; a cron publishes due drops and pushes to users with `dropOptIn` (the push text never names alcohol, AGE.md). The app shows the current drop at the top of the feed and on `/drop`. Before it is out, `/drop` (native) offers "Sag mir Bescheid": it turns `dropOptIn` on through the same `useDropOptIn` hook as the switch in Einstellungen (OS permission first; guests get the sign-in sheet), and once on shows a quiet line instead. The web has no push, so there it only leads to the feed.
+`drops`: title, intro, up to 7 picks (event or place, each with a blurb), `publishAt`, status draft / scheduled / published. Admins edit it in the dashboard; a cron publishes due drops and pushes to the region's users with `dropOptIn` (the push text never names alcohol, AGE.md). The push goes to the people of the drop's region only (`users.cityId`, the region the app shows; an account without one counts for the first region) and is read in pages of 500 opted-in accounts (`drop.fanOut`, index `users.by_drop`), so no transaction grows with the number of accounts. **English (2026-12-07):** title, intro and blurbs are written in German; after every save that changed them the model writes the English (`drop.translate`, stored as `drops.en` with the German it was made from), as for descriptions ([DESCRIPTIONS.md](DESCRIPTIONS.md) decision 4). The editor shows it under "English" and on each pick's sheet, where an admin can correct it; a later change to the German translates again. `drop.current` takes the app's `lang` and returns the English while it is that of today's German (a pick without an English line keeps its German one); the push carries the title in each recipient's language. No model key or a translation that isn't there yet: German shows. The app shows the current drop at the top of the feed and on `/drop`. Before it is out, `/drop` (native) offers "Sag mir Bescheid": it turns `dropOptIn` on through the same `useDropOptIn` hook as the switch in Einstellungen (OS permission first; guests get the sign-in sheet), and once on shows a quiet line instead. The web has no push, so there it only leads to the feed.
 
 ### Admin screens
 

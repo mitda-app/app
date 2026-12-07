@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { buildEvening, eventPriceLevel, legBetween, placeStopType, type Candidate, type Evening, type Options } from './surprise.ts';
+import { buildEvening, dealCounts, eventPriceLevel, legBetween, placeAgeMin, placeStopType, type Candidate, type Evening, type Options } from './surprise.ts';
 
 const MIN = 60_000;
 const NOW = Date.UTC(2026, 10, 27, 17); // 18:00 Berlin
@@ -190,4 +190,43 @@ test('kept stops stay through a reshuffle, budget and vibe aside; unworkable one
   const cands = [place('b1', 'bar', 0), event('e1', 180, 1), place('b2', 'bar', 2), place('b3', 'bar', 3, { price: 3 })];
   for (const seed of [1, 2, 3, 4, 5]) assert.ok(build(cands, { seed, keep: ['b3'] }).stops.some((s) => s.id === 'b3'));
   assert.ok(build(cands, { keep: ['gone'] }).stops.length > 1);
+});
+
+test('"Weniger davon": a turned-down category is a stop only when the evening needs it', () => {
+  const quiz = event('e1', 180, 1, { less: true });
+  // Another event does the job: the turned-down one stays out, whatever the shuffle.
+  for (const seed of [1, 2, 3, 4, 5]) {
+    const top = build([place('b1', 'bar', 0), quiz, event('e2', 180, 2), place('b2', 'bar', 3)], { seed });
+    assert.ok(top.stops.every((s) => s.id !== 'e1'), JSON.stringify(top.stops));
+  }
+  // Without it there is no evening: it is taken rather than leaving single picks.
+  const only = build([place('b1', 'bar', 0, { less: true }), event('e2', 180, 1)]);
+  assert.equal(only.single, undefined);
+  assert.ok(only.stops.some((s) => s.id === 'b1'));
+  // What the guest kept stays.
+  const kept = build([place('b1', 'bar', 0), quiz, event('e2', 180, 2), place('b2', 'bar', 3)], { keep: ['e1'] });
+  assert.ok(kept.stops.some((s) => s.id === 'e1'));
+});
+
+test('a place stands in for its age rule: club from 18, bar and beer garden from 16', () => {
+  assert.equal(placeAgeMin(['club', 'bar']), 18);
+  assert.equal(placeAgeMin(['bar']), 16);
+  assert.equal(placeAgeMin(['beergarden', 'food']), 16);
+  assert.equal(placeAgeMin(['cafe']), undefined);
+  assert.equal(placeAgeMin(['food']), undefined);
+});
+
+test('a deal counts by the age of the planner:the alcohol-free variant when too young, none without one', () => {
+  const shots = { ageMin: 18, tiers: [{ minGroupSize: 4 }] };
+  assert.equal(dealCounts(shots, 4, undefined), true); // unknown sees everything
+  assert.equal(dealCounts(shots, 4, 19), true);
+  assert.equal(dealCounts(shots, 3, 19), false); // the group is too small
+  assert.equal(dealCounts(shots, 4, 15), false);
+  assert.equal(dealCounts({ requiresAge18: true, tiers: [{ minGroupSize: 2 }] }, 4, 17), false); // rows from before `ageMin`
+  // The variant holds only the tiers that have one.
+  const both = { ageMin: 16, titleAlcoholFree: 'Limo für alle', tiers: [{ minGroupSize: 4 }, { minGroupSize: 6, perkAlcoholFree: 'Limo' }] };
+  assert.equal(dealCounts(both, 4, 15), false);
+  assert.equal(dealCounts(both, 6, 15), true);
+  assert.equal(dealCounts(both, 4, 16), true);
+  assert.equal(dealCounts({ tiers: [{ minGroupSize: 2 }] }, 2, 14), true); // no alcohol: for everyone
 });

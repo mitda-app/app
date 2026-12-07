@@ -12,6 +12,8 @@ import { env } from './lib/env';
 import { isEmail, normalEmail } from './lib/loginCode';
 import { checkCoords, text } from './lib/manage';
 import { caller, hit } from './lib/rateLimit';
+import { requestReceivedMail } from './lib/mail';
+import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
 import { DAY, HOUR } from './lib/time';
 
@@ -119,16 +121,9 @@ export const apply = mutation({
     const userId = await authUserId(ctx);
     if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
     await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields });
-    await mailTo(ctx, email, 'Ihre Anfrage ist da', {
-      preheader: `Wir melden uns zu ${fields.venueName}, meist innerhalb von zwei Werktagen.`,
-      title: 'Danke. Ist angekommen.',
-      lines: [
-        `Wir schauen uns ${fields.venueName} an und melden uns, meist innerhalb von zwei Werktagen. Passt alles, kommt von uns ein Link, mit dem Sie Ihr Konto anlegen und loslegen.`,
-      ],
-      after: [{ text: 'Was mitda für Places kostet und was nicht:', link: { label: 'Partnerbedingungen', url: `${env.SITE_URL}/legal/partners` } }],
-      footer: 'Sie haben nichts angefragt? Dann antworten Sie kurz auf diese Mail, wir löschen die Anfrage.',
-      formal: true,
-    });
+    // Signed in: the account's language. Else German (the form's address has no account).
+    const receipt = requestReceivedMail(fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
+    await mailTo(ctx, email, receipt.subject, receipt.mail);
     return 'sent';
   },
 });

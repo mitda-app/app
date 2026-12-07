@@ -8,7 +8,8 @@ import type { MutationCtx, QueryCtx } from './_generated/server';
 import { internalAction, internalMutation, mutation, query } from './_generated/server';
 import { audit, gateManager, requireAdmin, requireUser } from './lib/access';
 import { env } from './lib/env';
-import { notifyOrganizer, notifyUser } from './lib/notify';
+import { conversationMail } from './lib/mail';
+import { langOf, notifyOrganizer, notifyUser, type Lang } from './lib/notify';
 import { hit } from './lib/rateLimit';
 import { BODY_MAX, cap, subjectOf } from './lib/reply';
 import { mailTo } from './lib/send';
@@ -470,28 +471,18 @@ export const fanOut = internalMutation({
     const path = 'organizerId' in of ? `/manage/${of.organizerId}/messages` : '/manage';
     // A mail contact has no dashboard: the answer is a plain mail. Without a reply domain an answer goes to our sender
     // address, which comes in the same way and finds this conversation by the sender.
-    const photoLine = m.attachments?.length ? [m.attachments.length === 1 ? 'Dazu ein Foto, in Mein Place zu sehen.' : `Dazu ${m.attachments.length} Fotos, in Mein Place zu sehen.`] : [];
-    const contact = {
-      preheader: summary(m),
-      title: 'Antwort von mitda.',
-      lines: [m.body || summary(m)],
-      after: ['Antworte einfach auf diese Mail.'],
-      footer: 'Du bekommst diese Mail, weil du uns geschrieben hast.',
-    };
-    const mail = 'email' in of ? contact : {
-      preheader: summary(m),
-      title: 'Neue Nachricht von mitda.',
-      lines: [...(m.body ? [m.body] : []), ...photoLine, ...(m.about ? [`Es geht um: ${m.about.title}`] : [])],
-      cta: { label: 'In Mein Place öffnen ›', url: `${env.SITE_URL}${path}` },
-      after: [replyTo ? 'Antworte einfach auf diese Mail oder in Mein Place.' : 'Antworte in Mein Place.'],
-      footer: 'organizerId' in of ? 'Du bekommst diese Mail, weil du einen Place bei mitda verwaltest.' : 'Du bekommst diese Mail, weil du bei mitda einen Place angefragt hast.',
-    };
-    // A plain letter: the same words without the poster, signed by the one of us who wrote. A contact needs no "answer
-    // to this mail" line: it is one.
     const writer = m.plain && m.userId ? firstName((await ctx.db.get(m.userId))?.name) : undefined;
-    const plain = m.plain && { plain: true, signature: writer ? `Viele Grüße\n${writer} von mitda` : 'Viele Grüße\ndein mitda-Team', ...('email' in of && { after: [] }) };
+    // The frame in each recipient's language (the message itself is as we wrote it); an address without an account reads German.
+    const mailIn = (lang: Lang) =>
+      conversationMail(
+        { body: m.body ?? '', summary: summary(m), photos: m.attachments?.length ?? 0, about: m.about?.title, url: `${env.SITE_URL}${path}`, replyByMail: !!replyTo, contact: 'email' in of, venue: 'organizerId' in of, plain: !!m.plain, writer: writer || undefined },
+        lang,
+      );
+    const people = await recipients(ctx, of);
+    const langs = new Map<string, Lang>();
+    for (const p of people) if (p.email) langs.set(p.email, langOf(p.userId && (await ctx.db.get(p.userId))?.lang));
     // `thread.email`: a contact that was moved onto this venue keeps getting our answers.
-    const emails = new Set([...(await recipients(ctx, of)).map((p) => p.email), thread.email].filter((e): e is string => !!e));
-    await Promise.all([...emails].map((to) => mailTo(ctx, to, m.subject ?? subjectOf(m.body || summary(m)), { ...mail, ...plain }, 2000, { replyTo })));
+    const emails = new Set([...people.map((p) => p.email), thread.email].filter((e): e is string => !!e));
+    await Promise.all([...emails].map((to) => mailTo(ctx, to, m.subject ?? subjectOf(m.body || summary(m)), mailIn(langs.get(to) ?? 'de'), 2000, { replyTo })));
   },
 });

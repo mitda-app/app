@@ -95,7 +95,7 @@ export function usePlaceFields(place: Fields | undefined, name: string, pending 
 /**
  * The tab "Place" (/manage/[org]/place) and /manage/[org]/place/[id], which opens on that place: the place as a tile of
  * fact cells, each filled or changed where it is and saved on its own (docs/tech/ADMIN.md "The fact contract"; a cell
- * says so when its change waits for us). Below it the public page, Presse & Posts, open reports, the team, what mitda costs and the guide.
+ * says so when its change waits for us). Below it the public page with the printed sign, Presse & Posts, open reports, the team, what mitda costs and the guide.
  */
 export function ManagePlace({ org, id }: { org: string; id?: string }) {
   const router = useRouter();
@@ -144,6 +144,7 @@ export function ManagePlace({ org, id }: { org: string; id?: string }) {
 
 /** One place of the venue: a rejected change with its reason on top, the tile, then everything around it. */
 function OnePlace({ org, placeId }: { org: string; placeId: string }) {
+  const router = useRouter();
   const toast = useToast();
   const shareLink = useShareLink();
   // Status, name and the reason of a rejected change. The cells load themselves (`facts.place`) and stay live.
@@ -173,10 +174,14 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
           <ListRow icon="eye" title={t('manage.shell.viewPublic')} href={publicPath as Href} />
           <ListRow icon="share" title={t('manage.shell.sharePublic')} onPress={share} />
           <ListRow icon="copy" title={t('manage.shell.copyPublic')} onPress={copy} />
+          {/* The printed sign for the door or the tables (door-sign.tsx). */}
+          <ListRow icon="qr" title={t('manage.sign.row')} subtitle={t('manage.sign.rowHint')} onPress={() => router.push(`/manage/${org}/sign/${place._id}` as Href)} />
         </Section>
       ) : (
         <Section>
           <ListRow icon="eyeOff" title={t('manage.shell.notPublic')} subtitle={t('manage.shell.notPublicHint')} />
+          {/* Already there, so the venue knows it is coming: paper for a page nobody can open would be a dead end. */}
+          <ListRow icon="qr" title={t('manage.sign.row')} subtitle={t('manage.sign.rowNotLive')} />
         </Section>
       )}
       <LinksSection placeId={place._id} />

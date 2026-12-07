@@ -4,8 +4,9 @@ import * as Linking from 'expo-linking';
 import { router } from 'expo-router';
 import { Share } from 'react-native';
 
+import type { ShareStep } from '@convex/lib/pulse';
 import { visitorPlatform } from '@/utils/app-links';
-import { trackUse } from '@/utils/funnel';
+import { track, trackUse } from '@/utils/funnel';
 import { haptic } from '@/utils/haptics';
 import { WEB_ORIGIN } from '@/utils/origins';
 import { storyUrl } from '@/utils/site';
@@ -22,9 +23,12 @@ export const publicUrl = (path: string) => (WEB_ORIGIN ? WEB_ORIGIN + path : Lin
  * a desktop browser copies the link (its share dialog is not what anyone expects there), and shares only if copying is
  * refused. Returns 'copied' so the caller can show an inline confirmation (haptics are never the only feedback), and
  * 'failed' when neither worked.
+ * `sent`: a plan's link (docs/tech/SHARING.md "Measuring"). It counts as that step instead of the generic `shareItem`,
+ * and only once the system's share went out: not when it was dismissed (iOS and the web say so; Android never does, so
+ * there an opened sheet counts), and not for a copy.
  */
-export async function shareLink(path: string, title: string): Promise<'shared' | 'copied' | 'failed'> {
-  trackUse('shareItem');
+export async function shareLink(path: string, title: string, sent?: ShareStep): Promise<'shared' | 'copied' | 'failed'> {
+  if (!sent) trackUse('shareItem');
   const url = publicUrl(path);
   if (web && !(visitorPlatform() && navigator.share)) {
     if (await copyLink(path)) return 'copied';
@@ -33,11 +37,13 @@ export async function shareLink(path: string, title: string): Promise<'shared' |
   try {
     if (web) await navigator.share({ title, url });
     // iOS shows `url` as a rich link; Android only reads `message`.
-    else await Share.share(process.env.EXPO_OS === 'ios' ? { url, message: title } : { message: `${title}\n${url}`, title });
+    else if ((await Share.share(process.env.EXPO_OS === 'ios' ? { url, message: title } : { message: `${title}\n${url}`, title })).action === Share.dismissedAction) return 'shared';
   } catch (e) {
     // Dismissed: nothing to do. The web's share refused for another reason (no permission, gesture spent): copy instead.
     if (web && (e as Error | undefined)?.name !== 'AbortError') return (await copyLink(path)) ? 'copied' : 'failed';
+    return 'shared';
   }
+  if (sent) track(sent);
   return 'shared';
 }
 

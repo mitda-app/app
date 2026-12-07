@@ -237,8 +237,7 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
   const p = usePoster();
   const yes = async () => {
     haptic.tap();
-    const granted =
-      process.env.EXPO_OS === 'web' ? true : (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted;
+    const granted = (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted;
     if (granted) syncPushToken();
     onDone(granted);
   };
@@ -343,7 +342,9 @@ export function Setup() {
 
   // Decided once per visit: only without a name from Apple/Google. `name` is set once the step was answered.
   const askName = !me.name || name !== undefined;
-  const steps: Step[] = askName ? ['name', 'interests', 'drop'] : ['interests', 'drop'];
+  // The Drop comes as a push, and the web has none: the question is asked in the app only (Einstellungen has the switch).
+  const web = process.env.EXPO_OS === 'web';
+  const steps: Step[] = [...(askName ? (['name'] as const) : []), 'interests', ...(web ? [] : (['drop'] as const))];
   const current = step ?? steps[0];
   const save = async (args: Parameters<typeof update>[0], next: Step) => {
     setError(false);
@@ -378,7 +379,7 @@ export function Setup() {
           <InterestsStep
             initial={interestsOf(me)}
             // Every sticker picked, by the button or by hand, means "everything".
-            onDone={(interests) => save({ interests, allInterests: interests.length === CATEGORIES.length }, 'drop')}
+            onDone={(interests) => save({ interests, allInterests: interests.length === CATEGORIES.length, ...(web && { done: true }) }, web ? 'done' : 'drop')}
           />
         ) : current === 'drop' ? (
           <DropStep name={shownName} onDone={(dropOptIn) => save({ dropOptIn, done: true }, 'done')} />

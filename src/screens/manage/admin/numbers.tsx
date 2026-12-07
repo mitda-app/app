@@ -172,6 +172,27 @@ function Spans({ week, month }: { week: number; month: number }) {
   );
 }
 
+/** One step of the vote page's funnel: its count over 7 and 30 days, and how much of the step before it is (30 days). */
+function Step({ step, before }: { step: Pulse['funnel'][number]; before: Pulse['funnel'][number] | undefined }) {
+  // The first step has nothing before it, and a share of nothing says nothing.
+  const share = before?.month ? percent.format(step.month / before.month) : '–';
+  return (
+    <ListRow
+      title={t(`manage.admin.pulse.funnelStep.${step.step}`)}
+      trailing={
+        <Figures
+          label={t('manage.admin.pulse.funnelFigures', { week: step.week, month: step.month, share })}
+          items={[
+            { value: count(step.week), caption: t('manage.admin.pulse.d7') },
+            { value: count(step.month), caption: t('manage.admin.pulse.d30') },
+            { value: share, caption: t('manage.admin.pulse.ofBefore') },
+          ]}
+        />
+      }
+    />
+  );
+}
+
 /** A plain count at the end of a row. */
 function Count({ value }: { value: number }) {
   return (
@@ -276,6 +297,20 @@ export function AdminNumbers() {
                     </Section>
                   </Block>
                 )}
+
+                {/* Counted on their own, so they show before the first install is: which way plans go out, and what the page does with them. */}
+                <Block title={t('manage.admin.pulse.voting')}>
+                  <Section title={t('manage.admin.pulse.shared')}>
+                    {pulse.shares.map((s) => (
+                      <ListRow key={s.step} title={t(`manage.admin.pulse.share.${s.step}`)} trailing={<Spans week={s.week} month={s.month} />} />
+                    ))}
+                  </Section>
+                  <Section title={t('manage.admin.pulse.funnel')} footer={t('manage.admin.pulse.funnelHint')}>
+                    {pulse.funnel.map((step, i) => (
+                      <Step key={step.step} step={step} before={pulse.funnel[i - 1]} />
+                    ))}
+                  </Section>
+                </Block>
 
                 <Block title={t('manage.admin.pulse.doing')}>
                   <Section title={t('manage.admin.pulse.made')}>

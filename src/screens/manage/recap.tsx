@@ -1,18 +1,26 @@
+import { useConvex, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
+import { useState } from 'react';
 import { View, type ViewStyle } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { exportTable, toCsv, toHtml, type ExportLabels } from '@convex/lib/recapCsv';
 import { Card } from '@/components/card';
-import { ListRow, Section } from '@/components/form';
-import { Swap } from '@/components/motion';
+import { ChoiceChips, ListRow, Section } from '@/components/form';
+import { Appear, Swap } from '@/components/motion';
 import { Illustration } from '@/components/screen-state';
 import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
+import { useToast } from '@/components/toast';
 import { Button } from '@/components/button';
 import { brandSurface, colors, radius, recap as size, space } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { formatCents, monthNames, weekdayName } from '@/utils/format';
+import { haptic } from '@/utils/haptics';
+import { printHtml } from '@/utils/print';
+import { saveCsv } from '@/utils/save-csv';
 
 import { Block } from './page';
 
@@ -35,8 +43,66 @@ export function Recap({ data, noDeal, go }: { data: RecapData; noDeal: boolean; 
       <Swap id={month ? 'month' : 'first'}>{month ? <MonthCard data={data} /> : <FirstMonth data={data} noDeal={noDeal} onDeal={go('deal/new')} />}</Swap>
       <Section>
         <ListRow icon="costs" title={t('manage.costs.recap.row')} subtitle={t(month ? 'manage.costs.recap.rowHint' : 'manage.costs.recap.rowHintEmpty')} onPress={go('costs')} />
+        {/* The way to the file (`MonthFile` on the redemptions page), once this month or the last has groups to report. */}
+        {month || data.prev > 0 ? <ListRow icon="file" title={t('manage.sign.export.row')} subtitle={t('manage.sign.export.rowHint')} onPress={go('redemptions')} /> : null}
       </Section>
     </Block>
+  );
+}
+
+// shortcut: the last twelve months with groups; older ones need a month picker of their own once a venue asks.
+const MAX_MONTHS = 12;
+const monthLabel = (month: string) => `${monthNames[Number(month.slice(5)) - 1]} ${month.slice(0, 4)}`;
+/** The file's words in the reader's language: German column names for German accounts, English for English. */
+const fileLabels = (): ExportLabels => ({
+  ...(['title', 'place', 'month', 'groups', 'people', 'weeknights', 'trials', 'yes'] as const).reduce((all, key) => ({ ...all, [key]: t(`manage.sign.export.file.${key}`) }), {} as Pick<ExportLabels, 'title' | 'place' | 'month' | 'groups' | 'people' | 'weeknights' | 'trials' | 'yes'>),
+  columns: (['date', 'time', 'night', 'site', 'deal', 'tier', 'groupSize', 'perk', 'trial'] as const).reduce((all, key) => ({ ...all, [key]: t(`manage.sign.export.file.columns.${key}`) }), {} as ExportLabels['columns']),
+  deletedDeal: t('manage.shell.redemptions.deletedDeal'),
+  monthName: monthLabel,
+  weekday: (isoDay) => weekdayName(isoDay),
+  german: i18n.locale.startsWith('de'),
+});
+
+/**
+ * "Monat als Datei" on the redemptions page (docs/tech/MANAGE.md "The month as a file"): a month with groups as a CSV
+ * (the share sheet on a phone, a download on the web) and, on the web, as a page for the print dialog, which saves a PDF.
+ * One row per activated group, nothing about a guest. Nothing shows until a month has groups.
+ */
+export function MonthFile({ org }: { org: string }) {
+  const convex = useConvex();
+  const toast = useToast();
+  const months = useQuery(api.recap.months, { organizerId: org as Id<'organizers'> })?.slice(0, MAX_MONTHS);
+  const [picked, setPicked] = useState<string>();
+  if (!months || months.length === 0) return null;
+  const month = months.find((m) => m.month === picked) ?? months[0];
+  // Asked when the file is wanted, so the page holds no second copy of a month it only lists.
+  const make = (hand: (table: ReturnType<typeof exportTable>) => Promise<void>) => async () => {
+    try {
+      const data = await convex.query(api.recap.exportMonth, { organizerId: org as Id<'organizers'>, month: month.month });
+      if (!data) throw new Error('month');
+      await hand(exportTable(data, fileLabels()));
+    } catch {
+      haptic.error();
+      toast.show(t('manage.sign.export.failed'));
+    }
+  };
+  const subtitle = t('manage.sign.export.month', { month: monthLabel(month.month), groups: t('manage.sign.export.groups', { count: month.groups }) });
+  return (
+    // Arrives with its own query, at the foot of the page: it fades in and pushes nothing.
+    <Appear>
+      <Block title={t('manage.sign.export.title')} hint={t('manage.sign.export.hint')}>
+        {months.length > 1 ? (
+          <Section>
+            <ChoiceChips single options={months.map((m) => ({ value: m.month, label: monthLabel(m.month) }))} value={[month.month]} onChange={([next]) => (next ? setPicked(next) : undefined)} />
+          </Section>
+        ) : null}
+        <Section>
+          <ListRow icon="file" title={t('manage.sign.export.csv')} subtitle={`${subtitle} · ${t('manage.sign.export.csvHint')}`} onPress={make((table) => saveCsv(t('manage.sign.export.fileName', { month: month.month }), toCsv(table)))} />
+          {/* The browser's print dialog saves a PDF; a phone's share sheet has no such page. */}
+          {process.env.EXPO_OS === 'web' ? <ListRow icon="print" title={t('manage.sign.export.print')} subtitle={subtitle} onPress={make((table) => printHtml(toHtml(table)))} /> : null}
+        </Section>
+      </Block>
+    </Appear>
   );
 }
 

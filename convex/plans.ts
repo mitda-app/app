@@ -15,7 +15,7 @@ import { pushTo } from './lib/notify';
 import { checkName, checkToken, dealNews, duringEvent, isOver, leading, MAX_VOTE_ROWS, MAX_VOTERS, newManageLink, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, spendManageKey, tally, type Viewer } from './lib/plan';
 import { caller, countersOf, saltedHash, tryHit, tryHits } from './lib/rateLimit';
 import { firstName, isAdult } from './lib/social';
-import { CITY_TZ, DAY, deWhen, HOUR, MIN, wallClock } from './lib/time';
+import { CITY_TZ, DAY, HOUR, MIN, wallClock } from './lib/time';
 import { isToken } from './lib/token';
 import { eveningStop } from './schema';
 
@@ -149,10 +149,10 @@ type Stop = NonNullable<Doc<'plans'>['stops']>[number];
 async function stopRow(ctx: QueryCtx, stop: Stop, city: Doc<'cities'> | null, dealAge: number | undefined) {
   const base = { _id: stop.id, kind: stop.kind, at: stop.at, end: stop.end ?? null };
   const item = await publishedItem(ctx, stop);
-  if (!item) return { ...base, gone: true, title: null, placeName: null, isFree: false, priceMin: null, priceLevel: null, categories: [], deal: null, lat: null, lng: null, image: null, noImage: false, credit: null, crop: null };
+  if (!item) return { ...base, gone: true, title: null, placeName: null, isFree: false, priceMin: null, priceLevel: null, categories: [], deal: null, address: null, lat: null, lng: null, image: null, noImage: false, credit: null, crop: null };
   const place = item.place;
   const deal = place && city ? await dealAt(ctx, place._id, stop.at, city.timezone) : null;
-  const shared = { ...base, gone: false, deal: deal && planDeal(deal, dealAge), lat: place?.lat ?? null, lng: place?.lng ?? null };
+  const shared = { ...base, gone: false, deal: deal && planDeal(deal, dealAge), address: place?.address ?? null, lat: place?.lat ?? null, lng: place?.lng ?? null };
   return item.kind === 'place'
     ? { ...shared, title: item.place.name, placeName: null, isFree: item.place.tags.includes('free'), priceMin: null, priceLevel: item.place.priceLevel, categories: item.place.categories, ...(await imageFor(ctx, item.place)) }
     : { ...shared, title: item.event.title, placeName: place?.name ?? null, isFree: item.event.isFree, priceMin: item.event.priceMin ?? null, priceLevel: null, categories: item.event.categories, ...(await imageFor(ctx, item.event, place)) };
@@ -228,6 +228,8 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
         cancelled: !live,
         moved: null,
         placeName: null,
+        // For the calendar entry of a fixed plan (1.45).
+        address: live ? place.address : null,
         lat: live ? place.lat : null,
         lng: live ? place.lng : null,
         endsAt: null,
@@ -263,6 +265,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
           // Moved after the plan was made (convex/changes.ts): guests without an account get no push, the page tells them.
           moved: event.changed && event.changed.at > plan._creationTime ? { time: event.changed.time, place: event.changed.place } : null,
           placeName: place?.name ?? null,
+          address: place?.address ?? null,
           // "Wie komm ich heim?" for the fixed option (docs/tech/TRANSIT.md): from where, after when.
           lat: place?.lat ?? null,
           lng: place?.lng ?? null,
@@ -364,17 +367,9 @@ export const lock = mutation({
     if (!winner) throw new ConvexError('no votes');
     await ctx.db.patch(plan._id, { status: 'locked', ...(winner.kind === 'place' ? { winnerPlaceId: winner._id } : { winnerId: winner._id }) });
 
-    const when = deWhen(winner.startsAt, city?.timezone ?? CITY_TZ);
     const told = new Set([plan.creatorId, ...votes.map((vote) => vote.userId)].filter((id): id is Id<'users'> => id !== undefined && id !== userId));
-    // A place that won is the title itself: just the time then.
-    // The mail goes to web voters, who have no push: it says it's the only one, so it never reads as the start of a newsletter.
-    await pushTo(ctx, [...told], `Steht fest: ${winner.title}`, [when, winner.placeName].filter(Boolean).join(' · '), `/v/${token}`, {
-      title: 'Steht fest.',
-      lines: [[winner.title, when, winner.placeName].filter(Boolean).join(' · '), 'Jetzt nur noch hingehen.'],
-      cta: 'Zum Plan ›',
-      after: ['Wer noch kommt und wo genau es ist, steht im Plan.'],
-      footer: 'Du hast bei diesem Plan abgestimmt, darum sagen wir dir, wie er ausgeht. Mehr Mails dazu kommen nicht.',
-    });
+    // A place that won is the title itself: just the time then. An account no push reaches (a web voter) gets the result by mail.
+    await pushTo(ctx, [...told], 'plan.fixed', { title: winner.title, place: winner.placeName ?? undefined, at: winner.startsAt, tz: city?.timezone ?? CITY_TZ }, `/v/${token}`);
   },
 });
 
@@ -483,9 +478,15 @@ export const vote = internalMutation({
     const { options } = await view(ctx, plan, { userId: null });
     // The deal is the news when this vote moved it (a tier reached, one short); else who is in front.
     const front = leading(options);
-    // One evening has no front runner.
-    const news = dealNews(options, picks) ?? (front && !plan.stops ? `Vorn: ${front.title}` : 'Schau, wie es steht.');
-    await pushTo(ctx, [plan.creatorId], `${displayName} ${out ? 'kann diesmal nicht' : 'hat abgestimmt'}`, news, `/v/${args.token}`);
+    // One evening has no front runner. The first answer of a plan also goes by mail to a planner no push reaches (the web).
+    await pushTo(
+      ctx,
+      [plan.creatorId],
+      'plan.vote',
+      { name: displayName, out: out ? 1 : undefined, news: dealNews(options, picks) ?? undefined, newsEn: dealNews(options, picks, 'en') ?? undefined, front: front && !plan.stops ? front.title : undefined },
+      `/v/${args.token}`,
+      { mail: !before.some((row) => row.userId !== plan.creatorId && row.guestToken !== plan.creatorGuest) },
+    );
   },
 });
 

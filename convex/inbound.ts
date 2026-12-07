@@ -11,6 +11,7 @@ import type { MutationCtx } from './_generated/server';
 import { internalAction, internalMutation, internalQuery, mutation } from './_generated/server';
 import { audit, requireAdmin } from './lib/access';
 import { env } from './lib/env';
+import { guessLang, receivedMail } from './lib/mail';
 import { tryHit } from './lib/rateLimit';
 import { addressOf, AUTO_HEADERS, BODY_MAX, cap, contactBody, cutQuote, isAutoReply, RAW_MAX, replyToken, textOf } from './lib/reply';
 import { post, threadFor } from './lib/thread';
@@ -21,13 +22,6 @@ import { claimKey, clearClaim } from './lib/inbox';
 const MAX_ATTEMPTS = 5;
 const BACKOFF_MS = 5_000;
 const MAILS_PER_HOUR = 30; // per thread: a looping mail client must not flood a conversation
-const RECEIPT = {
-  preheader: 'Wir melden uns, sobald wir sie gelesen haben.',
-  title: 'Angekommen.',
-  lines: ['Danke für deine Nachricht. Sie ist bei uns, und wir antworten dir so bald wie möglich.'],
-  after: ['Willst du noch etwas ergänzen? Antworte einfach auf diese Mail.'],
-  footer: 'Du bekommst diese Mail, weil du uns geschrieben hast.',
-};
 
 /** From the webhook: one row per Resend mail id (retries of the same event are no-ops), then the body is fetched. */
 export const accept = internalMutation({
@@ -179,7 +173,9 @@ export const file = internalMutation({
       // mailer at someone else. Auto-Submitted keeps their autoresponder from answering the receipt.
       if (a.dmarc !== 'fail' && (await tryHit(ctx, `mailack:${own._id}`, 1, DAY))) {
         const replyTo = env.REPLY_DOMAIN ? `t-${own.token}@${env.REPLY_DOMAIN}` : undefined;
-        await mailTo(ctx, email, 'Deine Nachricht ist angekommen', RECEIPT, 2000, { replyTo, headers: { 'Auto-Submitted': 'auto-replied' } });
+        // In the language they wrote in (lib/mail.ts `guessLang`): the one mail to an address without an account that is not German by rule.
+        const receipt = receivedMail(guessLang(body));
+        await mailTo(ctx, email, receipt.subject, receipt.mail, 2000, { replyTo, headers: { 'Auto-Submitted': 'auto-replied' }, standIn: true });
       }
       return posted;
     }

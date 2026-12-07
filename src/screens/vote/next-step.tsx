@@ -24,10 +24,11 @@ import { track } from '@/utils/funnel';
 import { store } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { magicLinkError } from '@/utils/magic-link';
+import { planEntry } from '@/screens/plans/calendar';
 import { people } from '@/utils/people';
 import { publicUrl } from '@/utils/share';
 
-import { body, bold, leaders, optionPath, optionWhere, web, type PlanView, type useVote } from './options';
+import { body, bold, leaders, web, type PlanView, type useVote } from './options';
 
 // Holds this page's path while the sign-in offer shows: the emailed link comes back here (src/app/auth/link.tsx), and a sign-in that comes back (OAuth reloads the page) counts once as 'account'.
 export const ASKED = 'mitda.next.asked';
@@ -202,7 +203,7 @@ export function NextStep({ plan, vote }: Props) {
   if (!said && !winner) return null;
   const calendar =
     winner && !winner.cancelled ? (
-      <AddToCalendar id={winner._id} path={optionPath(winner)} title={winner.title} startsAt={winner.startsAt} endsAt={winner.endsAt} location={optionWhere(winner) ?? undefined} />
+      <AddToCalendar {...planEntry(plan.token, winner, plan.evening?.stops)} />
     ) : null;
   // Fixed without an answer of yours: the date is all there is to take along.
   if (!said && !isAuthenticated) return calendar;

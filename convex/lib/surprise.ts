@@ -4,6 +4,7 @@
 // fill the gaps, places start on the quarter hour, deals pull a start to their first quarter. Each leg is walk or transit;
 // the best route wins (stops minus leg minutes minus sameness), one evening.
 import { metersBetween, walkMinutes as walkMin } from '../../src/utils/near.ts';
+import { dealAgeMin, fitsAge } from './age.ts';
 import { EVENT_MS, MIN } from './time.ts';
 import type { Mode } from './transit.ts';
 import type { Setting } from './weather.ts';
@@ -33,6 +34,8 @@ export type Candidate = {
   /** Places with known opening hours: open from … to without a break. Unset = hours unknown. */
   open?: (from: number, to: number) => boolean;
   followed?: boolean; // the user follows this place
+  /** "Weniger davon": one of its categories was turned down. A stop only when the evening can't be built without it. */
+  less?: boolean;
   hype?: number; // 0–1
 };
 
@@ -164,6 +167,16 @@ export function buildEvening(candidates: Candidate[], o: Options): Evening | nul
 }
 
 function pick(candidates: Candidate[], o: Options): Evening | null {
+  // "Weniger davon" (RANKING.md): first without the turned-down categories. What the guest picked themselves stays.
+  const wanted = candidates.filter((c) => !c.less || c.id === o.startId || o.keep?.includes(c.id));
+  if (wanted.length < candidates.length) {
+    const liked = byHours(wanted, o);
+    if (liked && !liked.single) return liked;
+  }
+  return byHours(candidates, o);
+}
+
+function byHours(candidates: Candidate[], o: Options): Evening | null {
   const known = candidates.filter((c) => c.kind === 'event' || c.open || c.id === o.startId);
   if (known.length < candidates.length) {
     const strict = build(known, o);
@@ -354,6 +367,26 @@ function build(candidates: Candidate[], o: Options): Evening | null {
 
 /** A bar or the like: a stop of a Kneipentour, a place to pre-drink. A café is neither. */
 export const isPub = (categories: readonly string[]) => categories.some((c) => c === 'bar' || c === 'beergarden');
+
+/**
+ * AGE.md for a stop: places carry no age rule of their own, so their kind stands in. A club is a stop from 18, a bar or
+ * beer garden from 16 (the ages someone may be there without a guardian); a café or a restaurant for everyone.
+ */
+export const placeAgeMin = (categories: readonly string[]) => (categories.includes('club') ? 18 : isPub(categories) ? 16 : undefined);
+
+/**
+ * Does this deal count for a group of `groupSize` whose planner is `age` (AGE.md rule 3)? Old enough or unknown: any
+ * tier the group reaches. Too young: only the alcohol-free variant, which holds the tiers that have one (lib/deals.ts
+ * `publicDeal`); without one the deal is not theirs.
+ */
+export function dealCounts(
+  deal: { ageMin?: number; requiresAge18?: boolean; titleAlcoholFree?: string; tiers: readonly { minGroupSize: number; perkAlcoholFree?: string }[] },
+  groupSize: number,
+  age: number | undefined,
+) {
+  const tiers = fitsAge({ ageMin: dealAgeMin(deal) }, age) ? deal.tiers : deal.titleAlcoholFree ? deal.tiers.filter((t) => t.perkAlcoholFree) : [];
+  return tiers.some((t) => t.minGroupSize <= groupSize);
+}
 
 /** Stop type of a place by category; null = not an evening stop. */
 export function placeStopType(categories: string[]): StopType | null {

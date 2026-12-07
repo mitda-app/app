@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { render } from './mail.ts';
+import { conversationMail, guessLang, loginMail, render, waitlistMail } from './mail.ts';
 
 test('render: user text is escaped, only http(s) links', () => {
   const { html } = render({ preheader: 'p', title: '<b>Bar & Co</b>', lines: ['"x"'], cta: { label: 'Go', url: 'javascript:alert(1)' }, footer: 'f' });
@@ -46,4 +46,36 @@ test('render plain: no poster or button, links in the text, signature, legal foo
   assert.ok(html.includes('Öffnen: <a href="https://mitda.de/m"') && html.includes('Viele Grüße<br>Felix von mitda'));
   assert.ok(html.includes('https://mitda.de/legal/imprint'));
   assert.ok(text.includes('Öffnen: https://mitda.de/m') && text.includes('Felix von mitda\n\n--\nmitda · mitda.de'));
+});
+
+test('render en: the frame is English, in html and text', () => {
+  const { html, text } = render({ lang: 'en', preheader: 'p', title: 't', lines: [], cta: { label: 'Go ›', url: 'https://mitda.de/i' }, footer: 'f' }, 'https://mitda.de');
+  assert.ok(html.includes('<html lang="en">') && html.includes('Button not working? Open <a href="https://mitda.de/i"'));
+  for (const part of [html, text]) {
+    assert.ok(part.includes('Are you mitda?') && part.includes('Questions? Just reply to this mail or write to'));
+    assert.ok(!/Bist du|Antworte einfach|Impressum|Datenschutz/.test(part));
+  }
+  assert.ok(text.includes('Privacy: https://mitda.de/legal/privacy'));
+  // Unset = German, as before.
+  assert.ok(render({ preheader: 'p', title: 't', lines: [], footer: 'f' }, 'https://mitda.de').html.includes('<html lang="de">'));
+});
+
+test('mail texts: German is the source, English on request', () => {
+  assert.equal(loginMail('123456', 'https://mitda.de/x', 'de').subject, '123456 ist dein Code für mitda');
+  const en = loginMail('123456', 'https://mitda.de/x', 'en');
+  assert.equal(en.subject, '123456 is your code for mitda');
+  assert.equal(en.mail.lang, 'en');
+  assert.equal(en.mail.code, '123456');
+  assert.equal(waitlistMail('https://mitda.de/warteliste?t=a', 'https://mitda.de', 'en').mail.title, 'One more click.');
+  const plain = conversationMail({ body: 'Hi', summary: 'Hi', photos: 0, replyByMail: true, contact: true, venue: false, plain: true, writer: 'Felix' }, 'en');
+  assert.equal(plain.signature, 'Best regards\nFelix from mitda');
+  assert.deepEqual(plain.after, []);
+});
+
+test('guessLang: German unless English clearly leads', () => {
+  assert.equal(guessLang('Hello, we are a bar and would like to be on your app. Thanks and regards'), 'en');
+  assert.equal(guessLang('Hallo, wir sind eine Bar und wären gern dabei. Viele Grüße'), 'de');
+  assert.equal(guessLang('Hi'), 'de');
+  assert.equal(guessLang(''), 'de');
+  assert.equal(guessLang('Hallo, ich habe eine Frage zu The Pub und dem Quiz for you.'), 'de');
 });

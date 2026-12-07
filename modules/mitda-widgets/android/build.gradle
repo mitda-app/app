@@ -1,0 +1,34 @@
+// Compose compiler set up as @expo/ui does it (Glance widgets are Compose code); the rest as modules/heimweg-live.
+buildscript {
+  repositories {
+    mavenCentral()
+  }
+  dependencies {
+    classpath("org.jetbrains.kotlin.plugin.compose:org.jetbrains.kotlin.plugin.compose.gradle.plugin:${kotlinVersion}")
+  }
+}
+
+apply plugin: 'com.android.library'
+apply plugin: 'expo-module-gradle-plugin'
+apply plugin: 'org.jetbrains.kotlin.plugin.compose'
+
+group = 'de.mitda.widgets'
+version = '1.0.0'
+
+android {
+  namespace "expo.modules.mitdawidgets"
+  defaultConfig {
+    versionCode 1
+    versionName '1.0.0'
+  }
+  buildFeatures {
+    compose true
+  }
+}
+
+dependencies {
+  // Exactly the version expo-widgets brings: its Gradle plugin swaps glance-appwidget for a fork in every project
+  // and refuses any other androidx.glance version.
+  implementation "androidx.glance:glance:1.2.0"
+  implementation "androidx.glance:glance-appwidget:1.2.0"
+}

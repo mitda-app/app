@@ -71,6 +71,8 @@ export function Get() {
                 <Button key={p} accessibilityRole="link" icon="external" label={t(`get.${p}`)} onPress={() => open(p)} style={{ minHeight: control.lg }} />
               ))}
             </View>
+            {/* This tab stays open behind the store. iOS hands the plan to no install (CONVERSION.md "Link einfügen"). */}
+            {token ? <P enter={4}>{t('planTab.getTip')}</P> : null}
           </View>
         ) : (
           <View {...m('in', 3)}>

@@ -1,6 +1,6 @@
 import { CITY_TZ } from '@convex/lib/time';
 
-import { notesFor, type CalendarEntry } from './ics';
+import { ALARM_MIN, notesFor, type CalendarEntry } from './ics';
 
 /**
  * "In den Kalender" on iOS and Android: the system's own new-event editor, filled in. The person saves it there, so the
@@ -16,6 +16,8 @@ export async function addToCalendar(e: CalendarEntry) {
     endDate: new Date(e.endsAt),
     location: e.location,
     notes: notesFor(e),
+    // shortcut: iOS only. Android's insert intent carries no reminder (the calendar app applies the person's own default); insert the event ourselves, with the permission, if that ever matters.
+    alarms: [{ relativeOffset: -ALARM_MIN }],
     timeZone: CITY_TZ, // the city's, as in src/utils/format.ts
   });
 }

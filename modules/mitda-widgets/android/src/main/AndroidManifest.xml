@@ -1,0 +1,24 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <application>
+    <receiver android:name="expo.modules.mitdawidgets.HeuteAbendReceiver" android:exported="false" android:label="@string/mitda_widget_tonight_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/mitda_widget_tonight" />
+    </receiver>
+    <receiver android:name="expo.modules.mitdawidgets.AlsNaechstesReceiver" android:exported="false" android:label="@string/mitda_widget_next_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/mitda_widget_next" />
+    </receiver>
+    <receiver android:name="expo.modules.mitdawidgets.CrewReceiver" android:exported="false" android:label="@string/mitda_widget_crew_name">
+      <intent-filter>
+        <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+      </intent-filter>
+      <meta-data android:name="android.appwidget.provider" android:resource="@xml/mitda_widget_crew" />
+    </receiver>
+    <!-- The widgets' own alarm: the next card is due. -->
+    <receiver android:name="expo.modules.mitdawidgets.WidgetTickReceiver" android:exported="false" />
+  </application>
+</manifest>

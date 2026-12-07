@@ -11,7 +11,9 @@ import { de as links } from './links';
 import { de as live } from './live';
 import { de as manage } from './manage';
 import { de as near } from './near';
+import { de as notifications } from './notifications';
 import { de as planPlace } from './plan-place';
+import { de as planTab } from './plan-tab';
 import { de as privacy } from './privacy';
 import { de as report } from './report';
 import { de as signIns } from './sign-ins';
@@ -36,6 +38,8 @@ export const de = {
     count: { one: '1 Sache', other: '%{count} Sachen' },
     picks: { forYou: 'Für dich', recommended: 'Tipps' },
     dealsTitle: 'Mit Gruppen-Deal',
+    freeTitle: 'Kostenlos heute',
+    laterTitle: 'Bald',
     timeline: { tonight: 'Der ganze Abend', day: 'Der ganze Tag', weekend: 'Das ganze Wochenende' },
     group: { day: 'Tagsüber', evening: 'Ab 18:00', night: 'Ab 21:00', late: 'Spät' },
     surpriseAsk: 'Keine Lust zu suchen?',
@@ -148,11 +152,11 @@ export const de = {
   },
   map: {
     title: 'Karte',
-    emptyOther: 'An dem Tag ist nichts auf der Karte.',
     events: { one: '1 Event', other: '%{count} Events' },
-    empty: 'Fürs Wochenende ist noch nichts auf der Karte.',
-    emptyTonight: 'Heute ist hier nichts los.',
-    toWeekend: 'Zum Wochenende',
+    // A cluster on the map, for screen readers: it counts Places, never people.
+    cluster: { one: '1 Place', other: '%{count} Places' },
+    // Over the day's events in a Place's preview: "Heute hier", "Sa. hier".
+    here: '%{day} hier',
     credits: 'Kartendaten und Lizenzen',
     zoomIn: 'Vergrößern',
     zoomOut: 'Verkleinern',
@@ -185,6 +189,11 @@ export const de = {
     soonBody: 'mitda gibt’s noch nicht überall. Wir arbeiten dran, bald kommen mehr Städte dazu.',
     extras: 'Extras',
     category: 'Kategorie',
+    price: 'Preis',
+    priceMax: 'bis %{euro} €',
+    priceNote: 'Ohne Preisangabe ist nicht dabei.',
+    outdoor: 'Draußen',
+    student: 'Studi-freundlich',
     all: 'Alles',
     events: 'Events',
     places: 'Places',
@@ -231,6 +240,7 @@ export const de = {
     maps: 'In Karten öffnen',
     showOnMap: 'Auf Karte zeigen',
     route: 'Route',
+    view: 'Ansehen',
   },
   common: {
     notFound: 'Nicht gefunden. Vielleicht wurde es entfernt.',
@@ -403,6 +413,8 @@ export const de = {
     tonight: 'Heute Abend',
     closed: 'Beendet',
     signInHint: 'Mit Konto kriegst du eine Mitteilung, sobald jemand abstimmt, und siehst deine Pläne auf jedem Handy.',
+    // The web has no push: an account there gets a mail for the first vote and the result (docs/tech/MAIL.md).
+    signInHintWeb: 'Mit Konto kriegst du eine Mail, wenn die erste Stimme da ist und wenn der Plan feststeht, und siehst deine Pläne auf jedem Handy.',
   },
   vote: {
     title: 'Abstimmung',
@@ -473,8 +485,6 @@ export const de = {
     interestsCount: '%{count} ausgesucht',
     interestsNone: 'Noch nichts ausgesucht',
     allHint: 'Auch alles, was neu dazukommt.',
-    drop: "Wochenend-Drop",
-    dropHint: "Donnerstags um 17 Uhr: 5 Tipps fürs Wochenende.",
     interestsEmpty: "Noch nichts ausgesucht. Sag uns, worauf du Bock hast.",
     signOut: 'Abmelden',
     signOutTitle: 'Abmelden?',
@@ -574,10 +584,14 @@ export const de = {
   nudge: {
     round: { title: 'Komm mit. Dafür brauchst du ein Konto.', body: 'Dann weiß die Runde, wer kommt, und du erfährst sofort, ob’s klappt.' },
     save: { title: 'Merk’s dir. Auf jedem Handy.', body: 'Mit Konto bleibt deine Liste, und du kannst sie mit einem Link teilen.' },
-    follow: { title: 'Verpass nichts von deinen Places.', body: 'Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.' },
+    follow: { title: 'Verpass nichts von deinen Places.', body: 'Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.', bodyWeb: 'Mit Konto bleibt, wem du folgst. In der App sagen wir dir Bescheid, wenn dort was Neues ansteht.' },
     vote: { title: 'Willst du wissen, wie’s ausgeht?', body: 'Mit Konto erfährst du, wofür sich alle entschieden haben.' },
     deal: { title: 'Den Deal willst du nicht verlieren.', body: 'Mit Konto hast du Deals und Pläne immer dabei, auf jedem Handy.' },
-    plan: { title: 'Dein Plan ist raus. Wer stimmt ab?', body: 'Mit Konto kriegst du eine Mitteilung, sobald jemand abstimmt, und siehst deine Pläne auf jedem Handy.' },
+    plan: {
+      title: 'Dein Plan ist raus. Wer stimmt ab?',
+      body: 'Mit Konto kriegst du eine Mitteilung, sobald jemand abstimmt, und siehst deine Pläne auf jedem Handy.',
+      bodyWeb: 'Mit Konto kriegst du eine Mail, wenn die erste Stimme da ist und wenn der Plan feststeht, und siehst deine Pläne auf jedem Handy.',
+    },
     less: less.nudge,
     visit: visits.nudge,
   },
@@ -714,7 +728,7 @@ export const de = {
     interestsTitle: 'Worauf hast du Bock?',
     interestsHint: 'Tipp an, was dich rausholt. Kannst du jederzeit ändern.',
     dropTitle: 'Der Wochenend-Drop.',
-    dropBody: 'Jeden Donnerstag um 17 Uhr: 5 Tipps fürs Wochenende, mit Deals. Mehr schicken wir nicht.',
+    dropBody: 'Jeden Donnerstag um 17:00: 5 Tipps fürs Wochenende, mit Deals. Mehr schicken wir nicht.',
     dropPreviewTitle: '%{name}, dein Wochenende ist da.',
     dropPreviewTitleAnon: 'Dein Wochenende ist da.',
     dropPreviewBody: '5 Tipps, 2 Deals. Schau rein, bevor’s voll wird.',
@@ -825,7 +839,7 @@ export const de = {
     label: 'Wochenend-Drop',
     picks: { one: '1 Tipp', other: '%{count} Tipps' },
     emptyTitle: 'Der Wochenend-Drop ist noch im Ofen.',
-    emptyBody: 'Donnerstag, 17 Uhr: frische Tipps fürs Wochenende.',
+    emptyBody: 'Donnerstag, 17:00: frische Tipps fürs Wochenende.',
     notify: 'Sag mir Bescheid',
     notifyDone: 'Wir melden uns am Donnerstag.',
     notifyOn: 'Du bekommst Bescheid, wenn er da ist.',
@@ -848,10 +862,8 @@ export const de = {
   // Android notification channels in the system settings (src/utils/push.ts).
   push: {
     default: { name: 'Allgemein', hint: 'Mitteilungen von mitda' },
-    drop: { name: 'Wochenend-Drop', hint: 'Donnerstags: das Beste fürs Wochenende' },
-    plans: { name: 'Pläne und Runden', hint: 'Abstimmungen, Zusagen und was deine Crew vorhat' },
-    places: { name: 'Places und Events', hint: 'Änderungen und Neues von Places und Events, denen du folgst' },
   },
+  notifications,
   tips,
   // Live Activity / Android Live Update for the way home: ./live.ts. Way home in plans and Überrasch mich: ./evening.ts
   live,
@@ -881,6 +893,8 @@ export const de = {
   less,
   // A place as an option of a plan: ./plan-place.ts
   planPlace,
+  // "Braucht dich" and "Link einfügen" on the Pläne tab: ./plan-tab.ts
+  planTab,
   // A yes/no on one evening, a past evening, refusals and the planner's own link on the vote page: ./ask.ts
   ask,
   // "Presse & Posts": ./links.ts

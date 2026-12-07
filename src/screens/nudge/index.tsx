@@ -35,7 +35,8 @@ export function Nudge({ from }: { from: NudgeTrigger }) {
       kind="moment"
       hero={<WavingHand size={markSize.md} wave={1} />}
       title={t(`nudge.${from}.title`)}
-      body={t(`nudge.${from}.body`)}>
+      // The web has no push: where a promise needs one, it says what is true there (`bodyWeb`).
+      body={t(`nudge.${from}.${process.env.EXPO_OS === 'web' ? 'bodyWeb' : 'body'}`, { defaultValue: t(`nudge.${from}.body`) })}>
       <ProviderButtons
         reserve
         more={

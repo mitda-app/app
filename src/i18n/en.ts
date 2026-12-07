@@ -12,7 +12,9 @@ import { en as links } from './links';
 import { en as live } from './live';
 import { en as manage } from './manage';
 import { en as near } from './near';
+import { en as notifications } from './notifications';
 import { en as planPlace } from './plan-place';
+import { en as planTab } from './plan-tab';
 import { en as privacy } from './privacy';
 import { en as report } from './report';
 import { en as signIns } from './sign-ins';
@@ -35,6 +37,8 @@ export const en: Strings = {
     count: { one: '1 thing', other: '%{count} things' },
     picks: { forYou: 'For you', recommended: 'Picks' },
     dealsTitle: 'With a group deal',
+    freeTitle: 'Free today',
+    laterTitle: 'Coming up',
     timeline: { tonight: 'The whole evening', day: 'The whole day', weekend: 'The whole weekend' },
     group: { day: 'During the day', evening: 'From 6 pm', night: 'From 9 pm', late: 'Late' },
     surpriseAsk: 'Can’t be bothered to search?',
@@ -143,11 +147,11 @@ export const en: Strings = {
   },
   map: {
     title: 'Map',
-    emptyOther: 'Nothing on the map that day.',
     events: { one: '1 event', other: '%{count} events' },
-    empty: 'Nothing on the map for the weekend yet.',
-    emptyTonight: 'Nothing on here tonight.',
-    toWeekend: 'To the weekend',
+    // A cluster on the map, for screen readers: it counts Places, never people.
+    cluster: { one: '1 Place', other: '%{count} Places' },
+    // Over the day's events in a Place's preview: "Heute hier", "Sa. hier".
+    here: '%{day} here',
     credits: 'Map data and licences',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
@@ -179,6 +183,11 @@ export const en: Strings = {
     soonBody: 'mitda isn’t everywhere yet. We’re on it, more cities are coming soon.',
     extras: 'Extras',
     category: 'Category',
+    price: 'Price',
+    priceMax: 'up to €%{euro}',
+    priceNote: 'Nothing without a price.',
+    outdoor: 'Outdoor',
+    student: 'Student-friendly',
     all: 'Everything',
     events: 'Events',
     places: 'Places',
@@ -223,6 +232,7 @@ export const en: Strings = {
     maps: 'Open in Maps',
     showOnMap: 'Show on map',
     route: 'Directions',
+    view: 'View',
   },
   common: {
     notFound: 'Not found. It may have been removed.',
@@ -377,6 +387,7 @@ export const en: Strings = {
     tonight: 'Tonight',
     closed: 'Closed',
     signInHint: 'With an account you get a notification as soon as someone votes, and see your plans on every phone.',
+    signInHintWeb: 'With an account you get a mail when the first vote is in and when the plan is fixed, and see your plans on every phone.',
   },
   vote: {
     title: 'Vote',
@@ -441,8 +452,6 @@ export const en: Strings = {
     interestsCount: '%{count} picked',
     interestsNone: 'Nothing picked yet',
     allHint: 'Including everything we add later.',
-    drop: "Weekend Drop",
-    dropHint: "Thursdays at 5 pm: 5 picks for the weekend.",
     interestsEmpty: "Nothing picked yet. Tell us what you're up for.",
     signOut: 'Sign out',
     signOutTitle: 'Sign out?',
@@ -540,10 +549,14 @@ export const en: Strings = {
   nudge: {
     round: { title: 'Come along. You need an account for that.', body: "Then the group knows who's coming, and you hear right away if it works out." },
     save: { title: 'Save it. On every phone.', body: 'With an account your list stays, and you can share it with a link.' },
-    follow: { title: "Don't miss a thing from your places.", body: "With an account we'll tell you when something new is on there." },
+    follow: { title: "Don't miss a thing from your places.", body: "With an account we'll tell you when something new is on there.", bodyWeb: 'With an account, who you follow is kept. In the app we tell you when something new is on there.' },
     vote: { title: "Want to know how it ends?", body: "With an account you'll find out what everyone picked." },
     deal: { title: "You don't want to lose this deal.", body: 'With an account your deals and plans are always with you, on any phone.' },
-    plan: { title: 'Your plan is out. Who votes?', body: 'With an account you get a notification as soon as someone votes, and see your plans on every phone.' },
+    plan: {
+      title: 'Your plan is out. Who votes?',
+      body: 'With an account you get a notification as soon as someone votes, and see your plans on every phone.',
+      bodyWeb: 'With an account you get a mail when the first vote is in and when the plan is fixed, and see your plans on every phone.',
+    },
     less: less.nudge,
     visit: visits.nudge,
   },
@@ -795,10 +808,8 @@ export const en: Strings = {
   near,
   push: {
     default: { name: 'General', hint: 'Notifications from mitda' },
-    drop: { name: 'Weekend Drop', hint: 'Thursdays: the best for the weekend' },
-    plans: { name: 'Plans and rounds', hint: 'Votes, replies and what your crew is up to' },
-    places: { name: 'Places and events', hint: 'Changes and news from places and events you follow' },
   },
+  notifications,
   tips,
   live,
   evening,
@@ -818,6 +829,7 @@ export const en: Strings = {
   again,
   less,
   planPlace,
+  planTab,
   ask,
   // "Presse & Posts": ./links.ts
   links,

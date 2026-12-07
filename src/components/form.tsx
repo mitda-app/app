@@ -314,6 +314,7 @@ export function SwitchRow({
   accessibilityLabel,
   icon,
   flush,
+  disabled,
 }: {
   label: string;
   hint?: string;
@@ -321,13 +322,15 @@ export function SwitchRow({
   value: boolean;
   onValueChange: (value: boolean) => void;
   accessibilityLabel?: string;
+  /** Can't be changed right now (its value still loads, or the phone doesn't allow what it switches): dimmed, keeps its state. */
+  disabled?: boolean;
   /** Inside a surface that pads itself (a tile's cell): no padding of its own. */
   flush?: boolean;
 }) {
   // The words in the row's own type (`ListRow`: headline over subhead), the native switch alone at the end. The whole
   // row toggles; a screen reader reaches the switch, which carries the label.
   return (
-    <Touchable row accessible={false} onPress={() => onValueChange(!value)} style={[flush ? null : pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
+    <Touchable row accessible={false} disabled={disabled} onPress={() => onValueChange(!value)} style={[flush ? null : pad, { minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }]}>
       {icon ? <Icon name={icon} size="button" /> : null}
       <View style={{ flex: 1, gap: space.xxs }} importantForAccessibility="no-hide-descendants" accessibilityElementsHidden>
         <ThemedText variant="headline">{label}</ThemedText>
@@ -342,7 +345,7 @@ export function SwitchRow({
           times (unseen while each sets the same value; a handler that asks first opened its sheet as often). */}
       <View onStartShouldSetResponder={() => true} {...(os === 'web' ? ({ onClick: (e: { stopPropagation: () => void }) => e.stopPropagation() } as object) : null)}>
         <Host matchContents ignoreSafeArea="all">
-          <Switch value={value} onValueChange={onValueChange} modifiers={switchLabel(accessibilityLabel ?? label)} />
+          <Switch value={value} onValueChange={onValueChange} disabled={disabled} modifiers={switchLabel(accessibilityLabel ?? label)} />
         </Host>
       </View>
     </Touchable>
@@ -695,6 +698,7 @@ export function FormScreen({
   submitLabel,
   onSubmit,
   busy,
+  busyLabel,
   disabled,
   error,
   secondary,
@@ -706,6 +710,8 @@ export function FormScreen({
   submitLabel: string;
   onSubmit: () => void;
   busy?: boolean;
+  /** What the button says while it runs, when it does not save (default "Wird gespeichert …"). */
+  busyLabel?: string;
   /** Submit and `secondary` are greyed, e.g. while a picture uploads. */
   disabled?: boolean;
   error?: string;
@@ -767,7 +773,7 @@ export function FormScreen({
             {/* wrap-reverse: when both don't fit in one row, the submit button stays on top. */}
             <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap-reverse', gap: space.sm }}>
               {secondary ? <Button variant="tonal" label={secondary.label} onPress={secondary.onPress} disabled={disabled || busy} style={{ flexGrow: 1 }} /> : null}
-              <Button label={busy ? t('manage.shell.saving') : submitLabel} onPress={onSubmit} busy={busy} disabled={disabled} style={{ flexGrow: 1 }} />
+              <Button label={busy ? (busyLabel ?? t('manage.shell.saving')) : submitLabel} onPress={onSubmit} busy={busy} disabled={disabled} style={{ flexGrow: 1 }} />
             </Animated.View>
           </View>
         </View>

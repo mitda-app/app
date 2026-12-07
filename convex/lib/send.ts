@@ -38,17 +38,28 @@ export async function expoSend(messages: readonly ({ to: string } & Record<strin
   return dead;
 }
 
-/** One branded mail, delivered after the mutation commits (retried by email.deliver). No key set (dev): nothing is sent. */
+/** What the sender allows in a day, shared by every mail (docs/tech/MAIL.md "The daily limit"). */
+export const MAIL_DAY = 100;
+/** Kept free for the mails someone waits for (the sign-in code first): a mail that only stands in for a push stops once MAIL_DAY - MAIL_KEPT went out. */
+export const MAIL_KEPT = 40;
+/** The counter of a UTC day's mails (`rateLimits`). */
+export const mailDayKey = (now: number) => `mailOut:${new Date(now).toISOString().slice(0, 10)}`;
+
+/**
+ * One branded mail, delivered after the mutation commits (counted by email.out, retried by email.deliver). No key set
+ * (dev): nothing is sent. `standIn`: the mail only stands in for a push (a venue's activity, a moved event, a first
+ * vote): it is dropped once the day's share for such mails is used, so sign-in codes never starve.
+ */
 export async function mailTo(
   ctx: Pick<MutationCtx, 'scheduler'>,
   to: string,
   subject: string,
   mail: Mail,
   backoffMs = 2000,
-  extra: { replyTo?: string; headers?: Record<string, string> } = {},
+  { standIn, ...extra }: { replyTo?: string; headers?: Record<string, string>; standIn?: boolean } = {},
 ) {
   if (!env.RESEND_API_KEY) return;
-  await ctx.scheduler.runAfter(0, internal.email.deliver, {
+  await ctx.scheduler.runAfter(0, internal.email.out, {
     apiKey: env.RESEND_API_KEY,
     from: env.AUTH_EMAIL_FROM,
     to: [to],
@@ -58,5 +69,6 @@ export async function mailTo(
     attempt: 0,
     maxAttempts: 3,
     backoffMs,
+    standIn,
   });
 }

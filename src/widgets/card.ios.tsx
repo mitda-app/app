@@ -28,6 +28,8 @@ export type WidgetProps = { card: Card; paint: Paint };
  * outside this function exists there.
  * A photo fills the widget under a scrim; without one (none, tinted Home Screen, Lock Screen) it is type on the
  * poster pair. System text styles only, so it follows the text size setting.
+ * Small: the deal mark sits on its own line above the title, as on Android's 2×2 (beside the kicker the two need
+ * about 177 pt of the 130 there are, and both were cut). Medium keeps it beside the kicker.
  * No comments, spread or `?.` inside the function: its source is stored as a string and run as it is.
  */
 export const CardLayout = (props: WidgetProps, env: WidgetEnvironment) => {
@@ -60,25 +62,27 @@ export const CardLayout = (props: WidgetProps, env: WidgetEnvironment) => {
   }
 
   const medium = family === 'systemMedium';
+  const badge = c.badge ? (
+    <Text
+      modifiers={[
+        font({ textStyle: 'caption2', weight: 'bold' }),
+        foregroundStyle(flat ? primary : p.onDeal),
+        lineLimit(1),
+        padding({ horizontal: p.gap, vertical: p.tight }),
+        background(flat ? 'clear' : p.deal, shapes.capsule()),
+      ]}>
+      {c.badge}
+    </Text>
+  ) : null;
   const body = (
     <VStack alignment="leading" spacing={p.tight} modifiers={[padding({ all: p.pad })]}>
       <HStack spacing={p.gap}>
         <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), foregroundStyle(fg), opacity(quiet), lineLimit(1)]}>{c.kicker}</Text>
         <Spacer />
-        {c.badge ? (
-          <Text
-            modifiers={[
-              font({ textStyle: 'caption2', weight: 'bold' }),
-              foregroundStyle(flat ? primary : p.onDeal),
-              lineLimit(1),
-              padding({ horizontal: p.gap, vertical: p.tight }),
-              background(flat ? 'clear' : p.deal, shapes.capsule()),
-            ]}>
-            {c.badge}
-          </Text>
-        ) : null}
+        {medium ? badge : null}
       </HStack>
       <Spacer />
+      {medium ? null : badge}
       {c.faces && c.faces.length ? (
         <HStack spacing={-p.gap}>
           {c.faces.map((letter, i) => (
@@ -89,7 +93,7 @@ export const CardLayout = (props: WidgetProps, env: WidgetEnvironment) => {
           ))}
         </HStack>
       ) : null}
-      <Text modifiers={[font({ textStyle: medium ? 'title3' : 'headline', weight: 'bold' }), foregroundStyle(fg), lineLimit(medium && c.rows && c.rows.length ? 1 : 3)]}>{c.title}</Text>
+      <Text modifiers={[font({ textStyle: medium ? 'title3' : 'headline', weight: 'bold' }), foregroundStyle(fg), lineLimit(medium && c.rows && c.rows.length ? 1 : !medium && c.badge ? 2 : 3)]}>{c.title}</Text>
       {c.line ? <Text modifiers={[font({ textStyle: 'caption', weight: 'semibold' }), foregroundStyle(fg), lineLimit(1)]}>{c.line}</Text> : null}
       {medium
         ? (c.rows ?? []).map((row, i) => (

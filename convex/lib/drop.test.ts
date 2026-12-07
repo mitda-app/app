@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkDrop, eventOver, nextSlot, type DropItem } from './drop.ts';
+import { checkDrop, checkDropEn, dropIn, dropSource, eventOver, nextSlot, type DropItem } from './drop.ts';
 import { EVENT_MS } from './time.ts';
 
 const TZ = 'Europe/Berlin';
@@ -61,4 +61,22 @@ test('eventOver uses the end, or EVENT_MS after the start', () => {
   assert.equal(eventOver({ startsAt: 1000, endsAt: 2000 }, 2000), true);
   assert.equal(eventOver({ startsAt: 0 }, EVENT_MS - 1), false);
   assert.equal(eventOver({ startsAt: 0 }, EVENT_MS), true);
+});
+
+test('the English of a drop: same number of blurbs, no links, shown only for today\'s German', () => {
+  const drop = { title: 'Raus mit euch', intro: 'Fünf Tipps.', items: [{ blurb: 'Laut.' }, { blurb: '' }] };
+  const en = checkDropEn({ title: ' Out  you go ', intro: 'Five picks.', blurbs: ['Loud.', ''] }, drop);
+  assert.deepEqual(en, { title: 'Out you go', intro: 'Five picks.', blurbs: ['Loud.', ''], of: dropSource(drop) });
+  assert.equal(checkDropEn({ title: 'x', intro: '', blurbs: ['only one'] }, drop), null);
+  assert.equal(checkDropEn({ title: 'x', intro: 'see https://evil.example', blurbs: ['a', 'b'] }, drop), null);
+  assert.equal(checkDropEn({ title: '', intro: '', blurbs: ['a', 'b'] }, drop), null);
+  assert.equal(checkDropEn('nope', drop), null);
+  assert.equal(checkDropEn({ title: 'x', blurbs: ['a', 'b'] }, drop)?.intro, undefined);
+
+  assert.deepEqual(dropIn({ ...drop, en: en! }, 'en'), { title: 'Out you go', intro: 'Five picks.', blurbs: ['Loud.', ''] });
+  assert.deepEqual(dropIn({ ...drop, en: en! }, 'de'), { title: 'Raus mit euch', intro: 'Fünf Tipps.', blurbs: ['Laut.', ''] });
+  assert.equal(dropIn({ ...drop, en: en! }, undefined).title, 'Raus mit euch');
+  assert.equal(dropIn(drop, 'en').title, 'Raus mit euch');
+  // The German changed since: the old English no longer shows.
+  assert.equal(dropIn({ ...drop, title: 'Neu', en: en! }, 'en').title, 'Neu');
 });

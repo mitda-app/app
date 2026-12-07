@@ -9,13 +9,16 @@ import { isDisposable } from './lib/disposable';
 import { env } from './lib/env';
 import { isEmail, normalEmail } from './lib/loginCode';
 import { caller, hit } from './lib/rateLimit';
+import { waitlistMail } from './lib/mail';
+import { langOf } from './lib/notify';
 import { mailTo } from './lib/send';
 import { DAY, HOUR } from './lib/time';
 import { newToken } from './lib/token';
 import { PENDING_TTL_MS } from './lib/waitlist';
 
 export const join = mutation({
-  args: { email: v.string() },
+  // `lang`: the language of the page the form is on ('en' gets the English mail).
+  args: { email: v.string(), lang: v.optional(v.string()) },
   handler: async (ctx, args): Promise<'sent'> => {
     const email = normalEmail(args.email);
     if (!isEmail(email)) throw new ConvexError('bad email');
@@ -40,20 +43,9 @@ export const join = mutation({
       await ctx.scheduler.runAfter(PENDING_TTL_MS, internal.waitlist.expire, { id });
     }
     const link = `${env.SITE_URL}/warteliste?t=${token}`;
-    // Double opt-in: the one promise (one mail, then gone) is the whole pitch, so it is said before the button.
-    await mailTo(ctx, email, 'Ein Klick noch, dann sagen wir dir Bescheid', {
-      preheader: 'Bestätig kurz, dann schreiben wir dir genau eine Mail: wenn die App da ist.',
-      title: 'Ein Klick noch.',
-      lines: [
-        'Sobald mitda im App Store und bei Google Play ist, schreiben wir dir genau eine Mail. Danach ist deine Adresse weg. Kein Newsletter, versprochen.',
-      ],
-      cta: { label: 'Ja, sag mir Bescheid ›', url: link },
-      after: [
-        { text: 'Du kennst einen Place, der rein sollte? Je mehr Places dabei sind, desto mehr ist los, wenn’s losgeht.', link: { label: 'Schick ihm diese Seite', url: `${env.SITE_URL}/for-places` } },
-        { text: 'Doch nicht?', link: { label: 'Adresse sofort löschen', url: `${link}&stop=1` } },
-      ],
-      footer: 'Du hast dich nicht eingetragen? Dann ignorier die Mail. Ohne Klick ist die Adresse in 48 Stunden gelöscht.',
-    });
+    // In the language of the page the address was typed on; German when it doesn't say (lib/mail.ts).
+    const { subject, mail } = waitlistMail(link, env.SITE_URL, langOf(args.lang));
+    await mailTo(ctx, email, subject, mail);
     return 'sent';
   },
 });
