@@ -175,6 +175,29 @@ const FACTS: Spec<PlaceCard, Args>[] = [
       args: (website) => ({ website: website.trim() || null }),
     },
   }),
+  // "Reservieren" on a deal with the rule "Nur mit Reservierung" opens the link, else dials the number. The Place sets both itself.
+  one({
+    fact: 'booking',
+    value: (c) => (c.bookingUrl ? host(c.bookingUrl) : undefined),
+    verb: 'fillIn',
+    edit: {
+      keys: PLACE_KEYS.booking,
+      initial: (c) => c.bookingUrl ?? '',
+      Control: textControl('manage.facts.label.booking', { ...LINK, hint: t('manage.facts.edit.bookingHint') }),
+      args: (bookingUrl) => ({ bookingUrl: bookingUrl.trim() || null }),
+    },
+  }),
+  one({
+    fact: 'phone',
+    value: (c) => c.phone ?? undefined,
+    verb: 'fillIn',
+    edit: {
+      keys: PLACE_KEYS.phone,
+      initial: (c) => c.phone ?? '',
+      Control: textControl('manage.facts.label.phone', { placeholder: '+49 371 …', keyboardType: 'phone-pad', maxLength: 30, hint: t('manage.facts.edit.phoneHint') }),
+      args: (phone) => ({ phone: phone.trim() || null }),
+    },
+  }),
   one({
     fact: 'awareness',
     value: (c) => c.awareness.map((k) => t(`awareness.signal.${k}.label`, { defaultValue: k })).join(', '),

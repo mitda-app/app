@@ -13,6 +13,8 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES, type Category } from '@/utils/categories';
 import { LessList } from '@/screens/feed/why-sheet';
+import { nameRefused } from '@/utils/names';
+import { errorCode } from '@/utils/manage-error';
 import { forgetPushToken } from '@/utils/push';
 
 /** Saves a profile change and closes the sheet. */
@@ -44,7 +46,7 @@ export function EditName() {
   const [typed, setTyped] = useState<string>();
   const name = typed ?? me?.name ?? '';
   return (
-    <EditSheet title={t('account.name')} busy={busy} error={error} onSubmit={() => (name.trim() ? save({ name }) : fail(t('account.nameMissing')))}>
+    <EditSheet title={t('account.name')} busy={busy} error={error} onSubmit={() => (name.trim() ? (nameRefused(name) ? fail(nameRefused(name)!) : save({ name })) : fail(t('account.nameMissing')))}>
       <Section>
         <Field
           label={t('setup.nameAsk')}
@@ -120,7 +122,8 @@ export function DeleteAccount() {
   const close = useGoBack();
   const deleteAccount = useMutation(api.users.deleteAccount);
   const { signOut } = useAuthActions();
-  const { run, busy, error, setError } = useRun();
+  // A Place's last owner can't go before someone else owns it: that reason is said, not the general line.
+  const { run, busy, error } = useRun((e) => (errorCode(e) === 'last owner' ? t('manage.error.lastOwner') : t('setup.error')));
   const confirm = async () => {
     const done = await run(async () => {
       // The token goes first: once deleted, the server can't tell whose it was.
@@ -129,7 +132,6 @@ export function DeleteAccount() {
       await signOut();
     });
     if (done) close();
-    else setError(t('setup.error'));
   };
   return (
     <Sheet

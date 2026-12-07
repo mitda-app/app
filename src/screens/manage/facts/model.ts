@@ -22,6 +22,8 @@ export const PLACE_KEYS: Record<PlaceFact, readonly string[]> = {
   picture: [],
   description: ['description'],
   website: ['website'],
+  booking: ['bookingUrl'],
+  phone: ['phone'],
   awareness: ['awareness'],
   setting: ['setting'],
   priceLevel: ['priceLevel'],

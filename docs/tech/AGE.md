@@ -28,6 +28,8 @@ Product context: [../PRODUCT.md](../PRODUCT.md) §5 (audience 14–27) and §10.
 
 10. **Open rounds have two age pools** (under 18 / 18+) that never see each other; a round needs a known age. See [SOCIAL.md](SOCIAL.md#offene-runde). The first birth date an account gives is kept (`users.birthLocked`, also after removing the answer): a later one must land in the same pool, else `age locked` and the age sheet says to write to us ([SECURITY.md](SECURITY.md#age-pools)).
 
+11. **People-to-people features start at 14** (owner, 2026-12-07; `MEET_MIN_AGE` in `convex/lib/social.ts`). Someone who is under 14 by their stated birth month has no rounds and no crew: no crew link, no "Ich bin heute unterwegs", no crew signals in either direction, no crew plans, no crew pushes. Everything else in the app stays. Enforced on the server: `requireReady` (rounds) and `requireCrew` (crew) throw `too young`, the round queries return nothing, and `crewOf` is empty for them and leaves them out of everyone else's crew. An unknown age is not too young: the crew never asked for one, and rounds ask for it anyway. Said once and plainly where the person meets it: the age sheet opened for a round ("Runden und Crew gibt’s ab 14. Alles andere geht."), a round link, a crew link and the crew page. The event page shows them no round section. Like every age here it is self-declared (rule 7); the lock of rule 10 keeps the pool, not this limit.
+
 ## Data
 
 | Where | Field | Notes |

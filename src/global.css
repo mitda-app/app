@@ -115,6 +115,9 @@ body {
   --google-bg: #ffffff;
   --google-fg: #1f1f1f;
   --google-border: #747775;
+  /* The code field under the mail offer is the poster's capsule (`BrandInput`): the light poster's here, in dark mode too. */
+  --poster-fg: #2a0a1e;
+  --poster-card: rgba(255, 255, 255, 0.55);
   color-scheme: light;
 }
 

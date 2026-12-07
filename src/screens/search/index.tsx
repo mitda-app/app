@@ -1,8 +1,9 @@
 import { useQuery } from 'convex/react';
-import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { Stack, useLocalSearchParams, useNavigation, useRouter } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
+import type { SearchBarCommands } from 'react-native-screens';
 
 import { api } from '@convex/_generated/api';
 import { fold, MIN_QUERY } from '@convex/lib/search';
@@ -11,27 +12,29 @@ import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Appear, fadeIn, fadeOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
-import { Message, VisibleCenter } from '@/components/screen-state';
+import { Message, OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { EdgeMask, edgeFade, ScrollHint, useScrollHints } from '@/components/scroll-hint';
 import { ScreenTitle, TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
-import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToastClearance } from '@/components/toast';
 import { nativeTabBar, space, stagger, timelineRow, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
+import { useNear } from '@/hooks/use-near';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
-import { useWhen } from '@/screens/feed/filters';
+import { kmIn, originOf, placeLabel, townIn, townsWithin, useFilters, useWhen } from '@/screens/feed/filters';
 import { CATEGORIES, type Category } from '@/utils/categories';
 import { formatDayLong, nightKey } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 
 import { SearchField } from './field';
+import { SearchIdle } from './idle';
+import { rememberSearch } from './recents';
 
 type Row = { key: string; event: FeedItem } | { key: string; place: FeedPlace } | { key: string; day: string } | { key: 'events' | 'places' };
 
@@ -63,8 +66,33 @@ function RowSkeleton() {
 }
 
 /**
+ * Runs when something opens over the search (a result's page, its share sheet), not when another tab is picked: the
+ * tab bar's selected tab is still this one then (as `useTabFocused` tells the two apart).
+ */
+function useOpenedOver(run: () => void) {
+  const navigation = useNavigation();
+  const latest = useRef(run);
+  useEffect(() => {
+    latest.current = run;
+  });
+  useEffect(() => {
+    const tab = navigation.getParent();
+    let index = tab?.getState().index;
+    const off = [
+      navigation.addListener('focus', () => (index = tab?.getState().index)),
+      navigation.addListener('blur', () => {
+        if (tab?.getState().index === index) latest.current();
+      }),
+    ];
+    return () => off.forEach((f) => f());
+  }, [navigation]);
+}
+
+/**
  * The search tab: a name or a word finds every upcoming event and every place, whatever "Wann" and the
- * filters in Entdecken say. The category chips search on their own or narrow the text.
+ * filters in Entdecken say. The category chips search on their own or narrow the text. It stays inside the region,
+ * and inside the town or distance Entdecken is narrowed to (set there, not here).
+ * Before anything is typed: `SearchIdle` (recent searches from this device, words to try).
  * iOS: the system's search field (`Stack.SearchBar`, in the tab bar on iOS 26) and the title at the top of the list.
  * Android and web: the same mould as every tab root (`TitledScreen`), the field pinned under the title as its control.
  * The keyboard waits for a tap there: opening the tab shows the chips and what they find, not a keyboard over them.
@@ -94,14 +122,36 @@ export function Search() {
   const active = text.length >= MIN_QUERY || category !== undefined;
   // "Musik" finds music events: the labels are translated here, so the server gets the categories they name.
   const labelHits = text.length >= MIN_QUERY ? CATEGORIES.filter((c) => fold(t(`category.${c}`)).includes(fold(text))) : [];
-  const { slug } = useCity();
-  const found = useQuery(api.search.find, active ? { citySlug: slug, now, text, category, labelHits } : 'skip');
+  const { slug, city } = useCity();
+  // Where Entdecken is narrowed to, as `useFeed` sends it: one town, or the towns of a distance step.
+  const filters = useFilters();
+  const { from } = useNear();
+  const km = kmIn(filters, slug);
+  const scope = { citySlug: slug, town: townIn(filters, slug), towns: km !== undefined && city ? townsWithin(city, originOf(city, from), km) : undefined };
+  const narrowedTo = placeLabel(filters, { slug, city });
+  const found = useQuery(api.search.find, active ? { ...scope, now, text, category, labelHits } : 'skip');
   // A search was run, not just the tab opened (`trackUse`: once per session).
   useEffect(() => {
     if (active) trackUse('search', slug);
   }, [active, slug]);
   // The last results stay up while the next ones load, so typing doesn't blink.
-  const results = useKept(found, active);
+  const kept = useKept(found, active);
+  // No connection for a while: the error with its retry, not the skeleton or the answer to other words (golden rule 12).
+  const { offline, retry } = useOffline(active && found === undefined);
+  const results = offline ? undefined : kept;
+  // A search counts as one worth keeping once a result of it was opened, never per keystroke.
+  useOpenedOver(() => {
+    if (text.length >= MIN_QUERY && found && found.events.length + found.places.length > 0) rememberSearch(text);
+  });
+  // A recent search or an idea: in the field and searched at once, without the typing pause.
+  const bar = useRef<SearchBarCommands>(null);
+  const pick = (words: string) => {
+    setTyped(words);
+    setText(words);
+    // iOS: the system field holds its own text; the keyboard gives way to the results.
+    bar.current?.setText(words);
+    bar.current?.blur();
+  };
 
   // One list like Entdecken: a heading per kind, then the feed's compact rows (a name is what people scan for here). Keys are the ids, so a card that survives the next
   // letter stays where it is and only the new ones arrive.
@@ -113,7 +163,7 @@ export function Search() {
         ...results.places.map((place) => ({ key: place._id, place })),
       ]
     : [];
-  const state = !active ? 'idle' : results === undefined ? 'loading' : 'empty';
+  const state = !active ? 'idle' : offline ? 'offline' : results === undefined ? 'loading' : 'empty';
   // The rows of the first results arrive (stagger); a row a later letter brings only fades in.
   const [arrived, setArrived] = useState<ReadonlySet<string>>();
   if (!rows.length !== !arrived) setArrived(rows.length ? new Set(rows.map((r) => r.key)) : undefined);
@@ -188,37 +238,41 @@ export function Search() {
         </View>
       }
       ListEmptyComponent={
-        // Keyed by state, so one fades out as the next fades in. Centred between the chips and the field on the keyboard.
-        <VisibleCenter aboveKeyboard={touchTarget + space.md}>
+        state === 'idle' ? (
+          // Rows to tap, so from the top under the chips: nothing moves when a group arrives.
           <StaggerIn index={1} play={tabFocused}>
-            <Appear key={state}>
-              {state === 'idle' ? (
-                // The title already asks and the field has its magnifier: one quiet line says what finds what.
-                <ThemedText tone="secondaryLabel" style={{ textAlign: 'center', paddingHorizontal: space.xl }}>
-                  {t('search.idle')}
-                </ThemedText>
-              ) : state === 'loading' ? (
-                <View style={{ gap: space.md }}>
-                  {/* The heading's room, so the rows don't move down when the results come. */}
-                  <Skeleton width="40%" height={space.xl} />
-                  <RowSkeleton />
-                  <RowSkeleton />
-                  <RowSkeleton />
-                </View>
-              ) : (
-                <Message
-                  icon="kitten-lamp"
-                  title={t('search.emptyTitle')}
-                  body={t('search.empty')}
-                  action={{
-                    label: t('common.toFeed'),
-                    onPress: () => router.navigate('/'),
-                  }}
-                />
-              )}
-            </Appear>
+            <SearchIdle scope={scope} onPick={pick} />
           </StaggerIn>
-        </VisibleCenter>
+        ) : (
+          // Keyed by state, so one fades out as the next fades in. Centred between the chips and the field on the keyboard.
+          <VisibleCenter aboveKeyboard={touchTarget + space.md}>
+            <StaggerIn index={1} play={tabFocused}>
+              <Appear key={state}>
+                {state === 'offline' ? (
+                  <OfflineMessage onRetry={retry} />
+                ) : state === 'loading' ? (
+                  <View style={{ gap: space.md }}>
+                    {/* The heading's room, so the rows don't move down when the results come. */}
+                    <Skeleton width="40%" height={space.xl} />
+                    <RowSkeleton />
+                    <RowSkeleton />
+                    <RowSkeleton />
+                  </View>
+                ) : (
+                  <Message
+                    icon="kitten-lamp"
+                    title={t('search.emptyTitle')}
+                    body={narrowedTo ? `${t('search.empty')} ${t('search.emptyIn', { place: narrowedTo })}` : t('search.empty')}
+                    action={{
+                      label: t('common.toFeed'),
+                      onPress: () => router.navigate('/'),
+                    }}
+                  />
+                )}
+              </Appear>
+            </StaggerIn>
+          </VisibleCenter>
+        )
       }
       // iOS: the list starts under the (empty) bar, so the display title is clear of the bar's scroll edge effect at rest.
       contentInsetAdjustmentBehavior="automatic"
@@ -235,6 +289,7 @@ export function Search() {
   return os === 'ios' ? (
     <ThemedView style={{ flex: 1 }}>
       <Stack.SearchBar
+        ref={bar}
         autoFocus
         placeholder={t('search.placeholder')}
         autoCapitalize="none"

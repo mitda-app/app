@@ -3,19 +3,19 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, homeFrom, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, pushTooYoung, samePool, sayOpen, toggleItem } from './social.ts';
+import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, homeFrom, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, pushTooYoung, samePool, sayOpen, tagsFor, toggleItem, tooYoung } from './social.ts';
 
 test('round v2 presets', () => {
-  assert.deepEqual(checkTags(['dance', 'dance', 'chill']), ['dance', 'chill']);
-  assert.throws(() => checkTags(['dance', 'chill', 'students', 'music']));
-  assert.throws(() => checkTags(['free text']));
-  checkMeet({ meet: 'bar', meetLead: 30, sign: 'yellow', hasPlace: false });
-  checkMeet({ meet: 'place', hasPlace: true });
-  checkMeet({ sign: null, hasPlace: false });
-  assert.throws(() => checkMeet({ meet: 'place', hasPlace: false }));
-  assert.throws(() => checkMeet({ meet: 'bar', hasPlace: true }));
-  assert.throws(() => checkMeet({ meetLead: 20, hasPlace: false }));
-  assert.throws(() => checkMeet({ sign: 'purple', hasPlace: false }));
+  assert.deepEqual(checkTags(['dance', 'dance', 'chill'], false), ['dance', 'chill']);
+  assert.throws(() => checkTags(['dance', 'chill', 'students', 'music'], true));
+  assert.throws(() => checkTags(['free text'], true));
+  checkMeet({ meet: 'bar', meetLead: 30, sign: 'yellow', hasPlace: false, adult: false });
+  checkMeet({ meet: 'place', hasPlace: true, adult: true });
+  checkMeet({ sign: null, hasPlace: false, adult: true });
+  assert.throws(() => checkMeet({ meet: 'place', hasPlace: false, adult: true }));
+  assert.throws(() => checkMeet({ meet: 'bar', hasPlace: true, adult: true }));
+  assert.throws(() => checkMeet({ meetLead: 20, hasPlace: false, adult: true }));
+  assert.throws(() => checkMeet({ sign: 'purple', hasPlace: false, adult: true }));
   assert.equal(meetAtOf(60 * 60_000, undefined), 45 * 60_000);
   assert.equal(meetAtOf(60 * 60_000, 0), 60 * 60_000);
   assert.equal(sayOpen(10 * 3_600_000, 3 * 3_600_000), false);
@@ -100,4 +100,27 @@ test('blocked: removed from the crew either way round', () => {
   assert.equal(blocked(a, { _id: 'b' }), true);
   assert.equal(blocked({ _id: 'b' }, a), true);
   assert.equal(blocked({ _id: 'b' }, { _id: 'c' }), false);
+});
+
+test('nothing about pre-drinking in the under-18 pool', () => {
+  assert.ok(tagsFor(true).includes('preDrinks'));
+  assert.ok(!tagsFor(false).includes('preDrinks'));
+  assert.deepEqual(checkTags(['preDrinks'], true), ['preDrinks']);
+  assert.throws(() => checkTags(['preDrinks'], false));
+  assert.throws(() => checkMeet({ meet: 'place', hasPlace: true, adult: false }));
+});
+
+test('people-to-people features start at 14; an unknown age is not too young', () => {
+  const now = Date.UTC(2026, 11, 7);
+  assert.equal(tooYoung({}, now), false);
+  assert.equal(tooYoung({ birthYear: 2013, birthMonth: 6 }, now), true); // 13
+  // 14 counts from the month after the birth month (ageAt is conservative).
+  assert.equal(tooYoung({ birthYear: 2012, birthMonth: 12 }, now), true);
+  assert.equal(tooYoung({ birthYear: 2012, birthMonth: 11 }, now), false);
+  assert.equal(tooYoung({ birthYear: 2000, birthMonth: 1 }, now), false);
+});
+
+test('a list title goes through the name check', () => {
+  assert.equal(checkListTitle(' Samstag  Abend '), 'Samstag Abend');
+  assert.throws(() => checkListTitle('Hurensohn'), /bad words/);
 });

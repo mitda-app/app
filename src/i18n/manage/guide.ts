@@ -49,7 +49,7 @@ export const de = {
     limits: {
       title: 'Du bestimmst die Grenzen',
       body: 'Pro Gast: wie oft pro Tag, Woche oder Monat. Ohne Angabe ist es einmal pro Tag. Insgesamt: eine Obergrenze pro Tag, Woche oder Monat. Dazu Regeln wie „1× pro Tisch“ oder „Nur mit Reservierung“ und dein Kleingedrucktes.',
-      hint: 'Jeden Deal kannst du jederzeit pausieren.',
+      hint: 'Jeden Deal kannst du jederzeit pausieren, auch nur bis morgen.',
     },
     alcohol: {
       title: 'Alkohol',
@@ -171,7 +171,7 @@ export const en: typeof de = {
     limits: {
       title: 'You set the limits',
       body: 'Per guest: how often per day, week or month. Unset means once a day. In total: a cap per day, week or month. Plus rules like “Once per table” or “Reservation only” and your fine print.',
-      hint: 'You can pause any deal at any time.',
+      hint: 'You can pause any deal at any time, or just until tomorrow.',
     },
     alcohol: {
       title: 'Alcohol',

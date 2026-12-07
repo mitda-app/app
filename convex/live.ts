@@ -5,7 +5,7 @@ import { v } from 'convex/values';
 import { query } from './_generated/server';
 import { optionalUser } from './lib/access';
 import { dealLeft } from './lib/live';
-import { activated, dealCap, periodStart } from './lib/redeem';
+import { counted, dealCap, periodStart } from './lib/redeem';
 import { ageOf, blocked, isAdult } from './lib/social';
 import { DAY, HOUR } from './lib/time';
 import { membersOf } from './rounds';
@@ -75,7 +75,7 @@ export const deals = query({
           .withIndex('by_deal_day', (q) => q.eq('dealId', d._id).gte('day', periodStart(cap.period, night)))
           .take(CAP);
         // Only activations count: a claim can still run out, an activation can't, so "at most this many left" is certain.
-        return dealLeft(cap.count, cap.count - taken.filter(activated).length);
+        return dealLeft(cap.count, cap.count - taken.filter(counted).length);
       }),
     );
     shown.forEach((d, i) => {

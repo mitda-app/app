@@ -1,17 +1,23 @@
 import { getAuthUserId } from '@convex-dev/auth/server';
 import { ConvexError, v } from 'convex/values';
 
-import { components } from './_generated/api';
+import { components, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
 import { authUserId, optionalUser } from './lib/access';
 import { removeUserFollows } from './follows';
 import { addBan, emailValue, identityValue, isBanned, revokeAllSessions, spreadFrom } from './lib/bans';
 import { labels, text } from './lib/manage';
+import { checkPublicName } from './lib/names';
+import { hit } from './lib/rateLimit';
+import { USER_TERMS } from './lib/terms';
+import { DAY } from './lib/time';
 import { checkToken } from './lib/plan';
+import { emailKey, isRelay, linkTarget, providerOf, verifiedEmail } from './lib/signIns';
 import { samePool } from './lib/social';
 import { isLastOwner } from './lib/team';
 import { removeUserLists } from './lists';
+import { myData } from './myData';
 import { removeUserReports } from './reports';
 import { removeUserCrew } from './crew';
 import { removeUserRounds } from './rounds';
@@ -29,28 +35,82 @@ async function signInValues({ name: method, profile }: { name: string; profile: 
 }
 
 /**
- * Shared createUser for all sign-in methods. Store only a display name (data minimisation); email stays in the auth component.
- * A banned Apple/Google account or email can't sign up again (docs/tech/AUTH.md "Bans"); banned magic-link addresses
- * never get the email (convex/email.ts).
+ * The accounts that have proven this address: Apple and Google keep theirs in `signIns`, the sign-in link in its
+ * component (`mail`: ask it too; its lookup is limited per IP, and a new account is not made on a guess).
+ */
+async function ownersOf(ctx: MutationCtx, email: string, mail: boolean) {
+  const rows = await ctx.db
+    .query('signIns')
+    .withIndex('by_email', (q) => q.eq('emailKey', emailKey(email)))
+    .take(5);
+  const owners: string[] = rows.map((r) => r.userId);
+  if (mail) {
+    // The lookup needs the caller's IP for its limit and throws without one: then the sign-in goes on unlinked, and the log says so.
+    const found = await ctx.runMutation(components.authEmail.verifiedEmails.lookupEmail, { email }).catch((e: unknown) => {
+      console.error('users.ownersOf: the address lookup failed, the sign-in is not linked', e);
+      return null;
+    });
+    if (found?.success) owners.push(found.userId);
+    else if (found?.userError.error === 'RATE_LIMITED') throw new ConvexError('rate limited');
+  }
+  // A row can outlive its account for a moment (deletion sweeps in batches).
+  const alive = await Promise.all(owners.map(async (id) => ((await ctx.db.get(id as Id<'users'>)) ? id : null)));
+  return alive.filter((id) => id !== null);
+}
+
+/**
+ * Shared createUser for all sign-in methods: the library calls it when a sign-in has no account yet, and signs in
+ * whatever id comes back. So this is where accounts link (docs/tech/AUTH.md "Linking"): a sign-in whose address is
+ * verified and already belongs to one account gets that account, and a sign-in added on purpose in Konto gets the
+ * account that asked. Otherwise a new user: only a display name here, the address in `signIns` or the auth component.
+ * A banned Apple/Google account or email can't sign up again (docs/tech/AUTH.md "Bans").
  */
 export const createUser = internalMutation({
   args: { method: vMethod },
   returns: v.id('users'),
   handler: async (ctx, { method }) => {
     for (const { value } of await signInValues(method)) if (await isBanned(ctx, value)) throw new ConvexError('banned');
+    // "Anmeldung hinzufügen" (auth.ts `link`): set and used inside one transaction, so it can only be the caller's own.
+    const intent = await ctx.db
+      .query('linkIntents')
+      .withIndex('by_live', (q) => q.eq('live', true))
+      .first();
+    if (intent) {
+      await ctx.db.delete(intent._id);
+      // Deleted in the meantime: an ordinary sign-in then.
+      if (await ctx.db.get(intent.userId)) return intent.userId;
+    }
+    const email = verifiedEmail(method.profile);
+    // The sign-in link asked its own component already (auth.ts): only Apple and Google look there.
+    const owner = email ? linkTarget(await ownersOf(ctx, email, providerOf(method.name) !== null)) : null;
+    if (owner) return owner as Id<'users'>;
     const name = typeof method.profile?.name === 'string' ? method.profile.name.slice(0, 30) : undefined;
-    return ctx.db.insert('users', { name });
+    // Signing in shows the line that accepts the Nutzungsbedingungen (`legal.signIn`): the account starts on the version in force.
+    return ctx.db.insert('users', { name, terms: { version: USER_TERMS, at: Date.now() } });
   },
 });
 
 /**
- * Every Apple/Google sign-in. A banned account's sign-in bans its provider account too: those can't be listed when the
- * ban is made, and without it, deleting the account and signing up again would lift the ban.
+ * Every Apple/Google sign-in, the first included. Notes the provider and the address it verified (`signIns`). A banned
+ * account's sign-in bans its provider account too: those can't be listed when the ban is made, and without it,
+ * deleting the account and signing up again would lift the ban.
  */
 export const onSignIn = internalMutation({
   args: { method: vMethod, userId: v.id('users') },
   returns: v.null(),
   handler: async (ctx, { method, userId }) => {
+    const provider = providerOf(method.name);
+    if (provider) {
+      const email = verifiedEmail(method.profile);
+      const fields = { email, emailKey: email && emailKey(email) };
+      const row = await ctx.db
+        .query('signIns')
+        .withIndex('by_user', (q) => q.eq('userId', userId).eq('method', provider))
+        .first();
+      if (!row) await ctx.db.insert('signIns', { userId, method: provider, ...fields });
+      // A sign-in without an address keeps the one we know.
+      else if (email && row.email !== email) await ctx.db.patch(row._id, fields);
+    }
     const user = await ctx.db.get(userId);
     if (!user?.bannedAt) return null;
     // A ban caught from a shared device stays on the account only (lib/bans.ts banUser `spread`).
@@ -70,6 +130,32 @@ export const me = query({
   },
 });
 
+/**
+ * Konto → "Anmeldung": the ways into this account and the address each one proved, so someone with several addresses
+ * can tell which account this is. Apple's forwarding address says nothing to its owner: `hidden` instead.
+ */
+export const signIns = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) return [];
+    const [mails, rows] = await Promise.all([
+      ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId }),
+      ctx.db
+        .query('signIns')
+        .withIndex('by_user', (q) => q.eq('userId', userId))
+        .take(5),
+    ]);
+    return [
+      ...mails.map((m) => ({ method: 'email' as const, email: m.email as string | null, hidden: false })),
+      ...rows.map((r) => {
+        const hidden = !!r.email && isRelay(r.email);
+        return { method: r.method, email: hidden ? null : (r.email ?? null), hidden };
+      }),
+    ];
+  },
+});
+
 /** Setup answers (name, interests, Drop), saved step by step; `done` marks setup finished. */
 export const updateProfile = mutation({
   args: {
@@ -85,7 +171,7 @@ export const updateProfile = mutation({
     const user = await optionalUser(ctx);
     if (!user) throw new ConvexError('signed out');
     const userId = user._id;
-    const name = args.name === undefined ? undefined : text(args.name, 1, 30, 'bad name');
+    const name = args.name === undefined ? undefined : checkPublicName(text(args.name, 1, 30, 'bad name'));
     const birth = args.birth;
     const year = new Date().getUTCFullYear();
     if (birth && !(Number.isInteger(birth.year) && birth.year >= year - 100 && birth.year <= year - 10 && Number.isInteger(birth.month) && birth.month >= 1 && birth.month <= 12)) {
@@ -108,6 +194,30 @@ export const updateProfile = mutation({
     if (less?.categories.some((c) => args.interests!.includes(c))) {
       await ctx.db.patch(userId, { less: { ...less, categories: less.categories.filter((c) => !args.interests!.includes(c)) } });
     }
+  },
+});
+
+/** "Zustimmen" on the changed Nutzungsbedingungen (docs/tech/LEGAL.md "Consent to changed terms"): the account is on the version in force. */
+export const acceptTerms = mutation({
+  args: {},
+  returns: v.null(),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new ConvexError('signed out');
+    await ctx.db.patch(userId, { terms: { version: USER_TERMS, at: Date.now() } });
+    return null;
+  },
+});
+
+/** "Meine Daten" in Konto (GDPR Art. 15 and 20): everything tied to the account as one JSON text (convex/myData.ts). A banned account may ask too. */
+export const exportData = mutation({
+  args: {},
+  returns: v.string(),
+  handler: async (ctx) => {
+    const userId = await getAuthUserId(ctx);
+    if (!userId) throw new ConvexError('signed out');
+    await hit(ctx, `export:${userId}`, 5, DAY);
+    return myData(ctx, userId);
   },
 });
 
@@ -146,18 +256,89 @@ export const claimGuestVotes = mutation({
   },
 });
 
+const BATCH = 200;
+// Rows that name the account, by the index that finds them: deleted, or (with fields) kept without the person.
+const OWN = [
+  ['notifications', 'by_user', 'userId'],
+  ['pushTokens', 'by_user', 'userId'],
+  // Device rows name the account (privacy text § 16); bans keep their own device key, so evasion is still caught.
+  ['devices', 'by_user', 'userId'],
+  ['attestChallenges', 'by_user', 'userId'],
+  ['votes', 'by_user', 'userId'],
+  ['signIns', 'by_user', 'userId'],
+  // Join/claim requests hold contact details.
+  ['requests', 'by_user', 'userId'],
+  // Their plans and evenings stay for the others until their cleanup, but without their account or name (privacy text § 16).
+  ['plans', 'by_creator', 'creatorId', { creatorId: undefined, creatorName: undefined }],
+  ['evenings', 'by_creator', 'creatorId', { creatorId: undefined, creatorName: undefined }],
+  // What they wrote for a Place stays the Place's conversation; who wrote it, from which address and the mail as sent do not.
+  ['messages', 'by_user', 'userId', { userId: undefined, sender: undefined, raw: undefined }],
+] as const;
+// Cleared by their own modules (rounds, crew, follows, lists, reports, visits), which cap a batch: a row left means another pass.
+const THEIRS = [
+  ['rounds', 'by_host', 'hostId'],
+  ['roundMembers', 'by_user', 'userId'],
+  ['roundSays', 'by_user', 'userId'],
+  ['roundLive', 'by_user', 'userId'],
+  ['roundMates', 'by_pair', 'userId'],
+  ['roundMates', 'by_mate', 'mateId'],
+  ['crewLinks', 'by_user', 'userId'],
+  ['crewOut', 'by_user_day', 'userId'],
+  ['crewHome', 'by_user_day', 'userId'],
+  ['follows', 'by_user', 'userId'],
+  ['lists', 'by_owner', 'ownerId'],
+  ['reports', 'by_user', 'userId'],
+  ['visits', 'by_user_day', 'userId'],
+] as const;
+
 /**
- * Removes a user for good: identities, sessions, the user row, their votes, memberships, requests, activity and push tokens.
- * Shared by `deleteAccount` and the admin's `adminContent.deleteUser`. Throws 'last owner' while a venue would be left
- * with members but no owner.
+ * One pass over everything that names the account, a batch per table. Returns whether something is left: `removeUser`
+ * and `sweep` call it until nothing is, so deletion finishes whatever the account holds. `threads`: conversations that
+ * were the person's alone (their request to us, never a Place's), deleted with their attachments.
+ * Redemptions stay: venues count them, and without the user row the id names nobody.
+ */
+async function clearUser(ctx: MutationCtx, userId: Id<'users'>, threads: Id<'threads'>[]) {
+  // The tables differ in type only; each index starts with the field named beside it.
+  const by = (table: string, index: string, field: string) => (ctx.db.query(table as 'votes') as any).withIndex(index, (q: any) => q.eq(field, userId));
+  let more = false;
+  for (const [table, index, field, blank] of OWN) {
+    const rows: { _id: Id<'votes'> }[] = await by(table, index, field).take(BATCH);
+    await Promise.all(rows.map((row) => (blank ? ctx.db.patch(row._id, blank as object) : ctx.db.delete(row._id))));
+    more ||= rows.length === BATCH;
+  }
+  for (const threadId of threads) {
+    const messages = await ctx.db
+      .query('messages')
+      .withIndex('by_thread', (q) => q.eq('threadId', threadId))
+      .take(BATCH);
+    for (const m of messages) {
+      await Promise.all((m.attachments ?? []).map((a) => ctx.storage.delete(a.storageId)));
+      await ctx.db.delete(m._id);
+    }
+    if (messages.length === BATCH) more = true;
+    else if (await ctx.db.get(threadId)) await ctx.db.delete(threadId);
+  }
+  // Social (docs/tech/SOCIAL.md): rounds, crew, follows and lists. Other people's crewRemoved keeps the dead id; it names nobody.
+  await removeUserRounds(ctx, userId);
+  await removeUserCrew(ctx, userId);
+  await removeUserFollows(ctx, userId);
+  await removeUserLists(ctx, userId);
+  await removeUserReports(ctx, userId);
+  await removeUserVisits(ctx, userId);
+  const left = await Promise.all(THEIRS.map(([table, index, field]) => by(table, index, field).first()));
+  return more || left.some((row) => row !== null);
+}
+
+/**
+ * Removes a user for good: identities, sessions, the user row, their votes, memberships, requests, activity and push
+ * tokens, and their name from what stays for others (plans, a Place's conversation). Shared by `deleteAccount` and the
+ * admin's `adminContent.deleteUser`. Throws 'last owner' while a venue would be left with members but no owner.
+ * What one transaction can't hold is finished by `sweep`.
  */
 export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
-  // A venue must not end up with members but no owner; ownership is handed over first.
-  const memberships = await ctx.db
-    .query('memberships')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .take(50);
-  for (const mine of memberships) {
+  // A venue must not end up with members but no owner; ownership is handed over first. All of them are checked before
+  // anything is deleted.
+  for await (const mine of ctx.db.query('memberships').withIndex('by_user', (q) => q.eq('userId', userId))) {
     const team = await ctx.db
       .query('memberships')
       .withIndex('by_organizer', (q) => q.eq('organizerId', mine.organizerId))
@@ -165,38 +346,34 @@ export async function removeUser(ctx: MutationCtx, userId: Id<'users'>) {
     if (team.length > 1 && isLastOwner(team, mine._id)) throw new ConvexError('last owner');
     await ctx.db.delete(mine._id);
   }
-  // Join/claim requests hold contact details.
-  const requests = await ctx.db
-    .query('requests')
-    .withIndex('by_user', (q) => q.eq('userId', userId))
-    .take(200);
-  await Promise.all(requests.map((r) => ctx.db.delete(r._id)));
-  // shortcut: the newest 1000 activity rows, 50 devices, 2000 votes and 500 plans; loop in batches if a user ever has more.
-  // Redemptions stay: venues count them, and without the user row the id names nobody.
-  // Device rows name the account (privacy text § 16); bans keep their own device key, so evasion is still caught.
-  const [notifications, pushTokens, devices, challenges, votes, plans, evenings] = await Promise.all([
-    ctx.db.query('notifications').withIndex('by_user', (q) => q.eq('userId', userId)).take(1000),
-    ctx.db.query('pushTokens').withIndex('by_user', (q) => q.eq('userId', userId)).take(50),
-    ctx.db.query('devices').withIndex('by_user', (q) => q.eq('userId', userId)).take(50),
-    ctx.db.query('attestChallenges').withIndex('by_user', (q) => q.eq('userId', userId)).take(50),
-    ctx.db.query('votes').withIndex('by_user', (q) => q.eq('userId', userId)).take(2000),
-    ctx.db.query('plans').withIndex('by_creator', (q) => q.eq('creatorId', userId)).take(500),
-    ctx.db.query('evenings').withIndex('by_creator', (q) => q.eq('creatorId', userId)).take(500),
-  ]);
-  await Promise.all([...notifications, ...pushTokens, ...devices, ...challenges, ...votes].map((row) => ctx.db.delete(row._id)));
+  // The conversation about a request that never became a Place is the person's alone: it goes with the request.
+  const threads: Id<'threads'>[] = [];
+  for await (const request of ctx.db.query('requests').withIndex('by_user', (q) => q.eq('userId', userId))) {
+    const thread = await ctx.db
+      .query('threads')
+      .withIndex('by_request', (q) => q.eq('requestId', request._id))
+      .first();
+    if (thread && !thread.organizerId) threads.push(thread._id);
+  }
+  const more = await clearUser(ctx, userId, threads);
   await forgetIdentities(ctx, userId);
-  // Their plans and evenings stay for the others until their cleanup, but without their account or name (privacy text § 16).
-  await Promise.all([...plans, ...evenings].map((p) => ctx.db.patch(p._id, { creatorId: undefined, creatorName: undefined })));
-  // Social (docs/tech/SOCIAL.md): rounds, follows and lists. Other people's crewRemoved keeps the dead id; it names nobody.
-  await removeUserRounds(ctx, userId);
-  await removeUserCrew(ctx, userId);
-  await removeUserFollows(ctx, userId);
-  await removeUserLists(ctx, userId);
-  await removeUserReports(ctx, userId);
-  await removeUserVisits(ctx, userId);
   await ctx.db.delete(userId);
   await revokeAllSessions(ctx, userId);
+  if (more) await ctx.scheduler.runAfter(0, internal.users.sweep, { userId, threads });
 }
+
+/** The rest of an account deletion that was too big for one transaction (`removeUser`): batch after batch until nothing is left. */
+export const sweep = internalMutation({
+  args: { userId: v.id('users'), threads: v.array(v.id('threads')), pass: v.optional(v.number()) },
+  returns: v.null(),
+  handler: async (ctx, { userId, threads, pass = 1 }) => {
+    if (!(await clearUser(ctx, userId, threads))) return null;
+    // A row no pass removes must not loop for ever: 500 passes clear 100,000 rows per table.
+    if (pass >= 500) console.error(`users.sweep: rows of ${userId} are left after ${pass} passes`);
+    else await ctx.scheduler.runAfter(0, internal.users.sweep, { userId, threads, pass: pass + 1 });
+    return null;
+  },
+});
 
 /** Unlinks the user's email, Apple and Google identities, so the next sign-in with them creates a new user. */
 async function forgetIdentities(ctx: MutationCtx, userId: Id<'users'>) {

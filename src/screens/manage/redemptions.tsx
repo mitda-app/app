@@ -127,6 +127,7 @@ export function RedemptionList({ rows, clock, live, limit }: { rows: Data['today
               marked={r.showUntil > clock}
               title={r.perk}
               subtitle={[
+                r.trial ? t('manage.shell.redemptions.trial') : null,
                 code?.unsure ? t('manage.shell.redemptions.unsure') : null,
                 r.dealTitle ?? t('manage.shell.redemptions.deletedDeal'),
                 r.condition,

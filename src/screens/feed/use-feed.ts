@@ -1,4 +1,5 @@
 import { useQuery } from 'convex/react';
+import { useSyncExternalStore } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { useCity } from '@/hooks/use-city';
@@ -9,10 +10,23 @@ import { kmIn, originOf, townIn, townsWithin, useFilters, useWhen } from './filt
 
 /** Most cards a rail shows: it is a plain row, not a virtualized list. With "Orte" picked the places become rows and all show. */
 export const RAIL_MAX = 12;
+/** How many places one step of the list loads: the rails and a quiet day's rows need the first, "Alle Places" asks for more as it is scrolled. */
+export const PLACE_PAGE = 30;
+
+// How far "Alle Places" is loaded, for one set of filters (`key`): another filter or day starts at the first page again.
+// One store, so the feed, the map and the filter sheet keep sharing one subscription.
+let loaded = { key: '', pages: 1 };
+const listeners = new Set<() => void>();
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => listeners.delete(l);
+};
+const getLoaded = () => loaded;
 
 /**
  * What Entdecken lists for the chosen day and filters. The feed and the filter sheet both use it (Convex shares the
  * subscription), so the sheet's "23 Sachen zeigen" is exactly what the feed then shows.
+ * `places` are the best ones as far as loaded, `morePlaces` loads the next page while there is one (the list's end calls it).
  */
 export function useFeed() {
   const { range, now } = useWhen();
@@ -26,11 +40,21 @@ export function useFeed() {
   // A pull or coming back to the app only moves the clock: keep showing the last answer until the new one is there.
   const key = JSON.stringify([range, kind, args]);
   const events = useKept(useQuery(api.feed.list, kind === 'places' ? 'skip' : { ...args, range, now }), key);
-  const all = useKept(useQuery(api.feed.places, kind === 'events' ? 'skip' : { ...args, now }), key);
-  const loading = (kind !== 'places' && events === undefined) || (kind !== 'events' && all === undefined);
+  const more = useSyncExternalStore(subscribe, getLoaded, getLoaded);
+  const limit = (more.key === key ? more.pages : 1) * PLACE_PAGE;
+  // The longer answer replaces the shorter one when it is there (`useKept`), so the list grows without a blink.
+  const page = useKept(useQuery(api.feed.placePage, kind === 'events' ? 'skip' : { ...args, range, now, limit }), key);
+  const loading = (kind !== 'places' && events === undefined) || (kind !== 'events' && page === undefined);
   // A night with nothing on: tomorrow's events, so the page still has somewhere to go.
   const quiet = range === 'tonight' && events?.length === 0;
   const next = useKept(useQuery(api.feed.list, quiet ? { ...args, range: 'tomorrow', now } : 'skip'), key);
-  const places = all;
-  return { range, now, filters, events, places, next: quiet ? next : undefined, loading, count: loading ? undefined : (events?.length ?? 0) + (places?.length ?? 0) };
+  const places = page?.rows;
+  const morePlaces =
+    page && page.rows.length < page.total && page.rows.length >= limit
+      ? () => {
+          loaded = { key, pages: limit / PLACE_PAGE + 1 };
+          listeners.forEach((l) => l());
+        }
+      : undefined;
+  return { range, now, filters, events, places, morePlaces, next: quiet ? next : undefined, loading, count: loading ? undefined : (events?.length ?? 0) + (page?.total ?? 0) };
 }

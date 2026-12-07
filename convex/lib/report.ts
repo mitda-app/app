@@ -2,10 +2,11 @@
 import { ConvexError } from 'convex/values';
 
 import { isEmail } from './loginCode.ts';
+import type { Mail } from './mail.ts';
 
 export type ReportKind = 'event' | 'place';
 
-/** 'illegal' is the DSA Art. 16 notice: it needs a written reason and may carry an email for the confirmation. */
+/** 'illegal' is the DSA Art. 16 notice: it needs a written reason, and may carry a name and an email (Art. 16(2)(c)). */
 export const REASONS = ['cancelled', 'time', 'address', 'hours', 'price', 'awareness', 'illegal'] as const;
 export type Reason = (typeof REASONS)[number] | 'noHours' | 'notHeld';
 /** Not in the form: sent by itself when a guest looks up a place without hours in the maps app (src/components/hours.tsx). */
@@ -21,14 +22,19 @@ export const ROUND_REASON_DEFAULT = 'other';
 
 export const NOTE_MAX = 500;
 export const EMAIL_MAX = 254;
+export const NAME_MAX = 80;
 export { isEmail };
 
 export const reasonsFor = (kind: ReportKind) => REASONS.filter((r) => !ONLY[r] || ONLY[r] === kind);
 /** Venues see reports about their own items, but never a DSA notice. */
 export const venueSees = (reason: string) => reason !== 'illegal';
 
-/** The cleaned note and email of a report; throws the form's error codes. The email is kept for DSA notices only. */
-export function checkReport(input: { kind: ReportKind; reason: string; note?: string; email?: string }) {
+/**
+ * The cleaned note of a report and, for DSA notices only, who sent it: name, email, and whether the form carried the
+ * good-faith statement (Art. 16(2)(d); builds from before it send none). Throws the form's error codes.
+ * Name and email stay optional: the law excepts some offences from them, and a notice without them is still a notice.
+ */
+export function checkReport(input: { kind: ReportKind; reason: string; note?: string; email?: string; name?: string; goodFaith?: boolean }) {
   const auto = (input.reason === NO_HOURS && input.kind === 'place') || input.reason === NOT_HELD;
   if (!auto && !(reasonsFor(input.kind) as string[]).includes(input.reason)) throw new ConvexError('bad reason');
   const dsa = input.reason === 'illegal';
@@ -36,5 +42,30 @@ export function checkReport(input: { kind: ReportKind; reason: string; note?: st
   if ((dsa && !note) || (note && note.length > NOTE_MAX)) throw new ConvexError('bad reason');
   const email = (dsa && input.email?.trim()) || undefined;
   if (email && !isEmail(email)) throw new ConvexError('bad email');
-  return { note, email };
+  const name = (dsa && input.name?.trim().slice(0, NAME_MAX)) || undefined;
+  return { note, email, name, goodFaith: (dsa && input.goodFaith === true) || undefined };
+}
+
+/** What an admin decided about a DSA notice (Art. 16(5)), as the reporter is told. Keys: t('report.admin.outcome.<key>'). */
+export const OUTCOMES = ['removed', 'changed', 'kept'] as const;
+export type Outcome = (typeof OUTCOMES)[number];
+export const REASON_MAX = 300;
+const DECIDED: Record<Outcome, string> = {
+  removed: 'Wir haben den Inhalt entfernt.',
+  changed: 'Wir haben den Eintrag geändert.',
+  kept: 'Wir haben keinen Verstoß gegen das Recht oder unsere Nutzungsbedingungen festgestellt. Der Inhalt bleibt, wie er ist.',
+};
+
+/** The decision mail to the reporter of a DSA notice: what we decided, why (optional), and how to object. */
+export function decisionMail(title: string, outcome: Outcome, reason?: string): { subject: string; mail: Mail } {
+  return {
+    subject: 'Deine Meldung: unsere Entscheidung',
+    mail: {
+      preheader: `Zu „${title}“. ${DECIDED[outcome]}`,
+      title: 'Entschieden.',
+      lines: [`Wir haben deine Meldung zu „${title}“ geprüft. ${DECIDED[outcome]}`, ...(reason ? [`Begründung: ${reason}`] : [])],
+      after: ['Ein Mensch hat das entschieden, nichts lief automatisch.', 'Nicht einverstanden? Antworte einfach auf diese Mail, dann schauen wir es uns noch einmal an. Der Weg zu den Gerichten steht dir immer offen.'],
+      footer: 'Du bekommst diese Mail, weil du uns einen Inhalt gemeldet und diese Adresse angegeben hast. Wir haben sie jetzt gelöscht.',
+    },
+  };
 }

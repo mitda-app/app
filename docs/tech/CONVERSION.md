@@ -40,17 +40,18 @@ One URL for flyers, bios and buttons (`src/app/get.tsx`).
 | Answered (any visit), signed out | the offer as a card under the plan; nothing is pinned |
 | Signed in | "Hol dir mitda aufs Handy. Dein Plan wartet dort schon." A phone: button → `/get?t=<token>`. A desktop: the QR code of that link. No store for this phone yet: "Bald im App Store und bei Google Play", no button |
 | Plan fixed | the same, plus "In den Kalender" for the winner (an .ics file on the web). Without an answer and an account: only that button |
+| Evening past | nothing ([SHARING.md](SHARING.md#past-and-refused)) |
 
 The offer (`Offer`), in the order of what it says:
 
 - **What you get.** A deal on something you picked (fixed: on the winner): "Euer Deal: Runde aufs Haus" / "Einlösen geht nur mit Account." That is the one thing a friend can't get from the WhatsApp group (`redemptions` need a user). Else the result: "Wir sagen dir, wenn’s feststeht." "Ich kann diesmal nicht": "Schade. Sollen wir dir sagen, was es wird?" Fixed: "Nimm den Plan mit."
 - **Where it stands, live.** "Gerade vorn: Kneipenquiz." (a tie: "Gerade gleichauf: A und B.") from the same query as the options, so it moves while the offer is open. In words, never a count. Only with votes.
-- **Email first.** One field and "Schick’s mir", in place: no redirect, no other page. Email is the channel the web can keep its promise on (no push there; `plans.lock` mails the result to voters with an address, via `pushTo(…, mail)`). Then the page says "Check dein Postfach." Apple and Google both always show under it.
+- **Email first.** One field and "Schick’s mir", in place: no redirect, no other page. Email is the channel the web can keep its promise on (no push there; `plans.lock` mails the result to voters with an address, via `pushTo(…, mail)`). Then the page says "Check dein Postfach." and shows the code field for the 6-digit code from the same mail (`CodeEntry`, the sign-in poster's), with "Noch mal senden" and "Andere Adresse nehmen" under it (1.45). Apple and Google both always show under the form.
 - **Trust.** "Kostenlos, kein Abo. Account jederzeit löschbar." and the sign-in legal note.
 
 **No setup on the way.** On the web, `SetupGate` does not open `/setup` on `/v/…`, `/auth/link` or `/get`: who signed in for a result is not asked for interests and a push permission the web can't give. Setup comes with the feed or the app's first sign-in.
 
-Known limits: the emailed link only works in the browser that asked (the library keeps a secret there), so a mail app's own browser fails; `linkfail` counts how often. The email's code is the way around it ([AUTH.md](AUTH.md) "Email code"). On a phone the bar relies on the browser bringing the focused field above the keyboard, as the name bar does.
+Known limits: the emailed link only works in the browser that asked (the library keeps a secret there), so a mail app's own browser fails; `linkfail` counts how often. The email's code is the way around it ([AUTH.md](AUTH.md) "Email code"); since 1.45 the offer has the field for it. On a phone the bar relies on the browser bringing the focused field above the keyboard, as the name bar does.
 
 `AboutMitda` (`src/screens/vote/about.tsx`) sits below: what mitda is in three lines and a link to the feed. Web only.
 

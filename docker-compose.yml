@@ -1,7 +1,16 @@
+# The privacy text promises server logs live at most 7 days. Docker rotates by size only, so this is a cap (30 MB per
+# container), not the 7 days: those need the daily clean-up on the server, docs/LAUNCH.md §4 "Logs at most 7 days".
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
 services:
   backend:
     # Change this to :${REV} if you want to pin to a specific version
     image: ghcr.io/convex/convex-backend:latest
+    logging: *logging
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:
@@ -55,6 +64,7 @@ services:
   dashboard:
     # Change this to :${REV} if you want to pin to a specific version
     image: ghcr.io/convex/convex-dashboard:latest
+    logging: *logging
     stop_grace_period: 10s
     stop_signal: SIGINT
     ports:

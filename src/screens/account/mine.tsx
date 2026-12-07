@@ -20,6 +20,7 @@ import { t } from '@/i18n';
 import { CrewVisibleSwitch, Following } from '@/screens/crew';
 import { MyLists } from '@/screens/list';
 import { CONTACT } from '@/screens/site/shell';
+import { countingOn, saveCounting } from '@/utils/counting';
 import { haptic, setHapticsEnabled } from '@/utils/haptics';
 import { resetTips } from '@/utils/tips';
 import { hapticsOn, saveAppearance, savedAppearance, savedLanguage, saveHaptics, saveLanguage, type Appearance, type Language } from '@/utils/prefs';
@@ -57,6 +58,7 @@ export function SettingsScreen() {
   const { setDrop: saveDrop, denied: dropDenied } = useDropOptIn();
   const [appearance, setAppearance] = useState(savedAppearance);
   const [haptics, setHaptics] = useState(hapticsOn);
+  const [counting, setCounting] = useState(countingOn);
   const setDrop = (on: boolean) => saveDrop(on).catch(() => {});
   // Texts and date formats are read once at startup, so a new language means a quick restart.
   const setLanguage = (value: Language) => {
@@ -139,6 +141,20 @@ export function SettingsScreen() {
               resetTips();
               haptic.success();
               toast.show(t('settings.tipsResetDone'));
+            }}
+          />
+        </Section>
+
+        {/* The objection to being counted (Art. 21 GDPR, docs/tech/NUMBERS.md): on the device, so guests have it too. */}
+        <Section>
+          <SwitchRow
+            icon="chart"
+            label={t('privacy.counting.label')}
+            hint={t('privacy.counting.hint')}
+            value={counting}
+            onValueChange={(on) => {
+              setCounting(on);
+              saveCounting(on);
             }}
           />
         </Section>

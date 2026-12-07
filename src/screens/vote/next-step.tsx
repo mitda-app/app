@@ -13,14 +13,16 @@ import { Field } from '@/components/form';
 import { LegalNote } from '@/components/legal';
 import { Appear, slide, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
-import { ProviderButtons } from '@/components/sign-in';
+import { CodeEntry, ProviderButtons } from '@/components/sign-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
+import { useToast } from '@/components/toast';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { hasStore, visitorPlatform } from '@/utils/app-links';
 import { track } from '@/utils/funnel';
 import { store } from '@/utils/guest';
+import { haptic } from '@/utils/haptics';
 import { magicLinkError } from '@/utils/magic-link';
 import { people } from '@/utils/people';
 import { publicUrl } from '@/utils/share';
@@ -48,7 +50,8 @@ function Offer({ plan, vote }: Props) {
   const title = deal ? t('next.dealTitle', { perk: deal.perk }) : winner ? t('next.keepTitle') : vote.out ? t('next.outTitle') : t('next.resultTitle');
   const text = deal ? t('next.dealBody') : winner ? t('next.keepBody') : t('next.resultBody');
   // Live, like the options above: the query moves it. In words, no count (PRODUCT §4), and a tie says so.
-  const front = leaders(plan);
+  // One evening has no front runner.
+  const front = plan.evening ? [] : leaders(plan);
   const standing =
     front.length === 1 ? t('next.standingLead', { title: front[0].title }) : front.length > 1 ? t('next.standingTie', { titles: people(front.map((o) => o.title)) }) : null;
 
@@ -60,6 +63,15 @@ function Offer({ plan, vote }: Props) {
       track('signin');
       return setSentTo(email.trim());
     }
+    setError(magicLinkError(r.userError));
+  };
+  const toast = useToast();
+  const resend = async () => {
+    if (!sentTo || pending) return;
+    setError(undefined);
+    const r = await sendMagicLink({ email: sentTo });
+    if (r.success) return toast.show(t('ask.resent'));
+    haptic.error();
     setError(magicLinkError(r.userError));
   };
 
@@ -89,13 +101,29 @@ function Offer({ plan, vote }: Props) {
       </View>
       {/* Sent: the form fades into the confirmation (keyed, so they are two blocks), and the lines below slide up. */}
       {sentTo ? (
-        <Appear key="sent">
+        <Appear key="sent" style={{ gap: space.md }}>
           <View accessibilityLiveRegion="polite" style={{ gap: space.xxs }}>
             <ThemedText style={bold}>{t('auth.sentTitle')}</ThemedText>
             <ThemedText variant="subhead" tone="secondaryLabel" style={body}>
               {t('auth.sent', { email: sentTo })} {t('auth.sentSpam')}
             </ThemedText>
           </View>
+          {/* The code from the same mail: the way in when the link opens in a mail app's own browser, which can't
+              finish the sign-in this page started (CONVERSION.md "Known limits"). */}
+          <CodeEntry email={sentTo} />
+          <StatusLine text={error} error />
+          {/* Nothing came, or the address was wrong: the two ways on, quiet under the code. */}
+          <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', columnGap: space.md }}>
+            <Button variant="plain" label={t('ask.resend')} busy={pending} onPress={resend} />
+            <Button
+              variant="plain"
+              label={t('auth.otherEmail')}
+              onPress={() => {
+                setError(undefined);
+                setSentTo(undefined);
+              }}
+            />
+          </Animated.View>
         </Appear>
       ) : (
         // The gap of the card around it.

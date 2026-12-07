@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { EVENT_MS } from '../../convex/lib/time.ts';
-import { DAY, endOfDay, fromHHMM, fromYmd, HOUR, isoWeekday, nextSlotStart, nextWeekSameTime, shiftSlots, slotFits, startOfDay, toHHMM, toYmd } from './manage-dates.ts';
+import { DAY, endOfDay, fromHHMM, fromYmd, HOUR, isoWeekday, nextSlotStart, nextWeekSameTime, nightDay, shiftSlots, slotFits, startOfDay, toHHMM, toYmd } from './manage-dates.ts';
 
 // Local wall-clock dates, so the tests pass in any timezone. 2026-11-25 is a Wednesday.
 const at = (y: number, m: number, d: number, h = 0, min = 0) => new Date(y, m - 1, d, h, min).getTime();
@@ -68,4 +68,12 @@ test('an act starts while the event runs and ends within a day of its own start'
   // Without an end the event lasts EVENT_MS, as on the server.
   assert.equal(slotFits({ startsAt: now + EVENT_MS - 1 }, { startsAt: now }), true);
   assert.equal(slotFits({ startsAt: now + EVENT_MS }, { startsAt: now }), false);
+});
+
+test('"Deal für heute" after midnight is for the night that is still running', () => {
+  const late = new Date(2026, 11, 9, 1, 30).getTime(); // Wed 01:30
+  assert.equal(isoWeekday(nightDay(late)), 2); // Tuesday's night
+  assert.equal(toYmd(startOfDay(nightDay(late))), '2026-12-08');
+  const evening = new Date(2026, 11, 8, 19, 0).getTime();
+  assert.equal(toYmd(endOfDay(nightDay(evening))), '2026-12-08');
 });

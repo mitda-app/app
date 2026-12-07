@@ -62,17 +62,21 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 
 ### Offene Runde
 
-- Host and joiner need an account, a name and an age (birth month + year, [AGE.md](AGE.md)).
+- Host and joiner need an account, a name and an age (birth month + year, [AGE.md](AGE.md)) of 14 or more (owner, 2026-12-07; AGE.md rule 11). Asking to join respects the event's own age limit, as opening a round does (`fitsAge` in `rounds.open` and `rounds.join`; `rounds.around` and the event page offer no round at an event the viewer is too young or too old for).
+- **Signed in without an age** on a round link: the page asks for the age ("Erst kurz dein Alter.") in place of "Die Runde gibt's nicht mehr"; `rounds.get` stays null until the account has one.
 - **Two age pools that never mix:** under 18 and 18+. A round belongs to its host's pool; the other pool cannot see or join it. Enforced in `convex/rounds.ts`, not in the UI. Guests and people without an age only learn *that* an event has rounds.
 - The host answers every request. Names of the others show only once you are in. First names only.
-- No chat. **Who:** up to three preset tags (`ROUND_TAGS`: Studis, Zum ersten Mal hier, Wir tanzen …). **Where:** the host picks the spot (`MEET_SPOTS`: Eingang, drinnen, a bar nearby to pre-drink from `rounds.meetPlaces`, bars and beer gardens only), the time (`MEET_LEADS`, minutes before the start; default 15) and a sign ("Wir tragen was Gelbes", `SIGNS`). A moved meeting point tells everyone in it. Meeting point, sign and people show only to people in the round.
+- **Rausnehmen** (2026-12-07, `rounds.kick`): the host can take out someone who is already in, from that person's row through the confirm sheet. The seat is free again and the person gets one push without a reason ("Du bist nicht mehr in der Runde"). It blocks nobody: that is *Entfernen* in the crew, or *Melden*.
+- No chat. **Who:** up to three preset tags (`ROUND_TAGS`: Studis, Zum ersten Mal hier, Wir tanzen …). **Where:** the host picks the spot (`MEET_SPOTS`: Eingang, drinnen, a bar nearby to pre-drink from `rounds.meetPlaces`, bars and beer gardens only), the time (`MEET_LEADS`, minutes before the start; default 15) and a sign ("Wir tragen was Gelbes", `SIGNS`). A moved meeting point tells everyone in it. Meeting point, sign and people show only to people in the round. **Nothing about pre-drinking in the under-18 pool** (2026-12-07): no tag "Erst vorglühen" (`tagsFor`) and no bar nearby as a meeting point there, in the forms and on the server (`checkTags`, `checkMeet`, `rounds.meetPlaces`).
 - **Quick messages** on the night (`rounds.say`, `SAYS`: Bin unterwegs · Bin da · 10 Min später · Wo seid ihr? · Schaff's nicht · Bin daheim): one row per person (`roundSays`, the latest replaces the last), a push to the others, from 6 h before to 6 h after the meeting time. Presets only.
 - **"Bin daheim"** (2026-12-01, owner: positive only): the round's last message of the night, open from the meeting time to 14 h after it (`sayOpen(…, 'home')`). From `homeFrom` (the event's end, at the latest 3 h after its start; `rounds.get` → `homeFirst`) it is the filled button in the round page's bar, and the say sheet shrinks to Bin daheim · Bin da · Wo seid ihr?; once the other messages are over it stays alone. Others see "Daheim · 1:38" under the name; nobody is ever shown as not home yet. After saying it the bar offers *Auch per WhatsApp sagen* (the text "Bin gut daheim 🏠" straight into WhatsApp, else the share sheet). New builds send it through `home.say`, which also tells the crew (below), with one push per person for both; `rounds.say` takes it too. Older builds show nothing for a `home` message (their status and live-surface lookups ignore unknown keys), and their `canSay` is unchanged.
 - **Crew-only rounds** (`crewOnly`): only the host's crew (same age pool) sees and joins it and hears of it by push; the host can open it for all (never back). They light no "Runde sucht noch 2" label.
 - **Live surface:** from 3 h before the meeting time, people in a round get the iOS Live Activity "Runde" / the Android ongoing notification (countdown to the meeting, spot, "2 von 4 da", newest message), started on the device by `RoundLiveSync` (`src/live/round-live-sync.tsx`) when notifications are allowed. The device registers with `rounds.live`; every change (`say`, accept, leave, meeting point) goes out by APNs (iOS) or an Expo data message `{type:'round'}` (Android) via `rounds.sendLive`. It goes 3 h after the meeting. Android needs the store build with the `slots` native module (notification id 7032, beside Heimweg's).
 - One round per person per event; 1–10 people in the host's group, 1–6 seats; 5 new rounds and 10 requests per person per day.
 - **Pushes open the round** through its event, `/e/<event>?round=<id>`: new builds push the round page on top, builds from before v2 (no `/r` route) just show the event. Switch them to `/r/<id>` once `MIN_API_LEVEL` leaves those builds behind.
-- Removing someone from the crew also hides the two from each other inside a round they are both in (people, names), and neither can join a round the other is in. The live surface's "who's here" names are shared by the round and not filtered.
+- Removing someone from the crew also hides the two from each other inside a round they are both in (people, names), and neither can join a round the other is in. The host's yes checks it again (`rounds.answer`): two people who both asked, or removed each other since, never end up in one round; the later one gets the usual no, and the host only learns that the request is gone. Quick-message pushes and the live surface's names ("who's here", the newest message) are filtered per person as well (`tell`, `pushLive`: one send per distinct state).
+- **Hilfe** (2026-12-07, mock-up `docs/design/mockups/v145-heimweg-mitteilungen-hilfe.html`): for people in a round, one row after *Wer kommt* opens the sheet "Wenn was ist." (`/round/help`, `src/screens/round/help.tsx`): the event's awareness signals as its page shows them, with the source line (none: "Sprich das Personal an."); Notruf 112, Polizei 110, the Heimwegtelefon and, in a round of under-18s, the Nummer gegen Kummer, each a `tel:` row that only fills the dialler (a desktop browser shows the number as text to select); "Jemanden aus der Runde melden". Outside a line's hours its row does nothing and says "Gerade nicht besetzt" with the hours. Numbers and hours are one constant with its sources and the date they were checked (`src/utils/help-lines.ts`, tests beside it). The footer says what the app can't do: "mitda sieht nicht, wo du bist, und kann niemanden schicken."
+- **A ban** takes the person out of every round and closes the rounds they host; the others hear "Die Runde fällt aus" without a name or a reason ([SECURITY.md](SECURITY.md#bans)).
 - *Melden* is about one person (the host or a member), with a reason (`ROUND_REASONS`) and an optional note. It lands in the admin report queue as kind `round` with what the round was (`context`), so it outlives the round, and in the admin log; the queue offers *Runde schließen* (`rounds.adminClose`) and *Sperren*. Taking someone out of your crew hides you from each other in rounds too.
 - **In Pläne** (`rounds.around`, 2026-11-30): the group "Offene Runden" lists up to 5 rounds of the next 7 days in the viewer's city that they could ask to join: a seat left, their age pool, not theirs already, nobody in it they removed, crew-only ones only for the crew; the crew's rounds first. Guests and people without an age get one row that says there are some (never a crew-only one), which opens the sign-in or the age question. No round that fits: no group.
 - Rounds and requests are deleted a day after the event.
@@ -80,7 +84,8 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 
 ### Crew
 
-- Nobody adds anybody without their yes. Your crew = people with an account who voted on your vote links, plus the creator and voters of links you voted on. Computed on read (`crewOf`), nothing stored.
+- Nobody adds anybody without their yes. Your crew = people with an account who voted on your vote links, plus the creator and voters of links you voted on. Computed on read (`crewOf`), nothing stored. From 14 (AGE.md rule 11): someone who says they are younger has no crew and is in none; a banned account is in none either.
+- **"Neu in deiner Crew"** (2026-12-07): crew comes by itself, so each person is told once about everyone who is new. `users.crewSeen` holds whom a person was told about; `crew.out` returns the names not in it (`fresh`), and Pläne's crew group shows one row "Lena ist neu in deiner Crew" that opens `/crew`. There the new people lead the list with the mark "Neu", next to *Entfernen*, and opening the page stores them as known (`crew.seen`). In-app only, on purpose: a vote on a plan with eight people would otherwise be eight pushes each. The crew link's and "Gerne wieder?"'s own pushes stay. Guests are in no crew and are told nothing. On the first run everyone already in a crew is listed once: until now nobody was told.
 - **Crew link** (owner, 2026-11-30: "a group link/QR is fine"): every account has one link `/c/<token>` (`users.crewToken`, made on first use by `crew.inviteLink`), shown as a QR code for the person next to you. Whoever opens it sees the owner's first name and says *Bin dabei* (`crew.acceptInvite`): the two are crew (`crewLinks`, one row per direction), and the owner gets one push. It links the opener with the owner only, not with the owner's other people. Up to 200 per person, 20 accepts a day. *Entfernen* deletes the link and stays stronger: for a removed pair the link "doesn't exist". **Known limit:** the link doesn't expire and can't be reset yet; a forwarded link lets a stranger in until the owner removes them.
 - Plans are deleted after 90 days, so a crew you stop planning with fades.
 - *Entfernen* is stored (`users.crewRemoved`) and works in both directions for good.
@@ -112,9 +117,9 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 
 ### Listen
 
-- The first bookmark creates the list "Gemerkt". Up to 20 lists of 50 items.
+- The first bookmark creates the list "Gemerkt". Up to 20 lists of 50 items. The 50 count what the list still shows: every new save first drops events that are over and things that are gone (`lists.toggle`, `currentItems` in `convex/lib/social.ts`), so a list never reads "full" while it looks empty. Something taken down for now stays in the list.
 - Every list has an unguessable link `/l/<shareToken>`, readable without an account like a vote link. Past and unpublished entries drop out of the page.
-- A list title is the only free text in all six features. It is visible only to people with the link.
+- A list title is the only free text in all six features. It is visible only to people with the link. It goes through the name check ([SECURITY.md](SECURITY.md#names)), like display names and the names on a plan.
 
 ### Changes to events
 
@@ -143,7 +148,7 @@ Retention: crew pushes ("Lena plant was"), follow pushes, round pushes all deep-
 | `roundMembers` | roundId, userId, status (`pending`/`accepted`) | declined or left = deleted |
 | `follows` | userId, placeId?, organizerId? | exactly one of the two; indexes `by_user`, `by_place`, `by_user_organizer`, `by_organizer` |
 | `lists` | ownerId, title, shareToken, items[] | |
-| `users` | `crewVisible?`, `crewRemoved?`, `crewToken?` | index `by_crew_token` |
+| `users` | `crewVisible?`, `crewRemoved?`, `crewToken?`, `crewSeen?` | index `by_crew_token`; `crewSeen`: crew members the person was told about |
 | `crewLinks` | userId, mateId | crew by link, one row per direction; index `by_user` |
 | `plans` | `crewNotifiedAt?` | |
 | `votes` | index `by_user` | crew and account deletion |
@@ -152,7 +157,7 @@ Account deletion removes rounds, requests, quick messages, live registrations, r
 
 ## Code
 
-- `convex/lib/social.ts`: pure rules with tests (age pools, round bounds, list items).
+- `convex/lib/social.ts`: pure rules with tests (age pools, the minimum age, round bounds, list items). `convex/lib/names.ts`: the name check.
 - `convex/rounds.ts`, `crew.ts`, `home.ts` ("Bin daheim" for rounds and crew at once: `who`, `say`), `follows.ts`, `lists.ts`.
 - Pushes go through `pushTo` (`convex/lib/notify.ts`): push only, no row in the venue dashboard's activity list.
 - `convex/lib/roundLive.ts`: the live state and its APNs payload (tests).

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { classify, forecastWrites, meanTemp, tonightWindow, weatherBadge, weatherFactor, type ForecastRow } from './weather.ts';
+import { classify, dayWindow, forecastWrites, meanTemp, skyOf, tonightWindow, weatherBadge, weatherFactor, type ForecastRow } from './weather.ts';
 
 const H = 3_600_000;
 const NOW = Date.UTC(2026, 6, 10, 16); // 18:00 in Berlin
@@ -71,4 +71,28 @@ test('forecastWrites: only new, changed or long-unwritten hours are written; hou
   assert.deepEqual(drop.map((r) => r._id), ['a']);
   // Unchanged for over 3 h: rewritten, so the data never looks stale.
   assert.deepEqual(forecastWrites(old, [row(H, 10)], 3 * H + 1).write.map((w) => w.old?._id), ['b']);
+});
+
+test('dayWindow: the picked day, never a whole weekend', () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  assert.deepEqual(dayWindow('tonight', NOW, 'Europe/Berlin'), tonightWindow(NOW, 'Europe/Berlin'));
+  // Friday 10 July, 18:00: tomorrow's evening is Saturday 18:00 to midnight (UTC+2).
+  assert.deepEqual(dayWindow('tomorrow', NOW, 'Europe/Berlin')!.map(iso), ['2026-07-11T16:00:00.000Z', '2026-07-11T22:00:00.000Z']);
+  assert.deepEqual(dayWindow('day3', NOW, 'Europe/Berlin')!.map(iso), ['2026-07-13T16:00:00.000Z', '2026-07-13T22:00:00.000Z']);
+  // After midnight "tomorrow" is the day that has just begun.
+  assert.deepEqual(dayWindow('tomorrow', NOW + 8 * H, 'Europe/Berlin')!.map(iso), ['2026-07-11T16:00:00.000Z', '2026-07-11T22:00:00.000Z']);
+  assert.equal(dayWindow('weekend', NOW, 'Europe/Berlin'), null);
+  assert.equal(dayWindow('week', NOW, 'Europe/Berlin'), null);
+});
+
+test('skyOf: most hours decide, the roughest one in bad weather', () => {
+  const sky = (...icons: (string | null)[]) => icons.map((icon, i) => ({ ...row(i), icon }));
+  const all = [NOW, NOW + 6 * H] as const;
+  assert.equal(skyOf(sky('cloudy', 'cloudy', 'rain'), ...all, 'neutral'), 'cloudy');
+  assert.equal(skyOf(sky('cloudy', 'cloudy', 'rain'), ...all, 'bad'), 'rain');
+  assert.equal(skyOf(sky('clear-night', 'partly-cloudy-night'), ...all, 'good'), 'partly'); // a tie: the rougher one
+  assert.equal(skyOf(sky('cloudy', 'cloudy'), ...all, 'bad'), 'cloudy'); // bad by a warning only: nothing rougher to say
+  assert.equal(skyOf(sky('thunderstorm', 'rain', 'rain'), ...all, 'bad'), 'thunder');
+  assert.equal(skyOf(sky('rain'), NOW + 2 * H, NOW + 3 * H, 'bad'), null); // outside the window
+  assert.equal(skyOf(sky(null, 'something-new'), ...all, 'neutral'), null);
 });

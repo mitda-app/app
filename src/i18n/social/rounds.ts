@@ -88,6 +88,36 @@ export const de = {
   signInBody: 'Wer mitkommt und wo ihr euch trefft, siehst du mit Konto.',
   gone: 'Die Runde gibt’s nicht mehr.',
   goneBody: 'Vielleicht wurde sie abgesagt. Schau, wer sonst noch Leute sucht.',
+  // The round page opened by someone signed in who never said their age: the question, not "gone".
+  ageTitle: 'Erst kurz dein Alter.',
+  ageBody: 'Runden gibt’s nur in deiner Altersgruppe: unter 18 oder ab 18. Monat und Jahr reichen.',
+  ageAction: 'Alter angeben',
+  // Under 14 (MEET_MIN_AGE, docs/tech/AGE.md rule 11): said once, plainly, where the person meets it.
+  young: 'Runden gibt’s ab 14.',
+  youngBody: 'Alles andere in mitda geht für dich wie gewohnt.',
+  youngAge: 'Runden und Crew gibt’s ab 14. Alles andere geht.',
+  // The host takes someone out who was already in (rounds.kick), through the confirm sheet.
+  kickLabel: '%{name} rausnehmen',
+  kickTitle: 'Aus der Runde nehmen',
+  kickConfirm: '%{name} bekommt Bescheid, ohne Grund. Der Platz ist wieder frei.',
+  kick: 'Rausnehmen',
+  // "Hilfe" (src/screens/round/help.tsx). The numbers and when they answer: src/utils/help-lines.ts.
+  help: {
+    row: 'Hilfe',
+    rowHint: 'Awareness vor Ort, Notruf, Heimwegtelefon',
+    title: 'Wenn was ist.',
+    staff: 'Sprich das Personal an.',
+    emergency: 'Notruf',
+    police: 'Polizei',
+    heimweg: 'Heimwegtelefon',
+    // A time never breaks from its unit (no-break spaces).
+    heimwegHours: 'So.–Do. 21–24\u00a0Uhr, Fr.\u00a0und Sa.\u00a021–3\u00a0Uhr',
+    kummer: 'Nummer gegen Kummer',
+    kummerHours: 'Mo.–Sa. 14–20\u00a0Uhr',
+    closed: 'Gerade nicht besetzt',
+    report: 'Jemanden aus der Runde melden',
+    foot: 'mitda sieht nicht, wo du bist, und kann niemanden schicken.',
+  },
   // The edit sheets (/round/edit?what=…), host only.
   edit: {
     spot: 'Wo trefft ihr euch?',
@@ -116,6 +146,7 @@ export const de = {
     opened: 'Jetzt sehen alle die Runde.',
     cancelled: 'Runde abgesagt.',
     accepted: '%{name} ist dabei.',
+    kicked: '%{name} ist raus.',
     said: 'Die anderen wissen Bescheid.',
   },
   // "Melden" about one person, in the report form. The reasons' words: `report.round`.
@@ -135,6 +166,7 @@ export const de = {
     badTags: 'Höchstens drei, und nur aus der Liste.',
     badSign: 'Die Farbe kennt die App noch nicht.',
     badReason: 'Such einen Grund aus.',
+    tooYoung: 'Runden gibt’s ab 14.',
   },
 };
 
@@ -214,6 +246,31 @@ export const en: typeof de = {
   reportPerson: 'Report %{name}',
   signInTitle: 'A round meets here.',
   signInBody: 'Sign in to see who comes and where you meet.',
+  ageTitle: 'Your age first.',
+  ageBody: 'Rounds only exist within your age group: under 18 or 18 and over. Month and year are enough.',
+  ageAction: 'Tell us your age',
+  young: 'Rounds start at 14.',
+  youngBody: 'Everything else in mitda works for you as usual.',
+  youngAge: 'Rounds and the crew start at 14. Everything else works.',
+  kickLabel: 'Take %{name} out',
+  kickTitle: 'Take out of the round',
+  kickConfirm: '%{name} is told, without a reason. The seat is free again.',
+  kick: 'Take out',
+  help: {
+    row: 'Help',
+    rowHint: 'Awareness on site, emergency numbers, Heimwegtelefon',
+    title: 'If something’s up.',
+    staff: 'Talk to the staff.',
+    emergency: 'Emergency',
+    police: 'Police',
+    heimweg: 'Heimwegtelefon',
+    heimwegHours: 'Sun–Thu 9\u00a0pm–midnight, Fri and Sat 9\u00a0pm–3\u00a0am',
+    kummer: 'Nummer gegen Kummer',
+    kummerHours: 'Mon–Sat 2–8\u00a0pm',
+    closed: 'Nobody there right now',
+    report: 'Report someone in the round',
+    foot: 'mitda doesn’t see where you are and can’t send anyone.',
+  },
   gone: 'That round is gone.',
   goneBody: 'Maybe it was called off. See who else is looking for people.',
   edit: {
@@ -241,6 +298,7 @@ export const en: typeof de = {
     opened: 'Everyone can see the round now.',
     cancelled: 'Round cancelled.',
     accepted: '%{name} is in.',
+    kicked: '%{name} is out.',
     said: 'The others know.',
   },
   reportTitle: 'Report %{name}',
@@ -259,5 +317,6 @@ export const en: typeof de = {
     badTags: 'Three at most, and only from the list.',
     badSign: 'The app doesn’t know that colour yet.',
     badReason: 'Pick a reason.',
+    tooYoung: 'Rounds start at 14.',
   },
 };

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { FLOOR, levels, proofOf, tally } from './hype.ts';
+import { FLOOR, heirsOf, levels, proofOf, tally } from './hype.ts';
 
 const DAY = 86_400_000;
 const now = 100 * DAY;
@@ -70,4 +70,24 @@ test('guest plans and votes count like opens: no people, capped at what accounts
   for (let i = 0; i < 1000; i++) t.anon('item0', 'plan', now);
   assert.equal(t.items.get('item0')!.people.size, 0);
   assert.equal(levels(['item0'], t.items).size, 0);
+});
+
+test('series hype: the upcoming date draws on its recent dates, each person once', () => {
+  const upcoming = [{ _id: 'quiz3', seriesId: 'quiz' }, { _id: 'quiz4', seriesId: 'quiz' }, { _id: 'gig' }];
+  const dates = [
+    { _id: 'quiz1', seriesId: 'quiz', startsAt: now - 14 * DAY },
+    { _id: 'quiz2', seriesId: 'quiz', startsAt: now - 7 * DAY },
+    { _id: 'quiz3', seriesId: 'quiz', startsAt: now - 1 }, // running: a candidate itself, and it hands on to the next
+    { _id: 'quiz5', seriesId: 'quiz', startsAt: now + 21 * DAY }, // further out than the candidates: not a recent date
+    { _id: 'old', seriesId: 'gone', startsAt: now - 7 * DAY }, // a series without an upcoming date
+  ];
+  const heirs = heirsOf(upcoming, dates, now);
+  assert.deepEqual([...heirs], [['quiz1', ['quiz3', 'quiz4']], ['quiz2', ['quiz3', 'quiz4']], ['quiz3', ['quiz4']]]);
+
+  // Five regulars planned the last two weeks: the next date is "Beliebt", and nobody counts twice.
+  const t = tally(now);
+  for (const past of ['quiz1', 'quiz2']) for (let p = 0; p < FLOOR; p++) for (const heir of heirs.get(past)!) t.add(heir, 'plan', `p${p}`, now - 7 * DAY);
+  assert.equal(t.items.get('quiz3')!.people.size, FLOOR);
+  assert.equal(t.items.get('quiz3')!.did.score, FLOOR * 3);
+  assert.equal(levels(['quiz3', ...ids(9)], t.items).get('quiz3'), 'beliebt');
 });

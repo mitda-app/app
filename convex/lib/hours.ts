@@ -1,6 +1,7 @@
 // Opening hours of a place (docs/tech/DATA_MODEL.md#opening-hours). Pure. All times are city-local wall-clock minutes.
 // shortcut: arithmetic on wall-clock minutes, so a span that crosses a DST switch is off by one hour on two nights a
 // year; go through fromWallClock (lib/time.ts) if that ever matters.
+import { holidayOn } from './holidays.ts';
 import { hhmm } from './time.ts';
 
 /** Minutes of the day (0–1439). `to <= from` = ends the next day; 0–0 = all day. */
@@ -49,6 +50,21 @@ export const openAt = (hours: Hours, w: Clock) => covers(spans(hours, w, 1), min
 /** Open from `w` on for `minutes` without a break. */
 export const openFor = (hours: Hours, w: Clock, minutes: number) => covers(spans(hours, w, 2 + Math.ceil(minutes / DAY)), minuteOf(w), minuteOf(w) + minutes);
 
+const isoDate = (w: Clock, k = 0) => new Date(Date.UTC(w.y, w.m - 1, w.d + k)).toISOString().slice(0, 10);
+
+/**
+ * A public holiday (lib/holidays.ts) the place entered no hours for: its week is no answer for that day, so nobody
+ * says "Offen bis 2". The day is yesterday while that night still runs. A date of its own (an exception) is an answer.
+ */
+export function unconfirmed(hours: Hours, w: Clock) {
+  const k = spans(hours, w, 1).some(([from, to]) => from < 0 && minuteOf(w) < to) ? -1 : 0;
+  const [y, m, d] = isoDate(w, k).split('-').map(Number);
+  return !!holidayOn({ y, m, d }) && !hours.exceptions?.some((e) => e.date === isoDate(w, k));
+}
+
+/** The hours where they can be relied on: none on a holiday nobody confirmed (Überrasch mich treats them as unknown). */
+export const confirmedHours = (hours: Hours | undefined, w: Clock) => (hours && !unconfirmed(hours, w) ? hours : undefined);
+
 /**
  * What a card says. Open: `until` = closing time as minute of the day, null = never closes within a week.
  * Closed: `next` = the next opening (`day` 0 = today, 1 = tomorrow …), null = none within a week.
@@ -78,15 +94,14 @@ export function weekGroups(hours: Hours) {
 /** Nobody has said whether the place is open on this weekday (0 = Mon). */
 export const isUnset = (hours: Hours, day: number) => !!hours.unset?.includes(day);
 
-/** How well a place works at `w`, for "Orte, die immer gehen": 0 open, 1 opens later today, 2 hours unknown today, 3 closed today. */
+/** How well a place works at `w`, for "Orte, die immer gehen": 0 open, 1 opens later today, 2 hours unknown today (or a holiday nobody confirmed), 3 closed today. */
 export function openRank(hours: Hours | null | undefined, w: Clock) {
-  if (!hours) return 2;
+  if (!hours || unconfirmed(hours, w)) return 2;
   const state = hoursState(hours, w);
   if (state.open) return 0;
   if (state.next?.day === 0) return 1;
   // A date of its own is an answer, as in the card's wording (src/components/hours.tsx).
-  const date = `${w.y}-${String(w.m).padStart(2, '0')}-${String(w.d).padStart(2, '0')}`;
-  return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === date) ? 2 : 3;
+  return isUnset(hours, w.weekday - 1) && !hours.exceptions?.some((e) => e.date === isoDate(w)) ? 2 : 3;
 }
 
 /** "18:00", "09:30": the one time format (lib/time.ts `hhmm`). */

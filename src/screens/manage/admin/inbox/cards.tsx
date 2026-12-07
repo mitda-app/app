@@ -10,7 +10,9 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { OUTCOMES, REASON_MAX, type Outcome } from '@convex/lib/report';
 import { Button } from '@/components/button';
+import { ChoiceChips, Field, Section } from '@/components/form';
 import { Appear } from '@/components/motion';
 import { Sheet, SheetHost } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
@@ -473,9 +475,12 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
   const r = entry.card;
   const venue = venueName(entry);
   const [banning, setBanning] = useState<{ userId: Id<'users'>; name: string; preset: string }>();
-  const done = (upheld?: boolean) => {
+  // A notice with an address is owed our decision by mail (DSA Art. 16(5)): closing it asks for it first. Every other report stays one tap.
+  const [deciding, setDeciding] = useState<{ upheld?: boolean }>();
+  const done = (upheld?: boolean, decision?: { outcome: Outcome; reason?: string }) => {
+    if (r.email && !decision) return setDeciding({ upheld });
     onDecided();
-    run(() => resolve({ id: r._id, ...(upheld && { upheld }) }), upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'));
+    run(() => resolve({ id: r._id, ...(upheld && { upheld }), ...decision }), decision ? t('report.admin.decided') : upheld ? t('manage.inbox.upheldDone', { venue }) : t('report.admin.doneToast'));
   };
   const link = r.round ? (r.round.eventId ? `/e/${r.round.eventId}` : null) : r.title ? `/${r.kind === 'event' ? 'e' : 'p'}/${r.targetId}` : null;
   const name: string = r.round?.aboutName ?? t('report.admin.deletedAccount');
@@ -489,9 +494,10 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
         kind={t('manage.inbox.kind.report')}>
         <Cells
           cells={[
-            { label: c('reason'), value: reportReason(r), wide: !r.round },
+            { label: c('reason'), value: r.reason === 'illegal' && !r.goodFaith ? dots(reportReason(r), t('report.admin.goodFaithMissing')) : reportReason(r), wide: !r.round },
             r.round && { label: c('about'), value: r.title },
             r.round && { label: c('by'), value: r.round.byName ?? t('report.admin.deletedAccount') },
+            !!r.name && { label: c('name'), value: r.name },
             !!r.email && { label: c('replyTo'), value: r.email, wide: true },
           ]}
         />
@@ -523,6 +529,7 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
           ) : null}
         </Decide>
       </Tile>
+      {deciding && r.email ? <DecisionSheet to={r.name ?? r.email} onClose={() => setDeciding(undefined)} onSubmit={(decision) => done(deciding.upheld, decision)} /> : null}
       {banning ? (
         // The ban sheet of /manage/admin/users, with this report as the first reason. Account only (full=false); blocking the devices stays there.
         <ReasonSheet
@@ -538,6 +545,27 @@ function Report({ entry, onDecided, onKeys, wide, locked }: KindProps<'report'>)
         />
       ) : null}
     </>
+  );
+}
+
+/** What we tell the reporter of a DSA notice: one of the fixed outcomes, and a short reason if it helps. The words of the mail: convex/lib/report.ts `decisionMail`. */
+function DecisionSheet({ to, onClose, onSubmit }: { to: string; onClose: () => void; onSubmit: (decision: { outcome: Outcome; reason?: string }) => void }) {
+  const [outcome, setOutcome] = useState<Outcome>();
+  const [reason, setReason] = useState('');
+  const submit = () => {
+    if (!outcome) return;
+    onClose();
+    onSubmit({ outcome, reason: reason.trim() || undefined });
+  };
+  return (
+    <SheetHost onClose={onClose}>
+      <Sheet title={t('report.admin.decideTitle', { to })} onClose={onClose} actions={<Button icon="send" label={t('report.admin.decideSend')} disabled={!outcome} onPress={submit} />}>
+        <Section>
+          <ChoiceChips single options={OUTCOMES.map((o) => ({ value: o, label: t(`report.admin.outcome.${o}`) }))} value={outcome ? [outcome] : []} onChange={([o]) => setOutcome(o)} />
+          <Field label={t('report.admin.decideReason')} hint={t('report.admin.decideHint')} value={reason} onChangeText={setReason} multiline maxLength={REASON_MAX} />
+        </Section>
+      </Sheet>
+    </SheetHost>
   );
 }
 

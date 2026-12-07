@@ -14,7 +14,6 @@ import { MIN } from './lib/time';
 
 let jwt: { token: string; at: number } | undefined;
 let key: KeyObject | undefined;
-let warned = false;
 
 const b64url = (b: Buffer | string) => Buffer.from(b).toString('base64url');
 
@@ -53,15 +52,16 @@ function post(host: string, path: string, headers: Record<string, string>, body:
 
 /**
  * One Live Activity push. Never throws. 'gone' = the activity token is dead (ended or app removed): forget it.
- * 'off' = APNS_* env not set (iOS live updates are skipped, logged once).
+ * 'off' = APNS_* env not set (iOS live updates are skipped, an error line per push names the missing variables).
  */
 export const liveActivity = internalAction({
   args: { activityToken: v.string(), payload: v.any() },
   returns: v.union(v.literal('ok'), v.literal('gone'), v.literal('failed'), v.literal('off')),
   handler: async (_ctx, { activityToken, payload }) => {
-    if (!env.APNS_KEY_ID || !env.APNS_TEAM_ID || !env.APNS_KEY_P8 || !env.APNS_BUNDLE_ID) {
-      if (!warned) console.warn('APNs env not set: no iOS Live Activity updates');
-      warned = true;
+    const missing = (['APNS_KEY_ID', 'APNS_TEAM_ID', 'APNS_KEY_P8', 'APNS_BUNDLE_ID'] as const).filter((name) => !env[name]);
+    if (missing.length) {
+      // An error on every push, not one warning: a lock screen that keeps showing the old train must be findable in the logs.
+      console.error(`APNs not configured (${missing.join(', ')} unset): iOS Live Activity update NOT sent. docs/LAUNCH.md §4`);
       return 'off';
     }
     try {

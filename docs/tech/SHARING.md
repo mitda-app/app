@@ -19,6 +19,8 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 
 ## Option A — vote link
 
+> **1.45 (2026-12-07):** a yes/no on one built evening, the planner's own link, a page that knows when its evening is past, honest refusals, plans kept until 90 days after their evening, and the plan in the server's first HTML. See [1.45](#145-2026-12-07) below; where older text on this page differs, that section wins.
+
 > **"Noch mal?" (decided 2026-11-28):** a plan can also start from the morning-after card: right after "War super" it offers a vote on doing it again, made through the same `useSharePlan` and share sheet. See [VISITS.md](VISITS.md#nochmal).
 
 > **Places in a plan (decided 2026-11-27):** an option is an event or a place (a bar, a bouldering hall), mixed freely. See [Places in a plan](#places-in-a-plan-2026-11-27) below; where older text says "event", read "option".
@@ -33,7 +35,7 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 
 - URL: `https://<domain>/v/<share_token>`. The token is random, unguessable and non-sequential.
 - The link preview (OpenGraph image + title) is the **same share card as in B**, so it looks good in WhatsApp even before anyone clicks.
-- The web vote page must be **fast and work without an account or install**: static shell + one API call, with a target of under ~1 s on mobile.
+- The web vote page must be **fast and work without an account or install**: static shell + one API call, with a target of under ~1 s on mobile. Since 1.45 the plan is in the server's HTML ([Server-rendered](#server-rendered)).
 - Flow: open → enter a display name (remembered on the device) → tap an option → see the current results (votes within a plan are always visible, see [DATA_MODEL.md](DATA_MODEL.md#visibility-rules)).
 - **After voting**, show a soft registration prompt with concrete benefits: get notified about the result, a reminder before the event, deals for this group. Never a hard wall.
 - If the app is installed, universal links (iOS) and App Links (Android) open the same URL in the app.
@@ -44,7 +46,7 @@ Product context: [../PRODUCT.md §3 P2](../PRODUCT.md#p2--sharing-link-first-wha
 - One set of picks per token per plan (the guest can change it). Rate-limit per IP + plan.
 - Manipulation is acceptable for friend plans (low stakes). Guest votes **never** feed public rankings of venues.
 - On registration, link the existing guest votes to the new account.
-- Delete guest data with the plan, or after 90 days at the latest (GDPR minimisation).
+- Delete guest data with the plan, or 90 days after the plan's evening at the latest (GDPR minimisation; [Kept until after the evening](#kept-until-after-the-evening)).
 
 ## Voting (v3, 2026-11-27)
 
@@ -93,6 +95,48 @@ Owner decision: a plan can also hold places, mixed freely with events (the pub q
 - **Everything after.** The vote page, the share card and text, the Pläne tab's cards, "Steht fest" (a place that won: just the time, the title is the place), "Als Nächstes", the way home (from the place's position) and the calendar entry (it links to `/p/<id>`) take a place as an option or as the winner.
 - **What a place vote means elsewhere:** a crew signal for the place (`crew.signals`), a taste signal for its categories (`taste.mine`), and it counts for the place in hype the way an event vote counts for an event (`hype.recompute`).
 - Known limits: all places of a plan share one time. "Überrasch mich" evenings are saved and shared on their own link, `/a/<token>`, not as a plan (2026-11-28, [SURPRISE_ME.md](SURPRISE_ME.md#v2-2026-11-28)); before that it had no "Das machen wir": its evenings are a sequence of stops at different times, a plan is a choice between options at one ([SURPRISE_ME.md](SURPRISE_ME.md)); its place stops can go into the tray one by one with their +. The time can't be changed once someone has answered (delete the plan and make a new one). The day strip offers seven days; `plans.create` itself takes any time up to 90 days ahead.
+
+## 1.45 (2026-12-07)
+
+### One evening, yes or no
+
+"Das machen wir" in Überrasch mich asks the group about one built evening ([SURPRISE_ME.md](SURPRISE_ME.md)). Mock-up: [../design/mockups/v145-plaene-ueberrasch.html](../design/mockups/v145-plaene-ueberrasch.html), section B.
+
+- **Entry point.** `plans.createEvening({ citySlug, stops, age?, guestToken?, name? })` → share token. `stops` are exactly what `evenings.create` takes (1–4 published stops of one city in order, `checkStops`). Then `rememberPlan(token)` and open `/share/<token>`, as `useSharePlan` does after `plans.create`. `plans.create` itself still needs 2–5 options; the tray is unchanged.
+- **Model.** The plan stores the stops (`plans.stops`, the shape of `evenings.stops`) and its **first stop is its one option** (in `eventIds`, or `placeIds` with `at`). So "Bin dabei" is a vote for that option and "Ich kann diesmal nicht" is `out`, both through the unchanged `POST /vote`; `tally`, `leading`, `plans.lock` (needs one yes), `plans.remove`, the pushes, `users.claimGuestVotes`, visits and the vote signals (crew, taste, hype: a yes counts for the first stop) work without knowing the kind.
+- **What the queries return.** `plans.get` / `plans.mine` add `evening: { stops } | null`. A stop has `_id`, `kind`, `at`, `end`, `title`, `placeName`, the price fields, `categories`, its picture, its `deal` (as an option's) and `gone` (taken down since: it keeps its place, `title` is null). The one option then stands for the whole evening: its `title` is the stops joined ("Aaltra → Lienau’s Pub → Indie Disko"), its `deal` the first deal on the way, `lat` / `lng` the last stop's (the way home starts there), `endsAt` the last stop's end; `startsAt` stays the first stop's. An older build shows it as a vote with one option of that title, which still reads right.
+- **Over** counts from the last stop (`planState` takes the plan's `evening`), on the server too.
+- **Vote page** (`src/screens/vote/evening.tsx`): the headline is the vote's ("Samstag. Wer ist mitda?"), under it "Lena fragt."; one card with the stops in order ("Stopp 2 · ab 20:30", name, "ab 4 Personen: …", price; a tap opens the stop's page); then "Bin dabei" with who is in and the evening's deal, and "Ich kann diesmal nicht". While fewer say yes than the first tier needs: "Für 4+ fehlt noch einer." (`shortOf`, tested); after that the ladder's own lines. Fixed or past: the same without the checks. The page stays the light flamingo poster in dark mode, as every vote page.
+- **Share sheet** (`ShareSheet`): headed "Frag deine Leute." with the day and the stops, the link as the filled action and "Als Bild & Text teilen" as the one quiet alternative (no "Zur Abstimmung", crew push or push permission there). Its text for picture & text is the stops and the link, without the poll tip.
+- **What the Pläne tab must know** (next wave): `plan.evening` is set; the plan has one option, so a card built from `VoteOptions flat` shows one row titled with the joined stops (usable, not the design); "Festmachen" confirms with that title; `planState(plan, now)` is right as long as it gets the whole plan; "Wann?" never applies (`plans.setAt` refuses). The share card picture (`convex/card.tsx`) draws it as one option.
+- Known limits: the first stop carries the vote, so when it is taken down nobody can answer any more (the page lists the stops and says the vote is closed). The calendar entry of a fixed evening is one entry from the first stop's start to the last stop's end, linked to the first stop.
+
+### Manage link
+
+A planner without an account is only known by their device's guest token, and on the web that is one localStorage entry: cleared storage or another in-app browser, and "Festmachen" and delete are gone. Writers' Room outcome: it is called **"Dein eigener Link."**, it is offered on the plan itself (the web vote page, to a planner who is not signed in, right under the plan's actions, from the first time they see their plan), and it says plainly what it is for and "Gib ihn nicht weiter." No word that promises safety.
+
+- `plans.manageKey({ token, guestToken })` (planner only, 10 an hour per plan) returns a fresh 128-bit key; the plan keeps only its salted hash (`plans.manageHashes`, the newest 3 work, so a second copy does not kill the first). The link is `/v/<token>#k=<key>`: behind the `#`, so it reaches no server and no log.
+- Opening it calls `plans.claim({ token, key, guestToken })`: the device joins `plans.managers` (newest 5), which `owns` accepts beside the creator; a signed-in caller also becomes the plan's account when it has none. A wrong key returns false instead of throwing, so the attempt stays counted: 20 an hour per caller and 60 per plan. The page takes the key out of the address bar at once and says "Das ist wieder dein Plan." or that the link no longer works.
+- The card (`src/screens/vote/manage-link.tsx`) needs two taps (get, then share or copy): a browser only shares or copies right inside a tap.
+- Not built: the same for saved evenings (`/a/<token>`), offering it in the share sheet, revoking a single key (deleting the plan revokes all).
+
+### Past, and refused
+
+- The vote page knows three states: open, fixed, and **over** (`planState`, the rule the Pläne tab uses). Over and still open: "Schon vorbei." / "Das war am Sa., 14.11. Abstimmen geht nicht mehr.", no checks, no share button, no offer. Over and fixed: the winner's headline with "Das war am …". `plans.vote` refuses with `plan over`.
+- Every refusal has its own line (`refusal` in `options.tsx`; `postVote` passes the server's reason through): too many votes in a short time, closed, over, full (50 answered, said as that: trying again can't work), a name over 30 characters, a name the names rule refuses, no network. Only an unknown failure still says "try again".
+
+### Kept until after the evening
+
+`plans.endsAt` is the plan's evening (its last start; an evening plan: its last stop's end; never before the plan was made), set by `plans.create`, `createEvening` and `setAt`. The daily cleanup deletes a plan with its votes **90 days after `endsAt`** (index `by_ends`), not 90 days after it was made, so a vote on a festival four months ahead is still there when it happens. Plans from before the field get it in the same cron, 50 a run. An event moved later after the plan was made does not move `endsAt`; 90 days cover that.
+
+### Server-rendered
+
+Expo Router 58 has data loaders and server rendering without a flag for `web.output: "server"` (checked against the installed package: the `unstable_` options are deprecated no-ops). `src/app/v/[token].tsx` exports `loader`, which reads `plans.get` without a device or account (1.5 s at most, shared with `generateMetadata`, so one query per request). The server's HTML holds the whole page: who asks, the options or stops, who answered.
+
+- `VotePage` starts from that plan (`initial`) and switches to its live query as soon as it answers; what belongs to the viewer (their picks, "Dein Plan", the planner's buttons) fades in over a page that is already there. A slow or failed loader gives the skeleton as before.
+- Only the server's HTML uses the loader. Opened inside the running app (web navigation, native), the page takes the live query alone, since asking the web server first would add a round trip (`VoteRoute`).
+- The server knows no window width: its HTML is the one-column page, and a desktop moves to two columns once it has hydrated. English visitors render fresh, as on every page (`+html.tsx`).
+- Not measured yet: the ~1 s target on a real phone. The loader response is `no-store`.
 
 ## Option B — image & text
 

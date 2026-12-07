@@ -66,6 +66,16 @@ export function tally(now: number, halfLife?: number) {
 }
 
 /**
+ * Series hype: which upcoming dates a past date of the same series hands its signals to (every candidate date of the
+ * series). So a weekly quiz is judged by what people did with its last weeks, not from zero every Tuesday.
+ */
+export function heirsOf(upcoming: { _id: string; seriesId?: string }[], dates: { _id: string; seriesId?: string; startsAt: number }[], now: number) {
+  const next = new Map<string, string[]>();
+  for (const e of upcoming) if (e.seriesId) next.set(e.seriesId, [...(next.get(e.seriesId) ?? []), e._id]);
+  return new Map(dates.flatMap((d) => (d.seriesId && d.startsAt < now && next.has(d.seriesId) ? [[d._id, next.get(d.seriesId)!.filter((id) => id !== d._id)] as const] : [])));
+}
+
+/**
  * The level of each candidate (all of one kind in one city); candidates without one are not in the map.
  * angesagt = top tenth by this week's signals and at least double its own weekly average of the four weeks before.
  * beliebt = top tenth by score. Both need FLOOR distinct people.

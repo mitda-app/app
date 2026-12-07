@@ -6,7 +6,8 @@ import { t } from '@/i18n';
 import { formatTime } from '@/utils/format';
 
 import { HeimwegLive } from '../../modules/heimweg-live';
-import { androidSpec, isOver, parseHeimwegPush, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
+import { androidSpec, isOver, liveUrl, parseHeimwegPush, startable, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
+import { heimwegRefs, saveRef } from './heimweg-refs';
 import { clearSaved, LIVE_URL, loadSaved, save } from './heimweg-store';
 import { handleRoundPush } from './round-live';
 
@@ -16,8 +17,8 @@ export type { HeimwegAttributes, HeimwegState } from './heimweg-core';
 // (modules/heimweg-live). Remote updates: the Expo push data message `{ type: 'heimweg', state }` runs the task below.
 const TASK = 'heimweg-push';
 
-const post = (attrs: HeimwegAttributes, state: HeimwegState, onlyIfActive: boolean) =>
-  HeimwegLive?.show(JSON.stringify(androidSpec(attrs, state, { t, hm: formatTime, now: Date.now(), url: LIVE_URL, color: accentHex.light })), onlyIfActive) ?? false;
+const post = (attrs: HeimwegAttributes, state: HeimwegState, onlyIfActive: boolean, target?: string) =>
+  HeimwegLive?.show(JSON.stringify(androidSpec(attrs, state, { t, hm: formatTime, now: Date.now(), url: liveUrl(LIVE_URL, target), color: accentHex.light })), onlyIfActive) ?? false;
 
 // Runs in foreground, background and (headless) after the app was killed. Must be defined when this module loads,
 // so the root layout imports `@/live/heimweg`.
@@ -32,7 +33,14 @@ if (HeimwegLive && requireOptionalNativeModule('ExpoTaskManager')) {
     const msg = parseHeimwegPush(data.data);
     if (!msg) return;
     if ('end' in msg) return endHeimweg();
-    await updateHeimweg(msg.state);
+    if (!msg.go) return updateHeimweg(msg.state, msg.target);
+    // Time to leave. The live notification says so itself (its alarm switched it); where it is not up (never started,
+    // swiped away), a plain one does. It opens the page's way home, like the reminder's other pushes (src/utils/push.ts).
+    if (HeimwegLive?.isActive()) return updateHeimweg(msg.state, msg.target);
+    await Notifications.scheduleNotificationAsync({
+      content: { title: msg.go.title, body: msg.go.body, data: msg.target ? { url: `${msg.target}?heim=1` } : {} },
+      trigger: { channelId: 'default' },
+    });
   });
   Notifications.registerTaskAsync(TASK).catch(() => {});
 }
@@ -45,20 +53,31 @@ export function heimwegSupported(): boolean {
   }
 }
 
-export async function startHeimweg(attrs: HeimwegAttributes, state: HeimwegState): Promise<{ id: string; pushToken?: string; platform: 'android' }> {
+export async function startHeimweg(attrs: HeimwegAttributes, state: HeimwegState, target?: string): Promise<{ id: string; pushToken?: string; platform: 'android' }> {
   // One notification id, so posting replaces any old one.
   const id = `heimweg-${Date.now()}`;
-  if (!post(attrs, state, false)) throw new Error('Heimweg notification unavailable');
-  save({ id, attrs, state });
+  if (!post(attrs, state, false, target)) throw new Error('Heimweg notification unavailable');
+  save({ id, attrs, state, target });
   return { id, platform: 'android' };
 }
 
-async function updateHeimweg(state: HeimwegState): Promise<void> {
+/** A state from the server (`target`: the page of the reminder it is for; older backends send none). */
+async function updateHeimweg(state: HeimwegState, target?: string): Promise<void> {
   const saved = loadSaved();
-  if (!saved) return;
-  // A notification the user dismissed stays dismissed (Live Update rule): then this is the end.
-  if (post(saved.attrs, state, true)) save({ ...saved, state });
-  else clearSaved();
+  if (saved) {
+    // One Heimweg at a time: another reminder's state never lands in the one that is showing.
+    if (saved.target && target && saved.target !== target) return;
+    // A notification the user dismissed stays dismissed (Live Update rule): then this is the end.
+    if (post(saved.attrs, state, true, saved.target)) save({ ...saved, state });
+    else clearSaved();
+    return;
+  }
+  // None showing: start it from the push, with what the reminder kept when it was set (title, home label). Once per
+  // reminder (`activity`), so one that was swiped away stays away; "nothing runs" is the visible push's news.
+  const ref = target ? heimwegRefs.get()[target] : undefined;
+  if (!target || !ref?.title || ref.home === undefined || ref.activity || state.status === 'gone' || !startable(state, Date.now())) return;
+  const { id } = await startHeimweg({ title: ref.title, home: ref.home }, state, target);
+  saveRef(target, { ...ref, activity: id });
 }
 
 export async function endHeimweg(): Promise<void> {

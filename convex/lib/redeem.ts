@@ -80,6 +80,12 @@ type Row = { claimedUntil?: number; activatedAt?: number };
 /** Activated, or from before claims existed (no `claimedUntil`). Only these count in stats and fees. */
 export const activated = (r: Row) => r.activatedAt !== undefined || r.claimedUntil === undefined;
 
+/**
+ * A real guest's activation: what the numbers, the recap and a fee count. A trial is the venue's own team (or an admin)
+ * trying the flow: it runs like any other and is marked for staff, and counts nowhere.
+ */
+export const counted = (r: Row & { trial?: true }) => activated(r) && !r.trial;
+
 /** Holds a spot in the limits: activated, or a claim that hasn't run out. */
 export const holdsSpot = (r: Row, now: number) => activated(r) || r.claimedUntil! > now;
 

@@ -9,7 +9,7 @@ import path from 'node:path';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 
-import { cacheControl, COMPRESSIBLE, etagOf, notModified, pickEncoding } from './lib/serve.mjs';
+import { cacheControl, COMPRESSIBLE, etagOf, notModified, pickEncoding, SECURITY_HEADERS } from './lib/serve.mjs';
 
 // The package's ESM build has extensionless imports that plain Node cannot resolve; its CommonJS build works.
 const { createRequestHandler } = createRequire(import.meta.url)('expo-server/adapter/http');
@@ -48,6 +48,10 @@ async function pack(dir) {
     }
   }
 }
+// The link verification files (scripts/well-known.mjs): without one, links open the site also with the app installed.
+for (const name of ['apple-app-site-association', 'assetlinks.json'])
+  stat(path.join(client, '.well-known', name)).catch(() => console.error(`MISSING /.well-known/${name}: mitda.de links will not open the app. docs/LAUNCH.md §5`));
+
 pack(client).then(() => console.log(`compressed ${packed.size} files`), (error) => console.error('compression failed', error));
 
 /** The file in dist/client this request names, or null. Never a path outside it. */
@@ -66,6 +70,8 @@ async function staticFile(url) {
 
 http
   .createServer(async (req, res) => {
+    // Before anything answers: files, pages and the error page all carry them (writeHead keeps headers set here).
+    for (const [name, value] of Object.entries(SECURITY_HEADERS)) res.setHeader(name, value);
     const found = (req.method === 'GET' || req.method === 'HEAD') && (await staticFile(req.url));
     if (!found) {
       // Pages: revalidated on every visit, as they carry live data. A route or the middleware may set its own.

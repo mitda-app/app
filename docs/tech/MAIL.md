@@ -10,6 +10,7 @@
 | Venue activity (live, needs a change, hidden, request) | `convex/notify.ts` `deliver` | the push title |
 | A plan's result (web voters, who have no push) | `convex/plans.ts` `lock` → `notify.pushToUsers` | "Steht fest." |
 | Report receipt (DSA Art. 16(4)) | `convex/reports.ts` `send` | "Danke. Ist angekommen." |
+| Report decision (DSA Art. 16(5)): what we decided, the reason if given, how to object | `convex/reports.ts` `resolve` (text: `decisionMail` in `convex/lib/report.ts`) | "Entschieden." |
 | Waitlist opt-in | `convex/waitlist.ts` `join` | "Ein Klick noch." |
 
 ## One shape

@@ -11,7 +11,7 @@ import { activeDeal } from './lib/deals';
 import { imageFor } from './lib/images';
 import { itemDoc, publishedItem, type ItemRef } from './lib/items';
 import { isOver, newShareToken } from './lib/plan';
-import { checkListTitle, DEFAULT_LIST, firstName, hasItem, LISTS_MAX, toggleItem } from './lib/social';
+import { checkListTitle, currentItems, DEFAULT_LIST, firstName, hasItem, LISTS_MAX, toggleItem } from './lib/social';
 import { CITY_TZ } from './lib/time';
 
 const kind = v.union(v.literal('event'), v.literal('place'));
@@ -37,6 +37,20 @@ async function checkItem(ctx: QueryCtx, item: ItemRef) {
   const doc = r && (r.kind === 'event' ? r.event : r.place);
   if (!doc || doc.status !== 'published') throw new ConvexError('unknown item');
   return { kind: item.kind, id: doc._id as string };
+}
+
+/**
+ * The list without what its page no longer shows: events that are over, and things that are gone. (Something taken
+ * down for now stays: it may come back.) Without this "Gemerkt" filled up with last month's events and refused a
+ * new save as "full" while looking empty.
+ */
+async function current(ctx: QueryCtx, items: ItemRef[], now: number) {
+  const docs = await Promise.all(items.map((item) => itemDoc(ctx, item)));
+  return currentItems(
+    items,
+    docs.map((d) => (!d ? undefined : d.kind === 'event' ? d.event.startsAt : null)),
+    (startsAt) => isOver(startsAt, now),
+  );
 }
 
 /** One saved thing as a small poster: published only. Events that are over are the client's to drop (no clock here). */
@@ -98,9 +112,10 @@ export const toggle = mutation({
       await ctx.db.insert('lists', { ownerId: user._id, title: DEFAULT_LIST, shareToken: newShareToken(), items: [item] });
       return true;
     }
-    const items = toggleItem(list.items, item);
+    // A new save first clears out what is over, so the cap counts what the list shows.
+    const items = toggleItem(hasItem(list.items, item) ? list.items : await current(ctx, list.items, Date.now()), item);
     await ctx.db.patch(list._id, { items });
-    return items.length > list.items.length;
+    return hasItem(items, item);
   },
 });
 

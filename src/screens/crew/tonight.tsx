@@ -87,6 +87,17 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
   return (
     <View style={{ gap: titled ? space.xl : space.sm }}>
       <Section title={titled ? t('social.crew.tonightTitle') : undefined}>
+        {/* Crew comes by itself (a vote on a plan is enough): Pläne says who is new, once, and where to take someone out. /crew marks them itself. */}
+        {!titled && out.fresh?.length ? (
+          <ListRow
+            key="fresh"
+            accessibilityRole="link"
+            icon="crew"
+            title={t('social.crew.fresh', { who: people(out.fresh), count: out.fresh.length })}
+            subtitle={t('social.crew.freshHint')}
+            onPress={() => router.push('/crew' as Href)}
+          />
+        ) : null}
         {homeRow ? (
           // Its title and line cross-fade from "unterwegs" to "daheim"; the button keeps its size, only its icon turns.
           <ListRow

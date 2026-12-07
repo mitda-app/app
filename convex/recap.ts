@@ -9,7 +9,7 @@ import { cityBySlug } from './lib/city';
 import { env } from './lib/env';
 import { imageFor } from './lib/images';
 import { DEMAND_MIN_PLANS, foundingNumber, PROOF_MIN_PARTNERS, summarize } from './lib/recap';
-import { activated } from './lib/redeem';
+import { counted } from './lib/redeem';
 import { DAY, nightOf } from './lib/time';
 
 // shortcut: counted on read like redemptions.forOrganizer; move to a daily rollup when a venue nears these bounds.
@@ -50,7 +50,7 @@ export const forOrganizer = query({
       .withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - 63 * DAY))
       .order('desc')
       .take(SCAN);
-    const month = summarize(raw.filter(activated), nightOf(now, city.timezone));
+    const month = summarize(raw.filter(counted), nightOf(now, city.timezone));
     const places = await ctx.db.query('places').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId)).collect();
     const upcoming = await ctx.db
       .query('events')

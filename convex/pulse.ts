@@ -10,7 +10,7 @@ import { requireAdmin } from './lib/access';
 import { cityBySlug } from './lib/city';
 import { ACTION_KEYS, beatCounts, dayOf, history, installStats, monthsBack, weekOf, type Made } from './lib/pulse';
 import { hit, saltedHash, tryHit } from './lib/rateLimit';
-import { activated } from './lib/redeem';
+import { counted } from './lib/redeem';
 import { DAY, HOUR } from './lib/time';
 
 const KEEP_MS = 90 * DAY; // an install not seen for this long is forgotten
@@ -18,6 +18,9 @@ const KEEP_MS = 90 * DAY; // an install not seen for this long is forgotten
 const SCAN = 5000;
 // shortcut: a day's count of one table stops at this many rows; count on write (`bump`) when a table makes that many a day.
 const CAP = 1000;
+
+// Its own hash, not `deviceKey`: an install row must not be joinable to `devices`, which knows the account.
+const installKey = async (deviceId: string) => 'i' + (await saltedHash('install:' + deviceId.slice(0, 200)));
 
 /**
  * One beat of an install (POST /pulse, convex/http.ts): remembers when it was last open and counts it once per day,
@@ -33,8 +36,7 @@ export const beat = internalMutation({
     account: v.optional(v.boolean()), // unset: the token could not be checked, the row keeps what it said
   },
   handler: async (ctx, { deviceId, platform, version, city, ipHash, account }) => {
-    // Its own hash, not `deviceKey`: an install row must not be joinable to `devices`, which knows the account.
-    const key = 'i' + (await saltedHash('install:' + deviceId.slice(0, 200)));
+    const key = await installKey(deviceId);
     // Per IP only (it throws, so nothing of an over-limit beat is kept): a counter per install would tie install and IP together.
     await hit(ctx, `pulse:${ipHash}`, 3000, HOUR);
     const now = Date.now();
@@ -56,6 +58,23 @@ export const beat = internalMutation({
     if (prev) await ctx.db.patch(prev._id, row);
     else await ctx.db.insert('installs', { key, firstSeen: now, ...row });
     for (const c of beatCounts(prev, now, platform, signedIn)) await bump(ctx, c.day, c.step);
+  },
+});
+
+/**
+ * "Nutzung mitzählen" switched off on a device (POST /pulse with `off`; Art. 21 GDPR): its row goes. The day counts it
+ * already added stay: they are numbers, with nothing of the device in them.
+ */
+export const forget = internalMutation({
+  args: { deviceId: v.string(), ipHash: v.string() },
+  handler: async (ctx, { deviceId, ipHash }) => {
+    await hit(ctx, `pulse:${ipHash}`, 3000, HOUR);
+    const key = await installKey(deviceId);
+    const row = await ctx.db
+      .query('installs')
+      .withIndex('by_key', (q) => q.eq('key', key))
+      .unique();
+    if (row) await ctx.db.delete(row._id);
   },
 });
 
@@ -88,7 +107,7 @@ async function madeOn(ctx: QueryCtx, day: number): Promise<Made> {
   return {
     ...(Object.fromEntries(ACTION_KEYS.map((key, i) => [key, rest[i]])) as Record<(typeof ACTION_KEYS)[number], number>),
     plans: plans.length,
-    redemptions: redemptions.filter(activated).length, // a claim nobody activated is no redemption
+    redemptions: redemptions.filter(counted).length, // a claim nobody activated is no redemption
     opens: opens.reduce((n, o) => n + o.count, 0),
     planners: new Set(plans.flatMap((p) => p.creatorId ?? p.creatorGuest ?? [])).size,
   };

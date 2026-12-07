@@ -30,6 +30,7 @@ export const list = query({
           _id: c._id,
           slug: c.slug,
           name: c.name,
+          timezone: c.timezone,
           lat: c.lat,
           lng: c.lng,
           listed: own,

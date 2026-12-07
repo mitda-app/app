@@ -82,8 +82,9 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
           </View>
         ))}
       </View>
-      {/* Art. 13 DSGVO: the privacy text right where the address is given (docs/tech/LEGAL.md). */}
+      {/* Art. 8 DSGVO: consent counts from 16, said where it is given. Art. 13: the privacy text right there too (docs/tech/LEGAL.md). */}
       <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }, align]}>
+        {t('site.wait.age')}{' '}
         <Link href="/legal/privacy" style={{ textDecorationLine: 'underline' }}>
           {t('site.wait.privacy')}
         </Link>

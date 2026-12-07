@@ -80,6 +80,16 @@ export function CrewScreen() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const list = useQuery(api.crew.list, isAuthenticated ? {} : 'skip');
   const remove = useMutation(api.crew.remove);
+  // New in the crew since the last look: marked "Neu" and first for this visit, and from now on known (`crew.seen`),
+  // so each person is announced once. Kept here, because the server's answer drops the mark at once.
+  const seen = useMutation(api.crew.seen);
+  const [fresh, setFresh] = useState<Set<string>>();
+  const hasFresh = !!list?.members.some((m) => m.fresh);
+  if (hasFresh && !fresh) setFresh(new Set(list!.members.filter((m) => m.fresh).map((m) => m._id)));
+  useEffect(() => {
+    if (hasFresh) seen().catch(() => {});
+  }, [hasFresh, seen]);
+  const members = [...(list?.members ?? [])].sort((a, b) => Number(!!fresh?.has(b._id)) - Number(!!fresh?.has(a._id)));
   // The clock by the hour, as on Pläne: the same queries, so they come from its cache.
   const [now] = useState(Date.now);
   const hour = queryClock(now, HOUR);
@@ -115,6 +125,11 @@ export function CrewScreen() {
         </Animated.View>
       ) : !list ? (
         <SignIn intro={t('social.crew.guest')} />
+      ) : list.young ? (
+        // Says they are under 14: the crew starts at 14 (docs/tech/AGE.md rule 11). Said once, here.
+        <VisibleCenter tabBar={false}>
+          <Message icon="crew" title={t('social.crew.young')} body={t('social.crew.youngBody')} action={{ label: t('common.toFeed'), onPress: () => router.navigate('/') }} />
+        </VisibleCenter>
       ) : (
         <>
           {crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={crewNow.upcoming} tonight={tonight} titled /> : null}
@@ -132,13 +147,14 @@ export function CrewScreen() {
             </VisibleCenter>
           ) : (
             <Section title={t('social.crew.members')}>
-              {list.members.map((m, i) => (
+              {members.map((m, i) => (
                 // Taken out: the row fades, the ones below slide up.
                 <Appear key={m._id}>
                   <StaggerIn index={i}>
                     <ListRow
                       leading={<AvatarStack names={[m.name]} />}
                       title={m.name}
+                      badge={fresh?.has(m._id) ? { label: t('social.crew.freshMark'), tone: 'default' } : undefined}
                       trailing={
                         <Button
                           variant="plain"

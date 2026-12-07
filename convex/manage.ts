@@ -2,11 +2,12 @@
 import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
-import { mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
+import { internal } from './_generated/api';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { approvedEdit } from './admin';
 import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, PARTNER_TERMS, requireRole, TRUST_AFTER } from './lib/access';
 import { claim, formState } from './lib/awareness';
-import { publicDeal } from './lib/deals';
+import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
 import { noteEdit } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, IMAGE_TYPES, imageFor, MAX_IMAGE_BYTES } from './lib/images';
 import { flagDuplicate } from './finds';
@@ -16,7 +17,7 @@ import { announce } from './follows';
 import { eventChanged } from './changes';
 import { deleteLinksOf } from './links';
 import { townIdFor } from './cities';
-import { checkDeal, checkEvent, checkPriceLevel, checkReason, labels, newDescription, placeChange, publishState, text } from './lib/manage';
+import { checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkUrl, labels, newDescription, placeChange, publishState, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { noteOrigins } from './lib/facts';
@@ -25,7 +26,7 @@ import { changedFields } from './lib/inbox';
 import { trustOf } from './lib/trust';
 import { placeGaps } from './lib/placeGaps';
 import { hit } from './lib/rateLimit';
-import { CITY_TZ, DAY, fromWallClock, HOUR, nightOf } from './lib/time';
+import { CITY_TZ, DAY, feedWindow, fromWallClock, HOUR, nightOf } from './lib/time';
 import schema, { hours as hoursValidator, imageCrop, imageFields, setting, slot } from './schema';
 
 const MAX_PLACES = 50;
@@ -116,6 +117,7 @@ function dealOut(d: Doc<'deals'>, placeName: string) {
     validFromDate: d.validFromDate ?? null,
     validToDate: d.validToDate ?? null,
     status: d.status,
+    resumeAt: d.resumeAt ?? null, // "Pause bis morgen": it switches itself back on then
     review: d.review ?? null,
     reviewNote: d.reviewNote ?? null,
   };
@@ -222,7 +224,14 @@ export const home = query({
           .query('deals')
           .withIndex('by_place_status', (q) => q.eq('placeId', p._id))
           .take(50);
-        return list.map((d) => dealOut(d, p.name));
+        const running = list.filter((d) => d.status === 'active' && !d.review);
+        return list.map((d) => ({
+          ...dealOut(d, p.name),
+          // Where it stands, so "Heute" never calls a deal running that guests don't get (lib/deals.ts): past its
+          // last night, before its first, or behind another deal of the place tonight (that one's title).
+          phase: dealPhase(d, now, tz),
+          behind: running.includes(d) ? shadowedBy(d, running.filter((x) => x !== d), now, tz) : null,
+        }));
       }),
     );
 
@@ -324,6 +333,8 @@ export const updatePlace = mutation({
 });
 
 type PlacePatch = Partial<Pick<Doc<'places'>, 'name' | 'address' | 'categories' | 'setting' | 'priceLevel' | 'tags' | 'description'>> & {
+  bookingUrl?: string | null; // null removes; both are for "Reservieren" on a deal (lib/deals.ts publicDeal)
+  phone?: string | null;
   awareness?: string[];
   hours?: NonNullable<Doc<'places'>['hours']> | null;
   image?: Parameters<typeof imageDoc>[1];
@@ -364,6 +375,9 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
     ...(args.setting && { setting: args.setting }),
     ...(args.priceLevel !== undefined && { priceLevel: args.priceLevel }),
     ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
+    // Live at once: they show only as "Reservieren" on the Place's own deal, which has its own review.
+    ...(args.bookingUrl !== undefined && { bookingUrl: checkUrl(args.bookingUrl ?? undefined) }),
+    ...(args.phone !== undefined && { phone: checkPhone(args.phone ?? undefined) }),
     ...claimed,
     ...(args.image && (await imageDoc(ctx, args.image, p))),
     // Opening hours go live at once, no review. Edited hours are the venue's own: the OSM source mark goes.
@@ -553,7 +567,7 @@ export const deleteEvent = mutation({
 // --- Deals ---
 
 const dealFields = {
-  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'review', 'reviewNote', 'announcedAt', 'unseen').fields,
+  ...schema.tables.deals.validator.omit('placeId', 'maxRedemptionsPerDay', 'requiresAge18', 'status', 'resumeAt', 'review', 'reviewNote', 'announcedAt', 'unseen').fields,
   placeId: v.string(),
   draft: v.optional(v.boolean()), // save privately, no review yet
 };
@@ -604,12 +618,24 @@ export const updateDeal = mutation({
   },
 });
 
-/** The pause switch. Activating a draft publishes it (untrusted venues: sends it to review). */
+async function dealTz(ctx: QueryCtx, deal: Doc<'deals'>) {
+  const place = await ctx.db.get(deal.placeId);
+  return ((place && (await ctx.db.get(place.cityId))) || null)?.timezone ?? CITY_TZ;
+}
+
+/**
+ * The pause switch. Activating a draft publishes it (untrusted venues: sends it to review). `untilMorning` with
+ * 'paused' ("Pause bis morgen"): the deal switches itself back on when this night ends (06:00), so a venue that pauses
+ * on a full night need not remember to. A deal past its last date can't be switched on ('deal ended'): it needs new dates.
+ */
 export const setDealStatus = mutation({
-  args: { organizerId: v.string(), dealId: v.string(), status: v.union(v.literal('active'), v.literal('paused')) },
-  handler: async (ctx, { organizerId, dealId, status }) => {
+  args: { organizerId: v.string(), dealId: v.string(), status: v.union(v.literal('active'), v.literal('paused')), untilMorning: v.optional(v.boolean()) },
+  handler: async (ctx, { organizerId, dealId, status, untilMorning }) => {
     const access = await gate(ctx, organizerId);
     const d = need(await findDeal(ctx, access, dealId));
+    const now = Date.now();
+    const tz = await dealTz(ctx, d);
+    if (status === 'active' && d.status !== 'active' && dealPhase(d, now, tz) === 'ended') throw new ConvexError('deal ended');
     let state: { status: Doc<'deals'>['status']; review: Doc<'deals'>['review'] };
     if (d.status === status) state = { status: d.status, review: d.review };
     else if (d.status === 'draft') {
@@ -617,10 +643,38 @@ export const setDealStatus = mutation({
       state = publishState(who(access), d.review, 'active');
     } else if (status === 'active' && d.review) state = publishState(who(access), d.review, 'active'); // hidden by an admin: back to review
     else state = { status, review: d.review }; // the pause switch
-    await ctx.db.patch(d._id, { ...state, ...clearNote(state), ...unseen(access, d.status === 'draft' && state.status === 'active') });
+    // Any other change of the switch forgets the timer (its job then finds nothing to do).
+    const resumeAt = state.status === 'paused' && !state.review && untilMorning ? feedWindow('tonight', now, tz)[1] : undefined;
+    await ctx.db.patch(d._id, { ...state, resumeAt, ...clearNote(state), ...unseen(access, d.status === 'draft' && state.status === 'active') });
+    if (resumeAt) await ctx.scheduler.runAt(resumeAt, internal.manage.resumeDeal, { dealId: d._id });
     await announce(ctx, 'deals', d._id);
-    await audit(ctx, access, 'deal.status', { organizerId: access.organizer._id, target: d._id, detail: state.status });
-    return { status: state.status, review: state.review ?? null };
+    await audit(ctx, access, 'deal.status', { organizerId: access.organizer._id, target: d._id, detail: resumeAt ? 'paused until morning' : state.status });
+    return { status: state.status, review: state.review ?? null, resumeAt: resumeAt ?? null };
+  },
+});
+
+/** "Pause bis morgen" is over: the deal runs again, unless the venue or an admin touched the switch since. */
+export const resumeDeal = internalMutation({
+  args: { dealId: v.id('deals') },
+  handler: async (ctx, { dealId }) => {
+    const d = await ctx.db.get(dealId);
+    if (d?.status === 'paused' && !d.review && d.resumeAt !== undefined && d.resumeAt <= Date.now()) await ctx.db.patch(d._id, { status: 'active', resumeAt: undefined });
+  },
+});
+
+/**
+ * Daily, when the night is over: a deal past its last date is switched off, so nothing lists it as running; its row
+ * on "Heute" says "Abgelaufen". Guests never got it anyway (`dealValidAt`).
+ * shortcut: the first 1000 active deals across all cities, as the feed reads them; add a city to deals past that.
+ */
+export const endDeals = internalMutation({
+  args: {},
+  handler: async (ctx) => {
+    const now = Date.now();
+    const active = await ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(1000);
+    for (const d of active) {
+      if (d.validToDate !== undefined && dealPhase(d, now, await dealTz(ctx, d)) === 'ended') await ctx.db.patch(d._id, { status: 'paused' });
+    }
   },
 });
 

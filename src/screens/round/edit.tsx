@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { MEET_LEAD_DEFAULT, MEET_LEADS, ROUND_TAGS, ROUND_TAGS_MAX, SAYS, SIGNS } from '@convex/lib/social';
+import { MEET_LEAD_DEFAULT, MEET_LEADS, ROUND_TAGS_MAX, SAYS, SIGNS, tagsFor } from '@convex/lib/social';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { Appear } from '@/components/motion';
@@ -48,7 +48,8 @@ export function RoundEditSheet() {
   const what: What = raw && raw in titles ? (raw as What) : 'say';
   const close = useGoBack();
   const round = useQuery(api.rounds.get, id ? roundArgs(id) : 'skip');
-  const places = useQuery(api.rounds.meetPlaces, what === 'spot' && round?.my === 'host' ? { roundId: round._id } : 'skip');
+  // No bars to pre-drink in for a round of under-18s (the server offers and takes none either).
+  const places = useQuery(api.rounds.meetPlaces, what === 'spot' && round?.my === 'host' && round.adult ? { roundId: round._id } : 'skip');
   const update = useRoundUpdate();
   const say = useSay();
   const sayHome = useSayHome();
@@ -96,7 +97,7 @@ export function RoundEditSheet() {
           />
         }>
         <View style={chips}>
-          {ROUND_TAGS.map((tag) => (
+          {tagsFor(round.adult).map((tag) => (
             <Chip key={tag} label={tagWords([tag])[0]} selected={picked.includes(tag)} onPress={() => toggle(tag)} />
           ))}
         </View>

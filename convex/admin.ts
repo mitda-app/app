@@ -13,7 +13,7 @@ import { countFind } from './lib/findStats';
 import { cleanCrop, cleanImageUrl, imageFor } from './lib/images';
 import { claim } from './lib/awareness';
 import { noteOrigins } from './lib/facts';
-import { checkCoords, checkPriceLevel, checkReason, checkSite, checkUrl, labels, placeChange, text } from './lib/manage';
+import { checkCoords, checkPhone, checkPriceLevel, checkReason, checkSite, checkUrl, labels, placeChange, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
 import { validHours } from './lib/hours';
@@ -796,7 +796,7 @@ export const updatePlace = mutation({
 export async function patchPlace(
   ctx: MutationCtx,
   user: Doc<'users'>,
-  { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, description: rawDescription, website, awareness, ...args }: ObjectType<typeof placeArgs> & { website?: string | null; awareness?: string[] },
+  { placeId, lat, lng, radiusM, entrances, status, verified, hours, image, description: rawDescription, website, bookingUrl, phone, awareness, ...args }: ObjectType<typeof placeArgs> & { website?: string | null; bookingUrl?: string | null; phone?: string | null; awareness?: string[] },
 ) {
   checkCoords(lat, lng);
   if (hours && !validHours(hours)) throw new ConvexError('bad hours');
@@ -859,6 +859,9 @@ export async function patchPlace(
     ...(hours !== undefined && { hours: hours ? { week: hours.week, ...(hours.unset?.length && { unset: hours.unset }), ...(hours.exceptions?.length && { exceptions: hours.exceptions }) } : undefined }),
     // Another site is one nobody read yet: the finder reads it on its next round (finds.ts `fillPlace`).
     ...(link !== undefined && link !== (place.website ?? null) && { website: link ?? undefined, websiteAt: undefined, websiteKind: undefined }),
+    // "Reservieren" on the place's deals (lib/deals.ts publicDeal); null removes.
+    ...(bookingUrl !== undefined && { bookingUrl: checkUrl(bookingUrl ?? undefined) }),
+    ...(phone !== undefined && { phone: checkPhone(phone ?? undefined) }),
     ...(awareness && claim(awareness, [], true)),
   };
   await ctx.db.patch(placeId, patch);

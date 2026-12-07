@@ -31,7 +31,7 @@ import { t } from '@/i18n';
 import { addToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
-import { formatPrice, formatPriceLevel } from '@/utils/format';
+import { formatDayMonth, formatPrice, formatPriceLevel } from '@/utils/format';
 import { useInPlan } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
 
@@ -86,14 +86,16 @@ const PEEK_AFTER = 3;
 
 /**
  * "Bar · Club · Offen bis 2 · €€€": the kind first on every row, so the column scans. Unknown hours are left out (a card
- * never says "we don't know"; the place page has the look-up row), and so is the usual price.
+ * never says "we don't know"; the place page has the look-up row), and so is the usual price. On a holiday nobody
+ * entered hours for, the line says no hours either: the row's facts carry "Zeiten können abweichen" (`mayDiffer`).
  */
-const placeMeta = (item: FeedPlace) => {
-  const hours = hoursLabel(item.hours);
-  return [...categoryWords(item.categories), hours !== t('hours.unknown') && hours, formatPriceLevel(item.priceLevel)]
+const placeMeta = (item: FeedPlace, tz?: string) => {
+  const hours = hoursLabel(item.hours, undefined, tz);
+  return [...categoryWords(item.categories), hours !== t('hours.unknown') && hours !== t('hours.mayDiffer') && hours, formatPriceLevel(item.priceLevel)]
     .filter(Boolean)
     .join(' · ');
 };
+const mayDiffer = (item: FeedPlace, tz?: string) => (hoursLabel(item.hours, undefined, tz) === t('hours.mayDiffer') ? t('hours.mayDiffer') : null);
 
 /** What a screen reader hears for an event outside the viewer's age: the grey alone says nothing. */
 const unfitLabel = (item: FeedItem) => [item.title, stubOf(item).day, stubOf(item).time, item.place?.name, t('feed.ageNoFit')].filter(Boolean).join(', ');
@@ -300,6 +302,7 @@ export const PickCard = memo(function PickCard({
   age,
   reason: why,
   signal,
+  tz,
   onOpen,
   onWhy,
 }: {
@@ -307,6 +310,8 @@ export const PickCard = memo(function PickCard({
   age: number | undefined;
   reason?: Reason;
   signal?: string[];
+  /** The region's time zone, for a place's hours. */
+  tz?: string;
   /** Called with the pick's reason when the card is opened (the pick counts, docs/tech/CONVERSION.md). */
   onOpen?: (reason: Reason | undefined) => void;
   /** A pick of the "Für dich" rail: the long-press menu (iOS) opens "Warum sehe ich das?" (`why-sheet.tsx`). */
@@ -333,7 +338,7 @@ export const PickCard = memo(function PickCard({
       line={
         event
           ? [stubLine(event), event.place?.name, event.place?.town].filter(Boolean).join(' · ')
-          : [placeMeta(item as FeedPlace), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
+          : [placeMeta(item as FeedPlace, tz), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
       }
       reason={reason ? <ReasonLine reason={reason} lines={1} /> : null}
       tier={teaserFor(item.deal, age)?.firstTier}
@@ -442,10 +447,13 @@ export const LeadCard = memo(function LeadCard({
 export const FeedRow = memo(function FeedRow({
   item,
   age,
+  tz,
   swipeTip,
 }: {
   item: FeedItem | FeedPlace;
   age: number | undefined;
+  /** The region's time zone, for a place's hours. */
+  tz?: string;
   /** The day's first event row: where the swipe is taught. */
   swipeTip?: boolean;
 }) {
@@ -466,17 +474,21 @@ export const FeedRow = memo(function FeedRow({
         near,
         event.isSample ? t('feed.sample') : null,
       ]
-    : [near, item.isFree ? t('feed.free') : null];
+    : [mayDiffer(item as FeedPlace, tz), near, item.isFree ? t('feed.free') : null];
   // The row's one live label leads its facts ("Heute was los · Gleich los · 5 €"); a greyed row says only why it is grey.
   const live = useLiveLabel(item);
   const dealState = useDealState(item.deal, event ? event.place?._id : item._id, event?.startsAt);
-  const fact = [fits && live, event && phaseLabel(event), ...facts].filter(Boolean).join(' · ');
+  // A long run on a day it is open says how long it still runs, not that it is on: "läuft noch bis 11.1. · 8 €".
+  const long = event?.longUntil != null;
+  const state = !event ? null : !long ? phaseLabel(event) : event.runsUntil == null ? t('feed.runsUntil', { date: formatDayMonth(event.longUntil!) }) : null;
+  const fact = [fits && live, state, ...facts].filter(Boolean).join(' · ');
   // Large text: the time moves into the text column and the thumbnail goes, so the words keep the width; each line may wrap once.
   const large = useLargeText();
   const time = event ? (
     // The time is what people scan for. A least width, so the thumbnails below each other line up.
     <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ minWidth: large ? undefined : timelineRow.time, fontVariant: ['tabular-nums'] }}>
-      {stubOf(event).time}
+      {/* A long run without a time of its own: its last day, not the weekday a festival's "bis So." names. */}
+      {long && event.runsUntil != null ? t('feed.until', { when: formatDayMonth(event.runsUntil) }) : stubOf(event).time}
     </ThemedText>
   ) : null;
   const actions = event ? eventActions(event, inPlan, share) : placeActions(item as FeedPlace, inPlan, share);
@@ -504,7 +516,7 @@ export const FeedRow = memo(function FeedRow({
                 {event ? event.title : (item as FeedPlace).name}
               </ThemedText>
               <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
-                {event ? [event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace), (item as FeedPlace).town].filter(Boolean).join(' · ')}
+                {event ? [event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz), (item as FeedPlace).town].filter(Boolean).join(' · ')}
               </ThemedText>
               {fact ? (
                 // The walking distance arrives once the location is known: it cross-fades in, row by row in place.

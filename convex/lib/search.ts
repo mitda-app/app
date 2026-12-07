@@ -1,14 +1,88 @@
 /** Shorter queries match nearly everything. */
 export const MIN_QUERY = 2;
 
-/** Lowercase, no accents, ß → ss: "cafe" finds "Café", "strasse" finds "Straße". */
+/** Lowercase, no accents, ß → ss: "cafe" finds "Café", "strasse" finds "Straße". Also makes stored keys (convex/lib/extract.ts): don't change what it returns. */
 export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss');
+
+/**
+ * `fold` for searching, with ae/oe/ue as the plain vowel: "baer" and "bar" both find "Bär", "Mueller" finds "Müller".
+ * Both sides are folded, so "Blues" turning into "blus" costs nothing. Never for anything stored.
+ */
+export const searchFold = (s: string) => fold(s).replace(/([aou])e/g, '$1');
 
 /** Every word of the query appears somewhere in the fields. Word parts count ("garten" finds "Biergarten"). An empty query matches. */
 export function matches(query: string, fields: (string | undefined)[]) {
-  const hay = fold(fields.filter(Boolean).join(' '));
-  return fold(query)
+  const hay = searchFold(fields.filter(Boolean).join(' '));
+  return searchFold(query)
     .split(/\s+/)
     .filter(Boolean)
     .every((word) => hay.includes(word));
+}
+
+/** One typo apart at most: a letter missing, extra or wrong, or two neighbours swapped. */
+export function near(a: string, b: string) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const x = a.slice(i);
+  const y = b.slice(i);
+  return x.slice(1) === y.slice(1) || x.slice(1) === y || x === y.slice(1) || (x.length > 1 && x[0] === y[1] && x[1] === y[0] && x.slice(2) === y.slice(2));
+}
+
+/** Shorter words are one typo away from too many others ("bar", "bad", "bier"). */
+const MIN_FUZZY = 4;
+
+/** `word` with one typo is `token` or its start ("karoke" finds "Karaoke" and "Karaokeabend"). */
+const nearToken = (word: string, token: string) => [word.length - 1, word.length, word.length + 1].some((n) => near(word, token.slice(0, n)));
+
+/** What an entry is searched by: its own name, the other names on it (place, organizer, acts, deal), and its running text. */
+export type Fields = { title: (string | undefined)[]; names?: (string | undefined)[]; text?: (string | undefined)[] };
+
+const TITLE = 4;
+const NAMES = 3;
+const TEXT = 1;
+
+/**
+ * How well the query fits an entry, null when it doesn't. Every word has to be found; each counts where it is found
+ * best: in the title, in the other names, in the running text. An empty query fits everything (0).
+ * `typos`: a word may also be one typo away from a word of the title or the names, for half the points.
+ * shortcut: typos are not looked for in the running text or in the middle of a word ("quizz" misses "Kneipenquiz"); a search index with fuzzy terms does both.
+ */
+export function relevance(query: string, fields: Fields, typos = false): number | null {
+  const [title, names, text] = [fields.title, fields.names ?? [], fields.text ?? []].map((group) => searchFold(group.filter(Boolean).join(' ')));
+  const tokens = typos ? [title, names].map((hay) => hay.split(/[^a-z0-9]+/)) : [];
+  let score = 0;
+  for (const word of searchFold(query).split(/\s+/).filter(Boolean)) {
+    const fuzzy = (group: number) => typos && word.length >= MIN_FUZZY && tokens[group].some((token) => nearToken(word, token));
+    const points = title.includes(word) ? TITLE : names.includes(word) ? NAMES : text.includes(word) ? TEXT : fuzzy(0) ? TITLE / 2 : fuzzy(1) ? NAMES / 2 : 0;
+    if (!points) return null;
+    score += points;
+  }
+  return score;
+}
+
+/**
+ * The entries a search shows, best first: `limit` of those that fit, cut after ranking. Equals keep the order they
+ * came in, so pass them soonest first. Typos count only when nothing fits as typed, so they never push a real hit down.
+ * `also`: fits whatever the words say (its category is what was typed). `only`: left out whatever the words say.
+ * `once`: entries with the same key show once, the first that fits (a series' next date).
+ */
+export function ranked<T>(
+  query: string,
+  items: readonly T[],
+  fieldsOf: (item: T) => Fields,
+  opts: { limit: number; typos?: boolean; also?: (item: T) => boolean; only?: (item: T) => boolean; once?: (item: T) => string | undefined },
+) {
+  const seen = new Set<string>();
+  return items
+    .filter((item) => !opts.only || opts.only(item))
+    .flatMap((item) => {
+      const score = relevance(query, fieldsOf(item), opts.typos) ?? (opts.also?.(item) ? 0 : null);
+      const key = opts.once?.(item);
+      if (score === null || (key !== undefined && seen.has(key))) return [];
+      if (key !== undefined) seen.add(key);
+      return [{ item, score }];
+    })
+    .sort((a, b) => b.score - a.score)
+    .slice(0, opts.limit);
 }

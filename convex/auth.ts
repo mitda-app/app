@@ -2,14 +2,16 @@ import { setupApple } from '@convex-dev/auth/methods/apple/server';
 import { setupEmailMagicLink } from '@convex-dev/auth/methods/email-magic-link/server';
 import type { EmailSenderOptions } from '@convex-dev/auth/methods/email-magic-link/server';
 import { setupGoogle } from '@convex-dev/auth/methods/google/server';
-import { setupConvexAuth } from '@convex-dev/auth/server';
+import { getAuthUserId, setupConvexAuth } from '@convex-dev/auth/server';
 import { makeFunctionReference, type GenericDataModel, type GenericMutationCtx, type RegisteredMutation } from 'convex/server';
-import { v, type ObjectType, type PropertyValidators } from 'convex/values';
+import { ConvexError, v, type ObjectType, type PropertyValidators } from 'convex/values';
 
 import { components, internal } from './_generated/api';
-import { action, internalMutation, internalQuery } from './_generated/server';
+import { action, internalMutation, internalQuery, mutation } from './_generated/server';
+import { requireUser } from './lib/access';
 import { verifyAppleToken } from './lib/appleToken';
 import { env } from './lib/env';
+import { saltedHash } from './lib/rateLimit';
 
 type SendEmailRef = EmailSenderOptions['sendEmail'];
 
@@ -19,7 +21,8 @@ export const { signOut, refreshSession, isAuthenticated } = auth;
 // OAuth may only return to our web origin, or (native apps) to our own /auth/app HTTP action, which bounces to mitda://.
 const allowedRedirectOrigins = [new URL(env.SITE_URL).origin, ...(env.CONVEX_SITE_URL ? [new URL(env.CONVEX_SITE_URL).origin] : [])];
 
-export const { sendEmailMagicLink, signInWithEmailMagicLink } = setupEmailMagicLink(auth, {
+// Only the sending is the library's: the sign-in itself is ours (`signInWithEmailMagicLink` below), so it can link accounts.
+export const { sendEmailMagicLink } = setupEmailMagicLink(auth, {
   component: components.authEmail,
   emailSender: {
     kind: 'resend',
@@ -49,11 +52,12 @@ export const { startSignInWithGoogle, completeSignInWithGoogle } = setupGoogle(a
 const APP_BUNDLE_ID = 'de.mitda.app';
 const APPLE_KEYS_URL = 'https://appleid.apple.com/auth/keys';
 
-type Tokens = { userId: string } & Record<string, unknown>;
+type Tokens = { accessToken: string; refreshToken: string; refreshTokenExpiresAt: number; userId: string };
 type NativeCtx = GenericMutationCtx<GenericDataModel> & {
   convexAuth: {
     completeSignUp(a: { profile: object; authenticatedBy: object }): Promise<Tokens>;
     completeSignIn(a: { userId: string; profile: object; authenticatedBy: object }): Promise<Tokens>;
+    signUpWithoutSession(a: { profile: object }): Promise<{ userId: string }>;
   };
 };
 type Bindable = {
@@ -61,12 +65,53 @@ type Bindable = {
     authMutation<A extends PropertyValidators, R>(fn: { args: A; handler: (ctx: NativeCtx, args: ObjectType<A>) => Promise<R> }): RegisteredMutation<'public', ObjectType<A>, Promise<R>>;
   };
 };
+const bind = (auth as unknown as Bindable).bindMethod;
+
+/**
+ * Signs in with the emailed link's code and the secret of the device that asked: the library's own
+ * `signInWithEmailMagicLink`, step for step, with one difference. For an address no sign-in link account has, the
+ * library calls `createUser` blind; here it gets the address the link just proved, so an account for which Apple or
+ * Google verified that same address is signed in instead of a second one being made (docs/tech/AUTH.md "Linking").
+ * The purpose string is the library's, not exported: **check it on every @convex-dev/auth upgrade**
+ * (methods/email-magic-link/server.ts `SIGN_IN_PURPOSE`); a mismatch makes every link "expired".
+ */
+const SIGN_IN_PURPOSE = 'convexAuth/emailMagicLink/signIn';
+// The library binds 'emailMagicLink' for the sending, and allows one binding per name.
+const emailLink = bind({ name: 'emailLink', createUser: internal.users.createUser, onSignIn: undefined });
+
+export const signInWithEmailMagicLink = emailLink.authMutation({
+  args: { emailCode: v.string(), browserSecret: v.string() },
+  handler: async (ctx, { emailCode, browserSecret }) => {
+    const custom = components.authEmail.challenge.custom;
+    const claim = { emailCode, browserSecret, purpose: SIGN_IN_PURPOSE };
+    // Looked at before it is claimed, in this same transaction, to learn whether the address has an account.
+    const peek = await ctx.runQuery(custom.peek, { ...claim, currentUserId: null });
+    if (!peek.success) {
+      if (peek.userError.error === 'WRONG_USER') throw new Error('Unexpected WRONG_USER in a magic link'); // the flow starts for no user
+      return { status: 'error' as const, userError: peek.userError };
+    }
+    let userId = peek.emailOwnerId;
+    if (userId === null) {
+      userId = (await ctx.convexAuth.signUpWithoutSession({ profile: { email: peek.email, emailVerified: true } })).userId;
+      // A linked account that has a sign-in address already keeps that one: the link is used up, nothing is recorded.
+      const has = (await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId })).length > 0;
+      const done = has ? await ctx.runMutation(custom.complete, { ...claim, currentUserId: null }) : await ctx.runMutation(custom._internal_dangerous_completeForNewUser, { ...claim, userId });
+      if (!done.success) throw new Error(`Unexpected error when recording the email address: ${done.userError.error}`); // rolls the new user back
+    } else {
+      const done = await ctx.runMutation(custom.complete, { ...claim, currentUserId: null });
+      if (!done.success || done.emailOwnerId !== userId) throw new Error('Unexpected error when claiming the magic link');
+    }
+    return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId, profile: {}, authenticatedBy: components.authEmail }) };
+  },
+});
+
 // Its own method name (the library allows one binding per name); users.ts files its bans under 'apple'.
-const appleNative = (auth as unknown as Bindable).bindMethod({ name: 'appleNative', createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });
+const appleNative = bind({ name: 'appleNative', createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });
 
 export const signInWithAppleNative = appleNative.authMutation({
-  args: { identityToken: v.string(), name: v.optional(v.string()) },
-  handler: async (ctx, { identityToken, name }) => {
+  // `link`: "Anmeldung hinzufügen" in Konto. The Apple account joins the signed-in account instead of making one.
+  args: { identityToken: v.string(), name: v.optional(v.string()), link: v.optional(v.boolean()) },
+  handler: async (ctx, { identityToken, name, link }) => {
     const row = await ctx.db.query('appleKeys').first();
     const claims = await verifyAppleToken(identityToken, (row?.keys as JsonWebKey[] | undefined) ?? [], APP_BUNDLE_ID);
     // The app fetches Apple's current keys (refreshAppleKeys) and tries once more.
@@ -81,10 +126,75 @@ export const signInWithAppleNative = appleNative.authMutation({
     };
     const authenticatedBy = components.authApple;
     const userId = await ctx.runQuery(components.authApple.provider.getUserIdByAccount, { providerAccountId: profile.id });
+    if (link) {
+      const me = await getAuthUserId(ctx);
+      if (!me) return { status: 'error' as const, userError: { error: 'SIGNED_OUT' } };
+      // Another account's way in: nothing is merged and nobody is switched over. The app says so.
+      if (userId !== null && userId !== me) return { status: 'error' as const, userError: { error: 'TAKEN' } };
+      if (userId === null) await ctx.runMutation(components.authApple.provider._internal_dangerous_createAccount, { providerAccountId: profile.id, userId: me });
+      return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId: me, profile, authenticatedBy }) };
+    }
     if (userId !== null) return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId, profile, authenticatedBy }) };
     const tokens = await ctx.convexAuth.completeSignUp({ profile, authenticatedBy });
     await ctx.runMutation(components.authApple.provider._internal_dangerous_createAccount, { providerAccountId: profile.id, userId: tokens.userId });
     return { status: 'complete' as const, tokens };
+  },
+});
+
+/**
+ * "Anmeldung hinzufügen" in Konto, for Apple and Google in the browser (docs/tech/AUTH.md "Linking"). The library has
+ * no linking: its sign-in makes a new account for an unknown provider account. So the app starts and finishes the flow
+ * through these two instead. The start notes which account asked, under the flow's `state` (which only the browser
+ * that started it holds); the finish marks that note live and runs the library's own completion in the same
+ * transaction, where `users.createUser` hands back the noted account instead of a new one.
+ */
+const LINK_TTL_MS = 10 * 60_000; // as long as the library keeps the flow
+type Envelope = { status: 'complete'; tokens: Tokens } | { status: 'error'; userError: { error: 'INVALID_CODE' } };
+
+const startLink = (start: string) =>
+  mutation({
+    args: { redirectTo: v.string() },
+    handler: async (ctx, args): Promise<{ redirect: string; state: string }> => {
+      const user = await requireUser(ctx);
+      // By name, not `api.auth.…`: that type would depend on this module and form a cycle.
+      const flow: { redirect: string; state: string } = await ctx.runMutation(makeFunctionReference<'mutation'>(start), args);
+      const id = await ctx.db.insert('linkIntents', { stateHash: await saltedHash(flow.state), userId: user._id });
+      await ctx.scheduler.runAfter(LINK_TTL_MS, internal.auth.dropLink, { id });
+      return flow;
+    },
+  });
+
+const finishLink = (complete: string) =>
+  mutation({
+    args: { code: v.string(), state: v.string() },
+    handler: async (ctx, args): Promise<Envelope> => {
+      const stateHash = await saltedHash(args.state);
+      const intent = await ctx.db
+        .query('linkIntents')
+        .withIndex('by_state', (q) => q.eq('stateHash', stateHash))
+        .unique();
+      if (!intent) return { status: 'error', userError: { error: 'INVALID_CODE' } };
+      await ctx.db.patch(intent._id, { live: true });
+      const done: Envelope = await ctx.runMutation(makeFunctionReference<'mutation'>(complete), args);
+      // Still there: `createUser` did not run, so the provider account has an account already.
+      if (await ctx.db.get(intent._id)) await ctx.db.delete(intent._id);
+      // Another account's way in. Thrown, so the sign-in is rolled back: nothing is merged and nobody is switched over.
+      if (done.status === 'complete' && done.tokens.userId !== intent.userId) throw new ConvexError('taken');
+      return done;
+    },
+  });
+
+export const startLinkWithApple = startLink('auth:startSignInWithApple');
+export const linkWithApple = finishLink('auth:completeSignInWithApple');
+export const startLinkWithGoogle = startLink('auth:startSignInWithGoogle');
+export const linkWithGoogle = finishLink('auth:completeSignInWithGoogle');
+
+export const dropLink = internalMutation({
+  args: { id: v.id('linkIntents') },
+  returns: v.null(),
+  handler: async (ctx, { id }) => {
+    if (await ctx.db.get(id)) await ctx.db.delete(id);
+    return null;
   },
 });
 

@@ -118,6 +118,8 @@ export const de = {
     placeholder: 'deine@mail.de',
     cta: 'Sag mir Bescheid',
     trust: { free: 'Kostenlos, kein Abo', once: 'Genau eine Mail', gone: 'Danach löschen wir die Adresse' },
+    // Art. 8 DSGVO: the list runs on consent, which counts from 16 (docs/tech/LEGAL.md "Waitlist").
+    age: 'Ab 16 Jahren.',
     privacy: 'Wie wir mit deiner Adresse umgehen',
     bar: 'Bald da. Sei dabei.',
     sentTitle: 'Fast geschafft.',
@@ -458,6 +460,7 @@ export const en: typeof de = {
     placeholder: 'you@mail.com',
     cta: 'Let me know',
     trust: { free: 'Free, no subscription', once: 'Exactly one email', gone: 'Then we delete the address' },
+    age: 'Ages 16 and up.',
     privacy: 'How we handle your address',
     bar: 'Coming soon. Be in.',
     sentTitle: 'Almost there.',

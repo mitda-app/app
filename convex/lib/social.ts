@@ -2,6 +2,7 @@
 import { ConvexError } from 'convex/values';
 
 import { ageAt } from './age.ts';
+import { checkPublicName } from './names.ts';
 import { endOf, HOUR, MIN } from './time.ts';
 
 /** "Lena Schmidt" → "Lena": strangers and crew only ever see a first name. */
@@ -17,6 +18,13 @@ export function ageOf(user: { birthYear?: number; birthMonth?: number }, now: nu
  * Unknown age is in neither pool.
  */
 export const isAdult = (age: number) => age >= 18;
+
+/**
+ * People-to-people features (rounds, the crew and its signals) start at 14 (owner, 2026-12-07; docs/tech/AGE.md rule 11).
+ * Someone who says they are younger keeps the rest of the app. Unknown age is not too young: the crew never asked for one.
+ */
+export const MEET_MIN_AGE = 14;
+export const tooYoung = (user: { birthYear?: number; birthMonth?: number }, now: number) => (ageOf(user, now) ?? MEET_MIN_AGE) < MEET_MIN_AGE;
 
 /** Known to be under 16: no marketing push (docs/tech/AGE.md rule 8). Unknown age gets it. */
 export const pushTooYoung = (user: { birthYear?: number; birthMonth?: number }, now: number) => (ageOf(user, now) ?? 16) < 16;
@@ -38,6 +46,8 @@ export const isSolo = (event: { solo?: boolean } | null, place: { tags: string[]
 /** Who we are, up to three on a round. Keys: t('social.rounds.tag.<key>'). */
 export const ROUND_TAGS = ['students', 'firstTime', 'newInTown', 'dance', 'chill', 'preDrinks', 'music', 'afterWork'] as const;
 export const ROUND_TAGS_MAX = 3;
+/** Nothing about drinking beforehand in the under-18 pool: neither the tag nor a bar to meet in (`meet: 'place'`). */
+export const tagsFor = (adult: boolean) => ROUND_TAGS.filter((t) => adult || t !== 'preDrinks');
 /** Where the round meets. 'place': a place nearby to pre-drink (`meetPlaceId`). */
 export const MEET_SPOTS = ['entrance', 'bar', 'place'] as const;
 /** Minutes before the event's start. */
@@ -52,16 +62,16 @@ export type MeetSpot = (typeof MEET_SPOTS)[number];
 
 const oneOf = <T extends readonly string[]>(list: T, value: string): value is T[number] => (list as readonly string[]).includes(value);
 
-/** Cleans a round's tags: known keys only, no repeats, at most three. Throws on anything else. */
-export function checkTags(tags: string[]) {
+/** Cleans a round's tags: known keys of its pool only, no repeats, at most three. Throws on anything else. */
+export function checkTags(tags: string[], adult: boolean) {
   const clean = [...new Set(tags)];
-  if (clean.length > ROUND_TAGS_MAX || !clean.every((t) => oneOf(ROUND_TAGS, t))) throw new ConvexError('bad tags');
+  if (clean.length > ROUND_TAGS_MAX || !clean.every((t) => oneOf(tagsFor(adult), t))) throw new ConvexError('bad tags');
   return clean;
 }
 
-/** The host's meeting point. Throws on unknown values; 'place' needs a place, and only 'place' takes one. */
-export function checkMeet(m: { meet?: string; meetLead?: number; sign?: string | null; hasPlace: boolean }) {
-  if (m.meet !== undefined && (!oneOf(MEET_SPOTS, m.meet) || (m.meet === 'place') !== m.hasPlace)) throw new ConvexError('bad meet');
+/** The host's meeting point. Throws on unknown values; 'place' needs a place, only 'place' takes one, and only adults get it. */
+export function checkMeet(m: { meet?: string; meetLead?: number; sign?: string | null; hasPlace: boolean; adult: boolean }) {
+  if (m.meet !== undefined && (!oneOf(MEET_SPOTS, m.meet) || (m.meet === 'place') !== m.hasPlace || (m.meet === 'place' && !m.adult))) throw new ConvexError('bad meet');
   if (m.meetLead !== undefined && !(MEET_LEADS as readonly number[]).includes(m.meetLead)) throw new ConvexError('bad meet');
   if (m.sign != null && !oneOf(SIGNS, m.sign)) throw new ConvexError('bad sign');
 }
@@ -99,12 +109,22 @@ export const DEFAULT_LIST = 'Gemerkt';
 export function checkListTitle(raw: string) {
   const title = raw.trim().replace(/\s+/g, ' ');
   if (title.length < 1 || title.length > 40) throw new ConvexError('bad title');
-  return title;
+  return checkPublicName(title);
 }
 
 type Item = { kind: 'event' | 'place'; id: string };
 const same = (a: Item, b: Item) => a.kind === b.kind && a.id === b.id;
 export const hasItem = (items: Item[], item: Item) => items.some((i) => same(i, item));
+
+/**
+ * The saves a list still shows. `starts[i]` is item i's start (an event), null (a place) or undefined (gone); `over`
+ * says whether a start lies behind us. Dropped before every new save, so the cap counts what the person can see.
+ */
+export const currentItems = <T>(items: T[], starts: (number | null | undefined)[], over: (startsAt: number) => boolean) =>
+  items.filter((_, i) => {
+    const at = starts[i];
+    return at !== undefined && (at === null || !over(at));
+  });
 
 /** Adds the item (newest first) or takes it out. Throws when a full list would grow. */
 export function toggleItem(items: Item[], item: Item) {

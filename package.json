@@ -75,6 +75,7 @@
     "web": "expo start --web",
     "kill:expo": "node scripts/kill-expo.mjs",
     "lint": "expo lint",
+    "test": "node --no-warnings --test \"convex/**/*.test.ts\" \"src/**/*.test.ts\" \"scripts/**/*.test.mjs\"",
     "api:check": "node scripts/api-check.mjs",
     "api:save": "node scripts/api-check.mjs --save",
     "reader:check": "node --no-warnings scripts/reader-check.mjs",

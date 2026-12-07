@@ -25,9 +25,11 @@ import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { CrewNotifyButton } from '@/screens/crew';
 import { optionPrice } from '@/screens/vote/options';
-import { formatDay, formatShort } from '@/utils/format';
+import { formatDay, formatShort, formatTime } from '@/utils/format';
 import { guestToken, saveName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
+import { nameRefused } from '@/utils/names';
+import { nightWeekday } from '@/utils/night';
 import { publicUrl, shareLink } from '@/utils/share';
 import { syncPushToken } from '@/utils/push';
 import { cardUrl } from '@/utils/site';
@@ -36,8 +38,13 @@ type Plan = NonNullable<FunctionReturnType<typeof api.plans.get>>;
 // Plans whose "Wann?" was already lined up with their first event this session (ShareSheet).
 const aligned = new Set<string>();
 
+/** One evening (SHARING.md "One evening, yes or no"): its day, then the stops in order: "Samstag", "19:00 Aaltra", … */
+const eveningLines = (stops: NonNullable<Plan['evening']>['stops']) => [nightWeekday(stops[0].at), ...stops.flatMap((s) => (s.title ? `${formatTime(s.at)} ${s.title}` : []))];
+
 /** Option B text (SHARING.md): short option lines that fit WhatsApp poll options, link at the end. */
 function planText(plan: Plan, link: string, age: number | undefined) {
+  // A yes/no on one evening is no poll: the stops and the link.
+  if (plan.evening) return [t('ask.shareTitle'), ...eveningLines(plan.evening.stops), `${t('share.textLink')} ${link}`].join('\n');
   const lines = plan.options.map((o, i) => {
     const deal = o.deal && dealFor(o.deal, age)?.deal;
     const detail = [formatShort(o.startsAt), optionPrice(o, true), deal ? t('feed.deal', { count: deal.minGroupSize, perk: deal.perk }) : null]
@@ -146,6 +153,7 @@ export function ShareSheet({ token }: { token: string }) {
   const saveFrom = () => {
     const name = from?.trim();
     if (!name) return;
+    if (nameRefused(name)) return setNote({ text: nameRefused(name)!, error: true });
     saveName(name);
     setPlanName({ token, guestToken: device, name }).catch(() => {
       haptic.error();
@@ -181,7 +189,9 @@ export function ShareSheet({ token }: { token: string }) {
     if (loaded) align();
   }, [loaded]);
   // What the plan holds, in the sheet's one line: the group votes on these. Events with their time; places get "Wann?".
-  const holds = plan?.options.map((o) => (o.kind === 'event' ? `${o.title} · ${formatShort(o.startsAt)}` : o.title)).join('\n');
+  const holds = plan?.evening
+    ? eveningLines(plan.evening.stops).join('\n')
+    : plan?.options.map((o) => (o.kind === 'event' ? `${o.title} · ${formatShort(o.startsAt)}` : o.title)).join('\n');
   const path = `/v/${token}`;
   const { age } = useAge();
   const latestNudge = useNudge();
@@ -199,7 +209,7 @@ export function ShareSheet({ token }: { token: string }) {
     setNote(undefined);
     setSharing(true);
     try {
-      if ((await shareLink(path, t('vote.shareTitle'))) === 'copied') setNote({ text: t('action.copied') });
+      if ((await shareLink(path, t(plan?.evening ? 'ask.shareTitle' : 'vote.shareTitle'))) === 'copied') setNote({ text: t('action.copied') });
     } catch {
       haptic.error();
       setNote({ text: t('share.error'), error: true });
@@ -226,7 +236,8 @@ export function ShareSheet({ token }: { token: string }) {
     <Sheet
       kind="moment"
       hero={<BrandMark kind="symbol" size={markSize.sm} />}
-      title={t('share.headline')}
+      // One evening asks one thing: "Frag deine Leute.", the link first, picture & text as the one quiet alternative.
+      title={t(plan?.evening ? 'ask.sheetTitle' : 'share.headline')}
       body={holds}
       // A note, not a toast: the sheet stays open and would cover one.
       status={note ?? {}}
@@ -234,10 +245,15 @@ export function ShareSheet({ token }: { token: string }) {
         <>
           {/* The link is the one filled action (PRODUCT §3 P2); the rest sits below as the quiet alternatives. */}
           <Button icon="share" label={t('share.a')} busy={sharing} onPress={shareA} />
-          <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
-          {/* Only with a crew: one push with the vote link to the people you usually plan with (docs/tech/SOCIAL.md). */}
-          <CrewNotifyButton token={token} />
-          {process.env.EXPO_OS !== 'web' && isAuthenticated ? <NotifyMeButton onAllowed={() => setNote({ text: t('share.notifyOn') })} /> : null}
+          {/* One evening (agreed mock-up v145, section B): only the link and picture & text. */}
+          {plan?.evening ? null : (
+            <>
+              <Button variant="tonal" icon="vote" label={t('share.openVote')} onPress={() => router.replace({ pathname: '/v/[token]', params: { token } })} />
+              {/* Only with a crew: one push with the vote link to the people you usually plan with (docs/tech/SOCIAL.md). */}
+              <CrewNotifyButton token={token} />
+              {process.env.EXPO_OS !== 'web' && isAuthenticated ? <NotifyMeButton onAllowed={() => setNote({ text: t('share.notifyOn') })} /> : null}
+            </>
+          )}
           {/* The two above it come a moment after the sheet (the crew, the permission check): it slides down for them. */}
           <Animated.View layout={slide}>
             <Button variant="plain" icon="image" label={t('share.b')} onPress={shareB} />

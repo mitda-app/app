@@ -140,9 +140,9 @@ export function FactTiles({ tags, tint }: { tags: TagKey[]; tint: string }) {
  * one means. One promise the place makes, so one block, not six paragraphs.
  * @use The awareness signals on an event or place page, in the chapter "Passt das zu mir?", after the `FactTiles`.
  * @not Feed cards and rows: they carry only the one "Awareness" `Badge`. Other facts (`FactTiles`). The full words of each signal on the page: they are in the sheet.
- * @limit Nothing drawn without a signal. Never glass. Three marks to a row (two at large text).
+ * @limit Nothing drawn without a signal. Never glass. Three marks to a row (two at large text). `inert` only inside a sheet (the round page's "Hilfe"): no sheet opens on a sheet.
  */
-export function AwarenessCard({ signals = [] }: { signals?: AwarenessKey[] }) {
+export function AwarenessCard({ signals = [], inert }: { signals?: AwarenessKey[]; inert?: boolean }) {
   const brand = useBrand();
   const large = useLargeText();
   if (signals.length === 0) return null;
@@ -150,19 +150,25 @@ export function AwarenessCard({ signals = [] }: { signals?: AwarenessKey[] }) {
     // It glides when a block above it comes, goes or grows.
     <Animated.View layout={slide}>
       <Touchable
-        accessibilityRole="button"
+        accessibilityRole={inert ? 'text' : 'button'}
         accessibilityLabel={[t('awareness.title'), ...signals.map((k) => t(`awareness.signal.${k}.label`))].join(', ')}
-        accessibilityHint={t('facts.more')}
+        accessibilityHint={inert ? undefined : t('facts.more')}
+        disabled={inert}
+        ownOff
         onPress={() => openAwareness(signals)}
         style={{ borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: brand.accentContainer, padding: space.lg, gap: space.lg }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           <ThemedText variant="headline" tone="onAccentContainer" style={{ flex: 1 }}>
             {t('awareness.title')}
           </ThemedText>
-          <ThemedText variant="subhead" tone="onAccentContainer">
-            {t('facts.more')}
-          </ThemedText>
-          <Icon name="chevron" size="inline" color={brand.onAccentContainer} />
+          {inert ? null : (
+            <>
+              <ThemedText variant="subhead" tone="onAccentContainer">
+                {t('facts.more')}
+              </ThemedText>
+              <Icon name="chevron" size="inline" color={brand.onAccentContainer} />
+            </>
+          )}
         </View>
         {rows(signals, large ? 2 : 3).map((row) => (
           <View key={row.join()} style={{ flexDirection: 'row', gap: space.sm }}>

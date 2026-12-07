@@ -1,4 +1,4 @@
-import { useConvexAuth, useMutation, useQuery } from 'convex/react';
+import { useConvexAuth, useConvexConnectionState, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import * as Location from 'expo-location';
 import { Stack, useNavigation } from 'expo-router';
@@ -36,6 +36,7 @@ import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { noteReview } from '@/utils/store-review';
 
+import { FIX_WAIT_MS, SEND_WAIT_MS, usableFix, within } from './fix';
 import { NearCard, useVenueNear } from './near-card';
 import { dealTerms, redeemCode, redeemError } from './offer';
 import { ScrollEdge } from '../../../modules/scroll-edge';
@@ -211,6 +212,7 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
   // Before the backend sends them (an app newer than its server): no position card, the tier from the row alone.
   const venue = r.place ?? null;
   const near = useVenueNear(venue);
+  const online = useConvexConnectionState().isWebSocketConnected;
   // "Too far" is answered by getting there: once the card says "Du bist da", that error is over. Others stay until the next hold.
   const error = failed && !(failed === 'too far' && near.kind === 'near') ? redeemError(failed) : undefined;
   const tier = { minGroupSize: r.tier?.minGroupSize ?? r.groupSize, perk: r.perk, condition: r.condition, price: r.tier?.price, regularPrice: r.tier?.regularPrice };
@@ -219,31 +221,45 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
   const go = async () => {
     setBusy(true);
     setFailed(undefined);
-    let spot: Location.LocationObject;
+    const stop = (code: string) => {
+      haptic.error();
+      setFailed(code);
+      setBusy(false);
+    };
+    // Without a connection the call would wait unseen while the claim runs out, and arrive with a position gone stale.
+    if (!online) return stop('offline');
+    let spot: Location.LocationObject | undefined;
     try {
       // The card asked already; this covers a "no" since then (the web gets the browser's prompt).
       const { granted, android } = await Location.requestForegroundPermissionsAsync();
       if (!granted) throw new Error('location denied');
       // Android's "approximate" is kilometres off: the distance check would fail without saying why.
       if (android?.accuracy === 'coarse') throw new Error('location coarse');
-      spot = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
     } catch (e) {
-      haptic.error();
-      setFailed(e instanceof Error && e.message === 'location coarse' ? 'location coarse' : 'location denied');
-      return setBusy(false);
+      return stop(e instanceof Error && e.message === 'location coarse' ? 'location coarse' : 'location denied');
+    }
+    try {
+      spot = await within(Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }), FIX_WAIT_MS);
+    } catch (e) {
+      // No fresh position in time (a cellar bar): the one the card follows, or the phone's last, while the server still takes it.
+      spot = usableFix([near.fix, await Location.getLastKnownPositionAsync().catch(() => null)], Date.now());
+      if (!spot) return stop(e instanceof Error && e.message === 'timeout' ? 'location timeout' : 'location denied');
     }
     try {
       // No accuracy (some browsers): 0, the server still checks the distance. `mocked` and the fix's time go along for
       // the fake-location checks (convex/lib/redeem.ts locationVerdict); a faked fix comes back as `blocked`, not a throw.
-      const res = await activate({
-        redemptionId: r._id,
-        lat: spot.coords.latitude,
-        lng: spot.coords.longitude,
-        accuracy: spot.coords.accuracy ?? 0,
-        timestamp: spot.timestamp,
-        mocked: spot.mocked,
-        platform: process.env.EXPO_OS,
-      });
+      const res = await within(
+        activate({
+          redemptionId: r._id,
+          lat: spot.coords.latitude,
+          lng: spot.coords.longitude,
+          accuracy: spot.coords.accuracy ?? 0,
+          timestamp: spot.timestamp,
+          mocked: spot.mocked,
+          platform: process.env.EXPO_OS,
+        }),
+        SEND_WAIT_MS,
+      );
       if (res?.blocked) {
         haptic.error();
         setFailed(`location ${res.blocked}`);
@@ -253,7 +269,8 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
       }
     } catch (e) {
       haptic.error();
-      setFailed(redeemCode(e));
+      // No answer in time: the connection went. If the call still arrives, the screen turns live by itself.
+      setFailed(e instanceof Error && e.message === 'timeout' ? 'offline' : redeemCode(e));
     }
     setBusy(false);
   };
@@ -286,7 +303,8 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
             </TimeRing>
           </View>
           {/* The deal as on its page (`DealSection`), the group's tier in plum as in the claim sheet. */}
-          <DealSection heading={[t('redeem.claimed.heading'), t('redeem.people', { count: r.groupSize })].join(' · ')} title={r.dealTitle ?? r.perk}>
+          {/* A trial (the venue's own team trying the flow) says so: it runs like any other and counts nowhere. */}
+          <DealSection heading={[t('redeem.claimed.heading'), t('redeem.people', { count: r.groupSize }), r.trial ? t('redeem.trial') : null].filter(Boolean).join(' · ')} title={r.dealTitle ?? r.perk}>
             <DealTiers tiers={[tier]} picked={tier.minGroupSize} />
             {note ? (
               <ThemedText variant="caption" tone="secondaryLabel">

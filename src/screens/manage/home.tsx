@@ -19,10 +19,11 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
-import { countText, formatDate } from '@/utils/format';
+import { countText, formatDate, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
+import { offerPauseUntilMorning } from './content/deal';
 import { gapLabel } from './gaps';
 import { profileDone, stageOf, type Stage } from './journey';
 import { Recap, type RecapData } from './recap';
@@ -38,6 +39,17 @@ type Deal = Home['deals'][number];
 const HOME_REDEMPTIONS = 5;
 // Same night rule as the feed and the server: before 06:00 it is still last night.
 const night = (ms: number) => nightOf(ms, CITY_TZ);
+/** Where a deal stands in time, for its row: past its last date, not begun, paused until the morning, or behind another deal tonight. */
+const dealNote = (d: Deal) =>
+  d.phase === 'ended' && d.validToDate != null
+    ? t('manage.shell.dealEndedOn', { date: formatDate(d.validToDate) })
+    : d.phase === 'upcoming' && d.validFromDate != null
+      ? t('manage.shell.dealFrom', { date: formatDate(d.validFromDate) })
+      : d.status === 'paused' && d.resumeAt != null
+        ? t('manage.shell.dealResumes', { time: formatTime(d.resumeAt) })
+        : d.behind
+          ? t('manage.shell.dealBehind', { title: d.behind })
+          : undefined;
 // One place: the Place tab itself. Several: that place's page over it.
 const placePath = (places: Home['places'], id: string) => (places.length > 1 ? `place/${id}` : 'place');
 
@@ -305,7 +317,8 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
 
   const tonight = events.filter((e) => night(e.startsAt) === night(now));
   const liveEvents = tonight.filter((e) => e.status === 'published' && !e.review).length;
-  const liveDeals = deals.filter((d) => d.status === 'active' && !d.review).length;
+  // Running = guests get it tonight: not past its last date, not before its first, not behind another deal of the place.
+  const liveDeals = deals.filter((d) => d.status === 'active' && !d.review && !d.phase && !d.behind).length;
   const rejected = [
     ...events
       .filter((e) => e.review === 'rejected')
@@ -378,6 +391,15 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
       dealId: d._id,
       status: on ? 'active' : 'paused',
     }).then((r) => {
+      // Paused in one tap; the sheet then offers to have it come back by itself ("Pause bis morgen").
+      if (!on && plain && r.status === 'paused') {
+        return offerPauseUntilMorning(d.title, () =>
+          void setDealStatus({ organizerId: org, dealId: d._id, status: 'paused', untilMorning: true }).then(
+            (x) => toast.show(x.resumeAt ? t('manage.shell.dealOffUntil', { title: d.title, time: formatTime(x.resumeAt) }) : t('manage.shell.dealOff', { title: d.title })),
+            fail,
+          ),
+        );
+      }
       const key = r.review === 'pending' ? 'dealSubmitted' : r.status === 'active' ? 'dealOn' : 'dealOff';
       const undo = () =>
         void setDealStatus({
@@ -477,9 +499,17 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
             <Section>
               {deals.map((d) => (
                 <View key={d._id}>
-                  <ListRow title={d.title} subtitle={d.placeName} badge={reviewBadge(d.review, d.status)} onPress={go(`deal/${d._id}`)} />
-                  {/* Waiting for review: nothing to switch until an admin has decided. */}
-                  {d.review === 'pending' ? null : <SwitchRow label={t('manage.content.active')} accessibilityLabel={d.title} value={d.status === 'active'} onValueChange={(on) => toggle(d, on)} />}
+                  {/* Its line changes with the clock and the switch (paused until the morning, ended): it cross-fades. */}
+                  <Swap id={dealNote(d) ?? ''}>
+                    <ListRow
+                      title={d.title}
+                      subtitle={[d.placeName, dealNote(d)].filter(Boolean).join(' · ')}
+                      badge={d.phase === 'ended' ? { label: t('manage.shell.dealEnded'), tone: 'muted' } : reviewBadge(d.review, d.status)}
+                      onPress={go(`deal/${d._id}`)}
+                    />
+                  </Swap>
+                  {/* Waiting for review: nothing to switch until an admin has decided. Ended: it needs a new date first (the row leads there). */}
+                  {d.review === 'pending' || d.phase === 'ended' ? null : <SwitchRow label={t('manage.content.active')} accessibilityLabel={d.title} value={d.status === 'active'} onValueChange={(on) => toggle(d, on)} />}
                 </View>
               ))}
             </Section>
@@ -513,7 +543,8 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
             onPress={go('deal/new?preset=tonight')}
           />
           <ThemedText variant="caption" tone="secondaryLabel" style={{ textAlign: 'center' }}>
-            {t('manage.shell.tonightHint')}
+            {/* A Place whose entries we still look at first is not live in a minute (MANAGE.md "Trust and review"). */}
+            {t(organizer.trusted || organizer.asAdmin ? 'manage.shell.tonightHint' : 'manage.shell.tonightHintReview')}
           </ThemedText>
           <Actions style={{ paddingTop: space.xs }}>
             <Button variant="tonal" icon="add" label={t('manage.shell.newEvent')} onPress={go('event/new')} style={{ flexGrow: 1 }} />

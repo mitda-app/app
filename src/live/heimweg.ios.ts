@@ -3,7 +3,7 @@ import { t } from '@/i18n';
 
 import { liveActivityKit } from './activity-kit';
 import { BAKED_PLACEHOLDER, HeimwegLayout, type Baked, type HeimwegProps } from './heimweg-activity';
-import { isOver, labels, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
+import { isOver, labels, liveUrl, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
 import { clearSaved, LIVE_URL, loadSaved, save } from './heimweg-store';
 
 export type { HeimwegAttributes, HeimwegState } from './heimweg-core';
@@ -27,10 +27,10 @@ const staleDate = (s: HeimwegState) => (s.status === 'gone' ? undefined : new Da
 
 export const heimwegSupported = kit.supported;
 
-export async function startHeimweg(attrs: HeimwegAttributes, state: HeimwegState): Promise<{ id: string; pushToken?: string; platform: 'ios' }> {
-  const activity = await kit.start(attrs.title, state, LIVE_URL, staleDate(state));
+export async function startHeimweg(attrs: HeimwegAttributes, state: HeimwegState, target?: string): Promise<{ id: string; pushToken?: string; platform: 'ios' }> {
+  const activity = await kit.start(attrs.title, state, liveUrl(LIVE_URL, target), staleDate(state));
   const id = activity.getId();
-  save({ id, attrs, state });
+  save({ id, attrs, state, target });
   const pushToken = await kit.firstToken(activity);
   kit.watch(activity);
   return { id, pushToken, platform: 'ios' };

@@ -37,6 +37,7 @@ Rules:
 - **People, not actions.** One person counts once per signal per entry. A venue's own team never counts for its entries.
 - **Floor:** under 5 distinct people there is no label. One friend group is not hype.
 - **Relative:** the top tenth of the candidates of one kind in one city (all published places; published events of the next 14 days). At least one slot.
+- **Series** (1.45): a date of a repeating event also counts what people did with the series' dates of the last five weeks (plans, votes, wins, saves, opens, "War super"): `heirsOf` in `lib/hype.ts` hands a past date's signals to every candidate date of its series. A person still counts once per signal per date, the floor and the top tenth are the same, and nothing is shown but the label. So a weekly quiz with regulars can be "Beliebt" instead of starting from zero every week. Not counted: rounds of past dates (they are deleted a day after), and the place gets nothing extra from it.
 - **Time:** events count everything until they happen. Places halve a signal every 14 days. Nothing older than five weeks is read.
 - **Opens are anonymous**, so they can at most double what people did and never count towards the floor. Spamming opens buys nothing.
 - **Accounts are people; guests are not.** A plan made, a vote cast or a vote won without an account has its weight, but goes with the opens (`anon` in `lib/hype.ts`): it never counts towards the floor and at most doubles what accounts did. A script can make up plans and guest tokens, not accounts.
@@ -66,7 +67,7 @@ Owner decision, 2026-11-27: the reason to open the app in the evening is "what i
 | **Fast weg** | a deal | The deal's own limit (`cap`) and what is taken of it in its period | Something is taken, and at most `ALMOST_GONE_SHARE` (a quarter) and at most `ALMOST_GONE_MAX` (3) are left |
 | **Läuft jetzt** / **Heute ab 21 Uhr** | a deal | The deal's validity window (weekdays, from, to), by the device's clock | Valid now / starts later today. A deal that always runs says nothing: it has no "now" |
 | **Schließt um 23** | a place | Its opening hours | Closes within `CLOSING_SOON_MIN` (60 minutes); it replaces "Offen bis 23" |
-| **Gleich los** / **Läuft gerade** | an event | Its start and end (no end = 3 hours, as everywhere) | Starts within `STARTING_SOON` (60 minutes) / has started and not ended |
+| **Gleich los** / **Läuft gerade** | an event | Its start and end (no end = 2 hours, `EVENT_MS`, as everywhere). Since 1.45 a running event stays in the day's list, so the label shows ([RANKING.md](RANKING.md#several-days)) | Starts within `STARTING_SOON` (60 minutes) / has started and not ended |
 | **Runde sucht noch 2** | an event | Open rounds with free seats (`rounds`, `roundMembers`) | A free seat in a round of the viewer's own age pool |
 
 ### Heute was los

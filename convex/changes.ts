@@ -6,6 +6,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, type MutationCtx, type QueryCtx } from './_generated/server';
 import { changeOf, DEBOUNCE_MS, whenLabel, type Known } from './lib/changes';
+import { eventReminders } from './homeReminders';
 import { copyOf, pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { membersOf } from './rounds';
@@ -29,6 +30,8 @@ const stateOf = (e: Doc<'events'>): Known & { placeId?: Id<'places'> } => ({ sta
 export async function eventChanged(ctx: MutationCtx, before: Doc<'events'>) {
   const after = await ctx.db.get(before._id);
   if (!after) return;
+  // The way-home reminders set for it follow at once: one of them may be due before the notice (docs/tech/TRANSIT.md).
+  await eventReminders(ctx, before, after);
   if (after.changeKnown) {
     // A notice is due. Its run is already scheduled unless the event was out of sight (back in review) until now.
     if (isPublic(before)) return;

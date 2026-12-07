@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 /** Paths whose changes reach users (app, backend, web server, native config). Docs, scripts and the graph do not. */
-const SHIPS = ['src/', 'convex/', 'assets/', 'modules/', 'public/', 'android/', 'app.json', 'eas.json', 'package-lock.json', 'metro.config.js', 'Dockerfile'];
+const SHIPS = ['src/', 'convex/', 'assets/', 'modules/', 'public/', 'android/', 'app.json', 'app.config.js', 'google-services.json', 'eas.json', 'package-lock.json', 'metro.config.js', 'Dockerfile'];
 export const ships = (path) => SHIPS.some((p) => (p.endsWith('/') ? path.startsWith(p) : path === p));
 export const isSemver = (v) => /^\d+\.\d+\.\d+$/.test(v);
 

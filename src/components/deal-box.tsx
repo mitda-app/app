@@ -1,8 +1,9 @@
 import { useConvexAuth, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { usePathname, useRouter, type Href } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
 import { useEffect, type ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -126,6 +127,9 @@ export function useDealClaim(deal: Deal | null | undefined) {
     action,
     status,
     howTo: redeemable || openId ? t('deal.howTo') : null,
+    // "Nur mit Reservierung" at a Place that gave a booking link or a number: the way to the table, the link first.
+    // Unset (an older backend, or the Place gave neither): the rule reads as before.
+    reserve: deal.reserve ? () => void (deal.reserve?.url ? openBrowserAsync(deal.reserve.url) : Linking.openURL(`tel:${deal.reserve?.phone}`)) : null,
     revealAge: () => router.push('/age?from=deal' as Href),
   };
 }
@@ -174,6 +178,7 @@ export function DealBox({ claim }: { claim: DealClaim }) {
                 ) : null,
               )}
             </View>
+            {claim.reserve ? <Button variant="tonal" icon="calendar" label={t('redeem.reserve')} accessibilityRole="link" onPress={claim.reserve} style={{ alignSelf: 'flex-start' }} /> : null}
           </>
         )}
       </Swap>

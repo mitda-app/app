@@ -2,7 +2,7 @@
 
 Decided with the owner on 2026-11-30. Product: [../PRODUCT.md §11](../PRODUCT.md#11-metrics--gates-no-monetisation-before-gates). Shown under **Zahlen** in the admin area (`/manage/admin/numbers`, [ADMIN.md](ADMIN.md)).
 
-**Rules.** Most people use mitda without an account, so everything counts installs, not accounts. No third-party tool, no event stream, no record of what one device did: the site promises "Keine Tracker, keine Analyse-Tools". The only row per device is `installs`; everything else is a count per day. Nothing here needs consent ([LEGAL.md](LEGAL.md)).
+**Rules.** Most people use mitda without an account, so everything counts installs, not accounts. No third-party tool, no event stream, no record of what one device did: the site promises "Keine Tracker, keine Analyse-Tools". The only row per device is `installs`; everything else is a count per day. Nothing here needs consent ([LEGAL.md](LEGAL.md)), and every device can switch it off ([below](#the-off-switch)).
 
 ## The beat: one row per install
 
@@ -63,6 +63,17 @@ Things that write nothing are counted through the existing `POST /funnel` as `us
 
 A new step: add it to `USE_STEPS`, call `trackUse`, add its label (`manage.admin.pulse` in `src/i18n/manage/admin.ts`).
 
+## The off switch
+
+Einstellungen → "Nutzung mitzählen" (1.45) is the objection under Art. 21 GDPR, with no reason asked and no account needed. It lives on the device (`mitda.counting`, `src/utils/counting.ts`).
+
+- **Off, the device sends no counting call at all.** The three ways out all ask `countingOn()`: the beat (`pulse` in `src/utils/pulse.ts`), every `POST /funnel` count (`track` in `src/utils/funnel.ts`: the `use_` steps, the picks, the vote page's steps, experiment exposures and goals) and the open counter (`useSeen` → `hype.seen`). A new way to count must ask it too.
+- **The server deletes the install's row:** switching off posts `POST /pulse` with `off: true` (`pulse.forget`). Until the server has answered once (offline, say), the state is `leaving` and each would-be beat tries again; then it is `off` and nothing is sent.
+- **What stays:** the day counts the install already added (numbers, nothing of the device in them), and requests that are not counting: flags are still fetched with the install id (nothing of it is stored, [FLAGS.md](FLAGS.md)), with experiments simply not counted.
+- **On again:** the next beat makes a new row; the install counts as new.
+- **Limit:** the switch is forgotten with the app's data. After a reinstall (or cleared site data) counting is on again, while the install id on Android and iOS is the same as before; the privacy text § 2 says so. The switch is not synced to an account on purpose: the row knows no account.
+- Builds before 1.45 have no switch.
+
 ## The page
 
 `pulse.adminStats({ now })`, admins only: live numbers from one scan of `installs` (newest 5000; beyond that `truncated` and the page says "lower bound"), history from the counter rows (30 days, 8 weeks, 6 months). The page sends a clock that ticks every 2 minutes, so "online" stays the last 15 minutes while the page is open. A week's return share shows a dash until its last new install has had the 1 / 7 / 28 days.
@@ -75,4 +86,4 @@ A new step: add it to `USE_STEPS`, call `trackUse`, add its label (`manage.admin
 - A region is always sent (the default when none was chosen).
 - Counter rows are one per step and day; many concurrent first beats conflict and are retried (`bump` in `convex/funnel.ts`).
 - Numbers can be inflated: 200 made-up installs an hour per IP get through, and counters are never corrected afterwards. Good enough to steer by, not proof for a contract.
-- Not built: an off switch. We cannot find a row from a name or mail address, and on Android and iOS the install id survives clearing the app's data, so an objection (Art. 21) cannot be met today. Open with the lawyer, together with whether reading the install id for counting is "unbedingt erforderlich" (§ 25 TDDDG).
+- An objection by mail cannot be met from our side: we cannot find a row from a name or mail address. The answer to such a mail is the [off switch](#the-off-switch). Open with the lawyer: whether reading the install id for counting is "unbedingt erforderlich" (§ 25 TDDDG), and whether a switch that a reinstall resets is enough for Art. 21.

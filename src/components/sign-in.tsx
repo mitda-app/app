@@ -10,6 +10,7 @@ import * as Linking from 'expo-linking';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useAction, useMutation } from 'convex/react';
+import { ConvexError } from 'convex/values';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
 import Animated, { FadeInDown } from 'react-native-reanimated';
@@ -29,8 +30,12 @@ import { t } from '@/i18n';
 import { savePendingInvite } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { magicLinkError } from '@/utils/magic-link';
-import { isBanned } from '@/utils/manage-error';
+import { errorCode, isBanned } from '@/utils/manage-error';
 import { appAuthReturnUrl } from '@/utils/site';
+
+type Provider = 'apple' | 'google';
+/** Why Apple or Google did not get you in. 'taken': the sign-in to add in Konto is another account's already. */
+const providerError = (e: unknown) => (isBanned(e) ? t('auth.errorBanned') : errorCode(e) === 'taken' ? t('signIns.taken') : t('auth.errorGeneric'));
 
 type Start = (options?: { redirectTo?: string }) => Promise<OauthStartResult>;
 type Finish = (options: { code: string }) => Promise<{ status: 'complete' } | { status: 'error'; userError: { error: string; cause?: unknown } }>;
@@ -56,16 +61,19 @@ async function oauth(start: Start, finish: Finish): Promise<boolean> {
   const code = new URL(result.url).searchParams.get('convexAuthCode');
   if (!code) return false;
   const done = await finish({ code });
-  // A banned Apple/Google account (users.createUser): thrown, so the buttons say why.
-  if (done.status === 'error' && isBanned(done.userError.cause)) throw done.userError.cause;
+  // The backend said no and why (a banned Apple/Google account, a sign-in that is another account's): thrown, so the buttons say it.
+  if (done.status === 'error' && errorCode(done.userError.cause)) throw done.userError.cause;
   return done.status === 'complete';
 }
 
 // iOS builds: Apple's own sheet, no website. Expo Go's tokens are for Expo's app, which the server refuses: browser there.
 const nativeApple = process.env.EXPO_OS === 'ios' && Constants.executionEnvironment !== ExecutionEnvironment.StoreClient;
 
-/** Sign in with Apple's native sheet: its identity token goes to the server (auth.signInWithAppleNative), which checks it. */
-function useNativeApple() {
+/**
+ * Sign in with Apple's native sheet: its identity token goes to the server (auth.signInWithAppleNative), which checks it.
+ * `link`: the Apple account is added to the signed-in account (Konto → "Anmeldung").
+ */
+function useNativeApple(link: boolean) {
   const signIn = useMutation(api.auth.signInWithAppleNative);
   const refreshKeys = useAction(api.auth.refreshAppleKeys);
   const { setSession } = useAuthActions();
@@ -82,12 +90,13 @@ function useNativeApple() {
     if (!cred.identityToken) return false;
     // Apple gives the name on the first sign-in only.
     const name = [cred.fullName?.givenName, cred.fullName?.familyName].filter(Boolean).join(' ') || undefined;
-    const args = { identityToken: cred.identityToken, name };
+    const args = { identityToken: cred.identityToken, name, ...(link && { link }) };
     let r = await signIn(args);
     if (r.status === 'error' && r.userError.error === 'KEYS') {
       await refreshKeys();
       r = await signIn(args);
     }
+    if (r.status === 'error' && r.userError.error === 'TAKEN') throw new ConvexError('taken');
     if (r.status !== 'complete') return false;
     await setSession(r.tokens as unknown as Parameters<typeof setSession>[0]);
     return true;
@@ -145,13 +154,14 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
  * Android: Google only (the rule doesn't apply there). Web: both, since iPhones open the vote page too.
  * @use The Apple and Google buttons where the surface has its own layout around them: the welcome poster, the sign-in nudge sheet (`reserve`), the web vote page's offer card.
  * @not A plain "sign in here" block on a page (`SignIn`, which adds the email link). An Apple or Google button built in a screen: order and prominence are a store rule.
- * @limit It brings its own error line, haptic and legal note: callers add none. `scheme` on a surface that stays light or dark.
+ * @limit It brings its own error line, haptic and legal note: callers add none. `scheme` on a surface that stays light or dark. `link` only in Konto's "Anmeldung" sheet.
  */
 export function ProviderButtons({
   onStart,
   reserve,
   scheme,
   more,
+  link,
 }: {
   onStart?: () => void;
   /** In a sheet, which the OS sizes: the error line keeps its room. */
@@ -160,26 +170,33 @@ export function ProviderButtons({
   scheme?: Scheme;
   /** A further way in (the email link), under the buttons and above the legal note: the fine print comes last. */
   more?: ReactNode;
+  /**
+   * Konto → "Anmeldung": these providers are added to the signed-in account instead of signing in (docs/tech/AUTH.md
+   * "Linking"). Only the ones named show, and no legal note: the account agreed when it was made.
+   */
+  link?: readonly Provider[];
 } = {}) {
-  const apple = useSignInWithApple(api.auth);
-  const google = useSignInWithGoogle(api.auth);
+  // Same flow, other functions: they note which account asked, and add the provider account to it.
+  const apple = useSignInWithApple(link ? { startSignInWithApple: api.auth.startLinkWithApple, completeSignInWithApple: api.auth.linkWithApple } : api.auth);
+  const google = useSignInWithGoogle(link ? { startSignInWithGoogle: api.auth.startLinkWithGoogle, completeSignInWithGoogle: api.auth.linkWithGoogle } : api.auth);
   const { flowError } = useOauth();
   const [error, setError] = useState<string>();
-  const appleNative = useNativeApple();
+  const appleNative = useNativeApple(!!link);
   const run = async (go: () => Promise<boolean>) => {
     onStart?.();
     setError(undefined);
     const ok = await go().catch((e: unknown) => e);
     if (ok !== true) {
       haptic.error();
-      setError(isBanned(ok) ? t('auth.errorBanned') : t('auth.errorGeneric'));
+      setError(providerError(ok));
     }
   };
   // Web finishes on the page it returns to, so its failure arrives as the flow error.
-  const flowText = flowError && (flowError.error === 'OTHER_ERROR' && isBanned(flowError.cause) ? t('auth.errorBanned') : t('auth.errorGeneric'));
+  const flowText = flowError && providerError(flowError.error === 'OTHER_ERROR' ? flowError.cause : undefined);
   const os = process.env.EXPO_OS;
-  const appleButton = os === 'android' ? null : <ProviderButton key="apple" provider="apple" scheme={scheme} onPress={() => run(nativeApple ? appleNative : () => oauth(apple.signIn as Start, apple.signIn as unknown as Finish))} />;
-  const googleButton = <ProviderButton key="google" provider="google" scheme={scheme} onPress={() => run(() => oauth(google.signIn as Start, google.signIn as unknown as Finish))} />;
+  const shown = (provider: Provider) => !link || link.includes(provider);
+  const appleButton = os === 'android' || !shown('apple') ? null : <ProviderButton key="apple" provider="apple" scheme={scheme} onPress={() => run(nativeApple ? appleNative : () => oauth(apple.signIn as Start, apple.signIn as unknown as Finish))} />;
+  const googleButton = !shown('google') ? null : <ProviderButton key="google" provider="google" scheme={scheme} onPress={() => run(() => oauth(google.signIn as Start, google.signIn as unknown as Finish))} />;
   return (
     <View style={{ gap: space.md }}>
       <StatusLine text={error ?? flowText ?? undefined} error reserve={reserve} />
@@ -187,7 +204,7 @@ export function ProviderButtons({
       <Animated.View layout={slide} style={{ gap: space.md }}>
         {os === 'ios' ? [appleButton, googleButton] : [googleButton, appleButton]}
         {more}
-        <LegalNote note="signIn" />
+        {link ? null : <LegalNote note="signIn" />}
       </Animated.View>
     </View>
   );
@@ -226,8 +243,11 @@ function LinkSignIn({ emailCode, onDone }: { emailCode: string; onDone: (ok: boo
 /**
  * The typed alternative to the emailed link (docs/tech/AUTH.md "Email code"): the code from the same email turns into
  * that link's code, then signs in in place. SetupGate takes over once signed in, as after Apple or Google.
+ * @use Under "check your inbox", wherever a sign-in mail was just sent to `email`: the sign-in poster, the web vote page's offer.
+ * @not Before a mail was sent. A code that is not the sign-in mail's.
+ * @limit Its field is a `BrandInput`: a poster or the flamingo vote page. It brings its own error line and haptics.
  */
-function CodeEntry({ email }: { email: string }) {
+export function CodeEntry({ email }: { email: string }) {
   const redeem = useMutation(api.email.redeemCode);
   const [code, setCode] = useState('');
   const [token, setToken] = useState<string>();

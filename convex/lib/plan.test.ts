@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, leading, minutesUntil, newShareToken, nextUp, optionIds, optionOf, planState, saneAt, tally } from './plan.ts';
+import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, leading, MAX_MANAGERS, minutesUntil, newest, newShareToken, nextUp, optionIds, optionOf, owns, planState, saneAt, shortOf, tally } from './plan.ts';
 
 test('share tokens are url-safe, 22 chars and unique', () => {
   const tokens = new Set(Array.from({ length: 1000 }, newShareToken));
@@ -181,4 +181,38 @@ test('dealNews: a tier just reached, else one short, else nothing', () => {
   assert.equal(dealNews([opt(4)], ['b']), null);
   assert.equal(dealNews([opt(4, { cancelled: true })], ['a']), null);
   assert.equal(dealNews([opt(4, { deal: null })], ['a']), null);
+});
+
+test('a plan about one evening is over with its last stop, not its first', () => {
+  const options = [{ _id: 'a', startsAt: NOW, votes: 2 }];
+  const evening = { stops: [{ at: NOW }, { at: NOW + 4 * H }] };
+  assert.equal(planState({ status: 'open', winnerId: null, options }, NOW + 7 * H), 'over');
+  assert.equal(planState({ status: 'open', winnerId: null, options, evening }, NOW + 7 * H), 'voting');
+  assert.equal(planState({ status: 'locked', winnerId: 'a', options, evening }, NOW + 7 * H), 'fixed');
+  assert.equal(planState({ status: 'open', winnerId: null, options, evening }, NOW + 11 * H), 'over');
+  // Its one option taken down: nothing left to say yes to.
+  assert.equal(planState({ status: 'open', winnerId: null, options: [{ ...options[0], cancelled: true }], evening }, NOW), 'over');
+});
+
+test('shortOf: how many are missing for the first tier, nothing once one is reached', () => {
+  assert.deepEqual(shortOf(TIERS, 3), { size: 4, count: 1 });
+  assert.deepEqual(shortOf(TIERS, 0), { size: 4, count: 4 });
+  assert.equal(shortOf(TIERS, 4), null);
+  assert.equal(shortOf([], 2), null);
+  assert.equal(shortOf(undefined, 2), null);
+});
+
+test('the planner: the account, the device that made it, or a device that came by the manage link', () => {
+  const plan = { creatorId: 'u1', creatorGuest: 'g1', managers: ['g2'] };
+  assert.equal(owns(plan, { userId: 'u1' }), true);
+  assert.equal(owns(plan, { userId: null, guestToken: 'g1' }), true);
+  assert.equal(owns(plan, { userId: null, guestToken: 'g2' }), true);
+  assert.equal(owns(plan, { userId: 'u2', guestToken: 'g3' }), false);
+  assert.equal(owns({}, { userId: null, guestToken: '' }), false);
+});
+
+test('newest: in front, once, the oldest falls out', () => {
+  assert.deepEqual(newest(undefined, 'a', 3), ['a']);
+  assert.deepEqual(newest(['a', 'b'], 'b', 3), ['b', 'a']);
+  assert.deepEqual(newest(['a', 'b', 'c', 'd', 'e'], 'f', MAX_MANAGERS), ['f', 'a', 'b', 'c', 'd']);
 });

@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 import { CITY_TZ } from '../../convex/lib/time.ts';
 import { de } from '../i18n/live.ts';
-import { androidSpec, endsAt, isOver, labels, parseHeimwegPush, parseSaved, parseState, type HeimwegState } from './heimweg-core.ts';
+import { androidSpec, endsAt, isOver, labels, liveUrl, parseHeimwegPush, parseSaved, parseState, startable, type HeimwegState } from './heimweg-core.ts';
 
 const at = (s: string) => Date.parse(`2026-11-27T${s}:00+01:00`);
 const STATE: HeimwegState = { departs: at('23:35'), leaveAt: at('23:21'), stop: 'Bf Mitte', lines: 'RB30 › RB2', walkMin: 14, status: 'ok', live: true };
@@ -75,11 +75,26 @@ test('parseHeimwegPush reads the Expo data string, the object, and end', () => {
   assert.deepEqual(parseHeimwegPush({ dataString: '{"type":"heimweg","end":true}' }), { end: true });
   assert.equal(parseHeimwegPush({ dataString: '{"type":"drop"}' }), null);
   assert.equal(parseHeimwegPush({ dataString: 'not json' }), null);
+  // The reminder's page, and "Jetzt los" for a phone whose live notification is not up; anything else is dropped.
+  const go = { title: 'Jetzt los', body: '23:35 ab Bf Mitte' };
+  assert.deepEqual(parseHeimwegPush({ ...msg, target: '/e/abc_1', go }), { state: STATE, target: '/e/abc_1', go });
+  assert.deepEqual(parseHeimwegPush({ ...msg, target: 'https://evil.example/', go: { title: 1 } }), { state: STATE });
+});
+
+test('liveUrl: a tap lands on the page’s way home; startable: the departure is ahead and within 8 h', () => {
+  assert.equal(liveUrl('mitda://', '/e/abc_1'), 'mitda://e/abc_1?heim=1');
+  assert.equal(liveUrl('mitda://'), 'mitda://');
+  assert.equal(liveUrl('mitda://', '//evil.example'), 'mitda://');
+  assert.ok(startable(STATE, at('20:00')));
+  assert.ok(!startable(STATE, at('15:00')));
+  assert.ok(!startable(STATE, at('23:36')));
 });
 
 test('parseSaved round-trips and drops broken storage', () => {
   const saved = { id: 'a1', attrs: ATTRS, state: STATE };
   assert.deepEqual(parseSaved(JSON.stringify(saved)), saved);
+  assert.deepEqual(parseSaved(JSON.stringify({ ...saved, target: '/e/abc_1' })), { ...saved, target: '/e/abc_1' });
+  assert.deepEqual(parseSaved(JSON.stringify({ ...saved, target: 7 })), saved);
   assert.equal(parseSaved('{'), null);
   assert.equal(parseSaved(JSON.stringify({ ...saved, attrs: { title: 'x' } })), null);
 });

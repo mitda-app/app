@@ -24,6 +24,7 @@ import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { t } from '@/i18n';
 import { CATEGORIES, type Category } from '@/utils/categories';
 import { haptic } from '@/utils/haptics';
+import { nameError } from '@/utils/names';
 import { syncPushToken } from '@/utils/push';
 
 type Step = 'name' | 'interests' | 'drop' | 'done';
@@ -334,7 +335,7 @@ export function Setup() {
   const update = useMutation(api.users.updateProfile);
   const [step, setStep] = useState<Step>();
   const [name, setName] = useState<string>();
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<boolean | string>(false);
 
   if (me === undefined) return <Poster>{null}</Poster>; // loading: the plain poster, no spinner
   // Signed out (a stale link, a sign-out mid-way): to the sign-in poster, which comes back here once signed in.
@@ -349,9 +350,9 @@ export function Setup() {
     try {
       await update(args);
       setStep(next);
-    } catch {
+    } catch (e) {
       haptic.error();
-      setError(true);
+      setError(nameError(e) ?? true);
     }
   };
   const shownName = firstName(name ?? me.name);
@@ -385,7 +386,7 @@ export function Setup() {
           <DoneStep name={shownName} onGo={back} />
         )}
       </Animated.View>
-      <StatusLine text={error ? t('setup.error') : undefined} error />
+      <StatusLine text={error === true ? t('setup.error') : error || undefined} error />
     </Poster>
   );
 }

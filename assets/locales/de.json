@@ -1,0 +1,13 @@
+{
+  "ios": {
+    "NSLocationWhenInUseUsageDescription": "Damit du siehst, wie weit es bis zu einem Ort ist, und wir deine Haltestelle für den Heimweg finden. Wir speichern deinen Standort nicht.",
+    "Localizable.strings": {
+      "Heute Abend": "Heute Abend",
+      "Was heute Abend geht, mit Gruppendeal.": "Was heute Abend geht, mit Gruppendeal.",
+      "Als Nächstes": "Als Nächstes",
+      "Dein nächster Plan: wann und wo.": "Dein nächster Plan: wann und wo.",
+      "Crew": "Crew",
+      "Wer aus deiner Crew heute unterwegs ist.": "Wer aus deiner Crew heute unterwegs ist."
+    }
+  }
+}

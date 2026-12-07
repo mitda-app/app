@@ -1,6 +1,7 @@
 import { ConvexError } from 'convex/values';
 
 import { text } from './manage.ts';
+import { checkPublicName } from './names.ts';
 import { PICK_STEPS } from './picks.ts';
 import { USE_STEPS } from './pulse.ts';
 import { DAY, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
@@ -51,7 +52,7 @@ export function tally(votes: readonly { eventId?: string; placeId?: string; gues
 
 export { newToken as newShareToken } from './token.ts';
 
-export const checkName = (raw: string) => text(raw, 1, 30, 'name 1–30 chars');
+export const checkName = (raw: string) => checkPublicName(text(raw, 1, 30, 'name 1–30 chars'));
 
 export function checkToken(raw: string) {
   if (!isToken(raw)) throw new ConvexError('bad guest token');
@@ -60,9 +61,18 @@ export function checkToken(raw: string) {
 
 /** Who looks at a plan or evening: the account, and the device (guest token) it was opened on. */
 export type Viewer = { userId: string | null; guestToken?: string };
-/** The planner: the account that made it, or the device that made it. The share token is no proof, every guest has it. */
-export const owns = (doc: { creatorId?: string; creatorGuest?: string }, { userId, guestToken }: Viewer) =>
-  (!!userId && doc.creatorId === userId) || (!!guestToken && doc.creatorGuest === guestToken);
+/**
+ * The planner: the account that made it, the device that made it, or a device that opened the plan's manage link
+ * (`managers`, SHARING.md "Manage link"). The share token is no proof, every guest has it.
+ */
+export const owns = (doc: { creatorId?: string; creatorGuest?: string; managers?: readonly string[] }, { userId, guestToken }: Viewer) =>
+  (!!userId && doc.creatorId === userId) || (!!guestToken && (doc.creatorGuest === guestToken || !!doc.managers?.includes(guestToken)));
+
+/** How many a plan keeps of each: devices that came in by the manage link, and manage links that still work. */
+export const MAX_MANAGERS = 5;
+export const MAX_MANAGE_KEYS = 3;
+/** `list` with `item` in front, once, cut to `max`: the oldest falls out. */
+export const newest = (list: readonly string[] | undefined, item: string, max: number) => [item, ...(list ?? []).filter((x) => x !== item)].slice(0, max);
 
 // --- The life of a plan (Pläne tab): collected → voting → fixed → over. Pure, shared by server and client. ---
 // Not the event's end (`endOf`): a plan, list or round stays "on" this long after its start, so a long night still counts.
@@ -87,8 +97,10 @@ export function daysAhead(at: number, now: number, tz: string) {
   const [a, n] = [wallClock(at, tz), wallClock(now, tz)];
   return Math.round((Date.UTC(a.y, a.m - 1, a.d) - Date.UTC(n.y, n.m - 1, n.d)) / DAY);
 }
-/** A time a plan can be made for: its evening is not over, and it is within the 90 days a plan lives. */
+/** A time a plan can be made for: its evening is not over, and it is at most 90 days ahead. */
 export const saneAt = (at: number, now: number) => Number.isFinite(at) && !isOver(at, now) && at < now + 90 * DAY;
+/** A plan and its votes go this long after its evening (`plans.endsAt`), not after it was made: GDPR minimisation. */
+export const PLAN_KEEP_MS = 90 * DAY;
 
 type Option = { _id: string; startsAt: number; votes: number; cancelled?: boolean };
 
@@ -123,13 +135,30 @@ export function dealNews(options: readonly { _id: string; title: string; votes: 
 
 export type PlanState = 'voting' | 'fixed' | 'over';
 
-/** Where a plan stands. A fixed plan is over with its winner; an open one once none of its options is still ahead. */
-export function planState(plan: { status: 'open' | 'locked'; winnerId: string | null; options: readonly Option[] }, now: number): PlanState {
+/**
+ * Where a plan stands. A fixed plan is over with its winner; an open one once none of its options is still ahead.
+ * A plan that asks about one whole evening (`evening`, its one option) counts from that evening's last stop.
+ */
+export function planState(
+  plan: { status: 'open' | 'locked'; winnerId: string | null; options: readonly Option[]; evening?: { stops: readonly { at: number }[] } | null },
+  now: number,
+): PlanState {
+  const last = plan.evening?.stops.at(-1)?.at;
+  const ahead = (o: Option) => !isOver(last ?? o.startsAt, now);
   if (plan.status === 'locked') {
     const winner = plan.options.find((o) => o._id === plan.winnerId);
-    return winner && !isOver(winner.startsAt, now) ? 'fixed' : 'over';
+    return winner && ahead(winner) ? 'fixed' : 'over';
   }
-  return plan.options.some((o) => !o.cancelled && !isOver(o.startsAt, now)) ? 'voting' : 'over';
+  return plan.options.some((o) => !o.cancelled && ahead(o)) ? 'voting' : 'over';
+}
+
+/**
+ * How far the yes-sayers of an evening are from its deal: `size` people are needed for the first tier and `count` are
+ * still missing. Null once a tier is reached (the ladder's own lines say that) or without a deal.
+ */
+export function shortOf(tiers: readonly Tier[] | undefined, people: number) {
+  const step = tiers && ladder(tiers, people);
+  return step && !step.reached && step.next ? { size: step.next.minGroupSize, count: step.missing } : null;
 }
 
 /** "Als Nächstes": of the fixed things, the one that starts first and is neither cancelled nor over. */

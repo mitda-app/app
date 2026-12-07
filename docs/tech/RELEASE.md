@@ -26,7 +26,11 @@ shipped calls it. `UpdateGate` (`src/components/update-gate.tsx`, around the who
 the answer is still out waits for it, so an old build that breaks on a changed function still gets the update screen.
 
 The button: web reloads (the new bundle); native fetches the newest EAS Update and restarts; when there is none for this
-binary (the fix needs a new store build) or it is a dev client, it opens the store.
+binary (the fix needs a new store build) or it is a dev client, it opens the store. The store page is the build's
+`EXPO_PUBLIC_*_STORE_URL`; a build made without it falls back to what it always knows (`src/utils/own-store.ts`): Play
+by package id, and on iOS Apple's public lookup by bundle id, which finds the page once the app is listed. If no page
+opens (an iOS app that is not listed, no network), the screen says "Öffne den App Store, such nach mitda …" and the
+button keeps checking: it never does nothing.
 
 **A change that cannot stay compatible:** in the same commit bump `API_LEVEL` and set `MIN_API_LEVEL` to it, then
 release the app first (the update must exist before the gate sends people to it), then deploy the backend.

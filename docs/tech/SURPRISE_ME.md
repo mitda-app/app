@@ -38,7 +38,7 @@ Greedy search over a small candidate set (top ~30 per stop type) is fast enough.
 
 ## Output → existing flows
 
-- "Das machen wir": creates a `plan` with the evening as one option, or the 3 sequences as options → share via [SHARING.md](SHARING.md) (link first).
+- "Das machen wir": creates a `plan` with the evening as one option, or the 3 sequences as options → share via [SHARING.md](SHARING.md) (link first). Backend and vote page built in 1.45: `plans.createEvening` with the evening's stops, a yes/no vote ([SHARING.md](SHARING.md#one-evening-yes-or-no)); the screen's button is wired in the next wave.
 - Deals on each stop are shown with their redemption flow ([DATA_MODEL.md](DATA_MODEL.md#deal)).
 
 ## Kneipentour (not a prominent feature)
@@ -58,7 +58,7 @@ The **Erstiwoche kit** uses this engine with a fixed "city starter" template: cl
 Known gaps, as shortcuts in the code:
 - Templates: `essen → event → bar`, `essen → event`, `essen → bar` (since 2026-11-29: places of the category `food`, dinner 17:30–22:30, 60–120 min, only ever first), `bar → event → bar`, `bar → event`, `event → bar`, `event → club`, `bar → club`. A place that is a bar and food counts as a bar. No "essen" vibe chip: food counts for chill and kultur.
 - Opening hours ([DATA_MODEL.md](DATA_MODEL.md#opening-hours)): a place is only picked when it is open for its whole stop (cut at 02:00, the end of the evening). Places with **unknown hours are left out only when the places with known hours are enough to build a combined evening**; otherwise they count as open, as before. This keeps the feature alive until hours are imported everywhere; known-closed places never come back. The start bar of a tour is the guest's own pick and always stays.
-- Not yet: start location, "new to this user" and editorial bonus, swapping a single stop, "Das machen wir" (a plan can hold places now, [SHARING.md](SHARING.md#places-in-a-plan-2026-11-27), but it is a vote between 2–5 options at one time; an evening is a sequence of stops at different times, so it needs an option that is a whole evening. Until then every stop, place or event, has its + and goes into the tray on its own).
+- Not yet: start location, "new to this user" and editorial bonus, swapping a single stop, "Das machen wir" on the screen (its backend and vote page exist since 1.45, [SHARING.md](SHARING.md#one-evening-yes-or-no); before that: a plan can hold places now, [SHARING.md](SHARING.md#places-in-a-plan-2026-11-27), but it is a vote between 2–5 options at one time; an evening is a sequence of stops at different times, so it needs an option that is a whole evening. Until then every stop, place or event, has its + and goes into the tray on its own).
 
 ## Failure behaviour
 

@@ -29,3 +29,19 @@ export function notModified(headers, etag, mtimeMs) {
   const since = Date.parse(headers['if-modified-since'] ?? '');
   return !Number.isNaN(since) && Math.floor(mtimeMs / 1000) * 1000 <= since;
 }
+
+/**
+ * On every response (docs/tech/SECURITY.md "Server"). Set here, not at the proxy, so they live in the repo.
+ * The policy only forbids framing: it names no sources, so tiles, fonts, the backend and error reports load as before.
+ * HSTS without includeSubDomains: this server speaks for its own host only.
+ */
+export const SECURITY_HEADERS = {
+  'Strict-Transport-Security': 'max-age=31536000',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  // Location for our own pages only ("In der Nähe", the map's button); the rest is switched off, the site never uses it.
+  'Permissions-Policy': 'geolocation=(self), camera=(), microphone=(), payment=(), usb=(), browsing-topics=()',
+  'Content-Security-Policy': "frame-ancestors 'none'",
+  // The same for browsers that predate frame-ancestors.
+  'X-Frame-Options': 'DENY',
+};

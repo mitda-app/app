@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { geocodeUrl, inArea, legUrl, nextDoor, nightEnd, pickHome, pickLeg, planUrl, publishedUntil, toSpots, unpublished, type Itinerary } from './transit.ts';
+import { clockAt, geocodeUrl, inArea, legUrl, nextDoor, nightEnd, pickHome, pickLeg, pickWay, planUrl, publishedUntil, toHome, toSpots, unpublished, wayWindow, type Itinerary } from './transit.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (s: string) => Date.parse(s); // ISO with offset
@@ -73,11 +73,70 @@ test('too long trips, departures before the event ends and empty answers', () =>
   assert.deepEqual(pickHome([], AFTER, TZ), { kind: 'unknown' });
 });
 
+// "Wann willst du los?": the trains of the measured Friday night, seen at 20:00.
+const NIGHT = [ride('27T21:52:00', '27T22:20:00', ['4']), ride('27T22:41:00', '27T23:10:00', ['4']), ride('27T23:41:00', '28T00:10:00', ['4']), ride('28T02:45:00', '28T03:10:00', ['N14']), ride('28T05:12:00', '28T05:40:00', ['4'])];
+const SEEN = at('2026-11-27T20:00:00+01:00');
+const way = (moment: string, rides = NIGHT, now = SEEN) => pickWay(rides, wayWindow(at(moment), now, TZ));
+
+test('wayWindow: from noon (or now) to 03:00, searched into the morning; up to 06:00 the night before', () => {
+  const w = wayWindow(at('2026-11-27T23:30:00+01:00'), SEEN, TZ);
+  assert.deepEqual(w, { at: at('2026-11-27T23:30:00+01:00'), since: SEEN - 5 * 60_000, end: at('2026-11-28T03:00:00+01:00'), until: at('2026-11-28T07:00:00+01:00') });
+  // Days ahead: the night from its noon on.
+  assert.equal(wayWindow(at('2026-12-01T23:30:00+01:00'), SEEN, TZ).since, at('2026-12-01T12:00:00+01:00'));
+  // A club night until 05:00 belongs to the evening before; a brunch until 11:00 to its own day.
+  assert.equal(wayWindow(at('2026-11-28T05:00:00+01:00'), SEEN, TZ).end, at('2026-11-28T03:00:00+01:00'));
+  const brunch = wayWindow(at('2026-11-28T11:00:00+01:00'), SEEN, TZ);
+  assert.deepEqual([brunch.since, brunch.end], [at('2026-11-28T11:00:00+01:00'), at('2026-11-29T03:00:00+01:00')]);
+  // Now, at 04:00: the night is over, nothing counts as tonight.
+  const over = wayWindow(at('2026-11-28T04:00:00+01:00'), at('2026-11-28T04:00:00+01:00'), TZ);
+  assert.equal(over.end, over.since);
+  // A moment in the past is now.
+  assert.equal(wayWindow(SEEN - 3_600_000, SEEN, TZ).at, SEEN - 5 * 60_000);
+});
+
+test('pickWay: the first ride at or after the moment, the last one of the night as the deadline', () => {
+  const end = way('2026-11-27T23:30:00+01:00');
+  assert.ok(end.kind === 'next' && end.next.departs === at('2026-11-27T23:41:00+01:00') && end.last?.departs === at('2026-11-28T02:45:00+01:00'));
+  const now = way('2026-11-27T20:00:00+01:00');
+  assert.ok(now.kind === 'next' && now.next.departs === at('2026-11-27T21:52:00+01:00'));
+  // The reminder may call a ride "the last" only when it is.
+  assert.deepEqual(toHome(end), { kind: 'last', last: end.next, more: true });
+  const last = way('2026-11-28T02:00:00+01:00');
+  assert.ok(last.kind === 'next' && last.next === last.last);
+  assert.deepEqual(toHome(last), { kind: 'last', last: last.next });
+});
+
+test('pickWay: nothing after the moment gives the last one before it and the first in the morning', () => {
+  // The concert goes until 23:30, the last tram leaves 22:41.
+  const r = way('2026-11-27T23:30:00+01:00', [NIGHT[0], NIGHT[1], NIGHT[4]]);
+  assert.ok(r.kind === 'before' && r.last.departs === at('2026-11-27T22:41:00+01:00') && r.first?.departs === at('2026-11-28T05:12:00+01:00'));
+  assert.deepEqual(toHome(r), { kind: 'last', last: r.last });
+  // The club night until 05:00: last evening's last connection, not only "first in the morning".
+  const club = way('2026-11-28T05:00:00+01:00');
+  assert.ok(club.kind === 'before' && club.last.departs === at('2026-11-28T02:45:00+01:00') && club.first?.departs === at('2026-11-28T05:12:00+01:00'));
+  // Seen at 01:00 with the last one gone: only the morning is left.
+  const gone = way('2026-11-28T01:00:00+01:00', [NIGHT[2], NIGHT[4]], at('2026-11-28T01:00:00+01:00'));
+  assert.ok(gone.kind === 'gone' && gone.first.departs === at('2026-11-28T05:12:00+01:00'));
+  // At 04:00 the night is over: the 05:12 is simply the next one, with no deadline.
+  const morning = way('2026-11-28T04:00:00+01:00', NIGHT, at('2026-11-28T04:00:00+01:00'));
+  assert.ok(morning.kind === 'next' && morning.next.departs === at('2026-11-28T05:12:00+01:00') && morning.last === null);
+  assert.deepEqual(way('2026-11-27T23:30:00+01:00', []), { kind: 'none' });
+  assert.deepEqual(toHome({ kind: 'none' }), { kind: 'unknown' });
+  assert.deepEqual(toHome({ kind: 'down' }), { kind: 'unknown' });
+});
+
+test('clockAt: a picked time of day is the first one from the anchor on', () => {
+  assert.equal(clockAt(SEEN, 23, 30, TZ), at('2026-11-27T23:30:00+01:00'));
+  assert.equal(clockAt(SEEN, 0, 30, TZ), at('2026-11-28T00:30:00+01:00'));
+  assert.equal(clockAt(SEEN, 20, 0, TZ), SEEN);
+});
+
 test('walking distance wins; live data and changes are reported', () => {
   const walk: Itinerary = { startTime: '', endTime: '', duration: 20 * 60, transfers: 0, legs: [{ mode: 'WALK', startTime: '', endTime: '', duration: 1200, from: { name: 'Start' } }] };
   assert.deepEqual(pickHome([walk, ride('27T23:00:00', '27T23:10:00', ['4'])], AFTER, TZ), { kind: 'walk', walkMin: 20 });
   const r = pickHome([ride('27T22:15:00', '27T23:48:00', ['C11', 'RB80'], { live: true })], AFTER, TZ);
   assert.ok(r.kind === 'last' && r.last.live && r.last.changes === 1);
+  assert.deepEqual(pickWay([walk], wayWindow(AFTER, SEEN, TZ)), { kind: 'walk', walkMin: 20 });
 });
 
 test('next door is a walk without asking the planner', () => {

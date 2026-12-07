@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { formatRanges, hoursState, isUnset, openAt, openRank, openFor, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
+import { confirmedHours, formatRanges, hoursState, isUnset, openAt, openRank, openFor, unconfirmed, validHours, weekGroups, type Clock, type Hours } from './hours.ts';
 import { wallClock } from './time.ts';
 
 const r = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
@@ -80,6 +80,21 @@ test('openRank: open, then opening later today, then unknown, then closed', () =
   assert.equal(openRank(null, at(27, 15)), 2);
   assert.equal(openRank({ ...bar, week: [...bar.week.slice(0, 6), []], unset: [6] }, at(29, 12)), 2);
   assert.equal(openRank(bar, at(29, 12)), 3); // Sunday: closed
+});
+
+test('a public holiday nobody entered hours for: the week is no answer', () => {
+  // 2026-11-18 is Buß- und Bettag, a Wednesday.
+  assert.equal(unconfirmed(bar, at(18, 19)), true);
+  assert.equal(openRank(bar, at(18, 19)), 2);
+  assert.equal(confirmedHours(bar, at(18, 19)), undefined);
+  const own = { ...bar, exceptions: [{ date: '2026-11-18', ranges: [r(18, 1)] }] };
+  assert.equal(unconfirmed(own, at(18, 19)), false);
+  assert.equal(openRank(own, at(18, 19)), 0);
+  assert.equal(confirmedHours(own, at(18, 19)), own);
+  // The night belongs to the day it started on: Tuesday's is fine, the holiday's is not.
+  assert.equal(unconfirmed(bar, at(18, 0, 30)), false);
+  assert.equal(unconfirmed(bar, at(19, 0, 30)), true);
+  assert.equal(unconfirmed(bar, at(19, 19)), false);
 });
 
 test('validHours', () => {

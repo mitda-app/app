@@ -42,7 +42,7 @@ The sheet comes 1.2 s later, so the card's leave animation is done. Asking reset
 
 Two rows above the settings, signed in and out:
 
-- **mitda bewerten**: the store's write-review page (`?action=write-review` on iOS, the listing on Play). Native only, once listed. Doesn't use up the sheet's quota.
+- **mitda bewerten**: the store's write-review page (`?action=write-review` on iOS, the listing on Play). Native only. iOS: once the build has `EXPO_PUBLIC_IOS_STORE_URL`. Android: always, since Play opens a listing by package id (`knownStoreUrl`), so a build from before the listing shows the row too and Play answers "not found" until the app is listed. Doesn't use up the sheet's quota.
 - **Feedback an uns**: a mail to hallo@mitda.de with version and platform in the subject. shortcut: mail, not an in-app form into the admin inbox; build that if mails pile up or people don't write.
 
 ## Replying to reviews

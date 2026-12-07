@@ -5,8 +5,8 @@ import { v } from 'convex/values';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, type MutationCtx } from './_generated/server';
 import { eventsIn } from './feed';
-import { activated } from './lib/redeem';
-import { HALF_LIFE, levels, tally, WINDOW, type Hype, type Signal } from './lib/hype';
+import { counted } from './lib/redeem';
+import { HALF_LIFE, heirsOf, levels, tally, WINDOW, type Hype, type Signal } from './lib/hype';
 import { commitments } from './lib/live';
 import { caller, tryHit } from './lib/rateLimit';
 import { carried } from './lib/span';
@@ -62,7 +62,7 @@ export const recompute = internalMutation({
     const events = tally(now); // everything counts until the event
     const places = tally(now, HALF_LIFE);
 
-    // The candidates: every published place, and the published events of the next two weeks (a festival on now too).
+    // The candidates: every published place, and the published events of the next two weeks (what is on now too).
     type Known = { isEvent: boolean; doc: { _id: Id<'events'> | Id<'places'>; hype?: Hype }; organizerId?: Id<'organizers'>; placeId?: Id<'places'> };
     const known = new Map<string, Known>();
     const perCity = await Promise.all(
@@ -73,7 +73,7 @@ export const recompute = internalMutation({
         ]);
         for (const x of p) known.set(x._id, { isEvent: false, doc: x, organizerId: x.organizerId });
         for (const x of e) known.set(x._id, { isEvent: true, doc: x, organizerId: x.organizerId, placeId: x.placeId });
-        return { city, placeDocs: p, events: e.map((x) => x._id as string), places: p.map((x) => x._id as string) };
+        return { city, placeDocs: p, eventDocs: e, events: e.map((x) => x._id as string), places: p.map((x) => x._id as string) };
       }),
     );
 
@@ -90,12 +90,29 @@ export const recompute = internalMutation({
       if (person === undefined) places.anon(id, signal, at);
       else if (!own(k, person)) places.add(id, signal, person, at);
     };
+    // Series hype (docs/tech/HYPE.md "Series"): what people did with a series' dates of the last weeks also speaks for
+    // its upcoming ones. One read per series with a candidate date; a person still counts once per signal per date.
+    const upcoming = perCity.flatMap((c) => c.eventDocs);
+    const sinceDay = new Date(since).toISOString().slice(0, 10);
+    const dates = await Promise.all(
+      [...new Set(upcoming.flatMap((e) => e.seriesId ?? []))].map((seriesId) =>
+        ctx.db.query('events').withIndex('by_series_occurrence', (q) => q.eq('seriesId', seriesId).gte('occurrence', sinceDay)).take(20),
+      ),
+    );
+    const heirs = heirsOf(upcoming, dates.flat(), now);
+    const toEvent = (id: string, signal: Signal, person: string | undefined, at?: number) => {
+      if (person === undefined) events.anon(id, signal, at);
+      else if (!own(known.get(id)!, person)) events.add(id, signal, person, at);
+    };
+    const toHeirs = (id: string, signal: Signal, person: string | undefined, at?: number) => {
+      for (const heir of heirs.get(id) ?? []) toEvent(heir, signal, person, at);
+    };
     // What people do with an event also speaks for its place.
     const onEvent = (id: string, signal: Signal, person: string | undefined, at?: number) => {
+      toHeirs(id, signal, person, at);
       const k = known.get(id);
       if (!k || (person !== undefined && own(k, person))) return;
-      if (person === undefined) events.anon(id, signal, at);
-      else events.add(id, signal, person, at);
+      toEvent(id, signal, person, at);
       if (k.placeId) onPlace(k.placeId, signal, person, at);
     };
     const [redemptions, plans, votes, follows, lists, rounds] = await Promise.all([
@@ -106,11 +123,15 @@ export const recompute = internalMutation({
       ctx.db.query('lists').order('desc').take(CAP),
       ctx.db.query('rounds').withIndex('by_start', (q) => q.gte('startsAt', now)).take(CAP),
     ]);
-    for (const r of redemptions) if (activated(r)) onPlace(r.placeId, 'redeem', r.userId, r._creationTime);
-    // "War super" the morning after (docs/tech/VISITS.md) speaks for the place, also when it was an event there.
-    // shortcut: not for the next dates of the event's series, and dated by the row, not the answer; revisit with series hype.
+    for (const r of redemptions) if (counted(r)) onPlace(r.placeId, 'redeem', r.userId, r._creationTime);
+    // "War super" the morning after (docs/tech/VISITS.md) speaks for the place, also when it was an event there, and
+    // for the next dates of that event's series. shortcut: dated by the row, not the answer.
     const visits = await ctx.db.query('visits').withIndex('by_creation_time', (q) => q.gt('_creationTime', since)).order('desc').take(CAP);
-    for (const visit of visits) if (visit.rating === 'super' && visit.placeId) onPlace(visit.placeId, 'super', visit.userId, visit._creationTime);
+    for (const visit of visits) {
+      if (visit.rating !== 'super') continue;
+      if (visit.placeId) onPlace(visit.placeId, 'super', visit.userId, visit._creationTime);
+      if (visit.eventId) toHeirs(visit.eventId, 'super', visit.userId, visit._creationTime);
+    }
     for (const f of follows) if (f.placeId) onPlace(f.placeId, 'follow', f.userId, f._creationTime); // an organizer's follow speaks for no place
     // Saves carry no date: they count while they are saved, and never for the trend.
     for (const l of lists) for (const i of l.items) (i.kind === 'event' ? onEvent : onPlace)(i.id, 'save', l.ownerId);
@@ -146,6 +167,7 @@ export const recompute = internalMutation({
     for (const o of opens) {
       const k = known.get(o.item);
       if (k) (k.isEvent ? events : places).opens(o.item, o.count, o.day * DAY);
+      for (const heir of heirs.get(o.item) ?? []) events.opens(heir, o.count, o.day * DAY);
     }
     const stale = await ctx.db.query('opens').withIndex('by_day', (q) => q.lt('day', firstDay)).take(500);
     await Promise.all(stale.map((o) => ctx.db.delete(o._id)));
@@ -209,7 +231,7 @@ async function tonight(
       if ('startsAt' in doc) add(doc.placeId, who);
     };
     const night = nightOf(now, tz);
-    for (const r of rows.redemptions) if (activated(r) && r.day === night && r.userId) add(r.placeId, r.userId);
+    for (const r of rows.redemptions) if (counted(r) && r.day === night && r.userId) add(r.placeId, r.userId);
     for (const p of rows.plans) {
       // Fixed on an event (in `docs` only when it is on tonight), or on a place for tonight.
       const target = p.winnerId ?? (p.at !== undefined && on(p.at) ? p.winnerPlaceId : undefined);

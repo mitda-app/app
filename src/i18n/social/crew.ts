@@ -88,6 +88,14 @@ export const de = {
   joinMineBody: 'Schick ihn an die Leute, mit denen du losziehst.',
   joinAlready: 'Du und %{name} seid schon Crew.',
   toCrew: 'Zur Crew',
+  // Under 14 (MEET_MIN_AGE, docs/tech/AGE.md rule 11): /crew and a crew link say it once, plainly.
+  young: 'Die Crew gibt’s ab 14.',
+  youngBody: 'Alles andere in mitda geht für dich wie gewohnt.',
+  // New in the crew since the person last looked (crew.seen): the row in Pläne and the mark on /crew.
+  // `count` = how many people `who` names.
+  fresh: { one: '%{who} ist neu in deiner Crew', other: '%{who} sind neu in deiner Crew' },
+  freshHint: 'Ihr seht, was ihr vorhabt und auf dem Schirm habt. Rausnehmen geht hier.',
+  freshMark: 'Neu',
   joinOgTitle: 'Komm in die Crew',
   joinOgDescription: 'Auf mitda zusammen losziehen: sehen, was die anderen vorhaben.',
 };
@@ -170,6 +178,11 @@ export const en: typeof de = {
   joinMineBody: 'Send it to the people you go out with.',
   joinAlready: 'You and %{name} are crew already.',
   toCrew: 'To the crew',
+  young: 'The crew starts at 14.',
+  youngBody: 'Everything else in mitda works for you as usual.',
+  fresh: { one: '%{who} is new in your crew', other: '%{who} are new in your crew' },
+  freshHint: 'You each see what the other is up to and has an eye on. You can take someone out here.',
+  freshMark: 'New',
   joinOgTitle: 'Join the crew',
   joinOgDescription: 'Go out together on mitda: see what the others are up to.',
 };

@@ -23,7 +23,8 @@ export function DayBar({ trailing }: { trailing?: ReactNode }) {
   const { range, now } = useWhen();
   const filters = useFilters();
   const labels = filterLabels(filters);
-  const place = placeLabel(filters, useCity());
+  const region = useCity();
+  const place = placeLabel(filters, region);
   const brand = useBrand();
   const router = useRouter();
   const on = labels.length > 0;
@@ -61,7 +62,7 @@ export function DayBar({ trailing }: { trailing?: ReactNode }) {
         {/* iOS: the days scroll right up to the capsule's round ends, so they clip to that shape (inside the glass, never
             on it). Elsewhere there is no capsule, and the round clip would cut the end chips. */}
         <View style={ios ? { borderRadius: radius.full, borderCurve: 'continuous', overflow: 'hidden' } : undefined}>
-          <DayStrip options={dayOptions(now)} value={range} onChange={pickRange} label={t('feed.rangeLabel')} />
+          <DayStrip options={dayOptions(now, region.city?.timezone)} value={range} onChange={pickRange} label={t('feed.rangeLabel')} />
         </View>
       </Floating>
       {trailing ? <Floating>{trailing}</Floating> : null}

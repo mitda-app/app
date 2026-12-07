@@ -13,10 +13,12 @@ import {
   nextDoor,
   pickHome,
   pickLeg,
+  pickWay,
   planUrl,
   publishedUntil,
   toSpots,
   unpublished,
+  wayWindow,
   type GeoHit,
   type HomeAnswer,
   type Itinerary,
@@ -25,6 +27,7 @@ import {
   type Mode,
   type PlanAnswer,
   type Spot,
+  type WayAnswer,
 } from './lib/transit';
 
 export type { LegAnswer, Mode } from './lib/transit';
@@ -36,7 +39,7 @@ export type { LegAnswer, Mode } from './lib/transit';
 
 // The timetable only covers Saxony, so its local time is Berlin time.
 export const TZ = CITY_TZ;
-const TIMEOUT_MS = 3_000; // slower than this: "no connection found", the maps apps stay one tap away
+const TIMEOUT_MS = 3_000; // slower than this: the card says the planner is not answering, the maps apps stay one tap away
 const latLng = v.object({ lat: v.number(), lng: v.number() });
 
 const WINDOW_MS = 10 * MIN;
@@ -107,7 +110,40 @@ export async function homeAnswer(from: LatLng, home: LatLng, after: number): Pro
   }
 }
 
-/** Last connection from a venue to the home stop, leaving no earlier than `after` (the event's end, or now). */
+/**
+ * The way home for a chosen moment ("Jetzt", "Zum Ende", a picked time), also behind reminders set for one.
+ * Never throws. `down` when the planner is off, slow or answers an error: that is no answer, a train may well run.
+ */
+export async function wayAnswer(from: LatLng, home: LatLng, at: number): Promise<WayAnswer> {
+  const now = Date.now();
+  if (!inArea(from) || !inArea(home) || !Number.isFinite(at) || at > now + 400 * DAY) return { kind: 'none' };
+  const walk = nextDoor(from, home);
+  if (walk?.kind === 'walk') return walk;
+  const w = wayWindow(at, now, TZ);
+  try {
+    const [until, res] = await Promise.all([
+      publishedEnd(now),
+      motis<{ direct?: Itinerary[]; itineraries?: Itinerary[] }>(planUrl('', from, home, w.since, TZ, w.until)),
+    ]);
+    if (until !== null && unpublished(w.at, until, TZ)) return { kind: 'unpublished', until };
+    return res ? pickWay([...(res.direct ?? []), ...(res.itineraries ?? [])], w) : { kind: 'down' };
+  } catch (e) {
+    console.error('transit way failed', (e as Error).message);
+    return { kind: 'down' };
+  }
+}
+
+/**
+ * The way home from a venue for the moment `at`: the first connection at or after it, the night's last one, and the
+ * last one before it when nothing runs after. Shares `home`'s budget; a limited call answers `down`, like a planner that is off.
+ */
+export const way = action({
+  args: { from: latLng, home: latLng, at: v.number(), guestToken: v.optional(v.string()) },
+  handler: async (ctx, { from, home, at, guestToken }): Promise<WayAnswer> =>
+    (await allowed(ctx, 'transitHome', guestToken, 100, 1500)) ? wayAnswer(from, home, at) : { kind: 'down' },
+});
+
+/** Last connection from a venue to the home stop, leaving no earlier than `after` (the event's end, or now). Older builds, and the plan cards' one line. */
 export const home = action({
   args: { from: latLng, home: latLng, after: v.number(), guestToken: v.optional(v.string()) },
   // A page asks once per 5 minutes (src/hooks/use-home.ts): 100 is a lot of pages.

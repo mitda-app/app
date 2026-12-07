@@ -67,6 +67,18 @@ export function checkUrl(raw: string | undefined) {
   return url;
 }
 
+/**
+ * A phone number someone typed, as `tel:` takes it: digits with an optional leading plus ("+49 371 / 123-45" →
+ * "+4937112345"); undefined when empty; throws 'bad phone' for anything else.
+ */
+export function checkPhone(raw: string | undefined) {
+  const typed = raw?.trim() || undefined;
+  if (typed === undefined) return undefined;
+  const phone = typed.replace(/[\s/().-]/g, '');
+  if (!/^\+?\d{6,15}$/.test(phone)) throw new ConvexError('bad phone');
+  return phone;
+}
+
 const cents = (n: number | undefined) => n === undefined || (Number.isSafeInteger(n) && n >= 0);
 const time = (s: string | undefined) => s === undefined || isHHMM(s);
 

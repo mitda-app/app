@@ -54,7 +54,7 @@ export const get = query({
         ? { _id: visiblePlace._id, name: visiblePlace.name, address: visiblePlace.address, ...siteOf(visiblePlace), town: await townName(ctx, visiblePlace) }
         : null,
       organizer: await followableOrganizer(ctx, event, visiblePlace), // { _id, name } when it can be followed apart from the place (docs/tech/SOCIAL.md "Folgen")
-      deal: deal && publicDeal(deal),
+      deal: deal && publicDeal(deal, visiblePlace),
     };
   },
 });

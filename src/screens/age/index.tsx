@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { ageAt } from '@convex/lib/age';
+import { MEET_MIN_AGE } from '@convex/lib/social';
 import { Button } from '@/components/button';
 import { Swap } from '@/components/motion';
 import { PosterCard } from '@/components/poster';
@@ -94,7 +95,8 @@ export function AgeSheet({ from }: { from: AgeFrom }) {
   const [years] = useState(() => withHint(birthYears(now).map((y) => ({ label: String(y), value: y })), t('age.year'), 10));
   const valid = month > 0 && year > 0;
   const age = valid ? ageAt({ year, month }, now) : undefined;
-  const line = age === undefined ? 'pick' : verdict(age);
+  // Opened for a round by someone under 14: the line says that rounds and the crew start at 14, and that the rest stays.
+  const line = age === undefined ? 'pick' : from === 'round' && age < MEET_MIN_AGE ? 'young' : verdict(age);
   // The hand waves whenever the answer lands in another bracket: the reveal is the fun part.
   const [wave, setWave] = useState({ line, n: 0 });
   if (wave.line !== line) setWave({ line, n: line === 'pick' ? wave.n : wave.n + 1 });
@@ -149,7 +151,7 @@ export function AgeSheet({ from }: { from: AgeFrom }) {
             {/* A new bracket cross-fades its line in. */}
             <Swap id={line}>
               <ThemedText variant="headline" style={{ color: poster.fg }}>
-                {t(`age.${from}.verdict.${line}`)}
+                {line === 'young' ? t('social.rounds.youngAge') : t(`age.${from}.verdict.${line}`)}
               </ThemedText>
             </Swap>
           </View>

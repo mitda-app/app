@@ -17,6 +17,25 @@ if (APPLE_TEAM_ID) {
 } else console.warn('APPLE_TEAM_ID not set: skipped apple-app-site-association');
 
 if (ANDROID_CERT_SHA256) {
-  const target = { namespace: 'android_app', package_name: ID, sha256_cert_fingerprints: ANDROID_CERT_SHA256.split(',') };
+  // One or more fingerprints, comma-separated (Play's app signing key; add the build service's key for builds installed outside Play).
+  const prints = ANDROID_CERT_SHA256.split(',').map((p) => p.trim().toUpperCase());
+  const bad = prints.find((p) => !/^([0-9A-F]{2}:){31}[0-9A-F]{2}$/.test(p));
+  if (bad !== undefined) {
+    // A wrong value would be served and Android would silently refuse it: stop the build instead.
+    console.error(`ANDROID_CERT_SHA256: "${bad}" is not a SHA-256 fingerprint (32 hex pairs with colons, e.g. 14:6D:E9:…). See docs/LAUNCH.md §5 "Android app links".`);
+    process.exit(1);
+  }
+  const target = { namespace: 'android_app', package_name: ID, sha256_cert_fingerprints: prints };
   writeFileSync(join(dir, 'assetlinks.json'), JSON.stringify([{ relation: ['delegate_permission/common.handle_all_urls'], target }], null, 2));
-} else console.warn('ANDROID_CERT_SHA256 not set: skipped assetlinks.json');
+} else {
+  // Not fatal: the web app must deploy before the store key exists. The web server repeats this at every start.
+  console.error(
+    [
+      '',
+      '!!! ANDROID_CERT_SHA256 is not set: NO assetlinks.json written.',
+      '!!! On Android every mitda.de link opens the browser, also with the app installed (sign-in links fail there).',
+      '!!! Fix: docs/LAUNCH.md §5 "Android app links" (one build variable of the web app, then redeploy).',
+      '',
+    ].join('\n'),
+  );
+}

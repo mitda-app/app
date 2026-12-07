@@ -28,7 +28,7 @@ import { banUser as ban, unbanUser as unban } from './lib/bans';
 import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
 import { imageFor } from './lib/images';
-import { activated } from './lib/redeem';
+import { counted } from './lib/redeem';
 import { checkCoords, checkPriceLevel, checkSite, labels, text } from './lib/manage';
 import { checkDescription } from './lib/description';
 import { translateLater } from './descriptions';
@@ -210,7 +210,7 @@ export const overview = query({
         publishedEvents, // all published events, past ones included
         activeDeals: allDeals.length,
         plans7d: plans.length,
-        redemptions7d: redemptions.filter(activated).length,
+        redemptions7d: redemptions.filter(counted).length,
       },
     };
   },

@@ -49,7 +49,7 @@ Current dev backend (since 2026-11-25): a remote self-hosted test instance. Its 
 4. The app starts empty: venues add their own places and events (or the finder does). `npx convex run seed:clear` wipes leftovers from older seeds.
 5. `npx expo start`. After changing `.env.local`, or if the web app shows outdated code, restart with `npx expo start --clear` (env is read at start; split route bundles can go stale).
 
-Tests: `node --test convex/lib/*.test.ts src/utils/*.test.ts`.
+Tests: `npm test` runs every test file (`convex/**/*.test.ts`, `src/**/*.test.ts`, `scripts/**/*.test.mjs`). CI (`.github/workflows/ci.yml`) runs it on every push to `main` and every pull request, with `npx tsc --noEmit`, `npm run lint`, `design:check`, `api:check`, `flags:check` and the version check.
 
 ## Web hosting
 

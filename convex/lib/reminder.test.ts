@@ -9,6 +9,7 @@ import {
   cleanupAt,
   decide,
   dueAtStart,
+  goCopy,
   liveActivityPayload,
   nextStep,
   reminderCopy,
@@ -44,7 +45,7 @@ test('remindAt: 30 min before leaving, then 10, then none; only for a last conne
   assert.equal(remindAt(gone, at('27T22:00:00')), null);
 });
 
-test('stepTimes: afternoon, then 60/30/10 min before leaving (departure minus walk), end after departure', () => {
+test('stepTimes: afternoon, then 60/30/10 min before leaving (departure minus walk), the moment to go, end after departure', () => {
   const steps = stepTimes(last('27T23:35:00'), AFTER, TZ); // leave 23:21
   assert.deepEqual(
     steps.map((s) => [s.step, new Date(s.at).toISOString()]),
@@ -53,6 +54,7 @@ test('stepTimes: afternoon, then 60/30/10 min before leaving (departure minus wa
       ['m60', '2026-11-27T21:21:00.000Z'],
       ['m30', '2026-11-27T21:51:00.000Z'],
       ['m10', '2026-11-27T22:11:00.000Z'],
+      ['go', '2026-11-27T22:21:00.000Z'],
       ['end', '2026-11-27T22:37:00.000Z'],
     ],
   );
@@ -80,7 +82,9 @@ test('nextStep: next undone step; overdue ones collapse into the latest', () => 
   assert.deepEqual(nextStep(last('27T23:10:00'), AFTER, TZ, now, ['afternoon', 'm60']), { step: 'm30', at: now, skip: [] });
   // Both overdue: run m10 now, skip m30.
   assert.deepEqual(nextStep(last('27T22:50:00'), AFTER, TZ, now, ['afternoon', 'm60']), { step: 'm10', at: now, skip: ['m30'] });
-  assert.equal(nextStep(a, AFTER, TZ, now, ['afternoon', 'm60', 'm30', 'm10', 'end']), null);
+  assert.equal(nextStep(a, AFTER, TZ, now, ['afternoon', 'm60', 'm30', 'm10', 'go', 'end']), null);
+  // `moved` (the event changed) is never on the schedule.
+  assert.ok(!stepTimes(a, AFTER, TZ).some((s) => s.step === 'moved'));
 });
 
 test('dueAtStart: a late opt-in skips what is due, never the end', () => {
@@ -129,12 +133,28 @@ test('copy: planned reminder, changes, nothing left', () => {
   assert.equal(changeCopy('none', a, TZ), null);
 });
 
+test('copy: "Letzte" only for the last one tonight; "Jetzt los" at the moment to leave', () => {
+  const a = last('27T23:35:00');
+  const open: HomeAnswer = { kind: 'last', last: conn('27T23:35:00'), more: true }; // set for a chosen moment: later ones run
+  assert.equal(reminderCopy(open, 'none', at('27T22:51:00'), TZ)?.body, 'Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß');
+  assert.equal(changeCopy('later', open, TZ)?.body, 'Neue Verbindung: 23:35 ab Bf Mitte · 14 Min. zu Fuß');
+  assert.equal(changeCopy('back', open, TZ)?.body, 'Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß');
+  assert.deepEqual(goCopy(a, TZ), { title: 'Jetzt los', body: 'Letzte Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß' });
+  assert.equal(goCopy(gone, TZ), null);
+  assert.equal(goCopy({ kind: 'unknown' }, TZ), null);
+});
+
 test('decide: one push at most, silent when nothing changed, failed checks keep the old answer', () => {
   const a = last('27T23:35:00');
   const base = { prev: a, reminded: false, now: at('27T22:21:00'), tz: TZ };
+  // Nothing changed: no push. The live surface still gets its state at m60 (and m10), so a phone without one can start it.
   assert.deepEqual(decide({ ...base, step: 'm60', next: last('27T23:35:30') }), {
-    answer: last('27T23:35:30'), change: 'none', push: null, reminded: false, live: false,
+    answer: last('27T23:35:30'), change: 'none', push: null, reminded: false, live: true,
   });
+  assert.equal(decide({ ...base, step: 'afternoon', next: last('27T23:35:30') }).live, false);
+  // The event moved: only what changed is said.
+  assert.equal(decide({ ...base, step: 'moved', next: last('27T22:35:00') }).push?.title, 'Früher los als gedacht');
+  assert.equal(decide({ ...base, step: 'moved', next: a }).push, null);
   const moved = decide({ ...base, step: 'm60', next: last('27T23:50:00') });
   assert.equal(moved.push?.title, 'Du hast mehr Zeit');
   assert.ok(moved.live && !moved.reminded);

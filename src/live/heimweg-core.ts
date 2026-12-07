@@ -13,8 +13,20 @@ export type HeimwegState = {
 };
 export type HeimwegAttributes = { title: string /* event or place name */; home: string /* home label, stays on device */ };
 
-/** What the device keeps so `activeHeimweg()` survives a restart. */
-export type Saved = { id: string; attrs: HeimwegAttributes; state: HeimwegState };
+/** What the device keeps so `activeHeimweg()` survives a restart. `target`: the page of its reminder ('/e/<id>'), unset on ones started by older builds. */
+export type Saved = { id: string; attrs: HeimwegAttributes; state: HeimwegState; target?: string };
+
+/** iOS ends a Live Activity after 8 h: a surface starts only when the departure is closer than that. */
+export const LIVE_AHEAD_MS = 8 * HOUR;
+/** Worth starting now: the departure is ahead, and near enough. */
+export const startable = (s: HeimwegState, now: number) => s.departs >= now && s.departs - now <= LIVE_AHEAD_MS;
+
+const TARGET = /^\/(e|p)\/[A-Za-z0-9_-]+$/;
+/**
+ * Where a tap on the surface lands: the reminder's page, at its "Wie komm ich heim?" (`heim`: src/screens/home brings
+ * itself into view), which has the newest answer, the route in the maps app and the taxi. Without a page: the app.
+ */
+export const liveUrl = (scheme: string, target?: string) => (target && TARGET.test(target) ? `${scheme}${target.slice(1)}?heim=1` : scheme);
 
 export const STORE_KEY = 'mitda.heimweg';
 /** The surface stays this long after the departure, then it ends itself. */
@@ -47,7 +59,7 @@ export function parseSaved(raw: string | null): Saved | null {
     const v = JSON.parse(raw) as Partial<Saved>;
     const state = parseState(v.state);
     if (!state || typeof v.id !== 'string' || typeof v.attrs?.title !== 'string' || typeof v.attrs?.home !== 'string') return null;
-    return { id: v.id, attrs: { title: v.attrs.title, home: v.attrs.home }, state };
+    return { id: v.id, attrs: { title: v.attrs.title, home: v.attrs.home }, state, ...(typeof v.target === 'string' && TARGET.test(v.target) ? { target: v.target } : {}) };
   } catch {
     return null;
   }
@@ -70,13 +82,22 @@ export function pushData(data: unknown): Record<string, unknown> | null {
   }
 }
 
-/** The Android push data `{ type: 'heimweg', state }` (or `{ type: 'heimweg', end: true }`). */
-export function parseHeimwegPush(data: unknown): { end: true } | { state: HeimwegState } | null {
+/**
+ * The Android push data `{ type: 'heimweg', state, target }` (or `{ type: 'heimweg', end: true }`). `target`: the page
+ * of the reminder it is for. `go`: it is time to leave, with the "Jetzt los" notification for a phone whose live one is not up.
+ */
+export function parseHeimwegPush(data: unknown): { end: true } | { state: HeimwegState; target?: string; go?: { title: string; body: string } } | null {
   const d = pushData(data);
   if (d?.type !== 'heimweg') return null;
   if (d.end === true) return { end: true };
   const state = parseState(d.state);
-  return state ? { state } : null;
+  if (!state) return null;
+  const go = d.go as { title?: unknown; body?: unknown } | null | undefined;
+  return {
+    state,
+    ...(typeof d.target === 'string' && TARGET.test(d.target) ? { target: d.target } : {}),
+    ...(go && typeof go.title === 'string' && typeof go.body === 'string' ? { go: { title: go.title, body: go.body } } : {}),
+  };
 }
 
 /** One phase of the Android notification, as the native module (modules/heimweg-live) reads it. */

@@ -1,0 +1,50 @@
+# Runs on every push to main and every pull request, Dependabot's weekly ones included: types, lint, every unit test
+# and the repo's own rule checks (docs/tech/ARCHITECTURE.md "Tests"). No secrets and no build, so a few minutes on Linux.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The version check compares with the commit of the last version bump.
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # A fresh checkout has no expo-env.d.ts (git-ignored, written by the dev server); the type check needs what it references.
+      - name: Type check
+        run: |
+          test -f expo-env.d.ts || echo '/// <reference types="expo/types" />' > expo-env.d.ts
+          npx tsc --noEmit
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests
+        run: npm test
+      - name: Design rules
+        run: npm run design:check
+      - name: Backend API against shipped builds
+        run: npm run api:check
+      - name: Feature flags
+        run: npm run flags:check
+      # A dependency update changes what ships, so it needs a bump too (docs/tech/RELEASE.md §4). On Dependabot's own
+      # pull request that is only shown, not failed: the bump is made when merging, and main fails without it.
+      - name: Version bump
+        continue-on-error: ${{ github.actor == 'dependabot[bot]' }}
+        run: node scripts/version-check.mjs

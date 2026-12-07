@@ -15,8 +15,9 @@ import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
-import { endOfDay, fromHHMM, isoWeekday, startOfDay, toHHMM } from '@/utils/manage-dates';
+import { endOfDay, fromHHMM, isoWeekday, nightDay, startOfDay, toHHMM } from '@/utils/manage-dates';
 import { errorText } from '@/utils/manage-error';
 
 import { DangerButton, InfoCard, PageState } from '../page';
@@ -56,6 +57,14 @@ const RULES: Rule[] = ['perTable', 'notCombinable', 'reservation', 'dineIn'];
 const GUEST_PERIODS = (['day', 'week', 'month', 'ever'] as const).map((value) => ({ value, label: t(`manage.content.guestPeriod.${value}`) }));
 const CAP_PERIODS = (['day', 'week', 'month'] as const).map((value) => ({ value, label: t(`manage.content.capPeriod.${value}`) }));
 const MAX_PER_GUEST = 50; // convex/lib/manage.ts checkDeal
+
+/**
+ * "Pause bis morgen", offered right after the pause switch (the deal is off already, in one tap): our confirm sheet asks
+ * whether it should come back by itself when the night is over. Swiping it away leaves the plain pause.
+ */
+export function offerPauseUntilMorning(title: string, onYes: () => void) {
+  confirm({ title: t('manage.shell.pauseAskTitle', { title }), body: t('manage.shell.pauseAsk'), action: t('manage.shell.pauseUntilMorning'), destructive: false, onConfirm: onYes });
+}
 
 /** Create (`id` unset; `from` = the deal to copy, `tonight` = the "Dienstags-Retter" preset) and edit (`id`) in one form. */
 export function ManageDeal({ org, id, from, tonight }: { org: string; id?: string; from?: string; tonight?: boolean }) {
@@ -101,17 +110,19 @@ function DealForm({
   const deleteDeal = useMutation(api.manage.deleteDeal);
   const { busy, error, setError, run, fail } = useRun();
   const [now] = useState(() => Date.now());
+  // "Deal für heute" is for this night: after midnight that is still yesterday's date and weekday.
+  const today = nightDay(now);
   const existing = edit ? source : undefined;
 
   const [placeId, setPlaceId] = useState<string | undefined>(source?.placeId ?? (places.length === 1 ? places[0]._id : undefined));
   const [title, setTitle] = useState(source?.title ?? (tonight ? t('manage.content.tonightTitle') : ''));
   const [description, setDescription] = useState(source?.description ?? '');
-  const [weekdays, setWeekdays] = useState(source?.validWeekdays ?? (tonight ? [isoWeekday(now)] : []));
+  const [weekdays, setWeekdays] = useState(source?.validWeekdays ?? (tonight ? [isoWeekday(today)] : []));
   // Times of day travel through DateTimeField as ms on today's date.
   const [fromTime, setFromTime] = useState(source?.validFromTime ? fromHHMM(source.validFromTime, now) : undefined);
   const [toTime, setToTime] = useState(source?.validToTime ? fromHHMM(source.validToTime, now) : undefined);
-  const [fromDate, setFromDate] = useState(source?.validFromDate ?? (tonight ? startOfDay(now) : undefined));
-  const [toDate, setToDate] = useState(source?.validToDate ?? (tonight ? endOfDay(now) : undefined));
+  const [fromDate, setFromDate] = useState(source?.validFromDate ?? (tonight ? startOfDay(today) : undefined));
+  const [toDate, setToDate] = useState(source?.validToDate ?? (tonight ? endOfDay(today) : undefined));
   const [tiers, setTiers] = useState<Tier[]>(() =>
     source
       ? source.tiers.map((x, key) => ({ key, size: x.minGroupSize, perk: x.perk, perkFree: x.perkAlcoholFree ?? '', condition: x.condition ?? '', price: x.price ?? undefined, regularPrice: x.regularPrice ?? undefined }))
@@ -223,11 +234,15 @@ function DealForm({
     if (process.env.EXPO_OS !== 'ios') haptic.toggle(on);
     setActive(on);
     setError(undefined);
-    setDealStatus({ organizerId: org, dealId: existing._id, status: on ? 'active' : 'paused' }).catch((e) => {
+    const fail = (e: unknown) => {
       haptic.error();
       setActive(!on);
       setError(errorText(e));
-    });
+    };
+    setDealStatus({ organizerId: org, dealId: existing._id, status: on ? 'active' : 'paused' }).then((r) => {
+      // Only the plain pause can come back by itself; a deal an admin hid stays off.
+      if (!on && !r.review) offerPauseUntilMorning(existing.title, () => void setDealStatus({ organizerId: org, dealId: existing._id, status: 'paused', untilMorning: true }).catch((e) => setError(errorText(e))));
+    }, fail);
   };
   const remove = async () => {
     if (!existing) return;
@@ -275,7 +290,13 @@ function DealForm({
       )}
       {existing && existing.status !== 'draft' ? (
         <Section>
-          <SwitchRow label={t('manage.content.active')} hint={t('manage.content.activeHint')} value={active} onValueChange={toggle} />
+          <SwitchRow
+            label={t('manage.content.active')}
+            // Paused until the morning: say when it comes back, instead of "until you switch it on".
+            hint={!active && existing.resumeAt ? t('manage.shell.dealResumes', { time: formatTime(existing.resumeAt) }) : t('manage.content.activeHint')}
+            value={active}
+            onValueChange={toggle}
+          />
         </Section>
       ) : null}
       {!source && !tonight ? (

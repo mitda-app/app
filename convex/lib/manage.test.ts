@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkCoords, checkDeal, checkEvent, checkPriceLevel, checkReason, checkSite, newDescription, placeChange, publishState } from './manage.ts';
+import { checkCoords, checkDeal, checkEvent, checkPhone, checkPriceLevel, checkReason, checkSite, newDescription, placeChange, publishState } from './manage.ts';
 
 const event = { title: ' Quiz  Night ', startsAt: 1000, categories: ['quiz', 'quiz ', ''], isFree: false };
 const deal = { title: 'Pitcher', validWeekdays: [5, 1, 5], ageMin: 18, tiers: [{ minGroupSize: 4, perk: 'Pitcher' }] };
@@ -160,4 +160,11 @@ test('place change: each part replaces what waited for it', () => {
   assert.equal(placeChange(live, { name: 'Bar', address: 'Weg 1', description: 'Neu' }, { description: null }), undefined);
   // an admin's identity edit (live = the new values) settles the waiting identity
   assert.deepEqual(placeChange({ name: 'Bar 3', address: 'Weg 2' }, { name: 'Bar 2', address: 'Weg 1', description: 'Neu' }, { name: 'Bar 3', address: 'Weg 2' }), { name: 'Bar 3', address: 'Weg 2', description: 'Neu' });
+});
+
+test('a phone number is stored as tel: takes it', () => {
+  assert.equal(checkPhone(' +49 371 / 123-45 '), '+4937112345');
+  assert.equal(checkPhone('(0371) 12 34 56'), '0371123456');
+  assert.equal(checkPhone('  '), undefined);
+  for (const bad of ['12345', 'ruf an', '+49 371 12 34x', '0371+123456', '1'.repeat(16)]) assert.throws(() => checkPhone(bad), /bad phone/);
 });

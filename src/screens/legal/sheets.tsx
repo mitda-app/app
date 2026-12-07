@@ -1,0 +1,87 @@
+// What the legal texts promise, as sheets (docs/tech/LEGAL.md): consent to changed Nutzungsbedingungen and "Meine Daten".
+import { useMutation } from 'convex/react';
+import { usePathname, useRouter, type Href } from 'expo-router';
+import { useEffect } from 'react';
+
+import { api } from '@convex/_generated/api';
+import { termsDue, USER_TERMS } from '@convex/lib/terms';
+import { Button } from '@/components/button';
+import { LegalNote } from '@/components/legal';
+import { Sheet, useGoBack } from '@/components/sheet';
+import { useToast } from '@/components/toast';
+import { useMe } from '@/hooks/use-me';
+import { useRun } from '@/hooks/use-run';
+import { t } from '@/i18n';
+import { store } from '@/utils/guest';
+import { errorCode, errorText } from '@/utils/manage-error';
+import { saveJson } from '@/utils/save-json';
+
+const ASKED = 'mitda.termsAsked';
+
+/** Whether the signed-in account has yet to agree to the Nutzungsbedingungen in force. Never for guests or banned accounts. */
+export function useTermsDue() {
+  const me = useMe();
+  return !!me && !me.bannedAt && !!me.setupDoneAt && termsDue(me);
+}
+
+/**
+ * Opens the consent sheet once per version on this device, on the feed only: never over a deal at the door or a
+ * round. Closing it without agreeing is fine (terms § 13: the old version keeps applying); Konto then keeps a row.
+ * Renders nothing.
+ * @use Mounted once in the root layout (`src/app/_layout.tsx`), inside the auth provider.
+ * @not Anywhere else: the way back to the sheet is Konto's row.
+ */
+export function TermsAsk() {
+  const due = useTermsDue();
+  const path = usePathname();
+  const router = useRouter();
+  useEffect(() => {
+    if (!due || path !== '/' || store.get(ASKED) === USER_TERMS) return;
+    store.set(ASKED, USER_TERMS);
+    router.push('/terms-update' as Href);
+  }, [due, path, router]);
+  return null;
+}
+
+/** "Neue Nutzungsbedingungen": what changed in one line, the text one tap away, one button to agree. */
+export function TermsSheet() {
+  const close = useGoBack();
+  const accept = useMutation(api.users.acceptTerms);
+  const { busy, error, run } = useRun();
+  return (
+    <Sheet
+      title={t('privacy.terms.title')}
+      body={t('privacy.terms.body', { changed: t('privacy.terms.changed') })}
+      status={{ text: error, error: true }}
+      actions={
+        <>
+          <Button label={t('privacy.terms.accept')} busy={busy} onPress={async () => (await run(() => accept({}), t('privacy.terms.done'))) && close()} />
+          <LegalNote note="userTerms" />
+        </>
+      }
+    />
+  );
+}
+
+/** "Meine Daten" (GDPR Art. 15 and 20): the account's data as one JSON file, into the share sheet or the downloads. */
+export function MyDataSheet() {
+  const close = useGoBack();
+  const toast = useToast();
+  const exportData = useMutation(api.users.exportData);
+  const { busy, error, run } = useRun((e) => (errorCode(e) === 'rate limited' ? t('privacy.data.limit') : errorText(e)));
+  const get = async () => {
+    const done = await run(async () => saveJson(t('privacy.data.file'), await exportData({})));
+    if (!done) return;
+    // The share sheet was the feedback; a download says where it went.
+    if (process.env.EXPO_OS === 'web') toast.show(t('privacy.data.saved'));
+    close();
+  };
+  return (
+    <Sheet
+      title={t('privacy.data.title')}
+      body={t('privacy.data.body')}
+      status={{ text: error, error: true }}
+      actions={<Button icon="file" label={t('privacy.data.get')} busy={busy} onPress={get} />}
+    />
+  );
+}

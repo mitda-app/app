@@ -1,4 +1,5 @@
 import { en as again } from './again';
+import { en as ask } from './ask';
 import { en as awareness } from './awareness';
 import { en as calendar } from './calendar';
 import { en as changes } from './changes';
@@ -12,12 +13,15 @@ import { en as live } from './live';
 import { en as manage } from './manage';
 import { en as near } from './near';
 import { en as planPlace } from './plan-place';
+import { en as privacy } from './privacy';
 import { en as report } from './report';
+import { en as signIns } from './sign-ins';
 import { en as site } from './site';
 import { en as social } from './social';
 import { en as tips } from './tips';
 import { en as tonight } from './tonight';
 import { en as visits } from './visits';
+import { en as weather } from './weather';
 import { en as widgets } from './widgets';
 
 export const en: Strings = {
@@ -55,12 +59,11 @@ export const en: Strings = {
     ageMax: 'up to %{age}',
     ageNoFit: "doesn't fit your age",
     until: 'until %{when}',
+    runsUntil: 'on until %{date}',
     sample: 'Sample data',
     weatherRain: 'Rain expected',
     weatherSun: 'Perfect weather',
     weatherCold: 'Cold outside',
-    weather: '%{temp}° %{what}',
-    weatherKind: { bad: 'rain or storms', cold: 'cold', good: 'mild and dry', neutral: 'changeable' },
     rainPlan: 'Rain plan: indoors today',
     weatherSource: 'Weather: Deutscher Wetterdienst',
     surprise: 'Surprise me',
@@ -322,6 +325,14 @@ export const en: Strings = {
     idle: 'A name, a word or a category. Also everything still to come.',
     emptyTitle: 'Nothing found.',
     empty: 'Try another word, or just part of it.',
+    emptyIn: 'Searched in: %{place}. Change the area in Discover.',
+    recent: 'Recent searches',
+    recentClear: 'Clear',
+    recentFooter: 'Stays on this phone.',
+    recentFooterWeb: 'Stays in this browser.',
+    recentCleared: 'History cleared.',
+    recentRemove: 'Remove “%{text}” from history',
+    ideas: 'Try',
   },
   plans: {
     title: 'Plans',
@@ -463,6 +474,7 @@ export const en: Strings = {
     signIn: 'By signing in you accept the %{terms}. How we handle your data: %{privacy}.',
     partnerRequest: 'By sending this you accept the %{partners} and the %{privacy} notice.',
     partnerTerms: 'By tapping “Accept” you accept the %{partners} for your place.',
+    userTerms: 'By tapping “Agree” you accept the new %{terms}.',
   },
   settings: {
     appearance: 'Appearance',
@@ -547,6 +559,7 @@ export const en: Strings = {
     title: 'Time for an update',
     body: 'This version of mitda doesn’t work any more. Get the new one and you’re back.',
     action: 'Update now',
+    store: 'No update is coming through here right now. Open the %{store}, search for mitda and update it there.',
   },
   home: {
     title: 'Where are you going?',
@@ -574,6 +587,17 @@ export const en: Strings = {
     walk: 'Walk home',
     walkMin: '%{min} min',
     unknown: 'No connection found',
+    when: 'When do you want to leave?',
+    whenNow: 'Now',
+    whenEnd: 'At the end',
+    whenTime: 'Time',
+    goFrom: 'Leaves %{time} from %{stop}',
+    lastToday: 'Last connection tonight %{time}',
+    beforeEnd: 'Leaves before the end. The event runs until %{time}.',
+    beforeTime: 'Nothing runs after %{time} tonight.',
+    firstMorning: 'The first one in the morning leaves at %{time}.',
+    down: 'Buses and trains aren’t answering right now.',
+    inMaps: 'Look it up in Maps',
     googleMaps: 'Open in Google Maps',
     change: 'Change home %{name}',
     planned: 'Timetable',
@@ -674,6 +698,8 @@ export const en: Strings = {
     goneBack: 'Back to the deal',
     mine: 'Your deals',
     mineClaimed: 'Claimed · activate by %{time}',
+    trial: 'Trial, not counted',
+    reserve: 'Book a table',
     error: {
       notSignedIn: 'You’re signed out. Sign in, then claim the deal.',
       dealUnavailable: 'This deal is gone. Check Discover for what else is on.',
@@ -693,6 +719,8 @@ export const en: Strings = {
       deviceNotVerified: 'We couldn’t verify your phone. Get the app from the App Store or Play Store and try again.',
       locationDenied: 'Location is off. Allow it in Settings. We check once that you’re there and don’t store it.',
       locationCoarse: 'Your phone only shares your approximate location. Turn on “Use precise location” for mitda, then it works.',
+      locationTimeout: 'Your phone can’t find you in here right now. Step to the door or a window and hold again.',
+      offline: 'No connection. Activating needs one for a moment. Hold again once you’re back online.',
       notFound: 'This claimed deal is gone. Claim it again.',
     },
     claimed: {
@@ -773,18 +801,22 @@ export const en: Strings = {
   live,
   evening,
   hours,
+  weather,
   tonight,
+  signIns,
   // Social features: one file per area in ./social (docs/tech/SOCIAL.md).
   social,
   changes,
   site,
   report,
+  privacy,
   visits,
   // Home-screen widgets: ./widgets.ts
   widgets,
   again,
   less,
   planPlace,
+  ask,
   // "Presse & Posts": ./links.ts
   links,
   next: {

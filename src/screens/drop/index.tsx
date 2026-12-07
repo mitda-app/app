@@ -12,7 +12,7 @@ import { Icon } from '@/components/icon';
 import { Appear, skeletonOut, slide, Swap } from '@/components/motion';
 import { Page, pageContent } from '@/components/page';
 import { PosterCard } from '@/components/poster';
-import { Message, ScreenMessage } from '@/components/screen-state';
+import { Message, OfflineMessage, ScreenMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
@@ -133,6 +133,8 @@ export function Drop() {
   const drop = useDrop();
   const { age } = useAge();
   const back = useGoBack();
+  // No connection and no Drop for a while: the error with a retry instead of the skeleton (golden rule 12).
+  const { offline, retry } = useOffline(drop === undefined);
   if (drop === null) {
     return (
       <>
@@ -155,7 +157,13 @@ export function Drop() {
     <Page title={drop?.title} subtitle={drop?.intro || undefined}>
       {/* No bar title while loading or empty either: the page never shows two titles. */}
       <Stack.Screen options={{ headerTitle: noBarTitle }} />
-      {drop === undefined ? (
+      {offline ? (
+        <VisibleCenter tabBar={false}>
+          <Appear>
+            <OfflineMessage onRetry={retry} />
+          </Appear>
+        </VisibleCenter>
+      ) : drop === undefined ? (
         <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
           {/* The title's room, so the cards don't jump down when it arrives with the Drop. */}
           <View style={{ gap: space.sm }}>

@@ -1,39 +1,45 @@
+import { DateTimePicker } from '@expo/ui/community/datetime-picker';
 import { useAction } from 'convex/react';
 import * as Location from 'expo-location';
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useContext, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { leaveAt, remindAt } from '@convex/lib/reminder';
-import type { Connection, LatLng, Spot } from '@convex/lib/transit';
+import { CITY_TZ, HOUR, MIN, wallClock } from '@convex/lib/time';
+import { clockAt, toHome, type Connection, type HomeAnswer, type LatLng, type Spot } from '@convex/lib/transit';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
-import { Field, ListRow, Section, SwitchRow } from '@/components/form';
+import { DetailScroll } from '@/components/detail';
+import { DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
+import { Segmented } from '@/components/segmented';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { StatusLine } from '@/components/status-line';
 import { StubTile } from '@/components/stub-tile';
 import { useToast } from '@/components/toast';
-import { categoryColors, space, touchTarget, type } from '@/constants/theme';
+import { categoryColors, duration, space, touchTarget, type } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { canRemind, useHeimweg } from '@/hooks/use-heimweg';
-import { useHomeStop, useWayHome } from '@/hooks/use-home';
+import { useHomeStop, useWay } from '@/hooks/use-home';
 import { useKept } from '@/hooks/use-kept';
+import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
 import { heimwegSupported } from '@/live/heimweg';
+import { heimwegRefs } from '@/live/heimweg-refs';
 import { visitorPlatform } from '@/utils/app-links';
+import { deviceValue } from '@/utils/device-value';
 import { formatDate, formatTime } from '@/utils/format';
 import { guestToken, type HomeStop } from '@/utils/guest';
 import { DEFAULT_CITY_NAME } from '@/utils/entry';
 import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
 import { openNearby, openRoute, openTransitRoute } from '@/utils/share';
-
 const label = (s: Spot) => (s.area ? `${s.name}, ${s.area}` : s.name);
 /** Street and number, or the stop without its leading town ("Wurzen, Bahnhof" → "Bahnhof"); a town stays itself. */
 const short = (s: Spot) => {
@@ -43,7 +49,7 @@ const short = (s: Spot) => {
 const spotIcon = { stop: 'transit', address: 'home', place: 'place' } as const;
 
 /** Where home is (/home): your position, or an address, stop or town. Kept on this device only (docs/tech/TRANSIT.md). */
-export function HomeSheet() {
+function HomeStopSheet() {
   const { home, setHome } = useHomeStop();
   const { city } = useCity();
   const search = useAction(api.transit.search);
@@ -172,22 +178,24 @@ function Stub({ icon, big, beside }: { icon: 'transit' | 'walk'; big: string; be
   );
 }
 
-/** The last connection leads with the time to leave (the sheet's promise); the tram says it is a ride, not a walk home. */
+/** The connection leads with the time to leave (the sheet's promise); the tram says it is a ride, not a walk home. */
 const Leave = ({ c }: { c: Connection }) => <Stub icon="transit" big={formatTime(leaveAt(c))} beside={t('home.leave')} />;
 
 /**
  * "Heimweg begleiten": push 30 min before leaving, a push only when the answer changes, and the Live Activity / Live
  * Update on the night (docs/tech/TRANSIT.md "Night reminder"). One switch for all of it; native only.
+ * `answer`: what the card shows, as the reminder would keep it.
  */
-function Companion(props: Parameters<typeof useHeimweg>[0]) {
+function Companion({ answer: card, ...props }: Parameters<typeof useHeimweg>[0] & { answer: HomeAnswer }) {
   const toast = useToast();
   const { on, available, answer, turnOn, turnOff } = useHeimweg(props);
   const [busy, setBusy] = useState(false);
-  if (!available || (!on && !canRemind(props.answer))) return null;
+  if (!available || (!on && !canRemind(card))) return null;
   // The label says what happens ("Erinnere mich um 01:39"), so it needs no hint; without a push time ahead, the general one.
-  // The card's own answer, so the label and the card never disagree; the server's newest stands in without one.
-  const shown = props.answer ?? answer;
-  const at = shown ? remindAt(shown) : null;
+  // Off: the card's answer, which is what the switch would set. On: the reminder's own (the server re-checks it, and
+  // it may be set for another moment than the card shows now), so the label never names a push that will not come.
+  const shown = on ? (answer ?? card) : card;
+  const at = remindAt(shown);
   const label = at ? t(on ? 'home.remindingAt' : 'home.remindAt', { time: formatTime(at) }) : t('home.companion');
   const hint = on ? (heimwegSupported() ? t('home.companionLive') : undefined) : at ? undefined : t('home.companionHint');
   const toggle = async (next: boolean) => {
@@ -220,15 +228,87 @@ const stopName = (stop: string, city: string) => {
   return head === city && rest.length ? rest.join(', ') : stop;
 };
 
+// "Wann willst du los?" (docs/tech/TRANSIT.md): the moment the answer is for.
+type Moment = 'now' | 'end' | 'time';
+// The time picked per page ("Uhrzeit"), for this session: the system's dialog (Android) or the sheet (iOS, web) writes
+// it, the card reads it.
+const picked = deviceValue<Record<string, number>>({});
+const pick = (key: string, at: number) => picked.set({ ...picked.get(), [key]: at });
+const STEP = 5 * MIN;
+/** The picker speaks device time, the timetable city time: the city's hour and minute go in and come back the same way (as in the plan's "Wann?"). */
+const fieldValue = (at: number) => {
+  const clock = wallClock(at, CITY_TZ);
+  return new Date().setHours(clock.h, clock.min, 0, 0);
+};
+const fromField = (anchor: number, ms: number) => clockAt(anchor, new Date(ms).getHours(), new Date(ms).getMinutes(), CITY_TZ);
+
 /**
- * "Wie komm ich heim?" on event, place and plan pages: one answer (when to leave, the walk, the departure) that opens the
- * route in the maps app (long-press: Google Maps on iOS), then the reminder switch (a taxi search when nothing runs). Home
- * is the button by the header. Without a home it asks once. `after`: the event's end, or now. `title` + `target` (page path) enable the reminder. `compact` (place
- * pages): the answer and the home button, no reminder or Google Maps. `footerCredit={false}`: the page's footer carries the data credit (detail pages).
+ * "Uhrzeit" on iOS and the web (`/home?when=<ms>&key=<page>&anchor=<ms>`): the time field on a sheet of its own, as
+ * every short input. Each pick counts at once, the card behind it follows. Android opens the system's dialog instead.
  */
-export function WayHome({ from, after, title, target, compact, footerCredit = true }: { from: LatLng; after: number; title?: string; target?: string; compact?: boolean; footerCredit?: boolean }) {
-  const { home, answer } = useWayHome(from, after);
+function WhenSheet({ when, pageKey, anchor }: { when: number; pageKey: string; anchor: number }) {
+  const close = useGoBack();
+  const at = useSyncExternalStore(picked.subscribe, picked.get, picked.get)[pageKey] ?? when;
+  return (
+    <Sheet title={t('home.when')} actions={<Button label={t('common.done')} onPress={close} />}>
+      <Section>
+        <DateTimeField mode="time" label={t('home.whenTime')} value={fieldValue(at)} onChange={(ms) => pick(pageKey, fromField(anchor, ms))} />
+      </Section>
+    </Sheet>
+  );
+}
+
+/** The `/home` route: where home is, or (opened by "Uhrzeit") when to leave. */
+export function HomeSheet() {
+  const p = useLocalSearchParams<{ when?: string; key?: string; anchor?: string }>();
+  const [when, anchor] = [Number(p.when), Number(p.anchor)];
+  return p.when && p.key && Number.isFinite(when) && Number.isFinite(anchor) ? <WhenSheet when={when} pageKey={p.key} anchor={anchor} /> : <HomeStopSheet />;
+}
+
+/**
+ * "Wie komm ich heim?" on event, place and plan pages. Under the header (home is the button beside it) a switch says
+ * for when: "Jetzt", "Zum Ende" (with `end`, the event's own end time; then the default) or a picked "Uhrzeit". One
+ * answer row: the first connection from that moment on (when to leave, the departure, the walk) with the night's last
+ * one under it as the deadline; when nothing runs after the moment, the last one before it, said so. The row opens the
+ * route in the maps app (long-press: Google Maps on iOS). Then the reminder switch (not under "Jetzt"), a taxi search
+ * when nothing runs, and a retry when the timetable is not answering. Without a home it asks once.
+ * `after`: the event's end (a default one when it has none), or now: the night the reminder belongs to. `title` +
+ * `target` (page path) enable the reminder. `compact` (place pages): no reminder or Google Maps.
+ * `footerCredit={false}`: the page's footer carries the data credit (detail pages).
+ */
+export function WayHome({ from, after, end, title, target, compact, footerCredit = true }: { from: LatLng; after: number; end?: number; title?: string; target?: string; compact?: boolean; footerCredit?: boolean }) {
   const { city } = useCity();
+  const router = useRouter();
+  // "Jetzt" moves on every five minutes: a page left open asks again then, not every minute.
+  const now = useNow(STEP);
+  const pageKey = target ?? `${from.lat},${from.lng}`;
+  const times = useSyncExternalStore(picked.subscribe, picked.get, picked.get);
+  // A reminder already set on this page: the card opens on the moment it is for.
+  const reminder = useSyncExternalStore(heimwegRefs.subscribe, heimwegRefs.get, heimwegRefs.get)[target ?? ''];
+  const [set] = useState(reminder?.at);
+  const time = times[pageKey] ?? (set !== end ? set : undefined);
+  const [moment, setMoment] = useState<Moment>(set !== undefined && set !== end ? 'time' : end !== undefined ? 'end' : 'now');
+  const mode: Moment = moment === 'time' && time === undefined ? 'now' : moment === 'end' && end === undefined ? 'now' : moment;
+  const at = mode === 'now' ? now : mode === 'end' ? end! : time!;
+  const { home, answer, retry } = useWay(from, at);
+  // The answer stays while the next moment's loads: it swaps in place, with no skeleton in between.
+  const fresh = useMemo(() => (answer ? { answer, mode, at } : undefined), [answer, mode, at]);
+  const shown = useKept(fresh, home ? `${home.lat},${home.lng}` : '');
+  const [dialog, setDialog] = useState(false); // Android: the system's time dialog is open
+
+  // Opened from the live surface or a reminder's push (`?heim=1`): this section comes into view (event pages).
+  const { heim } = useLocalSearchParams<{ heim?: string }>();
+  const scrollTo = useContext(DetailScroll);
+  const y = useRef<number | undefined>(undefined);
+  useEffect(() => {
+    if (!heim) return;
+    // After the page has laid out and arrived.
+    const id = setTimeout(() => {
+      if (y.current !== undefined) scrollTo(y.current);
+      router.setParams({ heim: undefined });
+    }, duration.enter);
+    return () => clearTimeout(id);
+  }, [heim, scrollTo, router]);
 
   if (!home) {
     return (
@@ -242,55 +322,94 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
     );
   }
 
+  // A picked time of day means the night of the event (from the afternoon before its end), or today.
+  const anchor = Math.max(now, after - 12 * HOUR);
+  const choose = (next: Moment) => {
+    setMoment(next);
+    if (next !== 'time') return;
+    // The third part shows a time at once (an hour before the end, else in an hour); the picker opens to change it.
+    const start = time ?? Math.ceil(Math.max(now, end !== undefined ? end - HOUR : now + HOUR) / STEP) * STEP;
+    if (time === undefined) pick(pageKey, start);
+    if (process.env.EXPO_OS === 'android') setDialog(true);
+    else router.push({ pathname: '/home', params: { when: String(start), key: pageKey, anchor: String(anchor) } });
+  };
+  const moments: { value: Moment; label: string }[] = [
+    { value: 'now', label: t('home.whenNow') },
+    ...(end !== undefined ? [{ value: 'end' as const, label: t('home.whenEnd') }] : []),
+    { value: 'time', label: time !== undefined ? formatTime(time) : t('home.whenTime') },
+  ];
+
   // The maps app the answer opens: the system's own on an iPhone (the app or Safari), Google Maps elsewhere; iOS keeps Google Maps on a long-press.
   const mapsApp = visitorPlatform() === 'ios' ? 'apple' : 'google';
   const to = { lat: home.lat, lng: home.lng };
   const route = () => openTransitRoute(mapsApp, from, to);
   const walkRoute = () => openRoute(from, to, 'walk');
   const cityName = city?.name ?? DEFAULT_CITY_NAME;
-  const live = answer?.kind === 'last' ? answer.last.live : answer?.kind === 'gone' ? answer.first.live : false;
-  // A notice under the card, with the data credit where the page has none of its own.
-  const status = live ? t('home.live') : t('home.planned');
+  const a = shown?.answer;
+  // The connection the row is about: the next one, the last one before the moment, or the first in the morning.
+  const ride = a?.kind === 'next' ? a.next : a?.kind === 'before' ? a.last : a?.kind === 'gone' ? a.first : undefined;
+  const from_ = (c: Connection) => ({ time: formatTime(c.departs), stop: stopName(c.stop, cityName) });
+  // Quiet lines under the title, one per fact.
+  const lines = (...all: (string | false | null | undefined)[]) => all.filter(Boolean).join('\n') || undefined;
   // Every answer opens the route: the maps app has live times and the alternatives. iOS keeps Google Maps on a long-press.
   const google = !compact && mapsApp === 'apple' ? { label: t('home.googleMaps'), onPress: () => openTransitRoute('google', from, to) } : undefined;
   const open = { accessibilityRole: 'link', accessory: 'external', onPress: route, longPress: google } as const;
-  const result = !answer ? (
-    // The shape of the usual answer (stub, connection, walk), so the card keeps its height when it arrives.
+  const result = !a ? (
+    // The shape of the usual answer (stub, connection, walk, deadline), so the card keeps its height when it arrives.
     <View style={{ paddingHorizontal: space.lg, paddingVertical: space.md, gap: space.xxs }}>
       <View style={{ marginBottom: space.xs }}>
         <Skeleton width="30%" height={type.displaySmall.lineHeight + space.xs * 2} />
       </View>
       <Skeleton width="50%" height={type.headline.lineHeight} />
       <Skeleton width="70%" height={type.subhead.lineHeight} />
+      <Skeleton width="60%" height={type.subhead.lineHeight} />
     </View>
-  ) : answer.kind === 'last' ? (
+  ) : a.kind === 'next' ? (
+    // The connection for the moment, and under it the night's last one as the deadline.
     <ListRow
       {...open}
-      above={<Leave c={answer.last} />}
-      title={t('home.lastFrom', { time: formatTime(answer.last.departs), stop: stopName(answer.last.stop, cityName) })}
-      subtitle={answer.last.walkMin > 0 ? t('home.walkToStop', { min: answer.last.walkMin }) : undefined}
+      above={<Leave c={a.next} />}
+      title={t('home.goFrom', from_(a.next))}
+      subtitle={lines(a.next.walkMin > 0 && t('home.walkToStop', { min: a.next.walkMin }), a.last && t('home.lastToday', { time: formatTime(a.last.departs) }))}
     />
-  ) : answer.kind === 'gone' ? (
+  ) : a.kind === 'before' ? (
+    // Nothing runs after the moment: the last one before it, said so, and the first one in the morning. Only here the row says "Letzte".
+    <ListRow
+      {...open}
+      above={<Leave c={a.last} />}
+      title={t('home.lastFrom', from_(a.last))}
+      subtitle={lines(
+        t(shown.mode === 'end' ? 'home.beforeEnd' : 'home.beforeTime', { time: formatTime(shown.at) }),
+        a.first && t('home.firstMorning', { time: formatTime(a.first.departs) }),
+      )}
+    />
+  ) : a.kind === 'gone' ? (
     // Nothing tonight: said plainly, the first one in the morning as the way out.
-    <ListRow
-      {...open}
-      icon="transit"
-      title={t('home.unknown')}
-      subtitle={t('home.firstFrom', { time: formatTime(answer.first.departs), stop: stopName(answer.first.stop, cityName) })}
-    />
-  ) : answer.kind === 'walk' ? (
+    <ListRow {...open} icon="transit" title={t('home.unknown')} subtitle={t('home.firstFrom', from_(a.first))} />
+  ) : a.kind === 'walk' ? (
     // Home is close: the walk in the same ticket as a departure; the row opens walking directions (no Google long-press: it would be transit).
-    <ListRow {...open} onPress={walkRoute} longPress={undefined} above={<Stub icon="walk" big={t('home.walkMin', { min: answer.walkMin })} beside={t('home.walk')} />} />
-  ) : answer.kind === 'unpublished' ? (
-    <ListRow {...open} icon="transit" title={t('home.unpublished', { date: formatDate(answer.until) })} subtitle={t('home.unpublishedHint')} />
+    <ListRow {...open} onPress={walkRoute} longPress={undefined} above={<Stub icon="walk" big={t('home.walkMin', { min: a.walkMin })} beside={t('home.walk')} />} />
+  ) : a.kind === 'unpublished' ? (
+    <ListRow {...open} icon="transit" title={t('home.unpublished', { date: formatDate(a.until) })} subtitle={t('home.unpublishedHint')} />
+  ) : a.kind === 'down' ? (
+    // The timetable is not answering: that is all we know. A train may well run, so no "no connection" and no taxi.
+    <ListRow icon="transit" title={t('home.down')} />
   ) : (
     <ListRow {...open} icon="transit" title={t('home.unknown')} />
   );
-  const shownId = !answer ? 'loading' : answer.kind === 'last' ? answer.last.departs : answer.kind === 'gone' ? answer.first.departs : answer.kind;
+  const shownId = !a ? 'loading' : `${a.kind}|${ride?.departs ?? ''}|${a.kind === 'next' ? (a.last?.departs ?? '') : ''}`;
+  // Native only (the web has no reminders), and not under "Jetzt": that push would lie in the past. Without an answer
+  // from the timetable none can be set; one that is on stays in reach, to turn it off.
+  const remind = !compact && !!title && !!target && process.env.EXPO_OS !== 'web' && mode !== 'now' && !!shown && !!a && (a.kind !== 'down' || !!reminder);
 
   return (
     // It glides when a block above it comes, goes or grows; the rows an answer adds (reminder, taxi) grow it on a spring.
-    <Animated.View layout={slide} style={{ gap: space.sm }}>
+    <Animated.View
+      layout={slide}
+      style={{ gap: space.sm }}
+      onLayout={(e) => {
+        y.current = e.nativeEvent.layout.y;
+      }}>
       <SectionHeader
         title={t('home.section')}
         accessory={
@@ -307,13 +426,34 @@ export function WayHome({ from, after, title, target, compact, footerCredit = tr
           />
         }
       />
-      <Section footer={[answer?.kind === 'last' || answer?.kind === 'gone' ? status : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ') || undefined}>
-        {/* The skeleton fades into the answer, and a new answer (a later night, live times) into the old. */}
-        <Swap id={shownId}>{result}</Swap>
-        {/* Native only (the web has no reminders): an empty Companion would still get the section's hairline. */}
-        {!compact && title && target && process.env.EXPO_OS !== 'web' ? <Companion from={from} after={after} title={title} target={target} home={home} answer={answer} /> : null}
-        {answer?.kind === 'gone' || answer?.kind === 'unknown' ? (
-          <ListRow accessibilityRole="link" icon="taxi" title={t('home.taxi')} accessory="external" onPress={() => openNearby('Taxi', from)} />
+      {/* For when: its own surface, straight on the page between the header and the answer. */}
+      <Segmented options={moments} value={mode} onChange={choose} />
+      {/* Android: "Uhrzeit" opens the system's time dialog straight away. Out of the flow, so it adds no gap. */}
+      {dialog && time !== undefined ? (
+        <View style={{ position: 'absolute' }}>
+          <DateTimePicker
+            value={new Date(fieldValue(time))}
+            mode="time"
+            is24Hour
+            onValueChange={(_, d) => {
+              pick(pageKey, fromField(anchor, d.getTime()));
+              setDialog(false);
+            }}
+            onDismiss={() => setDialog(false)}
+          />
+        </View>
+      ) : null}
+      <Section footer={[ride ? (ride.live ? t('home.live') : t('home.planned')) : null, footerCredit ? t('home.credit') : null].filter(Boolean).join(' · ') || undefined}>
+        {/* The skeleton fades into the answer, and a new answer (another moment, live times) into the old. */}
+        <Swap key="answer" id={shownId}>
+          {result}
+        </Swap>
+        {a?.kind === 'down' ? <ListRow key="retry" icon="repeat" title={t('common.retry')} accessory={null} onPress={retry} /> : null}
+        {a?.kind === 'down' ? <ListRow key="maps" accessibilityRole="link" icon="map" title={t('home.inMaps')} accessory="external" onPress={route} /> : null}
+        {/* An empty Companion would still get the section's hairline, so it is only there when it can be. */}
+        {remind ? <Companion key="remind" from={from} after={after} at={shown.at} title={title} target={target} home={home} answer={toHome(a)} /> : null}
+        {a?.kind === 'gone' || a?.kind === 'before' || a?.kind === 'none' ? (
+          <ListRow key="taxi" accessibilityRole="link" icon="taxi" title={t('home.taxi')} accessory="external" onPress={() => openNearby('Taxi', from)} />
         ) : null}
       </Section>
     </Animated.View>

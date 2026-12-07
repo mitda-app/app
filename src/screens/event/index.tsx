@@ -43,6 +43,7 @@ import { useInPlan } from '@/utils/plan-tray';
 import { eventLd } from '@/utils/structured-data';
 import { bump, learn } from '@/utils/tips';
 import { showOnMap } from '@/utils/share';
+import { sourceOf } from '@/utils/source';
 import { CrewSignal, EventFollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
 import { SaveButton, useSave } from '@/screens/list';
@@ -112,7 +113,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   });
 
   const price = formatPrice(event);
-  const source = event.source === 'sample' ? t('event.sourceSample') : event.source;
+  // Never the stored value itself ("manual"): a role, the source's name, or nothing (src/utils/source.ts).
+  const from = sourceOf(event.source, event.sourceUrl);
+  const source = !from ? null : 'name' in from ? from.name : t(from.kind === 'sample' ? 'event.sourceSample' : 'social.crew.organizer');
   const live = !event.cancelled;
   // The deal as this viewer sees it, and its claim: the page's bar and its deal section read the same one.
   const dealClaim = useDealClaim(live ? event.deal : null);
@@ -279,7 +282,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       {live ? <EventFollowButton eventId={event._id} place={place} organizer={event.organizer} style={{ alignSelf: 'flex-start' }} /> : null}
 
       {/* After the event: the last connection home (docs/tech/TRANSIT.md). Events without an end count as 3 h. */}
-      {live && place ? <WayHome from={place} after={endOf(event)} title={event.title} target={`/e/${event._id}`} footerCredit={false} /> : null}
+      {live && place ? <WayHome from={place} after={endOf(event)} end={event.endsAt ?? undefined} title={event.title} target={`/e/${event._id}`} footerCredit={false} /> : null}
 
       {tags.length || awareness.length || live ? <DetailChapter title={t('facts.chapter.fit')} /> : null}
 
@@ -296,13 +299,13 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
 
       <DetailFooter
         rows={[
-          event.sourceUrl ? (
+          event.sourceUrl && source ? (
             <ListRow key="source" accessibilityRole="link" icon="link" title={t('event.source', { source })} accessory="external" href={event.sourceUrl as Href} onPress={() => openBrowserAsync(event.sourceUrl!)} />
           ) : null,
         ]}
         notes={
           <>
-            {event.sourceUrl ? null : (
+            {event.sourceUrl || !source ? null : (
               <ThemedText variant="caption" tone="secondaryLabel">
                 {t('event.source', { source })}
               </ThemedText>

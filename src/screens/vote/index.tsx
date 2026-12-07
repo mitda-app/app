@@ -7,11 +7,12 @@ import Animated from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { api } from '@convex/_generated/api';
+import { planState } from '@convex/lib/plan';
 import { CITY_TZ, endOf, sameNight } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { LegalNote } from '@/components/legal';
-import { Appear, skeletonOut, slide, Swap } from '@/components/motion';
+import { Appear, skeletonOut, slide, Swap, useHydrated } from '@/components/motion';
 import { pageBottom, pageContent, PageTitle } from '@/components/page';
 import { DetailMissing } from '@/components/detail';
 import { useGoBack } from '@/components/sheet';
@@ -25,36 +26,49 @@ import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { WayHome } from '@/screens/home';
 import { usePlanActions } from '@/screens/plans/actions';
+import { formatDayDate } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, rememberPlan } from '@/utils/guest';
 import { nightWeekday } from '@/utils/night';
 
 import { AboutMitda } from './about';
+import { EveningVote } from './evening';
+import { ManageLink, useClaim } from './manage-link';
 import { NameBar } from './name-bar';
 import { NextStep } from './next-step';
-import { body, bold, optionPath, useVote, VoteOptions, web } from './options';
+import { body, bold, optionPath, useVote, VoteOptions, web, type PlanView } from './options';
 
 // Plain web CSS: react-native-web passes it through. Typed loosely because RN's ViewStyle has no gradients.
 const webOnly = (style: Record<string, unknown>) => style as ViewStyle;
 
-/** Guest vote page (docs/tech/SHARING.md, option A). Works on web without an account or install. */
-export function VotePage({ token }: { token: string }) {
+/**
+ * Guest vote page (docs/tech/SHARING.md, option A). Works on web without an account or install.
+ * `initial`: the plan as the web server read it for the first HTML ("Server-rendered", same doc), without anything of
+ * this viewer's (no picks, never `mine`). The live query takes over as soon as it answers; what is the viewer's own
+ * then fades in over a page that is already there.
+ */
+export function VotePage({ token, initial }: { token: string; initial?: PlanView | null }) {
   const goBack = useGoBack();
   const shareLink = useShareLink();
   const [me] = useState(guestToken);
-  const plan = useQuery(api.plans.get, { token, guestToken: me });
-  const { isAuthenticated } = useConvexAuth();
+  const live = useQuery(api.plans.get, { token, guestToken: me });
+  // The server's null can be a slow answer as much as a missing plan: only the live query says "not found".
+  const plan = live === undefined ? (initial ?? undefined) : live;
+  const { isAuthenticated, isLoading: authLoading } = useConvexAuth();
   const vote = useVote(token, plan);
   const actions = usePlanActions();
+  useClaim(token);
   const [now] = useState(Date.now);
   const insets = useSafeAreaInsets();
   // A desktop window: the poster's headline on the left, the vote beside it (BRAND.md "Reference look"), not one phone
-  // column in a sea of pink.
+  // column in a sea of pink. The server knows no width: its HTML is the one column, and so is the first client render.
   const width = useWindowDimensions().width;
-  const wide = web && width >= WideBreakpoint;
-  // An opened plan shows up in the "Pläne" tab of this device, voted or not.
-  const found = !!plan;
-  const mine = !!plan?.mine;
+  const hydrated = useHydrated();
+  const wide = web && hydrated && width >= WideBreakpoint;
+  // An opened plan shows up in the "Pläne" tab of this device, voted or not. Counted on the live answer, which knows
+  // whether this is the planner.
+  const found = !!live;
+  const mine = !!live?.mine;
   useEffect(() => {
     if (!found) return;
     rememberPlan(token);
@@ -70,7 +84,12 @@ export function VotePage({ token }: { token: string }) {
     );
   }
 
-  const open = plan.status === 'open';
+  // Past: a link from weeks ago still opens, and says so instead of asking for a vote the server would refuse.
+  const over = planState(plan, now) === 'over';
+  const open = plan.status === 'open' && !over;
+  const last = plan.evening?.stops.at(-1)?.at ?? (plan.options.length > 0 ? Math.max(...plan.options.map((o) => o.startsAt)) : null);
+  // Over can also mean every option was taken down, with the date still ahead: then the page says closed, not past.
+  const past = over && last !== null && last < now;
   // Fixed: the way home from the winner, until its evening is over (docs/tech/TRANSIT.md "Plans").
   const winner = plan.options.find((o) => o._id === plan.winnerId);
   const homeAfter = winner ? endOf(winner) : 0;
@@ -86,12 +105,16 @@ export function VotePage({ token }: { token: string }) {
       : // The weekday of the evening, also for what starts after midnight.
         t('vote.posterDay', { day: nightWeekday(first) });
   // The poster line stays short (BRAND.md: at most two lines); who asks goes into the line under it.
-  const headline = winner ? t('vote.fixedOn', { title: winner.title }) : question;
+  const headline = winner ? t('vote.fixedOn', { title: winner.title }) : past ? t('ask.overTitle') : question;
   const from = plan.creatorName && !plan.mine ? plan.creatorName : null;
   // What this person answered, once it is on its way (not while it waits for their name).
   const answered = open && !vote.nameMissing && (vote.out || vote.picks.length > 0);
+  // One evening asks one thing, so its lines are shorter (SHARING.md "One evening, yes or no").
+  const intro = plan.evening ? (plan.mine ? 'ask.introMine' : from ? 'ask.from' : 'ask.intro') : plan.mine ? 'vote.introMine' : from ? 'vote.introFrom' : 'vote.intro';
   const said = !answered
-    ? t(!open ? 'vote.closed' : plan.mine ? 'vote.introMine' : from ? 'vote.introFrom' : 'vote.intro', { name: from })
+    ? past
+      ? t(plan.status === 'open' ? 'ask.over' : 'ask.wasOn', { date: formatDayDate(last) })
+      : t(!open ? 'vote.closed' : intro, { name: from })
     : vote.out
       ? t('vote.youOut')
       : t('vote.youIn', { what: plan.options.filter((o) => vote.picks.includes(o._id)).map((o) => o.title).join(', ') });
@@ -103,7 +126,7 @@ export function VotePage({ token }: { token: string }) {
   const main = ios ? 'tonal' : 'filled';
   const canFix = plan.mine && open && plan.voters > 0;
   // `text`: "Leute dazuholen" sends the deal's next goal with the link (SHARING.md "Deal progress").
-  const share = async (text = t('vote.shareTitle')) => {
+  const share = async (text = t(plan.evening ? 'ask.shareTitle' : 'vote.shareTitle')) => {
     track('share');
     await shareLink(`/v/${token}`, text);
   };
@@ -174,12 +197,12 @@ export function VotePage({ token }: { token: string }) {
             {/* From here down everything slides (`slide`, `Appear`) when the lines above change with an answer: nothing jumps under the thumb. */}
             <Animated.View layout={slide} style={{ gap: space.md }}>
               <StatusLine text={vote.error} error />
-              <VoteOptions plan={plan} vote={vote} onShare={share} />
+              {plan.evening ? <EveningVote plan={plan} vote={vote} over={over} /> : <VoteOptions plan={plan} vote={vote} onShare={share} over={over} />}
             </Animated.View>
 
             {homeFrom ? (
               <Appear>
-                <WayHome from={homeFrom} after={homeAfter} title={winner?.title} target={winner ? optionPath(winner) : undefined} />
+                <WayHome from={homeFrom} after={homeAfter} end={winner?.endsAt ?? undefined} title={winner?.title} target={winner ? optionPath(winner) : undefined} />
               </Appear>
             ) : null}
 
@@ -192,21 +215,28 @@ export function VotePage({ token }: { token: string }) {
                   <Button variant={main} icon="check" label={t('plans.fix')} onPress={() => actions.fix(plan)} />
                 </Appear>
               ) : null}
-              <Animated.View layout={slide}>
-                <Button
-                  // Next to "Festmachen" the quiet one (iOS keeps its tonal pair).
-                  variant={plan.mine && open && !canFix ? main : canFix && !ios ? 'plain' : 'tonal'}
-                  icon="share"
-                  label={t(plan.mine ? 'action.share' : 'vote.invite')}
-                  onPress={() => share()}
-                />
-              </Animated.View>
+              {/* Nobody is invited to an evening that is past. */}
+              {over && plan.status === 'open' ? null : (
+                <Animated.View layout={slide}>
+                  <Button
+                    // Next to "Festmachen" the quiet one (iOS keeps its tonal pair).
+                    variant={plan.mine && open && !canFix ? main : canFix && !ios ? 'plain' : 'tonal'}
+                    icon="share"
+                    label={t(plan.mine ? 'action.share' : 'vote.invite')}
+                    onPress={() => share()}
+                  />
+                </Animated.View>
+              )}
             </Animated.View>
+
+            {/* A planner without an account is only known by this browser: their own link keeps the plan theirs. Web
+                only: the app keeps its identity in the keychain. */}
+            {web && plan.mine && !authLoading && !isAuthenticated ? <ManageLink token={token} /> : null}
 
             {/* Below the plan, once the answer is in: what a voter does next (web; the app shows the nudge sheet instead,
                 `useNudge`). A card in the page, never over the options: voting goes on undisturbed. Then what mitda is,
                 for a friend who came by link (not the planner, who knows). */}
-            <NextStep plan={plan} vote={vote} />
+            {over ? null : <NextStep plan={plan} vote={vote} />}
             {isAuthenticated || plan.mine ? null : <AboutMitda />}
 
             {/* Last and quiet: the way out. */}

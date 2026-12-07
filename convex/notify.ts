@@ -1,11 +1,12 @@
 // Activity list, push tokens and delivery (docs/tech/MANAGE.md "Notifications"). Rows are written by convex/lib/notify.ts.
 import { ConvexError, v } from 'convex/values';
 
-import { components, internal } from './_generated/api';
+import { internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
 import type { ActionCtx, QueryCtx } from './_generated/server';
 import { internalAction, internalMutation, internalQuery, mutation, query } from './_generated/server';
 import { authUserId, requireUser } from './lib/access';
+import { mailOf } from './lib/address';
 import { env } from './lib/env';
 import { copyOf } from './lib/notify';
 import { expoSend, isExpoToken, mailTo } from './lib/send';
@@ -163,8 +164,8 @@ export const load = internalQuery({
       ...copyOf(n, 'de'),
       url: urlOf(ctx, n),
       tokens: await tokensOf(ctx, n.userId),
-      // Only magic-link users have a readable address; Apple and Google identities keep none, so they get push only.
-      email: OWN_MAIL(n.kind) ? null : await ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId: n.userId }),
+      // The sign-in link's address, or the one Apple or Google verified (lib/address.ts).
+      email: OWN_MAIL(n.kind) ? null : await mailOf(ctx, n.userId),
     };
   },
 });
@@ -174,11 +175,10 @@ export const tokensOfUsers = internalQuery({
   handler: async (ctx, { userIds }) => (await Promise.all(userIds.map((id) => tokensOf(ctx, id)))).flat(),
 });
 
-/** Readable addresses only (magic-link users): Apple and Google identities keep none. */
+/** The address of each account that has one (lib/address.ts). */
 export const emailsOfUsers = internalQuery({
   args: { userIds: v.array(v.id('users')) },
-  handler: async (ctx, { userIds }) =>
-    (await Promise.all(userIds.map((userId) => ctx.runQuery(components.authEmail.verifiedEmails.getPrimaryEmail, { userId })))).filter((e): e is string => !!e),
+  handler: async (ctx, { userIds }) => (await Promise.all(userIds.map((userId) => mailOf(ctx, userId)))).filter((e): e is string => !!e),
 });
 
 export const dropTokens = internalMutation({

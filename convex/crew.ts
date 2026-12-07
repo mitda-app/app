@@ -15,7 +15,7 @@ import { pushTo } from './lib/notify';
 import { MAX_VOTE_ROWS } from './lib/plan';
 import { hit, tryHit } from './lib/rateLimit';
 import { expoSend } from './lib/send';
-import { blocked, firstName, homeFrom } from './lib/social';
+import { blocked, firstName, homeFrom, tooYoung } from './lib/social';
 import { isToken, newToken } from './lib/token';
 import { CITY_TZ, DAY, NIGHT_CUT_H, nightOf, wallClock } from './lib/time';
 import { visitedBy } from './visits';
@@ -27,6 +27,14 @@ const TZ = CITY_TZ;
 const AHEAD = 7 * DAY; // crew plans: the next week
 const UPCOMING_MAX = 8;
 const LINKS_MAX = 200; // people per person who came by the crew link
+const SEEN_MAX = 500; // crew members a person was told about (`users.crewSeen`)
+
+/** The signed-in user for anything the crew does: 14 or older by what they said (`MEET_MIN_AGE`), else 'too young'. */
+async function requireCrew(ctx: QueryCtx) {
+  const me = await requireUser(ctx);
+  if (tooYoung(me, Date.now())) throw new ConvexError('too young');
+  return me;
+}
 
 function linksOf(ctx: QueryCtx, userId: Id<'users'>) {
   return ctx.db
@@ -62,8 +70,14 @@ async function matesOf(ctx: QueryCtx, userId: Id<'users'>) {
   return wanted.filter((_, i) => back[i]);
 }
 
-/** The user's crew, people who removed them (or were removed) left out. Names may be empty for accounts without one. */
+/**
+ * The user's crew, people who removed them (or were removed) left out. Names may be empty for accounts without one.
+ * Nobody who says they are under 14 has a crew or is in one, and a banned account is in nobody's: every crew feature
+ * (signals, nights out, crew plans, crew rounds, crew pushes) reads the crew here.
+ */
 export async function crewOf(ctx: QueryCtx, me: Doc<'users'>) {
+  const now = Date.now();
+  if (tooYoung(me, now)) return [];
   const mine = await ctx.db
     .query('plans')
     .withIndex('by_creator', (q) => q.eq('creatorId', me._id))
@@ -91,9 +105,12 @@ export async function crewOf(ctx: QueryCtx, me: Doc<'users'>) {
   const users = await Promise.all([...ids].slice(0, CREW_MAX * 2).map((id) => ctx.db.get(id)));
   return users
     .filter((u) => u !== null)
-    .filter((u) => !blocked(me, u))
+    .filter((u) => !blocked(me, u) && !u.bannedAt && !tooYoung(u, now))
     .slice(0, CREW_MAX);
 }
+
+/** Crew members `me` was not told about yet (`crew.seen`). Crew comes by itself, so this is how a person hears of it. */
+const freshIn = (me: Doc<'users'>, crew: Doc<'users'>[]) => crew.filter((u) => !me.crewSeen?.includes(u._id));
 
 /** Crew screen and the strip in the Pläne tab. */
 export const list = query({
@@ -102,13 +119,31 @@ export const list = query({
     const me = await optionalUser(ctx);
     if (!me) return null;
     const crew = await crewOf(ctx, me);
+    const fresh = new Set<string>(freshIn(me, crew).map((u) => u._id));
     return {
       visible: me.crewVisible ?? true,
+      // Says they are under 14: no crew (docs/tech/AGE.md rule 11). The crew page says so.
+      young: tooYoung(me, Date.now()),
+      // `fresh`: new since the person last looked at their crew; those lead the list.
       members: crew
-        .map((u) => ({ _id: u._id, name: firstName(u.name) }))
+        .map((u) => ({ _id: u._id, name: firstName(u.name), fresh: fresh.has(u._id) }))
         .filter((u) => u.name)
-        .sort((a, b) => a.name.localeCompare(b.name)),
+        .sort((a, b) => Number(b.fresh) - Number(a.fresh) || a.name.localeCompare(b.name)),
     };
+  },
+});
+
+/**
+ * The person looked at their crew: everyone in it now counts as known. Crew membership is computed, so this list is
+ * the only thing that makes "new in your crew" show once per person and never again.
+ */
+export const seen = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireUser(ctx);
+    const fresh = freshIn(me, await crewOf(ctx, me));
+    if (fresh.length) await ctx.db.patch(me._id, { crewSeen: [...(me.crewSeen ?? []), ...fresh.map((u) => u._id)].slice(-SEEN_MAX) });
+    return null;
   },
 });
 
@@ -146,7 +181,7 @@ const byCrewToken = (ctx: QueryCtx, token: string) =>
 export const inviteLink = mutation({
   args: {},
   handler: async (ctx) => {
-    const me = await requireUser(ctx);
+    const me = await requireCrew(ctx);
     if (me.crewToken) return me.crewToken;
     const crewToken = newToken();
     await ctx.db.patch(me._id, { crewToken });
@@ -163,9 +198,11 @@ export const invite = query({
   handler: async (ctx, { token }) => {
     const [owner, me] = await Promise.all([byCrewToken(ctx, token), optionalUser(ctx)]);
     const name = firstName(owner?.name);
-    if (!owner || !name || (me && blocked(me, owner))) return null;
+    if (!owner || !name || owner.bannedAt || tooYoung(owner, Date.now()) || (me && blocked(me, owner))) return null;
     if (!me) return { name, state: 'open' as const };
     if (me._id === owner._id) return { name, state: 'mine' as const };
+    // The page says it; builds that don't know the word offer "Bin dabei", which `acceptInvite` refuses.
+    if (tooYoung(me, Date.now())) return { name, state: 'young' as const };
     return { name, state: (await crewOf(ctx, me)).some((u) => u._id === owner._id) ? ('crew' as const) : ('open' as const) };
   },
 });
@@ -174,10 +211,10 @@ export const invite = query({
 export const acceptInvite = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    const me = await requireUser(ctx);
+    const me = await requireCrew(ctx);
     const owner = await byCrewToken(ctx, token);
     // The same answer for a removed pair as for no link at all.
-    if (!owner || owner._id === me._id || blocked(me, owner)) throw new ConvexError('unknown link');
+    if (!owner || owner._id === me._id || owner.bannedAt || tooYoung(owner, Date.now()) || blocked(me, owner)) throw new ConvexError('unknown link');
     const [mine, theirs] = await Promise.all([linksOf(ctx, me._id), linksOf(ctx, owner._id)]);
     if (mine.some((l) => l.mateId === owner._id)) return null;
     if (mine.length >= LINKS_MAX || theirs.length >= LINKS_MAX) throw new ConvexError('too many');
@@ -355,9 +392,9 @@ export const out = query({
   args: { now: v.optional(v.number()) }, // the client's clock; older builds send none
   handler: async (ctx, { now }) => {
     const me = await optionalUser(ctx);
-    if (!me) return null;
+    if (!me || tooYoung(me, Date.now())) return null;
     const day = tonight(now);
-    const [mine, others, home, withIds] = await Promise.all([outRow(ctx, me._id, day), othersOut(ctx, me, day), homeRow(ctx, me._id, day), crewWith(ctx, me, day)]);
+    const [mine, others, home, withIds, crew] = await Promise.all([outRow(ctx, me._id, day), othersOut(ctx, me, day), homeRow(ctx, me._id, day), crewWith(ctx, me, day), crewOf(ctx, me)]);
     // The evening that decides when "Bin daheim" leads: mine, else the first one I joined.
     const eventId = mine?.eventId ?? others.find((o) => o.iJoined && o.event)?.event?._id;
     const event = eventId ? await ctx.db.get(eventId) : null;
@@ -368,6 +405,8 @@ export const out = query({
       home: home?.at ?? null,
       with: await namesOf(ctx, withIds, me),
       homeLeads: homeLeads(now ?? Date.now(), event),
+      // New in my crew since I last looked at it (`crew.seen`): Pläne says so once, and leads to the crew page.
+      fresh: freshIn(me, crew).map((u) => firstName(u.name)).filter(Boolean),
     };
   },
 });
@@ -379,7 +418,7 @@ export const out = query({
 export const setOut = mutation({
   args: { on: v.boolean(), eventId: v.optional(v.id('events')) },
   handler: async (ctx, { on, eventId }) => {
-    const me = await requireUser(ctx);
+    const me = await requireCrew(ctx);
     const day = tonight();
     const row = await outRow(ctx, me._id, day);
     const crew = await crewOf(ctx, me);
@@ -408,7 +447,7 @@ export const setOut = mutation({
 export const joinOut = mutation({
   args: { userId: v.id('users'), on: v.boolean() },
   handler: async (ctx, { userId, on }) => {
-    const me = await requireUser(ctx);
+    const me = await requireCrew(ctx);
     const row = await outRow(ctx, userId, tonight());
     if (!row || !(await crewOf(ctx, me)).some((u) => u._id === userId)) throw new ConvexError('not out');
     const has = row.joined.includes(me._id);
@@ -500,7 +539,7 @@ export const upcoming = query({
 export const again = mutation({
   args: { mateId: v.id('users'), eventId: v.id('events'), yes: v.boolean() },
   handler: async (ctx, { mateId, eventId, yes }) => {
-    const me = await requireUser(ctx);
+    const me = await requireCrew(ctx);
     const rows = await ctx.db
       .query('roundMates')
       .withIndex('by_user_event', (q) => q.eq('userId', me._id).eq('eventId', eventId))

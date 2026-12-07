@@ -82,6 +82,8 @@ export function CrewJoinPage({ token }: { token: string }) {
   let message: Parameters<typeof ScreenMessage>[0] | undefined;
   // A dead link still has a way on.
   if (invite === null) message = { icon: 'empty', title: t('social.crew.joinGone'), action: { label: t('common.toFeed'), onPress: () => router.replace('/') } };
+  // Says they are under 14: the crew starts at 14 (docs/tech/AGE.md rule 11).
+  else if (invite?.state === 'young') message = { icon: 'crew', title: t('social.crew.young'), body: t('social.crew.youngBody'), action: { label: t('common.toFeed'), onPress: () => router.replace('/') } };
   else if (invite?.state === 'mine') message = { icon: 'crew', title: t('social.crew.joinMine'), body: t('social.crew.joinMineBody'), action: toCrew };
   // `busy`, `accepted`: accepting flips the state to 'crew' a moment before this page is replaced.
   else if (invite?.state === 'crew' && !busy && !accepted) message = { icon: 'checked', title: t('social.crew.joinAlready', { name: invite.name }), action: toCrew };

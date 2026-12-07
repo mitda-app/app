@@ -17,6 +17,7 @@ import { DeviceSync } from '@/components/device-sync';
 import { InstallReferrer } from '@/components/install-referrer';
 import { Pulse } from '@/components/pulse';
 import { SetupGate } from '@/components/setup-gate';
+import { TermsAsk } from '@/screens/legal/sheets';
 import { TonightHint } from '@/components/tonight-hint';
 import { ToastProvider } from '@/components/toast';
 import { UpdateGate } from '@/components/update-gate';
@@ -30,6 +31,7 @@ import { Flags } from '@/utils/flags';
 import { reportError, withErrorReports } from '@/utils/error-reports';
 import { applyAppearance, savedAppearance } from '@/utils/prefs';
 import { Push } from '@/utils/push';
+import { HeimwegSync } from '@/live/heimweg-sync';
 import { HomeNudge } from '@/live/home-nudge';
 import { RoundLiveSync } from '@/live/round-live-sync';
 import { QuickActionRoutes } from '@/utils/quick-actions';
@@ -95,11 +97,14 @@ function RootLayout() {
       <Pulse />
       <ResumeInvite />
       <SetupGate />
+      <TermsAsk />
       <InstallReferrer />
       <TonightHint />
       {/* Push token + tapped notifications; web has no push. */}
       {process.env.EXPO_OS === 'web' ? null : <Push />}
       {process.env.EXPO_OS === 'web' ? null : <RoundLiveSync />}
+      {/* The night's Heimweg without its page open: live surface, its push token, the arrival nudge (docs/tech/TRANSIT.md). */}
+      {process.env.EXPO_OS === 'web' ? null : <HeimwegSync />}
       {process.env.EXPO_OS === 'ios' ? <WidgetSync /> : null}
       <QuickActionRoutes />
       {/* Web: the tab's title follows the page (docs/tech/SEO.md). */}
@@ -137,6 +142,9 @@ function RootLayout() {
           />
           {/* Switch region (Account; only offered with 2+ regions). */}
           <Stack.Screen name="region" options={{ title: t('account.region'), ...sheetScreenOptions }} />
+          {/* What the legal texts promise (docs/tech/LEGAL.md): consent to changed terms, the account's data as a file. */}
+          <Stack.Screen name="terms-update" options={{ title: t('privacy.terms.row'), ...sheetScreenOptions }} />
+          <Stack.Screen name="my-data" options={{ title: t('privacy.data.row'), ...sheetScreenOptions }} />
           {/* confirm(): our "are you sure?" sheet, never a native alert. */}
           <Stack.Screen name="confirm" options={sheetScreenOptions} />
           {/* The admin chat's Antwort-Knöpfe and saved replies (src/screens/manage/admin/chat-sheet). */}
@@ -175,6 +183,7 @@ function RootLayout() {
             options={{ title: t('social.rounds.open'), ...sheetScreenOptions }}
           />
           <Stack.Screen name="round/edit" options={{ title: t('social.rounds.meetHeading'), ...sheetScreenOptions }} />
+          <Stack.Screen name="round/help" options={{ title: t('social.rounds.help.row'), ...sheetScreenOptions }} />
           <Stack.Screen name="r/[id]" options={{ title: t('social.rounds.roundHeading'), ...linkPage }} />
           <Stack.Screen
             name="save"

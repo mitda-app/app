@@ -13,7 +13,9 @@ export const cardUrl = (token: string) => `${SITE}/card?t=${encodeURIComponent(t
 /** The two pictures of an Instagram story (convex/card.tsx `story`): an event (`e`) or an open round (`r`). */
 export const storyUrl = (kind: 'e' | 'r', id: string, part: 'bg' | 'sticker') => `${SITE}/story?k=${kind}&id=${encodeURIComponent(id)}&p=${part}`;
 
-export type VoteError = 'rate limited' | 'plan closed' | 'network' | 'other';
+// The backend's refusals (convex/plans.ts `vote`) the vote page has a line of its own for, the network, and the rest.
+const REFUSALS = ['rate limited', 'plan closed', 'plan over', 'plan full', 'name 1–30 chars', 'bad words', 'no contact'] as const;
+export type VoteError = (typeof REFUSALS)[number] | 'network' | 'other';
 
 /**
  * Votes go through an HTTP action, which can see the IP for the rate limit. The access token links the vote to an account.
@@ -32,14 +34,14 @@ export async function postVote(
     });
     if (res.ok) return null;
     const { error } = (await res.json().catch(() => ({}))) as { error?: string };
-    return error === 'rate limited' || error === 'plan closed' ? error : 'other';
+    return REFUSALS.find((refusal) => refusal === error) ?? 'other';
   } catch {
     return 'network';
   }
 }
 
 /** "Stimmt was nicht?" goes through an HTTP action too (per-IP rate limit). Throws the backend's reason, as a mutation would. */
-export async function postReport(body: { kind: 'event' | 'place'; id: string; reason: string; note?: string; email?: string }, accessToken: string | null) {
+export async function postReport(body: { kind: 'event' | 'place'; id: string; reason: string; note?: string; email?: string; name?: string; goodFaith?: boolean }, accessToken: string | null) {
   const res = await fetch(`${SITE}/report`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}) },

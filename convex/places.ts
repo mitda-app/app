@@ -4,11 +4,11 @@ import { query } from './_generated/server';
 import { siteOf } from './feed';
 import { townName } from './cities';
 import { signals } from './lib/awareness';
-import { activeDeal, publicDeal } from './lib/deals';
+import { dealOn, publicDeal } from './lib/deals';
 import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
 import { cardTime, carried, MAX_RUN_MS } from './lib/span';
-import { DAY } from './lib/time';
+import { CITY_TZ, DAY } from './lib/time';
 
 const UPCOMING_DAYS = 14;
 
@@ -20,7 +20,9 @@ export const get = query({
     const place = placeId ? await ctx.db.get(placeId) : null;
     if (!place || place.status !== 'published') return null;
 
-    const deal = await activeDeal(ctx, place._id);
+    // The deal guests get right now, never one past or before its dates (lib/deals.ts).
+    const city = await ctx.db.get(place.cityId);
+    const deal = await dealOn(ctx, place._id, now, city?.timezone ?? CITY_TZ);
     // Its own events only (a city's changes elsewhere leave this page's cache alone); a festival still running counts, as in the feed.
     const upcoming = (
       await ctx.db
@@ -48,7 +50,7 @@ export const get = query({
       proof: proofOf(place, place.tier ?? 'normal', now),
       tonightUntil: place.tonightUntil ?? null, // "Heute was los" until then (HYPE.md "Live signals")
       ...(await imageFor(ctx, place)),
-      deal: deal ? publicDeal(deal) : null,
+      deal: deal ? publicDeal(deal, place) : null,
       events: upcoming.map((e) => ({ _id: e._id, title: e.title, categories: e.categories, ...cardTime(e, now, Infinity, now), isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null })),
     };
   },

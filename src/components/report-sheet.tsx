@@ -9,7 +9,7 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { EMAIL_MAX, isEmail, NOTE_MAX, reasonsFor, ROUND_REASONS, type Reason, type ReportKind } from '@convex/lib/report';
+import { EMAIL_MAX, isEmail, NAME_MAX, NOTE_MAX, reasonsFor, ROUND_REASONS, type Reason, type ReportKind } from '@convex/lib/report';
 import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section } from '@/components/form';
 import { Appear, slide } from '@/components/motion';
@@ -42,8 +42,10 @@ export function ReportSheet(props: { kind: ReportKind; id: string; name?: string
   const [reason, setReason] = useState<string>();
   const [note, setNote] = useState('');
   const [email, setEmail] = useState('');
+  const [name, setName] = useState('');
   const [sent, setSent] = useState(false);
-  // The DSA notice (Art. 16): a written reason is required, an email is welcome.
+  // The DSA notice (Art. 16): a written reason is required; name and email are welcome (Art. 16(2)(c)), and sending
+  // carries the good-faith statement shown above the button (Art. 16(2)(d)). The everyday reasons get none of it.
   const dsa = reason === 'illegal';
   const mail = dsa ? email.trim() : '';
 
@@ -54,7 +56,7 @@ export function ReportSheet(props: { kind: ReportKind; id: string; name?: string
     const send =
       props.kind === 'round'
         ? () => reportRound({ roundId: id as Id<'rounds'>, userId: props.about as Id<'users'> | undefined, reason, note: text })
-        : () => postReport({ kind: props.kind, id, reason: reason as Reason, note: text, email: mail || undefined }, accessToken);
+        : () => postReport({ kind: props.kind, id, reason: reason as Reason, note: text, email: mail || undefined, ...(dsa && { name: name.trim() || undefined, goodFaith: true }) }, accessToken);
     if (await run(send)) {
       setSent(true);
       noteReview('report');
@@ -73,17 +75,22 @@ export function ReportSheet(props: { kind: ReportKind; id: string; name?: string
       subtitle={props.kind === 'round' ? t('social.rounds.reportBody') : props.name ? t('report.bodyNamed', { name: props.name }) : t('report.body')}
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode={process.env.EXPO_OS === 'ios' ? 'interactive' : 'on-drag'}>
-      <Section>
+      <Section footer={dsa ? t('report.goodFaith') : undefined}>
         <ChoiceChips single options={reasons} value={reason ? [reason] : []} onChange={([r]) => setReason(r)} />
         <Field label={t(dsa ? 'report.noteIllegal' : 'report.note')} value={note} onChangeText={setNote} placeholder={props.kind === 'round' || dsa ? undefined : t('report.notePlaceholder')} multiline maxLength={NOTE_MAX} />
         {dsa ? (
-          <Appear>
+          <Appear key="name">
+            <Field label={t('report.name')} hint={t('report.nameHint')} value={name} onChangeText={setName} autoComplete="name" maxLength={NAME_MAX} />
+          </Appear>
+        ) : null}
+        {dsa ? (
+          <Appear key="email">
             <Field label={t('report.email')} hint={t('report.emailHint')} value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" maxLength={EMAIL_MAX} />
           </Appear>
         ) : null}
       </Section>
-      {/* The email field comes and goes above: the button glides with the section's edge. The error line takes room
-          only while it shows, and the button glides down for it. Not ready (no reason, or the DSA notice without its
+      {/* The name and email fields and the good-faith line come and go above: the button glides with the section's edge.
+          The error line takes room only while it shows, and the button glides down for it. Not ready (no reason, or the DSA notice without its
           reason in words): the button is off, so there is nothing to explain. */}
       <Animated.View layout={slide} style={{ gap: space.sm }}>
         <StatusLine text={error} error />

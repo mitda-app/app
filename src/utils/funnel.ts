@@ -4,6 +4,7 @@ import type { FUNNEL_STEPS } from '@convex/lib/plan';
 import { dayOf, type UseStep } from '@convex/lib/pulse';
 import { savedCity } from '@/hooks/use-city';
 import { appStore } from '@/utils/app-store';
+import { countingOn } from '@/utils/counting';
 import { exposed, goalsReached, parseJson, parseSeen, type Seen } from '@/utils/flags-core';
 import { CONVEX_HTTP as SITE } from '@/utils/origins';
 
@@ -13,10 +14,11 @@ export type FunnelStep = (typeof FUNNEL_STEPS)[number];
 /**
  * One anonymous count for a step of the vote page's funnel (docs/tech/CONVERSION.md). Fire and forget: never throws,
  * nothing to await. `keepalive` lets it finish when the page is left right after (the way to a store). `city`: a region's
- * slug, for the steps counted per region (`trackUse`).
+ * slug, for the steps counted per region (`trackUse`). Sends nothing while "Nutzung mitzählen" is off (`utils/counting.ts`).
  */
 export function track(step: FunnelStep | `x:${string}`, city?: string): void {
   try {
+    if (!countingOn()) return;
     fetch(`${SITE}/funnel`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ step, city }), keepalive: true }).catch(() => {});
   } catch {
     // No fetch, no base URL: a missing count is fine.

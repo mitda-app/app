@@ -5,7 +5,7 @@ import { ConvexError, v } from 'convex/values';
 
 import type { Doc, Id, TableNames } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { authUserId, requireAdmin, requireRole, requireUser } from './lib/access';
+import { authUserId, membershipOf, requireAdmin, requireRole, requireUser } from './lib/access';
 import { dealValidAt } from './lib/deals';
 import { deviceKey, deviceStatus } from './lib/device';
 import { flagOn } from './flags';
@@ -15,6 +15,7 @@ import {
   activated,
   checkId,
   CLAIM_MS,
+  counted,
   dealCap,
   guestLimit,
   locationVerdict,
@@ -66,7 +67,7 @@ const titleOf = (deal: Doc<'deals'> | null | undefined, alcoholFree: boolean) =>
 async function withNames(ctx: QueryCtx, rows: Row[]) {
   const [deals, places] = await Promise.all([byId(ctx, rows.map((r) => r.dealId)), byId(ctx, rows.map((r) => r.placeId))]);
   const perDeal = (now: number) =>
-    [...group(rows, (r) => r.dealId)]
+    [...group(rows.filter(counted), (r) => r.dealId)]
       .map(([dealId, rs]) => ({
         dealId,
         title: deals.get(dealId)?.title ?? null,
@@ -85,6 +86,7 @@ async function withNames(ctx: QueryCtx, rows: Row[]) {
     groupSize: r.groupSize,
     alcoholFree: r.alcoholFree,
     showUntil: r.showUntil ?? 0,
+    trial: r.trial ?? false, // the venue's own team trying the flow: shown marked, counted nowhere
   });
   return { deals, places, perDeal, row };
 }
@@ -111,11 +113,14 @@ async function limitRows(ctx: QueryCtx, deal: Doc<'deals'>, userId: Id<'users'>,
   return { guest, cap, mine, others, all: cap ? await capRows(ctx, deal._id, cap, night) : [] };
 }
 
-const capRows = (ctx: QueryCtx, dealId: Id<'deals'>, cap: Limit, night: string) =>
-  ctx.db
-    .query('redemptions')
-    .withIndex('by_deal_day', (q) => q.eq('dealId', dealId).gte('day', periodStart(cap.period, night)))
-    .take(LIMIT_SCAN);
+// A trial takes nothing out of the venue's total: its team trying the flow must not use up the guests' spots.
+const capRows = async (ctx: QueryCtx, dealId: Id<'deals'>, cap: Limit, night: string) =>
+  (
+    await ctx.db
+      .query('redemptions')
+      .withIndex('by_deal_day', (q) => q.eq('dealId', dealId).gte('day', periodStart(cap.period, night)))
+      .take(LIMIT_SCAN)
+  ).filter((r) => !r.trial);
 
 /** Where a guest stands with a deal: the open claim or live activation, spots left, and when they may claim again. */
 function standing(rows: Awaited<ReturnType<typeof limitRows>>, now: number, night: string) {
@@ -169,6 +174,8 @@ export const claim = mutation({
     if (s.left === 0) throw new ConvexError('sold out');
     // Counts new claims only: a throw above rolls the counter back, and reopening returned earlier.
     await hit(ctx, 'redeem:' + user._id, 10, HOUR);
+    // The venue's own team, or one of us, trying the flow: a trial (lib/redeem.ts `counted`).
+    const trial = !!user.isAdmin || (!!place.organizerId && !!(await membershipOf(ctx, user._id, place.organizerId)));
 
     return ctx.db.insert('redemptions', {
       dealId,
@@ -182,6 +189,7 @@ export const claim = mutation({
       day: night,
       claimedUntil: now + CLAIM_MS,
       deviceKey: device,
+      ...(trial && { trial: true as const }),
     });
   },
 });
@@ -347,6 +355,7 @@ export const staffLive = query({
           nameHint: ((r.userId && users.get(r.userId)?.name) || '').trim().slice(0, 2) || null,
           // A weak location signal at activation: staff look twice at the sign and the code.
           unsure: r.locationFlag !== undefined,
+          trial: r.trial ?? false,
         })),
       ),
     };
@@ -425,12 +434,13 @@ export const forOrganizer = query({
     const rows = raw.filter(activated); // claims aren't visits yet
     const { perDeal, row } = await withNames(ctx, rows);
     const day = city && nightOf(now, city.timezone);
+    // The list shows a trial (marked); the numbers leave it out.
     const today = rows.filter((r) => r.day === day).map((r) => ({ ...row(r), live: (r.showUntil ?? 0) > now }));
-    const t = tally(rows, now);
+    const t = tally(rows.filter(counted), now);
     return {
       today,
       counts: {
-        today: today.length,
+        today: today.filter((r) => !r.trial).length,
         week: t.week,
         month: t.month,
         // Over 30 days, one decimal; null without redemptions.
@@ -455,7 +465,7 @@ export const adminStats = query({
     )
       .order('desc')
       .take(SCAN);
-    const rows = raw.filter(activated);
+    const rows = raw.filter(counted);
     const { perDeal } = await withNames(ctx, rows);
     const byOrganizer = group(rows, (r) => r.organizerId ?? null);
     const organizers = await byId(ctx, [...byOrganizer.keys()].flatMap((id) => (id ? [id] : [])));

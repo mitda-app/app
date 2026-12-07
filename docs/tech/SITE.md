@@ -137,7 +137,7 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 - **The rail and the count load in the browser**, after the page is shown. A route `loader` could put them into the server's HTML if search engines should see tonight's events.
 - **The venue page says "Sie", the join form behind it says "du".** Decided 2026-12-07: Sie until the account exists ([BRAND.md](../design/BRAND.md#address)). The public form on `/for-places` says Sie; the join form in the app is behind a sign-in and says du.
 - **The cookie is a preference, not a login.** The privacy text lists it; have the lawyer confirm it counts as necessary ([LEGAL.md](LEGAL.md)).
-- **The board's "läuft" state never shows**: `feed.list` does not return events that have already started, nor their `endsAt`. That needs a backend decision.
+- **The board's "läuft" state**: since 1.45 `feed.list` keeps an event that has started until it is over and returns its `endsAt` ([RANKING.md](RANKING.md#several-days)). The board still counts a running event by the default length (`board-rows.ts`); read the row's `endsAt` there.
 - **Two alcohol rules**: the hero drops an event with any alcohol category, while picks drops only events whose categories are all alcohol. Align them.
 - **The picks band lifts itself over the band above** with a `:has()` selector (so a thrown sticker stays on top). A `zIndex` on `Band` would be cleaner.
 - **The board, picks and phone screens load in the browser.** The hero and board keep their room meanwhile.

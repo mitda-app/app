@@ -1,0 +1,177 @@
+// "Meine Daten" (GDPR Art. 15 and 20, docs/tech/LEGAL.md "Data access"): everything tied to one account, as a JSON
+// text a person can read. German labels, since the privacy text is German. Other people appear only where the person
+// already sees them (the crew's first names); secrets (tokens, device hashes) are left out.
+import { components } from './_generated/api';
+import type { Doc, Id } from './_generated/dataModel';
+import type { MutationCtx } from './_generated/server';
+
+const iso = (ms: number | undefined) => (ms === undefined ? undefined : new Date(ms).toISOString());
+const GONE = '(gelöscht)';
+
+/** Called by `users.exportData`, which checks who asks and how often. */
+export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<string> {
+  const user = await ctx.db.get(userId);
+  if (!user) return '{}';
+  const titles = new Map<string, Promise<string>>();
+  /** An event's title, or the name of a place, venue, series or person (first name). Read once per id. */
+  const named = (table: 'events' | 'places' | 'organizers' | 'eventSeries' | 'users', id: string | undefined) => {
+    if (!id) return undefined;
+    if (!titles.has(id)) {
+      const docId = ctx.db.normalizeId(table, id);
+      titles.set(
+        id,
+        (async () => {
+          const doc = docId && (await ctx.db.get(docId));
+          if (!doc) return GONE;
+          return ('title' in doc ? doc.title : doc.name?.trim().split(/\s+/)[0]) || GONE;
+        })(),
+      );
+    }
+    return titles.get(id);
+  };
+  const item = (x: { eventId?: string; placeId?: string }) => (x.eventId ? named('events', x.eventId) : named('places', x.placeId));
+  const all = <T>(rows: T[], out: (row: T) => Promise<Record<string, unknown>> | Record<string, unknown>) => Promise.all(rows.map(out));
+  const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks'>(table: T, n: number) =>
+    // Each of these has a `by_user` index that starts with the user.
+    (ctx.db.query(table) as any).withIndex('by_user', (q: any) => q.eq('userId', userId)).order('desc').take(n) as Promise<Doc<T>[]>;
+
+  // shortcut: the newest rows per table up to these caps (as account deletion, convex/users.ts); page the export if an account ever has more.
+  const [emails, plans, votes, lists, evenings, follows, crewLinks, crewOut, crewHome, rounds, roundMembers, roundSays, roundMates, roundLive, visits, redemptions, reports, devices, pushTokens, notifications, memberships, requests] =
+    await Promise.all([
+      ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId }),
+      ctx.db.query('plans').withIndex('by_creator', (q) => q.eq('creatorId', userId)).order('desc').take(500),
+      by('votes', 2000),
+      ctx.db.query('lists').withIndex('by_owner', (q) => q.eq('ownerId', userId)).take(200),
+      ctx.db.query('evenings').withIndex('by_creator', (q) => q.eq('creatorId', userId)).order('desc').take(500),
+      by('follows', 1000),
+      by('crewLinks', 500),
+      ctx.db.query('crewOut').withIndex('by_user_day', (q) => q.eq('userId', userId)).take(50),
+      ctx.db.query('crewHome').withIndex('by_user_day', (q) => q.eq('userId', userId)).take(50),
+      ctx.db.query('rounds').withIndex('by_host', (q) => q.eq('hostId', userId)).take(200),
+      by('roundMembers', 200),
+      by('roundSays', 200),
+      ctx.db.query('roundMates').withIndex('by_pair', (q) => q.eq('userId', userId)).take(1000),
+      by('roundLive', 50),
+      ctx.db.query('visits').withIndex('by_user_day', (q) => q.eq('userId', userId)).order('desc').take(2000),
+      by('redemptions', 1000),
+      by('reports', 500),
+      by('devices', 50),
+      by('pushTokens', 50),
+      by('notifications', 1000),
+      by('memberships', 50),
+      by('requests', 200),
+    ]);
+
+  const data = {
+    Hinweis: [
+      `Alles, was mitda zu deinem Konto gespeichert hat. Stand: ${iso(Date.now())}. Zeiten sind in UTC.`,
+      'Die Namen der Felder sind deutsch, einzelne Werte sind Kürzel aus der App (zum Beispiel „open“ für offen).',
+      'Nicht enthalten, weil es nur auf deinem Gerät liegt: dein Zuhause für den Heimweg, deine Gast-Kennung, deine Einstellungen.',
+      'Nicht enthalten, aber auf Anfrage per Mail an hallo@mitda.de: die Kennung deiner Anmeldung mit Apple oder Google, Einträge im Sicherheitsprotokoll und, wenn du zum Team eines Places gehörst, das Änderungsprotokoll.',
+      'Andere Personen stehen hier nur, wo du sie in der App ohnehin siehst.',
+    ],
+    Konto: {
+      Name: user.name,
+      'E-Mail-Adressen': emails.map((e: { email: string }) => e.email),
+      'Angelegt am': iso(user._creationTime),
+      'Einrichtung abgeschlossen am': iso(user.setupDoneAt),
+      Interessen: user.allInterests ? 'alle' : user.interests,
+      Geburtsmonat: user.birthYear ? `${user.birthYear}-${String(user.birthMonth ?? 1).padStart(2, '0')}` : undefined,
+      'Zuerst angegebener Geburtsmonat': user.birthLocked ? `${user.birthLocked.year}-${String(user.birthLocked.month).padStart(2, '0')}` : undefined,
+      'Wochenend-Drop': user.dropOptIn ?? false,
+      'Crew sieht, was ich mir merke': user.crewVisible ?? true,
+      'Weniger davon': user.less && {
+        Kategorien: user.less.categories,
+        Places: await Promise.all(user.less.places.map((id) => named('places', id))),
+        Reihen: await Promise.all(user.less.series.map((id) => named('eventSeries', id))),
+      },
+      'Nutzungsbedingungen zugestimmt': user.terms && { Version: user.terms.version, Am: iso(user.terms.at) },
+      'Aus meiner Crew entfernt': user.crewRemoved?.length ? `${user.crewRemoved.length} Personen` : undefined,
+      'Gesperrt seit': iso(user.bannedAt),
+    },
+    Pläne: await all(plans, async (p) => ({
+      'Erstellt am': iso(p._creationTime),
+      Status: p.status,
+      'Mein Name im Plan': p.creatorName,
+      Optionen: await Promise.all([...p.eventIds.map((id) => named('events', id)), ...(p.placeIds ?? []).map((id) => named('places', id))]),
+      Abend: iso(p.at),
+      Ergebnis: await item({ eventId: p.winnerId, placeId: p.winnerPlaceId }),
+    })),
+    Stimmen: await all(votes, async (v) => ({ 'Abgegeben am': iso(v._creationTime), 'Mein Name': v.displayName, Für: (await item(v)) ?? 'Ich kann diesmal nicht' })),
+    Listen: await all(lists, async (l) => ({
+      Titel: l.title,
+      'Erstellt am': iso(l._creationTime),
+      Einträge: await Promise.all(l.items.map((i) => named(i.kind === 'event' ? 'events' : 'places', i.id))),
+    })),
+    'Gespeicherte Abende': await all(evenings, async (e) => ({
+      'Erstellt am': iso(e._creationTime),
+      'Mein Name': e.creatorName,
+      Stationen: await Promise.all(e.stops.map(async (s) => ({ Was: await named(s.kind === 'event' ? 'events' : 'places', s.id), Um: iso(s.at) }))),
+    })),
+    'Folge ich': await all(follows, async (f) => ({ Seit: iso(f._creationTime), Wem: await (f.placeId ? named('places', f.placeId) : named('organizers', f.organizerId)) })),
+    Crew: {
+      'Per Link verbunden mit': await all(crewLinks, async (c) => ({ Seit: iso(c._creationTime), Vorname: await named('users', c.mateId) })),
+      'Heute unterwegs': await all(crewOut, async (o) => ({ Nacht: o.day, Wo: await named('events', o.eventId), 'Dabei aus der Crew': o.joined.length })),
+      'Bin daheim': crewHome.map((h) => ({ Nacht: h.day, Um: iso(h.at) })),
+    },
+    'Offene Runden': {
+      'Von mir': await all(rounds, async (r) => ({
+        Event: await named('events', r.eventId),
+        Beginn: iso(r.startsAt),
+        'Wir sind': r.groupSize,
+        'Freie Plätze': r.spots,
+        Stichworte: r.tags,
+        'Nur für die Crew': r.crewOnly ?? false,
+        Treffpunkt: r.meet,
+        Erkennungszeichen: r.sign,
+      })),
+      'Angefragt oder dabei': await all(roundMembers, async (m) => {
+        const round = await ctx.db.get(m.roundId);
+        return { Event: round ? await named('events', round.eventId) : GONE, Seit: iso(m._creationTime), Status: m.status };
+      }),
+      'Kurze Nachrichten am Abend': roundSays.map((s) => ({ Nachricht: s.say, Um: iso(s.at) })),
+      'Gerne wieder?': await all(roundMates, async (m) => ({ Nacht: m.day, Event: await named('events', m.eventId), 'Meine Antwort': m.wanted === undefined ? 'offen' : m.wanted ? 'ja' : 'nein' })),
+    },
+    'Wie war’s?': await all(visits, async (v) => ({ Nacht: v.day, Wo: await item(v), 'Woran wir es erkannt haben': v.hint, 'Meine Antwort': v.rating ?? 'offen' })),
+    // After 90 days a redemption loses its link to the account (redemptions.anonymize), so only newer ones are here.
+    'Eingelöste Deals': await all(redemptions, async (r) => ({
+      Nacht: r.day,
+      Place: await named('places', r.placeId),
+      Deal: r.perk,
+      Bedingung: r.condition,
+      Personen: r.groupSize,
+      Alkoholfrei: r.alcoholFree,
+      'Aktiviert am': iso(r.activatedAt),
+      'Hinweis zum Standort': r.locationFlag,
+    })),
+    Meldungen: await all(reports, async (r) => ({
+      'Gemeldet am': iso(r._creationTime),
+      Über: r.kind === 'round' ? r.context : await named(r.kind === 'event' ? 'events' : 'places', r.targetId),
+      Grund: r.reason,
+      Notiz: r.note,
+      Name: r.name,
+      'E-Mail': r.email,
+      Status: r.status,
+      'Erledigt am': iso(r.resolvedAt),
+    })),
+    // The device hash and the push token are left out: they are keys, not something to read.
+    Geräte: devices.map((d) => ({ Plattform: d.platform, 'Zuletzt genutzt': iso(d.lastSeen), 'Als echtes Gerät bestätigt': d.attested ?? false })),
+    'Mitteilungen aufs Handy': [...pushTokens, ...roundLive].map((p) => ({ Plattform: p.platform, 'Angemeldet am': iso(p._creationTime), Wofür: 'roundId' in p ? 'Runde auf dem Sperrbildschirm' : 'Push' })),
+    'Mitteilungen in der App': notifications.map((n) => ({ Am: iso(n._creationTime), Art: n.kind, Über: n.title, Text: n.detail, 'Gelesen am': iso(n.readAt) })),
+    'Mein Place': {
+      Teams: await all(memberships, async (m) => ({ Place: await named('organizers', m.organizerId), Rolle: m.role, Seit: iso(m._creationTime) })),
+      Anfragen: requests.map((r) => ({
+        'Gestellt am': iso(r._creationTime),
+        Art: r.kind,
+        Place: r.venueName,
+        Adresse: r.address,
+        Ansprechperson: r.contactName,
+        Kontakt: r.contact,
+        Nachricht: r.message,
+        Status: r.status,
+        Absagegrund: r.rejectReason,
+      })),
+    },
+  };
+  return JSON.stringify(data, null, 2);
+}

@@ -15,46 +15,48 @@ import { queryClock } from '@/utils/clock';
 export type Range = Exclude<FeedRange, 'week'>;
 export const RANGES: Range[] = ['tonight', 'tomorrow', 'weekend', 'day2', 'day3', 'day4', 'day5', 'day6'];
 
-// One city for now; every label is in its time, not the device's (same as utils/format.ts).
+// Every label is in the region's time, not the device's: `tz` is the region's (`useCity().city?.timezone`), and the
+// launch region's until that has loaded. shortcut: weekday names and clock times still come from utils/format.ts,
+// which formats in the launch region's zone; give it the zone too with the first region in another one.
 
 /** Noon of the day a single-night range starts on; null for the weekend. */
-const dayOf = (range: Range, now: number) => {
+export const dayOf = (range: Range, now: number, tz = TZ) => {
   const n = nightOffset(range);
-  return n === null ? null : nightDay(n, now, TZ);
+  return n === null ? null : nightDay(n, now, tz);
 };
 /** Before 06:00 "tonight" is the rest of last night, so the names shift by one: Jetzt · Heute · Morgen (= day2). */
-const lateNight = (now: number) => wallClock(now, TZ).h < NIGHT_CUT_H;
+const lateNight = (now: number, tz = TZ) => wallClock(now, tz).h < NIGHT_CUT_H;
 type Name = 'lateNight' | 'today' | 'tonight' | 'tomorrow' | 'weekend';
 const LATE_NAMES: Partial<Record<Range, Name>> = { tonight: 'lateNight', tomorrow: 'tonight', day2: 'tomorrow', weekend: 'weekend' };
 // The order shifts with the names, so the weekend never sits between Heute and Morgen.
 const LATE_RANGES: Range[] = ['tonight', 'tomorrow', 'day2', 'weekend', 'day3', 'day4', 'day5', 'day6'];
 /** The strip's order at `now`. */
-export const rangesAt = (now: number) => (lateNight(now) ? LATE_RANGES : RANGES);
+export const rangesAt = (now: number, tz = TZ) => (lateNight(now, tz) ? LATE_RANGES : RANGES);
 /** Today is "Heute" until the evening, then "Heute Abend". */
-export const isEvening = (now: number) => wallClock(now, TZ).h >= EVENING_H;
+export const isEvening = (now: number, tz = TZ) => wallClock(now, tz).h >= EVENING_H;
 /** The range's own name, or null when it is called by its weekday. */
-const nameOf = (range: Range, now: number): Name | null =>
-  lateNight(now) ? (LATE_NAMES[range] ?? null) : range.startsWith('day') ? null : range === 'tonight' && !isEvening(now) ? 'today' : (range as Name);
+const nameOf = (range: Range, now: number, tz = TZ): Name | null =>
+  lateNight(now, tz) ? (LATE_NAMES[range] ?? null) : range.startsWith('day') ? null : range === 'tonight' && !isEvening(now, tz) ? 'today' : (range as Name);
 
 /** The strip's entries: Heute · Morgen · Wochenende · Mi · Do … */
-export const dayOptions = (now: number) =>
-  rangesAt(now).map((range) => {
-    const name = nameOf(range, now);
+export const dayOptions = (now: number, tz = TZ) =>
+  rangesAt(now, tz).map((range) => {
+    const name = nameOf(range, now, tz);
     if (name) return { value: range, label: t(`feed.range.${name}`) };
-    const day = dayOf(range, now)!;
+    const day = dayOf(range, now, tz)!;
     return { value: range, label: formatDay(day), accessibilityLabel: formatDay(day, 'long') };
   });
 
 /** "Heute Abend, Felix." / "Samstag." */
-export function heroTitle(range: Range, now: number, name: string | undefined) {
-  const own = nameOf(range, now);
-  return t(`feed.${name ? 'heroNamed' : 'hero'}.${own ?? 'day'}`, { name, day: own ? undefined : formatDay(dayOf(range, now)!, 'long') });
+export function heroTitle(range: Range, now: number, name: string | undefined, tz = TZ) {
+  const own = nameOf(range, now, tz);
+  return t(`feed.${name ? 'heroNamed' : 'hero'}.${own ?? 'day'}`, { name, day: own ? undefined : formatDay(dayOf(range, now, tz)!, 'long') });
 }
 
 /** The timeline's group of an event: the time of day within one night, the day when the range spans several. */
-export function timeGroup(range: Range, startsAt: number) {
-  if (range === 'weekend') return formatDay(nightDay(0, startsAt, TZ), 'long');
-  const h = wallClock(startsAt, TZ).h;
+export function timeGroup(range: Range, startsAt: number, tz = TZ) {
+  if (range === 'weekend') return formatDay(nightDay(0, startsAt, tz), 'long');
+  const h = wallClock(startsAt, tz).h;
   return t(`feed.group.${h < NIGHT_CUT_H ? 'late' : h < 18 ? 'day' : h < 21 ? 'evening' : 'night'}`);
 }
 

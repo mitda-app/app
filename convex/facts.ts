@@ -34,7 +34,7 @@ async function sideOf(ctx: QueryCtx, user: Doc<'users'>, organizerId: Id<'organi
 // The part of a card that `expect` is compared on: from the stored row alone, the same for the query and the patch.
 const placeFields = (p: Doc<'places'>) => ({
   ...{ name: p.name, address: p.address, lat: p.lat, lng: p.lng, categories: p.categories, tags: p.tags, setting: p.setting, priceLevel: p.priceLevel },
-  ...{ hours: p.hours ?? null, description: p.description ?? null, website: p.website ?? null },
+  ...{ hours: p.hours ?? null, description: p.description ?? null, website: p.website ?? null, bookingUrl: p.bookingUrl ?? null, phone: p.phone ?? null },
   ...{ awareness: p.awareness ?? [], awarenessPending: p.awarenessPending ?? [], awarenessNote: p.awarenessNote ?? null },
 });
 
@@ -135,6 +135,8 @@ export const patchPlace = mutation({
     hours: v.optional(v.union(hoursValidator, v.null())), // null = unknown
     description: v.optional(v.string()), // '' clears
     website: v.optional(v.union(v.string(), v.null())), // admin only; null removes
+    bookingUrl: v.optional(v.union(v.string(), v.null())), // the Place's too, like `phone`; null removes
+    phone: v.optional(v.union(v.string(), v.null())),
     awareness: v.optional(v.array(v.string())), // every ticked signal
     image: v.optional(v.object(imageArgs)), // the picture group's state, whole
   },

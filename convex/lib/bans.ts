@@ -3,6 +3,7 @@
 import { components } from '../_generated/api';
 import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx, QueryCtx } from '../_generated/server';
+import { removeUserRounds } from '../rounds';
 import { normalEmail } from './loginCode';
 import { saltedHash } from './rateLimit';
 
@@ -32,11 +33,13 @@ export async function addBan(ctx: MutationCtx, kind: Doc<'bans'>['kind'], value:
  * blocked screen on its devices and the account is signed out everywhere; otherwise it stays signed in with its account
  * functions off (the app says so once per start, src/app/banned.tsx). `spread: false` bans only the account: a ban
  * caught from a shared device must not reach the friend's own phone and address (an admin who confirms the evasion
- * bans again in full).
+ * bans again in full). Every ban takes the account out of its open rounds (`removeUserRounds`).
  */
 export async function banUser(ctx: MutationCtx, userId: Id<'users'>, reason: string, by?: Id<'users'>, spread = true, full = false) {
   await ctx.db.patch(userId, { bannedAt: Date.now(), banFull: full || undefined });
   await addBan(ctx, 'user', userId, reason, by, full);
+  // Out of every round, and the rounds they host close: nobody keeps a meeting point with someone we banned.
+  await removeUserRounds(ctx, userId, true);
   if (spread) await spreadBan(ctx, userId, by, full);
   if (full) await revokeAllSessions(ctx, userId);
 }

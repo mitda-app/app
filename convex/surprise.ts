@@ -9,7 +9,7 @@ import { fitsAge } from './lib/age';
 import { cityBySlug } from './lib/city';
 import { dealValidAt } from './lib/deals';
 import { dealUntil, nightClock } from './lib/evening';
-import { covers, spans, type Hours } from './lib/hours';
+import { confirmedHours, covers, spans, type Hours } from './lib/hours';
 import { proofOf } from './lib/hype';
 import { hypeLevel } from './lib/rank';
 import { buildEvening, eventPriceLevel, placeStopType, type Candidate, type Vibe } from './lib/surprise';
@@ -56,8 +56,8 @@ export const build = query({
     const userId = await authUserId(ctx);
     const [places, events, rows, followed, active, walk] = await Promise.all([
       ctx.db.query('places').withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published')).take(CAP),
-      // What's on, as in the feed: a festival that is still running counts too (it joins from now on).
-      eventsIn(ctx, city._id, args.now, windowEnd),
+      // What's on, as in the feed: a festival that is still running counts too (it joins from now on). No exhibition of months: its evening is its place's hours.
+      eventsIn(ctx, city._id, args.now, windowEnd, { long: false }),
       forecast(ctx, city._id),
       userId ? followedIds(ctx, userId) : new Set<string>(),
       // One read for every active deal instead of one per place. shortcut: 1000 active deals in total; add cityId to deals past that.
@@ -84,7 +84,7 @@ export const build = query({
       ...[...published.values()].flatMap((p): Candidate[] => {
         const type = placeStopType(p.categories);
         return type
-          ? [{ id: p._id, kind: 'place', venue: p._id, type, lat: p.lat, lng: p.lng, start: null, end: null, setting: p.setting, categories: p.categories, price: p.priceLevel, dealAt: dealAt(p._id), open: openOf(p.hours), followed: followed.has(p._id), hype: hypeOf(p, p.tier ?? 'normal') }]
+          ? [{ id: p._id, kind: 'place', venue: p._id, type, lat: p.lat, lng: p.lng, start: null, end: null, setting: p.setting, categories: p.categories, price: p.priceLevel, dealAt: dealAt(p._id), open: openOf(confirmedHours(p.hours, day)), followed: followed.has(p._id), hype: hypeOf(p, p.tier ?? 'normal') }]
           : [];
       }),
       ...events

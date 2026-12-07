@@ -116,6 +116,9 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
   }
 
   const { viewer, hasRounds, rounds } = data;
+  // Says they are under 14: rounds start at 14 (docs/tech/AGE.md rule 11). No row that offers what they can't have;
+  // the age sheet and a round link say why.
+  if (viewer === 'young') return null;
   const openNew = () => router.push(`/round/new?event=${eventId}` as Href);
   // No round yet: the row is the way to open one, and no "Offene Runden" header over nothing.
   const line = t(hasRounds ? 'social.rounds.guestHas' : 'social.rounds.open');

@@ -9,7 +9,7 @@ import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-na
 
 import type { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
-import { ladder, leading } from '@convex/lib/plan';
+import { ladder, leading, MAX_VOTERS, planState } from '@convex/lib/plan';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
@@ -28,7 +28,7 @@ import { formatPrice, formatPriceLevel, formatShort } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName, savedName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
-import { postVote } from '@/utils/site';
+import { postVote, type VoteError } from '@/utils/site';
 
 export type PlanView = NonNullable<FunctionReturnType<typeof api.plans.get>>;
 
@@ -57,7 +57,25 @@ export function leaders(plan: PlanView) {
 }
 
 /** The plan's deal for this viewer: it follows its planner, and a guest known to be too young gets the alcohol-free variant. */
-const dealOf = (o: PlanView['options'][number], age: number | undefined) => (o.deal && dealFor(o.deal, age)?.deal) || null;
+export const dealOf = (o: Pick<PlanView['options'][number], 'deal'>, age: number | undefined) => (o.deal && dealFor(o.deal, age)?.deal) || null;
+
+/** Why the server did not take an answer, one honest line each: "try again" only where trying again can work. */
+const refusal = (failed: VoteError) =>
+  failed === 'rate limited'
+    ? t('vote.rateLimited')
+    : failed === 'plan closed'
+      ? t('vote.closed')
+      : failed === 'plan over'
+        ? t('ask.refusedOver')
+        : failed === 'plan full'
+          ? t('ask.full', { count: MAX_VOTERS })
+          : failed === 'name 1–30 chars'
+            ? t('ask.badName')
+            : failed === 'bad words' || failed === 'no contact'
+              ? t(failed === 'bad words' ? 'social.names.rude' : 'social.names.contact')
+            : failed === 'network'
+              ? t('ask.offline')
+              : t('vote.error');
 
 /** What one person says to a plan: the options they would come to, or that they can't come at all. */
 type Answer = { picks: string[]; out: boolean };
@@ -94,7 +112,7 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
     if (failed) {
       haptic.error();
       setTapped(undefined);
-      return setError(t(failed === 'rate limited' ? 'vote.rateLimited' : failed === 'plan closed' ? 'vote.closed' : 'vote.error'));
+      return setError(refusal(failed));
     }
     saveName(name);
     if (answer.out) track('out');
@@ -107,7 +125,8 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
   };
 
   const answer = (next: Answer) => {
-    if (plan?.status !== 'open') return;
+    // Fixed, or its evening is past: the page says so, nothing is sent.
+    if (plan?.status !== 'open' || planState(plan, Date.now()) === 'over') return;
     setError(undefined);
     if (!name && onNeedName) return onNeedName();
     if (!begun.current) track('tap');
@@ -158,7 +177,7 @@ export function useVote(token: string, plan: PlanView | null | undefined, onNeed
 }
 
 /** The names as they will read once the server has this person's tap: their own is added or taken out at once, never twice. */
-function withMe(names: string[], now: boolean, onServer: boolean, me: string) {
+export function withMe(names: string[], now: boolean, onServer: boolean, me: string) {
   if (now === onServer || !me) return names;
   if (now) return [...names, me];
   const i = names.indexOf(me);
@@ -222,6 +241,53 @@ function ShareBar({ share, lead }: { share: number; lead: boolean }) {
   );
 }
 
+/** How a picked answer looks: the card's fill, the text on it and the check. The web poster has its own. */
+export function usePick() {
+  const brand = useBrand();
+  return {
+    selectedBg: web ? brandSurface.cardSelected : brand.accentContainer,
+    selectedFg: web ? ('label' as const) : ('onAccentContainer' as const),
+    // A state, not an action: ink / flamingo on native, readable on the pink container in both schemes.
+    check: web ? brandSurface.blue : brand.selected,
+  };
+}
+
+/** "Ich kann diesmal nicht": the other answer, a card like the ones above it but one quiet line, with who can't come. */
+export function OutRow({ plan, vote }: { plan: PlanView; vote: ReturnType<typeof useVote> }) {
+  const { selectedBg, selectedFg, check } = usePick();
+  const outNames = withMe(plan.out, vote.out, plan.myOut, vote.who);
+  return (
+    <Appear style={cardSurface}>
+      <Touchable
+        row
+        onPress={vote.toggleOut}
+        accessibilityRole="checkbox"
+        accessibilityState={{ checked: vote.out }}
+        style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: vote.out ? selectedBg : colors.surface }}>
+        <View style={{ flex: 1, gap: space.xxs }}>
+          <ThemedText variant="subhead" tone={vote.out ? selectedFg : 'secondaryLabel'} style={vote.out ? bold : body}>
+            {t('vote.out')}
+          </ThemedText>
+          {outNames.length > 0 ? (
+            <Appear>
+              <Swap id={outNames.join()}>
+                <ThemedText variant="caption" tone="secondaryLabel" style={body}>
+                  {t('vote.outWho', { who: people(outNames), count: outNames.length })}
+                </ThemedText>
+              </Swap>
+            </Appear>
+          ) : null}
+        </View>
+        <Animated.View layout={slide}>
+          <Swap id={vote.out ? 'on' : 'off'}>
+            <Icon name={vote.out ? 'checked' : 'unchecked'} color={vote.out ? check : colors.tertiaryLabel} />
+          </Swap>
+        </Animated.View>
+      </Touchable>
+    </Appear>
+  );
+}
+
 /**
  * The options of a plan, live: picture, when and where, what it costs, a bar and the names of who would come (your own
  * at once), how far a group deal is, and a check for each one you picked (several are fine). Open: a tap picks, "Details"
@@ -230,21 +296,18 @@ function ShareBar({ share, lead }: { share: number; lead: boolean }) {
  * vote page). `onShare`: "Leute dazuholen" under an option you picked whose deal has a tier still ahead; it gets the
  * message to send, which carries that goal.
  */
-export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vote: ReturnType<typeof useVote>; flat?: boolean; onShare?: (text: string) => void }) {
+export function VoteOptions({ plan, vote, flat, onShare, over }: { plan: PlanView; vote: ReturnType<typeof useVote>; flat?: boolean; onShare?: (text: string) => void; over?: boolean }) {
   const router = useRouter();
   const brand = useBrand();
   const { age } = useAge();
-  const open = plan.status === 'open';
+  // `over`: the evening is past, so nothing can be picked any more (the vote page; the tab files such plans away).
+  const open = plan.status === 'open' && !over;
   // On a tie every option in front wears the colour: the bars say it is open.
   const front = open ? leaders(plan).map((o) => o._id) : [plan.winnerId];
   // Fixed: the winner first, the rest as they were.
   const options = open ? plan.options : [...plan.options].sort((a, b) => Number(b._id === plan.winnerId) - Number(a._id === plan.winnerId));
-  const selectedBg = web ? brandSurface.cardSelected : brand.accentContainer;
-  const selectedFg = web ? 'label' : 'onAccentContainer';
+  const { selectedBg, selectedFg, check } = usePick();
   const accent = web ? brandSurface.blue : brand.accent;
-  // A state, not an action: ink / flamingo on native, readable on the pink container in both schemes.
-  const check = web ? brandSurface.blue : brand.selected;
-  const outNames = withMe(plan.out, vote.out, plan.myOut, vote.who);
 
   return (
     // Nothing in here jumps: a name line that comes or goes grows its option, and everything below slides (`slide`).
@@ -376,37 +439,8 @@ export function VoteOptions({ plan, vote, flat, onShare }: { plan: PlanView; vot
           </Animated.View>
         );
       })}
-      {open && !flat ? (
-        // The other answer: a card like the options, so it reads as the last of them, but one quiet line.
-        <Appear style={cardSurface}>
-          <Touchable
-            row
-            onPress={vote.toggleOut}
-            accessibilityRole="checkbox"
-            accessibilityState={{ checked: vote.out }}
-            style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, backgroundColor: vote.out ? selectedBg : colors.surface }}>
-            <View style={{ flex: 1, gap: space.xxs }}>
-              <ThemedText variant="subhead" tone={vote.out ? selectedFg : 'secondaryLabel'} style={vote.out ? bold : body}>
-                {t('vote.out')}
-              </ThemedText>
-              {outNames.length > 0 ? (
-                <Appear>
-                  <Swap id={outNames.join()}>
-                    <ThemedText variant="caption" tone="secondaryLabel" style={body}>
-                      {t('vote.outWho', { who: people(outNames), count: outNames.length })}
-                    </ThemedText>
-                  </Swap>
-                </Appear>
-              ) : null}
-            </View>
-            <Animated.View layout={slide}>
-              <Swap id={vote.out ? 'on' : 'off'}>
-                <Icon name={vote.out ? 'checked' : 'unchecked'} color={vote.out ? check : colors.tertiaryLabel} />
-              </Swap>
-            </Animated.View>
-          </Touchable>
-        </Appear>
-      ) : null}
+      {/* The other answer, last of the cards. */}
+      {open && !flat ? <OutRow plan={plan} vote={vote} /> : null}
     </Animated.View>
   );
 }

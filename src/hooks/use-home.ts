@@ -2,7 +2,7 @@ import { useAction } from 'convex/react';
 import { useEffect, useState, useSyncExternalStore } from 'react';
 
 import { api } from '@convex/_generated/api';
-import type { HomeAnswer, LatLng } from '@convex/lib/transit';
+import type { HomeAnswer, LatLng, WayAnswer } from '@convex/lib/transit';
 import { askOnce } from '@/utils/ask-once';
 import { deviceValue } from '@/utils/device-value';
 import { guestToken, saveHome, savedHome, type HomeStop } from '@/utils/guest';
@@ -14,6 +14,7 @@ export function useHomeStop() {
   const home = useSyncExternalStore(device.subscribe, device.get, () => undefined);
   const setHome = (next: HomeStop | null) => {
     answers.clear();
+    ways.clear();
     device.set(next ?? undefined);
   };
   return { home, setHome };
@@ -23,7 +24,40 @@ export function useHomeStop() {
 const UNKNOWN: HomeAnswer = { kind: 'unknown' };
 const answers = askOnce<HomeAnswer>(UNKNOWN, (a) => a.kind === 'unknown');
 
-/** Last connection home from `from`, leaving no earlier than `after`. `answer` is undefined while loading. */
+// "Wann willst du los?": the answer for a chosen moment. `down` (the planner is not answering) is asked again sooner.
+const DOWN: WayAnswer = { kind: 'down' };
+const NONE: WayAnswer = { kind: 'none' };
+const ways = askOnce<WayAnswer>(DOWN, (a) => a.kind === 'down');
+
+/**
+ * The way home from `from` for the moment `at` (now, the event's end, a picked time): the first connection from then
+ * on and the night's last one. `answer` is undefined while loading; `retry` asks again at once (after `down`).
+ */
+export function useWay(from: LatLng | undefined, at: number) {
+  const { home } = useHomeStop();
+  const ask = useAction(api.transit.way);
+  const [tries, setTries] = useState(0);
+  const valid = !!from && !!home && Number.isFinite(from.lat) && Number.isFinite(from.lng) && Number.isFinite(at);
+  const key = valid ? `${from!.lat},${from!.lng}|${home!.lat},${home!.lng}|${Math.round(at / 60_000)}|${tries}` : '';
+  // In state, not read from the shared cache alone: see `useWayHome`.
+  const [got, setGot] = useState<{ key: string; answer: WayAnswer }>();
+  const [fromLat, fromLng, homeLat, homeLng] = [from?.lat, from?.lng, home?.lat, home?.lng];
+
+  useEffect(() => {
+    if (!key || ways.fresh(key)) return;
+    let live = true;
+    const args = { from: { lat: fromLat!, lng: fromLng! }, home: { lat: homeLat!, lng: homeLng! }, at, guestToken: guestToken() };
+    ways.ask(key, () => ask(args)).then((answer) => live && setGot({ key, answer }));
+    return () => {
+      live = false;
+    };
+  }, [key, fromLat, fromLng, homeLat, homeLng, at, ask]);
+
+  // Without a place position there is nothing to ask: "no way known" instead of a skeleton that never ends.
+  return { home, answer: !home ? undefined : !key ? NONE : got?.key === key ? got.answer : ways.get(key), retry: () => setTries((n) => n + 1) };
+}
+
+/** Last connection home from `from`, leaving no earlier than `after`: the plan cards' one line. `answer` is undefined while loading. */
 export function useWayHome(from: LatLng | undefined, after: number) {
   const { home } = useHomeStop();
   const ask = useAction(api.transit.home);

@@ -1,6 +1,6 @@
 // Date maths for the dashboard forms, in device-local time.
 // shortcut: venue timezone = device timezone (same as DateTimeField), upgrade when a second city in another timezone exists.
-import { DAY, endOf, HOUR } from '../../convex/lib/time.ts';
+import { DAY, endOf, HOUR, NIGHT_CUT_H } from '../../convex/lib/time.ts';
 
 export { DAY, HOUR };
 const two = (n: number) => String(n).padStart(2, '0');
@@ -17,6 +17,12 @@ export function nextWeekSameTime(ms: number, now: number): number {
 
 export const startOfDay = (ms: number) => new Date(ms).setHours(0, 0, 0, 0);
 export const endOfDay = (ms: number) => new Date(ms).setHours(23, 59, 59, 999);
+
+/**
+ * A moment on the day the night of `ms` belongs to (the 06:00 rule): "Deal für heute" made at 01:00 is for the night
+ * that is still running, so for yesterday's date and weekday. Use with `startOfDay`, `endOfDay`, `isoWeekday`.
+ */
+export const nightDay = (ms: number) => ms - NIGHT_CUT_H * HOUR;
 
 /** 1 = Mon … 7 = Sun. */
 export const isoWeekday = (ms: number) => new Date(ms).getDay() || 7;

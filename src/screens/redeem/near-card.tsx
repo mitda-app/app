@@ -65,6 +65,8 @@ export function useVenueNear(venue: Venue | null) {
   return {
     kind,
     meters: at && venue ? metersTo(at, venue) : null,
+    // The last position the card saw: activating falls back to it when a fresh one takes too long (./fix.ts).
+    fix,
     // Asked again while the OS still asks; after a hard no only the settings can change it.
     allow: () => void (perm?.canAskAgain ? request() : openSettings()),
   };
@@ -79,7 +81,8 @@ export function NearCard({ venue, near, error }: { venue: Venue | null; near: Re
   const brand = useBrand();
   const route = useRoute(venue);
   const { kind, meters, allow } = near;
-  const failed = !!error && kind !== 'near';
+  // The caller drops "too far" once the guest is there; any other error (no connection, no position) shows here too.
+  const failed = !!error;
   const routeButton = <Button variant="tonal" label={t('action.route')} onPress={route.open} />;
   const row: Row = failed
     ? { key: `error:${error}`, icon: 'warning', color: colors.destructive, title: t('redeem.claimed.near.failed'), subtitle: error, trailing: kind === 'far' ? routeButton : undefined }

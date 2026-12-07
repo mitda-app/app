@@ -1,19 +1,23 @@
 import { ConvexError, v } from 'convex/values';
 
 import { internal } from './_generated/api';
-import { internalMutation, mutation, query, type QueryCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { authUserId, optionalUser } from './lib/access';
 import type { Doc, Id } from './_generated/dataModel';
 import { dealFor } from './lib/age';
+import { cityBySlug } from './lib/city';
 import { dealAt, publicDeal } from './lib/deals';
+import { checkStops } from './lib/evening';
 import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
+import { publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
-import { checkName, checkToken, dealNews, leading, MAX_VOTE_ROWS, MAX_VOTERS, newShareToken, optionOf, owns, saneAt, tally, type Viewer } from './lib/plan';
-import { caller, countersOf, tryHit, tryHits } from './lib/rateLimit';
+import { checkName, checkToken, dealNews, isOver, leading, MAX_MANAGE_KEYS, MAX_MANAGERS, MAX_VOTE_ROWS, MAX_VOTERS, newest, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, tally, type Viewer } from './lib/plan';
+import { caller, countersOf, saltedHash, tryHit, tryHits } from './lib/rateLimit';
 import { firstName, isAdult } from './lib/social';
 import { CITY_TZ, DAY, deWhen, HOUR, MIN, wallClock } from './lib/time';
 import { isToken } from './lib/token';
+import { eveningStop } from './schema';
 
 /**
  * A plan follows its planner (docs/tech/AGE.md): a planner too young for the deal gets its alcohol-free variant, or none.
@@ -45,10 +49,7 @@ export const create = mutation({
     name: v.optional(v.string()),
   },
   handler: async (ctx, { eventIds, age, guestToken, name, ...args }) => {
-    if (age !== undefined && !(Number.isInteger(age) && age >= 0 && age <= 120)) throw new ConvexError('bad age');
-    // No account needed, so a script could mint plans (crew pushes, `changes.audience`): per account, else per device
-    // with a big cap per IP hash (lib/rateLimit.ts countersOf).
-    if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'plan', guestToken, 20, 20, 1000), HOUR))) throw new ConvexError('rate limited');
+    await mayPlan(ctx, age, guestToken);
     const ids = [...new Set(eventIds)];
     const placeIds = [...new Set(args.placeIds)];
     const count = ids.length + placeIds.length;
@@ -63,26 +64,113 @@ export const create = mutation({
     const at = placeIds.length > 0 ? args.at : undefined;
     if (placeIds.length > 0 && (at === undefined || !saneAt(at, Date.now()))) throw new ConvexError('bad time');
 
-    const shareToken = newShareToken();
-    const creator = await optionalUser(ctx);
-    const creatorId = creator?._id;
-    const creatorGuest = guestToken === undefined ? undefined : checkToken(guestToken);
-    const creatorName = name !== undefined ? checkName(name) : firstName(creator?.name) || undefined;
-    await ctx.db.insert('plans', {
-      cityId,
-      shareToken,
-      eventIds: ids,
-      // Unset on a plan of events only, as on every plan from before places.
-      ...(placeIds.length > 0 && { placeIds, at }),
-      status: 'open',
-      creatorId,
-      creatorGuest,
-      creatorName,
-      dealAge: age !== undefined && !isAdult(age) ? age : undefined,
-    });
-    return shareToken;
+    return insertPlan(
+      ctx,
+      {
+        cityId,
+        eventIds: ids,
+        // Unset on a plan of events only, as on every plan from before places.
+        ...(placeIds.length > 0 && { placeIds, at }),
+        endsAt: Math.max(Date.now(), at ?? 0, ...events.map((e) => e!.startsAt)),
+      },
+      { age, guestToken, name },
+    );
   },
 });
+
+/**
+ * "Das machen wir" in Überrasch mich: a yes/no on one built evening (docs/tech/SHARING.md "One evening, yes or no").
+ * `stops` as `evenings.create` takes them: 1–4 published stops of one city in order, with the engine's times. The first
+ * stop is the plan's one option, so "Bin dabei" is a vote for it and "Ich kann diesmal nicht" is `out`, both through
+ * POST /vote; fixing, deleting and the pushes are a plan's. `age`, `guestToken`, `name` as in `create`.
+ * Returns the share token: open `/share/<token>` with it, as after `create`.
+ */
+export const createEvening = mutation({
+  args: { citySlug: v.string(), stops: v.array(eveningStop), age: v.optional(v.number()), guestToken: v.optional(v.string()), name: v.optional(v.string()) },
+  handler: async (ctx, { citySlug, age, guestToken, name, ...args }) => {
+    await mayPlan(ctx, age, guestToken);
+    const city = await cityBySlug(ctx, citySlug);
+    if (!city) throw new ConvexError('unknown city');
+    const { stops, endsAt } = checkStops(args.stops, Date.now());
+    const items = await Promise.all(stops.map((s) => publishedItem(ctx, s)));
+    for (const item of items) {
+      if (!item) throw new ConvexError('unknown item');
+      if ((item.kind === 'place' ? item.place : item.event).cityId !== city._id) throw new ConvexError('mixed cities');
+    }
+    const first = items[0]!;
+    return insertPlan(
+      ctx,
+      {
+        cityId: city._id,
+        ...(first.kind === 'place' ? { eventIds: [], placeIds: [first.place._id], at: stops[0].at } : { eventIds: [first.event._id] }),
+        // Normalized ids, so lookups by id string stay exact.
+        stops: stops.map((s, i) => ({ ...s, id: items[i]!.kind === 'place' ? items[i]!.place._id : items[i]!.event._id })),
+        endsAt,
+      },
+      { age, guestToken, name },
+    );
+  },
+});
+
+/** What every new plan checks first: a sane age, and that this caller is not minting plans. */
+async function mayPlan(ctx: MutationCtx, age: number | undefined, guestToken: string | undefined) {
+  if (age !== undefined && !(Number.isInteger(age) && age >= 0 && age <= 120)) throw new ConvexError('bad age');
+  // No account needed, so a script could mint plans (crew pushes, `changes.audience`): per account, else per device
+  // with a big cap per IP hash (lib/rateLimit.ts countersOf).
+  if (!(await tryHits(ctx, await countersOf(await caller(ctx), 'plan', guestToken, 20, 20, 1000), HOUR))) throw new ConvexError('rate limited');
+}
+
+/** Stores a new open plan for this caller (account, else device) and returns its share token. */
+async function insertPlan(
+  ctx: MutationCtx,
+  plan: Pick<Doc<'plans'>, 'cityId' | 'eventIds' | 'placeIds' | 'at' | 'stops' | 'endsAt'>,
+  { age, guestToken, name }: { age?: number; guestToken?: string; name?: string },
+) {
+  const shareToken = newShareToken();
+  const creator = await optionalUser(ctx);
+  await ctx.db.insert('plans', {
+    ...plan,
+    shareToken,
+    status: 'open',
+    creatorId: creator?._id,
+    creatorGuest: guestToken === undefined ? undefined : checkToken(guestToken),
+    creatorName: name !== undefined ? checkName(name) : firstName(creator?.name) || undefined,
+    dealAge: age !== undefined && !isAdult(age) ? age : undefined,
+  });
+  return shareToken;
+}
+
+type Stop = NonNullable<Doc<'plans'>['stops']>[number];
+
+/** One stop of an evening plan, as the vote page lists it. `gone`: taken down since; it keeps its place in the order. */
+async function stopRow(ctx: QueryCtx, stop: Stop, city: Doc<'cities'> | null, dealAge: number | undefined) {
+  const base = { _id: stop.id, kind: stop.kind, at: stop.at, end: stop.end ?? null };
+  const item = await publishedItem(ctx, stop);
+  if (!item) return { ...base, gone: true, title: null, placeName: null, isFree: false, priceMin: null, priceLevel: null, categories: [], deal: null, lat: null, lng: null, image: null, noImage: false, credit: null, crop: null };
+  const place = item.place;
+  const deal = place && city ? await dealAt(ctx, place._id, stop.at, city.timezone) : null;
+  const shared = { ...base, gone: false, deal: deal && planDeal(deal, dealAge), lat: place?.lat ?? null, lng: place?.lng ?? null };
+  return item.kind === 'place'
+    ? { ...shared, title: item.place.name, placeName: null, isFree: item.place.tags.includes('free'), priceMin: null, priceLevel: item.place.priceLevel, categories: item.place.categories, ...(await imageFor(ctx, item.place)) }
+    : { ...shared, title: item.event.title, placeName: place?.name ?? null, isFree: item.event.isFree, priceMin: item.event.priceMin ?? null, priceLevel: null, categories: item.event.categories, ...(await imageFor(ctx, item.event, place)) };
+}
+
+/** The plan's evening for cleanup: its last start (an evening plan: its last stop's end), never before it was made. */
+async function eveningOf(ctx: QueryCtx, plan: Doc<'plans'>, at = plan.at) {
+  const last = plan.stops?.at(-1);
+  if (last) return last.end ?? last.at;
+  const events = await Promise.all(plan.eventIds.map((id) => ctx.db.get(id)));
+  return Math.max(plan._creationTime, ...events.flatMap((e) => e?.startsAt ?? []), ...(plan.placeIds?.length ? [at ?? 0] : []));
+}
+
+/** The evening is past: no option that is still on lies ahead (`planState` 'over', without building the whole view). */
+async function isPast(ctx: QueryCtx, plan: Doc<'plans'>, now: number) {
+  const last = plan.stops?.at(-1);
+  if (last) return isOver(last.at, now);
+  const [events, places] = await Promise.all([Promise.all(plan.eventIds.map((id) => ctx.db.get(id))), Promise.all((plan.placeIds ?? []).map((id) => ctx.db.get(id)))]);
+  const starts = [...events.flatMap((e) => (e?.status === 'published' ? e.startsAt : [])), ...(places.some((p) => p?.status === 'published') ? [plan.at ?? plan._creationTime] : [])];
+  return starts.every((start) => isOver(start, now));
+}
 
 const byToken = (ctx: QueryCtx, token: string) =>
   ctx.db
@@ -106,6 +194,9 @@ const isMine = (vote: Doc<'votes'>, { userId, guestToken }: Viewer) =>
  * `out` = who answered "Ich kann diesmal nicht" (`myOut`: the viewer did); `answered` = `voters` plus those.
  * Options are events, then places (`kind`), in one shape; every id here (`winnerId`, `myVotes`) is an option's, of
  * either kind. `at` = when the group would go, on a plan with a place (null otherwise).
+ * `evening` = the stops in order when the plan asks about one whole evening (`createEvening`), else null. Its one
+ * option then stands for the whole evening: the stops as its title (what older builds show), the first deal on the way
+ * as its deal, the last stop as where the way home starts.
  */
 async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { city?: Promise<Doc<'cities'> | null>; votes?: Doc<'votes'>[] } = {}) {
   const [city, votes] = await Promise.all([pre.city ?? ctx.db.get(plan.cityId), pre.votes ?? votesOf(ctx, plan._id)]);
@@ -146,7 +237,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
       };
     }),
   );
-  const options = [
+  const single = [
     ...(await Promise.all(
       plan.eventIds.map(async (id) => {
         const event = await ctx.db.get(id);
@@ -182,6 +273,10 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
     )),
     ...places,
   ].filter((o) => o !== null);
+  const stops = plan.stops ? await Promise.all(plan.stops.map((stop) => stopRow(ctx, stop, city, plan.dealAge))) : null;
+  const on = stops?.filter((s) => !s.gone) ?? [];
+  const whole = { title: on.flatMap((s) => s.title ?? []).join(' → '), placeName: null, deal: on.find((s) => s.deal)?.deal ?? null, lat: on.at(-1)?.lat ?? null, lng: on.at(-1)?.lng ?? null, endsAt: plan.endsAt ?? null };
+  const options = single.slice(0, stops ? 1 : undefined).map((o) => (stops ? { ...o, ...whole } : o));
   // Fixed is fixed: the stored winner stays, even cancelled (the page says so). Older locked plans have none stored.
   const fixed = plan.winnerId ?? plan.winnerPlaceId;
   const winner = plan.status === 'locked' ? (options.find((o) => o._id === fixed) ?? (fixed ? null : leading(options))) : null;
@@ -198,6 +293,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
     myOut: my.some((vote) => !optionOf(vote)),
     options,
     winnerId: winner?._id ?? null,
+    evening: stops && { stops },
   };
 }
 
@@ -288,9 +384,10 @@ export const setAt = mutation({
   handler: async (ctx, { token, guestToken, at }) => {
     const plan = await byToken(ctx, token);
     if (!plan || !owns(plan, { userId: await authUserId(ctx), guestToken })) throw new ConvexError('unknown plan');
-    if (plan.status !== 'open' || !plan.placeIds?.length || !saneAt(at, Date.now())) throw new ConvexError('bad time');
+    // An evening plan's times are its stops'.
+    if (plan.status !== 'open' || plan.stops || !plan.placeIds?.length || !saneAt(at, Date.now())) throw new ConvexError('bad time');
     if ((await votesOf(ctx, plan._id)).length > 0) throw new ConvexError('has votes');
-    await ctx.db.patch(plan._id, { at });
+    await ctx.db.patch(plan._id, { at, endsAt: await eveningOf(ctx, plan, at) });
   },
 });
 
@@ -348,6 +445,8 @@ export const vote = internalMutation({
     const displayName = checkName(args.displayName);
     const plan = await byToken(ctx, args.token);
     if (!plan || plan.status !== 'open') throw new ConvexError('plan closed');
+    // A link from weeks ago still opens: the page says the evening is past, and so does this.
+    if (await isPast(ctx, plan, Date.now())) throw new ConvexError('plan over');
     const out = args.out === true;
     const picked = (id: string) => !out && args.eventIds.includes(id);
     const events = plan.eventIds.filter(picked);
@@ -381,18 +480,67 @@ export const vote = internalMutation({
     const { options } = await view(ctx, plan, { userId: null });
     // The deal is the news when this vote moved it (a tier reached, one short); else who is in front.
     const front = leading(options);
-    const news = dealNews(options, picks) ?? (front ? `Vorn: ${front.title}` : 'Schau, wie es steht.');
+    // One evening has no front runner.
+    const news = dealNews(options, picks) ?? (front && !plan.stops ? `Vorn: ${front.title}` : 'Schau, wie es steht.');
     await pushTo(ctx, [plan.creatorId], `${displayName} ${out ? 'kann diesmal nicht' : 'hat abgestimmt'}`, news, `/v/${args.token}`);
   },
 });
 
-/** Daily (convex/crons.ts): delete plans older than 90 days with their votes. Other tables: convex/retention.ts. */
+const keyHash = (key: string) => saltedHash(`manage:${key}`);
+
+/**
+ * The planner's manage link (docs/tech/SHARING.md "Manage link"): a planner without an account is only known by their
+ * device, and a browser forgets. Returns a fresh key for `/v/<token>#k=<key>`; only its hash is kept, so this is the
+ * one time it leaves. The newest three keys work, so a second copy does not kill the first.
+ */
+export const manageKey = mutation({
+  args: { token: v.string(), guestToken: v.optional(v.string()) },
+  handler: async (ctx, { token, guestToken }) => {
+    const plan = await byToken(ctx, token);
+    if (!plan || !owns(plan, { userId: await authUserId(ctx), guestToken })) throw new ConvexError('unknown plan');
+    if (!(await tryHit(ctx, `manageKey:${plan._id}`, 10, HOUR))) throw new ConvexError('rate limited');
+    const key = newShareToken();
+    await ctx.db.patch(plan._id, { manageHashes: newest(plan.manageHashes, await keyHash(key), MAX_MANAGE_KEYS) });
+    return key;
+  },
+});
+
+/**
+ * Opening the manage link: with the right key this device is a planner of the plan too (`owns`), and a signed-in
+ * caller becomes its account when it has none. False for a wrong or outdated key or an unknown plan, never a throw:
+ * a throw would roll the attempt's count back.
+ */
+export const claim = mutation({
+  args: { token: v.string(), key: v.string(), guestToken: v.string() },
+  handler: async (ctx, { token, key, guestToken }) => {
+    const device = checkToken(guestToken);
+    // The key has 128 random bits, so guessing is hopeless; the limits keep a script from hammering the lookup.
+    const counters = [{ key: `claim:${(await caller(ctx)).key}`, limit: 20 }, ...(isToken(token) ? [{ key: `claim:t:${token}`, limit: 60 }] : [])];
+    if (!(await tryHits(ctx, counters, HOUR))) throw new ConvexError('rate limited');
+    const plan = isToken(token) && isToken(key) ? await byToken(ctx, token) : null;
+    if (!plan?.manageHashes?.includes(await keyHash(key))) return false;
+    const userId = await authUserId(ctx);
+    await ctx.db.patch(plan._id, { managers: newest(plan.managers, device, MAX_MANAGERS), ...(userId && !plan.creatorId && { creatorId: userId }) });
+    return true;
+  },
+});
+
+/**
+ * Daily (convex/crons.ts): delete plans with their votes 90 days after their evening (`endsAt`), not after they were
+ * made: a vote on a festival months ahead must still be there when it happens. Other tables: convex/retention.ts.
+ */
 export const cleanup = internalMutation({
   args: {},
   handler: async (ctx) => {
+    // Plans from before `endsAt` get it here, a batch a run, so the rule below is the only one.
+    const unset = await ctx.db
+      .query('plans')
+      .withIndex('by_ends', (q) => q.eq('endsAt', undefined))
+      .take(50);
+    await Promise.all(unset.map(async (plan) => ctx.db.patch(plan._id, { endsAt: await eveningOf(ctx, plan) })));
     const plans = await ctx.db
       .query('plans')
-      .withIndex('by_creation_time', (q) => q.lt('_creationTime', Date.now() - 90 * DAY))
+      .withIndex('by_ends', (q) => q.gt('endsAt', 0).lt('endsAt', Date.now() - PLAN_KEEP_MS))
       .take(50);
     await Promise.all(
       plans.map(async (plan) => {
@@ -401,6 +549,6 @@ export const cleanup = internalMutation({
       }),
     );
     // More left than one batch: continue right away instead of waiting a day.
-    if (plans.length === 50) await ctx.scheduler.runAfter(0, internal.plans.cleanup, {});
+    if (plans.length === 50 || unset.length === 50) await ctx.scheduler.runAfter(0, internal.plans.cleanup, {});
   },
 });

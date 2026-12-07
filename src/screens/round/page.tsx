@@ -6,6 +6,8 @@ import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { MEET_MIN_AGE } from '@convex/lib/social';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { CancelledLine, DecisionLine, DetailEyebrow, DetailFooter, DetailPage, DetailSkeleton, heroOf } from '@/components/detail';
@@ -21,6 +23,8 @@ import { SignIn } from '@/components/sign-in';
 import { useToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
 import { categoryColor, space } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
+import { useMe } from '@/hooks/use-me';
 import { shareHome, useSayHome } from '@/hooks/use-say-home';
 import { t } from '@/i18n';
 import { roundArgs } from '@/utils/entry';
@@ -48,11 +52,20 @@ export function RoundPage({ id }: { id: string }) {
   if (round && round !== kept) setKept(round);
   const shown = round === null && leaving ? kept : round;
   const { isAuthenticated, isLoading } = useConvexAuth();
+  const me = useMe();
+  const { age } = useAge();
   // A shared or pushed link opened signed out: the round exists, it just shows itself to accounts only.
   if (!isLoading && !isAuthenticated) return <SignedOut />;
+  // Nothing for this viewer: usually the round is gone. But rounds show themselves only to people who said their age
+  // (and are 14 or older), so someone who signed in from a round link gets the question, not "gone". Answered, the
+  // round appears by itself.
+  // The account's answer decides, as on the server; one given on this device as a guest is on its way there (`useAge`).
+  const onAccount = !!(me?.birthYear && me.birthMonth);
+  const why = me === undefined ? undefined : !me ? 'gone' : !onAccount ? (age === undefined ? 'age' : undefined) : age !== undefined && age < MEET_MIN_AGE ? 'young' : 'gone';
+  const state = shown ? 'round' : shown === undefined || !why ? 'loading' : why;
   return (
-    <Swap id={shown === undefined ? 'loading' : shown ? 'round' : 'gone'} style={{ flex: 1 }}>
-      {shown === undefined ? <DetailSkeleton /> : shown ? <Content round={shown} setLeaving={setLeaving} /> : <Gone />}
+    <Swap id={state} style={{ flex: 1 }}>
+      {shown ? <Content round={shown} setLeaving={setLeaving} /> : state === 'loading' || state === 'round' ? <DetailSkeleton /> : <Gone why={state} />}
     </Swap>
   );
 }
@@ -67,9 +80,12 @@ function SignedOut() {
   );
 }
 
-function Gone() {
+function Gone({ why }: { why: 'age' | 'young' | 'gone' }) {
   const router = useRouter();
-  return <ScreenMessage link icon="empty" title={t('social.rounds.gone')} body={t('social.rounds.goneBody')} action={{ label: t('common.toFeed'), onPress: () => router.replace('/') }} />;
+  const toFeed = { label: t('common.toFeed'), onPress: () => router.replace('/') };
+  if (why === 'age') return <ScreenMessage link icon="group" title={t('social.rounds.ageTitle')} body={t('social.rounds.ageBody')} action={{ label: t('social.rounds.ageAction'), onPress: () => router.push('/age?from=round' as Href) }} />;
+  if (why === 'young') return <ScreenMessage link icon="group" title={t('social.rounds.young')} body={t('social.rounds.youngBody')} action={toFeed} />;
+  return <ScreenMessage link icon="empty" title={t('social.rounds.gone')} body={t('social.rounds.goneBody')} action={toFeed} />;
 }
 
 function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: boolean) => void }) {
@@ -79,6 +95,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
   const join = useMutation(api.rounds.join);
   const leave = useMutation(api.rounds.leave);
   const answer = useMutation(api.rounds.answer);
+  const kick = useMutation(api.rounds.kick);
   const say = useSay();
   const sayHome = useSayHome();
   const update = useRoundUpdate();
@@ -122,6 +139,23 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
         else setLeaving(false);
       },
     });
+
+  // The host takes someone out who is already in: one neutral notice to them, the seat is free again.
+  const takeOut = (who: { _id: Id<'users'>; name: string }) =>
+    confirm({
+      title: t('social.rounds.kickTitle'),
+      body: t('social.rounds.kickConfirm', { name: who.name }),
+      action: t('social.rounds.kick'),
+      cancel: t('common.cancel'),
+      onConfirm: () => void run(() => kick({ roundId: round._id, userId: who._id }), { done: t('social.rounds.done.kicked', { name: who.name }) }),
+    });
+  // A yes can come back as "gone" (`false`): the person took the request back, or may not be in this round.
+  const accept = (r: { _id: Id<'roundMembers'>; name: string }) => {
+    let ok: unknown;
+    return run(async () => {
+      ok = await answer({ memberId: r._id, accept: true });
+    }).then((ran) => ran && toast.show(t(ok === false ? 'social.rounds.error.unknownRequest' : 'social.rounds.done.accepted', { name: r.name })));
+  };
 
   const mine = me?.say ?? null;
   const here = mine === 'here';
@@ -206,7 +240,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
                     label={t('social.rounds.yes')}
                     accessibilityLabel={t('social.rounds.yesLabel', { name: r.name })}
                     disabled={busy}
-                    onPress={() => run(() => answer({ memberId: r._id, accept: true }), { done: t('social.rounds.done.accepted', { name: r.name }) })}
+                    onPress={() => void accept(r)}
                   />
                 </View>
               }
@@ -250,8 +284,10 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
                 // The latest quick message: it cross-fades in place when it changes.
                 subtitle={statusText(w.say, w.sayAt)}
                 badges={w.host ? tags : undefined}
-                // The host's own row is where the tags change.
-                onPress={host && w.me ? () => edit('tags') : undefined}
+                // The host's own row is where the tags change; on someone else's the host can take them out.
+                onPress={!host ? undefined : w.me ? () => edit('tags') : () => takeOut(w)}
+                accessory={host && !w.me ? 'more' : undefined}
+                accessibilityLabel={host && !w.me ? [w.name, statusText(w.say, w.sayAt), t('social.rounds.kickLabel', { name: w.name })].filter(Boolean).join(', ') : undefined}
               />
             );
           })}
@@ -266,6 +302,13 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
           />
         </Section>
       )}
+
+      {/* "Hilfe": who to turn to on site and the numbers that answer at night. Quiet, for people in the round. */}
+      {inside ? (
+        <Section>
+          <ListRow accessibilityRole="button" icon="help" title={t('social.rounds.help.row')} subtitle={t('social.rounds.help.rowHint')} onPress={() => router.push(`/round/help?id=${round._id}` as Href)} />
+        </Section>
+      ) : null}
 
       {/* The quiet ways out, last. A section above that grows pushes them: they glide. */}
       <Animated.View layout={slide} style={{ alignItems: 'flex-start', gap: space.sm }}>

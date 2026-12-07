@@ -26,11 +26,25 @@ export type Connection = {
   live: boolean; // some leg uses live data
 };
 export type HomeAnswer =
-  | { kind: 'last'; last: Connection } // the last connection tonight
+  // The last connection tonight. `more` (reminders for a chosen moment only): later ones run tonight, so it is not "the last".
+  | { kind: 'last'; last: Connection; more?: boolean }
   | { kind: 'gone'; first: Connection } // nothing tonight anymore: first one in the morning
   | { kind: 'walk'; walkMin: number } // close enough to walk
   | { kind: 'unpublished'; until: number } // beyond the published timetable: "Fahrplan ab <until> noch nicht veröffentlicht"
   | { kind: 'unknown' }; // no data (no timetable for that day, or the planner is down): UI shows only the VMS/DB link
+
+/**
+ * The answer for a chosen moment ("Jetzt", "Zum Ende", a picked time): the first connection at or after it, with the
+ * night's last one as the deadline. `down` is not an answer: the planner is off, slow or the caller is limited.
+ */
+export type WayAnswer =
+  | { kind: 'next'; next: Connection; last: Connection | null } // `last`: the night's last one (may be `next` itself); null once the night is over
+  | { kind: 'before'; last: Connection; first: Connection | null } // nothing after the moment tonight: the last one before it, and the first in the morning
+  | { kind: 'gone'; first: Connection } // nothing tonight at all: the first one in the morning
+  | { kind: 'none' } // the planner knows no way
+  | { kind: 'walk'; walkMin: number }
+  | { kind: 'unpublished'; until: number }
+  | { kind: 'down' };
 
 /** Departures before 03:00 still count as "tonight"; from then on it's the morning service. */
 export const NIGHT_END_HOUR = 3;
@@ -105,9 +119,32 @@ export function geocodeUrl(text: string, near?: LatLng) {
   return `/api/v1/geocode?${q}`;
 }
 
-export function planUrl(base: string, from: LatLng, to: LatLng, after: number, tz: string) {
-  // Until a few hours into the morning; at least that long when the night is already over.
-  const window = Math.round((Math.max(nightEnd(after, tz), after) + MORNING_MS - after) / 1000);
+/**
+ * What to ask the planner for the moment `at`: departures from `since`, "tonight" until `end`, searched until `until`.
+ * The night starts at noon, so the last one before `at` is found too. Up to 06:00 (where the app's nights end) `at`
+ * belongs to the night before: a club night until 05:00 still has last evening's last connection. Once that night is
+ * over (`end` <= `since`) nothing counts as tonight and only the morning is searched.
+ */
+export function wayWindow(at: number, now: number, tz: string) {
+  const w = wallClock(at, tz);
+  const end = fromWallClock(w.y, w.m, w.h >= 6 ? w.d + 1 : w.d, NIGHT_END_HOUR, tz);
+  // Five minutes back: a phone's clock that runs behind must not lose the tram leaving now.
+  const floor = now - 5 * MIN;
+  const moment = Math.max(at, floor);
+  const since = Math.max(floor, Math.min(moment, end - 15 * HOUR));
+  return { at: moment, since, end: Math.max(end, since), until: Math.max(end, moment) + MORNING_MS };
+}
+
+/** 'HH:mm' on the clock in `tz`, the first time at or after `anchor`: what a picked time of day means. */
+export function clockAt(anchor: number, h: number, min: number, tz: string) {
+  const w = wallClock(anchor, tz);
+  const same = fromWallClock(w.y, w.m, w.d, h, tz, min);
+  return same >= anchor ? same : fromWallClock(w.y, w.m, w.d + 1, h, tz, min);
+}
+
+/** `until`: search that far (default: a few hours into the morning; at least that long when the night is already over). */
+export function planUrl(base: string, from: LatLng, to: LatLng, after: number, tz: string, until = Math.max(nightEnd(after, tz), after) + MORNING_MS) {
+  const window = Math.round((until - after) / 1000);
   const q = new URLSearchParams({
     fromPlace: `${from.lat},${from.lng}`,
     toPlace: `${to.lat},${to.lng}`,
@@ -150,19 +187,53 @@ export const nextDoor = (from: LatLng, home: LatLng): HomeAnswer | null => {
  * too: MOTIS answers a short way with a walk there and no transit at all.
  */
 export function pickHome(itineraries: Itinerary[], after: number, tz: string): HomeAnswer {
-  const walkOnly = itineraries.find((it) => it.legs.every((l) => l.mode === 'WALK'));
-  if (walkOnly && walkOnly.duration * 1000 <= 45 * MIN) return { kind: 'walk', walkMin: Math.max(1, Math.round(walkOnly.duration / 60)) };
-
+  const walk = walkHome(itineraries);
+  if (walk) return walk;
   const end = nightEnd(after, tz);
-  const options = itineraries
-    .filter((it) => it.duration * 1000 <= MAX_TRIP_MS)
-    .map(connection)
-    .filter((c): c is Connection => c !== null && c.departs >= after)
-    .sort((a, b) => a.departs - b.departs);
+  const options = rides(itineraries, after);
   const tonight = options.filter((c) => c.departs < end);
   if (tonight.length > 0) return { kind: 'last', last: tonight[tonight.length - 1] };
   const morning = options.find((c) => c.departs >= end);
   return morning ? { kind: 'gone', first: morning } : { kind: 'unknown' };
+}
+
+/** A walk of at most 45 min, when the planner offers one. */
+function walkHome(itineraries: Itinerary[]) {
+  const walkOnly = itineraries.find((it) => it.legs.every((l) => l.mode === 'WALK'));
+  return walkOnly && walkOnly.duration * 1000 <= 45 * MIN ? ({ kind: 'walk', walkMin: Math.max(1, Math.round(walkOnly.duration / 60)) } as const) : null;
+}
+
+/** The rides worth taking that leave from `since` on, earliest first. */
+const rides = (itineraries: Itinerary[], since: number) =>
+  itineraries
+    .filter((it) => it.duration * 1000 <= MAX_TRIP_MS)
+    .map(connection)
+    .filter((c): c is Connection => c !== null && c.departs >= since)
+    .sort((a, b) => a.departs - b.departs);
+
+/**
+ * The answer for a chosen moment from MOTIS itineraries (asked with `wayWindow`): the first ride at or after it tonight;
+ * when none runs, the last one before it, never silently (`before`); with nothing tonight the first in the morning.
+ */
+export function pickWay(itineraries: Itinerary[], w: { at: number; since: number; end: number }): WayAnswer {
+  const walk = walkHome(itineraries);
+  if (walk) return walk;
+  const options = rides(itineraries, w.since);
+  const tonight = options.filter((c) => c.departs < w.end);
+  const next = options.find((c) => c.departs >= w.at);
+  if (next && next.departs < w.end) return { kind: 'next', next, last: tonight[tonight.length - 1] };
+  const before = tonight[tonight.length - 1];
+  if (before) return { kind: 'before', last: before, first: next ?? null };
+  // Morning already (the night is over): the next ride is simply the next one.
+  if (next && w.end <= w.since) return { kind: 'next', next, last: null };
+  return next ? { kind: 'gone', first: next } : { kind: 'none' };
+}
+
+/** A moment's answer as the night reminder keeps it (lib/reminder.ts): the ride to take. No answer keeps the old one. */
+export function toHome(a: WayAnswer): HomeAnswer {
+  if (a.kind === 'next') return { kind: 'last', last: a.next, ...(a.last && a.last.departs > a.next.departs ? { more: true } : {}) };
+  if (a.kind === 'before') return { kind: 'last', last: a.last };
+  return a.kind === 'none' || a.kind === 'down' ? { kind: 'unknown' } : a;
 }
 
 // Getting from one stop of an evening to the next (docs/tech/SURPRISE_ME.md): one leg, arriving by a given time.

@@ -28,7 +28,7 @@ export const de = {
       hint: 'Das Personal ist geschult: Sag einfach Bescheid, dann hilft dir jemand, ohne Aufsehen.',
     },
     free_water: {
-      short: 'Wasser gratis',
+      short: 'Wasser kostenlos',
       label: 'Kostenloses Leitungswasser',
       hint: 'Leitungswasser bekommst du beim Personal, ohne zu zahlen.',
     },

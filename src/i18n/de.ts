@@ -1,4 +1,5 @@
 import { de as again } from './again';
+import { de as ask } from './ask';
 import { de as awareness } from './awareness';
 import { de as calendar } from './calendar';
 import { de as changes } from './changes';
@@ -11,12 +12,15 @@ import { de as live } from './live';
 import { de as manage } from './manage';
 import { de as near } from './near';
 import { de as planPlace } from './plan-place';
+import { de as privacy } from './privacy';
 import { de as report } from './report';
+import { de as signIns } from './sign-ins';
 import { de as site } from './site';
 import { de as social } from './social';
 import { de as tips } from './tips';
 import { de as tonight } from './tonight';
 import { de as visits } from './visits';
+import { de as weather } from './weather';
 import { de as widgets } from './widgets';
 
 export const de = {
@@ -57,12 +61,12 @@ export const de = {
     ageNoFit: 'passt nicht zu deinem Alter',
     // Instead of a start time, on an event over several days that is simply on: "bis 23:00", "bis So".
     until: 'bis %{when}',
+    // A long run (an exhibition) on a day it is open, before the price: "läuft noch bis 11.1.".
+    runsUntil: 'läuft noch bis %{date}',
     sample: 'Beispieldaten',
     weatherRain: 'Regen erwartet',
     weatherSun: 'Perfektes Wetter',
     weatherCold: 'Kalt draußen',
-    weather: '%{temp}° %{what}',
-    weatherKind: { bad: 'Regen oder Sturm', cold: 'kalt', good: 'mild und trocken', neutral: 'wechselhaft' },
     rainPlan: 'Regenplan: drinnen heute',
     weatherSource: 'Wetter: Deutscher Wetterdienst',
     surprise: 'Überrasch mich',
@@ -343,6 +347,15 @@ export const de = {
     idle: 'Ein Name, ein Wort oder eine Kategorie. Auch alles, was erst noch kommt.',
     emptyTitle: 'Nichts gefunden.',
     empty: 'Probier ein anderes Wort oder nur einen Teil davon.',
+    // Entdecken is narrowed to a town or a distance, and search stays inside it: `place` = "Flöha", "bis 10 km".
+    emptyIn: 'Gesucht in: %{place}. Den Ort änderst du in Entdecken.',
+    recent: 'Zuletzt gesucht',
+    recentClear: 'Leeren',
+    recentFooter: 'Bleibt auf diesem Handy.',
+    recentFooterWeb: 'Bleibt in diesem Browser.',
+    recentCleared: 'Verlauf geleert.',
+    recentRemove: '„%{text}“ aus dem Verlauf nehmen',
+    ideas: 'Probier mal',
   },
   plans: {
     title: 'Pläne',
@@ -492,6 +505,7 @@ export const de = {
     signIn: 'Mit der Anmeldung akzeptierst du die %{terms}. Wie wir mit deinen Daten umgehen, steht im %{privacy}.',
     partnerRequest: 'Mit dem Absenden akzeptierst du die %{partners} und den %{privacy}.',
     partnerTerms: 'Mit „Zustimmen“ akzeptierst du die %{partners} für euren Place.',
+    userTerms: 'Mit „Zustimmen“ akzeptierst du die neuen %{terms}.',
   },
   settings: {
     appearance: 'Darstellung',
@@ -580,6 +594,8 @@ export const de = {
     title: 'Zeit für ein Update',
     body: 'Diese Version von mitda läuft nicht mehr. Hol dir die neue, dann geht’s weiter.',
     action: 'Jetzt aktualisieren',
+    // No newer version came over the air and this build doesn't know its store page: the way there, in words.
+    store: 'Hier kommt gerade kein Update an. Öffne den %{store}, such nach mitda und aktualisiere dort.',
   },
   home: {
     title: 'Wo geht’s hin?',
@@ -607,6 +623,19 @@ export const de = {
     walk: 'Zu Fuß nach Hause',
     walkMin: '%{min} Min.',
     unknown: 'Keine Verbindung gefunden',
+    // "Wann willst du los?" (docs/tech/TRANSIT.md): the moment the answer is for, and what the row says about it.
+    when: 'Wann willst du los?',
+    whenNow: 'Jetzt',
+    whenEnd: 'Zum Ende',
+    whenTime: 'Uhrzeit',
+    goFrom: 'Los %{time} ab %{stop}',
+    lastToday: 'Letzte Verbindung heute %{time}',
+    beforeEnd: 'Fährt vor dem Schluss. Das Event geht bis %{time}.',
+    beforeTime: 'Nach %{time} fährt heute nichts mehr.',
+    firstMorning: 'Die erste am Morgen fährt %{time}.',
+    // The timetable service is off, slow or limited: not an answer, a train may well run.
+    down: 'Bus & Bahn antwortet gerade nicht.',
+    inMaps: 'In Karten nachschauen',
     googleMaps: 'In Google Maps öffnen',
     change: 'Zuhause %{name} ändern',
     planned: 'Laut Fahrplan',
@@ -713,6 +742,10 @@ export const de = {
     goneBack: 'Zurück zum Deal',
     mine: 'Deine Deals',
     mineClaimed: 'Gesichert · aktivieren bis %{time}',
+    // The venue's own team trying the flow (docs/tech/MANAGE.md "Trials").
+    trial: 'Probelauf, zählt nicht',
+    // A deal with "Nur mit Reservierung" at a Place that gave a booking link or a phone number.
+    reserve: 'Reservieren',
     error: {
       notSignedIn: 'Du bist abgemeldet. Meld dich an und sicher dir den Deal dann.',
       dealUnavailable: 'Den Deal gibt’s nicht mehr. Schau in Entdecken, was sonst geht.',
@@ -732,6 +765,9 @@ export const de = {
       deviceNotVerified: 'Wir konnten dein Handy nicht prüfen. Hol dir die App aus dem App Store oder Play Store und versuch’s noch mal.',
       locationDenied: 'Standort ist aus. Erlaub ihn in den Einstellungen. Wir prüfen einmal, dass du vor Ort bist, gespeichert wird er nicht.',
       locationCoarse: 'Dein Handy gibt nur den ungefähren Standort frei. Schalt für mitda „Genauen Standort verwenden“ ein, dann klappt’s.',
+      // Activating never hangs (screens/redeem/fix.ts): no position in time, or no answer from us.
+      locationTimeout: 'Dein Handy findet dich hier gerade nicht. Geh kurz zur Tür oder ans Fenster und halt noch mal gedrückt.',
+      offline: 'Keine Verbindung. Aktivieren braucht kurz Netz. Halt noch mal gedrückt, sobald du wieder welches hast.',
       notFound: 'Den gesicherten Deal gibt’s nicht mehr. Sicher ihn dir noch mal.',
     },
     claimed: {
@@ -819,7 +855,10 @@ export const de = {
   evening,
   // Opening hours of places: ./hours.ts. Live signals ("Heute was los", "Fast weg"): ./tonight.ts
   hours,
+  weather,
   tonight,
+  // Konto → "Anmeldung": ./sign-ins.ts
+  signIns,
   // Social features: one file per area in ./social (docs/tech/SOCIAL.md).
   social,
   // Changes to events: ./changes.ts
@@ -827,6 +866,8 @@ export const de = {
   site,
   // "Stimmt was nicht?": ./report.ts
   report,
+  // Consent to changed terms, the counting switch, "Meine Daten": ./privacy.ts
+  privacy,
   // "Wie war's?": ./visits.ts
   visits,
   // Home-screen widgets: ./widgets.ts
@@ -837,6 +878,8 @@ export const de = {
   less,
   // A place as an option of a plan: ./plan-place.ts
   planPlace,
+  // A yes/no on one evening, a past evening, refusals and the planner's own link on the vote page: ./ask.ts
+  ask,
   // "Presse & Posts": ./links.ts
   links,
   // After the vote, the app's smart link and "Was ist mitda?" (docs/tech/CONVERSION.md).

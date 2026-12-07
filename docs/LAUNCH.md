@@ -60,6 +60,7 @@ These are free, so don't buy them:
 - [ ] **Apple, after enrolling:**
   - [ ] Identifiers: App ID `de.mitda.app` with the capabilities Push Notifications, Sign in with Apple, Associated Domains, App Attest, and App Groups (`group.de.mitda.app`); App ID `de.mitda.app.ExpoWidgetsTarget` (the widget) with App Groups (`group.de.mitda.app`). Build with `EXPO_NO_CAPABILITY_SYNC=1`: EAS can't set App Attest through Apple's API, and it would turn Sign in with Apple off, because sign-in runs on the web and the app has no entitlement for it, but the Services ID needs it on.
   - [ ] Services ID `de.mitda.web` (Sign in with Apple on the web). Return URL: `<CONVEX_SITE_ORIGIN>/oauth/apple/callback` ([AUTH.md](tech/AUTH.md)).
+  - [ ] Mail to hidden addresses: Certificates, IDs & Profiles → Services → **Sign in with Apple for Email Communication** → register the sending domain `mitda.de` and the From address (SPF and DKIM must pass). Without it Apple drops our mail to anyone who chose "E-Mail-Adresse verbergen": their result mails go to that forwarding address ([AUTH.md](tech/AUTH.md#linking)).
   - [ ] Keys:
     - one key with **Sign in with Apple**, which gives `AUTH_APPLE_KEY_ID` and `AUTH_APPLE_PRIVATE_KEY`;
     - one with **Apple Push Notifications service**, which gives `APNS_KEY_ID` and `APNS_KEY_P8`.
@@ -72,7 +73,7 @@ These are free, so don't buy them:
   - [ ] Google Cloud: an OAuth client "Web" (`AUTH_GOOGLE_CLIENT_ID` / `_SECRET`) with redirect `<CONVEX_SITE_ORIGIN>/oauth/google/callback`. Set the consent screen to "In production", with the privacy URL `https://mitda.de/legal/privacy`.
   - [ ] Firebase:
     - create a project and add an Android app `de.mitda.app`;
-    - download `google-services.json` (it goes into the repo, §5);
+    - download `google-services.json` (it goes into the repo root, §5 "Android push");
     - create a service-account key for FCM V1 and upload it to EAS (`eas credentials` → Android → Push).
     - **Without this, Android gets no push in store builds:** no reminders, no "Heimweg" Live Update, no drop.
 - [ ] **Resend:** EU region, add the domain `mitda.de` and set the DNS records it shows (SPF/DKIM) at the registrar. Create the API key, which becomes `RESEND_API_KEY`.
@@ -91,9 +92,9 @@ The full list is in [tech/LEGAL.md](tech/LEGAL.md#open-before-launch). In short:
   - Resend: DPA.
   - Expo: DPA (push).
   - Apple and Google: covered by their developer agreements. Check that the privacy text names APNs and FCM; § 10 currently names Expo, Apple and Google.
-- [ ] Server logs kept for at most 7 days (reverse proxy and Convex), as the privacy text promises (§4).
+- [ ] Server logs kept for at most 7 days (reverse proxy and every container), as the privacy text promises (§4 "Logs at most 7 days": the repo caps the size, the 7 days are set on the server).
 - [ ] OpenFreeMap: check its privacy terms, or self-host the tiles.
-- [ ] Asking for consent to changed Nutzungsbedingungen in the app: promised in the text, not built yet. Needed only for the first change after launch, so it can follow soon after.
+- [x] Asking for consent to changed Nutzungsbedingungen in the app: built in 1.45 ([LEGAL.md](tech/LEGAL.md#consent-to-changed-terms)); raising one constant asks every account once.
 - [ ] `hallo@mitda.de` exists and someone reads it.
 - [x] Data credits: the Impressum "Quellen" and the transit footer name DELFI/GTFS.DE (CC BY 4.0, live data CC BY-SA 4.0), OpenStreetMap, DWD and Wikimedia.
 
@@ -122,6 +123,16 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`, `APNS_BUNDLE_ID=de.mitda.app` | From §2 |
   | `APNS_PRODUCTION` | `1` (store and TestFlight builds use production APNs) |
 
+- [ ] **iOS Live Activity updates (the five `APNS_*` rows above).** Without them the server cannot change a Live Activity: a delayed last train never reaches the Lock Screen, and a round's activity never updates. Nothing else tells you, so check it.
+  - The key: [developer.apple.com](https://developer.apple.com/account/resources/authkeys/list) → Certificates, Identifiers & Profiles → Keys → "+" → tick **Apple Push Notifications service (APNs)** → download `AuthKey_<KEY ID>.p8` (once only).
+  - Set, against the production backend:
+    - `npx convex env set APNS_KEY_ID <the 10 characters in the file name>`
+    - `npx convex env set APNS_TEAM_ID BBXW459564`
+    - `APNS_KEY_P8`: the whole text of the .p8 file, with its BEGIN and END lines. Paste it in the backend's dashboard (Settings → Environment Variables): the value starts with dashes, which the command line can take for an option
+    - `npx convex env set APNS_BUNDLE_ID de.mitda.app`
+    - `npx convex env set APNS_PRODUCTION 1`
+  - Check: `npx convex env list` shows all five. Then turn on "Heimweg begleiten" on an iPhone (§8) and look at the backend's log (`docker compose logs backend`, or the dashboard's Logs): while a variable is missing, every skipped update writes the error line `APNs not configured (<names> unset): iOS Live Activity update NOT sent` (`convex/apns.ts`). No such line and the activity changes: done.
+
 - [ ] **Deploy:** `npx convex deploy` with `.env.local` pointing at prod. Keep the prod admin key out of the repo and out of chat.
 - [ ] **Web app on `mitda.de`:**
   - Build: `npx expo export -p web`, after writing the universal-link files (§5).
@@ -129,7 +140,33 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - `apple-app-site-association` must be served as `application/json` without a redirect ([SHARING.md](tech/SHARING.md#deep-links-mitdade)).
 - [ ] **DNS:** `mitda.de` (web), the backend hostnames, and the mail records (MX from the mail host, SPF/DKIM from Resend).
 - [ ] **Mail logo (BIMI):** DMARC at enforcement and the `default._bimi` record pointing at `https://mitda.de/bimi.svg` (Yahoo, AOL, Fastmail); Branded Mail in Apple Business Connect (Apple Mail). Gmail needs a CMC/VMC later. Steps: [tech/MAIL.md](tech/MAIL.md#the-logo).
-- [ ] **Logs at most 7 days:** set log rotation for the reverse proxy (Traefik/Caddy in Coolify) and the Docker containers, e.g. Docker `max-size` / `max-file`.
+- [ ] **Logs at most 7 days.** The privacy text (§ 2) says: "Server-Protokolle löschen wir nach spätestens 7 Tagen" (IP address, time, address called, device type).
+  - **Enforced by the repo:** `docker-compose.yml` caps the backend's and the dashboard's logs at 3 × 10 MB each. That is a size limit, not a time limit: Docker cannot rotate by age. The web server (`scripts/web-server.mjs`) writes no access log, only errors.
+  - **Not enforced until done on the server** (as root, once; it covers every container on the host: backend, web app, proxy, error reports, MOTIS):
+    1. [ ] Create `/etc/logrotate.d/docker-containers`:
+
+       ```
+       /var/lib/docker/containers/*/*-json.log {
+         daily
+         rotate 6
+         maxage 6
+         dateext
+         copytruncate
+         compress
+         missingok
+         notifempty
+       }
+       ```
+
+       Each night the day's log is copied away and emptied, and copies older than 6 days are deleted, so no line lives longer than 7 days.
+    2. [ ] Create `/etc/cron.daily/docker-old-logs` (then `chmod +x` it) for the files Docker itself splits off when a log passes its size limit:
+
+       ```sh
+       #!/bin/sh
+       find /var/lib/docker/containers -name '*-json.log.[0-9]*' -mtime +6 -delete
+       ```
+    3. [ ] The proxy's access log. Coolify → Servers → the server → Proxy → configuration: look for `--accesslog`. Not there or `--accesslog=false`: nothing is written, done. `--accesslog=true` without `--accesslog.filepath`: it goes to the container's log, which step 1 covers. With `--accesslog.filepath=…`: remove that line (or add the file's path on the host to the block in step 1), then restart the proxy.
+    4. [ ] Check: `logrotate -d /etc/logrotate.d/docker-containers` runs without an error. A week later `find /var/lib/docker/containers /data/coolify/proxy -name '*log*' -mtime +7` prints nothing.
 - [ ] **Backups:** turn on Hetzner backups, plus a regular `npx convex export` to somewhere off the server. **Try one restore.**
 - [ ] **Transit:** MOTIS imports a new timetable at 02 UTC each night. Check after a few days that it actually did, either in the container logs ("new timetable imported" / "feed unchanged") or via `timetable_metrics.json`.
 - [ ] **Uptime check (free):** e.g. Uptime Kuma in Coolify, or a free external monitor on `https://mitda.de` and the backend URL. Otherwise nobody notices an outage at night.
@@ -141,16 +178,24 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   - `EXPO_PUBLIC_CONVEX_SITE_URL` = the prod HTTP-actions URL;
   - `EXPO_PUBLIC_WEB_URL=https://mitda.de`;
   - `EXPO_PUBLIC_CONVEX_HTTP_URL` only if a proxy serves HTTP actions under a path.
+  - `EXPO_PUBLIC_IOS_STORE_URL` = the App Store link (`https://apps.apple.com/de/app/mitda/id…`) and `EXPO_PUBLIC_ANDROID_STORE_URL` = the Play link, as soon as each exists ([CONVERSION.md](tech/CONVERSION.md)). Without them a build still reaches its store from the update screen (Play by package id; the App Store through Apple's lookup, which only finds a listed app) and Android still shows "mitda bewerten"; the iOS "mitda bewerten" row needs the link.
   - Reference this environment in `eas.json` → `build.production`.
-- [ ] **`app.json`:** `android.googleServicesFile: "./google-services.json"` (from Firebase, §2). Bump `version` per release; build numbers auto-increment (`appVersionSource: remote`).
-- [ ] **Universal links:** `APPLE_TEAM_ID` defaults to `BBXW459564` in `scripts/well-known.mjs`; set `ANDROID_CERT_SHA256` as a build variable of the web app in Coolify (the `Dockerfile` runs `scripts/well-known.mjs`), redeploy, then check both `/.well-known/` files return 200. Take the SHA-256 from Play Console → App integrity → **App signing key**, not the upload key. Today (2026-11-29) both files are 404 on mitda.de, so every link opens the site, also with the app installed: sign-in links fail ("open on the device you asked on") and vote links skip the app. iOS can take up to a day to fetch the Apple file; already installed builds may need an update or reinstall.
+- [ ] **Android push:** put Firebase's `google-services.json` (§2) into the repo root and commit it. That is the only step: `app.config.js` sets `android.googleServicesFile` when the file is there, and leaves it out when not (the build then works as before, without push, and a `production` build prints a warning). The file holds no secret (the same values ship in every APK). To keep it out of git instead: upload it as an EAS environment variable of type **file** named `GOOGLE_SERVICES_JSON` (expo.dev → project → Environment variables, environments `production` and `preview`); `app.config.js` prefers that. Check: `npx expo config --json` shows `android.googleServicesFile`; after the build a push from the server arrives on an Android phone (§8). The FCM V1 service-account key for sending is a second, separate step (§2).
+- [ ] **`app.json`:** bump `version` per release; build numbers auto-increment (`appVersionSource: remote`).
+- [ ] **Universal links (iPhone):** `APPLE_TEAM_ID` defaults to `BBXW459564` in `scripts/well-known.mjs`, so the Apple file is written on every web build. Check: `curl -sI https://mitda.de/.well-known/apple-app-site-association` is 200 with `content-type: application/json`. iOS can take up to a day to fetch it; already installed builds may need an update or reinstall.
+- [ ] **Android app links:** one step once the fingerprint exists. Until then `https://mitda.de/.well-known/assetlinks.json` is 404 and every link opens the browser, also with the app installed: sign-in links fail ("open on the device you asked on") and vote links skip the app. The web build says so in capitals, and the web server writes `MISSING /.well-known/assetlinks.json` to its log at every start.
+  1. Get the SHA-256 fingerprint of the key Google signs the store app with: Play Console → the app → Test and release → App integrity → Play app signing → Settings → **App signing key certificate** → SHA-256 (not the upload key). For builds installed outside Play (internal EAS builds), the build service's key as well: `eas credentials --platform android` → the keystore's SHA256 fingerprint.
+  2. Coolify → the web app → Environment variables → add `ANDROID_CERT_SHA256` as a **build variable** (several fingerprints: comma-separated), then redeploy. The `Dockerfile` runs `scripts/well-known.mjs`, which stops the build if the value is no SHA-256 fingerprint.
+  3. Check: `curl -s https://mitda.de/.well-known/assetlinks.json` shows the fingerprint; `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://mitda.de&relation=delegate_permission/common.handle_all_urls` lists `de.mitda.app`; on a phone with the app, `adb shell pm get-app-links de.mitda.app` says `verified` for `mitda.de` (reinstall, or `adb shell pm verify-app-links --re-verify de.mitda.app`).
+- [ ] **iOS privacy manifest:** `app.json` → `ios.privacyManifests` declares no tracking, the required-reason APIs the app and its libraries use (UserDefaults `CA92.1` and `1C8F.1` for the widgets' app group, file timestamps `C617.1` `0A2A.1` `3B52.1`, disk space `E174.1` `85F4.1`, system boot time `35F9.1`) and the collected data types from the privacy text. After the first upload to App Store Connect, read Apple's mail: it lists any reason still missing ("ITMS-91053"); add it there and rebuild. Keep the list equal to the "App Privacy" answers in §6, and change both when the privacy text changes.
+- [ ] **System texts in the phone's language:** the iOS location question and the widgets' names in the widget gallery come from `assets/locales/de.json` and `en.json` (`locales` in `app.json`). They follow the **phone's** language, not the language chosen in the app: the system shows them, and it only knows its own setting (or the per-app language under iOS Settings → mitda → Language). Any other phone language gets English. Check after the next build: an iPhone set to English asks for the location in English and lists "Tonight", "Up next" and "Crew" in the widget gallery.
 - [ ] **Releases:** follow [tech/RELEASE.md](tech/RELEASE.md): backend first, EAS Update for JS (`--environment production`), `npm run api:save` after each release.
 - [ ] **Builds:**
   - `eas build --profile production --platform all`, then `eas submit`;
   - or build on GitHub Actions like the dev IPA, but signed.
   - Native modules added since the last dev build: `expo-widgets`, `expo-task-manager`, `expo-location`, `modules/heimweg-live`.
 - [ ] **Checks before the first store build:**
-  - `npx tsc --noEmit`, `npx eslint .`, `node --test convex/lib/*.test.ts src/**/*.test.ts`.
+  - `npx tsc --noEmit`, `npm run lint`, `npm test`. The same run on every push to `main` and every pull request (`.github/workflows/ci.yml`): the last run on `main` is green.
   - `exp://` auth returns are already limited to development (`convex/lib/authReturn.ts`), so nothing to do there.
 - [ ] **Error reports (decision):** the app has none. Without them, crashes in the store are only visible as Apple/Google crash counts. Self-hosted GlitchTip, or Sentry's EU region, would work, but needs a line in the privacy text. Recommendation: at least the store consoles at launch; add GlitchTip once people use the app.
 
@@ -167,6 +212,7 @@ Both stores:
 - [ ] Privacy:
   - Apple "App Privacy" labels, Google "Data safety" form.
   - Answer from the privacy text: email (account), name, push token, age (birth month/year), coarse home location only with the reminder, no tracking, no ads.
+  - Apple's form must say the same as the privacy manifest in `app.json` (`ios.privacyManifests`, §5), which lists: email, name, phone number (a place's contact, optional), user ID, device ID (device check value, push token, device count), coarse location (the reminder's home, rounded to about 100 m), other user content (plans, votes, lists, interests, answers), product interaction, other data (birth month and year), all linked to the account; crash data and other diagnostic data, not linked. Nothing is used for tracking. A location sent once and not stored (activating a deal, "Meinen Standort verwenden") is not "collected" in Apple's sense.
 - [ ] Age rating: fill in Apple's questionnaire and Google's IARC honestly. Alcohol deals and 18+ events count as alcohol references and likely raise the rating; the app's own minimum age is 14.
 - [ ] **Apple review notes:**
   - Most of the app works without an account, and Sign in with Apple works for reviewers.

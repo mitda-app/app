@@ -5,9 +5,12 @@ import { RefreshControl, StyleSheet, View, type FlatList } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import { holidayOn } from '@convex/lib/holidays';
 import { openRank } from '@convex/lib/hours';
 import { pickRail, rank, type Ranked, type Reason, type Viewer } from '@convex/lib/rank';
 import { CITY_TZ, wallClock } from '@convex/lib/time';
+import { dayWindow, FORECAST_MS } from '@convex/lib/weather';
+import { useLargeText } from '@/components/card-frame';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
@@ -25,6 +28,7 @@ import { WavingHand } from '@/components/waving-hand';
 import { colors, iconSize, radius, railCard, shift, space, stagger, timelineRow } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
+import { useKept } from '@/hooks/use-kept';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNear } from '@/hooks/use-near';
 import { openedBefore } from '@/hooks/use-seen';
@@ -43,11 +47,11 @@ import { useTip } from '@/utils/tips';
 
 import { AgeCard } from './age-card';
 import { FeedRow, FeedSkeleton, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
-import { FLAGS, dayOptions, filterLabels, heroTitle, isEvening, pickRange, placeIn, placeLabel, rangesAt, resetAll, setKind, timeGroup } from './filters';
+import { FLAGS, dayOf, dayOptions, filterLabels, heroTitle, isEvening, pickRange, placeIn, placeLabel, rangesAt, resetAll, setKind, timeGroup } from './filters';
 import { PlanBar } from './plan-bar';
 import { WelcomeCard } from './welcome-card';
 import { DayBar } from './day-bar';
-import { RAIL_MAX, useFeed } from './use-feed';
+import { PLACE_PAGE, RAIL_MAX, useFeed } from './use-feed';
 import { openWhy } from './why-sheet';
 
 /** The page, top to bottom. Everything is a row of one list, so the timeline (every event of the day) stays virtualized. */
@@ -74,6 +78,9 @@ type Row =
   | { type: 'more' }
   | { type: 'empty' };
 
+/** A long run on one of its many days (not its opening): a row of the day, never a lead, a pick or a rail card. */
+const everyDay = (x: FeedItem) => x.longUntil != null && (x.endsAt != null || x.runsUntil != null);
+
 // The "Für dich" rail: the best of the day next to the lead. With the age card it is a rail from one pick on.
 /** Our page first, with the post lit up there; a city link has no page of ours, so it opens the post. */
 const pageOf = (link: LinkCardData): Href | undefined =>
@@ -83,6 +90,18 @@ const RAIL_MIN = 2;
 // On a night without events: the best places, not a directory; "Alle Orte" ends the list.
 const PLACES_LIST = 10;
 const ios = process.env.EXPO_OS === 'ios';
+const SKY_ICON = {
+  clear: 'skyClear',
+  partly: 'skyPartly',
+  cloudy: 'skyCloudy',
+  fog: 'skyFog',
+  wind: 'skyWind',
+  rain: 'skyRain',
+  sleet: 'skySleet',
+  snow: 'skySnow',
+  hail: 'skyHail',
+  thunder: 'skyThunder',
+} as const;
 // The list's first mount and how many screens it keeps around (FlatList's defaults are 10 rows and 21 screens).
 const INITIAL_ROWS = 8;
 const WINDOW = 7;
@@ -114,7 +133,7 @@ const ABOVE: Record<Row['type'], number> = {
  * by start time as one kind of row ("by time"), and the places that always work.
  */
 export function Feed() {
-  const { range, now, filters, events, places, next, loading: feedLoading } = useFeed();
+  const { range, now, filters, events, places, morePlaces, next, loading: feedLoading } = useFeed();
   const { kind } = filters;
   const planOpen = usePlanCount() > 0;
   const me = useMe();
@@ -133,8 +152,18 @@ export function Feed() {
   const region = useCity();
   const { slug, city } = region;
   const cityName = city?.name ?? DEFAULT_CITY_NAME;
-  // Rain tonight: the places (indoor first) become the "Regenplan".
-  const weather = useQuery(api.weather.tonight, { citySlug: slug, now });
+  // Every label is in the region's time, not the device's.
+  const tz = city?.timezone ?? CITY_TZ;
+  // The weather of the picked day, never tonight's on another day's page. Rain: the places (indoor first) become the "Regenplan".
+  const weather = useKept(useQuery(api.weather.day, { citySlug: slug, range, now }), `${slug}:${range}`);
+  // Its line is there before it arrives, wherever a forecast can reach the day, so nothing moves when it does.
+  const window = dayWindow(range, now, tz);
+  const awaitsWeather = !!window && window[0] < now + FORECAST_MS;
+  const today = range === 'tonight';
+  // A public holiday is named once, here (convex/lib/holidays.ts); the places then say what they know of their hours.
+  const dayNoon = dayOf(range, now, tz);
+  const holiday = dayNoon === null ? null : holidayOn(wallClock(dayNoon, tz));
+  const large = useLargeText();
   const links = useQuery(api.links.feed, { citySlug: slug, now });
 
   const place = placeIn(filters, slug);
@@ -195,7 +224,8 @@ export function Feed() {
     const meters = (to: Site | null) => (from && to ? metersTo(from, to) : undefined);
     const map = new Map<string, Ranked>();
     for (const e of events ?? []) {
-      map.set(e._id, rank({ ...e, placeId: e.place?._id, deal: !!e.deal, crew: !!signals.events[e._id]?.length, meters: meters(e.place) }, viewer));
+      // Nobody walks in late to an exhibition: its time is the day's opening, not a start.
+      map.set(e._id, rank({ ...e, startsAt: everyDay(e) ? undefined : e.startsAt, placeId: e.place?._id, deal: !!e.deal, crew: !!signals.events[e._id]?.length, meters: meters(e.place) }, viewer));
     }
     for (const p of places ?? []) map.set(p._id, rank({ ...p, placeId: p._id, deal: !!p.deal, crew: !!signals.places[p._id]?.length, meters: meters(p) }, viewer));
     return map;
@@ -205,29 +235,40 @@ export function Feed() {
   const openPick = (reason: Reason | undefined) => trackPickOpen(reason?.kind);
   const whyPick = (item: FeedItem, reason: Reason | undefined) => openWhy({ item, why: { reason, crew: !!signals.events[item._id]?.length } });
 
+  const weatherValue = !weather ? null : weather.sky ? t('weather.value', { temp: weather.temp, sky: t(`weather.sky.${weather.sky}`) }) : t('weather.temp', { temp: weather.temp });
+  const dayLine = [weatherValue, holiday && t(`hours.holiday.${holiday}`)].filter(Boolean).join(' · ');
+  const sentence = weather && !filtered && (weather.kind === 'bad' || weather.kind === 'good') ? t(`weather.${weather.kind}.${today ? 'today' : 'day'}`) : null;
+  // DWD terms: credit the source wherever its data changes what people see: the line, the places' title, a card's badge.
+  const credited = !!weather || !!events?.some((x) => x.weather) || !!places?.some((x) => x.weather);
   const hasDrop = !!drop;
   const rainPlan = weather?.kind === 'bad';
+  const placesTitle = rainPlan ? t(today ? 'feed.rainPlan' : 'weather.rainPlanDay') : weather?.kind === 'good' ? t('weather.goodPlan') : t('feed.placesTitle');
   const dealsOnly = !!filters.flags.deals;
-  const evening = isEvening(now);
+  const evening = isEvening(now, tz);
   const rows = useMemo<Row[]>(() => {
     if (loading) return [];
     const e = events ?? [];
     // Nearest first once we know where the viewer is (or lives), within what works now: open first, closed last (as the
     // server ranks them). The Regenplan keeps its order: indoor first.
-    const at = wallClock(now, CITY_TZ);
-    const p = [...byNearest(places ?? [], rainPlan ? undefined : from)].sort((a, b) => openRank(a.hours, at) - openRank(b.hours, at));
+    // Page by page, as the server ranked them: a page that loads later ("Alle Places") never reorders the ones above it.
+    const at = wallClock(now, tz);
+    const all = places ?? [];
+    const p = Array.from({ length: Math.ceil(all.length / PLACE_PAGE) }, (_, i) => all.slice(i * PLACE_PAGE, (i + 1) * PLACE_PAGE)).flatMap((page) =>
+      [...byNearest(page, rainPlan ? undefined : from)].sort((a, b) => openRank(a.hours, at) - openRank(b.hours, at)),
+    );
     const dropLead: Row[] = hasDrop ? [{ type: 'lead', item: null }] : [];
     if (e.length === 0 && p.length === 0) return [...dropLead, { type: 'empty' }];
 
     // Best first; equal scores keep the server's order (by time).
     const score = (id: string) => scores.get(id)?.score ?? 1;
-    const ranked = [...e].sort((a, b) => score(b._id) - score(a._id));
+    // A long run is a row of the day, not a poster: it would fill the rails for months.
+    const ranked = e.filter((x) => !everyDay(x)).sort((a, b) => score(b._id) - score(a._id));
     // Never something they asked for less of ("Weniger davon").
     const top = hasDrop ? undefined : ranked.find((x) => !scores.get(x._id)?.less);
     // Not five of the same, and one card outside their taste once we know it ("Mal was anderes").
     const picks = pickRail(ranked.filter((x) => x !== top), (id) => scores.get(id), PICKS_MAX, knowsTaste);
     // With the filter on, every event has a deal: the rail would repeat the timeline.
-    const deals = dealsOnly ? [] : e.filter((x) => teaserFor(x.deal, age)?.firstTier).slice(0, RAIL_MAX);
+    const deals = dealsOnly ? [] : e.filter((x) => !everyDay(x) && teaserFor(x.deal, age)?.firstTier).slice(0, RAIL_MAX);
 
     const list: Row[] = [{ type: 'context' }, ...dropLead];
     if (e.length === 0 && kind !== 'places') {
@@ -239,10 +280,11 @@ export function Feed() {
       const rest = dealRail ? p.filter((x) => !placeDeals.includes(x)) : p;
       list.push({ type: 'note' });
       if (dealRail) list.push({ type: 'deals', items: placeDeals });
-      if (rest.length > 0) list.push({ type: 'header', title: t(rainPlan ? 'feed.rainPlan' : 'feed.placesTitle'), places: true });
+      if (rest.length > 0) list.push({ type: 'header', title: placesTitle, places: true });
       for (const place of rest.slice(0, PLACES_LIST)) list.push({ type: 'row', item: place });
       if (rest.length > PLACES_LIST) list.push({ type: 'more' });
-      if (next?.length) list.push({ type: 'soon', items: next.slice(0, RAIL_MAX) });
+      const soon = (next ?? []).filter((x) => !everyDay(x)).slice(0, RAIL_MAX);
+      if (soon.length) list.push({ type: 'soon', items: soon });
       if (askAge) list.push({ type: 'age' });
       list.push({ type: 'surprise' });
       // An admin switched each link on: one is enough for the rail.
@@ -263,22 +305,18 @@ export function Feed() {
       });
       let group = '';
       for (const event of e) {
-        const g = timeGroup(range, event.startsAt);
+        const g = timeGroup(range, event.startsAt, tz);
         if (g !== group) list.push({ type: 'group', title: (group = g) });
         list.push({ type: 'row', item: event });
       }
     }
     if (p.length > 0 && kind === 'places') {
       // Only places asked for: they are the list, as rows.
-      list.push({
-        type: 'header',
-        title: t(rainPlan ? 'feed.rainPlan' : 'feed.placesTitle'),
-        places: true,
-      });
+      list.push({ type: 'header', title: placesTitle, places: true });
       for (const place of p) list.push({ type: 'row', item: place });
     } else if (p.length > 0) list.push({ type: 'places', items: p.slice(0, RAIL_MAX) });
     return list;
-  }, [knowsTaste, loading, events, places, next, kind, range, age, askAge, hasDrop, rainPlan, dealsOnly, scores, from, links, evening, now]);
+  }, [knowsTaste, loading, events, places, next, kind, range, age, askAge, hasDrop, rainPlan, placesTitle, dealsOnly, scores, from, links, evening, now, tz]);
   // Another day or filter is a fade-through (MOTION.md §3 "Reload"): the last page fades out with the keys it had (so
   // its rows don't remount and arrive again on their way out), the next one arrives once it is there. No skeleton when
   // the answer is fast.
@@ -287,7 +325,7 @@ export function Feed() {
   const shownRows = page?.rows ?? rows;
   // Which way the day moved on the strip: its title glides in from that side.
   const [turn, setTurn] = useState({ range, dir: 0 });
-  const order = rangesAt(now);
+  const order = rangesAt(now, tz);
   if (turn.range !== range) setTurn({ range, dir: Math.sign(order.indexOf(range) - order.indexOf(turn.range)) });
   // The swipe is taught on the timeline's first event row only.
   // Derived from `rows` alone, so the compiler keeps it until they change.
@@ -350,6 +388,22 @@ export function Feed() {
                   </ThemedText>
                 </View>
               </Appear>
+            ) : null}
+            {/* The day in one line: the weather's short value, always ("4°, Regen"), and a holiday's name. A sentence beside
+                it only in bad or good weather, and it gives way to the filter labels below. Purpose: state (`Swap`). */}
+            {awaitsWeather || holiday ? (
+              <Swap id={`${dayLine}|${sentence ?? ''}`} style={{ flexDirection: 'row', alignItems: 'center', flexWrap: large ? 'wrap' : 'nowrap', gap: space.xs }}>
+                {weather?.sky ? <Icon name={SKY_ICON[weather.sky]} size="inline" /> : null}
+                {/* A space keeps the line while the weather is on its way. */}
+                <ThemedText variant="label" accessibilityLabel={weatherValue ? t('weather.label', { value: dayLine }) : undefined}>
+                  {dayLine || '\u00A0'}
+                </ThemedText>
+                {sentence ? (
+                  <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? undefined : 1} style={{ flexShrink: 1 }}>
+                    {sentence}
+                  </ThemedText>
+                ) : null}
+              </Swap>
             ) : null}
             {filtered ? (
               <Appear>
@@ -417,7 +471,7 @@ export function Feed() {
             <Rail>
               {row.items.map((item, i) => (
                 <StaggerIn key={item._id} index={i} play={tabFocused}>
-                  <PickCard item={item} age={age} signal={signals.events[item._id] ?? signals.places[item._id]} />
+                  <PickCard item={item} age={age} tz={tz} signal={signals.events[item._id] ?? signals.places[item._id]} />
                 </StaggerIn>
               ))}
             </Rail>
@@ -438,7 +492,7 @@ export function Feed() {
       case 'soon':
         return (
           <Appear style={{ gap: space.sm }}>
-            <SectionHeader level="editorial" title={t('feed.soonTitle', { day: dayOptions(now).find((o) => o.value === 'tomorrow')!.label })} accessory={<Button variant="plain" label={t('feed.soonAll')} onPress={() => pickRange('tomorrow')} />} />
+            <SectionHeader level="editorial" title={t('feed.soonTitle', { day: dayOptions(now, tz).find((o) => o.value === 'tomorrow')!.label })} accessory={<Button variant="plain" label={t('feed.soonAll')} onPress={() => pickRange('tomorrow')} />} />
             {/* One alone would leave the rail's row half empty: it is a row of the list instead. */}
             {row.items.length === 1 ? (
               <FeedRow item={row.items[0]} age={age} />
@@ -504,11 +558,11 @@ export function Feed() {
       case 'group':
         return <SectionHeader title={row.title} />;
       case 'row':
-        return <FeedRow item={row.item} age={age} swipeTip={row.item._id === firstEventRow} />;
+        return <FeedRow item={row.item} age={age} tz={tz} swipeTip={row.item._id === firstEventRow} />;
       case 'places':
         return (
           <View style={{ gap: space.sm }}>
-            <PlacesHeader title={t(rainPlan ? 'feed.rainPlan' : 'feed.placesTitle')} />
+            <PlacesHeader title={placesTitle} />
             {row.items.length === 1 ? (
               <FeedRow item={row.items[0]} age={age} />
             ) : (
@@ -516,7 +570,7 @@ export function Feed() {
                 {row.items.map((place) => (
                   // The wrapper takes the rail's height, the card fills it (as `StaggerIn` does in the rails above).
                   <View key={place._id}>
-                    <PickCard item={place} age={age} reason={reasonOf(place._id)} signal={signals.places[place._id]} />
+                    <PickCard item={place} age={age} tz={tz} reason={reasonOf(place._id)} signal={signals.places[place._id]} />
                   </View>
                 ))}
               </Rail>
@@ -559,7 +613,7 @@ export function Feed() {
 
   return (
     <TitledScreen
-      title={heroTitle(range, now, name)}
+      title={heroTitle(range, now, name, tz)}
       titleFrom={turn.dir * shift.title}
       scrollY={scrollY}
       pinAt={pinAt}
@@ -579,17 +633,19 @@ export function Feed() {
               // The head blocks and the first timeline rows fill the first screen; the rest mounts as it nears.
               initialNumToRender={INITIAL_ROWS}
               windowSize={WINDOW}
-              // DWD terms: credit the source wherever its data changes what people see (here: the Regenplan).
               // Nothing on: the message is the footer (no `StaggerIn` moving it, so `VisibleCenter` measures right), centred in what is left below the title and the Drop.
               ListFooterComponent={
                 empty ? (
                   <VisibleCenter>{render({ type: 'empty' })}</VisibleCenter>
-                ) : rainPlan && shownRows[0]?.type === 'context' ? (
+                ) : credited && shownRows[0]?.type === 'context' ? (
                   <ThemedText variant="caption" tone="tertiaryLabel" style={{ paddingTop: space.xl }}>
                     {t('feed.weatherSource')}
                   </ThemedText>
                 ) : undefined
               }
+              // "Alle Places": the next page of places as the list nears its end.
+              onEndReached={kind === 'places' ? morePlaces : undefined}
+              onEndReachedThreshold={1}
               onScroll={onScroll}
               // Android: no overscroll stretch, which would pull the content away from the title drawn over it.
               overScrollMode="never"

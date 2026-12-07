@@ -17,7 +17,7 @@ const connection = v.object({
 });
 /** Validator for a stored HomeAnswer (lib/transit.ts). */
 export const homeAnswerV = v.union(
-  v.object({ kind: v.literal('last'), last: connection }),
+  v.object({ kind: v.literal('last'), last: connection, more: v.optional(v.boolean()) }),
   v.object({ kind: v.literal('gone'), first: connection }),
   v.object({ kind: v.literal('walk'), walkMin: v.number() }),
   v.object({ kind: v.literal('unpublished'), until: v.number() }),
@@ -28,11 +28,12 @@ export const homeAnswerV = v.union(
 
 /**
  * Re-checks (each one MOTIS call): `afternoon` 15:00 on the event day, then 60/30/10 min before you have to leave
- * (departure minus the walk to the stop). `end` closes the Live Activity after the departure and calls no MOTIS.
- * With the check at start that is at most 5 MOTIS calls per reminder.
+ * (departure minus the walk to the stop). `go` is that moment ("Jetzt los" where no live surface says it) and `end`
+ * closes the Live Activity after the departure; neither calls MOTIS. With the check at start that is at most 5 MOTIS
+ * calls per reminder. `moved` is not on the schedule: the event got another time or place (one more call each time).
  */
-export type Step = 'afternoon' | 'm60' | 'm30' | 'm10' | 'end';
-export const STEPS: Step[] = ['afternoon', 'm60', 'm30', 'm10', 'end'];
+export type Step = 'afternoon' | 'm60' | 'm30' | 'm10' | 'go' | 'end' | 'moved';
+export const STEPS: Step[] = ['afternoon', 'm60', 'm30', 'm10', 'go', 'end', 'moved'];
 
 export const lastOf = (a: HomeAnswer): Connection | null => (a.kind === 'last' ? a.last : null);
 export const leaveAt = (c: Connection) => c.departs - c.walkMin * MIN;
@@ -54,7 +55,7 @@ export function stepTimes(answer: HomeAnswer, after: number, tz: string): { step
   const out: { step: Step; at: number }[] = [];
   if (afternoon < anchor - HOUR) out.push({ step: 'afternoon', at: afternoon });
   out.push({ step: 'm60', at: anchor - HOUR });
-  if (c) out.push({ step: 'm30', at: anchor - 30 * MIN }, { step: 'm10', at: anchor - 10 * MIN });
+  if (c) out.push({ step: 'm30', at: anchor - 30 * MIN }, { step: 'm10', at: anchor - 10 * MIN }, { step: 'go', at: anchor });
   out.push({ step: 'end', at: (c?.departs ?? after) + 2 * MIN });
   return out;
 }
@@ -115,11 +116,20 @@ export function reminderCopy(answer: HomeAnswer, change: Change, now: number, tz
   const c = lastOf(answer);
   if (!c) return null;
   const n = Math.round((leaveAt(c) - now) / MIN);
-  return {
-    title: n <= 1 ? 'Jetzt los' : `In ${n} Min. los`,
-    body: `${change === 'none' ? 'Letzte Verbindung' : 'Neue letzte Verbindung:'} ${where(c, tz)}`,
-  };
+  return { title: n <= 1 ? 'Jetzt los' : `In ${n} Min. los`, body: `${named(answer, change !== 'none')} ${where(c, tz)}` };
 }
+
+/** "Letzte Verbindung" only when it is the last one tonight (`more`: a reminder for a chosen moment, later ones run). */
+const named = (answer: HomeAnswer, changed: boolean) => {
+  const last = answer.kind === 'last' && !answer.more;
+  return changed ? (last ? 'Neue letzte Verbindung:' : 'Neue Verbindung:') : last ? 'Letzte Verbindung' : 'Verbindung';
+};
+
+/** "Jetzt los", at the moment to leave: for a phone with no live surface counting down (it says so itself). */
+export const goCopy = (answer: HomeAnswer, tz: string): Copy | null => {
+  const c = lastOf(answer);
+  return c && reminderCopy(answer, 'none', leaveAt(c), tz);
+};
 
 /** The push for a changed answer. */
 export function changeCopy(change: Change, answer: HomeAnswer, tz: string): Copy | null {
@@ -127,7 +137,7 @@ export function changeCopy(change: Change, answer: HomeAnswer, tz: string): Copy
   const c = lastOf(answer);
   if (!c || change === 'none' || change === 'gone') return null;
   const title = { earlier: 'Früher los als gedacht', later: 'Du hast mehr Zeit', stop: 'Anderer Abfahrtsort', back: 'Doch noch ein Weg heim' }[change];
-  return { title, body: `${change === 'back' ? 'Letzte Verbindung' : 'Neue letzte Verbindung:'} ${where(c, tz)}` };
+  return { title, body: `${named(answer, change !== 'back')} ${where(c, tz)}` };
 }
 
 // --- Live surface (Android ongoing notification, iOS Live Activity) ---
@@ -162,15 +172,16 @@ export function toHeimwegState(answer: HomeAnswer, changed: boolean): HeimwegSta
 
 /**
  * What a re-check does: the answer to keep (a failed check keeps the old one), whether to push and what, and whether
- * to update the live surfaces. One push at most: the planned reminder (at m30, or m10 if m30 was skipped) carries a
- * change in its body; otherwise only a real change pushes.
+ * to update the live surfaces (on a change, and at m60 and m10 so a phone that shows none yet can start one). One push
+ * at most: the planned reminder (at m30, or m10 if m30 was skipped) carries a change in its body; otherwise only a real
+ * change pushes.
  */
 export function decide(o: { step: Step; prev: HomeAnswer; next: HomeAnswer; reminded: boolean; now: number; tz: string }) {
   const answer = o.next.kind === 'unknown' ? o.prev : o.next;
   const change = changeOf(o.prev, o.next);
   const remind = (o.step === 'm30' || o.step === 'm10') && !o.reminded;
   const push = remind ? reminderCopy(answer, change, o.now, o.tz) : changeCopy(change, answer, o.tz);
-  return { answer, change, push, reminded: o.reminded || (remind && push !== null), live: change !== 'none' || o.step === 'm10' };
+  return { answer, change, push, reminded: o.reminded || (remind && push !== null), live: change !== 'none' || o.step === 'm60' || o.step === 'm10' };
 }
 
 /**

@@ -7,7 +7,7 @@ import type { Hours } from './hours';
 import type { Gap } from './placeGaps';
 
 /** Every guest-visible fact, in the order the tile shows them. */
-export const PLACE_FACTS = ['name', 'address', 'pin', 'categories', 'tags', 'hours', 'picture', 'description', 'website', 'awareness', 'setting', 'priceLevel'] as const;
+export const PLACE_FACTS = ['name', 'address', 'pin', 'categories', 'tags', 'hours', 'picture', 'description', 'website', 'booking', 'phone', 'awareness', 'setting', 'priceLevel'] as const;
 export const EVENT_FACTS = ['title', 'startsAt', 'endsAt', 'place', 'categories', 'price', 'age', 'ticketUrl', 'picture', 'description', 'program', 'awareness'] as const;
 export type PlaceFact = (typeof PLACE_FACTS)[number];
 export type EventFact = (typeof EVENT_FACTS)[number];
@@ -53,6 +53,9 @@ export type PlaceCard = ImageForm & {
   hours: Hours | null;
   description: string | null;
   website: string | null;
+  /** For "Reservieren" on a deal with the rule "Nur mit Reservierung": the Place or an admin sets them, nothing is guessed. */
+  bookingUrl: string | null;
+  phone: string | null;
   /** Live signals only; the waiting ones are in `awarenessPending`. */
   awareness: string[];
   awarenessPending: string[];
@@ -141,7 +144,7 @@ export const originsOf = (facts: Record<string, FactInfo>): Record<string, strin
 const PICTURE = ['imageId', 'imageUrl', 'imageHidden'];
 const PLACE_FIELDS: Record<PlaceFact, string[]> = {
   ...{ name: ['name'], address: ['address'], pin: ['lat', 'lng'], categories: ['categories'], tags: ['tags'], hours: ['hours'], picture: PICTURE },
-  ...{ description: ['description'], website: ['website'], awareness: ['awareness'], setting: ['setting'], priceLevel: ['priceLevel'] },
+  ...{ description: ['description'], website: ['website'], booking: ['bookingUrl'], phone: ['phone'], awareness: ['awareness'], setting: ['setting'], priceLevel: ['priceLevel'] },
 };
 const EVENT_FIELDS: Record<EventFact, string[]> = {
   ...{ title: ['title'], startsAt: ['startsAt'], endsAt: ['endsAt'], place: ['placeId'], categories: ['categories'], price: ['isFree', 'priceMin', 'priceMax'] },
@@ -218,6 +221,8 @@ export type PlaceRow = Pictured & {
   description?: string;
   website?: string;
   websiteAt?: number;
+  bookingUrl?: string;
+  phone?: string;
   awareness?: string[];
   awarenessPending?: string[];
   pendingChange?: { name: string; address: string; description?: string };
@@ -249,6 +254,8 @@ export function placeFacts(p: PlaceRow, o: { spot?: SpotSaid | null; person?: 'v
     picture: picture(p, s('picture'), who, { why }),
     description: cell(!!p.description, s('description'), who, { waiting: wait?.description !== undefined && wait.description !== p.description, why }),
     website: cell(!!p.website, s('website'), 'source', { optional: true }), // only OpenStreetMap and admins set one
+    booking: cell(!!p.bookingUrl, s('booking'), who, { optional: true }), // only a person sets these two
+    phone: cell(!!p.phone, s('phone'), who, { optional: true }),
     awareness: cell(!!p.awareness?.length, s('awareness'), who, { waiting: !!p.awarenessPending?.length, optional: true }),
     setting: cell(true, s('setting'), from(p.setting === (spot?.category === 'beergarden' ? 'outdoor' : 'indoor'), 'default')),
     priceLevel: cell(true, s('priceLevel'), from(p.priceLevel === 2, 'default')),

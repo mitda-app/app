@@ -40,6 +40,7 @@ import { queryClock } from '@/utils/clock';
 import { confirm } from '@/utils/confirm';
 import { haptic } from '@/utils/haptics';
 import { errorCode } from '@/utils/manage-error';
+import { nameError } from '@/utils/names';
 
 /** `name`: the entry's title, for the web's welcome page when a guest taps save. */
 type Item = { kind: 'event' | 'place'; id: string; name?: string };
@@ -47,6 +48,8 @@ const TITLE_MAX = 40; // checkListTitle in convex/lib/social.ts
 
 function errorText(e: unknown) {
   const code = errorCode(e);
+  const name = nameError(e);
+  if (name) return name;
   return t(
     code === 'list full'
       ? 'social.lists.errorFull'

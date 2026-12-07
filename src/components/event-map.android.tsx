@@ -70,8 +70,9 @@ export function EventMap({ pins: all, play, onPinPress, topInset = 0, me, centre
             const id = e.nativeEvent.features[0]?.properties?.id;
             if (typeof id === 'string') onPinPress?.(id);
           }}>
-          <Layer type="circle" paint={pinCircle(scheme)} />
-          <Layer type="symbol" layout={pinLabelLayout} paint={pinLabelPaint(scheme)} />
+          {/* as never: the same spec again (see mapStyle above); map-layers types these with the newer copy that the web map uses. */}
+          <Layer type="circle" paint={pinCircle(scheme) as never} />
+          <Layer type="symbol" layout={pinLabelLayout as never} paint={pinLabelPaint(scheme) as never} />
         </GeoJSONSource>
       </Map>
       <MapChrome controls={controls} />

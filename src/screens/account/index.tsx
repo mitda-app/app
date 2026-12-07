@@ -1,4 +1,5 @@
 import { useConvexAuth, useQuery } from 'convex/react';
+import * as Application from 'expo-application';
 import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import { useRouter, type Href } from 'expo-router';
@@ -28,11 +29,13 @@ import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import type { Category } from '@/utils/categories';
-import { storeUrls } from '@/utils/app-links';
+import { knownStoreUrl } from '@/utils/own-store';
 import { formatBirth } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 import { writeReviewUrl } from '@/utils/review';
 
+import { useTermsDue } from '@/screens/legal/sheets';
+import { signInSummary } from '@/screens/account/sign-ins';
 import { CONTACT } from '@/screens/site/shell';
 
 /**
@@ -115,8 +118,9 @@ function InterestMarquee({ interests }: { interests: Category[] }) {
 }
 
 const platform = process.env.EXPO_OS === 'ios' || process.env.EXPO_OS === 'android' ? process.env.EXPO_OS : undefined;
-// The store's review page: only in the app, once it is listed (docs/tech/REVIEWS.md).
-const rateUrl = platform && writeReviewUrl(platform, storeUrls[platform]);
+// The store's review page: only in the app (docs/tech/REVIEWS.md). A build made without the store links still knows
+// Play by its package id; the App Store's link needs a number it doesn't have, so there the row waits for the link.
+const rateUrl = platform && writeReviewUrl(platform, knownStoreUrl(platform, Application.applicationId));
 // Native opens the link from `onPress` (Touchable), which counts it first; the web follows `href` by itself.
 const opener = (url: string, step: 'rateRow' | 'feedback') => () => {
   trackUse(step);
@@ -145,6 +149,8 @@ export function Account() {
   const name = firstName(me?.name);
   const poster = usePoster();
   const mine = useQuery(api.manage.myOrganizers, isAuthenticated ? {} : 'skip');
+  // How this account is signed in: with several addresses, the row tells which account holds your crew and codes.
+  const ways = useQuery(api.users.signIns, isAuthenticated ? {} : 'skip');
   const router = useRouter();
   const interests = me ? interestsOf(me) : [];
   const { birth } = useAge();
@@ -155,6 +161,8 @@ export function Account() {
   const homeRow = <ListRow icon="home" title={t('account.home')} trailing={value(home?.name ?? t('account.ageUnset'))} href={'/home' as Href} />;
   // Device settings and the legal pages work signed out too.
   const settingsRow = <ListRow icon="settings" title={t('account.settings')} href={'/settings' as Href} />;
+  // Changed Nutzungsbedingungen someone closed without agreeing (docs/tech/LEGAL.md): the way back to them.
+  const termsDue = useTermsDue();
   const feedbackUrl = `mailto:${CONTACT}?subject=${encodeURIComponent(t('account.feedbackSubject', { version: Constants.expoConfig?.version ?? '', platform: process.env.EXPO_OS ?? '' }))}`;
   // Rating and feedback stay apart: the feedback row is never a step on the way to the store (no review gating).
   const usRows = (
@@ -229,6 +237,7 @@ export function Account() {
                     {ageRow}
                     {homeRow}
                     {regionRow}
+                    <ListRow icon="idCard" title={t('signIns.row')} trailing={value(signInSummary(ways))} href={'/sign-in-methods' as Href} />
                   </Section>
                 </StaggerIn>
 
@@ -240,7 +249,9 @@ export function Account() {
                 {usRows}
 
                 <Section>
+                  {termsDue ? <ListRow icon="terms" title={t('privacy.terms.row')} subtitle={t('privacy.terms.rowHint')} href={'/terms-update' as Href} /> : null}
                   {settingsRow}
+                  <ListRow icon="file" title={t('privacy.data.row')} subtitle={t('privacy.data.rowHint')} href={'/my-data' as Href} />
                   <ListRow icon="signOut" title={t('account.signOut')} href={'/sign-out' as Href} />
                 </Section>
                 {/* Comes a moment after the rest: it fades in and the button below slides down. */}

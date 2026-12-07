@@ -1,4 +1,4 @@
-import { v } from 'convex/values';
+import { v, type ObjectType } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
@@ -13,10 +13,10 @@ import { proofOf } from './lib/hype';
 import { openAt, openRank } from './lib/hours';
 import { hypeWeight, tierWeight } from './lib/rank';
 import { isSolo } from './lib/social';
-import { cardTime, carried, MAX_RUN_MS } from './lib/span';
+import { cardTime, isLongRun, longRunTime, MAX_RUN_MS, running, type CardTime } from './lib/span';
 import { endOf, feedWindow, wallClock } from './lib/time';
-import { classify, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
-import { forecast } from './weather';
+import { classify, dayWindow, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
+import { feedRange, forecast } from './weather';
 import { townName } from './cities';
 
 /** The viewer's followed places and organizers; read only when the "Folge ich" filter is on, so every other feed stays shared in the cache. */
@@ -37,11 +37,16 @@ const SAMPLE_CAP = 1000; // shortcut: in-memory filtering, fine for one city; ad
 /** A place's position as clients need it for distances and the map: the pin, and a big site's reach and ways in (src/utils/near.ts). */
 export const siteOf = (p: Doc<'places'>) => ({ lat: p.lat, lng: p.lng, radiusM: p.radiusM ?? null, entrances: p.entrances ?? null });
 
+const LONG_CAP = 200;
+
 /**
- * The city's published events of [from, to) by start, plus, first, the several-day ones that started before `from`
- * and are still on (convex/lib/span.ts). Every list of "what's on" reads through this, so a festival is in each of its days.
+ * The city's published events that are on in [from, to): first the ones that started before `from` and are not over
+ * then (convex/lib/span.ts `running`: a club night until its end, a festival on each of its days), then the ones
+ * starting in it, by start. Every list of "what's on" reads through this.
+ * `long`: also the runs of more than a week that began over a week ago (an exhibition), first of all. They have no
+ * evening of their own, so a caller that cannot tell whether one is open (`longRunTime`) leaves them out.
  */
-export async function eventsIn(ctx: QueryCtx, cityId: Id<'cities'>, from: number, to?: number) {
+export async function eventsIn(ctx: QueryCtx, cityId: Id<'cities'>, from: number, to?: number, { long = true }: { long?: boolean } = {}) {
   const starting = (lo: number, hi?: number) =>
     ctx.db
       .query('events')
@@ -50,15 +55,24 @@ export async function eventsIn(ctx: QueryCtx, cityId: Id<'cities'>, from: number
         return hi === undefined ? lower : lower.lt('startsAt', hi);
       })
       .take(SAMPLE_CAP);
-  const [before, within] = await Promise.all([starting(from - MAX_RUN_MS, from), starting(from, to)]);
-  return [...before.filter((e) => carried(e, from)), ...within];
+  // shortcut: scans every published event of the city that ends after `from` to find the few long runs; past a few
+  // thousand upcoming events, mark long runs on the row when they are written and index that.
+  const longRuns = () =>
+    ctx.db
+      .query('events')
+      .withIndex('by_city_status_end', (q) => q.eq('cityId', cityId).eq('status', 'published').gt('endsAt', from))
+      .filter((q) => q.lt(q.field('startsAt'), from - MAX_RUN_MS))
+      .take(LONG_CAP);
+  const [runs, before, within] = await Promise.all([long ? longRuns() : [], starting(from - MAX_RUN_MS, from), starting(from, to)]);
+  return [...runs, ...before.filter((e) => running(e, from)), ...within];
 }
 
 /**
  * One event card row. `place` = its published place or null, `deal` = the deal valid at the event's start or null,
  * `weather` = the card's weather badge (WEATHER.md), only the feed sets it. `proof` = its social-proof label (HYPE.md).
  * `time` = what the card says in a day's list when the event runs over several days (`cardTime`): `startsAt` is then
- * that day's time, and `runsUntil` is set when it is simply on.
+ * that day's time, and `runsUntil` is set when it is simply on. A long run (`longRunTime`) is a row of that day: `startsAt`
+ * and `endsAt` are that day's opening and closing, `longUntil` its last day ("läuft noch bis 11.1.").
  */
 export async function eventRow(
   ctx: QueryCtx,
@@ -66,13 +80,15 @@ export async function eventRow(
   place: Doc<'places'> | null,
   deal: Doc<'deals'> | null,
   weather: WeatherBadge = null,
-  time: ReturnType<typeof cardTime> = { startsAt: event.startsAt, runsUntil: null },
+  time: CardTime = { startsAt: event.startsAt, runsUntil: null },
 ) {
   const tier = event.tier ?? place?.tier ?? 'normal';
   return {
     _id: event._id,
     title: event.title,
-    ...time,
+    startsAt: time.startsAt,
+    runsUntil: time.runsUntil,
+    longUntil: time.longUntil ?? null,
     series: event.seriesId ?? null,
     categories: event.categories,
     isFree: event.isFree,
@@ -83,7 +99,7 @@ export async function eventRow(
     proof: proofOf(event, tier),
     // Live signals (HYPE.md): "Heute was los" until then, and the end for "Läuft gerade". The client decides with its own clock.
     tonightUntil: event.tonightUntil ?? null,
-    endsAt: event.endsAt ?? null,
+    endsAt: (time.endsAt === undefined ? event.endsAt : time.endsAt) ?? null,
     fitAgeMin: event.fitAgeMin ?? null,
     fitAgeMax: event.fitAgeMax ?? null,
     solo: isSolo(event, place),
@@ -136,21 +152,13 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
   };
 }
 
+/** Categories that are about drinking: an event of these without a place is not what "Alkoholfrei" asks for. */
+const DRINKS = ['bar', 'club', 'beergarden', 'party'];
+
 export const list = query({
   args: {
     citySlug: v.string(),
-    range: v.union(
-      v.literal('tonight'),
-      v.literal('tomorrow'),
-      v.literal('weekend'),
-      v.literal('week'),
-      // Single nights 2 … 6 days ahead (the day strip): convex/lib/time.ts.
-      v.literal('day2'),
-      v.literal('day3'),
-      v.literal('day4'),
-      v.literal('day5'),
-      v.literal('day6'),
-    ),
+    range: feedRange,
     // Client passes its clock; queries can't use Date.now() without losing caching.
     now: v.number(),
     free: v.optional(v.boolean()),
@@ -173,16 +181,20 @@ export const list = query({
     const events = await eventsIn(ctx, city._id, from, to);
 
     const [get, deals] = [cached(ctx), await activeDeals(ctx)];
-    const items = await Promise.all(
+    const all = await Promise.all(
       events.map(async (event) => {
-        const place = await get(event.placeId);
+        const found = await get(event.placeId);
+        const place = found?.status === 'published' ? found : null;
         const deal = (event.placeId && deals.get(event.placeId)) || null;
-        // A festival's second day: the card, the deal and the weather are that day's, not the opening's.
-        const time = cardTime(event, from, to, args.now);
-        const dealValid = deal && dealValidAt(deal, time.startsAt, city.timezone) ? deal : null;
-        return { event, time, place: place?.status === 'published' ? place : null, deal: dealValid };
+        // A festival's second day: the card, the deal and the weather are that day's, not the opening's. An exhibition
+        // is a row of the days it is open, at that day's opening time.
+        const time = isLongRun(event) ? longRunTime(event, place?.hours, from, to, args.now, city.timezone) : cardTime(event, from, to, args.now);
+        const dealValid = time && deal && dealValidAt(deal, time.startsAt, city.timezone) ? deal : null;
+        return time && { event, time, place, deal: dealValid };
       }),
     );
+    // By the time the card says: what is running comes first, as the day goes.
+    const items = all.filter((x) => x !== null).sort((a, b) => a.time.startsAt - b.time.startsAt);
 
     const followed = args.following ? await myFollows(ctx) : null;
     const visible = items.filter(({ event, place, deal }) => {
@@ -193,7 +205,8 @@ export const list = query({
       if (args.free && !event.isFree) return false;
       if (args.deals && !deal) return false;
       if (args.indoor && event.setting === 'outdoor') return false;
-      if (args.alcoholFree && !place?.tags.includes('alcohol_free_friendly')) return false;
+      // The tag is the place's. Without a place (a flea market, a run) only an event about drinking is left out.
+      if (args.alcoholFree && !(place ? place.tags.includes('alcohol_free_friendly') : !event.categories.some((c) => DRINKS.includes(c)))) return false;
       if (args.category && !event.categories.includes(args.category)) return false;
       return true;
     });
@@ -202,7 +215,8 @@ export const list = query({
     const rows = await forecast(ctx, city._id);
     return Promise.all(
       visible.map(({ event, time, place, deal }) => {
-        const w = classify(rows, time.startsAt, Math.min(endOf({ startsAt: time.startsAt, endsAt: event.endsAt }), to), args.now);
+        const end = endOf({ startsAt: time.startsAt, endsAt: time.endsAt === undefined ? event.endsAt : time.endsAt });
+        const w = classify(rows, time.startsAt, Math.min(end, to), args.now);
         return eventRow(ctx, event, place, deal, weatherBadge(w, event.setting), time);
       }),
     );
@@ -211,65 +225,85 @@ export const list = query({
 
 const PLACE_CAP = 30;
 
+const placeArgs = {
+  citySlug: v.string(),
+  now: v.optional(v.number()), // for the weather and "open first"; without it neither
+  range: v.optional(feedRange), // the day picked on the strip: its weather ranks and badges. Unset (older builds) = tonight
+  free: v.optional(v.boolean()),
+  deals: v.optional(v.boolean()),
+  indoor: v.optional(v.boolean()),
+  alcoholFree: v.optional(v.boolean()),
+  solo: v.optional(v.boolean()), // "Auch solo"
+  awareness: v.optional(v.boolean()), // at least one awareness signal (convex/lib/awareness.ts)
+  following: v.optional(v.boolean()), // only places the signed-in user follows; nothing for guests
+  openNow: v.optional(v.boolean()), // "Jetzt offen" (needs `now`): open at `now`; unknown hours don't count
+  category: v.optional(v.string()),
+  town: townFilter,
+  towns: townsFilter,
+};
+
 /**
- * Places for the feed's "Orte" section: they have no time, so the same filters apply minus the range.
- * Open now first (with `now`), then by editorial tier × hype × deal (×2) × tonight's weather factor (rain: indoor first), then by name. The viewer's own
- * fit is applied on the client (docs/tech/RANKING.md), so this query stays shared in the cache.
+ * The region's places that match the filters, best first: open now (with `now`), then by editorial tier × hype × deal
+ * (×2) × the weather factor of the picked day (rain: indoor first), then by name. The first `limit` as rows, and how
+ * many there are. The viewer's own fit is applied on the client (docs/tech/RANKING.md), so this stays shared in the cache.
  */
-export const places = query({
-  args: {
-    citySlug: v.string(),
-    now: v.optional(v.number()), // for tonight's weather; without it no weather ranking
-    free: v.optional(v.boolean()),
-    deals: v.optional(v.boolean()),
-    indoor: v.optional(v.boolean()),
-    alcoholFree: v.optional(v.boolean()),
-    solo: v.optional(v.boolean()), // "Auch solo"
-    awareness: v.optional(v.boolean()), // at least one awareness signal (convex/lib/awareness.ts)
-    following: v.optional(v.boolean()), // only places the signed-in user follows; nothing for guests
-    openNow: v.optional(v.boolean()), // "Jetzt offen" (needs `now`): open at `now`; unknown hours don't count
-    category: v.optional(v.string()),
-    town: townFilter,
-    towns: townsFilter,
-  },
-  handler: async (ctx, args) => {
-    const city = await cityBySlug(ctx, args.citySlug);
-    if (!city) return [];
-    // shortcut: reads the region's published places (up to SAMPLE_CAP) and filters in memory, fine for a few hundred; index by category or town past that
-    const all = await ctx.db
-      .query('places')
-      .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
-      .take(SAMPLE_CAP);
-    const followed = args.following ? await myFollows(ctx) : null;
-    const clock = args.openNow && args.now !== undefined ? wallClock(args.now, city.timezone) : null;
-    const matching = all.filter((place) => {
-      if (!inTown(place, args.town, args.towns)) return false;
-      if (clock && !(place.hours && openAt(place.hours, clock))) return false;
-      if (args.solo && !isSolo(null, place)) return false;
-      if (args.awareness && !hasSignal(place)) return false;
-      if (followed && !followed.has(place._id)) return false;
-      if (args.free && !place.tags.includes('free')) return false;
-      if (args.indoor && place.setting === 'outdoor') return false;
-      if (args.alcoholFree && !place.tags.includes('alcohol_free_friendly')) return false;
-      if (args.category && !place.categories.includes(args.category)) return false;
-      return true;
-    });
-    const w = args.now === undefined ? null : classify(await forecast(ctx, city._id), ...tonightWindow(args.now, city.timezone), args.now);
-    const deals = await activeDeals(ctx);
-    const at = args.now === undefined ? null : wallClock(args.now, city.timezone);
-    const withDeals = matching.map((place) => {
+async function placesFor(ctx: QueryCtx, args: ObjectType<typeof placeArgs>, limit: number) {
+  const city = await cityBySlug(ctx, args.citySlug);
+  if (!city) return { rows: [], total: 0 };
+  // shortcut: reads the region's published places (up to SAMPLE_CAP) and filters in memory, fine for a few hundred; index by category or town past that
+  const all = await ctx.db
+    .query('places')
+    .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
+    .take(SAMPLE_CAP);
+  const followed = args.following ? await myFollows(ctx) : null;
+  const at = args.now === undefined ? null : wallClock(args.now, city.timezone);
+  const clock = args.openNow ? at : null;
+  const matching = all.filter((place) => {
+    if (!inTown(place, args.town, args.towns)) return false;
+    // On a holiday the week still decides who is in; whoever entered no hours for the day ranks after those who did
+    // (`openRank`) and the card says "Zeiten können abweichen" instead of "Offen bis 2".
+    if (clock && !(place.hours && openAt(place.hours, clock))) return false;
+    if (args.solo && !isSolo(null, place)) return false;
+    if (args.awareness && !hasSignal(place)) return false;
+    if (followed && !followed.has(place._id)) return false;
+    if (args.free && !place.tags.includes('free')) return false;
+    if (args.indoor && place.setting === 'outdoor') return false;
+    if (args.alcoholFree && !place.tags.includes('alcohol_free_friendly')) return false;
+    if (args.category && !place.categories.includes(args.category)) return false;
+    return true;
+  });
+  // The weather of the picked day, or none where there is no forecast for it: Saturday's page is not ranked by tonight's rain.
+  const window = args.now === undefined ? null : args.range ? dayWindow(args.range, args.now, city.timezone) : tonightWindow(args.now, city.timezone);
+  const w = window ? classify(await forecast(ctx, city._id), ...window, args.now!) : null;
+  const deals = await activeDeals(ctx);
+  const ranked = matching
+    .map((place) => {
       const deal = deals.get(place._id) ?? null;
       const tier = place.tier ?? 'normal';
       // What works now comes first: open, then opening later today, unknown, closed (convex/lib/hours.ts `openRank`).
       const open = at ? openRank(place.hours, at) : 0;
       return { place, deal, open, score: tierWeight[tier] * hypeWeight(proofOf(place, tier)) * (deal ? 2 : 1) * weatherFactor(w, place.setting) };
-    });
-    return Promise.all(
-      withDeals
-        .filter(({ deal }) => !args.deals || deal)
-        .sort((a, b) => a.open - b.open || b.score - a.score || a.place.name.localeCompare(b.place.name))
-        .slice(0, PLACE_CAP)
-        .map(({ place, deal }) => placeRow(ctx, place, deal, weatherBadge(w, place.setting), args.now)),
-    );
-  },
+    })
+    .filter(({ deal }) => !args.deals || deal)
+    .sort((a, b) => a.open - b.open || b.score - a.score || a.place.name.localeCompare(b.place.name));
+  const rows = await Promise.all(ranked.slice(0, limit).map(({ place, deal }) => placeRow(ctx, place, deal, weatherBadge(w, place.setting), args.now)));
+  return { rows, total: ranked.length };
+}
+
+/** The best PLACE_CAP places for the feed. Builds before 1.45 list these and nothing more; newer ones page (`placePage`). */
+export const places = query({
+  args: placeArgs,
+  handler: async (ctx, args) => (await placesFor(ctx, args, PLACE_CAP)).rows,
+});
+
+const PAGE_MAX = 300;
+
+/**
+ * The places of the feed, as far as the list is scrolled: the first `limit` rows (the client asks for more as "Alle
+ * Places" nears its end) and `total`, which the filter's button counts with.
+ * shortcut: one answer of up to PAGE_MAX rows, growing with the scroll; cursor pages past a few hundred places per region.
+ */
+export const placePage = query({
+  args: { ...placeArgs, limit: v.number() },
+  handler: async (ctx, { limit, ...args }) => placesFor(ctx, args, Math.max(1, Math.min(Math.floor(limit), PAGE_MAX))),
 });

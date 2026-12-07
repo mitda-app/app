@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { ROUND_MAX_GROUP, ROUND_MAX_SPOTS, ROUND_TAGS, ROUND_TAGS_MAX } from '@convex/lib/social';
+import { isAdult, ROUND_MAX_GROUP, ROUND_MAX_SPOTS, ROUND_TAGS_MAX, tagsFor } from '@convex/lib/social';
 import { Button } from '@/components/button';
 import { Chip } from '@/components/chip';
 import { ListRow, Section } from '@/components/form';
@@ -14,6 +14,7 @@ import { Sheet, useGoBack } from '@/components/sheet';
 import { Stepper } from '@/components/stepper';
 import { t } from '@/i18n';
 import { roundHref } from '@/utils/entry';
+import { useAge } from '@/hooks/use-age';
 import { useGate } from '@/hooks/use-nudge';
 import { chips, Group } from '@/screens/feed/filter-sheet';
 
@@ -38,6 +39,9 @@ export function NewRoundSheet() {
   const [tags, setTags] = useState<string[]>([]);
   const [who, setWho] = useState<'all' | 'crew'>('all');
   const hasCrew = (crew?.members.length ?? 0) > 0;
+  // The round lands in the host's age pool, and the under-18 one has no "Erst vorglühen" (the server refuses it too).
+  const { age } = useAge();
+  const tagList = tagsFor(age === undefined || isAdult(age));
 
   // Only a link without an event lands here: say so, and the way on.
   if (!event) {
@@ -91,7 +95,7 @@ export function NewRoundSheet() {
       </Section>
       <Group title={t('social.rounds.whoWeAre')}>
         <View style={chips}>
-          {ROUND_TAGS.map((tag) => (
+          {tagList.map((tag) => (
             <Chip key={tag} label={tagWords([tag])[0]} selected={tags.includes(tag)} onPress={() => toggle(tag)} />
           ))}
         </View>

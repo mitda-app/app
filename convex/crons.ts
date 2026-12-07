@@ -10,6 +10,8 @@ crons.daily('delete old plans', { hourUTC: 3, minuteUTC: 0 }, internal.plans.cle
 crons.daily('retention', { hourUTC: 3, minuteUTC: 5 }, internal.retention.cleanup, {});
 // Deal claims that ran out without activation (MANAGE.md "Redemption").
 crons.daily('delete expired deal claims', { hourUTC: 3, minuteUTC: 45 }, internal.redemptions.cleanupClaims, {});
+// Deals past their last date are switched off once that night is over (06:00 or 07:00 in Chemnitz; MANAGE.md "Deals in time").
+crons.daily('end deals past their last date', { hourUTC: 5, minuteUTC: 10 }, internal.manage.endDeals, {});
 // After 90 days a redemption keeps no user or device (privacy text § 9).
 crons.daily('anonymize old redemptions', { hourUTC: 3, minuteUTC: 40 }, internal.redemptions.anonymize, {});
 // Open rounds (SOCIAL.md) go a day after their event.

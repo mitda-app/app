@@ -9,6 +9,24 @@ export const de = {
   closedNow: 'Schon zu',
   opensTomorrow: 'Öffnet morgen %{time} Uhr',
   unknown: 'Zeiten unbekannt',
+  // A public holiday the place entered no hours for: instead of "Offen bis 2", on cards and the place page.
+  mayDiffer: 'Zeiten können abweichen',
+  // The day's name, once, in Entdecken's context row (convex/lib/holidays.ts).
+  holiday: {
+    newYear: 'Neujahr',
+    goodFriday: 'Karfreitag',
+    easterMonday: 'Ostermontag',
+    labourDay: 'Tag der Arbeit',
+    ascension: 'Himmelfahrt',
+    whitMonday: 'Pfingstmontag',
+    unityDay: 'Tag der Deutschen Einheit',
+    reformationDay: 'Reformationstag',
+    repentanceDay: 'Buß- und Bettag',
+    christmasEve: 'Heiligabend',
+    christmasDay: '1. Weihnachtstag',
+    boxingDay: '2. Weihnachtstag',
+    newYearsEve: 'Silvester',
+  },
   // A full hour inside those lines: "Offen bis 2". With minutes it is always "2:30".
   hour: '%{h}',
 
@@ -78,6 +96,22 @@ export const en: typeof de = {
   closedNow: 'Closed now',
   opensTomorrow: 'Opens tomorrow at %{time}',
   unknown: 'Hours unknown',
+  mayDiffer: 'Hours may differ',
+  holiday: {
+    newYear: 'New Year’s Day',
+    goodFriday: 'Good Friday',
+    easterMonday: 'Easter Monday',
+    labourDay: 'Labour Day',
+    ascension: 'Ascension Day',
+    whitMonday: 'Whit Monday',
+    unityDay: 'German Unity Day',
+    reformationDay: 'Reformation Day',
+    repentanceDay: 'Day of Repentance and Prayer',
+    christmasEve: 'Christmas Eve',
+    christmasDay: 'Christmas Day',
+    boxingDay: 'Boxing Day',
+    newYearsEve: 'New Year’s Eve',
+  },
   hour: '%{h}:00',
 
   today: 'Today %{hours}',

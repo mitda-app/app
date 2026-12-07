@@ -9,7 +9,8 @@ export function heimwegSupported(): boolean {
   return false;
 }
 
-export async function startHeimweg(_attrs: HeimwegAttributes, _state: HeimwegState): Promise<{ id: string; pushToken?: string; platform: 'ios' | 'android' }> {
+/** `target`: the page of the reminder it is for ('/e/<id>'); a tap on the surface lands there. */
+export async function startHeimweg(_attrs: HeimwegAttributes, _state: HeimwegState, _target?: string): Promise<{ id: string; pushToken?: string; platform: 'ios' | 'android' }> {
   throw new Error('Heimweg is not available on the web');
 }
 

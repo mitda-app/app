@@ -2,6 +2,7 @@ import { useMutation } from 'convex/react';
 import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { countingOn } from '@/utils/counting';
 import { store } from '@/utils/guest';
 
 const sent = new Set<string>();
@@ -25,6 +26,7 @@ export function useSeen(id: string | undefined) {
     if (!id || sent.has(id)) return;
     sent.add(id);
     store.set(KEY, JSON.stringify([id, ...read().filter((x) => x !== id)].slice(0, KEEP)));
-    seen({ id }).catch(() => sent.delete(id)); // offline: the next open counts
+    // "Nutzung mitzählen" off: the open stays on the device (the list above), no count goes out.
+    if (countingOn()) seen({ id }).catch(() => sent.delete(id)); // offline: the next open counts
   }, [id, seen]);
 }

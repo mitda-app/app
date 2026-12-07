@@ -825,6 +825,7 @@ export const icons = {
   idCard: icon('person.text.rectangle.fill', 'badge'),
   warning: icon('exclamationmark.triangle.fill', 'warning'),
   help: icon('questionmark.circle.fill', 'help'),
+  call: icon('phone.fill', 'call'), // a number that fills the dialler ("Hilfe" on a round page)
   add: icon('plus', 'add'),
   send: icon('arrow.up', 'arrow_upward'), // a chat's send button
   replies: icon('text.bubble.fill', 'chat'), // saved replies by a chat's field
@@ -896,6 +897,17 @@ export const icons = {
   catClub: icon('music.mic', 'nightlife'),
   catBeergarden: icon('mug.fill', 'sports_bar'),
   catCafe: icon('cup.and.saucer.fill', 'local_cafe'),
+  // The sky of Entdecken's weather line (convex/lib/weather.ts `Sky`).
+  skyClear: icon('sun.max.fill', 'sunny'),
+  skyPartly: icon('cloud.sun.fill', 'partly_cloudy_day'),
+  skyCloudy: icon('cloud.fill', 'cloud'),
+  skyFog: icon('cloud.fog.fill', 'foggy'),
+  skyWind: icon('wind', 'air'),
+  skyRain: icon('cloud.rain.fill', 'rainy'),
+  skySleet: icon('cloud.sleet.fill', 'weather_mix'),
+  skySnow: icon('cloud.snow.fill', 'weather_snowy'),
+  skyHail: icon('cloud.hail.fill', 'weather_hail'),
+  skyThunder: icon('cloud.bolt.fill', 'thunderstorm'),
 } as const;
 
 /**

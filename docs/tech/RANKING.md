@@ -36,7 +36,7 @@ Outside the legal age ([AGE.md](AGE.md)) the score is 0; the card is greyed as b
 
 ## Where it runs
 
-The feed queries stay viewer-independent (one cached result for everyone): they return `tier` and `fitAge*`, and the **client** scores with the viewer's age (which may live only on the device) and interests. Only the places query uses the tier on the server, because it cuts to 30 rows; it puts the places that are open (or open later today) at the query's `now` first, so the cut drops the closed ones.
+The feed queries stay viewer-independent (one cached result for everyone): they return `tier` and `fitAge*`, and the **client** scores with the viewer's age (which may live only on the device) and interests. Only the places query uses the tier on the server, because it pages (`feed.placePage`: the first `limit` rows and the total; `feed.places` is the fixed top 30 of builds before 1.45); it puts the places that are open (or open later today) at the query's `now` first, so the first page is the open ones. "Alle Places" asks for 30 more as the list nears its end (`useFeed().morePlaces`), and the client sorts each page of 30 by distance on its own, so a later page never reorders the rows above it.
 
 ## What the user sees (Entdecken)
 
@@ -56,10 +56,12 @@ Venues never see a tier, and nothing in the app marks an entry as demoted.
 
 Owner, 2026-11-27: a festival is one event from Friday to Sunday and is in Entdecken on each of its days (`convex/lib/span.ts`, pure, tested).
 
-- **Which:** an event with an end more than 24 hours after its start. A club night into the morning is not one.
-- **Where:** every list of what's on reads through `eventsIn` (`convex/feed.ts`): the events starting in the window, plus those that started up to 7 days before it and are still on. Entdecken and the map (`feed.list`), search, and a place's "Demnächst hier".
+- **Started and not over** (1.45): any event that began before the list's start and has not ended stays in it, with its own start time, marked "Läuft gerade" (`running` in `span.ts`; without an end it lasts `EVENT_MS`, 2 hours, exactly as "Läuft gerade" counts it). Before, a club night left "Heute", the map and Überrasch mich the minute it began. The list is sorted by the time the card says, so what is running comes first.
+- **Which (several days):** an event with an end more than 24 hours after its start. A club night into the morning is not one.
+- **Where:** every list of what's on reads through `eventsIn` (`convex/feed.ts`): the events starting in the window, plus those that started before it and are not over (it looks back 7 days by start; longer runs come from the by-end index, below). Entdecken and the map (`feed.list`), search, and a place's "Demnächst hier".
 - **What the card says** (`cardTime`): in a later day's list its `startsAt` is that day's first act from the programme ([DATA_MODEL.md](DATA_MODEL.md#programme)), and the deal and weather badge are checked for that time. Without an act that day, or while it is on right now, it is simply on: `runsUntil` is set, the card says "bis 23:00" / "bis So" instead of a time (`formatRun`), and `startsAt` is the start of the list, so it sorts first and never counts as "already running".
-- **Not covered:** Überrasch mich, the Drop and the hype job still see an event by its start only. A run longer than 7 days drops out after a week (step 4 below).
+- **Long runs** (1.45; mock-up `docs/design/mockups/v145-entdecken.html`, the Friday phones): an event that runs longer than 7 days (an exhibition, a Christmas market) is a normal row of each day it is open (`longRunTime`). Its time is that day's opening, `endsAt` on the row that day's closing, and `longUntil` its last day: the caption reads "läuft noch bis 11.1." before the price. Open that day = its place's opening hours when every weekday is answered, else its own clock (from "27.11. 10:00" to "23.12. 21:00" = daily 10–21), else it is simply on ("bis 11.1." in the time tile). Closed that day, or closed already today: not in the list. Its opening (the start itself) is an event like any other. It is never the lead, a pick or a rail card on those days; `endingSoon` (`span.ts`, the last 14 days) is what the "Bald" rail uses for "Nur noch bis 20.12.". `eventsIn` finds them through the index `by_city_status_end`; search and the map (`feed.list`) keep finding them. Überrasch mich asks `eventsIn` without them (`long: false`): it cannot tell whether one is open at night.
+- **Not covered:** the Drop sees an event by its start only; a place's "Demnächst hier" (`convex/places.ts`) still looks back 7 days.
 
 ## Admin
 
@@ -68,12 +70,22 @@ Owner, 2026-11-27: a festival is one event from Friday to Sunday and is in Entde
 
 Money never buys a tier: deals count in *context*, the tier is editorial.
 
+## Search
+
+The search tab ranks by fit, not by taste (`convex/search.ts`, pure part in `convex/lib/search.ts` with tests).
+
+- **What a word is looked for in:** the title; then the other names on the entry (place, organizer, the programme's acts and stages, the title and perks of a deal valid then); then the running text (address, description and its translation). Every word has to be found; each counts where it is found best.
+- **Order:** ranked first, cut to 30 after. The title beats the other names, which beat the running text; among equals the sooner event (places: the alphabet). Events are then handed over by date, because the tab lists them by day (shipped builds group them in the order they arrive).
+- **Spelling:** case, accents, ß/ss and ä/ae, ö/oe, ü/ue make no difference. One typo per word (a letter missing, extra, wrong, or two swapped; words of 4 letters and more, against the title and the names) counts only when nothing fits as typed, so a typo never stands between real hits.
+- **Where:** the region, and the town or distance step Entdecken is narrowed to (`town`, `towns`); the tab itself has no place control, its empty state names the place.
+- **Before typing:** "Zuletzt gesucht" (five at most, on the device only, kept once a result was opened, emptied on sign-out) and "Probier mal": a fixed set of words of which `search.ideas` returns those that find something upcoming (asked by the hour, one cached answer per region). A word marked `drinks` is never shown to a known under-18.
+- **Limit:** each search scans the region in memory (up to 1000 upcoming events, places, active deals, organizers). Past that it needs a search index.
+
 ## Not built yet
 
 | Step | What |
 |---|---|
 | 3 | LLM pass on publish for events entered by hand (found events have it: [FINDS.md](FINDS.md) "Details"), and "long-running"; admin override wins |
-| 4 | Long-running exhibitions as "läuft noch bis …" instead of a daily event. Events over several days are built ([above](#several-days)), but only look back 7 days: an exhibition of months needs its own presentation and a by-end index |
 | 5 | Behaviour per age group correcting the prior ("Weniger davon" is built, see above) |
 
 ## Measuring it

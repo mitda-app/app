@@ -81,6 +81,11 @@ postRoute('/pulse', async (ctx, body, req) => {
   const platform = str('platform');
   if (platform !== 'ios' && platform !== 'android' && platform !== 'web') return 'bad platform';
   if (str('deviceId').length < 8) return 'bad device';
+  // "Nutzung mitzählen" switched off (docs/tech/NUMBERS.md "The off switch"): the install's row goes.
+  if (body.off === true) {
+    await ctx.runMutation(internal.pulse.forget, { deviceId: str('deviceId'), ipHash: await ipOf(req) });
+    return;
+  }
   await ctx.runMutation(internal.pulse.beat, {
     deviceId: str('deviceId'),
     platform,
@@ -106,6 +111,8 @@ postRoute('/report', async (ctx, body, req) => {
     reason: str('reason'),
     note: str('note') || undefined,
     email: str('email') || undefined,
+    name: str('name') || undefined,
+    goodFaith: body.goodFaith === true || undefined,
     ipHash: await ipOf(req),
     userId: await viewerOf(ctx),
   });

@@ -9,7 +9,7 @@ import { audit, demote, requireAdmin, requireRole } from './lib/access';
 import { claimKey, clearClaim } from './lib/inbox';
 import { normalEmail } from './lib/loginCode';
 import { hit, saltedHash, tryHit } from './lib/rateLimit';
-import { checkReport, NO_HOURS, venueSees } from './lib/report';
+import { checkReport, decisionMail, NO_HOURS, OUTCOMES, REASON_MAX, venueSees } from './lib/report';
 import { mailTo } from './lib/send';
 import { DAY } from './lib/time';
 const KEEP_CLOSED = 183 * DAY; // 6 months
@@ -51,7 +51,17 @@ export const openReports = (ctx: QueryCtx) =>
 
 /** No account needed. Called by POST /report (convex/http.ts), which sees the IP: 5 a day per account, or per IP hash when signed out. */
 export const send = internalMutation({
-  args: { kind, id: v.string(), reason: v.string(), note: v.optional(v.string()), email: v.optional(v.string()), ipHash: v.string(), userId: v.optional(v.id('users')) },
+  args: {
+    kind,
+    id: v.string(),
+    reason: v.string(),
+    note: v.optional(v.string()),
+    email: v.optional(v.string()),
+    name: v.optional(v.string()), // DSA notices only, as the email
+    goodFaith: v.optional(v.boolean()),
+    ipHash: v.string(),
+    userId: v.optional(v.id('users')),
+  },
   handler: async (ctx, args) => {
     // A banned account reports as a guest (lib/access.ts authUserId).
     const userId = args.userId && !(await ctx.db.get(args.userId))?.bannedAt ? args.userId : undefined;
@@ -59,10 +69,10 @@ export const send = internalMutation({
     // shortcut: scans the newest 200 open reports, add a by_target index if the queue grows past that.
     if (args.reason === NO_HOURS && (await openReports(ctx)).some((r) => r.reason === NO_HOURS && r.targetId === args.id)) return;
     await hit(ctx, `flag:${userId ?? args.ipHash}`, 5, DAY);
-    const { note, email } = checkReport(args);
+    const { note, email, name, goodFaith } = checkReport(args);
     const target = await targetOf(ctx, { kind: args.kind, targetId: args.id });
     if (!target) throw new ConvexError('not found');
-    await ctx.db.insert('reports', { kind: args.kind, targetId: args.id, reason: args.reason, note, email, userId: userId ?? undefined, status: 'open', organizerId: target.organizerId });
+    await ctx.db.insert('reports', { kind: args.kind, targetId: args.id, reason: args.reason, note, email, name, goodFaith, userId: userId ?? undefined, status: 'open', organizerId: target.organizerId });
     // DSA Art. 16(4): confirm receipt. Without a mail key the report still counts. The note isn't quoted: the address is unverified.
     // At most 3 confirmations a day per address (salted hash, no raw address in the counter): the address is anyone's.
     if (email && (await tryHit(ctx, `flagMail:${await saltedHash(normalEmail(email))}`, 3, DAY))) {
@@ -98,6 +108,8 @@ export async function reportOut(ctx: QueryCtx, r: Doc<'reports'>) {
     reason: r.reason,
     note: r.note ?? null,
     email: r.email ?? null,
+    name: r.name ?? null,
+    goodFaith: r.goodFaith ?? false, // DSA notices: the form carried the good-faith statement (Art. 16(2)(d))
     // 'round' (convex/rounds.ts report): who it is about, who reported, and whether the round still exists.
     round: r.kind === 'round' ? await roundReport(ctx, r) : null,
   };
@@ -132,19 +144,27 @@ export const forOrganizer = query({
 });
 
 /**
- * "Erledigt": closes the report and drops the email (it was only there for the confirmation and the answer).
- * `upheld`: the report was right; the venue whose item it is drops a trust level (docs/tech/ADMIN.md).
+ * "Erledigt": closes the report and drops the reporter's email and name (they were only there for the confirmation and
+ * the answer). `upheld`: the report was right; the venue whose item it is drops a trust level (docs/tech/ADMIN.md).
+ * `outcome`: the decision the reporter is mailed first (DSA Art. 16(5)), with the optional `reason`; only a report with
+ * an address gets one. Without `outcome` (builds from before it) nothing is mailed.
  */
 export const resolve = mutation({
-  args: { id: v.id('reports'), upheld: v.optional(v.boolean()) },
-  handler: async (ctx, { id, upheld }) => {
+  args: { id: v.id('reports'), upheld: v.optional(v.boolean()), outcome: v.optional(v.union(...OUTCOMES.map((o) => v.literal(o)))), reason: v.optional(v.string()) },
+  handler: async (ctx, { id, upheld, outcome, ...args }) => {
     const user = await requireAdmin(ctx);
     const report = await ctx.db.get(id);
     if (!report) throw new ConvexError('not found');
     if (report.status !== 'open') throw new ConvexError('not pending');
-    await ctx.db.patch(id, { status: 'done', resolvedBy: user._id, resolvedAt: Date.now(), email: undefined });
+    const reason = args.reason?.trim() || undefined;
+    if (reason && reason.length > REASON_MAX) throw new ConvexError('bad reason');
+    if (report.email && outcome) {
+      const { subject, mail } = decisionMail((await targetOf(ctx, report))?.title ?? 'einem Eintrag, den es nicht mehr gibt', outcome, reason);
+      await mailTo(ctx, report.email, subject, mail, 30_000);
+    }
+    await ctx.db.patch(id, { status: 'done', resolvedBy: user._id, resolvedAt: Date.now(), email: undefined, name: undefined });
     await clearClaim(ctx, claimKey('report', id));
-    await audit(ctx, { user }, 'admin.report.resolve', { target: report.targetId, detail: upheld ? `${report.reason}; upheld` : report.reason });
+    await audit(ctx, { user }, 'admin.report.resolve', { target: report.targetId, detail: [report.reason, upheld && 'upheld', outcome && (report.email ? `mailed: ${outcome}` : outcome)].filter(Boolean).join('; ') });
     if (upheld) await demote(ctx, user, (await targetOf(ctx, report))?.organizerId, `report ${id}: ${report.reason}`);
   },
 });
@@ -156,7 +176,7 @@ export async function removeUserReports(ctx: MutationCtx, userId: Id<'users'>) {
     .query('reports')
     .withIndex('by_user', (q) => q.eq('userId', userId))
     .take(500);
-  await Promise.all(mine.map((r) => ctx.db.patch(r._id, { userId: undefined, email: undefined })));
+  await Promise.all(mine.map((r) => ctx.db.patch(r._id, { userId: undefined, email: undefined, name: undefined })));
 }
 
 /** Daily (convex/crons.ts): closed reports go after 6 months (GDPR minimisation). */

@@ -5,7 +5,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { AppState, View } from 'react-native';
 import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSpring } from 'react-native-reanimated';
 
-import { clock, hoursState, isUnset, openFor, spans, weekGroups, type Hours, type Range } from '@convex/lib/hours';
+import { clock, hoursState, isUnset, openFor, spans, unconfirmed, weekGroups, type Hours, type Range } from '@convex/lib/hours';
 import { CLOSING_SOON_MIN } from '@convex/lib/live';
 import { NO_HOURS } from '@convex/lib/report';
 import { CITY_TZ, wallClock } from '@convex/lib/time';
@@ -23,10 +23,15 @@ import { postReport } from '@/utils/site';
 const time = (min: number) => (min % 60 === 0 ? t('hours.hour', { h: min / 60 }) : clock(min));
 const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.from)}–${time(r.to)}`);
 
-/** "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt", by the clock of the moment it is drawn. */
-export function hoursLabel(hours: Hours | null | undefined, now = Date.now()) {
+/**
+ * "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt",
+ * by the clock of the moment it is drawn. On a public holiday the place entered no hours for: "Zeiten können abweichen".
+ * `tz`: the region's time zone, where the caller has it.
+ */
+export function hoursLabel(hours: Hours | null | undefined, now = Date.now(), tz = CITY_TZ) {
   if (!hours) return t('hours.unknown');
-  const w = wallClock(now, CITY_TZ);
+  const w = wallClock(now, tz);
+  if (unconfirmed(hours, w)) return t('hours.mayDiffer');
   const state = hoursState(hours, w);
   // In its last hour a place says when it closes, not that it is open (docs/tech/HYPE.md "Live signals").
   if (state.open) return state.until === null ? t('hours.openAlways') : t(openFor(hours, w, CLOSING_SOON_MIN) ? 'hours.openUntil' : 'tonight.closes', { time: time(state.until) });
@@ -100,23 +105,27 @@ export function HoursLookUpRow({ place }: { place: HoursPlace }) {
   );
 }
 
-/** Today in words, "Heute 18–1": past midnight while last night still runs, that night is today. `day`: its weekday, 0 = Monday. */
-export function todayHours(hours: Hours, now = Date.now()) {
-  const w = wallClock(now, CITY_TZ);
+/**
+ * Today in words, "Heute 18–1": past midnight while last night still runs, that night is today. `day`: its weekday,
+ * 0 = Monday. `mayDiffer`: a public holiday the place entered no hours for, so the line is the usual week's.
+ */
+export function todayHours(hours: Hours, now = Date.now(), tz = CITY_TZ) {
+  const w = wallClock(now, tz);
+  const mayDiffer = unconfirmed(hours, w);
   const minute = w.h * 60 + w.min;
   const k = spans(hours, w, 1).some(([from, to]) => from < 0 && minute < to) ? -1 : 0;
   const day = (w.weekday + 6 + k) % 7;
   const date = new Date(Date.UTC(w.y, w.m - 1, w.d + k)).toISOString().slice(0, 10);
   const own = hours.exceptions?.find((e) => e.date === date)?.ranges;
   // A weekday nobody answered is not "zu".
-  if (!own && isUnset(hours, day)) return { day, text: t('hours.todayUnset') };
+  if (!own && isUnset(hours, day)) return { day, mayDiffer, text: t('hours.todayUnset') };
   const ranges = own ?? hours.week[day] ?? [];
-  return { day, text: ranges.length ? t('hours.today', { hours: ranges.map(span).join(', ') }) : t('hours.todayClosed') };
+  return { day, mayDiffer, text: ranges.length ? t('hours.today', { hours: ranges.map(span).join(', ') }) : t('hours.todayClosed') };
 }
 
 /**
  * The hours as rows of the place page's "Wann und wo" `Section` (owner, 2026-12-01: no whole section for them). Known
- * hours: one row with today ("Heute 18–1") that unfolds the week under it in place, with the row to double-check in the
+ * hours: one row with today ("Heute 18–1", with "Zeiten können abweichen" under it on a holiday) that unfolds the week under it in place, with the row to double-check in the
  * maps app and the OpenStreetMap credit for imported hours; the chevron turns on a spring. Unknown hours: the
  * `HoursLookUpRow`. Keyed rows for the `Section`, which fades rows in and out and glides the rest.
  */
@@ -138,7 +147,9 @@ export function useHoursRows(place: HoursPlace): ReactNode[] {
       key="hours"
       icon="time"
       title={today.text}
-      accessibilityLabel={`${t('hours.title')}, ${today.text}`}
+      // A holiday nobody entered hours for: the line is the usual week's, and says so.
+      subtitle={today.mayDiffer ? t('hours.mayDiffer') : undefined}
+      accessibilityLabel={[t('hours.title'), today.text, today.mayDiffer && t('hours.mayDiffer')].filter(Boolean).join(', ')}
       expanded={open}
       accessory={null}
       trailing={
