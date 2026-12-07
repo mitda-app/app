@@ -22,6 +22,10 @@ export type Mail = {
   after?: Fine[];
   /** Why this mail came, and what to do if it shouldn't have. */
   footer: string;
+  /** A personal answer as a plain letter (`plainOf`): no poster or button, links in the text, then the signature. */
+  plain?: boolean;
+  /** Plain only: "Viele Grüße\nFelix von mitda". */
+  signature?: string;
 };
 
 const C = { flamingo: '#FAC7E1', plum: '#A5467C', ink: '#2A0A1E', blue: '#004AFD', canvas: '#F8F3F5', muted: '#6E5A66', line: '#E9DEE4' };
@@ -38,7 +42,33 @@ const safeUrl = (u: string) => (/^(https?:\/\/|mailto:)/.test(u) ? u : '#');
 const a = (label: string, url: string, color: string = C.blue) =>
   `<a href="${esc(safeUrl(url))}" style="color:${color};text-decoration:underline${label.length > 30 ? ';word-break:break-all' : ''}">${esc(label)}</a>`; // only long links may break mid-word
 
+/** Bare URLs in already escaped text as links; a trailing full stop or bracket stays text. */
+const linkify = (escaped: string) => escaped.replace(/https?:\/\/[^\s<]*[^\s<.,;:!?)]/g, (u) => `<a href="${u}" style="color:${C.blue}">${u}</a>`);
+
+/**
+ * The plain letter: what a person would write from their own mail program. System font, left-aligned, no poster, no
+ * button, no preheader; the text, the signature, then a thin footer with the address and the legal links.
+ */
+function plainOf(m: Mail, site: string): { html: string; text: string } {
+  const p = (inner: string, size = 15, color = C.ink, margin = 14) => `<p style="margin:0 0 ${margin}px;font:${size}px/1.55 -apple-system,'Segoe UI',Helvetica,Arial,sans-serif;color:${color}">${inner}</p>`;
+  const inline = (s: string) => linkify(esc(s)).replace(/\n/g, '<br>');
+  const cta = m.cta ? [`${m.cta.label.replace(/\s*›$/, '')}: ${m.cta.url}`] : [];
+  const after = (m.after ?? []).map((f) => (typeof f === 'string' ? f : `${f.text} ${f.link.url}`));
+  const host = site.replace(/^https?:\/\//, '').replace(/\/$/, '');
+  const legal = LEGAL.map(([label, path]) => a(label, `${site}${path}`, C.muted)).join(' &nbsp;·&nbsp; ');
+  const html = `<!DOCTYPE html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(m.title)}</title></head>
+<body style="margin:0;padding:0;background:#FFFFFF"><div style="max-width:600px;padding:20px 16px">
+${[...m.lines, ...cta].map((l) => p(inline(l))).join('')}${after.map((l) => p(inline(l), 14, C.muted)).join('')}${m.signature ? p(inline(m.signature), 15, C.ink, 28) : ''}
+<div style="border-top:1px solid ${C.line};padding-top:12px">
+${p(`mitda · ${a(host, site, C.muted)} · ${a('hallo@mitda.de', 'mailto:hallo@mitda.de', C.muted)}`, 12, C.muted, 6)}
+${p(legal, 12, C.muted, 0)}
+</div></div></body></html>`;
+  const text = [...m.lines, ...cta, ...after, ...(m.signature ? [m.signature] : []), `--\nmitda · ${host} · hallo@mitda.de\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}`].join('\n\n');
+  return { html, text };
+}
+
 export function render(m: Mail, site: string = env.SITE_URL): { html: string; text: string } {
+  if (m.plain) return plainOf(m, site);
   const p = (inner: string, size = 16, color = C.ink, margin = 16) => `<p style="margin:0 0 ${margin}px;font:${size}px/1.5 ${BODY};color:${color}">${inner}</p>`;
   const fine = (f: Fine) => p(typeof f === 'string' ? esc(f) : `${esc(f.text)} ${a(f.link.label, f.link.url)}`, 14, C.muted);
   const button = m.cta

@@ -95,11 +95,14 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
   // The attached item follows the caller's (another inbox card) until it is taken off or sent.
   if (attached.for !== about?.id) setAttached({ for: about?.id, about });
   const [choices, setChoices] = useState<string[]>([]);
+  const [plainSet, setPlain] = useState<boolean>();
   const data = pages.first;
+  // Only where our answer goes out by mail; someone who mailed us gets a plain letter unless switched off.
+  const plain = data?.reach === 'mail' && (plainSet ?? !!data.email);
   const org = data?.organizerId as string | undefined;
   const draft = useDraft({
     // The same target as the read: the server creates the conversation on the first message.
-    send: (body, photos) => send({ ...target, body, about: attached.about, ...(photos.length > 0 && { photos }), ...(choices.length > 0 && { choices }) }),
+    send: (body, photos) => send({ ...target, body, about: attached.about, ...(photos.length > 0 && { photos }), ...(choices.length > 0 && { choices }), ...(plain && { plain }) }),
     uploadUrl: org ? () => uploadUrl({ organizerId: org }) : undefined,
     onSent: () => {
       setAttached((a) => ({ ...a, about: undefined }));
@@ -128,11 +131,18 @@ export function AdminChat({ target, about, wide, head, onSent, onDone }: { targe
             tools={[
               { title: t('manage.threads.replies.pick'), icon: 'replies', onPress: () => openChatSheet({ kind: 'replies', fill: { venue: data?.name || undefined, title: attached.about?.title }, onPick: draft.put }) },
               { title: t('manage.threads.choices.title'), icon: 'checked', onPress: () => openChatSheet({ kind: 'choices', value: choices, onDone: setChoices }) },
+              ...(data?.reach === 'mail' ? [{ title: t(plain ? 'manage.threads.plain.off' : 'manage.threads.plain.on'), icon: 'mail' as const, onPress: () => setPlain(!plain) }] : []),
             ]}
             top={
-              attached.about || choices.length > 0 ? (
+              attached.about || choices.length > 0 || plain ? (
                 <View style={{ gap: space.sm }}>
                   {attached.about ? <Attached about={attached.about} onDetach={() => setAttached((a) => ({ ...a, about: undefined }))} /> : null}
+                  {plain ? (
+                    // What the mail will look like; a tap goes back to the branded one.
+                    <View style={{ flexDirection: 'row' }}>
+                      <Chip label={t('manage.threads.plain.chip')} selected onPress={() => setPlain(false)} />
+                    </View>
+                  ) : null}
                   {choices.length > 0 ? (
                     // The answer buttons going with this message, named like the attached item above them; a tap takes one off.
                     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>

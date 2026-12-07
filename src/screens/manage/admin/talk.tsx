@@ -239,6 +239,7 @@ export function AdminTalk() {
     pick((shown[at + 1] ?? shown[at - 1])?._id);
   };
   const openRow = shown?.find((r) => r._id === selected);
+  const newMail = { label: t('manage.talk.newMail.open'), onPress: () => router.push('/manage/admin/mail' as Href) };
 
   const list = (
     <>
@@ -265,7 +266,7 @@ export function AdminTalk() {
 
   if (!wide) {
     return (
-      <AdminScreen title={t('manage.talk.title')} section="inbox">
+      <AdminScreen title={t('manage.talk.title')} section="inbox" add={newMail}>
         {list}
       </AdminScreen>
     );
@@ -274,7 +275,8 @@ export function AdminTalk() {
     <AdminScreen title={t('manage.talk.title')} section="inbox" fill>
       <View style={{ flex: 1, flexDirection: 'row' }}>
         <ScrollView style={{ width: manageLayout.list, flexGrow: 0 }} keyboardShouldPersistTaps="handled" contentContainerStyle={column}>
-          <ScreenTitle>{t('manage.talk.title')}</ScreenTitle>
+          {/* `fill` draws no title of its own, so the desk's "Neue Mail" sits here, where `add` would put it. */}
+          <ScreenTitle accessory={<Button variant="tonal" icon="add" label={newMail.label} onPress={newMail.onPress} />}>{t('manage.talk.title')}</ScreenTitle>
           {list}
         </ScrollView>
         <View style={[divider, { flex: 1 }]}>

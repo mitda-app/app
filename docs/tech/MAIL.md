@@ -16,6 +16,10 @@
 
 Wordmark and a short headline with a full stop on the flamingo poster → one line → **one** blue button with "Button klappt nicht? Öffne <link>" under it → small print (limits, the second way, what happens next) → footer: "Bist du mitda?", why this mail came, "Fragen? Antworte einfach …" (replies reach hallo@mitda.de), Impressum · Datenschutz · Nutzungsbedingungen. Every mail also has a plain-text part with the same words and links.
 
+## The plain letter
+
+Our answers in a conversation can go out without the poster: "Als schlichte Mail" in the desk's writing bar (`threads.adminSend` `plain`, kept on the message). System font, the text with its links spelled out and clickable, "Viele Grüße / <first name> von mitda", then a thin footer: mitda · site · hallo@mitda.de and Impressum · Datenschutz · Nutzungsbedingungen. Someone who mailed our contact address gets this by default, and so does a first mail from "Neue Mail" (`threads.adminStart`, docs/tech/ADMIN.md). Code: `plainOf` in `convex/lib/mail.ts`.
+
 ## The logo
 
 Researched 2026-11-28 ([caniemail SVG](https://caniemail.com/features/image-svg), [Red Sift on BIMI 2026](https://redsift.com/guides/bimi-in-2026-verified-logos-cmcs-and-the-fastest-path-to-inbox-display), [Suped](https://www.suped.com/learn/bimi/what-email-providers-support-bimi-without-a-vmc-and-what-are-key-considerations-for-bimi-impleme)):

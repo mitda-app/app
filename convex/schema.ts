@@ -946,10 +946,11 @@ export default defineSchema({
     attachments: v.optional(v.array(v.object({ storageId: v.id('_storage'), name: v.string(), type: v.string(), size: v.number() }))),
     // The item a message is about (returned with a reason, asked about): opens its form.
     about: v.optional(v.object({ kind: v.string(), id: v.string(), title: v.string() })),
-    subject: v.optional(v.string()), // mail only: its subject (the letter card's title)
+    subject: v.optional(v.string()), // a mail's subject (the letter card's title); ours only when we wrote first (threads.adminStart)
     sender: v.optional(v.string()), // mail only: the address it came from (admins see it)
     rich: v.optional(richBlocks), // mail only: its formatting (lib/mailHtml.ts), beside `body`
     choices: v.optional(v.array(v.string())), // ours only: answers the venue can tap ("Ja, gerne!"), shown while it is the last message
+    plain: v.optional(v.boolean()), // ours only: mailed as a plain letter with a signature, not the branded poster (lib/mail.ts)
   }).index('by_thread', ['threadId']),
 
   // Mail that reached REPLY_DOMAIN. `emailId` (Resend's) is the dedupe key. 'new' = body not fetched yet; 'posted' = in its

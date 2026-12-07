@@ -16,6 +16,7 @@ import { post, threadFor, type About, moveTo } from './lib/thread';
 import { DAY, HOUR } from './lib/time';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, imageFor } from './lib/images';
 import { claimKey, clearClaim } from './lib/inbox';
+import { isEmail, normalEmail } from './lib/loginCode';
 
 const PAGE = 50; // messages per read, newest; `before` pages further back
 const SENDS_PER_HOUR = 30; // per venue (or request): one account must not flood the inbox
@@ -23,6 +24,7 @@ const KINDS = ['event', 'deal', 'series', 'place', 'request'];
 const PHOTOS_MAX = 10; // per message
 const CHOICES_MAX = 4;
 const CHOICE_MAX = 40; // characters
+const SUBJECT_MAX = 200;
 const PHOTO_FRESH_MS = DAY; // as manage.ts: a photo is a fresh upload, not someone else's older file
 
 const about = v.optional(v.object({ kind: v.string(), id: v.string(), title: v.string() }));
@@ -215,7 +217,7 @@ export const sendForRequest = mutation({
 
 // --- Admin side ---
 
-type Ours = { body: string; about?: About; attachments?: Doc<'messages'>['attachments']; choices?: string[] };
+type Ours = { body: string; about?: About; attachments?: Doc<'messages'>['attachments']; choices?: string[]; plain?: boolean; subject?: string };
 
 async function adminPost(ctx: MutationCtx, user: Doc<'users'>, thread: Doc<'threads'>, m: Ours) {
   const id = await post(ctx, thread, { from: 'admin', userId: user._id, ...m });
@@ -323,7 +325,8 @@ export const adminMove = mutation({
 /** We write to a venue or requester; the conversation is created if there is none. */
 export const adminSend = mutation({
   // `choices`: tap answers the venue gets under this message; `photos`: uploads, the body may then be empty.
-  args: { ...target, body: v.string(), about, photos, choices: v.optional(v.array(v.string())) },
+  // `plain`: the mail goes out as a plain letter with the writer's signature, not the branded poster.
+  args: { ...target, body: v.string(), about, photos, choices: v.optional(v.array(v.string())), plain: v.optional(v.boolean()) },
   handler: async (ctx, args): Promise<Id<'messages'>> => {
     const user = await requireAdmin(ctx);
     const body = bodyOf(args.body, !!args.photos?.length);
@@ -331,7 +334,29 @@ export const adminSend = mutation({
     const { thread, of } = await resolve(ctx, args);
     const target = thread ?? (await threadFor(ctx, of));
     await clearClaim(ctx, claimKey('message', target._id)); // answered: the inbox card is free again
-    return adminPost(ctx, user, target, { body, about: aboutOf(args.about), attachments, choices: choicesOf(args.choices) });
+    return adminPost(ctx, user, target, { body, about: aboutOf(args.about), attachments, choices: choicesOf(args.choices), ...(args.plain && { plain: true }) });
+  },
+});
+
+/**
+ * "Neue Mail": we write first to any address (a business that is not on mitda yet). The address gets a mail
+ * contact's conversation, or the one it already has, and its replies come back there. `subject`: the mail's own.
+ */
+export const adminStart = mutation({
+  args: { email: v.string(), subject: v.string(), body: v.string(), plain: v.optional(v.boolean()) },
+  handler: async (ctx, args): Promise<Id<'threads'>> => {
+    const user = await requireAdmin(ctx);
+    const email = normalEmail(args.email);
+    // Our own addresses would answer themselves.
+    if (!isEmail(email) || (env.REPLY_DOMAIN && email.endsWith(`@${env.REPLY_DOMAIN}`)) || env.AUTH_EMAIL_FROM.toLowerCase().includes(email)) throw new ConvexError('bad email');
+    const subject = args.subject.replace(/\s+/g, ' ').trim();
+    if (!subject || subject.length > SUBJECT_MAX) throw new ConvexError('bad subject');
+    const body = bodyOf(args.body);
+    await hit(ctx, `start:${user._id}`, SENDS_PER_HOUR, HOUR);
+    const thread = await threadFor(ctx, { email });
+    await clearClaim(ctx, claimKey('message', thread._id));
+    await adminPost(ctx, user, thread, { body, subject, ...(args.plain && { plain: true }) });
+    return thread._id;
   },
 });
 
@@ -461,8 +486,12 @@ export const fanOut = internalMutation({
       after: [replyTo ? 'Antworte einfach auf diese Mail oder in Mein Place.' : 'Antworte in Mein Place.'],
       footer: 'organizerId' in of ? 'Du bekommst diese Mail, weil du ein Place bei mitda verwaltest.' : 'Du bekommst diese Mail, weil du bei mitda ein Place angefragt hast.',
     };
+    // A plain letter: the same words without the poster, signed by the one of us who wrote. A contact needs no "answer
+    // to this mail" line: it is one.
+    const writer = m.plain && m.userId ? firstName((await ctx.db.get(m.userId))?.name) : undefined;
+    const plain = m.plain && { plain: true, signature: writer ? `Viele Grüße\n${writer} von mitda` : 'Viele Grüße\ndein mitda-Team', ...('email' in of && { after: [] }) };
     // `thread.email`: a contact that was moved onto this venue keeps getting our answers.
     const emails = new Set([...(await recipients(ctx, of)).map((p) => p.email), thread.email].filter((e): e is string => !!e));
-    await Promise.all([...emails].map((to) => mailTo(ctx, to, subjectOf(m.body || summary(m)), mail, 2000, { replyTo })));
+    await Promise.all([...emails].map((to) => mailTo(ctx, to, m.subject ?? subjectOf(m.body || summary(m)), { ...mail, ...plain }, 2000, { replyTo })));
   },
 });

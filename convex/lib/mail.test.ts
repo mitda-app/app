@@ -26,3 +26,15 @@ test('render: the text part carries link and code', () => {
   assert.ok(text.includes('Code: 123456'));
   assert.ok(text.indexOf('https://') < text.indexOf('123456'));
 });
+
+test('render plain: no poster or button, links in the text, signature, legal footer', () => {
+  const { html, text } = render(
+    { preheader: 'p', title: 't', lines: ['Hi <Bar>,\nsiehe https://mitda.de/x.'], cta: { label: 'Öffnen ›', url: 'https://mitda.de/m' }, footer: 'f', plain: true, signature: 'Viele Grüße\nFelix von mitda' },
+    'https://mitda.de',
+  );
+  assert.ok(!html.includes('wordmark.png') && !html.includes('border-radius:999px') && !html.includes('fonts.googleapis'));
+  assert.ok(html.includes('Hi &lt;Bar&gt;,<br>siehe <a href="https://mitda.de/x" style="color:#004AFD">https://mitda.de/x</a>.'));
+  assert.ok(html.includes('Öffnen: <a href="https://mitda.de/m"') && html.includes('Viele Grüße<br>Felix von mitda'));
+  assert.ok(html.includes('https://mitda.de/legal/imprint'));
+  assert.ok(text.includes('Öffnen: https://mitda.de/m') && text.includes('Felix von mitda\n\n--\nmitda · mitda.de'));
+});

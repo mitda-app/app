@@ -1,6 +1,23 @@
 // The admin desk of conversations, "Gespräche" (/manage/admin/talk). Keys: t('manage.talk.<key>'). German first; `en` has the same shape.
 export const de = {
   title: 'Gespräche',
+  // "Neue Mail": we write first, to any address
+  newMail: {
+    open: 'Neue Mail',
+    title: 'Neue Mail',
+    to: 'An',
+    toPlaceholder: 'name@beispiel.de',
+    subject: 'Betreff',
+    subjectPlaceholder: 'Worum geht es?',
+    body: 'Nachricht',
+    bodyPlaceholder: 'Hallo …',
+    plain: 'Schlichte Mail',
+    plainHint: 'Wie aus einem Mailprogramm: Text, Gruß mit deinem Vornamen, kurze Fußzeile. Aus: die gestaltete mitda-Mail.',
+    footer: 'Antworten landen hier in Gespräche, unter Mail.',
+    send: 'Senden',
+    sending: 'Wird gesendet …',
+    sent: 'Mail ist raus.',
+  },
   open: 'Gespräche',
   filter: { open: 'Offen', openCount: 'Offen %{n}', all: 'Alle', mail: 'Mail' },
   empty: {
@@ -29,6 +46,22 @@ export const de = {
 
 export const en: typeof de = {
   title: 'Conversations',
+  newMail: {
+    open: 'New mail',
+    title: 'New mail',
+    to: 'To',
+    toPlaceholder: 'name@example.com',
+    subject: 'Subject',
+    subjectPlaceholder: 'What is it about?',
+    body: 'Message',
+    bodyPlaceholder: 'Hello …',
+    plain: 'Plain mail',
+    plainHint: 'Like from a mail program: text, a greeting with your first name, a short footer. Off: the styled mitda mail.',
+    footer: 'Replies land here in Conversations, under Mail.',
+    send: 'Send',
+    sending: 'Sending …',
+    sent: 'Mail sent.',
+  },
   open: 'Conversations',
   filter: { open: 'Open', openCount: 'Open %{n}', all: 'All', mail: 'Mail' },
   empty: {

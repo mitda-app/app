@@ -1,0 +1,162 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Place page, round 2: one system</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 2 (owner, 2026-12-03: "looks cheap"). One header style, one chip style, one row style, five text styles. */
+  .m { --bg:#FFFCFD; --sf:#F4EEF1; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --l3:rgba(42,10,30,.4); --sep:#E6DBE1;
+       --blue:#004AFD; --plum:#A5467C; --tint:#F9D3BD; --on:#2A0A1E; --hero:#F9D3BD; --heroL2:rgba(42,10,30,.6); --chip:rgba(255,255,255,.6);
+       --glass:rgba(255,255,255,.72); color:var(--label); font:17px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --l3:rgba(255,240,248,.4); --sep:#3A2532;
+       --blue:#3A67FF; --hero:#3B241A; --heroL2:rgba(255,240,248,.62); --chip:rgba(255,255,255,.1); --glass:rgba(60,40,52,.62); }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:22px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1}
+  .ctl{display:flex;gap:8px;margin:0 0 10px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:#eee;font:600 12px system-ui;cursor:pointer}
+  .ctl button[aria-pressed=true]{background:#111;color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(2,390px) minmax(260px,420px);gap:20px;align-items:start}
+  .cap{font:600 14px system-ui;color:#555;margin:0 0 6px}
+  .ph{background:var(--bg);border-radius:40px;overflow:hidden;position:relative;border:1px solid var(--sep);height:820px}
+  .scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none;padding-bottom:110px} .scroll::-webkit-scrollbar{display:none}
+  .shot{width:100%;display:block}
+  .glass{position:absolute;top:56px;z-index:3;width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(14px);color:var(--label)}
+
+  /* The five text styles. Nothing else on the page. */
+  .t-disp{font:800 34px/1.08 Unbounded,system-ui;letter-spacing:-.02em}   /* the name, once */
+  .t-h{font-size:20px;font-weight:700;line-height:1.25}                   /* every section header */
+  .t-hl{font-size:17px;font-weight:600}                                   /* row titles, the deciding line, the deal */
+  .t-body{font-size:17px;font-weight:400;line-height:1.45}                /* the venue's words */
+  .t-fn{font-size:14px;font-weight:400;color:var(--l2)}                   /* everything secondary */
+
+  .pic{height:250px;position:relative;background:radial-gradient(120px 90px at 78% 40%,rgba(255,255,255,.35),transparent 70%),linear-gradient(135deg,#8DB3B5 0%,#D9C38F 38%,#C86F4E 64%,#3F5C7A 100%)}
+  .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 55%,var(--hero))}
+  .head{background:var(--hero);padding:4px 20px 20px;border-radius:0 0 28px 28px}
+  .head .t-fn{color:var(--heroL2)}
+  .head .t-disp{margin:4px 0 6px}
+  /* One chip style: Neu, awareness, tags and an event's age limit look the same. */
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}
+  .chip{display:flex;align-items:center;gap:5px;height:32px;padding:0 12px 0 9px;border-radius:99px;background:var(--chip);font-size:14px;font-weight:600}
+  .chip .ic{font-size:17px}
+
+  .lead{padding:0 20px;margin:22px 0 0}
+  .lead p{margin:0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+  .lead.x p{-webkit-line-clamp:unset}
+  .lead .more{color:var(--blue);font-weight:600;cursor:pointer}
+  .sec{padding:0 20px;margin-top:30px}
+  .sec>.t-h{margin:0 0 10px}
+
+  /* One container: the grey grouped card. One row: tinted disc, title, maybe one secondary line, accessory. */
+  .card{background:var(--sf);border-radius:22px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:14px;padding:0 16px;min-height:56px;position:relative;cursor:pointer}
+  .row+.row::before,.week+.row::before{content:"";position:absolute;top:0;left:60px;right:0;height:1px;background:var(--sep)}
+  .disc{flex:none;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--tint);color:var(--on)}
+  .disc .ic{font-size:18px}
+  .row .tx{flex:1;padding:11px 0}
+  .row .tx .t-fn{display:block;margin-top:1px}
+  .acc{color:var(--l3);font-size:20px}
+  .rot{transition:transform .35s cubic-bezier(.2,.9,.1,1)} .hx .rot{transform:rotate(180deg)}
+  .week{display:grid;grid-template-rows:0fr;transition:grid-template-rows .4s cubic-bezier(.2,.9,.1,1)} .hx .week{grid-template-rows:1fr}
+  .week>div{overflow:hidden} .week table{margin:0 16px 12px 60px;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+  .week td{padding:2px 0;color:var(--l2)} .week td:first-child{width:96px} .week tr.today td{color:var(--label);font-weight:600}
+  /* The deal: the same card, one row, the plum mark is its only colour. */
+  .mark{flex:none;width:44px;height:44px;border-radius:12px;background:var(--plum);color:#fff;display:grid;place-items:center;font:800 15px Unbounded,system-ui}
+  .deal .row{min-height:76px}
+  .foot{padding:0 20px;margin-top:18px;color:var(--l2);font-size:13px;line-height:1.5}
+
+  .bar{position:absolute;left:12px;right:12px;bottom:18px;z-index:3;display:flex;gap:8px;padding:6px;border-radius:99px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 2px 12px rgba(0,0,0,.12)}
+  .bar .go{flex:1;height:50px;border-radius:99px;background:var(--blue);color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+  .bar .rnd{width:50px;height:50px;border-radius:99px;background:var(--fill);display:grid;place-items:center}
+
+  .why{font:14px/1.5 system-ui;color:#444} .why h3{font-size:15px;margin:16px 0 6px;color:#111} .why ul{margin:0;padding-left:18px} .why li{margin-bottom:5px}
+</style>
+
+<div class="ctl"><button aria-pressed="false" onclick="this.setAttribute('aria-pressed',document.getElementById('v2').classList.toggle('dark'))">Dark</button></div>
+
+<div class="grid">
+  <div>
+    <p class="cap">Now (1.39.0)</p>
+    <div class="ph" style="background:#140810"><div class="scroll"><img class="shot" src="place-page-now.png" alt="The place page as it is now"></div></div>
+  </div>
+
+  <div class="m" id="v2">
+    <p class="cap">Round 2</p>
+    <div class="ph">
+      <span class="glass" style="left:16px"><span class="ic">chevron_left</span></span>
+      <span class="glass" style="right:16px"><span class="ic">more_horiz</span></span>
+      <div class="scroll">
+        <div class="pic"></div>
+        <div class="head">
+          <div class="t-fn">Bar · Drinnen</div>
+          <div class="t-disp">Satir</div>
+          <div class="t-hl">Heute geschlossen · €€</div>
+          <div class="chips">
+            <span class="chip"><span class="ic">auto_awesome</span>Neu</span>
+            <span class="chip"><span class="ic">shield_person</span>Awareness-Team</span>
+            <span class="chip"><span class="ic">waving_hand</span>Auch solo gut</span>
+          </div>
+        </div>
+
+        <div class="lead" id="lead">
+          <p class="t-body">Besuche unsere Bar Satir und genieße eine gemütliche Zeit in unseren Innenräumen. Komm einfach vorbei und verbring einen schönen Abend bei uns. Freitags legen wechselnde DJs auf, samstags ist Quiz.</p>
+          <span class="more t-fn" onclick="lead.classList.add('x');this.remove()">mehr</span>
+        </div>
+
+        <div class="sec deal">
+          <div class="t-h">Deal</div>
+          <div class="card"><div class="row"><span class="mark">4+</span><span class="tx"><span class="t-hl">Einer geht aufs Haus</span><span class="t-fn">1 Eintritt gratis · täglich, 1× pro Tag</span></span><span class="ic acc">chevron_right</span></div></div>
+        </div>
+
+        <div class="sec">
+          <div class="t-h">Passt das zu mir?</div>
+          <div class="card">
+            <div class="row"><span class="disc"><span class="ic">waving_hand</span></span><span class="tx t-hl">Auch solo gut</span><span class="ic acc">chevron_right</span></div>
+            <div class="row"><span class="disc"><span class="ic">confirmation_number</span></span><span class="tx t-hl">Eintritt frei</span><span class="ic acc">chevron_right</span></div>
+            <div class="row"><span class="disc"><span class="ic">local_drink</span></span><span class="tx t-hl">Alkoholfreie Drinks</span><span class="ic acc">chevron_right</span></div>
+            <div class="row"><span class="disc"><span class="ic">school</span></span><span class="tx t-hl">Studi-freundlich</span><span class="ic acc">chevron_right</span></div>
+            <div class="row"><span class="disc"><span class="ic">shield_person</span></span><span class="tx"><span class="t-hl">Awareness</span><span class="t-fn">Team vor Ort, Konzept und 4 mehr</span></span><span class="ic acc">chevron_right</span></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="t-h">Wann und wo</div>
+          <div class="card" id="hours">
+            <div class="row" onclick="hours.classList.toggle('hx')"><span class="disc"><span class="ic">schedule</span></span><span class="tx t-hl">Heute zu</span><span class="ic acc rot">expand_more</span></div>
+            <div class="week"><div><table>
+              <tr><td>Mo – Fr</td><td>18–1</td></tr>
+              <tr class="today"><td>Mi</td><td>zu</td></tr>
+              <tr><td>Sa</td><td>18–21</td></tr>
+              <tr><td>So</td><td>zu</td></tr>
+            </table></div></div>
+            <div class="row"><span class="disc"><span class="ic">location_on</span></span><span class="tx t-hl">Eulitzstraße 1, Chemnitz</span><span class="ic acc">north_east</span></div>
+            <div class="row"><span class="disc"><span class="ic">directions_walk</span></span><span class="tx"><span class="t-hl">Heimweg einrichten</span><span class="t-fn">Zeigt dir die letzte Bahn nach Hause</span></span><span class="ic acc">chevron_right</span></div>
+          </div>
+        </div>
+
+        <div class="sec">
+          <div class="card">
+            <div class="row"><span class="disc"><span class="ic">notification_add</span></span><span class="tx"><span class="t-hl">Folgen</span><span class="t-fn">Gerade nichts geplant. Wir sagen Bescheid.</span></span><span class="ic acc">chevron_right</span></div>
+            <div class="row"><span class="disc"><span class="ic">link</span></span><span class="tx t-hl">satir.de</span><span class="ic acc">north_east</span></div>
+            <div class="row"><span class="disc"><span class="ic">route</span></span><span class="tx t-hl">Mach eine Tour draus</span><span class="ic acc">chevron_right</span></div>
+            <div class="row"><span class="disc"><span class="ic">storefront</span></span><span class="tx t-hl">Das ist mein Place</span><span class="ic acc">chevron_right</span></div>
+          </div>
+        </div>
+        <div class="foot">Zuletzt geprüft: 1.12.2026 · Foto: „Hotel Carmen, cocktail bar and lounge …“, Public domain</div>
+      </div>
+      <div class="bar"><span class="go"><span class="ic" style="font-size:20px">sell</span>Deal sichern</span><span class="rnd"><span class="ic">add_circle</span></span><span class="rnd"><span class="ic">bookmark</span></span></div>
+    </div>
+  </div>
+
+  <div class="why">
+    <h3>The rules this round follows</h3>
+    <ul>
+      <li><b>Five text styles</b>, nothing else: the name (display font, once), section header, row title, body, secondary. Two text colours plus blue for "mehr". No grey-on-grey levels, no 12&nbsp;px legal lines.</li>
+      <li><b>One section header</b> style for every section. The grey hairline labels are gone, and so is the second header system ("Wie komm ich heim?" is now a row in "Wann und wo").</li>
+      <li><b>One chip style</b> in the title block: "Neu", awareness, tags and (on events) the age limit all look the same, three at most. The sticker on the photo goes.</li>
+      <li><b>One container, one row.</b> Below the head, everything is the grey grouped card with the same row: tinted icon square, title, at most one secondary line, accessory. No separate tiles, no purple block, no lone button.</li>
+      <li><b>The deal is one row</b>: plum "4+" mark, title, one line of terms. The "Gruppen-Deal" eyebrow, the display-font title and the fine print move into the claim sheet that opens on tap.</li>
+      <li><b>The venue's words come first</b>, three lines then "mehr", so a long text never pushes the deal away and a short one doesn't leave a gap.</li>
+      <li><b>No near-empty sections.</b> Only three headers: Deal, Passt das zu mir?, Wann und wo. A section with nothing in it is not drawn; everything else ("Folgen", website, tour, owner) is one headless card at the end.</li>
+      <li><b>Event page:</b> same rules; its date, tickets and organizer go into "Wann und wo", the program gets its own header.</li>
+    </ul>
+  </div>
+</div>

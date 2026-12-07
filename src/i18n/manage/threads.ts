@@ -33,6 +33,8 @@ export const de = {
     doneWith: { one: 'Mit 1 Knopf', other: 'Mit %{count} Knöpfen' },
     with: 'Knöpfe',
   },
+  // Ours by mail: a plain letter with signature and footer instead of the branded poster
+  plain: { on: 'Als schlichte Mail', off: 'Als gestaltete Mail', chip: 'Schlichte Mail' },
   open: 'Gespräch öffnen',
   about: 'Es geht um: %{title}',
   kind: { event: 'Event', deal: 'Deal', series: 'Serie', place: 'Place', request: 'Anfrage' },
@@ -139,6 +141,7 @@ export const en: typeof de = {
     doneWith: { one: 'With 1 button', other: 'With %{count} buttons' },
     with: 'Buttons',
   },
+  plain: { on: 'As a plain mail', off: 'As a styled mail', chip: 'Plain mail' },
   open: 'Open conversation',
   about: 'About: %{title}',
   kind: { event: 'Event', deal: 'Deal', series: 'Series', place: 'Place', request: 'Request' },

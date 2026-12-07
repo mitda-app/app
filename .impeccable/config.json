@@ -107,6 +107,15 @@
         ],
         "createdAt": "2026-12-01T21:47:23.593Z",
         "reason": "Claude: chips repeat the fact tiles on purpose; open question put to the owner"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/place-page-v2.html"
+        ],
+        "createdAt": "2026-12-03T17:47:05.205Z",
+        "reason": "agent decided: native grouped-list rows in a mock-up, 16px side inset and 56px row height per platform lists; same exception as place-page.html"
       }
     ]
   }
