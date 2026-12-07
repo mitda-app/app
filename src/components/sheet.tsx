@@ -153,6 +153,9 @@ export function Sheet({
         style={{
           ...column,
           maxHeight: height - insets.top - sheetFrame.gap - keyboard,
+          // Web: the card caps it too (`SheetModal`, 100 %), also on a page loaded at this route, where the server's
+          // HTML knew no window height and hydration keeps its style. Shrinking lets the body scroll under pinned actions.
+          ...(os === 'web' && { flexShrink: 1 }),
           paddingTop: os === 'android' ? space.lg : space.xxl,
           // Clear of the navigation bar; with the keyboard up the sheet sits on the keyboard instead.
           paddingBottom: space.xl + (keyboard ? 0 : insets.bottom),

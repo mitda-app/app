@@ -74,6 +74,22 @@ export function circleRing(centre: { lat: number; lng: number }, radiusM: number
   });
 }
 
+/** A Place of the feed that has a deal for the viewer on the picked day (Entdecken's "Mit Gruppen-Deal"). */
+type DealPlace = { _id: string; name: string; lat: number; lng: number; radiusM?: number | null; categories: readonly string[] };
+
+/**
+ * The day's pins with the Places that have a deal that day and no event: each its own pin with the deal mark, counting
+ * no events. A Place already among the pins keeps its pin and gets the mark.
+ */
+export function withDeals(pins: Pin[], places: readonly DealPlace[]): Pin[] {
+  const ids = new Set(places.map((p) => p._id));
+  const have = new Set(pins.map((p) => p.id));
+  return [
+    ...pins.map((p) => (ids.has(p.id) && !p.deal ? { ...p, deal: true } : p)),
+    ...places.filter((p) => !have.has(p._id)).map((p) => ({ id: p._id, name: p.name, lat: p.lat, lng: p.lng, radiusM: p.radiusM, count: 0, deal: true, categories: p.categories })),
+  ];
+}
+
 /** A Place as the map's own query sends it (convex/map.ts `places`). */
 type MapPlace = { _id: string; name: string; lat: number; lng: number; radiusM: number | null; categories: readonly string[]; closed: boolean };
 
@@ -106,26 +122,24 @@ export type Cluster = { id: string; lat: number; lng: number; count: number };
 const mercatorY = (lat: number) => (Math.log(Math.tan(Math.PI / 4 + (lat * Math.PI) / 360)) * 180) / Math.PI;
 
 /**
- * What a map without clustering of its own draws at `zoom` (Apple Maps; MapLibre clusters in its source, by the same
- * rules). From `quietZoom` on: every pin. Below it: pins closer than `reach` screen points gather into one cluster
- * that counts its Places, a day's pin that stands free stays, and a quiet pin that stands free is left out, so the
- * city view shows what is on. `keep`: the selected Place, never gathered or left out.
+ * What a map without clustering of its own draws at `zoom` (Apple Maps; MapLibre clusters its quiet source, by the
+ * same rules). The day's pins are always there, each on its own: what is on never disappears into a number. From
+ * `quietZoom` on, every quiet pin too. Below it, quiet pins closer than `reach` screen points gather into one cluster
+ * that counts its Places, and a quiet pin that stands free is left out. `keep`: the selected Place, never gathered or left out.
  */
 export function clusterPins(pins: Pin[], zoom: number, quietZoom: number, reach: number, keep?: string): { pins: Pin[]; clusters: Cluster[] } {
   if (zoom >= quietZoom) return { pins, clusters: [] };
   // Whole zoom levels, as MapLibre's index: the clusters hold still while the map moves within one.
   const px = degPerPx(Math.floor(zoom));
-  const at = pins.map((p) => ({ p, x: p.lng / px, y: mercatorY(p.lat) / px }));
-  const taken = new Set<string>(keep ? [keep] : []);
-  const out = { pins: pins.filter((p) => p.id === keep), clusters: [] as Cluster[] };
+  const own = (p: Pin) => !p.quiet || p.id === keep;
+  const at = pins.filter((p) => !own(p)).map((p) => ({ p, x: p.lng / px, y: mercatorY(p.lat) / px }));
+  const taken = new Set<string>();
+  const out = { pins: pins.filter(own), clusters: [] as Cluster[] };
   for (const a of at) {
     if (taken.has(a.p.id)) continue;
     const group = at.filter((b) => !taken.has(b.p.id) && Math.hypot(a.x - b.x, a.y - b.y) <= reach);
     group.forEach((b) => taken.add(b.p.id));
-    if (group.length === 1) {
-      if (!a.p.quiet) out.pins.push(a.p);
-      continue;
-    }
+    if (group.length === 1) continue;
     const mean = (pick: (p: Pin) => number) => group.reduce((sum, b) => sum + pick(b.p), 0) / group.length;
     out.clusters.push({ id: `cluster-${a.p.id}-${group.length}`, lat: mean((p) => p.lat), lng: mean((p) => p.lng), count: group.length });
   }

@@ -59,7 +59,7 @@ const ART = {
  * iOS: Apple Maps (expo-maps). Android: event-map.android.tsx, web: event-map.web.tsx (both MapLibre + OpenFreeMap).
  * Apple's map (as expo-maps exposes it) cannot cluster, so this clusters in JS by the rules MapLibre's source uses
  * (`clusterPins`), from the camera the map last reported: it re-clusters when a pan or pinch ends, not during it.
- * @use The Karte tab's map: every Place of the region as a pin (its category's colour with something on that day, a small grey dot without, gathered into numbered discs at city zoom); a tap on a pin is reported through `onPinPress`.
+ * @use The Karte tab's map: every Place of the region as a pin (its category's colour with something on that day, a small grey dot without; the dots gather into numbered discs at city zoom); a tap on a pin is reported through `onPinPress`.
  * @not Setting a coordinate by tapping (`PinPicker`). The way to one place from a page: the address row opens the maps app (`ListRow`).
  * @limit The camera never moves on a prop change, except for a new `centre`, a `focus` with `cover` (the pin moves into the free room), a tap on a cluster (it zooms in) and, on Android and web, the fit to the day's pins. Android and web take their buttons through `controls` (`MapControl`); iOS keeps the locate button in the
  *   pinned row.

@@ -73,23 +73,24 @@ export function exportTable(data: { venue: string; month: string; timezone: stri
       r.trial ? l.yes : '',
     ];
   });
-  return { title: l.title, head, columns, body };
+  // The list separator of the reader's spreadsheet: a semicolon on a German system (the comma is its decimal mark), a comma on an English one.
+  return { title: l.title, head, columns, body, separator: l.german ? ';' : ',' };
 }
 export type ExportTable = ReturnType<typeof exportTable>;
 
-/** A cell a spreadsheet would run as a formula (a deal called "=…") gets an apostrophe; quotes, semicolons and line breaks are quoted. */
-function cell(value: string) {
+/** A cell a spreadsheet would run as a formula (a deal called "=…") gets an apostrophe; quotes, the separator and line breaks are quoted. */
+function cell(value: string, separator: string) {
   const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return /[";\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
+  return safe.includes(separator) || /["\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
 }
 
 /**
- * The table as CSV for Excel and Numbers on a German system: semicolons (the list separator there, where the comma is
- * the decimal mark), CRLF, and a byte order mark, without which Excel reads UTF-8 umlauts as Windows-1252.
+ * The table as CSV for Excel and Numbers: the table's separator (semicolons for German, commas for English), CRLF, and
+ * a byte order mark, without which Excel reads UTF-8 umlauts as Windows-1252.
  */
 export function toCsv(t: ExportTable) {
   const lines = [[t.title], ...t.head, [], t.columns, ...t.body];
-  return '﻿' + lines.map((line) => line.map(cell).join(';')).join('\r\n') + '\r\n';
+  return '\uFEFF' + lines.map((line) => line.map((value) => cell(value, t.separator)).join(t.separator)).join('\r\n') + '\r\n';
 }
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');

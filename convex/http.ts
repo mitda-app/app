@@ -169,8 +169,8 @@ http.route({
   method: 'GET',
   handler: httpAction(async (ctx, req) => {
     const q = new URL(req.url).searchParams;
-    // A day: the code never changes, only a renamed Place makes a new picture.
-    return png(ctx, req, 86400, () => ctx.runAction(internal.doorSign.render, { segment: (q.get('c') ?? '').slice(0, 16), bw: q.get('bw') === '1', lang: (q.get('l') ?? '').slice(0, 2) }));
+    // A day: the code never changes, only a renamed Place makes a new picture. Lower case first: a code typed in capitals is the same sign.
+    return png(ctx, req, 86400, () => ctx.runAction(internal.doorSign.render, { segment: (q.get('c') ?? '').slice(0, 16).toLowerCase(), bw: q.get('bw') === '1', lang: (q.get('l') ?? '').slice(0, 2) }));
   }),
 });
 

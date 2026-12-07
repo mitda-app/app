@@ -11,7 +11,7 @@ import { internal } from './_generated/api';
 import { internalAction } from './_generated/server';
 import { DM_SANS_600, UNBOUNDED_800 } from './lib/cardFonts.generated';
 import { env } from './lib/env';
-import { SIGN_COPY, SIGN_PAPER, signPath, type SignLang, type SignSource } from './lib/scans';
+import { SIGN_COPY, SIGN_PAPER, signLine, signPath, type SignLang, type SignSource } from './lib/scans';
 import { WORDMARK, WORDMARK_RATIO } from './lib/wordmark.generated';
 
 // The sign a Place prints for its door (A4) or its tables (A6): docs/design/mockups/v145-karte-schild.html, section B.
@@ -50,7 +50,7 @@ export function qrSvg(value: string) {
 /** The sheet. One unit (`p`) is a millimetre of the A4 sheet; the A6 card is the same sheet at half the size. */
 export function Paper({ width, height, name, url, address, lang, bw }: { width: number; height: number; name: string; url: string; address: string; lang: SignLang; bw: boolean }) {
   const p = width / SIGN_PAPER.door.width;
-  const copy = SIGN_COPY[lang];
+  const line = signLine(lang, name);
   const code = 108 * p;
   return (
     // The padding sits on an inner box: on the sized one it would be added to the sheet's height.
@@ -67,19 +67,20 @@ export function Paper({ width, height, name, url, address, lang, bw }: { width: 
           // Black and white: ink on white, no ground a printer turns grey.
           ...(bw ? null : { backgroundImage: 'radial-gradient(95% 46% at 100% 100%, #A5467C 0%, #D98BB5 35%, #FAC7E1 70%)' }),
         }}>
-        <img src={WORDMARK} width={38 * p} height={(38 * p) / WORDMARK_RATIO} />
-        <div style={{ display: 'flex', flexDirection: 'column', fontFamily: 'Unbounded', fontSize: 27 * p, lineHeight: 1.04, letterSpacing: -0.27 * p, marginTop: 16 * p, marginBottom: 8 * p }}>
-          {copy.headline.map((line) => (
-            <div key={line}>{line}</div>
+        {/* Nothing but the gap above the code gives way: a long name never squeezes the wordmark or the headline. */}
+        <img src={WORDMARK} width={38 * p} height={(38 * p) / WORDMARK_RATIO} style={{ flexShrink: 0 }} />
+        <div style={{ display: 'flex', flexDirection: 'column', flexShrink: 0, fontFamily: 'Unbounded', fontSize: 27 * p, lineHeight: 1.04, letterSpacing: -0.27 * p, marginTop: 16 * p, marginBottom: 8 * p }}>
+          {SIGN_COPY[lang].headline.map((row) => (
+            <div key={row}>{row}</div>
           ))}
         </div>
-        <div style={{ fontSize: 10.5 * p, lineHeight: 1.3, opacity: 0.85, maxWidth: 165 * p }}>{copy.line(name)}</div>
+        <div style={{ flexShrink: 0, fontSize: (line.small ? 8.5 : 10.5) * p, lineHeight: line.small ? 1.25 : 1.3, opacity: 0.85, maxWidth: 165 * p }}>{line.text}</div>
         {/* The code sits at the foot of the sheet, whatever the name's length. */}
-        <div style={{ display: 'flex', flexGrow: 1 }} />
+        <div style={{ display: 'flex', flexGrow: 1, minHeight: 5 * p }} />
         <div style={{ display: 'flex', flexShrink: 0, width: code, height: code, borderRadius: 6 * p, overflow: 'hidden', ...(bw ? { border: `${0.7 * p}px solid ${INK}` } : null) }}>
           <img src={`data:image/svg+xml;base64,${Buffer.from(qrSvg(url)).toString('base64')}`} width="100%" height="100%" />
         </div>
-        <div style={{ fontSize: 7 * p, lineHeight: 1.2, opacity: 0.85, marginTop: 5 * p }}>{address}</div>
+        <div style={{ flexShrink: 0, fontSize: 7 * p, lineHeight: 1.2, opacity: 0.85, marginTop: 5 * p }}>{address}</div>
       </div>
     </div>
   );
@@ -100,7 +101,12 @@ export const render = internalAction({
       height,
       fonts: await ready,
     });
-    const png = new Resvg(svg).render().asPng();
+    // Freed by hand: left to the garbage collector, the rasterizer's memory can be freed in the middle of the next render.
+    const resvg = new Resvg(svg);
+    const image = resvg.render();
+    const png = image.asPng();
+    image.free();
+    resvg.free();
     return png.buffer.slice(png.byteOffset, png.byteOffset + png.byteLength) as ArrayBuffer;
   },
 });

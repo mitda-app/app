@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import type { ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -15,7 +15,7 @@ import { Segmented } from '@/components/segmented';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, noBarTitle, space } from '@/constants/theme';
+import { colors, MaxContentWidth, noBarTitle, radius, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
@@ -87,7 +87,11 @@ export function FilterSheet() {
     // The chips are simply there when the page opens; the ones another kind brings or takes fade.
     <LayoutAnimationConfig skipEntering>
       <View style={{ gap: space.xl }}>
-        <Segmented options={KINDS.map((k) => ({ value: k, label: t(`filter.${k}`) }))} value={kind} onChange={setKind} />
+        {/* Web: in dark mode the dialog's lifted card has the colour of the switch's track (global.css), so the track
+            gets the chips' hairline around it; the control itself stays as it is everywhere. */}
+        <View style={os === 'web' ? { borderRadius: radius.full, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.separator } : undefined}>
+          <Segmented options={KINDS.map((k) => ({ value: k, label: t(`filter.${k}`) }))} value={kind} onChange={setKind} />
+        </View>
         {/* No "Alles" chip: nothing picked is everything. */}
         <Group title={t('filter.category')}>
           <View style={chips}>

@@ -12,7 +12,7 @@ import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
 import { publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
-import { checkName, checkToken, dealNews, duringEvent, isOver, leading, MAX_VOTE_ROWS, MAX_VOTERS, newManageLink, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, spendManageKey, tally, type Viewer } from './lib/plan';
+import { checkName, checkToken, dealNews, duringEvent, isOver, leading, MAX_VOTE_ROWS, MAX_VOTERS, isPlanCode, newManageLink, newPlanCode, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, spendManageKey, tally, type Viewer } from './lib/plan';
 import { caller, countersOf, saltedHash, tryHit, tryHits } from './lib/rateLimit';
 import { firstName, isAdult } from './lib/social';
 import { CITY_TZ, DAY, HOUR, MIN, wallClock } from './lib/time';
@@ -134,6 +134,7 @@ async function insertPlan(
   await ctx.db.insert('plans', {
     ...plan,
     shareToken,
+    code: await freeCode(ctx),
     status: 'open',
     creatorId: creator?._id,
     creatorGuest: guestToken === undefined ? undefined : checkToken(guestToken),
@@ -175,11 +176,38 @@ async function isPast(ctx: QueryCtx, plan: Doc<'plans'>, now: number) {
   return starts.every((start) => isOver(start, now));
 }
 
+/** By its share token, or by its short code (SHARING.md "Short code"): the code opens what the link opens, nothing more. */
 const byToken = (ctx: QueryCtx, token: string) =>
-  ctx.db
-    .query('plans')
-    .withIndex('by_token', (q) => q.eq('shareToken', token))
-    .unique();
+  isPlanCode(token)
+    ? ctx.db
+        .query('plans')
+        .withIndex('by_code', (q) => q.eq('code', token))
+        .unique()
+    : ctx.db
+        .query('plans')
+        .withIndex('by_token', (q) => q.eq('shareToken', token))
+        .unique();
+
+/** A short code no plan has. A hit is one in billions, so the second draw is already more than is ever needed. */
+async function freeCode(ctx: QueryCtx) {
+  for (let i = 0; i < 5; i++) {
+    const code = newPlanCode();
+    if (!(await byToken(ctx, code))) return code;
+  }
+  throw new ConvexError('no code');
+}
+
+/** The plan's short code for the share card; a plan from before codes gets its one here. Null for an unknown plan. */
+export const ensureCode = internalMutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const plan = await byToken(ctx, token);
+    if (!plan || plan.code) return plan?.code ?? null;
+    const code = await freeCode(ctx);
+    await ctx.db.patch(plan._id, { code });
+    return code;
+  },
+});
 
 const votesOf = (ctx: QueryCtx, planId: Id<'plans'>) =>
   ctx.db
@@ -288,6 +316,7 @@ async function view(ctx: QueryCtx, plan: Doc<'plans'>, viewer: Viewer, pre: { ci
   const winner = plan.status === 'locked' ? (options.find((o) => o._id === fixed) ?? (fixed ? null : leading(options))) : null;
   return {
     token: plan.shareToken,
+    code: plan.code ?? null,
     status: plan.status,
     mine: owns(plan, viewer),
     creatorName: plan.creatorName ?? null,

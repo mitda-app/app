@@ -3,7 +3,7 @@ import { makeFunctionReference } from 'convex/server';
 import type { Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import { DEBOUNCE_MS, whenLabel } from './changes.ts';
-import { CHANNEL, PUSH_KINDS, type PushKind, type SendKind } from './pushKinds.ts';
+import { CHANNEL, PUSH_KINDS, wants, type PushKind, type SendKind } from './pushKinds.ts';
 import { CITY_TZ, fromWallClock, wallClock } from './time.ts';
 
 /** What can land in a venue member's activity list. The client builds the copy from kind + title + detail. */
@@ -56,11 +56,8 @@ export const langOf = (x: unknown): Lang => (x === 'en' ? 'en' : 'de');
 
 // --- Kinds and switches (Einstellungen → Mitteilungen; docs/design/SYSTEM_INTEGRATION.md "Push kinds") ---
 
-export { CHANNEL, PUSH_KINDS, type PushKind, type SendKind };
+export { CHANNEL, PUSH_KINDS, wants, type PushKind, type SendKind };
 
-/** Whether the account wants pushes (and the mails that stand in for them) of this kind. The Drop is opt-in; the others are on until switched off. */
-export const wants = (user: { dropOptIn?: boolean; pushOff?: readonly string[] }, kind: SendKind) =>
-  kind === 'default' || (kind === 'drop' ? !!user.dropOptIn : !user.pushOff?.includes(kind));
 
 /** The channel to name for a device, or none: a build that never said it has the channel gets the push on its default one. */
 export const channelFor = (device: { channels?: readonly string[] }, kind: SendKind) => (device.channels?.includes(CHANNEL[kind]) ? CHANNEL[kind] : undefined);
@@ -354,12 +351,15 @@ export function newsArgs(items: readonly { kind: 'event' | 'series' | 'deal'; ti
 const BUNDLE_MS = DEBOUNCE_MS;
 /** Folgen pushes wait out the night: from 23:00 they come at 08:00, with everything published until then. */
 const QUIET = { from: 23, to: 8 };
-/** When a bundle that starts `now` goes out, in the city's time. */
-export function bundleAt(now: number, tz: string) {
-  const at = now + BUNDLE_MS;
-  const w = wallClock(at, tz);
-  if (w.h >= QUIET.to && w.h < QUIET.from) return at;
-  return fromWallClock(w.y, w.m, w.h >= QUIET.from ? w.d + 1 : w.d, QUIET.to, tz);
+/**
+ * When a bundle that starts `now` goes out, in the city's time. `startsAt`: when its item begins; one that would have
+ * begun by then (in ten minutes, or before the night's hold ends) goes out at once: late news is no news.
+ */
+export function bundleAt(now: number, tz: string, startsAt?: number) {
+  const soon = now + BUNDLE_MS;
+  const w = wallClock(soon, tz);
+  const at = w.h >= QUIET.to && w.h < QUIET.from ? soon : fromWallClock(w.y, w.m, w.h >= QUIET.from ? w.d + 1 : w.d, QUIET.to, tz);
+  return startsAt !== undefined && startsAt <= at ? now : at;
 }
 
 type PushJob = { userIds: Id<'users'>[]; key: string; args: Record<string, string | number>; url: string; kind?: string; mail?: boolean };

@@ -3,7 +3,20 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, duringEvent, leading, MAX_MANAGERS, minutesUntil, newest, newManageLink, newShareToken, nextUp, optionIds, optionOf, owns, planState, saneAt, shortOf, spendManageKey, tally } from './plan.ts';
+import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, duringEvent, leading, MAX_MANAGERS, minutesUntil, newest, newManageLink, newPlanCode, newShareToken, nextUp, CODE_ALPHABET, isPlanCode, optionIds, optionOf, owns, planState, saneAt, shortOf, spendManageKey, tally } from './plan.ts';
+
+test('plan codes: 8 of the 31 characters, no look-alikes, never a share token', () => {
+  assert.equal(CODE_ALPHABET.length, 31);
+  assert.equal(new Set(CODE_ALPHABET).size, 31);
+  assert.doesNotMatch(CODE_ALPHABET, /[0o1li]/);
+  const codes = Array.from({ length: 2000 }, newPlanCode);
+  for (const c of codes) assert.ok(isPlanCode(c) && [...c].every((ch) => CODE_ALPHABET.includes(ch)), c);
+  assert.equal(new Set(codes).size, 2000);
+  // Every character comes up: none is left out by the draw.
+  assert.equal(new Set(codes.join('')).size, 31);
+  for (const no of ['k3x9wq2', 'k3x9wq2mm', 'K3x9wq2m', 'k3x9wq2l', 'k3x9wq20', 'k3x9wq2o', 'k3x9wq21', 'k3x9wq2i', 'k3x9-q2m', newShareToken()]) assert.equal(isPlanCode(no), false, no);
+  assert.equal(isPlanCode('k3x9wq2m'), true);
+});
 
 test('share tokens are url-safe, 22 chars and unique', () => {
   const tokens = new Set(Array.from({ length: 1000 }, newShareToken));

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkDrop, checkDropEn, dropIn, dropSource, eventOver, nextSlot, type DropItem } from './drop.ts';
+import { checkDrop, checkDropEn, dropIn, dropSource, eventOver, mergeDropEn, nextSlot, type DropItem } from './drop.ts';
 import { EVENT_MS } from './time.ts';
 
 const TZ = 'Europe/Berlin';
@@ -79,4 +79,28 @@ test('the English of a drop: same number of blurbs, no links, shown only for tod
   assert.equal(dropIn(drop, 'en').title, 'Raus mit euch');
   // The German changed since: the old English no longer shows.
   assert.equal(dropIn({ ...drop, title: 'Neu', en: en! }, 'en').title, 'Neu');
+});
+
+test('English without an intro or a blurb falls back to the German one', () => {
+  const drop = { title: 'Raus mit euch', intro: 'Fünf Tipps.', items: [{ blurb: 'Laut.' }, { blurb: 'Leise.' }] };
+  const en = checkDropEn({ title: 'Out you go', intro: '', blurbs: ['Loud.', ''] }, drop)!;
+  assert.deepEqual(dropIn({ ...drop, en }, 'en'), { title: 'Out you go', intro: 'Fünf Tipps.', blurbs: ['Loud.', 'Leise.'] });
+  assert.equal(dropIn({ title: 'x', items: [], en: checkDropEn({ title: 'y', blurbs: [] }, { title: 'x', items: [] })! }, 'en').intro, null);
+});
+
+test('an admin\'s English edits are laid over the translation, never in place of it', () => {
+  const drop = { title: 'Raus mit euch', intro: 'Fünf Tipps.', items: [{ blurb: 'Laut.' }, { blurb: 'Leise.' }] };
+  const base = checkDropEn({ title: 'Out you go', intro: 'Five picks.', blurbs: ['Loud.', 'Quiet.'] }, drop)!;
+  // Only the title was typed: intro and blurbs stay the model's.
+  assert.deepEqual(mergeDropEn(base, { title: 'Get out' }, drop), { ...base, title: 'Get out' });
+  assert.deepEqual(mergeDropEn(base, { blurbs: [null, 'Calm.'] }, drop)?.blurbs, ['Loud.', 'Calm.']);
+  assert.equal(mergeDropEn(base, { intro: '' }, drop)?.intro, undefined);
+  // What can't stand: a link, a blurb too many, an emptied title.
+  assert.equal(mergeDropEn(base, { intro: 'see www.evil.example' }, drop), null);
+  assert.equal(mergeDropEn(base, { blurbs: ['a'] }, drop), null);
+  assert.equal(mergeDropEn(base, { title: ' ' }, drop), null);
+  // No translation yet: a title alone does not become the English (it waits); a whole English stands by itself.
+  assert.equal(mergeDropEn(undefined, { title: 'Get out' }, drop), null);
+  assert.equal(mergeDropEn(undefined, { title: 'Get out', blurbs: ['Loud.', null] }, drop), null);
+  assert.deepEqual(mergeDropEn(undefined, { title: 'Get out', blurbs: ['Loud.', 'Calm.'] }, drop), { title: 'Get out', intro: undefined, blurbs: ['Loud.', 'Calm.'], of: dropSource(drop) });
 });

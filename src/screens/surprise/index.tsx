@@ -279,6 +279,8 @@ export function Surprise() {
   const toast = useToast();
   const createPlan = useMutation(api.plans.createEvening);
   const [deciding, setDeciding] = useState(false);
+  // Set before the first await: two taps in one frame both see the state above as false.
+  const sending = useRef(false);
   const asked = useRef<{ token: string; left: boolean }>(undefined);
   useFocusEffect(
     useCallback(() => {
@@ -297,10 +299,11 @@ export function Surprise() {
     router.push({ pathname: '/share/[token]', params: { token: plan } });
   };
   const decide = async () => {
-    // Mid-shuffle there is no evening to say yes to.
-    if (!dealt || deciding) return;
+    // Mid-shuffle there is no evening to say yes to (the button is disabled then).
+    if (!dealt || sending.current) return;
     if (planToken) return ask(planToken);
     const key = keyOf(shown);
+    sending.current = true;
     setDeciding(true);
     try {
       const made = await createPlan({ citySlug: slug, stops: sentStops(), age, guestToken: guestToken(), name: myName() });
@@ -315,6 +318,7 @@ export function Surprise() {
       // A toast, as for a row action: the bar is pinned, the status line sits at the end of the list.
       toast.show(t(errorCode(e) === 'rate limited' ? 'plan.tooMany' : 'plan.error'));
     } finally {
+      sending.current = false;
       setDeciding(false);
     }
   };
@@ -329,8 +333,9 @@ export function Surprise() {
   };
   // Text around the cards crossfades with the deal; it never moves.
   const fade = { opacity: dealt ? 1 : 0, transitionProperty: 'opacity' as const, transitionDuration: duration.small };
-  // Only a built evening can be decided on: no bar while loading, on "wenig los" or with nothing at all.
-  const bar = !!shown && !single;
+  // Only a built evening can be decided on: no bar while loading, on "wenig los", with nothing at all, or offline
+  // (the table shows the error then, not the evening).
+  const bar = !!shown && !single && !offline;
   useToastClearance(bar ? Math.max(0, barH - insets.bottom) : 0);
   const pills = useScrollHints();
 
@@ -384,7 +389,8 @@ export function Surprise() {
                 }
                 active={startAt !== undefined}
                 sections={[
-                  { options: days.map((d, i) => ({ value: `d${i}`, label: dayName(d) })) },
+                  // One day is no choice: the section is there only when the programme reaches further.
+                  ...(days.length > 1 ? [{ options: days.map((d, i) => ({ value: `d${i}`, label: dayName(d) })) }] : []),
                   {
                     title: t('surprise.start'),
                     options: [...(tonight ? [{ value: 'now', label: t('surprise.startNow') }] : []), ...hours.map((ms) => ({ value: String(ms), label: formatTime(ms) }))],
@@ -542,7 +548,8 @@ export function Surprise() {
       {bar ? (
         <Appear onLayout={(e) => setBarH(e.nativeEvent.layout.height)} style={{ position: 'absolute', left: 0, right: 0, bottom: 0, pointerEvents: 'box-none' }}>
           <ActionBar bottom={insets.bottom}>
-            <Button label={t('evening.decide')} busy={deciding} onPress={decide} style={{ flex: 1 }} />
+            {/* Not ready until the evening is dealt: greyed while the deck shuffles. */}
+            <Button label={t('evening.decide')} busy={deciding} disabled={!dealt} onPress={decide} style={{ flex: 1 }} />
             {android ? (
               <IconButton icon="shuffle" label={t('surprise.reroll')} onPress={reshuffle} />
             ) : (

@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 
 import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, liveStyle, radius, shadow, space, touchTarget } from '@/constants/theme';
+import { colors, control, duration, liveStyle, radius, shadow, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 
 // OpenFreeMap's required credit (its tiles, the OpenMapTiles schema, OpenStreetMap's data). Names, not translated.
@@ -23,6 +23,11 @@ const raised: ViewStyle = liveStyle({
   borderRadius: radius.full,
   borderCurve: 'continuous',
   boxShadow: shadow.fab,
+  // On the dark map the surface is nearly the ground's tone and the shadow shows nothing: a hairline ring makes it read.
+  borderWidth: StyleSheet.hairlineWidth,
+  get borderColor() {
+    return colors.tertiaryLabel;
+  },
 });
 
 /**
@@ -46,7 +51,8 @@ export function MapChrome({ bottom = 0, controls }: { bottom?: number; controls?
   return (
     <View
       pointerEvents="box-none"
-      style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: bottom + space.sm, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.sm }}>
+      // `bottom` changes while a preview is docked under it (web): the chrome glides up instead of jumping.
+      style={{ position: 'absolute', left: space.sm, right: space.sm, bottom: bottom + space.sm, flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: space.sm, transitionProperty: 'bottom', transitionDuration: duration.enter }}>
       <Credits />
       {controls ? (
         <View pointerEvents="box-none" style={{ gap: space.sm }}>

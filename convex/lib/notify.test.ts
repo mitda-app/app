@@ -173,3 +173,17 @@ test('Folgen bundles go out ten minutes later, and wait out the night until 08:0
   assert.equal(iso(bundleAt(at('2026-12-08T02:00:00Z'), TZ)), '2026-12-08T07:00:00.000Z'); // 03:00 local: today 08:00
   assert.equal(iso(bundleAt(at('2026-12-08T06:50:00Z'), TZ)), '2026-12-08T07:00:00.000Z'); // 07:50 local + 10 min = 08:00
 });
+
+test('an item that starts before its bundle would go out is sent at once', () => {
+  const iso = (ms: number) => new Date(ms).toISOString();
+  // Published 20:00 for 20:05: now, not at 20:10 when it has begun.
+  assert.equal(iso(bundleAt(at('2026-12-07T19:00:00Z'), TZ, at('2026-12-07T19:05:00Z'))), '2026-12-07T19:00:00.000Z');
+  // Published 22:55 for 23:30: now, not at 08:00.
+  assert.equal(iso(bundleAt(at('2026-12-07T21:55:00Z'), TZ, at('2026-12-07T22:30:00Z'))), '2026-12-07T21:55:00.000Z');
+  // In the night for the same night: now. For tomorrow evening: it waits until 08:00.
+  assert.equal(iso(bundleAt(at('2026-12-08T00:30:00Z'), TZ, at('2026-12-08T02:00:00Z'))), '2026-12-08T00:30:00.000Z');
+  assert.equal(iso(bundleAt(at('2026-12-07T22:30:00Z'), TZ, at('2026-12-08T19:00:00Z'))), '2026-12-08T07:00:00.000Z');
+  // Starts well after the ten minutes: the usual window. A deal has no start.
+  assert.equal(iso(bundleAt(at('2026-12-07T14:00:00Z'), TZ, at('2026-12-07T19:00:00Z'))), '2026-12-07T14:10:00.000Z');
+  assert.equal(iso(bundleAt(at('2026-12-07T14:00:00Z'), TZ)), '2026-12-07T14:10:00.000Z');
+});

@@ -6,7 +6,8 @@ import { query } from './_generated/server';
 import { townName } from './cities';
 import { inTown, siteOf, townFilter, townsFilter } from './feed';
 import { cityBySlug } from './lib/city';
-import { dealOn, dealTeaser } from './lib/deals';
+import { activeDeals, dealTeaser } from './lib/deals';
+import { dealIn } from './lib/feed';
 import { openRank } from './lib/hours';
 import { cardTime, isLongRun, longRunTime, MAX_RUN_MS, stillOn } from './lib/span';
 import { CITY_TZ, feedWindow, wallClock } from './lib/time';
@@ -31,6 +32,8 @@ export const places = query({
       .query('places')
       .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
       .take(PLACE_CAP);
+    // Past the cap the rest would be missing from the map without a word: say so where it is read.
+    if (all.length === PLACE_CAP) console.warn(`map.places: ${args.citySlug} has ${PLACE_CAP} or more Places, the map shows only the first ${PLACE_CAP}`);
     return all
       .filter((place) => inTown(place, args.town, args.towns))
       .map((place) => {
@@ -68,8 +71,9 @@ export const place = query({
         return time ? [{ e, time }] : [];
       })
       .sort((a, b) => a.time.startsAt - b.time.startsAt);
-    // Tonight: the deal guests get now, or one that opens later tonight. Another day: the one of its first event, else of the day's start.
-    const deal = await dealOn(ctx, found._id, range === 'tonight' ? now : (rows[0]?.time.startsAt ?? from), tz);
+    // The picked day's deal, read as the feed's Place rows read it (convex/feed.ts `placesFor`), so the preview, the pin
+    // and the Entdecken card agree: valid at some time in the day's window, by weekday and hours, not by dates alone.
+    const deal = dealIn(await activeDeals(ctx, found._id), from, to, tz);
     return {
       _id: found._id,
       name: found.name,

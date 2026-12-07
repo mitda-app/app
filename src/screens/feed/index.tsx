@@ -8,7 +8,7 @@ import { api } from '@convex/_generated/api';
 import { holidayOn } from '@convex/lib/holidays';
 import { openRank } from '@convex/lib/hours';
 import { pickRail, rank, type Ranked, type Reason, type Viewer } from '@convex/lib/rank';
-import { CITY_TZ, wallClock } from '@convex/lib/time';
+import { CITY_TZ, feedWindow, wallClock } from '@convex/lib/time';
 import { dayWindow, FORECAST_MS } from '@convex/lib/weather';
 import { useLargeText } from '@/components/card-frame';
 import { Button } from '@/components/button';
@@ -165,6 +165,8 @@ export function Feed() {
   const window = dayWindow(range, now, tz);
   const awaitsWeather = !!window && window[0] < now + FORECAST_MS;
   const today = range === 'tonight';
+  // Where the picked day begins: a Place's deal is that day's, so its card words the deal's state only on today's page.
+  const dayStart = feedWindow(range, now, tz)[0];
   // A public holiday is named once, here (convex/lib/holidays.ts); the places then say what they know of their hours.
   const dayNoon = dayOf(range, now, tz);
   const holiday = dayNoon === null ? null : holidayOn(wallClock(dayNoon, tz));
@@ -534,7 +536,7 @@ export function Feed() {
               {t(range === 'tonight' ? 'feed.noEventsTonight' : 'feed.noEvents')}
             </ThemedText>
             {/* A single day further out: one next step (tonight has tomorrow's rail for that). */}
-            {range === 'tonight' || range === 'weekend' ? null : <Button variant="plain" label={t('map.toWeekend')} onPress={() => pickRange('weekend')} />}
+            {range === 'tonight' || range === 'weekend' ? null : <Button variant="plain" label={t('feed.toWeekend')} onPress={() => pickRange('weekend')} />}
           </View>
         );
       case 'soon':
@@ -606,13 +608,13 @@ export function Feed() {
       case 'group':
         return <SectionHeader title={row.title} />;
       case 'row':
-        return <FeedRow item={row.item} age={age} tz={tz} swipeTip={row.item._id === firstEventRow} />;
+        return <FeedRow item={row.item} age={age} tz={tz} day={dayStart} swipeTip={row.item._id === firstEventRow} />;
       case 'places':
         return (
           <View style={{ gap: space.sm }}>
             <PlacesHeader title={placesTitle} />
             {row.items.length === 1 ? (
-              <FeedRow item={row.items[0]} age={age} />
+              <FeedRow item={row.items[0]} age={age} tz={tz} day={dayStart} />
             ) : (
               <Rail>
                 {row.items.map((place) => (
@@ -636,7 +638,7 @@ export function Feed() {
                 ? { label: t('feed.resetFilters'), onPress: reset }
                 : range === 'tonight'
                   ? {
-                      label: t('map.toWeekend'),
+                      label: t('feed.toWeekend'),
                       onPress: () => pickRange('weekend'),
                     }
                   : undefined

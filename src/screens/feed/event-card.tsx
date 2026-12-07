@@ -507,12 +507,15 @@ export const FeedRow = memo(function FeedRow({
   item,
   age,
   tz,
+  day,
   swipeTip,
 }: {
   item: FeedItem | FeedPlace;
   age: number | undefined;
   /** The region's time zone, for a place's hours. */
   tz?: string;
+  /** A place on Entdecken: where the picked day begins. Its deal is that day's, so "Läuft jetzt" shows only on today's page. Unset: the deal is now's. */
+  day?: number;
   /** The day's first event row: where the swipe is taught. */
   swipeTip?: boolean;
 }) {
@@ -536,7 +539,7 @@ export const FeedRow = memo(function FeedRow({
     : [mayDiffer(item as FeedPlace, tz), near, item.isFree ? t('feed.free') : null];
   // The row's one live label leads its facts ("Heute was los · Gleich los · 5 €"); a greyed row says only why it is grey.
   const live = useLiveLabel(item);
-  const dealState = useDealState(item.deal, event ? event.place?._id : item._id, event?.startsAt);
+  const dealState = useDealState(item.deal, event ? event.place?._id : item._id, event ? event.startsAt : day);
   // A long run on a day it is open says how long it still runs, not that it is on: "läuft noch bis 11.1. · 8 €".
   const long = event?.longUntil != null;
   const state = !event ? null : !long ? phaseLabel(event) : event.runsUntil == null ? t('feed.runsUntil', { date: formatDayMonth(event.longUntil!) }) : null;

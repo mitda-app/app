@@ -5,10 +5,12 @@ import { useState } from 'react';
 import { api } from '@convex/_generated/api';
 import type { Doc } from '@convex/_generated/dataModel';
 import { ChoiceChips, ListRow, Section } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
+import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { space } from '@/constants/theme';
+import { colors, space } from '@/constants/theme';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { de } from '@/i18n/de';
@@ -180,8 +182,16 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
       ) : (
         <Section>
           <ListRow icon="eyeOff" title={t('manage.shell.notPublic')} subtitle={t('manage.shell.notPublicHint')} />
-          {/* Already there, so the venue knows it is coming: paper for a page nobody can open would be a dead end. */}
-          <ListRow icon="qr" title={t('manage.sign.row')} subtitle={t('manage.sign.rowNotLive')} />
+          {/* Already there, so the venue knows it is coming, and dimmed: nothing to tap yet (paper for a page nobody can open would be a dead end). */}
+          <ListRow
+            leading={<Icon name="qr" size="button" color={colors.tertiaryLabel} />}
+            above={
+              <ThemedText variant="headline" tone="secondaryLabel">
+                {t('manage.sign.row')}
+              </ThemedText>
+            }
+            subtitle={t('manage.sign.rowNotLive')}
+          />
         </Section>
       )}
       <LinksSection placeId={place._id} />

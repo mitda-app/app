@@ -1,8 +1,11 @@
 import type { LoaderFunction } from 'expo-server';
+import { useQuery } from 'convex/react';
 import { useLoaderData, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { isPlanCode } from '@convex/lib/plan';
+import { DetailMissing } from '@/components/detail';
 import { useHydrated } from '@/components/motion';
 import { t } from '@/i18n';
 import { VotePage } from '@/screens/vote';
@@ -50,7 +53,19 @@ export async function generateMetadata(request: { url: string } | undefined, par
 
 /** The page as the server rendered it: it starts from the plan in that HTML (`loader`). */
 function Served({ token }: { token: string }) {
-  return <VotePage token={token} initial={useLoaderData<typeof loader>()} />;
+  const plan = useLoaderData<typeof loader>();
+  // Opened by its short code: the plan in the HTML knows its link.
+  return plan || !isPlanCode(token) ? <VotePage token={plan?.token ?? token} initial={plan} /> : <ByCode code={token} />;
+}
+
+/**
+ * `/v/<code>`, the address typed off the share card (docs/tech/SHARING.md "Short code"): the code is looked up once and
+ * the page then runs on the plan's link, as if that had been opened, so the device remembers the link, votes with it
+ * and shares it on. Until it is known the page's own loading look shows; an unknown code is the page's "not found".
+ */
+function ByCode({ code }: { code: string }) {
+  const plan = useQuery(api.plans.get, { token: code });
+  return plan ? <VotePage token={plan.token} initial={plan} /> : <DetailMissing loading={plan === undefined} title={t('vote.notFound')} />;
 }
 
 export default function VoteRoute() {
@@ -58,5 +73,5 @@ export default function VoteRoute() {
   // The loader's plan is in the server's HTML only. Opened inside the running app (web or native), the live query alone
   // is the faster way: asking the web server first would only add a round trip. Decided once per mount.
   const [served] = useState(!useHydrated());
-  return served ? <Served token={token} /> : <VotePage token={token} />;
+  return served ? <Served token={token} /> : isPlanCode(token) ? <ByCode code={token} /> : <VotePage token={token} />;
 }

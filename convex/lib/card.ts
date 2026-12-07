@@ -47,11 +47,16 @@ export async function fitTitle(title: string, max: number, lines: (text: string,
   if ((await lines(title, false)) <= max) return { text: title, small: false };
   if ((await lines(title, true)) <= max) return { text: title, small: true };
   const ends = [...title.matchAll(/[\s-]+/g)].map((m) => m.index + (m[0].startsWith('-') ? 1 : 0)).filter((i) => i > 0);
-  for (const end of ends.reverse()) {
-    const text = cutAt(title, end);
-    if ((await lines(text, true)) <= max) return { text, small: true };
+  if (!ends.length) return { text: title, small: true };
+  // The longest cut that fits: a shorter text never takes more lines, so halving finds it in a few measurements.
+  let lo = 0;
+  let hi = ends.length - 1;
+  while (lo < hi) {
+    const mid = Math.ceil((lo + hi) / 2);
+    if ((await lines(cutAt(title, ends[mid]), true)) <= max) lo = mid;
+    else hi = mid - 1;
   }
-  return { text: ends.length ? cutAt(title, ends.at(-1)!) : title, small: true };
+  return { text: cutAt(title, ends[lo]), small: true };
 }
 
 /** Width and height of a PNG or JPEG from its first bytes, or null (story sticker: the frame needs the photo's shape). */

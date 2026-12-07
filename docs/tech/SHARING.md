@@ -115,8 +115,8 @@ Owner decision: a plan can also hold places, mixed freely with events (the pub q
 
 Mock-up: [../design/mockups/v145-plaene-ueberrasch.html](../design/mockups/v145-plaene-ueberrasch.html), section A. The group holds everything that waits on me and sits after "Als Nächstes" and the crew, before the tray and "Läuft". An open vote lives in exactly one of the two groups; "Läuft" keeps the votes I have answered.
 
-- **Three kinds, in this order:** my own vote that is ready to fix (the live vote card, badge "Bereit", with "Festmachen"); round requests (rows, accounts only); a vote that waits for my answer (the live card itself, "Du bist dran", answered in place).
-- **Ready to fix** (owner decision): it is mine, somebody said yes, and the earliest option still on starts within 48 hours, the day itself included. `needOf` in `src/utils/plans-tab.ts` (tested) says per vote `fix`, `answer` or `none`; fixing goes before answering. "Festmachen" stays on every vote of mine with a yes, as before; "Bereit" only says it is time. The confirm is the app's own sheet (`confirm()`).
+- **Three kinds, in this order:** my own vote that is ready to fix (the live vote card, badge "Bereit", with "Festmachen"); round requests (rows, accounts only); someone else's vote that waits for my answer (the live card itself, "Du bist dran", answered in place). A vote of my own never waits for my answer: until it is ready it sits in "Läuft".
+- **Ready to fix** (owner decision): it is mine, it can be fixed (a yes is in), someone other than me has answered (`answered` minus my own answer; review 2026-12-07: my own yes alone is not "votes are in"), and the earliest option still on starts within 48 hours, the day itself included. `needOf` in `src/utils/plans-tab.ts` (tested) says per vote `fix`, `answer` or `none`. "Festmachen" stays on every vote of mine with a yes, as before; "Bereit" only says it is time. The confirm is the app's own sheet (`confirm()`).
 - **Nothing moves under the thumb.** While the tab is in front a vote keeps the group it was first seen in (`holdNeeds`): answered, the card stays and only its badge changes; a vote that turns ready while I look stays in "Läuft" with "Bereit". It is sorted again as soon as the tab leaves the front (another tab, or a page or sheet over it), so it is in order on return.
 - No count on the header, no tab badge, no "Alles erledigt": with nothing waiting the group does not exist. Guests get their device's votes here; round requests need an account.
 
@@ -162,11 +162,11 @@ Expo Router 58 has data loaders and server rendering without a flag for `web.out
   - **Headline:** the day over the question, "Fr., 11.12." / "Wer ist mitda?". The day only when every option is on one night (the 06:00 rule); otherwise each line says its weekday. No planner name: the chat shows the sender, and a forwarded picture must not carry a name. No votes, no counts.
   - **Options** as numbered lines in the plan's order, so the numbers are those of the pasted text: the title in the display font, under it "20:00 · Weltecho · Kostenlos"; a place has its kind and price level there ("20:00 · Bar · €€€"); the deal as the plum mark of the feed's cards ("4+ Runde aufs Haus"), in the wording `plans.get` already gives for the planner's age (under 18: alcohol-free). An option taken down says "Nicht mehr verfügbar".
   - **How many:** up to four, as many as fit, the rest "+ 1 weitere im Link". Up to three use the bigger size; the lines share the height between headline and foot evenly. A title too long for two lines goes one size down, then is cut at the end of a word or hyphenated part, with nothing but letters before the ellipsis. The type never shrinks further.
-  - **Foot:** the picture cannot be tapped, so the address is on it to type: "Abstimmen: mitda.de/v/k3x9" / "Geht ohne App." when that fits one line; with today's 22-character token it does not, so it reads "Abstimmen ohne App:" over the address on a line of its own (52, 48 or 44 units, the biggest that fits). Both are two lines, so the address costs no option.
+  - **Foot:** the picture cannot be tapped, so the address is on it to type, with the plan's [short code](#short-code): "Abstimmen: mitda.de/v/k3x9wq2m" / "Geht ohne App.", on one line at 52 units (48 or 44 for a code of wide letters). Only when no code can be had does it fall back to "Abstimmen ohne App:" over the long link on a line of its own. Both are two lines, so the address costs no option.
   - **Readable in the bubble:** the picture is about 260 pt wide there, so nothing is set under 44 of 1080 units or under 0.85 opacity.
   - **One evening** (yes/no) has its own layout in both sizes: the day and the question, then the stops in order under their times (an ink pill in place of the number), with place, price and deal mark in portrait; the wide card has the times and titles and the first deal's mark, no foot (the preview is the link).
-  - **How it is fitted:** the renderer cannot say how a text broke, so the card measures with it: a title's lines by rendering the title alone and reading the height, the number of options by rendering the card without a fixed height. A handful of extra renders, each a few milliseconds.
-  - Known limits: the address is 33 characters with the token as it is; a short code per plan would bring back the one-line foot and make typing realistic. A perk too long for one line ends in the renderer's own ellipsis.
+  - **How it is fitted:** the renderer cannot say how a text broke, so the card measures with it: a title's lines by rendering the title alone and reading the height, the number of options by rendering the card without a fixed height. Each text is measured once per size and width in a render (the counts and sizes tried ask for the same titles), a title that must be cut is halved towards its longest fitting cut instead of tried word by word, and the lines that were measured are the ones drawn.
+  - Known limits: a perk too long for one line ends in the renderer's own ellipsis.
 - **Text** (copied to the clipboard / passed to the share sheet), e.g.:
 
   ```
@@ -178,6 +178,17 @@ Expo Router 58 has data loaders and server rendering without a flag for `web.out
   ```
 - WhatsApp's share intent **cannot pre-fill native polls**. The user creates the poll and pastes the option lines. Keep the option lines short so they fit poll options.
 - Optionally add the link (A) at the end of the text, which gives people one more chance to land on the web.
+
+### Short code
+
+The long link cannot be typed off a picture: 22 characters, with l/I and 0/O side by side. So every plan also has a short code (1.45, review 2026-12-07).
+
+- **Shape:** 8 characters from `abcdefghjkmnpqrstuvwxyz23456789`: lowercase letters and digits without 0, o, 1, l and i (31 characters; `CODE_ALPHABET`, `isPlanCode`, `newPlanCode` in `convex/lib/plan.ts`, tested). A share token is 22 characters, so the two shapes never overlap.
+- **Where it comes from:** `plans.code` (optional, index `by_code`), drawn with the plan (`insertPlan`) and checked against the index, so it is unique among the plans that exist. A plan from before gets its one the first time its chat card is drawn (`plans.ensureCode`, internal).
+- **What it opens:** `/v/<code>` is the same page as `/v/<token>`. The backend's lookup by token takes a code as well (`byToken` in `convex/plans.ts`), so `plans.get`, the server-rendered route, the link preview and `/card` answer to it. The route (`src/app/v/[token].tsx`, `ByCode`) then runs the page on the plan's link (`plans.get` returns `token`, and `code`): the device remembers the link, votes and shares with it, so the Pläne tab and everything that goes by the token stay as they are. An unknown code is the page's "not found".
+- **What it grants:** what the link grants (see and vote), nothing more: fixing and deleting still need the planner's device, account or own link. 31^8 is about 850 billion codes; with plans in the thousands a guess hits one in hundreds of millions, and the vote route's limits apply as for the link.
+- **How long:** as long as the plan (deleted by the planner, or 90 days after its evening). It never changes and is never handed to another plan while the plan exists. Known limit: no record of codes of deleted plans is kept, so a later plan could in theory draw the same code (one in 850 billion per draw).
+- The pasted text and the link share keep the full link: they are tapped, not typed.
 
 ## Story: an event or an open round in an Instagram story (2026-12-01)
 

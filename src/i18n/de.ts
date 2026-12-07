@@ -55,6 +55,7 @@ export const de = {
     emptyTonight: 'Heute ist %{city} im Winterschlaf. Wie wär’s mit dem Wochenende?',
     emptyFiltered: 'Mit diesen Filtern gibt’s nichts. Lass ein paar weg.',
     resetFilters: 'Filter zurücksetzen',
+    toWeekend: 'Zum Wochenende',
     errorTitle: 'Verbindung weg',
     error: 'Entdecken lädt gerade nicht. Check dein Netz und versuch’s noch mal.',
     free: 'Kostenlos',

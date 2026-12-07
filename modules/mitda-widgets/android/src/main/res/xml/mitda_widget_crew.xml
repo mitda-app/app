@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- 2×2, wider up to the grid's width (4×2). updatePeriodMillis is the net under the widgets' own alarm (WidgetTick.kt). -->
+<!-- 2×2, wider up to the grid's width (4×2). updatePeriodMillis is the net under the widgets' own alarm (`Widgets.schedule` in CardWidget.kt). -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
   android:minWidth="110dp"
   android:minHeight="110dp"

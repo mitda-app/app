@@ -30,7 +30,8 @@ import kotlinx.coroutines.launch
 
 private val TICK = longPreferencesKey("tick")
 private val SMALL = DpSize(110.dp, 110.dp)
-private val WIDE = DpSize(270.dp, 110.dp)
+// The least a four-cell widget is wide.
+private val WIDE = DpSize(250.dp, 110.dp)
 
 open class CardWidget(private val kind: String) : GlanceAppWidget() {
   override val sizeMode: SizeMode = SizeMode.Responsive(setOf(SMALL, WIDE))
@@ -52,15 +53,29 @@ class AlsNaechstesWidget : CardWidget("AlsNaechstes")
 
 class CrewWidget : CardWidget("Crew")
 
-class HeuteAbendReceiver : GlanceAppWidgetReceiver() {
+abstract class CardReceiver : GlanceAppWidgetReceiver() {
+  /** The first of this widget is on the home screen: the app, if alive, fetches its cards now. */
+  override fun onEnabled(context: Context) {
+    super.onEnabled(context)
+    MitdaWidgetsModule.placed()
+  }
+
+  /** The last of this widget is gone: without any widget the alarm is cancelled. */
+  override fun onDisabled(context: Context) {
+    super.onDisabled(context)
+    Widgets.schedule(context)
+  }
+}
+
+class HeuteAbendReceiver : CardReceiver() {
   override val glanceAppWidget: GlanceAppWidget = HeuteAbendWidget()
 }
 
-class AlsNaechstesReceiver : GlanceAppWidgetReceiver() {
+class AlsNaechstesReceiver : CardReceiver() {
   override val glanceAppWidget: GlanceAppWidget = AlsNaechstesWidget()
 }
 
-class CrewReceiver : GlanceAppWidgetReceiver() {
+class CrewReceiver : CardReceiver() {
   override val glanceAppWidget: GlanceAppWidget = CrewWidget()
 }
 
@@ -95,6 +110,12 @@ object Widgets {
     }
   }
 
+  /** Whether any of the three is on the home screen. */
+  fun placed(context: Context): Boolean {
+    val manager = AppWidgetManager.getInstance(context)
+    return all.any { (_, receiver) -> manager.getAppWidgetIds(ComponentName(context, receiver)).isNotEmpty() }
+  }
+
   /** The widgets' own redraw: an alarm for the moment the next card is due. None while no widget is placed. */
   fun schedule(context: Context) {
     val ctx = context.applicationContext
@@ -103,9 +124,7 @@ object Widgets {
       ctx, 0, Intent(ctx, WidgetTickReceiver::class.java),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
     )
-    val manager = AppWidgetManager.getInstance(ctx)
-    val placed = all.any { (_, receiver) -> manager.getAppWidgetIds(ComponentName(ctx, receiver)).isNotEmpty() }
-    val next = if (placed) WidgetStore.nextChange(ctx, System.currentTimeMillis()) else null
+    val next = if (placed(ctx)) WidgetStore.nextChange(ctx, System.currentTimeMillis()) else null
     // RTC, not a wake-up: a widget only has to be right when someone looks, and the alarm comes as the phone wakes.
     if (next == null) alarms.cancel(tick) else alarms.setWindow(AlarmManager.RTC, next - WidgetStore.SLACK_MS, WidgetStore.SLACK_MS, tick)
   }

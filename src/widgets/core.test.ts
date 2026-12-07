@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { CREW_FRESH_MS, crewSlots, expire, MIN, names, nextSlots, tonightSlots, type Card, type Entry, type Slot } from './core.ts';
+import { CREW_FRESH_MS, crewSlots, expire, lastStart, MIN, names, nextSlots, tonightSlots, type Card, type Entry, type Slot } from './core.ts';
 
 const H = 60 * MIN;
 const at = (slots: Slot[], now: number) => slots.filter((s) => s.from <= now).at(-1)?.card;
@@ -73,4 +73,22 @@ test('crew: who is out shows for 30 minutes after the server said so, never past
   assert.equal(at(crewSlots(out, [], labels, 0, 0, 10 * MIN), 10 * MIN)?.title, quiet.title);
   assert.equal(at(crewSlots([{ name: 'Lena' }], [], labels, 0, 0, H), 0)?.title, 'Lena ist unterwegs');
   assert.equal(names(['A', 'B', 'C', 'D'], 'und'), 'A, B +2');
+});
+
+test('crew on Android: "nobody out tonight" ends with the night, also after a plan days later', () => {
+  const quiet: Card = { kicker: 'Crew', title: 'Heute noch niemand unterwegs', url: '/crew' };
+  const neutral: Card = { kicker: 'Crew', title: 'Deine Crew', url: '/crew' };
+  const labels = { kicker: 'Crew', tonight: 'Crew · Heute', one: '%{names} ist unterwegs', many: '%{names} sind unterwegs', and: 'und', quiet };
+  // Opened with nobody out: quiet tonight, nothing about tonight two days on.
+  const calm = expire(crewSlots([], [], labels, 0, 0, 10 * H), quiet, 10 * H, neutral);
+  assert.deepEqual([at(calm, 9 * H), at(calm, 10 * H), at(calm, 51 * H)], [quiet, neutral, neutral]);
+  // Someone out and a plan on Wednesday: the claim, the plan (true until it starts), then neutral, never "nobody out".
+  const plans = [{ title: 'Konzert', line: 'Mi., 20:00 · Lena', startsAt: 40 * H }];
+  const busy = expire(crewSlots([{ name: 'Lena' }], plans, labels, 0, 0, 10 * H), quiet, 10 * H, neutral);
+  assert.deepEqual([at(busy, 0)?.title, at(busy, H)?.title, at(busy, 39 * H)?.title, at(busy, 41 * H)], ['Lena ist unterwegs', 'Konzert', 'Konzert', neutral]);
+});
+
+test('lastStart: the latest option still on', () => {
+  assert.equal(lastStart([{ startsAt: 5 }, { startsAt: 9, cancelled: true }, { startsAt: 7 }]), 7);
+  assert.equal(lastStart([{ startsAt: 9, cancelled: true }]), undefined);
 });

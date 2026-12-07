@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { centreFor, circleRing, clusterPins, degPerPx, pinBounds, pinsOf, withQuiet, zoomAt, type Pin } from './map-pins.ts';
+import { centreFor, circleRing, clusterPins, degPerPx, pinBounds, pinsOf, withDeals, withQuiet, zoomAt, type Pin } from './map-pins.ts';
 import { metersBetween } from './near.ts';
 
 const place = (id: string) => ({ _id: id, name: id, lat: 1, lng: 2 }) as never;
@@ -77,17 +77,42 @@ test('centreFor: the pin ends up the given points above the middle', () => {
   assert.ok(c.lat < at.lat);
 });
 
-test('clusterPins: close pins gather and count Places, a free day pin stays, a free quiet pin waits for the quiet zoom', () => {
+test('clusterPins: only quiet pins gather, the day’s pins always stand, a free quiet pin waits for the quiet zoom', () => {
   const near = 10 * degPerPx(12); // 10 points apart at zoom 12
-  const pins = [pin('a', 50.83, 12.92), pin('b', 50.83, 12.92 + near, true), pin('c', 50.83, 12.92 - near, true), pin('free', 50.9, 13.1), pin('lone', 50.7, 12.7, true)];
+  const pins = [pin('a', 50.83, 12.92), pin('b', 50.83, 12.92 + near, true), pin('c', 50.83, 12.92 - near, true), pin('a2', 50.83, 12.92 + near / 2), pin('free', 50.9, 13.1), pin('lone', 50.7, 12.7, true)];
   const city = clusterPins(pins, 12.6, 14, 44);
-  assert.deepEqual(city.pins.map((p) => p.id), ['free']);
-  assert.deepEqual(city.clusters.map((c) => [c.count, +c.lng.toFixed(6), +c.lat.toFixed(6)]), [[3, 12.92, 50.83]]);
+  // Two day pins on top of each other and of a cluster: both stay, the cluster counts the quiet Places only.
+  assert.deepEqual(city.pins.map((p) => p.id), ['a', 'a2', 'free']);
+  assert.deepEqual(city.clusters.map((c) => [c.count, +c.lng.toFixed(6), +c.lat.toFixed(6)]), [[2, 12.92, 50.83]]);
   // Close up nothing gathers and every pin is there.
   assert.deepEqual(clusterPins(pins, 14, 14, 44), { pins, clusters: [] });
-  // The selected Place is never gathered or left out.
+  // The selected Place is never gathered or left out; one quiet pin left alone is no cluster.
   const kept = clusterPins(pins, 12, 14, 44, 'b');
-  assert.deepEqual(kept.pins.map((p) => p.id), ['b', 'free']);
-  assert.deepEqual(kept.clusters.map((c) => c.count), [2]);
-  assert.deepEqual(clusterPins(pins, 12, 14, 44, 'lone').pins.map((p) => p.id), ['lone', 'free']);
+  assert.deepEqual(kept.pins.map((p) => p.id), ['a', 'b', 'a2', 'free']);
+  assert.deepEqual(kept.clusters, []);
+  assert.deepEqual(clusterPins(pins, 12, 14, 44, 'lone').pins.map((p) => p.id), ['a', 'a2', 'free', 'lone']);
+});
+
+test('clusterPins: far apart quiet pins make separate clusters, and the cluster id says its size', () => {
+  const near = 10 * degPerPx(12);
+  const pins = [pin('a', 50.8, 12.9, true), pin('b', 50.8, 12.9 + near, true), pin('c', 50.9, 13.1, true), pin('d', 50.9, 13.1 + near, true), pin('e', 50.9, 13.1 - near, true)];
+  const { pins: own, clusters } = clusterPins(pins, 12, 14, 44);
+  assert.deepEqual(own, []);
+  assert.deepEqual(clusters.map((c) => [c.id, c.count]), [['cluster-a-2', 2], ['cluster-c-3', 3]]);
+});
+
+test('withDeals: a deal Place without an event gets its own pin with the mark, one with a pin keeps it and gets the mark', () => {
+  const day = [pin('a', 1, 2), { ...pin('b', 1, 2), deal: true }];
+  const place = (id: string) => ({ _id: id, name: id, lat: 5, lng: 6, radiusM: null, categories: ['bar'] });
+  const pins = withDeals(day, [place('a'), place('new')]);
+  assert.deepEqual(
+    pins.map((p) => [p.id, p.count, p.deal, !!p.quiet]),
+    [
+      ['a', 1, true, false],
+      ['b', 1, true, false],
+      ['new', 0, true, false],
+    ],
+  );
+  assert.equal(pins[0].lat, 1);
+  assert.deepEqual(withDeals(day, []), day);
 });

@@ -11,13 +11,13 @@ import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 import { MapChrome } from './map-chrome';
-import { fitPadding, MAP_STYLE, pinFeatures, pinLayers, pinSource, usePinBounds } from './map-layers';
+import { fitPadding, MAP_STYLE, pinFeatures, pinLayers, quietSource, usePinBounds } from './map-layers';
 import { MapLibre } from './maplibre-native';
 
 /**
  * Android: MapLibre + OpenFreeMap in the Apple Maps look (`MAP_STYLE`) instead of Google Maps, so pins carry their place name
  * and the map has no fixed Google controls. Pins, labels and clusters are map layers over one clustered source
- * (`pinLayers`, `pinSource`), drawn and hit-tested natively. No rotation or tilt: a north-up city map needs no compass to get back.
+ * (`pinLayers`: the quiet Places in a clustered source, the day's pins in their own on top), drawn and hit-tested natively. No rotation or tilt: a north-up city map needs no compass to get back.
  */
 export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0, me, centre, focus, cover, controls, style }: EventMapProps) {
   const pins = useStaggeredPins(all, play);
@@ -25,7 +25,7 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
   const scheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const reduced = useReducedMotion();
   // From the same staggered pins, so an area arrives with its pin.
-  const { data, areas } = useMemo(() => pinFeatures(pins, focus, brand.selected), [pins, focus, brand.selected]);
+  const { data, quiet, areas } = useMemo(() => pinFeatures(pins, focus, brand.selected), [pins, focus, brand.selected]);
 
   const camera = useRef<CameraRef>(null);
   const source = useRef<GeoJSONSourceRef>(null);
@@ -54,6 +54,12 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
 
   if (!MapLibre) return <View style={style} />;
   const { Camera, GeoJSONSource, Layer, Map, NativeUserLocation } = MapLibre;
+  // A source's layers are its children here, so the spec's `source` is left out. The cast: the same spec, typed by
+  // MapLibre native's own older copy of the style-spec package (map-layers types it with the web map's newer one).
+  const layers = (of: 'pins' | 'quiet') =>
+    pinLayers(scheme)
+      .filter((layer) => layer.source === of)
+      .map(({ source: _, ...layer }) => <Layer key={layer.id} {...(layer as unknown as Parameters<typeof Layer>[0])} />);
   return (
     <View style={style}>
       {/* Keyed by scheme: another scheme is another style, so another map. */}
@@ -78,10 +84,11 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
           <Layer type="fill" paint={{ 'fill-color': ['get', 'color'], 'fill-opacity': mapArea.fill }} />
           <Layer type="line" paint={{ 'line-color': ['get', 'color'], 'line-width': mapArea.line }} />
         </GeoJSONSource>
+        {/* The quiet Places first, so their dots and clusters lie under the day's pins. */}
         <GeoJSONSource
           ref={source}
-          data={data}
-          {...pinSource}
+          data={quiet}
+          {...quietSource}
           onPress={async (e) => {
             const feature = e.nativeEvent.features[0];
             const id = feature?.properties?.id;
@@ -93,10 +100,15 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
             const [lng, lat] = feature.geometry.coordinates;
             if (zoom !== undefined) camera.current?.easeTo({ center: [lng, lat], zoom, duration: reduced ? 0 : mapCamera.fit, easing: 'ease' });
           }}>
-          {/* as never: the same spec again (see mapStyle above); map-layers types these with the newer copy that the web map uses. */}
-          {pinLayers(scheme).map((layer) => (
-            <Layer key={layer.id} {...(layer as unknown as Parameters<typeof Layer>[0])} />
-          ))}
+          {layers('quiet')}
+        </GeoJSONSource>
+        <GeoJSONSource
+          data={data}
+          onPress={(e) => {
+            const id = e.nativeEvent.features[0]?.properties?.id;
+            if (typeof id === 'string') onPinPress?.(id);
+          }}>
+          {layers('pins')}
         </GeoJSONSource>
       </Map>
       <MapChrome controls={controls} />

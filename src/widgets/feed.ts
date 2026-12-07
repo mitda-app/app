@@ -16,7 +16,7 @@ import { formatDay, formatRun, formatShort, formatTime } from '@/utils/format';
 import { guestToken, rememberedPlans, store } from '@/utils/guest';
 import { hashString } from '@/utils/hash';
 
-import { crewSlots, expire, names, nextSlots, tonightSlots, type Card, type CrewOut, type CrewPlan, type Entry, type Kind, type Slot } from './core';
+import { crewSlots, expire, lastStart, names, nextSlots, tonightSlots, type Card, type CrewOut, type CrewPlan, type Entry, type Kind, type Slot } from './core';
 import { target } from './target';
 
 // The home-screen widgets of both platforms (docs/design/SYSTEM_INTEGRATION.md "Home-screen widgets"). A widget can't
@@ -200,9 +200,11 @@ async function syncNext(viewer: WidgetViewer, now: number) {
           ? (tonightLead ?? empty())
           : signIn(t('widgets.next'), t('widgets.plansTitle'));
   const slots = nextSlots(fixed, { kicker: t('widgets.next'), today: t('widgets.today'), ask: t('widgets.ask'), askKicker: t('widgets.askKicker') }, rest, now, ASK_MS);
-  // Something saved is over after its night, tonight's pick after this one; a vote and the sign-in notice name no evening.
-  const restUntil = open && lead ? Infinity : saved ? (saved.startsAt == null ? Infinity : nightEnd(saved.startsAt)) : viewer.authed && tonightLead ? nightEnd(now) : Infinity;
-  write('AlsNaechstes', target?.strict ? expire(slots, rest, restUntil, empty()) : slots);
+  // A vote is over after the night of its last option, something saved after its night, tonight's pick after this one; the sign-in notice names no evening.
+  const voteEnd = open && lead ? lastStart(open.options) : undefined;
+  const restUntil = open && lead ? (voteEnd === undefined ? Infinity : nightEnd(voteEnd)) : saved ? (saved.startsAt == null ? Infinity : nightEnd(saved.startsAt)) : viewer.authed && tonightLead ? nightEnd(now) : Infinity;
+  const after = viewer.authed ? empty() : signIn(t('widgets.next'), t('widgets.plansTitle'));
+  write('AlsNaechstes', target?.strict ? expire(slots, rest, restUntil, after) : slots);
 }
 
 /** `authed` false: the push task leaves the widget alone (a late push after signing out). */
@@ -217,7 +219,11 @@ export function writeCrew(out: CrewState, saved: CrewSaved, heardAt: number, now
         : { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.noCrewLine'), url: '/plans' };
   const people: CrewOut[] = out.map((o) => ({ name: o.name, title: o.title, line: o.startsAt ? formatTime(o.startsAt) : undefined }));
   const labels = { kicker: t('widgets.crew'), tonight: t('widgets.crewTonight'), one: t('widgets.outOne'), many: t('widgets.outMany'), and: t('widgets.and'), quiet };
-  write('Crew', crewSlots(people, saved.plans, labels, heardAt, now, nightEnd(now)));
+  const slots = crewSlots(people, saved.plans, labels, heardAt, now, nightEnd(now));
+  // "Heute noch niemand unterwegs" is about tonight: on Android it ends with the night, for a card that claims nothing.
+  const tonightOnly = saved.crew && saved.authed !== false;
+  const neutral: Card = { kicker: t('widgets.crew'), title: t('widgets.noCrewTitle'), line: t('widgets.emptyLine'), url: '/crew' };
+  write('Crew', target?.strict && tonightOnly ? expire(slots, quiet, nightEnd(now), neutral) : slots);
 }
 
 async function syncCrew(viewer: WidgetViewer, now: number) {
@@ -238,6 +244,8 @@ let running: Promise<void> | undefined;
 let queued: WidgetViewer | undefined;
 /** Who "Heute Abend" was last ranked for: someone else (signed in, new interests) is ranked again at once. */
 let tonightFor = '';
+/** The viewer of the last call, for a sync the platform asks for (`Target.watch`). */
+let lastViewer: WidgetViewer | undefined;
 /**
  * Writes all three widgets from the server's current answer. Called when the app comes to the front and when it
  * leaves (src/widgets/sync.tsx). Never throws: offline, the widgets keep the timeline they have.
@@ -245,6 +253,7 @@ let tonightFor = '';
 export function syncWidgets(viewer: WidgetViewer): Promise<void> {
   const to = target;
   if (!to) return Promise.resolve();
+  lastViewer = viewer;
   if (running) {
     queued = viewer;
     return running;
@@ -254,12 +263,15 @@ export function syncWidgets(viewer: WidgetViewer): Promise<void> {
     const who = JSON.stringify(viewer);
     try {
       KINDS.forEach((kind) => to.start(kind, linked(first(kind))));
-      // Each widget on its own: one failing query must not leave the other two as they were.
-      const tonight = now - tonightAt >= TONIGHT_EVERY_MS || who !== tonightFor ? await syncTonight(viewer, now).then(() => null, (e: unknown) => e) : null;
-      const failed = [tonight, ...(await Promise.allSettled([syncNext(viewer, now), syncCrew(viewer, now)])).map((r) => (r.status === 'rejected' ? r.reason : null))];
-      failed.forEach((e, i) => e && console.warn(`widgets: ${KINDS[i]} sync failed`, e));
-      if (!tonight) tonightFor = who;
-      sweep();
+      // Android, no widget on the home screen: nothing is fetched. Adding one syncs (`watch`), as does the next opening.
+      if (to.placed?.() !== false) {
+        // Each widget on its own: one failing query must not leave the other two as they were.
+        const tonight = now - tonightAt >= TONIGHT_EVERY_MS || who !== tonightFor ? await syncTonight(viewer, now).then(() => null, (e: unknown) => e) : null;
+        const failed = [tonight, ...(await Promise.allSettled([syncNext(viewer, now), syncCrew(viewer, now)])).map((r) => (r.status === 'rejected' ? r.reason : null))];
+        failed.forEach((e, i) => e && console.warn(`widgets: ${KINDS[i]} sync failed`, e));
+        if (!tonight) tonightFor = who;
+        sweep();
+      }
     } catch (e) {
       console.warn('widgets: sync failed', e);
     } finally {
@@ -284,3 +296,5 @@ export function parseCrewPush(data: unknown): CrewState | null {
     typeof o?.name === 'string' ? [{ name: o.name, title: typeof o.title === 'string' ? o.title : undefined, startsAt: typeof o.startsAt === 'number' ? o.startsAt : undefined }] : [],
   );
 }
+
+target?.watch?.(() => lastViewer && void syncWidgets(lastViewer));

@@ -44,6 +44,10 @@ export type Target = {
   dir(): string | undefined;
   /** Android: nothing switches a card but the cards themselves, so one that can go stale gets its own end (`expire`). */
   strict?: boolean;
+  /** Android: whether any widget is on the home screen. Without one nothing is fetched. */
+  placed?(): boolean;
+  /** Android: `run` is called when a widget is added while the app is alive. */
+  watch?(run: () => void): void;
 };
 
 export const MIN = 60_000;
@@ -105,6 +109,12 @@ export function expire(slots: Slot[], card: Card, until: number, then: Card): Sl
   const out = slots.map((s) => (s.card === card && s.from >= until ? { ...s, card: then } : s));
   const showing = out.filter((s) => s.from < until).at(-1)?.card === card;
   return showing && !out.some((s) => s.from === until) ? dedupe([...out, { from: until, card: then }]) : out;
+}
+
+/** The latest start among the options still on (a vote is over after that night), or undefined without one. */
+export function lastStart(options: { startsAt: number; cancelled?: boolean }[]): number | undefined {
+  const starts = options.filter((o) => !o.cancelled).map((o) => o.startsAt);
+  return starts.length ? Math.max(...starts) : undefined;
 }
 
 export type CrewOut = { name: string; title?: string; line?: string };

@@ -48,7 +48,7 @@ const toPng = (svg: string) => {
 type Deal = { minGroupSize: number; perk: string } | null;
 type Stop = Pick<CardOption, 'kind' | 'title' | 'placeName' | 'isFree' | 'priceMin' | 'priceLevel' | 'categories'> & { at: number; deal: Deal };
 /** What the card draws of `plans.get`. */
-export type CardPlan = { token: string; options: (CardOption & { deal: Deal })[]; evening: { stops: (Omit<Stop, 'title'> & { title: string | null })[] } | null };
+export type CardPlan = { token: string; code?: string | null; options: (CardOption & { deal: Deal })[]; evening: { stops: (Omit<Stop, 'title'> & { title: string | null })[] } | null };
 /** One line of the card: an option under its number, or a stop of an evening under its time. */
 type Item = { lead: string; title: string; meta: string; deal: Deal };
 
@@ -168,21 +168,30 @@ function ChatCard({ day, items, more, foot, s, full }: { day: string | null; ite
 async function chatCard(plan: CardPlan, address: string) {
   const fonts = await ready;
   const tall = async (node: ReactNode, width: number) => Number(/ height="([\d.]+)"/.exec(await satori(node, { width, fonts }))?.[1]);
-  const lines = async (text: string, style: Record<string, string | number>, size: number, width: number) =>
-    Math.round((await tall(<div style={{ ...style, fontSize: size, width }}>{text}</div>, width)) / (size * Number(style.lineHeight)));
+  // One layout per text, size and width in this render: the counts and sizes tried below ask for the same titles again.
+  const measured = new Map<string, Promise<number>>();
+  const lines = (text: string, style: Record<string, string | number>, size: number, width: number) => {
+    const key = `${style.fontFamily} ${size} ${width} ${text}`;
+    const known = measured.get(key);
+    if (known) return known;
+    const n = tall(<div style={{ ...style, fontSize: size, width }}>{text}</div>, width).then((height) => Math.round(height / (size * Number(style.lineHeight))));
+    measured.set(key, n);
+    return n;
+  };
   const oneLine = (text: string, size: number) => lines(text, { lineHeight: 1.2, fontFamily: 'DM Sans', wordBreak: 'break-all' }, size, W - 2 * PAD).then((n) => n <= 1);
 
   const day = dayOf(plan);
   const all: Item[] = plan.evening
     ? stopsOf(plan).map((s) => ({ lead: deTime(s.at, CITY_TZ), title: s.title, meta: [cardWhere(s), cardPrice(s)].filter(Boolean).join(' · '), deal: s.deal }))
     : plan.options.map((o, i) => ({ lead: String(i + 1), title: o.title, meta: optionMeta(o, day !== null, CITY_TZ), deal: o.cancelled ? null : o.deal }));
-  // Two lines either way, so a long address costs no option: beside "Abstimmen:" when it fits there, else under one
-  // line that says both, as big as it goes on one line.
-  const foot = (await oneLine(`Abstimmen: ${address}`, 52))
-    ? [{ text: `Abstimmen: ${address}`, size: 52 }, { text: 'Geht ohne App.' }]
-    : [{ text: 'Abstimmen ohne App:' }, { text: address, size: (await oneLine(address, 52)) ? 52 : (await oneLine(address, 48)) ? 48 : 44 }];
+  // Two lines either way, so a long address costs no option: beside "Abstimmen:" at the biggest size that keeps it on
+  // one line (a short code always does), else under one line that says both (a plan's long link, before it has a code).
+  const fits = async (text: string) => ((await oneLine(text, 52)) ? 52 : (await oneLine(text, 48)) ? 48 : (await oneLine(text, 44)) ? 44 : null);
+  const beside = await fits(`Abstimmen: ${address}`);
+  const foot = beside ? [{ text: `Abstimmen: ${address}`, size: beside }, { text: 'Geht ohne App.' }] : [{ text: 'Abstimmen ohne App:' }, { text: address, size: (await fits(address)) ?? 44 }];
 
-  const build = async (count: number, s: typeof BIG, full: boolean) => {
+  // The first `count` lines with their titles fitted, as a card: measured without a height, then drawn `full` from the same lines.
+  const build = async (count: number, s: typeof BIG) => {
     const rest = all.length - count;
     const items = await Promise.all(
       all.slice(0, count).map(async (item) => {
@@ -192,19 +201,21 @@ async function chatCard(plan: CardPlan, address: string) {
       }),
     );
     const more = rest > 0 ? `+ ${rest} ${plan.evening ? (rest === 1 ? 'weiterer Stopp' : 'weitere Stopps') : 'weitere'} im Link` : null;
-    return <ChatCard day={day} items={items} more={more} foot={foot} s={s} full={full} />;
+    return { day, items, more, foot, s };
   };
   // Up to four, as many as fit; up to three try the bigger size first. One line always goes on.
   for (let count = Math.min(4, all.length); ; count--) {
     for (const s of count <= 3 ? [BIG, SMALL] : [SMALL]) {
-      if ((count <= 1 && s === SMALL) || (await tall(await build(count, s, false), W)) <= H) return satori(await build(count, s, true), { width: W, height: H, fonts });
+      const card = await build(count, s);
+      if ((count <= 1 && s === SMALL) || (await tall(<ChatCard {...card} full={false} />, W)) <= H) return satori(<ChatCard {...card} full />, { width: W, height: H, fonts });
     }
   }
 }
 
 /** A plan's card as PNG: `portrait` for the chat, else the link preview. */
 export async function planCard(plan: CardPlan, portrait: boolean, site = env.SITE_URL) {
-  const address = `${site.replace(/^https?:\/\//, '').replace(/\/$/, '')}/v/${plan.token}`;
+  // The short code when the plan has one: the address is typed off the picture (SHARING.md "Short code").
+  const address = `${site.replace(/^https?:\/\//, '').replace(/\/$/, '')}/v/${plan.code ?? plan.token}`;
   return toPng(portrait ? await chatCard(plan, address) : await satori(<LinkCard plan={plan} />, { width: 1200, height: 630, fonts: await ready }));
 }
 
@@ -213,7 +224,10 @@ export const render = internalAction({
   args: { token: v.string(), portrait: v.optional(v.boolean()) },
   handler: async (ctx, { token, portrait }): Promise<ArrayBuffer | null> => {
     const plan = await ctx.runQuery(api.plans.get, { token });
-    return plan && planCard(plan, portrait === true);
+    if (!plan) return null;
+    // Only the chat card shows the address; a plan from before the codes gets its one now.
+    const code = portrait && !plan.code ? await ctx.runMutation(internal.plans.ensureCode, { token }) : plan.code;
+    return planCard({ ...plan, code }, portrait === true);
   },
 });
 

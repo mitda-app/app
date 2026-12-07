@@ -255,13 +255,9 @@ export function VoteCard({ plan, ready, onFix, onRemove }: { plan: Plan; ready?:
   const page = () => router.push({ pathname: '/v/[token]', params: { token: plan.token } });
   // The card has no name field: without a name on this device the vote page asks for it.
   const vote = useVote(plan.token, plan, page);
-  const count = plan.evening
-    ? plan.answered > 0
-      ? t('planTab.answered', { count: plan.answered })
-      : t('plans.noVotes')
-    : plan.voters > 0
-      ? t('plans.voted', { count: plan.voters })
-      : t('plans.noVotes');
+  // An evening counts everyone who answered, a vote who picked something: the number that rolls is the one shown.
+  const counted = plan.evening ? plan.answered : plan.voters;
+  const count = counted > 0 ? t(plan.evening ? 'planTab.answered' : 'plans.voted', { count: counted }) : t('plans.noVotes');
   // "Ich kann diesmal nicht" is an answer too.
   const due = vote.picks.length === 0 && !vote.out;
   // One badge: what the card asks of you first.
@@ -281,7 +277,7 @@ export function VoteCard({ plan, ready, onFix, onRemove }: { plan: Plan; ready?:
             <Badge label={t(badge)} muted={!ready && !due} />
           </Swap>
           <View style={{ flex: 1 }}>
-            <RollingNumber value={plan.voters} variant="subhead" tone="secondaryLabel">
+            <RollingNumber value={counted} variant="subhead" tone="secondaryLabel">
               {count}
             </RollingNumber>
           </View>

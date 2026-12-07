@@ -20,6 +20,7 @@ import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { enArg, englishShown, NO_EDITS, type EnEdits } from '@/utils/drop-english';
 import { formatLong, formatShort, formatStamp } from '@/utils/format';
 
 import { Actions, NotFound, SegmentedRow } from '../page';
@@ -118,14 +119,18 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   const setStatus = useMutation(api.drop.setStatus);
   const publishNow = useMutation(api.drop.publishNow);
   const remove = useMutation(api.drop.remove);
-  const [title, setTitle] = useState(drop?.title ?? '');
-  const [intro, setIntro] = useState(drop?.intro ?? '');
+  const [title, setGermanTitle] = useState(drop?.title ?? '');
+  const [intro, setGermanIntro] = useState(drop?.intro ?? '');
   const [publishAt, setPublishAt] = useState(drop?.publishAt ?? slot);
   const [picks, setPicks] = useState<DropPick[]>(drop?.items ?? []);
-  // The English the model wrote, to read and correct. Sent only once touched: untouched, the server keeps it, or
-  // translates again when the German changed (convex/drop.ts `save`).
-  const [en, setEn] = useState(() => ({ title: drop?.en?.title ?? '', intro: drop?.en?.intro ?? '', blurbs: Object.fromEntries((drop?.items ?? []).map((p, i) => [keyOf(p), drop?.en?.blurbs[i] ?? ''])) as Record<string, string>, touched: false }));
-  const editEn = (next: Partial<typeof en>) => setEn({ ...en, ...next, touched: true });
+  // The English: what the server has (the model's, read live, so a translation that arrives while this is open shows),
+  // under the fields the admin changed here. Only those are sent; the server lays them over the rest (convex/drop.ts `save`).
+  const [enEdits, setEnEdits] = useState<EnEdits>(NO_EDITS);
+  const en = englishShown(drop, enEdits);
+  const editEn = (next: Partial<EnEdits>) => setEnEdits({ ...enEdits, ...next });
+  // A changed German sentence makes its English stale: the edits go, and the save translates again.
+  const setTitle = (text: string) => (setGermanTitle(text), setEnEdits(NO_EDITS));
+  const setIntro = (text: string) => (setGermanIntro(text), setEnEdits(NO_EDITS));
   // The pick whose sheet is open.
   const [openKey, setOpenKey] = useState<string>();
   // A new drop is for the admin's current region (Account); a saved one keeps its own.
@@ -143,12 +148,13 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       intro: intro.trim() || undefined,
       publishAt,
       items: picks.map(({ kind, id, blurb }) => ({ kind, id, blurb })),
-      ...(en.touched && en.title.trim() && { en: { title: en.title, intro: en.intro.trim() || undefined, blurbs: picks.map((p) => en.blurbs[keyOf(p)] ?? '') } }),
+      ...enArg(enEdits, picks),
     });
   /** Every action saves first, so what is scheduled or sent is what is on screen. */
   const act = (after: ((dropId: Id<'drops'>) => Promise<unknown>) | undefined, doneText: (result: unknown) => string) =>
     run(async () => {
       const dropId = await persist();
+      setEnEdits(NO_EDITS); // saved: the server's English has them now
       const result = await after?.(dropId);
       if (!drop) swap(dropId);
       return result;
@@ -158,7 +164,10 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
     next.splice(to, 0, ...next.splice(i, 1));
     setPicks(next);
   };
-  const patch = (i: number, blurb: string) => setPicks(picks.map((p, j) => (j === i ? { ...p, blurb } : p)));
+  const patch = (i: number, blurb: string) => {
+    setPicks(picks.map((p, j) => (j === i ? { ...p, blurb } : p)));
+    setEnEdits(NO_EDITS);
+  };
 
   return (
     <>
@@ -200,7 +209,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
           count={picks.length}
           en={en.blurbs[keyOf(picks[openAt])] ?? ''}
           onBlurb={(blurb) => patch(openAt, blurb)}
-          onEn={(text) => editEn({ blurbs: { ...en.blurbs, [keyOf(picks[openAt])]: text } })}
+          onEn={(text) => editEn({ blurbs: { ...enEdits.blurbs, [keyOf(picks[openAt])]: text } })}
           onMove={(to) => move(openAt, to)}
           onRemove={() => setPicks(picks.filter((_, j) => j !== openAt))}
           onClose={() => setOpenKey(undefined)}

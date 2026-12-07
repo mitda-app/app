@@ -5,6 +5,8 @@ import { api } from '@convex/_generated/api';
 import { useCity } from '@/hooks/use-city';
 import { useMe } from '@/hooks/use-me';
 import { i18n } from '@/i18n';
+import { accountLanguage } from '@/utils/account-language';
+import { languagePicked, languageTold } from '@/utils/prefs';
 import { attestDevice } from '@/utils/attest';
 import { deviceId } from '@/utils/device';
 
@@ -27,14 +29,21 @@ export function DeviceSync() {
       .then(() => attestDevice(convex, userId))
       .catch(() => {});
   }, [userId, register, convex]);
-  // What the app shows here goes on the account, at sign-in and whenever it changes (a new language restarts the app):
-  // pushes and mails are written in that language, and the Wochenend-Drop's push is the region's (convex/users.ts).
+  // The account has one language, in which its pushes and mails are written (convex/users.ts): the one the person
+  // last picked in Einstellungen, on any device (the pick restarts the app, and this start tells the account). A device
+  // that merely shows another language never changes it; an account without one takes this device's at sign-in.
+  // The region the app shows goes on the account too: the Wochenend-Drop's push is that region's.
   const update = useMutation(api.users.updateProfile);
   const { city } = useCity();
-  const lang = i18n.locale === 'en' ? 'en' : 'de';
-  const stale = !!me && (me.lang !== lang || (!!city && me.cityId !== city._id));
+  const shown = i18n.locale === 'en' ? 'en' : 'de';
+  const lang = me ? accountLanguage(me.lang, shown, languagePicked()) : undefined;
+  const citySlug = me && city && me.cityId !== city._id ? city.slug : undefined;
+  const same = me?.lang === shown;
   useEffect(() => {
-    if (stale) update({ lang, citySlug: city?.slug }).catch(() => {}); // best effort; again on the next start
-  }, [stale, lang, city?.slug, update]);
+    // The pick is on the account (written here, or it already was): this device has nothing left to tell.
+    if (same) languageTold();
+    // best effort; again on the next start
+    if (lang || citySlug) update({ lang, citySlug }).catch(() => {});
+  }, [same, lang, citySlug, update]);
   return null;
 }

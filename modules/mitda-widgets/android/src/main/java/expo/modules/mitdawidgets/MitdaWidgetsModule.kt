@@ -15,5 +15,23 @@ class MitdaWidgetsModule : Module() {
       WidgetStore.save(ctx, kind, json)
       Widgets.refresh(ctx)
     }
+    // The same, but only while the widget has no cards yet.
+    Function("start") { kind: String, json: String ->
+      if (WidgetStore.start(ctx, kind, json)) Widgets.refresh(ctx)
+    }
+    Function("placed") { Widgets.placed(ctx) }
+
+    // A widget was added while the app is alive: it syncs at once instead of at its next opening.
+    Events("onPlaced")
+    OnCreate { live = this@MitdaWidgetsModule }
+    OnDestroy { live = null }
+  }
+
+  companion object {
+    private var live: MitdaWidgetsModule? = null
+
+    fun placed() {
+      live?.sendEvent("onPlaced")
+    }
   }
 }

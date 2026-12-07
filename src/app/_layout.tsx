@@ -219,6 +219,8 @@ function RootLayout() {
           <Stack.Screen name="warteliste" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), ...linkPage }} />
+          {/* The address on a Place's printed sign: it only passes through to the Place's page (or the 404). */}
+          <Stack.Screen name="s/[code]" options={{ title: 'mitda', ...linkPage }} />
           <Stack.Screen name="v/[token]" options={{ title: t('vote.title'), ...linkPage }} />
           <Stack.Screen name="a/[token]" options={{ title: t('eveningPage.title'), ...linkPage }} />
           <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle'), ...linkPage }} />

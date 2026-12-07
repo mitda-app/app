@@ -8,8 +8,11 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { convex } from '@/utils/convex';
 import { guestToken, rememberPlan } from '@/utils/guest';
+import { WEB_ORIGIN } from '@/utils/origins';
 import { linkToken } from '@/utils/plans-tab';
 
+// Only our own vote links count: the public site (the host the app's links are registered for) and this build's web origin.
+const HOSTS = ['mitda.de', ...(WEB_ORIGIN ? [WEB_ORIGIN.replace(/^https?:\/\//, '')] : [])];
 // Thrown inside `run`, so the sheet's status line says it in our words.
 const GONE = 'gone';
 
@@ -25,7 +28,7 @@ export function PlanLinkSheet() {
   const { run, busy, error, fail } = useRun((e) => t(e instanceof Error && e.message === GONE ? 'planTab.linkGone' : 'common.loadError'));
 
   const add = async () => {
-    const token = linkToken(text);
+    const token = linkToken(text, HOSTS);
     if (!token) return fail(t('planTab.linkBad'));
     const ok = await run(async () => {
       if (!(await convex.query(api.plans.get, { token, guestToken: guestToken() }))) throw new Error(GONE);

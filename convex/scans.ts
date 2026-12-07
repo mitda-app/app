@@ -6,10 +6,10 @@ import { internalMutation, internalQuery, mutation, query, type QueryCtx } from 
 import { gateManager } from './lib/access';
 import { dayOf } from './lib/pulse';
 import { tryHit } from './lib/rateLimit';
-import { newSignCode, parseSign, sumScans } from './lib/scans';
+import { newSignCode, parseSign, scanOnceKey, sumScans } from './lib/scans';
 import { DAY, MIN } from './lib/time';
 
-/** Per IP: a whole table scanning from the bar's Wi-Fi fits, a script inflating a Place's number does not get far. */
+/** The outer limit per IP, over all signs: a script walking through codes does not get far. */
 const SCANS_PER_10_MIN = 60;
 
 const byCode = (ctx: QueryCtx, code: string) =>
@@ -52,6 +52,9 @@ export const count = internalMutation({
     // Over the limit: the guest still lands on the page, the scan just isn't counted.
     if (!(await tryHit(ctx, `scan:${ipHash}`, SCANS_PER_10_MIN, 10 * MIN))) return;
     const day = dayOf(Date.now());
+    // One scan per visitor, sign and day: a reload or back-and-forth must not push a Place's number up.
+    // shortcut: a whole table behind one IP (the bar's Wi-Fi) counts once a day; count per device once guests send a token.
+    if (!(await tryHit(ctx, scanOnceKey(day, place._id, sign.source, ipHash), 1, DAY))) return;
     // shortcut: one row per place, sign and day, so two scans in the same instant conflict and Convex retries; fine at a bar's volume.
     const row = (await ctx.db.query('signScans').withIndex('by_place_day', (q) => q.eq('placeId', place._id).eq('day', day)).collect()).find((r) => r.source === sign.source);
     if (row) await ctx.db.patch(row._id, { count: row.count + 1 });

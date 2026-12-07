@@ -36,6 +36,11 @@ test('fitTitle: as it is, then one size down, then cut at a word with no punctua
   // The cut lands on the comma: it goes, and so does the hyphen of a hyphenated part.
   assert.deepEqual(await fitTitle('Offene Bühne für Liedermacherinnen, Songwriter und alle', 2, lines(15)), { text: 'Offene Bühne für Liedermacherinnen…', small: true });
   assert.deepEqual(await fitTitle('Konzert der Robert-Schumann-Philharmonie Chemnitz', 2, lines(14)), { text: 'Konzert der Robert-Schumann…', small: true });
+  // A long title is not measured once per word: as it is, small, then a few halvings.
+  let asked = 0;
+  const counted = async (text: string, small: boolean) => (asked++, lines(10)(text, small));
+  await fitTitle('eins zwei drei vier fünf sechs sieben acht neun zehn elf zwölf dreizehn vierzehn fünfzehn sechzehn siebzehn', 2, counted);
+  assert.ok(asked <= 6, String(asked));
   // One word longer than the lines: nothing to cut at, the renderer clamps it.
   assert.deepEqual(await fitTitle('Donaudampfschifffahrtsgesellschaftskapitän', 2, lines(5)), { text: 'Donaudampfschifffahrtsgesellschaftskapitän', small: true });
 });

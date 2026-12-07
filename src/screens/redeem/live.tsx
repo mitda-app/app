@@ -363,7 +363,8 @@ export function RedeemLive({ id }: { id: string }) {
   const at = Math.max(minute, edgeAt);
   // Not before the session is known: a signed-out answer would flash "not found".
   const r = useKept(useQuery(api.redemptions.get, isLoading ? 'skip' : { redemptionId: id, now: at }), id);
-  // One deadline for the screen's clock, the ring and the live surface (lock screen), so they never show different times.
+  // When the screen moves on. The rings and the foot read the row's `claimedUntil` / `showUntil` themselves, and the live
+  // surface takes the same two fields (`dealLiveState`): one pair of numbers from the server, no second calculation.
   const edge = r ? redeemDeadline(r, r.state) : null;
   useEffect(() => {
     if (!edge) return;

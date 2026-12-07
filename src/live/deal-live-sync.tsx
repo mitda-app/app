@@ -31,7 +31,8 @@ type Row = { claimedUntil: number | null; showUntil: number; time: number; perk:
  */
 export function useDealLive(id: string, r: Row | null | undefined, state: 'claimed' | 'live' | 'done' | 'expired' | null) {
   const next = r && state ? dealLiveState(r, state, { mark: t('deal.tierShort', { count: r.tier?.minGroupSize ?? r.groupSize }), hm: formatTime }) : null;
-  const title = r?.placeName ?? '';
+  // A Place that is gone has no name: the surface still needs a title.
+  const title: string = r?.placeName || t('live.deal.name');
   const key = r === undefined ? undefined : JSON.stringify(next);
   useEffect(() => {
     if (!native || key === undefined) return;

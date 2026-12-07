@@ -7,7 +7,7 @@ export const de = {
 };
 
 export const en: typeof de = {
-  drop: { label: 'Weekend Drop', hint: 'Thursdays at 5 pm: 5 picks for the weekend.' },
+  drop: { label: 'Weekend Drop', hint: 'Thursdays at 17:00: 5 picks for the weekend.' },
   plans: { label: 'Plans and rounds', hint: 'Votes, answers, your crew and changes to your plans.' },
   places: { label: 'Places and events', hint: 'News from what you save and who you follow.' },
   morning: { label: 'The morning after', hint: 'How was last night?' },

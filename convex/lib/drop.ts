@@ -74,5 +74,23 @@ export function checkDropEn(said: unknown, d: DropTexts): DropEn | null {
 /** Title, intro and blurbs as a reader of `lang` sees them: the English only while it is that of today's German. */
 export function dropIn(d: DropTexts & { en?: DropEn }, lang: string | undefined) {
   const en = lang === 'en' && d.en?.of === dropSource(d) ? d.en : undefined;
-  return { title: en?.title ?? d.title, intro: (en ? en.intro : d.intro) ?? null, blurbs: d.items.map((i, n) => en?.blurbs[n] || i.blurb) }; // a pick without an English line keeps its German one
+  // A pick or an intro without English keeps its German: better than a hole in the page.
+  return { title: en?.title ?? d.title, intro: (en?.intro || d.intro) ?? null, blurbs: d.items.map((i, n) => en?.blurbs[n] || i.blurb) };
+}
+
+/** The English fields an admin changed in the editor: only those; `blurbs` in the items' order, null = not changed. */
+export type DropEnEdits = { title?: string; intro?: string; blurbs?: (string | null)[] };
+
+/**
+ * An admin's edits laid over the English there is (`base`, that of today's German), as stored; null when the result
+ * can't stand (a link, too long, no title). Without a base only a whole English stands: a title and every blurb. A
+ * part of one waits for the model's translation and is laid over that (convex/drop.ts `save`, `storeEn`).
+ */
+export function mergeDropEn(base: DropEn | undefined, edits: DropEnEdits, d: DropTexts): DropEn | null {
+  if (edits.blurbs && edits.blurbs.length !== d.items.length) return null;
+  if (!base && (edits.title === undefined || !edits.blurbs || edits.blurbs.some((b) => b === null))) return null;
+  return checkDropEn(
+    { title: edits.title ?? base?.title, intro: edits.intro ?? base?.intro ?? '', blurbs: d.items.map((_, n) => edits.blurbs?.[n] ?? base?.blurbs[n] ?? '') },
+    d,
+  );
 }

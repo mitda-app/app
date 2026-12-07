@@ -24,7 +24,7 @@ import { useKept } from '@/hooks/use-kept';
 import { useNear } from '@/hooks/use-near';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { trackUse } from '@/utils/funnel';
-import { pinsOf, withQuiet } from '@/utils/map-pins';
+import { pinsOf, withDeals, withQuiet } from '@/utils/map-pins';
 import type { LatLng } from '@/utils/near';
 
 import { PlacePreview } from './preview';
@@ -35,7 +35,8 @@ const web = process.env.EXPO_OS === 'web';
 
 /**
  * Every Place of the region, one pin each (convex/map.ts `places`, one light read). A Place with events on the chosen
- * day keeps the full pin in its category's colour (with "Orte" picked in the filters: the Places that match); every
+ * day keeps the full pin in its category's colour, and so does one with a deal for the viewer that day (with "Orte"
+ * picked in the filters: the Places that match); every
  * other one is a small quiet dot, dimmed while it is closed (today only: "closed now" says nothing about Saturday).
  * Day and filters are Entdecken's (one store, one query), so both tabs always show the same selection; the town or
  * distance picked there narrows the quiet Places too.
@@ -64,12 +65,17 @@ export function MapScreen() {
                 categories: p.categories,
               })),
           )
-        : pinsOf(
-            (events ?? []).map((i) => ({
-              place: i.place,
-              deal: i.deal && dealFor(i.deal, age),
-              categories: i.categories,
-            })),
+        : // The day's events, and the feed's Places that have a deal that day without one (Entdecken's "Mit Gruppen-Deal"):
+          // each stands as its own pin with the deal mark.
+          withDeals(
+            pinsOf(
+              (events ?? []).map((i) => ({
+                place: i.place,
+                deal: i.deal && dealFor(i.deal, age),
+                categories: i.categories,
+              })),
+            ),
+            (places ?? []).filter((p) => typeof p.lat === 'number' && p.deal && dealFor(p.deal, age)),
           ),
     [filters.kind, events, places, age],
   );

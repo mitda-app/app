@@ -27,6 +27,12 @@ export function parseSign(segment: string): { code: string; source: SignSource }
 export const isBot = (userAgent: string | null) =>
   !userAgent || /bot|crawl|spider|preview|facebookexternalhit|whatsapp|telegram|slack|discord|embed|headless|lighthouse|curl|wget|python|node|okhttp|java\//i.test(userAgent);
 
+/**
+ * The counter that lets one visitor count once per sign and day: a reload or a way back and forth is still one scan.
+ * `ipHash` is the salted hash the rate limits use; the row goes with them (convex/retention.ts).
+ */
+export const scanOnceKey = (day: string, placeId: string, source: SignSource, ipHash: string) => `scan1:${day}:${placeId}:${source}:${ipHash}`;
+
 /** The scans per sign over the day counters from `since` (a 'YYYY-MM-DD') on. */
 export function sumScans(rows: readonly { source: SignSource; day: string; count: number }[], since: string) {
   const out = { door: 0, table: 0 };
@@ -34,15 +40,32 @@ export function sumScans(rows: readonly { source: SignSource; day: string; count
   return out;
 }
 
-// A name that ends in a full stop ("e. V.") brings its own.
-const sentence = (s: string) => (s.endsWith('.') ? s : `${s}.`);
-
-/** The words on the paper. Nothing about a deal, a price or "free": a deal can pause, paper cannot. */
+/**
+ * The words on the paper. Nothing about a deal, a price or "free": a deal can pause, paper cannot.
+ * The name stands first, without an article: "vom Bar Satir" or "vom Die Fabrik" would be printed for good.
+ */
 export const SIGN_COPY = {
-  de: { headline: ['Was geht', 'hier?'], line: (place: string) => `${sentence(`Programm und Öffnungszeiten vom ${place}`)} Ohne App.` },
-  en: { headline: ['What’s on', 'here?'], line: (place: string) => `${sentence(`Programme and opening hours at ${place}`)} No app needed.` },
+  de: { headline: ['Was geht', 'hier?'], line: (place: string) => `${place}: Programm und Öffnungszeiten. Ohne App.` },
+  en: { headline: ['What’s on', 'here?'], line: (place: string) => `${place}: programme and opening hours. No app needed.` },
 } as const;
 export type SignLang = keyof typeof SIGN_COPY;
+
+/** The longest name the paper prints in full; a longer one ends in "…". */
+const SIGN_NAME_MAX = 80;
+/** Up to this many characters the line fits three rows at its full size; a longer one is set smaller, on four. */
+const SIGN_LINE_FULL = 70;
+
+/**
+ * The line under the headline, and whether it is set a step smaller: the sheet's height is fixed and the code keeps its
+ * size, so a long name must not push anything off the paper (the A6 card has no room to spare).
+ */
+export function signLine(lang: SignLang, place: string) {
+  const name = place.trim();
+  // Cut after a whole word where there is one, and never with punctuation before the ellipsis.
+  const cut = name.slice(0, SIGN_NAME_MAX - 1).replace(/\s+\S*$/, '').replace(/[\s,;:.–-]+$/, '');
+  const text = SIGN_COPY[lang].line(name.length > SIGN_NAME_MAX ? `${cut}…` : name);
+  return { text, small: text.length > SIGN_LINE_FULL };
+}
 
 /** Paper in millimetres: the door sign is A4 upright, the table card A6. */
 export const SIGN_PAPER = { door: { width: 210, height: 297 }, table: { width: 105, height: 148 } } as const;

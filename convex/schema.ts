@@ -330,8 +330,11 @@ export default defineSchema({
     // The manage link (SHARING.md "Manage link"): the hash of the one unused key, and the devices that came in by one.
     manageHashes: v.optional(v.array(v.string())),
     managers: v.optional(v.array(v.string())), // guest tokens; never leave the server
+    // The short code (SHARING.md "Short code"): `/v/<code>` opens what `/v/<shareToken>` opens. Unique; plans from before get one on first need.
+    code: v.optional(v.string()),
   })
     .index('by_token', ['shareToken'])
+    .index('by_code', ['code'])
     .index('by_creator', ['creatorId'])
     .index('by_creator_guest', ['creatorGuest'])
     .index('by_ends', ['endsAt']),
@@ -489,6 +492,7 @@ export default defineSchema({
   // one push for all of it (convex/follows.ts). Deleted when that push goes out.
   followNews: defineTable({
     source: v.string(),
+    at: v.optional(v.number()), // when its push is due: an item that starts before then goes out at once
     items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('series'), v.literal('deal')), id: v.string(), title: v.string(), placeId: v.optional(v.id('places')), adult: v.optional(v.boolean()) })),
   }).index('by_source', ['source']),
 
@@ -674,6 +678,8 @@ export default defineSchema({
     // The English of title, intro and the blurbs (in the items' order), written by the model after a save or by an
     // admin (docs/tech/DESCRIPTIONS.md decision 4). `of`: the German it was made from; it shows only while that still matches.
     en: v.optional(v.object({ title: v.string(), intro: v.optional(v.string()), blurbs: v.array(v.string()), of: v.string() })),
+    // English fields an admin wrote before there was a translation to lay them over (`of`: for which German); merged when it arrives.
+    enOwn: v.optional(v.object({ title: v.optional(v.string()), intro: v.optional(v.string()), blurbs: v.optional(v.array(v.union(v.string(), v.null()))), of: v.string() })),
     publishAt: v.number(),
     status: v.union(v.literal('draft'), v.literal('scheduled'), v.literal('published')),
   }).index('by_city_status', ['cityId', 'status', 'publishAt']),

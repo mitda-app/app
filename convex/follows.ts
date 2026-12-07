@@ -135,18 +135,26 @@ export const mine = query({
 
 type News = Doc<'followNews'>['items'][number];
 
-/** Adds an item to what the source's followers have not heard yet; the first one sets the moment of the one push. */
-async function queue(ctx: MutationCtx, source: Id<'places'> | Id<'organizers'>, item: News, tz: string) {
+/**
+ * Adds an item to what the source's followers have not heard yet; the first one sets the moment of the one push.
+ * `startsAt`: an event that begins before that moment takes the bundle out at once (`bundleAt`).
+ */
+async function queue(ctx: MutationCtx, source: Id<'places'> | Id<'organizers'>, item: News, tz: string, startsAt?: number) {
+  const now = Date.now();
   const row = await ctx.db
     .query('followNews')
     .withIndex('by_source', (q) => q.eq('source', source))
     .first();
   if (row) {
-    if (!row.items.some((i) => i.id === item.id)) await ctx.db.patch(row._id, { items: [...row.items, item].slice(-NEWS_MAX) });
+    if (row.items.some((i) => i.id === item.id)) return;
+    await ctx.db.patch(row._id, { items: [...row.items, item].slice(-NEWS_MAX) });
+    // The bundle's own run finds nothing left, or what came after: both are fine.
+    if (startsAt !== undefined && startsAt <= (row.at ?? now)) await ctx.scheduler.runAfter(0, internal.follows.flush, { source });
     return;
   }
-  await ctx.db.insert('followNews', { source, items: [item] });
-  await ctx.scheduler.runAt(bundleAt(Date.now(), tz), internal.follows.flush, { source });
+  const at = bundleAt(now, tz, startsAt);
+  await ctx.db.insert('followNews', { source, items: [item], at });
+  await ctx.scheduler.runAt(at, internal.follows.flush, { source });
 }
 
 /** The published place and the public organizer whose followers hear about something there, or by them. */
@@ -176,8 +184,8 @@ export async function announce(ctx: MutationCtx, table: 'events' | 'deals', id: 
   const news: News = event
     ? { kind: 'event', id: event._id, title: event.title, placeId: place?._id }
     : { kind: 'deal', id: deal!._id, title: deal!.title, placeId: place!._id, ...(dealAgeMin(deal!) !== undefined && { adult: true }) };
-  if (place) await queue(ctx, place._id, news, tz);
-  if (organizer) await queue(ctx, organizer._id, news, tz);
+  if (place) await queue(ctx, place._id, news, tz, event?.startsAt);
+  if (organizer) await queue(ctx, organizer._id, news, tz, event?.startsAt);
 }
 
 /**
@@ -204,8 +212,8 @@ export async function announceSeries(ctx: MutationCtx, series: Doc<'eventSeries'
   const tz = (await ctx.db.get(series.cityId))?.timezone ?? CITY_TZ;
   // The push opens the next date: a series has no page of its own.
   const news: News = { kind: 'series', id: next._id, title: series.title, placeId: place?._id };
-  if (place) await queue(ctx, place._id, news, tz);
-  if (organizer) await queue(ctx, organizer._id, news, tz);
+  if (place) await queue(ctx, place._id, news, tz, next.startsAt);
+  if (organizer) await queue(ctx, organizer._id, news, tz, next.startsAt);
 }
 
 /**
@@ -239,18 +247,16 @@ export const flush = internalMutation({
     const followers = placeId
       ? await ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', placeId)).take(FAN_OUT)
       : await ctx.db.query('follows').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId!)).take(FAN_OUT);
-    const fansOf = new Map<string, Set<string>>();
-    if (organizerId) {
-      for (const id of new Set(live.flatMap((i) => (i.placeId ? [i.placeId] : [])))) {
-        fansOf.set(id, new Set((await ctx.db.query('follows').withIndex('by_place', (q) => q.eq('placeId', id)).take(FAN_OUT)).map((f) => f.userId)));
-      }
-    }
+    // An organizer's follower who follows an item's place too hears it there: their own follows say so (one read per
+    // follower through `by_user`, a few rows each), not every place's whole following.
+    const atPlaces = !!organizerId && live.some((i) => i.placeId);
     // People who hear the same items share one scheduled push.
     const groups = new Map<string, { items: News[]; userIds: Id<'users'>[] }>();
     for (const user of await Promise.all(followers.map((f) => ctx.db.get(f.userId)))) {
       if (!user || pushTooYoung(user, now)) continue;
       const age = ageOf(user, now);
-      const items = live.filter((i) => (!i.adult || (age !== undefined && isAdult(age))) && !(i.placeId && fansOf.get(i.placeId)?.has(user._id)));
+      const theirs = atPlaces ? await followedIds(ctx, user._id) : undefined;
+      const items = live.filter((i) => (!i.adult || (age !== undefined && isAdult(age))) && !(i.placeId && theirs?.has(i.placeId)));
       if (!items.length) continue;
       const key = items.map((i) => i.id).join();
       const group = groups.get(key) ?? groups.set(key, { items, userIds: [] }).get(key)!;

@@ -25,6 +25,14 @@ export function saveAppearance(value: Appearance) {
 }
 
 /** Read at startup (src/i18n): the caller reloads the app so every text, date and number format switches. */
-export const saveLanguage = (value: Language) => store.set('mitda.language', value);
+export function saveLanguage(value: Language) {
+  store.set('mitda.language', value);
+  store.set(PICKED, '1');
+}
+
+// The person picked a language on this device and the account has not been told yet (src/components/device-sync.tsx).
+const PICKED = 'mitda.languagePicked';
+export const languagePicked = () => store.get(PICKED) === '1';
+export const languageTold = () => store.set(PICKED, '');
 
 export const saveHaptics = (on: boolean) => store.set('mitda.haptics', on ? 'on' : 'off');

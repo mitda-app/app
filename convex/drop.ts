@@ -8,7 +8,7 @@ import { activeDeals, eventCard, eventsIn, placeRow } from './feed';
 import { audit, requireAdmin } from './lib/access';
 import { cityBySlug, requireCity } from './lib/city';
 import { activeDeal } from './lib/deals';
-import { DROP_TRANSLATE_PROMPT, DROP_TRANSLATE_SCHEMA, DROP_TTL_MS, checkDrop, checkDropEn, dropIn, dropInput, dropSource, eventOver, nextSlot as nextSlotAt } from './lib/drop';
+import { DROP_TRANSLATE_PROMPT, DROP_TRANSLATE_SCHEMA, DROP_TTL_MS, checkDrop, checkDropEn, dropIn, dropInput, dropSource, eventOver, mergeDropEn, nextSlot as nextSlotAt } from './lib/drop';
 import { itemDoc, publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
 import { gemini } from './lib/reader';
@@ -18,8 +18,15 @@ const PUSH_BATCH = 500; // opted-in accounts read per mutation of the fan-out
 const LIST_CAP = 200;
 const COUNT_CAP = 1000;
 const enValidator = v.object({ title: v.string(), intro: v.optional(v.string()), blurbs: v.array(v.string()) });
-/** The English an admin sees and can correct, or null while there is none for today's German. */
+// What the editor sends: only the English fields the admin changed (lib/drop.ts DropEnEdits).
+const enEditsValidator = v.object({ title: v.optional(v.string()), intro: v.optional(v.string()), blurbs: v.optional(v.array(v.union(v.string(), v.null()))) });
+/** The English of today's German, or null while there is none. */
 const englishOf = (drop: Doc<'drops'>) => (drop.en?.of === dropSource(drop) ? { title: drop.en.title, intro: drop.en.intro ?? null, blurbs: drop.en.blurbs } : null);
+/** What the editor shows: that English, else what an admin wrote and the translation has not caught up with yet. */
+function editorEnglish(drop: Doc<'drops'>) {
+  const own = drop.enOwn?.of === dropSource(drop) ? drop.enOwn : undefined;
+  return englishOf(drop) ?? (own ? { title: own.title ?? '', intro: own.intro ?? null, blurbs: drop.items.map((_, n) => own.blurbs?.[n] ?? '') } : null);
+}
 
 const itemValidator = v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), blurb: v.string() });
 
@@ -80,7 +87,7 @@ export const adminGet = query({
       citySlug: city?.slug ?? null,
       title: drop.title,
       intro: drop.intro ?? null,
-      en: englishOf(drop),
+      en: editorEnglish(drop),
       status: drop.status,
       publishAt: drop.publishAt,
       items,
@@ -96,8 +103,9 @@ export const save = mutation({
     intro: v.optional(v.string()),
     items: v.array(itemValidator),
     publishAt: v.number(),
-    // The English as the admin corrected it. Left out: what is there stays while the German is unchanged, else the model translates again.
-    en: v.optional(enValidator),
+    // The English fields the admin changed, laid over what is there. Left out: what is there stays while the German is
+    // unchanged, else the model translates again (and an edit sent with a changed German waits for that translation).
+    en: v.optional(enEditsValidator),
   },
   handler: async (ctx, { dropId, citySlug, en: said, ...input }) => {
     const user = await requireAdmin(ctx);
@@ -108,23 +116,28 @@ export const save = mutation({
       const cityId = r?.kind === 'event' ? r.event.cityId : r?.place.cityId;
       if (cityId !== city._id) throw new ConvexError('unknown item');
     }
-    const own = said && checkDropEn(said, fields);
-    if (said && !own) throw new ConvexError('bad english');
-    if (!dropId) {
-      const id = await ctx.db.insert('drops', { cityId: city._id, status: 'draft', ...fields, en: own || undefined });
-      if (!own) await ctx.scheduler.runAfter(0, internal.drop.translate, { dropId: id });
+    const drop = dropId ? await ctx.db.get(dropId) : null;
+    if (dropId && !drop) throw new ConvexError('not found');
+    if (drop && drop.cityId !== city._id) throw new ConvexError('mixed cities');
+    // The English that still stands: that of exactly this German.
+    const of = dropSource(fields);
+    const base = drop?.en?.of === of ? drop.en : undefined;
+    const merged = said ? mergeDropEn(base, said, fields) : base;
+    // No English to lay the edits over yet, and not a whole one: they wait for the translation. With a base, a merge that fails is the admin's text.
+    const waits = said && !merged && !base;
+    if (said && !merged && (base || (said.blurbs && said.blurbs.length !== fields.items.length))) throw new ConvexError('bad english');
+    const english = { en: merged ?? undefined, enOwn: waits ? { ...said, of } : undefined };
+    if (!drop) {
+      const id = await ctx.db.insert('drops', { cityId: city._id, status: 'draft', ...fields, ...english });
+      if (!merged) await ctx.scheduler.runAfter(0, internal.drop.translate, { dropId: id });
       await audit(ctx, { user }, 'drop.create', { target: id, detail: fields.title });
       return id;
     }
-    const drop = await ctx.db.get(dropId);
-    if (!drop) throw new ConvexError('not found');
-    if (drop.cityId !== city._id) throw new ConvexError('mixed cities');
-    const en = own || (drop.en?.of === dropSource(fields) ? drop.en : undefined);
     // A published drop keeps its date (it decides how long the app shows it) and is not sent again.
-    await ctx.db.patch(dropId, { ...fields, en, ...(drop.status === 'published' && { publishAt: drop.publishAt }) });
-    if (!en) await ctx.scheduler.runAfter(0, internal.drop.translate, { dropId });
-    await audit(ctx, { user }, 'drop.update', { target: dropId, detail: fields.title });
-    return dropId;
+    await ctx.db.patch(drop._id, { ...fields, ...english, ...(drop.status === 'published' && { publishAt: drop.publishAt }) });
+    if (!merged) await ctx.scheduler.runAfter(0, internal.drop.translate, { dropId: drop._id });
+    await audit(ctx, { user }, 'drop.update', { target: drop._id, detail: fields.title });
+    return drop._id;
   },
 });
 
@@ -238,7 +251,10 @@ export const storeEn = internalMutation({
   returns: v.null(),
   handler: async (ctx, { dropId, en }) => {
     const drop = await ctx.db.get(dropId);
-    if (drop && !englishOf(drop) && dropSource(drop) === en.of) await ctx.db.patch(dropId, { en });
+    if (!drop || englishOf(drop) || dropSource(drop) !== en.of) return null;
+    // What an admin wrote while this was on its way stays on top; if that can't stand, the translation alone does.
+    const own = drop.enOwn?.of === en.of ? drop.enOwn : undefined;
+    await ctx.db.patch(dropId, { en: (own && mergeDropEn(en, own, drop)) || en, enOwn: undefined });
     return null;
   },
 });

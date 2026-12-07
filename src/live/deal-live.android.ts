@@ -1,3 +1,5 @@
+import { Platform } from 'react-native';
+
 import { brandPalette } from '@/constants/palette';
 import { t } from '@/i18n';
 
@@ -26,7 +28,8 @@ const post = (redemptionId: string, title: string, state: DealLiveState, onlyIfA
 
 export function dealLiveSupported(): boolean {
   try {
-    return hasSlot() && HeimwegLive!.enabled();
+    // Below Android 8 the system has no notification timeout, and this slot has no alarm: it would count past its deadline.
+    return Number(Platform.Version) >= 26 && hasSlot() && HeimwegLive!.enabled();
   } catch {
     return false;
   }

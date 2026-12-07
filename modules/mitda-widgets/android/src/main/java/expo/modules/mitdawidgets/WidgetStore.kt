@@ -40,6 +40,14 @@ object WidgetStore {
     if (kind in KINDS) prefs(ctx).edit().putString(kind, json).apply()
   }
 
+  /** Like [save], while [kind] has no cards yet. True when it wrote. */
+  @Synchronized
+  fun start(ctx: Context, kind: String, json: String): Boolean {
+    if (kind !in KINDS || prefs(ctx).contains(kind)) return false
+    prefs(ctx).edit().putString(kind, json).apply()
+    return true
+  }
+
   private fun slots(ctx: Context, kind: String): JSONArray =
     try {
       JSONArray(prefs(ctx).getString(kind, null) ?: "[]")

@@ -53,6 +53,22 @@ export function tally(votes: readonly { eventId?: string; placeId?: string; gues
 
 export { newToken as newShareToken } from './token.ts';
 
+// --- The short code (docs/tech/SHARING.md "Short code"): the address on the share card, which has to be typed. ---
+/** Lowercase letters and digits without the look-alikes 0, o, 1, l and i: 31 characters. */
+export const CODE_ALPHABET = 'abcdefghjkmnpqrstuvwxyz23456789';
+export const CODE_LENGTH = 8;
+/** The shape of a plan's short code. A share token is 22 characters, so the two never collide. */
+export const isPlanCode = (s: string) => /^[a-hjkmnp-z2-9]{8}$/.test(s);
+/** A random code: 31^8, about 850 billion. The caller makes sure no plan has it yet (`plans.code` is unique). */
+export function newPlanCode() {
+  let code = '';
+  while (code.length < CODE_LENGTH) {
+    // 248 = 8 × 31: bytes from there on are thrown away, so every character is as likely as the next.
+    for (const b of crypto.getRandomValues(new Uint8Array(CODE_LENGTH * 2))) if (b < 248 && code.length < CODE_LENGTH) code += CODE_ALPHABET[b % CODE_ALPHABET.length];
+  }
+  return code;
+}
+
 export const checkName = (raw: string) => checkPublicName(text(raw, 1, 30, 'name 1–30 chars'));
 
 export function checkToken(raw: string) {

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { PUSH_KINDS, type PushKind } from '@convex/lib/pushKinds';
+import { PUSH_KINDS, wants, type PushKind } from '@convex/lib/pushKinds';
 import { syncPushToken } from '@/utils/push';
 
 const native = process.env.EXPO_OS !== 'web';
@@ -37,7 +37,7 @@ export function usePushSettings(me: { dropOptIn?: boolean; pushOff?: string[] } 
       sub.remove();
     };
   }, []);
-  const stored = (kind: PushKind) => (kind === 'drop' ? !!me?.dropOptIn : !me?.pushOff?.includes(kind));
+  const stored = (kind: PushKind) => wants(me ?? {}, kind);
   const set = async (kind: PushKind, on: boolean) => {
     if (on && permission !== 'granted') {
       const granted = (await Notifications.requestPermissionsAsync().catch(() => ({ granted: false }))).granted;

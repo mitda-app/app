@@ -76,6 +76,23 @@ test('the CSV opens in a German Excel: BOM, semicolons, CRLF, quoted cells, no f
   assert.ok(!csv.slice(1).replace(/\r\n/g, '').includes('\n'));
 });
 
+test('an English file splits on the comma, as an English Excel does, and quotes cells that hold one', () => {
+  const csv = toCsv(exportTable({ ...data, venue: 'Fuchsbau, Club' }, { ...labels, german: false }));
+  assert.equal(csv.charCodeAt(0), 0xfeff);
+  const lines = csv.slice(1).split('\r\n');
+  assert.equal(lines[1], 'Place,"Fuchsbau, Club"');
+  assert.equal(lines[8], 'Datum,Uhrzeit,Abend,Deal,Stufe,Gruppengröße,Vorteil,Probelauf');
+  assert.equal(lines[9], '2026-12-02,20:05,Mi.,Runde aufs Haus,ab 4 Personen,4,Eine Runde Pfeffi,');
+  // A semicolon is plain text there; the cell is quoted for its quotation marks.
+  assert.equal(lines[12], `2026-12-07,22:15,Mo.,Gelöschter Deal,,4,"'=2+3; ""frei""",`);
+});
+
+test('a German cell with a comma stays unquoted, one with a semicolon is quoted', () => {
+  const second = (venue: string) => toCsv(exportTable({ ...data, venue }, labels)).slice(1).split('\r\n')[1];
+  assert.equal(second('Fuchsbau, Club; Keller'), 'Place;"Fuchsbau, Club; Keller"');
+  assert.equal(second('Fuchsbau, Club'), 'Place;Fuchsbau, Club');
+});
+
 test('the print page escapes what a venue typed', () => {
   const html = toHtml(exportTable({ ...data, venue: 'A <b> & B' }, labels));
   assert.ok(html.includes('A &lt;b&gt; &amp; B'));

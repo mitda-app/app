@@ -41,6 +41,8 @@ export const de = {
 
   // A secured deal (src/live/deal-*): Live Activity "Deal" and the Android notification. Never the live code or the sign.
   deal: {
+    // The title when the Place has no name any more.
+    name: 'Dein Deal',
     secured: 'Gesichert',
     // Before the countdown: "noch 12:03"
     left: 'noch',
@@ -91,6 +93,7 @@ export const en: typeof de = {
   },
 
   deal: {
+    name: 'Your deal',
     secured: 'Secured',
     left: 'ends in',
     activated: 'Activated',

@@ -468,10 +468,12 @@ export function PlansScreen() {
           )}
         </Appear>
       ) : null}
-      {/* Voted in the browser, then got the app: the link from the chat brings that vote here (CONVERSION.md "Link einfügen"). Last, so it is in nobody's way. */}
-      <Section>
-        <ListRow accessibilityRole="button" icon="link" title={t('planTab.link')} subtitle={t('planTab.linkHint')} onPress={() => router.push('/plan-link' as Href)} />
-      </Section>
+      {/* Voted in the browser, then got the app: the link from the chat brings that vote here (CONVERSION.md "Link einfügen"). Last, so it is in nobody's way; not on the web, where the person is in the browser. */}
+      {process.env.EXPO_OS === 'web' ? null : (
+        <Section>
+          <ListRow accessibilityRole="button" icon="link" title={t('planTab.link')} subtitle={t('planTab.linkHint')} onPress={() => router.push('/plan-link' as Href)} />
+        </Section>
+      )}
     </View>
   ));
 

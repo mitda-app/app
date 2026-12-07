@@ -13,7 +13,7 @@ import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
 import { MapChrome, MapControl } from './map-chrome';
-import { CLUSTER_LAYER, fitPadding, MAP_STYLE, pinFeatures, pinLayers, pinSource, PIN_LAYERS, usePinBounds } from './map-layers';
+import { CLUSTER_LAYER, fitPadding, MAP_STYLE, pinFeatures, pinLayers, PIN_LAYERS, quietSource, usePinBounds } from './map-layers';
 import { loadMapLibre, mapLocale } from './maplibre-web';
 
 const none: GeoJSON.FeatureCollection = { type: 'FeatureCollection', features: [] };
@@ -23,7 +23,7 @@ const useFinePointer = () => useSyncExternalStore(noop, () => matchMedia('(point
 
 /** A tap on a cluster: in to where it opens, on the camera's ease (MapLibre has no spring); at once under Reduce Motion. */
 async function openCluster(map: MapLibreMap, cluster: number, at: [number, number], still: boolean) {
-  const zoom = await map.getSource<GeoJSONSource>('pins')?.getClusterExpansionZoom(cluster);
+  const zoom = await map.getSource<GeoJSONSource>('quiet')?.getClusterExpansionZoom(cluster);
   if (zoom !== undefined) map.easeTo({ center: at, zoom, duration: still ? 0 : mapCamera.fit });
 }
 
@@ -74,10 +74,11 @@ export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topIn
       const made = created;
       made.once('style.load', () => {
         made.addSource('areas', { type: 'geojson', data: none });
-        made.addSource('pins', { type: 'geojson', data: none, ...pinSource });
+        made.addSource('quiet', { type: 'geojson', data: none, ...quietSource });
+        made.addSource('pins', { type: 'geojson', data: none });
         made.addLayer({ id: 'areas', type: 'fill', source: 'areas', paint: { 'fill-color': ['get', 'color'], 'fill-opacity': mapArea.fill } });
         made.addLayer({ id: 'areas-line', type: 'line', source: 'areas', paint: { 'line-color': ['get', 'color'], 'line-width': mapArea.line } });
-        for (const layer of pinLayers(scheme)) made.addLayer({ ...layer, source: 'pins' });
+        for (const layer of pinLayers(scheme)) made.addLayer(layer);
         // A click on a pin's or cluster's button is the button's own (below): not twice.
         const onButton = (e: MapLayerMouseEvent) => !!(e.originalEvent.target as HTMLElement).closest('.maplibregl-marker');
         for (const layer of [...PIN_LAYERS, CLUSTER_LAYER]) {
@@ -129,11 +130,12 @@ export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topIn
   }, [map, bounds, focus, topInset, reduced]);
 
   // Pins and areas are data on the map's own layers; a pin arrives when it joins the staggered set, as on Android.
-  const { data, areas } = useMemo(() => pinFeatures(pins, focus, brand.selected), [pins, focus, brand.selected]);
+  const { data, quiet, areas } = useMemo(() => pinFeatures(pins, focus, brand.selected), [pins, focus, brand.selected]);
   useEffect(() => {
     styled?.getSource<GeoJSONSource>('pins')?.setData(data);
+    styled?.getSource<GeoJSONSource>('quiet')?.setData(quiet);
     styled?.getSource<GeoJSONSource>('areas')?.setData(areas);
-  }, [styled, data, areas]);
+  }, [styled, data, quiet, areas]);
 
   // The selected pin into the room the preview leaves free (a sheet from the bottom, the wide window's card from the left), at the zoom the map has.
   const pinsNow = useRef(all);
@@ -214,7 +216,7 @@ export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topIn
       cancelled = true;
       styled.off('idle', sync);
     };
-  }, [styled, data, focus]);
+  }, [styled, data, quiet, focus]);
 
   // react-native-web: a View's ref is its DOM node. MapLibre's CSS sets position: relative on its container,
   // so the container is an inner view filling the styled outer one.
@@ -222,7 +224,8 @@ export function EventMap({ pins: all, play = true, onPinPress, onMapPress, topIn
     <View style={style}>
       <View ref={ref as never} style={{ flex: 1 }} />
       <MapChrome
-        bottom={tabBarInset}
+        // Over the tab bar, and over a preview docked there (a phone-width window): the credit and the controls stay in reach.
+        bottom={Math.max(tabBarInset, cover?.bottom ?? 0)}
         controls={
           <>
             {controls}

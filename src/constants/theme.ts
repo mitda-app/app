@@ -143,8 +143,8 @@ export const mapBase = {
 } as const;
 /** MapLibre paint needs plain hex, not platform colors. Reads on the `mapBase` ground. */
 export const mapPalette = {
-  light: { label: '#1C1C1E', halo: '#FFFFFF', pinStroke: '#FFFFFF', raised: canvas.light.surfaceRaised, onRaised: canvas.light.label },
-  dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF', raised: canvas.dark.surfaceRaised, onRaised: canvas.dark.label },
+  light: { label: '#1C1C1E', halo: '#FFFFFF', pinStroke: '#FFFFFF', raised: canvas.light.surfaceRaised, onRaised: canvas.light.label, raisedLine: canvas.light.tertiaryLabel },
+  dark: { label: '#FFFFFF', halo: '#000000', pinStroke: '#FFFFFF', raised: canvas.dark.surfaceRaised, onRaised: canvas.dark.label, raisedLine: canvas.dark.secondaryLabel },
 } as const;
 /** MapLibre pins (Android circles, web markers). A deal pin is bigger with a thicker ring: its colour is the category's. */
 export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, dealScale: 1.3, focusRadius: 13, focusStroke: 3, focusScale: 1.6 } as const;
@@ -156,10 +156,11 @@ export const mapPin = { radius: 8, stroke: 2, dealRadius: 11, dealStroke: 3, dea
 export const mapQuiet = { radius: 5, stroke: 2.5, text: 11, dim: 0.45, zoom: 14 } as const;
 /**
  * A cluster below `mapQuiet.zoom` (EventMap): a raised disc (`mapPalette.raised`, a soft shadow of opacity `shadow`)
- * with the number of Places in the label colour. `reach`: pins closer than this many points gather (a touch target).
+ * with the number of Places in the label colour, and a ring (`stroke` wide, `mapPalette.raisedLine`): on the dark map
+ * the disc is nearly the ground's tone and a shadow shows nothing, so the light ring is what makes it read. `reach`: pins closer than this many points gather (a touch target).
  * `step`: how many zoom levels a tap goes in where the map cannot say when the cluster opens (Apple Maps).
  */
-export const mapCluster = { radius: 17, text: 13, reach: 44, step: 2, shadow: 0.25, shadowColor: '#000000', shadowGrow: 3 } as const;
+export const mapCluster = { radius: 17, stroke: 1.5, text: 13, reach: 44, step: 2, shadow: 0.25, shadowColor: '#000000', shadowGrow: 3 } as const;
 /**
  * A big site's area under its pin (EventMap, PinPicker): the pin's colour as a soft fill (`fill`: its opacity) with a thin
  * outline (`line`: its width). `mark`: the numbered dot of an entrance in the pin picker (radius, number size).

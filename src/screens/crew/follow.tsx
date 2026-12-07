@@ -8,6 +8,7 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { wants } from '@convex/lib/pushKinds';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { ListRow, Section, SwitchRow } from '@/components/form';
@@ -20,6 +21,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { radius, space, touchTarget } from '@/constants/theme';
+import { useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
@@ -98,9 +100,10 @@ export function FollowButton({ name, gateName = name, style, ...target }: Target
   const gate = useGate();
   const toast = useToast();
   // A friendly moment, once per follow: the hand waves in the toast.
-  // "Wir melden uns" only where a push can arrive; else where the news shows.
+  const me = useMe();
+  // "Wir melden uns" only where a push will arrive (the phone allows it, and "Places und Events" is on); else where the news shows.
   const { following, toggle } = useFollow(target, (reachable) => {
-    const key = reachable ? 'followToast' : 'followToastQuiet';
+    const key = reachable && !!me && wants(me, 'places') ? 'followToast' : 'followToastQuiet';
     toast.show(name ? t(`social.crew.${key}Named`, { name }) : t(`social.crew.${key}`), { hand: true });
   });
   const onPress = () => {

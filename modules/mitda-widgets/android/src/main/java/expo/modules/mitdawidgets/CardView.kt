@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
+import android.os.Build
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -55,14 +56,13 @@ fun CardView(context: Context, card: Card, wide: Boolean) {
   val onFace = if (photo != null) ColorProvider(Ink) else dayNight(Flamingo, Ink)
   val small = TextStyle(color = fg, fontSize = 13.sp, fontWeight = FontWeight.Medium)
 
-  Box(
-    modifier = GlanceModifier
-      .fillMaxSize()
-      .appWidgetBackground()
-      .cornerRadius(R.dimen.mitda_widget_radius)
-      .background(dayNight(Flamingo, Ink))
-      .clickable(actionStartActivity(open(context, card.url)))
-  ) {
+  // The system rounds a widget from Android 12 on; before that the poster is a drawable that has the corners itself.
+  val ground = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+    GlanceModifier.cornerRadius(R.dimen.mitda_widget_radius).background(dayNight(Flamingo, Ink))
+  } else {
+    GlanceModifier.background(ImageProvider(R.drawable.mitda_widget_poster))
+  }
+  Box(modifier = ground.fillMaxSize().appWidgetBackground().clickable(actionStartActivity(open(context, card.url)))) {
     if (photo != null) {
       Image(ImageProvider(photo), contentDescription = null, modifier = GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)
       Image(ImageProvider(R.drawable.mitda_widget_scrim), contentDescription = null, modifier = GlanceModifier.fillMaxSize(), contentScale = ContentScale.FillBounds)
@@ -159,8 +159,11 @@ object Photos {
     val path = Uri.parse(uri).path ?: return null
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(path, bounds)
+    // Halved until the longer side is at most MAX_PX.
+    var sample = 1
+    while (maxOf(bounds.outWidth, bounds.outHeight) / sample > MAX_PX) sample *= 2
     val options = BitmapFactory.Options().apply {
-      inSampleSize = Integer.highestOneBit(maxOf(1, maxOf(bounds.outWidth, bounds.outHeight) / MAX_PX))
+      inSampleSize = sample
       inPreferredConfig = Bitmap.Config.RGB_565
     }
     val bitmap = BitmapFactory.decodeFile(path, options) ?: return null
