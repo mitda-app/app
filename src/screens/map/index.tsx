@@ -105,7 +105,7 @@ export function MapScreen() {
   // No connection on the first load: no pins and no word would leave a blank map that looks fine.
   const { offline, retry } = useOffline(loading);
   const hint = offline
-    ? { text: t('feed.errorTitle'), action: { label: t('feed.retry'), onPress: retry } }
+    ? { text: t('feed.errorTitle'), action: { label: t('common.retry'), onPress: retry } }
     : kept && dayPins.length === 0
       ? { text: empty, action: range === 'tonight' && !filtered ? { label: t('map.toWeekend'), onPress: () => pickRange('weekend') } : undefined }
       : null;

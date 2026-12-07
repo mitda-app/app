@@ -33,7 +33,8 @@ import { useShareLink } from '@/hooks/use-share-link';
 import { busyLabel } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
-import { formatDate, formatDay, formatDayOfMonth, formatPrice, formatRun, formatShort, formatTime } from '@/utils/format';
+import { DEFAULT_CITY_NAME } from '@/utils/entry';
+import { formatDate, formatDay, formatDayOfMonth, formatPrice, formatPriceLevel, formatRun, formatShort, formatTime } from '@/utils/format';
 import { CrewSignal, FollowButton, useSignals } from '@/screens/crew';
 import { openWhy } from '@/screens/feed/why-sheet';
 import { WayHome } from '@/screens/home';
@@ -124,7 +125,8 @@ export function PlaceDetail({ id }: { id: string }) {
     <>
       <Swap id="place" style={{ flex: 1 }}>
         <DetailPage
-          title={place.name}
+          // Web: the browser tab reads as the server titled it (src/app/p/[id].tsx).
+          title={process.env.EXPO_OS === 'web' ? `${place.name}, ${place.town || DEFAULT_CITY_NAME}` : place.name}
           {...heroOf('place', place, true)}
           sticker={detailStickers(proof)}
           // Double tap only ever saves; on a saved entry it just pops the mark.
@@ -168,7 +170,7 @@ export function PlaceDetail({ id }: { id: string }) {
               title={place.name}
               eyebrow={<DetailEyebrow badge={place.noImage ? proof : null} words={[...categoryWords(place.categories), t(`setting.${place.setting}`)]} />}>
               {/* The line that decides: open now (or what is on next), where (a town around the city), how far, how dear. */}
-              <DecisionLine parts={[lead, place.town, near, '€'.repeat(place.priceLevel)]} />
+              <DecisionLine parts={[lead, place.town, near, formatPriceLevel(place.priceLevel)]} />
               {/* "Is this for me?" before the first scroll: the strongest facts, each opens what it means. */}
               <FactChips tags={tags} awareness={awareness} />
               {/* There with the page it is just there; arriving after it, it fades in and the title block grows on a spring. */}
@@ -209,7 +211,7 @@ export function PlaceDetail({ id }: { id: string }) {
                           accessibilityRole="link"
                           accessibilityLabel={fits ? undefined : [e.title, run ?? formatShort(e.startsAt), t('feed.ageNoFit')].join(', ')}
                           // The date as a tile in the event's category colour; the row says the time.
-                          leading={<StubTile caption={formatDay(e.startsAt).replace(/\.$/, '')} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
+                          leading={<StubTile caption={formatDay(e.startsAt)} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
                           meta={run ?? formatTime(e.startsAt)}
                           title={e.title}
                           badges={

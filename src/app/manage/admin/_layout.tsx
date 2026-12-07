@@ -5,7 +5,7 @@ import { WebTabs } from '@/components/web-tabs';
 import { icons, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 import { AdminSide, DESTINATIONS, useWaiting, useWide } from '@/screens/manage/admin/panes';
-import { countText } from '@/screens/manage/page';
+import { countText } from '@/utils/format';
 
 // The admin area opens on the Eingang.
 export const unstable_settings = { anchor: '(inbox)' };
@@ -39,7 +39,7 @@ export default function AdminLayout() {
         <NativeTabs.Trigger.Icon sf={icons.inbox.ios} md={icons.inbox.android} />
         <NativeTabs.Trigger.Label>{t('manage.frame.nav.inbox')}</NativeTabs.Trigger.Label>
         {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
-        <NativeTabs.Trigger.Badge hidden={!waiting}>{waiting ? String(countText(waiting)) : undefined}</NativeTabs.Trigger.Badge>
+        <NativeTabs.Trigger.Badge hidden={!waiting}>{waiting ? countText(waiting) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(program)">
         <NativeTabs.Trigger.Icon sf={icons.calendar.ios} md={icons.calendar.android} />

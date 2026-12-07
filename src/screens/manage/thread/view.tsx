@@ -23,12 +23,12 @@ import { Touchable } from '@/components/touchable';
 import { avatar, brandArt, brandSurface, chat, colors, control, liquidGlass, radius, space, tabBarInset, useBrand, type icons } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
-import { formatTime } from '@/utils/format';
+import { ago } from '@/utils/ago';
+import { formatDateTime, formatDayLong, formatTime } from '@/utils/format';
 import { pickImages } from '@/utils/pick-image';
 
 import { TabBarGuide } from '../../../../modules/scroll-edge';
 
-import { ago } from '../ago';
 import { aboutPath, byDay, dayName, mergeMessages, runs, type About } from './model';
 
 /** One message as convex/threads.ts `page` returns it; `raw` (the uncut mail) and `sender` only for admins. */
@@ -60,8 +60,6 @@ const PHOTOS_MAX = 10;
 const GRID = 4;
 
 const KIND_ICON: Record<string, keyof typeof icons> = { event: 'calendar', deal: 'deal', series: 'repeat', place: 'store', request: 'inbox' };
-const dayFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, weekday: 'long', day: 'numeric', month: 'long' });
-const whenFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 
 /**
  * A conversation's pages: the newest page live, and older ones on "Ältere laden" (`before` = the oldest shown). What
@@ -114,7 +112,7 @@ function when(ms: number, now: number) {
 
 function dayText(day: string, at: number, now: number) {
   const name = dayName(day, now, CITY_TZ);
-  return name ? t(`manage.threads.${name}`) : dayFmt.format(at);
+  return name ? t(`manage.threads.${name}`) : formatDayLong(at);
 }
 
 const tile = { width: control.lg, height: control.lg, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden', alignItems: 'center', justifyContent: 'center' } as const;
@@ -143,7 +141,7 @@ function AboutCard({ about, href, compact }: { about: NonNullable<Msg['about']>;
         </ThemedText>
         {compact ? null : (
           <ThemedText variant="caption" tone="secondaryLabel" numberOfLines={1}>
-            {about.at ? whenFmt.format(about.at) : t(`manage.threads.kind.${about.kind}` as 'manage.threads.kind.event')}
+            {about.at ? formatDateTime(about.at) : t(`manage.threads.kind.${about.kind}` as 'manage.threads.kind.event')}
           </ThemedText>
         )}
       </View>
@@ -201,7 +199,7 @@ function RawMail({ raw }: { raw: string }) {
   );
 }
 
-const sizeText = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toFixed(1)} MB`);
+const sizeText = (bytes: number) => (bytes < 1024 * 1024 ? `${Math.max(1, Math.round(bytes / 1024))} KB` : `${(bytes / 1024 / 1024).toLocaleString(i18n.locale, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} MB`);
 const isPhoto = (a: { type: string; url: string | null }): a is { name: string; type: string; size: number; url: string } => a.type.startsWith('image/') && !!a.url;
 
 /** A file that is not a photo: opens it (PDFs show, anything else downloads). */

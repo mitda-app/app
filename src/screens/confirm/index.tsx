@@ -1,3 +1,4 @@
+import { Stack } from 'expo-router';
 import { useEffect, useState } from 'react';
 
 import { Button } from '@/components/button';
@@ -20,10 +21,14 @@ export function ConfirmSheet() {
     ask.onConfirm();
   };
   return (
-    <Sheet
-      title={ask.title}
-      body={ask.body}
-      actions={<Button label={ask.action} variant={ask.destructive ? 'tonal' : 'filled'} tone={ask.destructive ? 'destructive' : undefined} onPress={yes} />}
-    />
+    <>
+      {/* Web: the browser tab's title (`DocumentTitle`). */}
+      <Stack.Screen options={{ title: ask.title }} />
+      <Sheet
+        title={ask.title}
+        body={ask.body}
+        actions={<Button label={ask.action} variant={ask.destructive ? 'tonal' : 'filled'} tone={ask.destructive ? 'destructive' : undefined} onPress={yes} />}
+      />
+    </>
   );
 }

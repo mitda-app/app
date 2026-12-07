@@ -5,7 +5,7 @@ import { t } from '@/i18n';
 import { VotePage } from '@/screens/vote';
 import { iosAppId, storeUrls } from '@/utils/app-links';
 import { cardUrl } from '@/utils/site';
-import { noindex, quick, siteUrl } from '@/utils/seo';
+import { noindex, quick, siteUrl, tabTitle } from '@/utils/seo';
 
 /** The planner's first name for the preview title, or null: the page must not wait for it. */
 const plannerOf = (token: string) => quick(api.plans.get, { token }).then((p) => p?.creatorName ?? null);
@@ -24,7 +24,8 @@ export async function generateMetadata(request: { url: string } | undefined, par
   const url = siteUrl(`/v/${token}`, request);
   return {
     ...noindex(), // a secret link: the preview is for the chat, never for a search index
-    title,
+    // The tab's title is the page's own (the client's, `DocumentTitle`); the preview's words are for the chat.
+    title: tabTitle(t('vote.title')),
     description,
     openGraph: { title, description, type: 'website', siteName: 'mitda', url, images: [image] },
     twitter: { card: 'summary_large_image' as const, title, description, images: [image.url] },

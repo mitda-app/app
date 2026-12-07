@@ -67,7 +67,7 @@ const FIELD_NAMES: Record<string, string> = {
   validToTime: 'Uhrzeit',
   validFromDate: 'Zeitraum',
   validToDate: 'Zeitraum',
-  tiers: 'Stufen',
+  tiers: 'Staffel',
   rules: 'Regeln',
   finePrint: 'Kleingedrucktes',
   cap: 'Anzahl',

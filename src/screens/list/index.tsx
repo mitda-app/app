@@ -29,7 +29,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
 import { Touchable } from '@/components/touchable';
-import { colors, control, noBarTitle, radius, space, touchTarget, type, useBrand } from '@/constants/theme';
+import { colors, control, radius, space, touchTarget, type, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
@@ -43,7 +43,6 @@ import { errorCode } from '@/utils/manage-error';
 
 /** `name`: the entry's title, for the web's welcome page when a guest taps save. */
 type Item = { kind: 'event' | 'place'; id: string; name?: string };
-const web = process.env.EXPO_OS === 'web';
 const TITLE_MAX = 40; // checkListTitle in convex/lib/social.ts
 
 function errorText(e: unknown) {
@@ -55,7 +54,7 @@ function errorText(e: unknown) {
         ? 'social.lists.errorTooMany'
         : code === 'bad title'
           ? 'social.lists.errorTitle'
-          : 'social.lists.error',
+          : 'common.error',
   );
 }
 
@@ -166,7 +165,7 @@ export function SaveSheet({ kind, id }: { kind: Item['kind']; id?: string }) {
       <Sheet
         title={t('social.lists.saveGoneTitle')}
         body={t('social.lists.saveGone')}
-        actions={<Button label={t('social.lists.toFeed')} onPress={() => router.replace('/')} />}
+        actions={<Button label={t('common.toFeed')} onPress={() => router.replace('/')} />}
       />
     );
   }
@@ -243,7 +242,7 @@ export function MyLists() {
             icon="heart-stool"
             title={t('social.lists.emptyTitle')}
             body={t('social.lists.emptyMine')}
-            action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+            action={{ label: t('common.toFeed'), onPress: () => router.navigate('/') }}
           />
         </VisibleCenter>
       ) : (
@@ -260,7 +259,7 @@ export function MyLists() {
 }
 
 /**
- * The list page's scaffold. Like the vote page: on the web the wordmark stands in for the app header.
+ * The list page's scaffold.
  * `state` names what is shown: a new one cross-fades with the old (skeleton → list), with the page's own gap.
  */
 function Frame({ title, state, children }: { title: string; state: 'loading' | 'list'; children: ReactNode }) {
@@ -271,8 +270,7 @@ function Frame({ title, state, children }: { title: string; state: 'loading' | '
     // the page shrinks above it and the scroll view brings the focused field into view (A25).
     <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding" keyboardVerticalOffset={headerHeight} enabled={process.env.EXPO_OS === 'android'}>
       <Page automaticallyAdjustKeyboardInsets>
-        <Stack.Screen options={{ title, headerTitle: noBarTitle, headerShown: !web }} />
-        {web ? <WebHomeMark /> : null}
+        <Stack.Screen options={{ title }} />
         <Swap id={state} style={{ gap: pageContent.gap }}>
           {children}
         </Swap>
@@ -306,6 +304,7 @@ export function ListPage({ token }: { token: string }) {
       <Frame title="" state="loading">
         <View style={{ gap: space.lg }}>
           <View style={{ gap: space.sm }}>
+            <WebHomeMark spaced />
             <Skeleton width="30%" height={type.label.lineHeight} />
             <Skeleton width="80%" height={type.display.lineHeight} />
           </View>
@@ -320,7 +319,7 @@ export function ListPage({ token }: { token: string }) {
     );
   }
   if (list === null) {
-    return <DetailMissing title={t('social.lists.notFound')} back={t('social.lists.toFeed')} />;
+    return <DetailMissing title={t('social.lists.notFound')} />;
   }
 
   const saveName = async () => {
@@ -344,14 +343,14 @@ export function ListPage({ token }: { token: string }) {
     const off = () => {
       haptic.select();
       flip()
-        .then(() => toast.show(t('social.lists.unsaved'), { undo: () => flip().catch(() => toast.show(t('social.lists.error'))) }))
+        .then(() => toast.show(t('social.lists.unsaved'), { undo: () => flip().catch(() => toast.show(t('common.error'))) }))
         .catch((e) => {
           haptic.error();
           toast.show(errorText(e));
         });
     };
     return (
-      <SwipeAction edge="end" tone="destructive" icon="trash" label={t('social.lists.unsave')} onAction={off}>
+      <SwipeAction edge="end" tone="destructive" icon="trash" label={t('common.remove')} onAction={off}>
         {card}
       </SwipeAction>
     );
@@ -367,12 +366,15 @@ export function ListPage({ token }: { token: string }) {
           title={list.title}
           subtitle={list.owner ? t('social.lists.by', { name: list.owner }) : undefined}
           eyebrow={
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-              <Icon name="saved" size="inline" color={colors.secondaryLabel} />
-              <ThemedText variant="label" tone="secondaryLabel">
-                {t('social.lists.label')}
-              </ThemedText>
-            </View>
+            <>
+              <WebHomeMark spaced />
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+                <Icon name="saved" size="inline" color={colors.secondaryLabel} />
+                <ThemedText variant="label" tone="secondaryLabel">
+                  {t('social.lists.label')}
+                </ThemedText>
+              </View>
+            </>
           }
         />
         {renaming ? (
@@ -383,8 +385,8 @@ export function ListPage({ token }: { token: string }) {
             <StatusLine text={error} error />
             {/* An error line makes room above: the buttons glide down instead of jumping. */}
             <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
-              <Button variant="tonal" label={t('social.lists.renameSave')} onPress={saveName} busy={busy} disabled={!draft.trim()} style={{ flexGrow: 1 }} />
-              <Button variant="plain" label={t('social.lists.cancel')} onPress={cancelRename} disabled={busy} />
+              <Button variant="tonal" label={t('common.save')} onPress={saveName} busy={busy} disabled={!draft.trim()} style={{ flexGrow: 1 }} />
+              <Button variant="plain" label={t('common.cancel')} onPress={cancelRename} disabled={busy} />
             </Animated.View>
           </Appear>
         ) : null}
@@ -400,7 +402,7 @@ export function ListPage({ token }: { token: string }) {
             icon="heart-stool"
             title={t('social.lists.emptyTitle')}
             body={t(list.mine ? 'social.lists.emptyMine' : 'social.lists.emptyOther')}
-            action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+            action={{ label: t('common.toFeed'), onPress: () => router.navigate('/') }}
           />
         </Animated.View>
       ) : (
@@ -448,7 +450,7 @@ export function ListPage({ token }: { token: string }) {
               tone="destructive"
               label={t('social.lists.remove')}
               onPress={() =>
-                confirm({ title: t('social.lists.remove'), body: t('social.lists.removeConfirm'), action: t('social.lists.remove'), cancel: t('social.lists.cancel'), onConfirm: removeList })
+                confirm({ title: t('social.lists.remove'), body: t('social.lists.removeConfirm'), action: t('social.lists.remove'), cancel: t('common.cancel'), onConfirm: removeList })
               }
             />
           </Animated.View>

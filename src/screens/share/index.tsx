@@ -40,12 +40,12 @@ const aligned = new Set<string>();
 function planText(plan: Plan, link: string, age: number | undefined) {
   const lines = plan.options.map((o, i) => {
     const deal = o.deal && dealFor(o.deal, age)?.deal;
-    const detail = [formatShort(o.startsAt), optionPrice(o), deal ? t('feed.deal', { count: deal.minGroupSize, perk: deal.perk }) : null]
+    const detail = [formatShort(o.startsAt), optionPrice(o, true), deal ? t('feed.deal', { count: deal.minGroupSize, perk: deal.perk }) : null]
       .filter(Boolean)
       .join(', ');
     return `${i + 1}) ${o.title}${o.placeName ? ` @ ${o.placeName}` : ''} – ${detail}`;
   });
-  return [t('share.textHeadline'), ...lines, t('share.textTip'), `${t('share.textLink')} ${link}`].join('\n');
+  return [t('vote.shareTitle'), ...lines, t('share.textTip'), `${t('share.textLink')} ${link}`].join('\n');
 }
 
 async function shareImageAndText(token: string, text: string): Promise<'shared' | 'fallback'> {
@@ -149,7 +149,7 @@ export function ShareSheet({ token }: { token: string }) {
     saveName(name);
     setPlanName({ token, guestToken: device, name }).catch(() => {
       haptic.error();
-      setNote({ text: t('plans.actionError'), error: true });
+      setNote({ text: t('common.error'), error: true });
     });
   };
   // "Wann?": the pick shows at once; a refusal (a time long past) puts the plan's own time back.

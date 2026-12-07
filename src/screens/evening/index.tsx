@@ -22,7 +22,7 @@ import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { noBarTitle, space, type } from '@/constants/theme';
+import { space, type } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useLegs } from '@/hooks/use-legs';
 import { useRun } from '@/hooks/use-run';
@@ -40,7 +40,6 @@ import { nightWeekday } from '@/utils/night';
 
 type Evening = NonNullable<FunctionReturnType<typeof api.evenings.get>>;
 type Stop = Evening['stops'][number];
-const web = process.env.EXPO_OS === 'web';
 
 /** Where a stop is and what it is called; null once it was taken down. */
 const spot = (s: Stop) => (s.kind === 'place' ? s.place && spotOf({ kind: 'place', place: s.place }) : s.event && spotOf({ kind: 'event', event: s.event }));
@@ -156,21 +155,8 @@ export function EveningPage({ token }: { token: string }) {
 
   return (
     <Page>
-      {/* The web page has no app header: the wordmark leads home. Browser back works. */}
-      <Stack.Screen
-        options={{
-          title,
-          headerTitle: noBarTitle,
-          headerShown: !web,
-        }}
-      />
-      <PageTitle
-        title={title}
-        subtitle={subtitle}
-        eyebrow={
-          web ? <WebHomeMark spaced /> : undefined
-        }
-      />
+      <Stack.Screen options={{ title }} />
+      <PageTitle title={title} subtitle={subtitle} eyebrow={<WebHomeMark spaced />} />
       {/* Loading → the evening: the skeleton cross-fades into the stops, in the same column. */}
       <Swap id={ready ? 'evening' : 'loading'} style={{ gap: space.lg }}>
         {!ready ? (
@@ -223,13 +209,13 @@ export function EveningPage({ token }: { token: string }) {
                   variant="plain"
                   icon="trash"
                   tone="destructive"
-                  label={t('eveningPage.remove')}
+                  label={t('common.delete')}
                   busy={busy}
                   onPress={() =>
                     confirm({
                       title: t('eveningPage.removeTitle'),
                       body: t('eveningPage.removeBody'),
-                      action: t('eveningPage.remove'),
+                      action: t('common.delete'),
                       onConfirm: removeEvening,
                     })
                   }

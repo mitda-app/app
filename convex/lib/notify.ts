@@ -55,23 +55,23 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
     'item.approved': (t) => ({ title: `${t ?? 'Dein Eintrag'} ist live`, body: 'Ab jetzt sehen es alle in mitda.' }),
     'item.rejected': (t, d) => ({
       title: `${t ?? 'Dein Eintrag'} braucht noch eine Änderung`,
-      body: d ?? 'Schau im Dashboard nach, was noch fehlt.',
+      body: d ?? 'Öffne den Eintrag und pass ihn an.',
     }),
     'item.hidden': (t, d) => ({
-      title: `${t ?? 'Dein Eintrag'} ist nicht mehr im Feed`,
-      body: d ?? 'Wir haben es rausgenommen. Meld dich bei uns, wenn du Fragen hast.',
+      title: `${t ?? 'Dein Eintrag'} ist nicht mehr in Entdecken`,
+      body: d ?? 'Wir haben es ausgeblendet. Meld dich bei uns, wenn du Fragen hast.',
     }),
     'place.published': (t) => ({
-      title: t ? `${t} ist jetzt sichtbar` : 'Dein Place ist jetzt sichtbar',
+      title: `${t ?? 'Dein Place'} ist jetzt live`,
       body: 'Gäste finden dich ab sofort in mitda. Teil deinen Link.',
     }),
     'place.changeApproved': (t) => ({
-      title: t ? `Deine Änderung an ${t} ist live` : 'Deine Änderung ist live',
+      title: t ? `Änderung an ${t} ist live` : 'Deine Änderung ist live',
       body: 'Name und Adresse sind aktualisiert.',
     }),
     'place.changeRejected': (t, d) => ({
-      title: t ? `Deine Änderung an ${t} braucht noch was` : 'Deine Änderung braucht noch was',
-      body: d ?? 'Schau im Dashboard nach, was noch fehlt.',
+      title: t ? `Änderung an ${t} braucht noch was` : 'Deine Änderung braucht noch was',
+      body: d ?? 'Öffne den Place und pass es an.',
     }),
     'awareness.approved': (t) => ({
       title: t ? `Awareness-Angaben für ${t} sind live` : 'Deine Awareness-Angaben sind live',
@@ -79,22 +79,22 @@ const COPY: Record<Lang, Record<NotifyKind, (title: string | undefined, detail: 
     }),
     'awareness.rejected': (t, d) => ({
       title: t ? `Awareness-Angaben für ${t} nicht übernommen` : 'Awareness-Angaben nicht übernommen',
-      body: d ?? 'Schau im Dashboard nach, woran es lag.',
+      body: d ?? 'Meld dich bei uns, wenn du Fragen hast.',
     }),
-    'message.new': (t, d) => ({ title: 'Neue Nachricht von mitda', body: d ?? 'Schau in Mein Place nach.' }),
+    'message.new': (t, d) => ({ title: 'Neue Nachricht von mitda', body: d ?? 'Öffne das Gespräch und antworte, wenn du magst.' }),
     'item.approvedEdited': (t, d) => ({
       title: `${t ?? 'Dein Eintrag'} ist live`,
       body: d ? `Wir haben vorher angepasst: ${d}.` : 'Wir haben vorher eine Kleinigkeit angepasst.',
     }),
-    'trust.changed': (t, d) => ({ title: 'Neuer Stand bei mitda', body: d ?? 'Schau in Mein Place nach.' }),
-    'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Place', body: d ?? 'Schau in den Eingang.' }),
+    'trust.changed': (t, d) => ({ title: 'Neuer Stand bei mitda', body: d ?? 'Schau in Mein Place nach, was sich ändert.' }),
+    'admin.message': (t, d) => ({ title: t ? `${t} hat geschrieben` : 'Neue Nachricht von einem Place', body: d ?? 'Die Antwort wartet im Eingang.' }),
     'admin.digest': (t, d) => ({ title: 'mitda heute', body: d ?? 'Im Eingang wartet etwas.' }),
     'request.approved': (t) => ({
       title: `${t ?? 'Dein Place'} ist dabei`,
       body: 'Du kannst jetzt Events und Deals anlegen.',
     }),
     'request.rejected': (t, d) => ({
-      title: t ? `Deine Anfrage für ${t} hat nicht geklappt` : 'Deine Anfrage hat nicht geklappt',
+      title: t ? `Anfrage für ${t} hat nicht geklappt` : 'Deine Anfrage hat nicht geklappt',
       body: d ?? 'Meld dich bei uns, wenn du Fragen hast.',
     }),
     'event.cancelled': (t, d) => ({ title: `Fällt aus: ${t ?? 'ein Event von dir'}`, body: d ?? 'Das findet leider nicht statt.' }),
@@ -116,7 +116,7 @@ export function copyOf(n: { kind: string; title?: string; detail?: string }, lan
   }
   return make
     ? make(clean(n.title), clean(n.detail))
-    : { title: 'Neues in deinem Dashboard', body: clean(n.detail) ?? 'Schau kurz rein.' };
+    : { title: 'Neues in Mein Place', body: clean(n.detail) ?? 'Schau kurz rein.' };
 }
 
 /** The email beside a push, in its own words (convex/lib/mail.ts): the push title stays the subject. */

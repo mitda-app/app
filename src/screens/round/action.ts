@@ -35,7 +35,7 @@ export function useRoundAction() {
       else if (code === 'no age') router.push('/age?from=round' as Href);
       else {
         haptic.error();
-        setError(t(`social.rounds.error.${errorKey(code) || 'generic'}`, { defaultValue: t('social.rounds.error.generic') }));
+        setError(t(`social.rounds.error.${errorKey(code) || 'generic'}`, { defaultValue: t('common.error') }));
       }
       return false;
     } finally {

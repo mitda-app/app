@@ -28,9 +28,8 @@ export const de = {
   // After a round night: the people of the round (src/screens/plans/mates.tsx). `count` = how many people `who` names.
   mates: {
     title: 'Gerne wieder mit %{who}?',
-    body: 'Sagt ihr beide ja, seid ihr Crew. Sonst erfährt’s keiner.',
-    label: 'Gerne wieder mit %{name}',
-    done: 'Fertig',
+    body: 'Sagt ihr beide ja, seid ihr Crew. Sonst erfährt’s niemand.',
+    label: 'Mit %{name} gerne wieder losziehen',
     crewNow: { one: 'Du und %{who} seid jetzt Crew', other: 'Neu in deiner Crew: %{who}' },
     noted: { one: 'Sagt %{who} auch ja, seid ihr Crew.', other: 'Wer auch ja sagt, ist ab jetzt deine Crew.' },
   },
@@ -60,8 +59,7 @@ export const en: typeof de = {
   mates: {
     title: 'Again with %{who}?',
     body: 'If you both say yes, you’re crew. Otherwise nobody finds out.',
-    label: 'Again with %{name}',
-    done: 'Done',
+    label: 'Go out again with %{name}',
     crewNow: { one: 'You and %{who} are crew now', other: 'New in your crew: %{who}' },
     noted: { one: 'If %{who} says yes too, you’re crew.', other: 'Whoever says yes too joins your crew.' },
   },

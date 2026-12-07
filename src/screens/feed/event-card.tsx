@@ -31,7 +31,7 @@ import { t } from '@/i18n';
 import { addToPlan } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
-import { formatPrice } from '@/utils/format';
+import { formatPrice, formatPriceLevel } from '@/utils/format';
 import { useInPlan } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
 
@@ -84,15 +84,13 @@ const ios = process.env.EXPO_OS === 'ios';
 /** Events opened by tap before the long-press peek is taught. */
 const PEEK_AFTER = 3;
 
-/** A place's price level when nobody set one (convex/lib/facts.ts): on every row it says nothing. */
-const USUAL_PRICE = 2;
 /**
  * "Bar · Club · Offen bis 2 · €€€": the kind first on every row, so the column scans. Unknown hours are left out (a card
  * never says "we don't know"; the place page has the look-up row), and so is the usual price.
  */
 const placeMeta = (item: FeedPlace) => {
   const hours = hoursLabel(item.hours);
-  return [...categoryWords(item.categories), hours !== t('hours.unknown') && hours, item.priceLevel !== USUAL_PRICE && '€'.repeat(item.priceLevel)]
+  return [...categoryWords(item.categories), hours !== t('hours.unknown') && hours, formatPriceLevel(item.priceLevel)]
     .filter(Boolean)
     .join(' · ');
 };
@@ -464,7 +462,7 @@ export const FeedRow = memo(function FeedRow({
         // Greyed never goes without its reason (docs/tech/AGE.md).
         !fits && event.ageMin != null ? t('feed.age', { age: event.ageMin }) : null,
         !fits && event.ageMax != null ? t('feed.ageMax', { age: event.ageMax }) : null,
-        formatPrice(event),
+        formatPrice(event, true),
         near,
         event.isSample ? t('feed.sample') : null,
       ]
@@ -533,7 +531,7 @@ export const FeedRow = memo(function FeedRow({
         <SwipeAction
           edge="start"
           icon={inPlan ? 'minus' : 'addToPlan'}
-          label={t(inPlan ? 'plan.swipeOut' : 'plan.add')}
+          label={t(inPlan ? 'common.remove' : 'plan.add')}
           onAction={() => {
             learn('swipe');
             addToPlan(item._id, event ? undefined : 'place');

@@ -164,7 +164,7 @@ export function QuickEvent({ event, cityId, startsAt: start, onDone }: { event?:
         {event?.organizerId ? (
           <Button variant="plain" icon="edit" label={f('fullForm')} onPress={() => router.push(`/manage/${event.organizerId}/event/${event._id}` as Href)} />
         ) : null}
-        <Button variant="plain" label={t('manage.admin.finds.close')} onPress={() => onDone()} />
+        <Button variant="plain" label={t('common.discard')} onPress={() => onDone()} />
       </Submit>
     </>
   );

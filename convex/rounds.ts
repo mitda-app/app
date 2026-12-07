@@ -513,9 +513,9 @@ export async function tell(ctx: MutationCtx, user: Doc<'users'>, round: Doc<'rou
   const copy: Record<Say, string> = {
     onWay: `${name} ist unterwegs`,
     here: `${name} ist da`,
-    late: `${name} kommt 10 Min später`,
+    late: `${name} kommt 10 Min. später`,
     where: `${name} fragt: Wo seid ihr?`,
-    cantMake: `${name} schafft’s leider nicht`,
+    cantMake: `${name} schafft’s nicht`,
     home: `${name} ist daheim`,
   };
   if (push) await pushTo(ctx, (await insideOf(ctx, round)).filter((id) => id !== user._id), copy[say], event.title, roundUrl(round));

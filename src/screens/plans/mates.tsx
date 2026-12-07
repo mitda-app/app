@@ -81,7 +81,7 @@ export function MatesAgain({ visit, done }: { visit: Visit; done: () => void }) 
         })}
       </View>
       {/* Plain has no capsule, so no capsule padding: it lines up with the text above. */}
-      <Button variant="plain" label={t('visits.mates.done')} busy={busy} onPress={finish} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+      <Button variant="plain" label={t('common.done')} busy={busy} onPress={finish} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
     </Appear>
   );
 }

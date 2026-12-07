@@ -8,7 +8,7 @@ import { Media } from '@/components/media';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { planCard, railCard, space } from '@/constants/theme';
-import { formatDay, formatTime } from '@/utils/format';
+import { formatShort } from '@/utils/format';
 
 export type SavedEvening = FunctionReturnType<typeof api.evenings.mine>[number];
 
@@ -32,7 +32,7 @@ export function EveningCard({ evening }: { evening: SavedEvening }) {
           {evening.titles.join(' → ')}
         </ThemedText>
         <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={1} style={{ fontVariant: ['tabular-nums'] }}>
-          {`${formatDay(evening.at)} ${formatTime(evening.at)}`}
+          {formatShort(evening.at)}
         </ThemedText>
       </View>
     </Touchable>

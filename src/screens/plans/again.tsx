@@ -4,7 +4,6 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
-import { CITY_TZ } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
@@ -14,13 +13,11 @@ import { space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useKept } from '@/hooks/use-kept';
 import { useSharePlan } from '@/hooks/use-share-plan';
-import { i18n, t } from '@/i18n';
+import { t } from '@/i18n';
 
 import type { Visit } from './visit-card';
 import { queryClock } from '@/utils/clock';
-
-// "Di., 8.12., 20:00": with the date, since the next date of a series may be weeks off. One city for now (as src/utils/format.ts).
-const whenFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, weekday: 'short', day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
+import { formatDateTime } from '@/utils/format';
 
 /**
  * The offer to do it again with the same people: the lead and its date, the other options in one quiet line, the one
@@ -55,7 +52,8 @@ export function Again({ visit, done }: { visit: Visit; done: () => void }) {
     <Appear style={{ gap: space.sm }}>
       <View style={{ gap: space.xxs }}>
         <ThemedText variant="headline">{t('again.title')}</ThemedText>
-        <ThemedText>{`${lead.title} · ${whenFmt.format(lead.startsAt)}`}</ThemedText>
+        {/* With the date: the next date of a series may be weeks off. */}
+        <ThemedText>{`${lead.title} · ${formatDateTime(lead.startsAt)}`}</ThemedText>
         <ThemedText variant="subhead" tone="secondaryLabel">
           {t('again.or', { names: rest.map((o) => o.title).join(', ') })}
         </ThemedText>
@@ -63,8 +61,8 @@ export function Again({ visit, done }: { visit: Visit; done: () => void }) {
       <StatusLine text={error ? t(error) : undefined} error />
       {/* Appear: the row glides when the error line takes its room. */}
       <Appear style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
-        <Button label={t('plan.ask')} accessibilityLabel={`${t('plan.ask')}, ${lead.title}`} busy={busy} onPress={start} style={{ flexGrow: 1 }} />
-        <Button variant="plain" tone="secondaryLabel" label={t('again.notNow')} accessibilityLabel={`${t('again.notNow')}, ${visit.title}`} onPress={done} />
+        <Button label={t('plan.ask')} accessibilityLabel={t('again.askLabel', { title: lead.title })} busy={busy} onPress={start} style={{ flexGrow: 1 }} />
+        <Button variant="plain" tone="secondaryLabel" label={t('common.notNow')} accessibilityLabel={t('again.skipLabel', { title: visit.title })} onPress={done} />
       </Appear>
     </Appear>
   );

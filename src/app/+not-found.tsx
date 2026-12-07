@@ -18,7 +18,7 @@ export default function NotFound() {
       icon="one-way-sign"
       title={t('site.lost.missing.title')}
       body={t('site.lost.missing.body')}
-      action={{ label: t('site.lost.home'), onPress: () => router.replace('/') }}
+      action={{ label: t('common.toFeed'), onPress: () => router.replace('/') }}
     />
   );
 }

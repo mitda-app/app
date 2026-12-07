@@ -12,12 +12,10 @@ export const de = {
   signal: { one: '%{who} hat’s auf dem Schirm', other: '%{who} haben’s auf dem Schirm' },
 
   members: 'Crew',
-  remove: 'Entfernen',
   removeLabel: '%{name} entfernen',
   removed: '%{name} ist raus.',
-  removeTitle: 'Aus der Crew nehmen',
+  removeTitle: 'Aus der Crew entfernen',
   removeConfirm: '%{name} für immer rausnehmen? Ihr seht dann nichts mehr voneinander.',
-  cancel: 'Abbrechen',
 
   visible: 'Crew sieht, was ich merke',
   visibleHint: 'Aus heißt: Niemand sieht, was du dir merkst, wofür du stimmst, wem du folgst oder wo du warst.',
@@ -25,22 +23,18 @@ export const de = {
   following: 'Folge ich',
   followingEmptyTitle: 'Du folgst noch niemandem.',
   followingEmpty: 'Folgen kannst du auf der Seite eines Places oder eines Events.',
-  // /following signed out (W14).
-  followingGuestTitle: 'Nichts mehr verpassen.',
-  followingGuest: 'Folg Places und Veranstaltern. Wir melden uns, wenn dort was Neues ansteht.',
-  organizer: 'Veranstalter',
+  // /following signed out (W14): the `SignIn` block's reason line.
+  followingGuest: 'Meld dich an, um Places und Veranstalter:innen zu folgen. Wir melden uns, wenn dort was Neues ansteht.',
+  organizer: 'Veranstalter:in',
   unfollow: 'Entfolgen',
   unfollowLabel: '%{name} entfolgen',
   unfollowed: 'Du folgst %{name} nicht mehr.',
 
   emptyTitle: 'Noch keine Crew.',
   empty: 'Zeig deinen Crew-Code, oder mach einen Plan und schick den Link rum.',
-  toFeed: 'Plan machen',
 
-  guestTitle: 'Deine Crew findet sich von allein.',
-  // Only what the intro above doesn't say yet.
-  guest: 'Dafür brauchst du nur ein Konto.',
-  signIn: 'Anmelden',
+  // /crew signed out: the `SignIn` block's reason line, under the intro above.
+  guest: 'Meld dich an, um zu sehen, was deine Crew vorhat.',
 
   follow: 'Folgen',
   // An event page with one thing to follow: whom, so it is not read as the event.
@@ -48,14 +42,14 @@ export const de = {
   followed: 'Folge ich',
   // Next to the button: crew members who follow it. Three or more: just the count, so it stays one line.
   followedBy: { one: '%{who} folgt', other: '%{who} folgen' },
-  followedByMany: '%{count} Freunde folgen',
+  followedByMany: '%{count} aus deiner Crew folgen',
   followToast: 'Notiert. Wir melden uns, sobald hier was ansteht.',
   followToastNamed: 'Notiert. Wir melden uns, sobald %{name} was Neues hat.',
   // The sheet on an event page whose place and organizer can both be followed: a switch each.
   followSheetTitle: 'Wem folgen?',
   followSheetBody: 'Wir melden uns, sobald dort was Neues ansteht.',
   followPlace: 'Place: %{name}',
-  followOrganizer: 'Veranstalter: %{name}',
+  followOrganizer: 'Veranstalter:in: %{name}',
   // The sheet when its event is gone (or the link had none).
   followGoneTitle: 'Das Event gibt’s nicht mehr.',
   followGone: 'Folgen kannst du auf der Seite eines Places.',
@@ -75,7 +69,7 @@ export const de = {
   joinedOut: { one: '%{who} ist dabei', other: '%{who} sind dabei' },
   isOut: '%{name} ist heute unterwegs',
   join: 'Bin dabei',
-  joinLabel: 'Bei %{name} dabei',
+  joinLabel: 'Bei %{name} mitgehen',
   going: { one: '%{who} geht hin', other: '%{who} gehen hin' },
 
   // The crew link (src/screens/crew/link.tsx): my QR code and link, and the page it opens (/c/<token>).
@@ -83,13 +77,11 @@ export const de = {
   linkHint: 'Per QR-Code oder Link',
   linkTitle: 'Hol wen in deine Crew.',
   linkBody: 'Zeig den Code oder schick den Link. Wer annimmt, ist drin.',
-  linkShare: 'Link teilen',
   linkShareText: 'Komm in meine Crew auf mitda',
   linkQr: 'QR-Code zu deinem Crew-Link',
-  linkFailed: 'Das hat nicht geklappt. Mach das Fenster zu und versuch’s noch mal.',
   joinTitle: '%{name} will dich in der Crew.',
   joinBody: 'Ihr seht dann, was der andere vorhat und auf dem Schirm hat. Rausnehmen geht jederzeit.',
-  joinSignIn: 'Dafür brauchst du ein Konto.',
+  joinSignIn: 'Meld dich an, um in die Crew zu kommen.',
   joined: 'Du und %{name} seid jetzt Crew.',
   joinGone: 'Den Link gibt’s nicht mehr.',
   joinMine: 'Das ist dein eigener Link.',
@@ -111,12 +103,10 @@ export const en: typeof de = {
   signal: { one: '%{who} has an eye on it', other: '%{who} have an eye on it' },
 
   members: 'Crew',
-  remove: 'Remove',
   removeLabel: 'Remove %{name}',
   removed: '%{name} is out.',
-  removeTitle: 'Take out of the crew',
+  removeTitle: 'Remove from the crew',
   removeConfirm: 'Take %{name} out for good? You won’t see anything of each other after that.',
-  cancel: 'Cancel',
 
   visible: 'Crew sees what I save',
   visibleHint: 'Off means nobody sees what you save, vote for, follow or where you’ve been.',
@@ -124,8 +114,7 @@ export const en: typeof de = {
   following: 'Following',
   followingEmptyTitle: 'You’re not following anyone yet.',
   followingEmpty: 'You can follow on a place’s or an event’s page.',
-  followingGuestTitle: 'Never miss a thing.',
-  followingGuest: 'Follow places and organizers. We’ll ping you when something new is on there.',
+  followingGuest: 'Sign in to follow places and organizers. We’ll ping you when something new is on there.',
   organizer: 'Organizer',
   unfollow: 'Unfollow',
   unfollowLabel: 'Unfollow %{name}',
@@ -133,17 +122,14 @@ export const en: typeof de = {
 
   emptyTitle: 'No crew yet.',
   empty: 'Show your crew code, or make a plan and send the link round.',
-  toFeed: 'Make a plan',
 
-  guestTitle: 'Your crew finds itself.',
-  guest: 'All it takes is an account.',
-  signIn: 'Sign in',
+  guest: 'Sign in to see what your crew is up to.',
 
   follow: 'Follow',
   followNamed: 'Follow %{name}',
   followed: 'Following',
   followedBy: { one: '%{who} follows', other: '%{who} follow' },
-  followedByMany: '%{count} friends follow',
+  followedByMany: '%{count} from your crew follow',
   followToast: 'Noted. We’ll ping you when something’s on here.',
   followToastNamed: 'Noted. We’ll ping you when %{name} has something new.',
   followSheetTitle: 'Follow who?',
@@ -173,13 +159,11 @@ export const en: typeof de = {
   linkHint: 'By QR code or link',
   linkTitle: 'Bring someone into your crew.',
   linkBody: 'Show the code or send the link. Whoever accepts is in.',
-  linkShare: 'Share link',
   linkShareText: 'Join my crew on mitda',
   linkQr: 'QR code of your crew link',
-  linkFailed: 'That didn’t work. Close this and try again.',
   joinTitle: '%{name} wants you in the crew.',
   joinBody: 'You’ll each see what the other is up to and has an eye on. You can take someone out any time.',
-  joinSignIn: 'You need an account for that.',
+  joinSignIn: 'Sign in to join the crew.',
   joined: 'You and %{name} are crew now.',
   joinGone: 'That link is gone.',
   joinMine: 'That’s your own link.',

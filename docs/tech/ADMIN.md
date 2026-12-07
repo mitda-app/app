@@ -9,13 +9,13 @@ Decided with the owner on 2026-11-29. Venue side: [MANAGE.md](MANAGE.md). This f
 | Section | Route | What |
 |---|---|---|
 | **Inbox** | `/manage/admin` | Everything that needs a decision, one stream by urgency. The landing page |
-| **Venues** | `/manage/admin/organizers`, `…/organizer/[id]` | Every venue by "stuck longest"; a venue's page is its journey, its waiting items, its conversation, its notes, its trust level |
+| **Place-Konten** (in code: organizers, `venues/`) | `/manage/admin/organizers`, `…/organizer/[id]` | Every venue by "stuck longest"; a venue's page is its journey, its waiting items, its conversation, its notes, its trust level |
 | **Inhalte** | `/manage/admin/content` (+ finds, drop, links, stale under it) | All places, events, deals, series |
 | **Leute** | `/manage/admin/users` | Users, bans |
 | **Zahlen** | `/manage/admin/numbers` | People (installs, online, active, returning, what they make and use: [NUMBERS.md](NUMBERS.md)), coverage, raw numbers, redemptions |
 | Verlauf | `/manage/admin/log` | Audit log |
 
-A search field that finds venues, places, events, deals and users sits on every admin screen.
+A search field that finds venues, places, events, deals and users sits on every admin screen (every screen that passes `section` to `AdminScreen`; only the search page itself has none).
 
 ## Inbox
 
@@ -119,7 +119,7 @@ Where the build chose inside the spec, or left something out.
 - **A demotion is a set level:** a venue that was trusted by the rule and gets demoted stays where it was put until an admin sets it again (`admin.setTrust`, `null` = back to the rule). Otherwise the rule would lift it straight back.
 - **`unseen`** is set only by a save of a trusted, non-admin venue that leaves the item live. An admin saving a waiting item through the venue form approves it (`item.approvedEdited` names the changed fields).
 - **Notices on a return:** the venue gets the `item.rejected` notice and the message. On *Rausnehmen* only the message (it carries the reason) and `trust.changed`.
-- **Mail in:** an auto-reply to one of our conversations, and a mail that is only a quote, are kept as `skipped`. Automated mail to our contact address (sign-in codes, store notices) goes to the `mail` lane uncut, reason `automated`, never answered. No token, an unknown sender, a known sender failing DMARC, or more than 30 mails an hour into one conversation → the `mail` lane. `X-Auto-Response-Suppress` counts as an auto-reply; some Exchange setups add it to normal mail, so a real answer can land in `skipped`.
+- **Mail in:** an auto-reply to one of our conversations, and a mail that is only a quote, are kept as `skipped`. Automated mail to our contact address (sign-in codes, store notices) goes into its sender's conversation uncut, quietly (owner, 2026-12-07): no push, not open, no receipt; reason `automated`. Until then it waited in the `mail` lane. No token, an unknown sender, a known sender failing DMARC, or more than 30 mails an hour into one conversation → the `mail` lane. `X-Auto-Response-Suppress` counts as an auto-reply; some Exchange setups add it to normal mail, so a real answer can land in `skipped`.
 - **The digest's send guard** is a row in the rate-limit table per local date. Stages are recomputed hourly (`digest.tick`), so "stuck since" can be an hour behind; the venue's own page computes fresh.
 - **Search** lists hits by name (events by date), not by best match; users are found by name only.
 - **The API check** lets admin-only modules break ([RELEASE.md](RELEASE.md) §5).
@@ -136,7 +136,7 @@ Where the build chose inside the spec, or left something out.
 Why again: v2 and v3 were written as prose and built unseen, and came out as settings lists that follow the tables. This one was agreed on mock-ups first: [admin-rework.html](../design/mockups/admin-rework.html) (tile, Eingang, Programm, desk) and [admin-rework-2.html](../design/mockups/admin-rework-2.html) (venues, the venue's own dashboard). Where they differ from the text above, the mock-ups win. Admins work on the phone and at the desk; each gets its own layout.
 
 - **The tile** (`src/screens/manage/tile.tsx`: `Tile`, `Facts`, `Fact`, `Diff`): a thing with its facts as cells. A cell is *there* (check), *missing* (plus, dashed) or a *guess* nobody checked (question mark); a tap edits that one fact in the tile. A change is a before / after, not a line of text. No tile is a block of joined text lines.
-- **Four destinations:** Eingang, Programm, Venues, Zahlen: tabs on the phone, a sidebar at the desk. Users, log, saved replies, sources and setup tools go under "Mehr" and into search.
+- **Four destinations:** Eingang, Programm, Place-Konten (the tab's label; this doc and the code call it Venues), Zahlen: tabs on the phone, a sidebar at the desk. Users, log, saved replies, sources and setup tools go under "Mehr" and into search.
 - **Funde dissolves:** what the sources ask is a lane of the Eingang, found events also sit on their day in Programm, sources live under "Mehr".
 - **Programm:** the week as days in rows, thin days flagged, finds as dashed suggestions; events, deals and places are a switch on the same page.
 - **Venue and place are one page** (a switch at the top for several places): next step first with its button, the profile as fact cells, programme, conversation; trust, notes, team and suspend under "Intern". The list sorts by whose move it is and carries the next action on the tile.
@@ -175,7 +175,7 @@ Origins are stored per fact (`places.origins`, `events.origins`) from now on and
 |---|---|---|
 | Eingang | `/manage/admin` (`?venue=`, `?lane=`) | `AdminInbox` (`admin/index.tsx`, `admin/inbox/`); the Funde lane holds what the sources ask, found places and found events |
 | Programm | `/manage/admin/program` (`?view=events\|deals\|places`), `/manage/admin/event/[id]` | `AdminProgram`, `AdminEvent`, `EventPane` (`admin/program/`), queries in `convex/program.ts` |
-| Venues | `/manage/admin/organizers`, `…/organizer/[id]`, `/manage/admin/place/[id]` | `AdminOrganizers` (`admin/organizers.tsx`, `admin/venues/`), `AdminPlace`, `PlacePane` (`admin/place.tsx`) |
+| Place-Konten | `/manage/admin/organizers`, `…/organizer/[id]`, `/manage/admin/place/[id]` | `AdminOrganizers` (`admin/organizers.tsx`, `admin/venues/`), `AdminPlace`, `PlacePane` (`admin/place.tsx`) |
 | Zahlen | `/manage/admin/numbers` | `AdminNumbers` |
 | Mehr | `/manage/admin/more`, then `users`, `drop`, `links`, `replies`, `log`, `sources`, `source/[id]`, `flags` ([FLAGS.md](FLAGS.md) §6) | `AdminMore` (`admin/more.tsx`: the hub and the setup tools), `AdminSources` / `AdminSource` (`admin/sources.tsx`), the rest as before |
 | Venue | `/manage/[org]` with tabs Heute, Programm, Nachrichten, Place | `src/screens/manage/*.tsx`, routes `src/app/manage/[org]/` |

@@ -15,8 +15,8 @@ export const de = {
   // The choices: they name what "davon" means.
   category: 'Weniger %{category}',
   place: 'Nichts mehr von %{place}',
-  series: 'Diese Reihe nicht mehr',
-  note: 'Gilt für deine Empfehlungen. In der Liste, auf der Karte und in der Suche findest du weiter alles.',
+  series: 'Diese Serie nicht mehr',
+  note: 'Gilt für deine Tipps. In der Liste, auf der Karte und in der Suche findest du weiter alles.',
   done: 'Alles klar. %{what}.',
 
   // Konto → Interessen: the turned-down things as picked chips
@@ -32,7 +32,7 @@ export const en: typeof de = {
     follow: 'Because you follow the place or the people behind it. What they put on comes first.',
     interest: 'Because %{category} is your thing: you picked it, or you keep saving things like this.',
     hype: 'Because lots of people have it on their radar right now: it gets saved and planned a lot.',
-    tier: 'Because we think it’s one of the best tips. Nobody can buy that spot.',
+    tier: 'Because we think it’s one of the best picks. Nobody can buy that spot.',
     explore: 'Because it’s something different from what you usually like. That way you don’t miss new things.',
     crew: 'Because someone from your crew has it on their radar.',
     none: 'Because it’s among the best things on that day.',
@@ -40,11 +40,11 @@ export const en: typeof de = {
   category: 'Less %{category}',
   place: 'Nothing more from %{place}',
   series: 'Not this series anymore',
-  note: 'Applies to your recommendations. You’ll still find everything in the list, on the map and in search.',
+  note: 'Applies to your picks. You’ll still find everything in the list, on the map and in search.',
   done: 'Got it. %{what}.',
 
   mine: 'Less of this',
   mineHint: 'We recommend these less often or not at all. Tap one to take it back.',
 
-  nudge: { title: 'Tell us what you want less of.', body: 'With an account we remember it, and your tips fit you better.' },
+  nudge: { title: 'Tell us what you want less of.', body: 'With an account we remember it, and your picks fit you better.' },
 };

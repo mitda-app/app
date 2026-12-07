@@ -44,7 +44,7 @@ export function AboutMitda() {
             </ThemedText>
           </View>
         ))}
-        <Button variant="tonal" accessibilityRole="link" label={t('about.toFeed')} onPress={() => router.push('/')} />
+        <Button variant="tonal" accessibilityRole="link" label={t('common.toFeed')} onPress={() => router.push('/')} />
       </Card>
     </Animated.View>
   );

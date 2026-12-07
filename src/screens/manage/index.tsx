@@ -8,8 +8,9 @@ import { StaggerIn } from '@/components/stagger-in';
 import { Touchable } from '@/components/touchable';
 import { radius } from '@/constants/theme';
 import { t } from '@/i18n';
+import { countText } from '@/utils/format';
 
-import { Block, countText, Hero, Page, PageSkeleton, ThumbIcon } from './page';
+import { Block, Hero, Page, PageSkeleton, ThumbIcon } from './page';
 import { Tile } from './tile';
 import { BarLeading } from './venue/shell';
 

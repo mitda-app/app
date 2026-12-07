@@ -16,7 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
-import { formatDate, formatTime } from '@/utils/format';
+import { formatStamp } from '@/utils/format';
 
 import { Actions } from '../page';
 import { Diff } from '../tile';
@@ -85,7 +85,7 @@ export function logRows(rows: readonly LogRow[], open: (path: string) => void) {
             </ThemedText>
             {row.asAdmin ? <Badge muted label={t('manage.admin.asAdmin')} /> : null}
             <ThemedText variant="caption" tone="secondaryLabel" style={{ flex: 1, textAlign: 'right', fontVariant: ['tabular-nums'] }}>
-              {`${formatDate(row._creationTime)}, ${formatTime(row._creationTime)}`}
+              {formatStamp(row._creationTime)}
             </ThemedText>
           </View>
           <ThemedText>{actionName(row.action)}</ThemedText>

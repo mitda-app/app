@@ -25,10 +25,10 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { Touchable } from '@/components/touchable';
 import { colors, radius, space, useBrand } from '@/constants/theme';
-import { t } from '@/i18n';
+import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { setOverride, useOverrides } from '@/utils/flags';
-import { formatDate } from '@/utils/format';
+import { countText, formatDate, formatStamp } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
@@ -36,7 +36,7 @@ import { ListSkeleton, ThumbIcon } from '../../page';
 import { Fact, Facts, Tile } from '../../tile';
 import { SheetHost, useRowAction } from '../actions';
 import { AdminScreen } from '../panes';
-import { diffLine, diffRows, expiry, f, isOff, killRule, ratePercent, shortText, stateText, variantName, verdict, whenText, type CityName, type FlagRow, type Results } from './model';
+import { diffLine, diffRows, expiry, f, isOff, killRule, ratePercent, shortText, stateText, variantName, verdict, type CityName, type FlagRow, type Results } from './model';
 
 type Filter = 'all' | 'kill' | 'release' | 'experiment' | 'device';
 type Open = { kind: 'menu' | 'log' | 'result'; key: string } | null;
@@ -124,7 +124,7 @@ export function AdminFlags() {
       {chips.length > 2 ? (
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
           {chips.map((k) => (
-            <Chip key={k} label={f('filterCount', { label: f(`filter.${k}`), count: count(k) })} selected={filter === k} onPress={() => setFilter(k)} />
+            <Chip key={k} label={f('filterCount', { label: f(`filter.${k}`), count: countText(count(k)) })} selected={filter === k} onPress={() => setFilter(k)} />
           ))}
         </ScrollView>
       ) : null}
@@ -177,10 +177,10 @@ function FlagTile({ flag, city, forced, now, onOpen }: { flag: FlagRow; city: Ci
   const { spec, rule, key } = flag;
   const killed = spec.kind === 'kill' && isOff(spec, rule);
   const who = flag.updatedBy ?? f('someone');
-  const state = killed && flag.updatedAt ? f('state.killOffSince', { when: whenText(flag.updatedAt), who }) : stateText(spec, rule, city);
+  const state = killed && flag.updatedAt ? f('state.killOffSince', { when: formatStamp(flag.updatedAt), who }) : stateText(spec, rule, city);
   const exp = expiry(spec, now);
   const next = flag.schedules[0];
-  const planned = next ? f('plannedValue', { when: whenText(next.at), state: shortText(spec, next.rule) }) : '';
+  const planned = next ? f('plannedValue', { when: formatStamp(next.at), state: shortText(spec, next.rule) }) : '';
   const last = flag.log[0];
   const change = last ? logChange(spec, last, city) : '';
   const running = spec.kind === 'experiment' && rule?.state === 'targeted';
@@ -241,7 +241,7 @@ function FlagTile({ flag, city, forced, now, onOpen }: { flag: FlagRow; city: Ci
             icon="history"
             wide={!!last}
             label={f('last')}
-            value={last ? `${f('lastValue', { who: last.by ?? f('someone'), when: formatDate(last.at) })}${change ? ` · ${change}` : ''}` : f('lastNever')}
+            value={last ? `${f('lastValue', { who: last.by ?? f('someone'), when: formatStamp(last.at) })}${change ? ` · ${change}` : ''}` : f('lastNever')}
             onPress={last ? () => onOpen('log') : undefined}
           />
         </Facts>
@@ -259,7 +259,7 @@ function logChange(spec: FlagSpec, entry: FlagRow['log'][number], city: CityName
   }
   const d = parse<{ at: number; rule?: FlagRule | null }>(entry.detail);
   if (!d) return '';
-  return entry.action === 'flag.schedule' ? f('logPlanned', { when: whenText(d.at), state: shortText(spec, d.rule) }) : f('logUnplanned', { when: whenText(d.at) });
+  return entry.action === 'flag.schedule' ? f('logPlanned', { when: formatStamp(d.at), state: shortText(spec, d.rule) }) : f('logUnplanned', { when: formatStamp(d.at) });
 }
 
 /** An experiment's result in a cell: the verdict, or how far the sample is. Its own query: only experiments ask. */
@@ -337,7 +337,7 @@ function LogSheet({ flag, city, onClose }: { flag: FlagRow; city: CityName; onCl
         <Section>
           {flag.log.slice(0, LOG_ROWS).map((l) => {
             const d = l.action === 'flag.set' ? parse<Logged>(l.detail) : null;
-            const by = { who: l.by ?? f('someone'), when: whenText(l.at) };
+            const by = { who: l.by ?? f('someone'), when: formatStamp(l.at) };
             const line = d?.via === 'schedule' ? f('logSchedule', by) : d?.via === 'undo' ? f('logUndo', by) : f('logBy', by);
             const change = (d?.before === null && d.after !== null ? f('logNew', { state: stateText(flag.spec, d.after, city) }) : logChange(flag.spec, l, city)) || l.action;
             return (
@@ -392,8 +392,8 @@ function Variant({ v, top, win, few }: { v: Results['variants'][number]; top: nu
       </View>
       <View style={{ flexDirection: 'row', gap: space.md }}>
         {[
-          [v.seen.toLocaleString(), f('seen')],
-          [v.goals.toLocaleString(), f('goals')],
+          [v.seen.toLocaleString(i18n.locale), f('seen')],
+          [v.goals.toLocaleString(i18n.locale), f('goals')],
           [ratePercent.format(v.rate), f('rate')],
         ].map(([n, label]) => (
           <View key={label} style={{ flex: 1 }}>

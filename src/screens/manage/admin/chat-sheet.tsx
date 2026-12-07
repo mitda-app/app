@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { router, type Href } from 'expo-router';
+import { router, Stack, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
@@ -166,5 +166,11 @@ export function ChatSheet() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   if (!ask) return null;
-  return ask.kind === 'choices' ? <Choices ask={ask} close={close} /> : <Replies ask={ask} close={close} />;
+  return (
+    <>
+      {/* Web: the browser tab's title (`DocumentTitle`). */}
+      <Stack.Screen options={{ title: t(`manage.threads.${ask.kind}.title`) }} />
+      {ask.kind === 'choices' ? <Choices ask={ask} close={close} /> : <Replies ask={ask} close={close} />}
+    </>
+  );
 }

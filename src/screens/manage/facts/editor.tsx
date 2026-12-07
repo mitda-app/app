@@ -50,7 +50,7 @@ export function Frame({ title, line, note, error, actions, step, children }: { t
     <LayoutAnimationConfig skipEntering>
       <Page key={step} title={title}>
         {/* iOS: a modal has no back button of its own (Android's bar has the arrow); swiping down closes too. */}
-        {os === 'ios' ? <Stack.Screen options={{ headerLeft: () => <IconButton icon="close" variant="plain" label={t('sheet.close')} onPress={back} /> }} /> : null}
+        {os === 'ios' ? <Stack.Screen options={{ headerLeft: () => <IconButton icon="close" variant="plain" label={t('common.close')} onPress={back} /> }} /> : null}
         <Animated.View entering={fadeIn} style={{ gap: pageContent.gap }}>
           {line ? <ThemedText tone="secondaryLabel">{line}</ThemedText> : null}
           {children}
@@ -86,12 +86,12 @@ function Form<C extends CardBase, A extends PatchBase, D>({ card, spec, edit, pa
         state.stale ? (
           <>
             <Button label={e('anyway')} busy={busy} disabled={bad} onPress={() => state.send(draft, true)} />
-            <Button variant="plain" label={e('discard')} onPress={state.discard} />
+            <Button variant="plain" label={t('common.discard')} onPress={state.discard} />
           </>
         ) : (
           <>
             {/* A single choice saves on its tap. */}
-            {edit.instant ? null : <Button label={t(busy ? 'manage.shell.saving' : 'manage.shell.save')} busy={busy} disabled={!(touched || state.accepts) || bad} onPress={() => state.send(draft)} />}
+            {edit.instant ? null : <Button label={t(busy ? 'manage.shell.saving' : 'common.save')} busy={busy} disabled={!(touched || state.accepts) || bad} onPress={() => state.send(draft)} />}
             {info.state === 'guess' && !touched ? <Button variant="plain" icon="check" label={e('confirm')} onPress={state.agree} /> : null}
           </>
         )

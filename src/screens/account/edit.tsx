@@ -31,7 +31,7 @@ function useSave() {
 /** The profile sheets' frame: the same sheet as the age question, with the error and one save button. */
 function EditSheet({ title, busy, error, onSubmit, children }: { title: string; busy: boolean; error?: string; onSubmit: () => void; children: ReactNode }) {
   return (
-    <Sheet title={title} status={{ text: error, error: true }} actions={<Button label={t('manage.shell.save')} busy={busy} onPress={onSubmit} />}>
+    <Sheet title={title} status={{ text: error, error: true }} actions={<Button label={t('common.save')} busy={busy} onPress={onSubmit} />}>
       {children}
     </Sheet>
   );
@@ -141,7 +141,7 @@ export function DeleteAccount() {
           destructive
           holdLabel={t('account.deleteHold')}
           label={t('account.deleteConfirmAction')}
-          ask={{ title: t('account.deleteTitle'), body: t('account.deleteConfirm'), yes: t('account.deleteConfirmAction'), cancel: t('account.cancel') }}
+          ask={{ title: t('account.deleteTitle'), body: t('account.deleteConfirm'), yes: t('account.deleteConfirmAction'), cancel: t('common.cancel') }}
           busy={busy}
           onConfirm={confirm}
         />

@@ -20,7 +20,7 @@ export function AgeCard({ onDismiss, compact }: { onDismiss: () => void; compact
   const open = () => router.push('/age' as Href);
   if (!compact) {
     return (
-      <StoryCard crew={['bush']} align="start" title={t('age.cardTitle')} body={t('age.card')} onClose={onDismiss} closeLabel={t('age.cardDismiss')}>
+      <StoryCard crew={['bush']} align="start" title={t('age.cardTitle')} body={t('age.card')} onClose={onDismiss} closeLabel={t('common.notNow')}>
         {/* The hint is fine print under the button (actions → fine print), not a second action beside it. Full ink: it
             sits where the gradient is darkest. */}
         <View style={{ alignItems: 'flex-start', gap: space.sm }}>
@@ -43,7 +43,7 @@ export function AgeCard({ onDismiss, compact }: { onDismiss: () => void; compact
           variant="plain"
           icon="close"
           color={poster.muted}
-          label={t('age.cardDismiss')}
+          label={t('common.notNow')}
           onPress={onDismiss}
           // Pulled into the card's padding so the visible × sits in the corner and the target stays full size.
           style={{ margin: -space.md }}

@@ -77,7 +77,7 @@ export function AdminMore() {
               <ListRow icon="list" title={t('manage.frame.more.replies')} subtitle={replies?.length ? t('manage.frame.more.repliesCount', { count: replies.length }) : t('manage.frame.more.repliesHint')} href={to('replies')} />
               <ListRow icon="history" title={t('manage.frame.more.log')} subtitle={t('manage.frame.more.logHint')} href={to('log')} />
             </Section>
-            <Section>
+            <Section title={t('manage.frame.more.system')}>
               <ListRow icon="power" title={t('manage.flags.title')} subtitle={t('manage.flags.hubHint')} href={to('flags')} />
             </Section>
           </>

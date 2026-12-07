@@ -13,7 +13,7 @@ import { Card } from '@/components/card';
 import { ChoiceChips, DateTimeField, MoneyField, Section, SwitchRow } from '@/components/form';
 import { t } from '@/i18n';
 import { EVENT_CATEGORIES, categoryWords } from '@/utils/categories';
-import { formatDate, formatDay, formatPrice, formatTime, nightKey } from '@/utils/format';
+import { formatDate, formatDateTime, formatPrice, formatTime, nightKey } from '@/utils/format';
 import { EVENT_PRESETS } from '@/utils/presets';
 
 import { PlacePicker } from '../admin/quick-event';
@@ -31,9 +31,6 @@ export type EventTileState = { card: EventCard | null | undefined; dirty: boolea
 type Args = Omit<FunctionArgs<typeof api.facts.patchEvent>, 'eventId'>;
 type Props<D> = ControlProps<EventCard, D>;
 const one = <D,>(spec: Parameters<typeof fact<EventCard, Args, D>>[0] & { fact: EventFact }) => fact<EventCard, Args, D>(spec);
-
-/** "Fr. 4.12.2026, 20:00": a cell says the day too, an event may be weeks away. */
-const when = (ms: number) => `${formatDay(ms)} ${formatDate(ms)}, ${formatTime(ms)}`;
 
 function StartControl({ draft, set }: Props<number>) {
   return (
@@ -136,14 +133,14 @@ const FACTS: Spec<EventCard, Args>[] = [
   }),
   one({
     fact: 'startsAt',
-    value: (c) => when(c.startsAt),
+    value: (c) => formatDateTime(c.startsAt),
     verb: 'fillIn',
     edit: { keys: EVENT_KEYS.startsAt, initial: (c) => c.startsAt, Control: StartControl, args: (startsAt) => ({ startsAt }) },
   }),
   one({
     fact: 'endsAt',
     // The same night: the time says it all.
-    value: (c) => (c.endsAt === null ? undefined : nightKey(c.endsAt) === nightKey(c.startsAt) ? formatTime(c.endsAt) : when(c.endsAt)),
+    value: (c) => (c.endsAt === null ? undefined : nightKey(c.endsAt) === nightKey(c.startsAt) ? formatTime(c.endsAt) : formatDateTime(c.endsAt)),
     verb: 'add',
     edit: { keys: EVENT_KEYS.endsAt, initial: (c) => c.endsAt, Control: EndControl, args: (endsAt) => ({ endsAt }) },
   }),

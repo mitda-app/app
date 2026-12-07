@@ -121,12 +121,13 @@ export const apply = mutation({
     await ctx.db.insert('requests', { kind: 'join', ...(userId && { userId }), email, cityId: city._id, status: 'pending', ...fields });
     await mailTo(ctx, email, 'Ihre Anfrage ist da', {
       preheader: `Wir melden uns zu ${fields.venueName}, meist innerhalb von zwei Werktagen.`,
-      title: 'Danke, ist angekommen.',
+      title: 'Danke. Ist angekommen.',
       lines: [
         `Wir schauen uns ${fields.venueName} an und melden uns, meist innerhalb von zwei Werktagen. Passt alles, kommt von uns ein Link, mit dem Sie Ihr Konto anlegen und loslegen.`,
       ],
       after: [{ text: 'Was mitda für Places kostet und was nicht:', link: { label: 'Partnerbedingungen', url: `${env.SITE_URL}/legal/partners` } }],
       footer: 'Sie haben nichts angefragt? Dann antworten Sie kurz auf diese Mail, wir löschen die Anfrage.',
+      formal: true,
     });
     return 'sent';
   },

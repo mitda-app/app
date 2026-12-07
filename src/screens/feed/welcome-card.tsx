@@ -41,7 +41,7 @@ export function WelcomeCard({ scrollY }: { scrollY: SharedValue<number> }) {
           { icon: 'transit', text: t('tips.welcome.go') },
         ]}
         onClose={() => learn('intro')}
-        closeLabel={t('tips.welcome.close')}
+        closeLabel={t('common.close')}
         still={away}
       />
     </Appear>

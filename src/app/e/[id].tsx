@@ -2,21 +2,22 @@ import { useLocalSearchParams } from 'expo-router';
 import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
+import { t } from '@/i18n';
 import { EventDetail } from '@/screens/event';
 import { trackUse } from '@/utils/funnel';
-import { indexLive, ogImage, pageMeta, quick } from '@/utils/seo';
+import { appMeta, indexLive, ogImage, pageMeta, quick } from '@/utils/seo';
 import { eventLine, snippet } from '@/utils/structured-data';
 
 /** Search and link previews, rendered on the server (docs/tech/SEO.md): the event's own title and the branded card. */
 export async function generateMetadata(request: { url: string } | undefined, params: Record<string, string | string[]>) {
   const id = String(params.id);
   const event = await quick(api.events.get, { id });
-  if (!event) return { title: 'mitda', robots: 'noindex' };
+  if (!event) return appMeta('mitda');
   return pageMeta({
     path: `/e/${id}`,
     title: `${event.title} · mitda`,
     // The venue's own words when there are some (as written, not the translation).
-    description: event.description ? snippet(event.description) : `${eventLine(event)}. Auf mitda mit Freunden abstimmen und mit der letzten Bahn heim.`,
+    description: event.description ? snippet(event.description) : t('event.ogDescription', { line: eventLine(event) }),
     image: ogImage('e', id),
     index: indexLive && !event.cancelled,
     request,

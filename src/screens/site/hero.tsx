@@ -15,7 +15,7 @@ import { Icon } from '@/components/icon';
 import { brandBody, brandBodyBold, categoryColors, control, icons, onPoster, radius, shadow, site, siteHero as sh, siteMotion as sm, sitePhone, sitePicks, siteType, space, stickerTilt, type CategoryFamily } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { FeedItem } from '@/screens/feed/event-card';
-import { formatDay, formatTime } from '@/utils/format';
+import { formatShort } from '@/utils/format';
 
 import { ASKS, heroProofs, type Proof } from './hero-proofs';
 import { SiteImg } from './img';
@@ -102,7 +102,7 @@ function Lines({ title, meta }: { title: string; meta: string }) {
 /** The event that proves an objection, thrown onto the poster: crooked, with why it is the proof stuck on its corner. */
 function ProofCard({ proof: { ask, item, week }, i, on }: { proof: Proof<FeedItem>; i: number; on: boolean }) {
   const why = t(`site.hero.asks.${ask}.${week ? 'whyWeek' : 'why'}`);
-  const meta = [`${formatDay(item.startsAt)} ${formatTime(item.startsAt)}`, item.place?.name].filter(Boolean).join(' · ');
+  const meta = [formatShort(item.startsAt), item.place?.name].filter(Boolean).join(' · ');
   return (
     // On the web the stylesheet tilts it (the throw ends in the tilt); native has no stylesheet.
     <View {...hm('card', { d: i, on })} style={[StyleSheet.absoluteFill, web ? null : { transform: [{ rotate: tilt(i) }] }]}>

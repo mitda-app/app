@@ -44,7 +44,7 @@ export const de = {
     title: 'Deals',
     what: {
       title: 'Ein Deal ist für Gruppen',
-      body: 'Du legst fest, ab wie vielen Leuten es etwas gibt. Mehrere Staffeln gehen auch: ab 4 gibt es 10 % auf die Rechnung, ab 8 sind es 20 %. Jede Staffel hat einen Vorteil, auf Wunsch eine Bedingung („ab 20 € Umsatz“) und einen Preis.',
+      body: 'Du legst fest, ab wie vielen Leuten es etwas gibt. Mehrere Staffeln gehen auch: ab 4 gibt’s 10 % auf die Rechnung, ab 8 sind es 20 %. Jede Staffel hat einen Vorteil, auf Wunsch eine Bedingung („ab 20 € Umsatz“) und einen Preis.',
     },
     limits: {
       title: 'Du bestimmst die Grenzen',
@@ -58,7 +58,7 @@ export const de = {
     examples: {
       title: 'Beispiele',
       body: '„Ab 4 Leuten: 1 Eintritt gratis.“ „Ab 4: 1 Runde Shots aufs Haus.“ „Ab 5: 1 große Portion Nachos aufs Haus.“ Konkret, und die ganze Gruppe hat etwas davon.',
-      hint: 'Im Formular gibt es dafür Vorlagen.',
+      hint: 'Im Formular gibt’s dafür Vorlagen.',
     },
     tonight: {
       title: 'Heute ist wenig los?',
@@ -75,7 +75,7 @@ export const de = {
       body: 'Der Gast wählt die Gruppengröße und tippt „Deal sichern“. Das hält ihm 15 Minuten lang einen Platz frei, egal wo er gerade ist.',
     },
     activate: {
-      title: '2. Vor euch aktivieren',
+      title: '2. Vor dir aktivieren',
       body: 'Bei dir hält er „Vor dem Personal aktivieren“ gedrückt. mitda prüft dabei einmal, ob das Handy wirklich bei dir ist. Der Standort wird nicht gespeichert.',
     },
     live: {
@@ -84,7 +84,7 @@ export const de = {
     },
     staff: {
       title: 'Was dein Team prüft',
-      body: 'Ein Blick: Passt das Zeichen zum „Zeichen von heute“ in Mein Place? Im Zweifel vergleicht ihr den Live-Code mit der Liste der Einlösungen dort. Ein Screenshot von gestern hat das falsche Zeichen.',
+      body: 'Ein Blick: Passt das Zeichen zum „Zeichen von heute“ in Mein Place? Im Zweifel vergleicht dein Team den Live-Code mit der Liste der Einlösungen dort. Ein Screenshot von gestern hat das falsche Zeichen.',
     },
     action: 'Einlösungen ansehen',
   },
@@ -92,7 +92,7 @@ export const de = {
     title: 'Prüfung',
     first: {
       title: 'Die ersten drei prüfen wir',
-      body: 'Deine ersten drei Einträge (Event, Deal oder Serie) schauen wir an, bevor sie live gehen. Bis dahin geht auch eine Änderung noch mal in die Prüfung. Danach ist alles sofort online.',
+      body: 'Deine ersten drei Einträge (Event, Deal oder Serie) schauen wir an, bevor sie live gehen. Bis dahin geht auch eine Änderung noch mal in die Prüfung. Danach ist alles sofort live.',
     },
     always: {
       title: 'Immer geprüft',
@@ -104,7 +104,7 @@ export const de = {
     },
     where: {
       title: 'Wo du den Stand siehst',
-      body: 'Am Eintrag steht „In Prüfung“ oder „Abgelehnt“, mit unserem Grund; eine Angabe deines Places sagt „wartet auf Prüfung“. Unter „Heute“ siehst du, was bei uns liegt. Unter „Aktivität“ steht alles der Reihe nach, und du bekommst eine Mitteilung aufs Handy. Bist du per E-Mail angemeldet, kommt auch eine Mail.',
+      body: 'Am Eintrag steht „In Prüfung“ oder „Abgelehnt“, mit unserem Grund; eine Angabe deines Places sagt „in Prüfung“. Unter „Heute“ siehst du, was bei uns liegt. Unter „Aktivität“ steht alles der Reihe nach, und du bekommst eine Mitteilung aufs Handy. Bist du per E-Mail angemeldet, kommt auch eine Mail.',
     },
     action: 'Aktivität öffnen',
   },
@@ -226,7 +226,7 @@ export const en: typeof de = {
     },
     where: {
       title: 'Where you see the state',
-      body: 'The entry says “In review” or “Rejected”, with our reason; a detail of your Place says “waiting for review”. “Today” shows what is with us. “Activity” lists everything in order, and you get a notification on your phone. If you signed in by email, you get a mail too.',
+      body: 'The entry says “In review” or “Rejected”, with our reason; a detail of your Place says “in review”. “Today” shows what is with us. “Activity” lists everything in order, and you get a notification on your phone. If you signed in by email, you get a mail too.',
     },
     action: 'Open activity',
   },

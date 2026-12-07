@@ -75,7 +75,8 @@ export function guestToken() {
 export const savedName = () => store.get('mitda.name') ?? '';
 export const saveName = (name: string) => store.set('mitda.name', name);
 
-// Invite page a signed-out visitor was on, kept for an hour so sign-in can lead back to it (src/screens/invite).
+// The page a signed-out visitor asked to sign in on (an invite, a web gate: `useGate`), kept for an hour so sign-in can
+// lead back to it (`ResumeInvite`).
 export const savePendingInvite = (path: string) => store.set('mitda.invite', `${Date.now() + HOUR} ${path}`);
 export function takePendingInvite() {
   const [until, path] = (store.get('mitda.invite') ?? '').split(' ');

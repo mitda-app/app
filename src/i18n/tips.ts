@@ -8,7 +8,6 @@ export const de = {
     find: 'Such dir was raus: Events und Places.',
     collect: 'Sammel 2–5 Sachen mit +. Deine Leute stimmen per Link ab, ohne App.',
     go: 'Ab einer Gruppe gibt’s Deals, und wir sagen dir die letzte Bahn heim.',
-    close: 'Schließen',
   },
   // Anchored tips (TipSpot): a title and one line each, pointing at the thing itself.
   vote: { title: 'Abstimmen ohne App', message: 'Deine Leute bekommen einen Link und stimmen einfach im Browser ab.' },
@@ -26,7 +25,6 @@ export const en: typeof de = {
     find: 'Find something: events and places.',
     collect: 'Collect 2–5 things with +. Your group votes by link, no app needed.',
     go: 'Groups get deals, and we tell you the last train home.',
-    close: 'Close',
   },
   vote: { title: 'Voting needs no app', message: 'Your group gets a link and simply votes in the browser.' },
   deal: { title: 'How group deals work', message: 'The more of you, the more you get. No voucher, no subscription: just show the deal there.' },

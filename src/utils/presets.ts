@@ -2,7 +2,7 @@ import type { Strings } from '@/i18n/de';
 
 import type { Category } from './categories';
 
-type Tag = keyof Strings['tag'];
+type Tag = keyof Strings['facts']['tag'];
 type Setting = 'indoor' | 'outdoor' | 'mixed';
 
 /**

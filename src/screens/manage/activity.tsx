@@ -14,11 +14,10 @@ import { Message } from '@/components/screen-state';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
-import { formatDate } from '@/utils/format';
+import { formatAgo } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
 import { MoreRow, StaggerRow, useShown } from './admin/panes';
-import { ago } from './ago';
 import { Actions, ListSkeleton, Page } from './page';
 import { VenueReports } from './reports';
 
@@ -46,11 +45,6 @@ const KINDS: Record<string, { key: string; icon: keyof typeof icons; fallback: '
 // A kind this build doesn't know yet still gets a readable row.
 const OTHER = { key: 'other', icon: 'bell', fallback: 'item' } as const;
 
-function when(then: number, now: number) {
-  const a = ago(then, now);
-  return a ? t(`manage.shell.ago.${a.key}`, { count: a.count }) : formatDate(then);
-}
-
 function Row({ n, now, onPress }: { n: Notice; now: number; onPress: () => void }) {
   const kind = KINDS[n.kind] ?? OTHER;
   const title = t(`manage.shell.notice.${kind.key}.title`, { title: n.title?.trim() || t(`manage.shell.notice.fallback.${kind.fallback}`) });
@@ -65,7 +59,7 @@ function Row({ n, now, onPress }: { n: Notice; now: number; onPress: () => void 
   const unread = !n.readAt;
   return (
     <ListRow
-      accessibilityLabel={[unread ? t('manage.shell.notice.unread') : null, title, body, when(n._creationTime, now)].filter(Boolean).join(', ')}
+      accessibilityLabel={[unread ? t('manage.shell.notice.unread') : null, title, body, formatAgo(n._creationTime, now)].filter(Boolean).join(', ')}
       leading={
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
           {/* The dot keeps its place on a read row, so the titles line up. */}
@@ -73,7 +67,7 @@ function Row({ n, now, onPress }: { n: Notice; now: number; onPress: () => void 
           <Icon name={kind.icon} color={unread ? colors.label : colors.secondaryLabel} />
         </View>
       }
-      meta={when(n._creationTime, now)}
+      meta={formatAgo(n._creationTime, now)}
       title={title}
       subtitle={body}
       onPress={onPress}
@@ -151,7 +145,7 @@ export function ManageActivity({ org }: { org: string }) {
       {/* The button above goes and the reports come with their own query: the list glides to its place. */}
       <Appear>
         {rows.length === 0 ? (
-          <Message icon="bell" title={t('manage.shell.notice.emptyTitle')} body={t('manage.shell.notice.empty')} action={{ label: t('manage.shell.notice.back'), onPress: () => router.back() }} />
+          <Message icon="bell" title={t('manage.shell.notice.emptyTitle')} body={t('manage.shell.notice.empty')} action={{ label: t('common.goBack'), onPress: () => router.back() }} />
         ) : (
           <Section>
             {shown.map((n, i) => (

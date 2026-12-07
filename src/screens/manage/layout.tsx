@@ -77,7 +77,7 @@ export function ManageError({ error, retry }: ErrorBoundaryProps) {
     <>
       <Stack.Screen options={{ headerShown: true }} />
       <Page title={t('manage.shell.title')}>
-        <Message icon="offline" title={t('manage.shell.errorTitle')} body={errorText(error)} action={{ label: t('manage.shell.retry'), onPress: retry }} />
+        <Message icon="offline" title={t('manage.shell.errorTitle')} body={errorText(error)} action={{ label: t('common.retry'), onPress: retry }} />
       </Page>
     </>
   );

@@ -19,6 +19,7 @@ import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { CrewVisibleSwitch, Following } from '@/screens/crew';
 import { MyLists } from '@/screens/list';
+import { CONTACT } from '@/screens/site/shell';
 import { haptic, setHapticsEnabled } from '@/utils/haptics';
 import { resetTips } from '@/utils/tips';
 import { hapticsOn, saveAppearance, savedAppearance, savedLanguage, saveHaptics, saveLanguage, type Appearance, type Language } from '@/utils/prefs';
@@ -36,7 +37,6 @@ export const SavedScreen = () => (
 );
 
 // The sender address from docs/tech/AUTH.md; the legal pages name it too (src/screens/legal).
-export const CONTACT = 'hallo@mitda.de';
 const native = process.env.EXPO_OS !== 'web';
 
 /** The phone's notification settings for mitda: on Android its own page (app info is two taps further), else the app's settings. */
@@ -102,7 +102,7 @@ export function SettingsScreen() {
 
         {/* Push only: the web has none, so nothing to switch there. */}
         {native ? (
-          <Section title={t('settings.notifications')} footer={dropDenied ? t('account.dropDenied') : undefined}>
+          <Section title={t('settings.notifications')} footer={dropDenied ? t('common.pushOff') : undefined}>
             {/* The Drop is sent to accounts: guests get the sign-in sheet instead of a switch that can't be saved. */}
             {me ? (
               <SwitchRow icon="drop" label={t('account.drop')} hint={t('account.dropHint')} value={me.dropOptIn ?? false} onValueChange={setDrop} />

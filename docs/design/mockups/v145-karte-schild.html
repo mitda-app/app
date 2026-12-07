@@ -1,0 +1,404 @@
+<!doctype html>
+<html lang="de">
+<meta charset="utf-8">
+<title>1.45: Karte für den Gruppenchat, Schild mit QR-Code</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;600&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+  /* Same family as place-page-v2.html and the other v145 files: token block, icon font, phone frame, status bar, switch, controls. */
+  .m { --bg:#FFFCFD; --sf:#F4EEF1; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --l3:rgba(42,10,30,.4); --sep:#E6DBE1;
+       --blue:#004AFD; --plum:#A5467C; --raised:#fff; --glass:rgba(255,255,255,.72); --off:rgba(42,10,30,.14); --on:#34C759;
+       color:var(--label); font:17px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --l3:rgba(255,240,248,.4); --sep:#3A2532;
+       --blue:#3A67FF; --raised:#5A4350; --glass:rgba(60,40,52,.62); --off:rgba(255,240,248,.2); }
+  .m *, .pc *, .pp *, .lc * {box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:22px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1}
+  .ctl{display:flex;gap:8px;margin:0 0 10px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:#eee;color:#111;font:600 12px system-ui;cursor:pointer}
+  .ctl button[aria-pressed=true]{background:#111;color:#fff}
+
+  .doc{font:15px/1.45 system-ui,sans-serif;color:var(--foreground,#111)}
+  .doc h2{font:700 19px/1.3 system-ui,sans-serif;margin:34px 0 12px} .doc h2:first-child{margin-top:0}
+  .cap{font:14px/1.4 system-ui,sans-serif;color:var(--muted-foreground,#666);margin:8px 0 0}
+  .rowx{display:flex;flex-wrap:wrap;gap:20px 16px;align-items:flex-start;margin-bottom:22px}
+  .col{flex:1 1 300px;max-width:348px;min-width:0}
+
+  /* ── The share card, portrait 1080×1350. One unit = one pixel of the PNG, so the type scales with the picture. ── */
+  .pc{container-type:inline-size;aspect-ratio:4/5;position:relative;overflow:hidden;color:#2A0A1E;font-family:'DM Sans',system-ui,sans-serif;font-weight:600}
+  .pc-in{--u:calc(100cqw / 1080);position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(64*var(--u));
+         background:radial-gradient(95% 46% at 100% 100%,#A5467C 0%,#D98BB5 35%,#FAC7E1 70%)}
+  .pc-wm{width:calc(176*var(--u));height:auto;display:block;flex:none}
+  .pc-h{font:800 calc(98*var(--u))/1.04 Unbounded,system-ui;margin:calc(40*var(--u)) 0 0;letter-spacing:-.01em;white-space:nowrap}
+  /* The rows share the height between headline and foot evenly, so no count of options leaves a hole. */
+  .pc-list{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:space-evenly;gap:calc(26*var(--u));padding:calc(26*var(--u)) 0}
+  .pc-o{display:flex;gap:calc(26*var(--u));align-items:flex-start}
+  .pc-n{flex:none;width:calc(74*var(--u));height:calc(74*var(--u));margin-top:calc(-6*var(--u));border-radius:99px;background:#2A0A1E;color:#FAC7E1;display:grid;place-items:center;font-size:calc(38*var(--u));line-height:1}
+  .pc-o>div{min-width:0;flex:1}
+  .pc-t{font:800 calc(54*var(--u))/1.14 Unbounded,system-ui;hyphens:auto}
+  .pc-t.sm{font-size:calc(46*var(--u))}
+  .pc-m{font-size:calc(46*var(--u));line-height:1.25;opacity:.85;margin-top:calc(4*var(--u))}
+  .pc-d{display:inline-flex;align-items:center;gap:calc(14*var(--u));margin-top:calc(12*var(--u));padding:calc(8*var(--u)) calc(20*var(--u));border-radius:calc(16*var(--u));
+        background:#A5467C;color:#fff;font-size:calc(44*var(--u));line-height:1.2}
+  .pc-d b{font:800 calc(40*var(--u))/1 Unbounded,system-ui}
+  .pc-more{font-size:calc(46*var(--u));line-height:1.25;opacity:.85;margin-left:calc(100*var(--u))}
+  /* Up to three options: the rows a size up, as the card today has two sizes by the number of options. */
+  .lg .pc-o{gap:calc(30*var(--u))}
+  .lg .pc-n{width:calc(88*var(--u));height:calc(88*var(--u));font-size:calc(44*var(--u))}
+  .lg .pc-t{font-size:calc(64*var(--u))} .lg .pc-t.sm{font-size:calc(54*var(--u))} .lg .pc-m{font-size:calc(50*var(--u))}
+  .lg .pc-d{font-size:calc(48*var(--u));padding:calc(10*var(--u)) calc(24*var(--u));border-radius:calc(18*var(--u));margin-top:calc(14*var(--u))} .lg .pc-d b{font-size:calc(44*var(--u))}
+  .pc-go{font-size:calc(52*var(--u));line-height:1.2}
+
+  /* ── The card as it is today, 1200×630, value for value from convex/card.tsx `render`. ── */
+  .lc{container-type:inline-size;aspect-ratio:1200/630;position:relative;overflow:hidden;color:#2A0A1E;font-family:'DM Sans',system-ui,sans-serif;font-weight:600}
+  .lc-in{--u:calc(100cqw / 1200);position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(64*var(--u));
+         background:radial-gradient(120% 90% at 100% 100%,#A5467C 0%,#D98BB5 35%,#FAC7E1 70%)}
+  .lc-in svg{width:calc(148*var(--u));height:auto;display:block;margin-bottom:calc(28*var(--u))}
+  .lc-h{font:800 calc(64*var(--u))/1.02 Unbounded,system-ui;margin-bottom:calc(32*var(--u))}
+  .lc-list{display:flex;flex-direction:column;gap:calc(12*var(--u));max-width:calc(820*var(--u))}
+  .lc-o{display:flex;align-items:center;gap:calc(16*var(--u))}
+  .lc-n{flex:none;width:calc(44*var(--u));height:calc(44*var(--u));border-radius:99px;background:#2A0A1E;color:#FAC7E1;display:grid;place-items:center;font-size:calc(22*var(--u));line-height:1}
+  .lc-t{font:800 calc(28*var(--u))/1.2 Unbounded,system-ui}
+  .lc-m{font-size:calc(22*var(--u));line-height:1.2;opacity:.75}
+
+  /* ── A chat, the way WhatsApp shows a link, a sent picture and the pasted text. Its colours are WhatsApp's, not ours. ── */
+  .chat{background:#EFEAE2;border-radius:var(--radius,16px);padding:16px 12px;display:flex;flex-direction:column;align-items:flex-end;gap:4px;font:14.5px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#111B21}
+  .chat .day{align-self:center;background:#fff;border-radius:8px;padding:4px 10px;font-size:12.5px;color:#54656F;margin-bottom:6px}
+  .bub{background:#D9FDD3;border-radius:10px;padding:3px;max-width:86%;position:relative;box-shadow:0 1px .5px rgba(11,20,26,.13)}
+  .bub.pic{width:86%} .bub.pic .pc{border-radius:8px}
+  .bub.txt{padding:6px 9px 20px;white-space:pre-line}
+  .bub.lnk{width:86%;padding:3px 3px 20px} .bub.lnk .pv{background:#C8EFC2;border-radius:8px;overflow:hidden} .bub.lnk .pv>div+div{padding:6px 9px 7px}
+  .bub.lnk .pv b{display:block;font-weight:600} .bub.lnk .pv small{font-size:12.5px;color:#54656F}
+  .bub.lnk>a{display:block;padding:5px 6px 0}
+  .bub .time{position:absolute;right:8px;bottom:4px;font-size:11px;color:#667781;display:flex;gap:3px;align-items:center}
+  .bub.pic .time{color:#2A0A1E;opacity:.7}
+  .bub .time .ic{font-size:15px;color:#53BDEB}
+  .bub a{color:#027EB5;text-decoration:none}
+
+  /* ── App screens: laid out at a phone's width and shown at 90 %, so two fit side by side. ── */
+  .ph{background:var(--bg);border-radius:44px;overflow:hidden;position:relative;border:1px solid var(--sep);height:784px;zoom:.9}
+  .scr{position:absolute;inset:0;padding:0 16px;display:flex;flex-direction:column;gap:20px}
+  .sb{height:50px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:4px 10px 0;margin-bottom:-20px;font-weight:600;font-size:15px}
+  .sys{display:flex;align-items:center;gap:4px} .sys .ic{font-size:16px}
+  .bat{width:23px;height:11.5px;border-radius:3.5px;border:1px solid currentColor;padding:1px;opacity:.95;display:inline-block}
+  .bat::after{content:"";display:block;height:100%;width:78%;border-radius:1.5px;background:currentColor}
+  .nav{height:44px;flex:none;display:flex;align-items:center;justify-content:center;position:relative}
+  .nav b{font-size:17px;font-weight:600}
+  .glass{position:absolute;top:0;left:0;width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:var(--glass);box-shadow:0 1px 6px rgba(0,0,0,.1);color:var(--label)}
+  .t-hl{font-size:17px;font-weight:600;line-height:22px} .t-sub{font-size:15px;line-height:20px;color:var(--l2)} .t-cap{font-size:12px;line-height:16px;color:var(--l2)}
+  .card{background:var(--sf);border-radius:20px;overflow:hidden}
+  .lr{display:flex;align-items:center;gap:12px;padding:0 16px;min-height:52px;position:relative}
+  .lr+.lr::before{content:"";position:absolute;top:0;left:50px;right:0;height:1px;background:var(--sep)}
+  .lr .tx{flex:1;padding:10px 0;min-width:0} .lr .tx span{display:block}
+  .acc{color:var(--l3);font-size:20px}
+  .sech{font-size:20px;font-weight:700;line-height:25px;margin:0 0 8px;display:flex;justify-content:space-between;align-items:baseline}
+  .sech .t-sub{font-weight:400}
+  .tile{padding:16px;display:flex;flex-direction:column;gap:12px}
+  .tile .hd{display:flex;gap:12px;align-items:center}
+  .thumb{flex:none;width:48px;height:48px;border-radius:12px;background:#2A0A1E;position:relative;overflow:hidden}
+  .thumb::after{content:"";position:absolute;width:34px;height:34px;border-radius:99px;background:#FFD3B8;right:-8px;bottom:-8px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px}
+  .fact{flex:1 1 45%;background:var(--fill);border-radius:12px;padding:8px 12px;min-height:44px}
+  .fact .t-cap{display:flex;align-items:center;gap:4px} .fact .t-cap .ic{font-size:14px} .fact .t-cap .acc{margin-left:auto;font-size:14px}
+  .fact b{font-size:15px;font-weight:600;line-height:20px;display:block;margin-top:2px}
+  .tabs{position:absolute;left:16px;right:16px;bottom:18px;height:62px;border-radius:99px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 2px 12px rgba(0,0,0,.12);display:flex;padding:4px}
+  .tabs span{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;font-weight:600;color:var(--l2);border-radius:99px}
+  .tabs .ic{font-size:22px;display:inline-block}
+  .tabs span.on{color:var(--label);background:var(--fill)}
+  .seg{display:flex;background:var(--fill);border-radius:99px;padding:3px;height:38px;flex:none}
+  .seg span{flex:1;display:grid;place-items:center;border-radius:99px;font-size:15px;font-weight:600;color:var(--label)}
+  .seg span.on{background:var(--raised);box-shadow:0 1px 4px rgba(0,0,0,.12)}
+  /* The sheet lies in a well of one height for both sizes, so switching Tür and Tisch moves nothing below it. */
+  .well{height:274px;flex:none;display:grid;place-items:center}
+  .well>div{box-shadow:0 4px 16px rgba(42,10,30,.18)}
+  .stats{display:flex;flex-wrap:wrap;gap:12px} .stats .stat{flex:1 1 40%}
+  .stat{background:var(--sf);border-radius:16px;padding:12px 14px}
+  .stat b{font:800 24px/28px Unbounded,system-ui;display:block;letter-spacing:-.3px}
+  .none{font-size:15px;line-height:20px;color:var(--l2);background:var(--sf);border-radius:16px;padding:16px 14px;min-height:72px;display:flex;align-items:center}
+  .sw{flex:none;width:51px;height:31px;border-radius:99px;background:var(--off);position:relative}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:99px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2)}
+  .sw.on{background:var(--on)} .sw.on::after{transform:translateX(20px)}
+  .bar{position:absolute;left:12px;right:12px;bottom:18px;display:flex;padding:6px;border-radius:99px;background:var(--glass);backdrop-filter:blur(16px);box-shadow:0 2px 12px rgba(0,0,0,.12)}
+  .bar .go{flex:1;height:50px;border-radius:99px;background:var(--blue);color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+  .cut{background:var(--bg);border:1px solid var(--sep);border-radius:var(--radius,16px);padding:16px}
+
+  /* ── The printed sign. One unit = one millimetre of an A4 sheet; A6 is the same sheet at half the size. ── */
+  .pp{container-type:inline-size;aspect-ratio:210/297;position:relative;overflow:hidden;color:#2A0A1E;font-family:'DM Sans',system-ui,sans-serif;font-weight:600;width:100%}
+  .pp-in{--p:calc(100cqw / 210);position:absolute;inset:0;display:flex;flex-direction:column;padding:calc(18*var(--p));
+         background:radial-gradient(95% 46% at 100% 100%,#A5467C 0%,#D98BB5 35%,#FAC7E1 70%)}
+  .pp.bw .pp-in{background:#fff}
+  .pp-wm{width:calc(38*var(--p));height:auto;display:block}
+  .pp-h{font:800 calc(27*var(--p))/1.04 Unbounded,system-ui;white-space:nowrap;letter-spacing:-.01em;margin:calc(16*var(--p)) 0 calc(8*var(--p))}
+  .pp-l{font-size:calc(10.5*var(--p));line-height:1.3;opacity:.85;max-width:calc(165*var(--p))}
+  /* The svg's own box is the code plus its quiet zone (37 × 37 modules), so nothing of it can be cut off. */
+  .pp-qr{margin-top:auto;width:calc(108*var(--p));height:calc(108*var(--p));display:block;border-radius:calc(6*var(--p));background:#fff}
+  .pp.bw .pp-qr{outline:calc(.7*var(--p)) solid #2A0A1E}
+  .pp-a{font-size:calc(7*var(--p));line-height:1.2;opacity:.85;margin-top:calc(5*var(--p))}
+  .paper{box-shadow:0 2px 14px rgba(0,0,0,.18);outline:1px solid rgba(128,128,128,.3)}
+  .u18{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-top:18px;font-family:'DM Sans',system-ui,sans-serif;font-weight:600}
+  .u18 .pc-d{--u:.4px;margin:0}
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <!-- docs/design/logo/final/mitda-wordmark.svg, unchanged -->
+  <symbol id="wm" viewBox="0 0 3780 1024"><path fill="#2A0A1E" d="M0 434.1L229 434.1L268 671.1L268 1007.1L39 1007.1L39 636.1ZM461 417.1Q541 417.1 597 450.1Q653 483.1 682.5 543.6Q712 604.1 712 685.1L712 1007.1L483 1007.1L483 718.1Q483 662.1 456.5 632.1Q430 602.1 381 602.1Q346 602.1 320.5 618.1Q295 634.1 281.5 663.1Q268 692.1 268 733.1L199 697.1Q212 604.1 249.5 542.1Q287 480.1 342 448.6Q397 417.1 461 417.1ZM904 417.1Q984 417.1 1040.5 450.1Q1097 483.1 1126.5 543.6Q1156 604.1 1156 685.1L1156 1007.1L927 1007.1L927 718.1Q927 662.1 900.5 632.1Q874 602.1 825 602.1Q790 602.1 764.5 618.1Q739 634.1 725.5 663.1Q712 692.1 712 733.1L643 697.1Q656 604.1 693.5 542.1Q731 480.1 785.5 448.6Q840 417.1 904 417.1ZM1253 423.1 1368 447.1 1482 423.1L1482 1007.1L1253 1007.1ZM1541 602.1L1541 503.1L1655 451.1L1755 279.1L1885 279.1L1885 434.1L2117 434.1L2117 602.1L1885 602.1L1885 745.1Q1885 803.1 1907.5 827.1Q1930 851.1 1996 851.1Q2037 851.1 2069 844.6Q2101 838.1 2127 828.1L2127 997.1Q2095 1007.1 2046 1015.6Q1997 1024.1 1943 1024.1Q1845 1024.1 1781.5 994.1Q1718 964.1 1686.5 908.1Q1655 852.1 1655 776.1L1655 602.1ZM2709 1007.1 2681 793.1 2718 723.1 2681 630.1 2731 237.1L2969 237.1L2908 702.1L2947 1007.1ZM2755 721.1Q2743 812.1 2702.5 880.6Q2662 949.1 2598.5 986.6Q2535 1024.1 2453 1024.1Q2370 1024.1 2306 986.1Q2242 948.1 2206.5 879.6Q2171 811.1 2171 721.1Q2171 629.1 2206.5 560.6Q2242 492.1 2306 454.6Q2370 417.1 2453 417.1Q2535 417.1 2598.5 454.1Q2662 491.1 2703 559.6Q2744 628.1 2755 721.1ZM2402 721.1Q2402 759.1 2417.5 788.1Q2433 817.1 2461 834.1Q2489 851.1 2525 851.1Q2562 851.1 2596 834.1Q2630 817.1 2656 788.1Q2682 759.1 2694 721.1Q2682 683.1 2656 653.6Q2630 624.1 2596 607.1Q2562 590.1 2525 590.1Q2489 590.1 2461 607.1Q2433 624.1 2417.5 653.6Q2402 683.1 2402 721.1ZM3542 1007.1 3515 803.1 3543 721.1 3515 640.1 3542 434.1L3780 434.1L3742 720.1L3780 1007.1ZM3593 721.1Q3581 812.1 3540.5 880.6Q3500 949.1 3436.5 986.6Q3373 1024.1 3291 1024.1Q3208 1024.1 3144 986.1Q3080 948.1 3044.5 879.6Q3009 811.1 3009 721.1Q3009 629.1 3044.5 560.6Q3080 492.1 3144 454.6Q3208 417.1 3291 417.1Q3373 417.1 3436.5 454.1Q3500 491.1 3541 559.6Q3582 628.1 3593 721.1ZM3240 721.1Q3240 759.1 3255.5 788.1Q3271 817.1 3299 834.1Q3327 851.1 3363 851.1Q3400 851.1 3434 834.1Q3468 817.1 3494 788.1Q3520 759.1 3532 721.1Q3520 683.1 3494 653.6Q3468 624.1 3434 607.1Q3400 590.1 3363 590.1Q3327 590.1 3299 607.1Q3271 624.1 3255.5 653.6Q3240 683.1 3240 721.1Z"/><path fill="#004AFD" d="M1408.17 383.07C1292.96 399.26 1209.2 315.67 1187.76 163.09C1184.77 141.86 1177.34 121.51 1165.94 103.35C1154.93 85.81 1161.39 64.05 1181.32 51.54C1201.25 39.02 1223.65 42.66 1234.67 60.2C1252.14 88.04 1263.54 119.25 1268.11 151.79C1268.89 157.34 1273.65 161.06 1279.22 160.47C1284.79 159.88 1288.6 154.56 1288.2 148.97C1285.92 116.3 1277.33 84.39 1262.91 54.98C1253.79 36.39 1262.48 15.42 1283.61 5.06C1304.74 -5.3 1326.65 0.65 1335.76 19.25C1354.8 58.06 1366.14 100.19 1369.16 143.31C1369.55 148.9 1374.03 152.93 1379.63 152.74C1385.23 152.54 1389.39 147.5 1389.39 141.89C1389.39 113.34 1385.95 84.88 1379.13 57.15C1374.19 37.04 1387.16 18.41 1410.01 12.79C1432.86 7.17 1452.99 17.67 1457.93 37.78C1472.66 97.67 1474.51 160.01 1463.37 220.67C1456.24 249.92 1470.97 264.56 1500.19 257.28C1520.7 252.16 1523.57 239.86 1549.87 212.62C1563.9 198.09 1586.01 199.12 1602.51 215.05C1619.02 230.99 1620.81 253.05 1606.79 267.58C1585.1 290.04 1589.36 357.61 1408.17 383.07Z"/><path fill="#004AFD" d="M1150.41 239.32C1151.94 282.91 1167.6 324.82 1195.05 358.71C1200.34 365.24 1209.92 366.25 1216.45 360.96C1222.98 355.67 1223.99 346.09 1218.7 339.56C1195.41 310.8 1182.12 275.25 1180.83 238.26C1180.53 229.86 1173.49 223.29 1165.09 223.59C1156.69 223.88 1150.12 230.93 1150.41 239.32ZM1101.4 276.35C1107.05 308.41 1118.83 339.09 1136.08 366.7C1140.53 373.82 1149.92 375.99 1157.04 371.54C1164.17 367.09 1166.34 357.7 1161.88 350.57C1146.7 326.28 1136.34 299.28 1131.37 271.07C1129.91 262.79 1122.01 257.27 1113.74 258.72C1105.46 260.18 1099.94 268.08 1101.4 276.35Z"/></symbol>
+  <!-- Real codes (qrcode-generator, level M, as src/components/qr-code.tsx): 29 modules, black on white, drawn from (4,4) inside a 37 × 37 box. -->
+  <symbol id="qr-tuer" viewBox="0 0 37 37"><rect width="37" height="37" fill="#fff"/><path transform="translate(4 4)" fill="#000" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM11 0h1v1h-1zM15 0h1v1h-1zM16 0h1v1h-1zM17 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM8 1h1v1h-1zM9 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM16 1h1v1h-1zM17 1h1v1h-1zM18 1h1v1h-1zM19 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM12 2h1v1h-1zM15 2h1v1h-1zM16 2h1v1h-1zM18 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM9 3h1v1h-1zM10 3h1v1h-1zM11 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM18 3h1v1h-1zM19 3h1v1h-1zM20 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM8 4h1v1h-1zM12 4h1v1h-1zM14 4h1v1h-1zM15 4h1v1h-1zM16 4h1v1h-1zM19 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM11 5h1v1h-1zM12 5h1v1h-1zM15 5h1v1h-1zM16 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM9 7h1v1h-1zM13 7h1v1h-1zM15 7h1v1h-1zM16 7h1v1h-1zM0 8h1v1h-1zM3 8h1v1h-1zM4 8h1v1h-1zM5 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM8 8h1v1h-1zM9 8h1v1h-1zM11 8h1v1h-1zM12 8h1v1h-1zM13 8h1v1h-1zM17 8h1v1h-1zM19 8h1v1h-1zM20 8h1v1h-1zM21 8h1v1h-1zM24 8h1v1h-1zM26 8h1v1h-1zM27 8h1v1h-1zM28 8h1v1h-1zM0 9h1v1h-1zM1 9h1v1h-1zM4 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM8 9h1v1h-1zM11 9h1v1h-1zM12 9h1v1h-1zM13 9h1v1h-1zM16 9h1v1h-1zM19 9h1v1h-1zM20 9h1v1h-1zM23 9h1v1h-1zM24 9h1v1h-1zM26 9h1v1h-1zM27 9h1v1h-1zM6 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM13 10h1v1h-1zM15 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM21 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM26 10h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM10 11h1v1h-1zM13 11h1v1h-1zM16 11h1v1h-1zM17 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM22 11h1v1h-1zM24 11h1v1h-1zM25 11h1v1h-1zM28 11h1v1h-1zM1 12h1v1h-1zM3 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM9 12h1v1h-1zM13 12h1v1h-1zM15 12h1v1h-1zM16 12h1v1h-1zM18 12h1v1h-1zM19 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM28 12h1v1h-1zM1 13h1v1h-1zM2 13h1v1h-1zM7 13h1v1h-1zM8 13h1v1h-1zM9 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM16 13h1v1h-1zM17 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM24 13h1v1h-1zM25 13h1v1h-1zM26 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM0 14h1v1h-1zM4 14h1v1h-1zM5 14h1v1h-1zM6 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM12 14h1v1h-1zM13 14h1v1h-1zM16 14h1v1h-1zM19 14h1v1h-1zM20 14h1v1h-1zM24 14h1v1h-1zM26 14h1v1h-1zM28 14h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM4 15h1v1h-1zM7 15h1v1h-1zM8 15h1v1h-1zM12 15h1v1h-1zM15 15h1v1h-1zM19 15h1v1h-1zM23 15h1v1h-1zM24 15h1v1h-1zM26 15h1v1h-1zM28 15h1v1h-1zM4 16h1v1h-1zM6 16h1v1h-1zM8 16h1v1h-1zM9 16h1v1h-1zM12 16h1v1h-1zM14 16h1v1h-1zM16 16h1v1h-1zM19 16h1v1h-1zM20 16h1v1h-1zM25 16h1v1h-1zM0 17h1v1h-1zM3 17h1v1h-1zM4 17h1v1h-1zM5 17h1v1h-1zM7 17h1v1h-1zM8 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM11 17h1v1h-1zM12 17h1v1h-1zM13 17h1v1h-1zM14 17h1v1h-1zM16 17h1v1h-1zM17 17h1v1h-1zM19 17h1v1h-1zM24 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM3 18h1v1h-1zM4 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM9 18h1v1h-1zM11 18h1v1h-1zM15 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM25 18h1v1h-1zM28 18h1v1h-1zM0 19h1v1h-1zM1 19h1v1h-1zM2 19h1v1h-1zM4 19h1v1h-1zM7 19h1v1h-1zM9 19h1v1h-1zM10 19h1v1h-1zM11 19h1v1h-1zM12 19h1v1h-1zM14 19h1v1h-1zM18 19h1v1h-1zM19 19h1v1h-1zM20 19h1v1h-1zM25 19h1v1h-1zM26 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM3 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM7 20h1v1h-1zM8 20h1v1h-1zM11 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM15 20h1v1h-1zM16 20h1v1h-1zM17 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM26 20h1v1h-1zM27 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM10 21h1v1h-1zM12 21h1v1h-1zM14 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM11 22h1v1h-1zM14 22h1v1h-1zM17 22h1v1h-1zM19 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM25 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM8 23h1v1h-1zM9 23h1v1h-1zM11 23h1v1h-1zM14 23h1v1h-1zM15 23h1v1h-1zM17 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM8 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM14 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM8 25h1v1h-1zM9 25h1v1h-1zM10 25h1v1h-1zM11 25h1v1h-1zM18 25h1v1h-1zM21 25h1v1h-1zM27 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM12 26h1v1h-1zM13 26h1v1h-1zM15 26h1v1h-1zM16 26h1v1h-1zM20 26h1v1h-1zM21 26h1v1h-1zM23 26h1v1h-1zM24 26h1v1h-1zM26 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM10 27h1v1h-1zM12 27h1v1h-1zM14 27h1v1h-1zM15 27h1v1h-1zM16 27h1v1h-1zM21 27h1v1h-1zM22 27h1v1h-1zM23 27h1v1h-1zM24 27h1v1h-1zM25 27h1v1h-1zM26 27h1v1h-1zM28 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM12 28h1v1h-1zM13 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM20 28h1v1h-1z"/></symbol>
+  <symbol id="qr-tisch" viewBox="0 0 37 37"><rect width="37" height="37" fill="#fff"/><path transform="translate(4 4)" fill="#000" d="M0 0h1v1h-1zM1 0h1v1h-1zM2 0h1v1h-1zM3 0h1v1h-1zM4 0h1v1h-1zM5 0h1v1h-1zM6 0h1v1h-1zM8 0h1v1h-1zM11 0h1v1h-1zM12 0h1v1h-1zM13 0h1v1h-1zM14 0h1v1h-1zM15 0h1v1h-1zM17 0h1v1h-1zM20 0h1v1h-1zM22 0h1v1h-1zM23 0h1v1h-1zM24 0h1v1h-1zM25 0h1v1h-1zM26 0h1v1h-1zM27 0h1v1h-1zM28 0h1v1h-1zM0 1h1v1h-1zM6 1h1v1h-1zM10 1h1v1h-1zM11 1h1v1h-1zM15 1h1v1h-1zM17 1h1v1h-1zM20 1h1v1h-1zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h1v1h-1zM3 2h1v1h-1zM4 2h1v1h-1zM6 2h1v1h-1zM8 2h1v1h-1zM9 2h1v1h-1zM10 2h1v1h-1zM13 2h1v1h-1zM17 2h1v1h-1zM18 2h1v1h-1zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h1v1h-1zM25 2h1v1h-1zM26 2h1v1h-1zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h1v1h-1zM3 3h1v1h-1zM4 3h1v1h-1zM6 3h1v1h-1zM10 3h1v1h-1zM12 3h1v1h-1zM15 3h1v1h-1zM16 3h1v1h-1zM17 3h1v1h-1zM19 3h1v1h-1zM22 3h1v1h-1zM24 3h1v1h-1zM25 3h1v1h-1zM26 3h1v1h-1zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h1v1h-1zM3 4h1v1h-1zM4 4h1v1h-1zM6 4h1v1h-1zM12 4h1v1h-1zM15 4h1v1h-1zM16 4h1v1h-1zM22 4h1v1h-1zM24 4h1v1h-1zM25 4h1v1h-1zM26 4h1v1h-1zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h1v1h-1zM9 5h1v1h-1zM10 5h1v1h-1zM12 5h1v1h-1zM13 5h1v1h-1zM14 5h1v1h-1zM16 5h1v1h-1zM17 5h1v1h-1zM18 5h1v1h-1zM20 5h1v1h-1zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h1v1h-1zM1 6h1v1h-1zM2 6h1v1h-1zM3 6h1v1h-1zM4 6h1v1h-1zM5 6h1v1h-1zM6 6h1v1h-1zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h1v1h-1zM23 6h1v1h-1zM24 6h1v1h-1zM25 6h1v1h-1zM26 6h1v1h-1zM27 6h1v1h-1zM28 6h1v1h-1zM13 7h1v1h-1zM18 7h1v1h-1zM19 7h1v1h-1zM20 7h1v1h-1zM0 8h1v1h-1zM2 8h1v1h-1zM6 8h1v1h-1zM7 8h1v1h-1zM13 8h1v1h-1zM15 8h1v1h-1zM16 8h1v1h-1zM19 8h1v1h-1zM23 8h1v1h-1zM26 8h1v1h-1zM28 8h1v1h-1zM1 9h1v1h-1zM3 9h1v1h-1zM5 9h1v1h-1zM7 9h1v1h-1zM12 9h1v1h-1zM16 9h1v1h-1zM18 9h1v1h-1zM19 9h1v1h-1zM22 9h1v1h-1zM23 9h1v1h-1zM27 9h1v1h-1zM28 9h1v1h-1zM0 10h1v1h-1zM1 10h1v1h-1zM2 10h1v1h-1zM6 10h1v1h-1zM7 10h1v1h-1zM9 10h1v1h-1zM10 10h1v1h-1zM13 10h1v1h-1zM14 10h1v1h-1zM16 10h1v1h-1zM18 10h1v1h-1zM19 10h1v1h-1zM21 10h1v1h-1zM22 10h1v1h-1zM23 10h1v1h-1zM24 10h1v1h-1zM25 10h1v1h-1zM26 10h1v1h-1zM28 10h1v1h-1zM0 11h1v1h-1zM4 11h1v1h-1zM5 11h1v1h-1zM9 11h1v1h-1zM10 11h1v1h-1zM11 11h1v1h-1zM14 11h1v1h-1zM15 11h1v1h-1zM16 11h1v1h-1zM18 11h1v1h-1zM19 11h1v1h-1zM20 11h1v1h-1zM21 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM1 12h1v1h-1zM3 12h1v1h-1zM4 12h1v1h-1zM5 12h1v1h-1zM6 12h1v1h-1zM7 12h1v1h-1zM10 12h1v1h-1zM11 12h1v1h-1zM13 12h1v1h-1zM14 12h1v1h-1zM18 12h1v1h-1zM19 12h1v1h-1zM21 12h1v1h-1zM22 12h1v1h-1zM23 12h1v1h-1zM28 12h1v1h-1zM0 13h1v1h-1zM1 13h1v1h-1zM3 13h1v1h-1zM7 13h1v1h-1zM11 13h1v1h-1zM13 13h1v1h-1zM14 13h1v1h-1zM17 13h1v1h-1zM18 13h1v1h-1zM19 13h1v1h-1zM20 13h1v1h-1zM22 13h1v1h-1zM23 13h1v1h-1zM27 13h1v1h-1zM28 13h1v1h-1zM1 14h1v1h-1zM4 14h1v1h-1zM6 14h1v1h-1zM7 14h1v1h-1zM9 14h1v1h-1zM10 14h1v1h-1zM11 14h1v1h-1zM12 14h1v1h-1zM15 14h1v1h-1zM17 14h1v1h-1zM19 14h1v1h-1zM23 14h1v1h-1zM24 14h1v1h-1zM28 14h1v1h-1zM0 15h1v1h-1zM2 15h1v1h-1zM3 15h1v1h-1zM5 15h1v1h-1zM8 15h1v1h-1zM9 15h1v1h-1zM12 15h1v1h-1zM13 15h1v1h-1zM18 15h1v1h-1zM19 15h1v1h-1zM20 15h1v1h-1zM22 15h1v1h-1zM23 15h1v1h-1zM2 16h1v1h-1zM3 16h1v1h-1zM5 16h1v1h-1zM6 16h1v1h-1zM7 16h1v1h-1zM8 16h1v1h-1zM10 16h1v1h-1zM11 16h1v1h-1zM13 16h1v1h-1zM15 16h1v1h-1zM16 16h1v1h-1zM20 16h1v1h-1zM22 16h1v1h-1zM28 16h1v1h-1zM2 17h1v1h-1zM4 17h1v1h-1zM7 17h1v1h-1zM9 17h1v1h-1zM10 17h1v1h-1zM12 17h1v1h-1zM16 17h1v1h-1zM18 17h1v1h-1zM19 17h1v1h-1zM22 17h1v1h-1zM23 17h1v1h-1zM26 17h1v1h-1zM27 17h1v1h-1zM28 17h1v1h-1zM0 18h1v1h-1zM1 18h1v1h-1zM2 18h1v1h-1zM5 18h1v1h-1zM6 18h1v1h-1zM7 18h1v1h-1zM9 18h1v1h-1zM10 18h1v1h-1zM11 18h1v1h-1zM13 18h1v1h-1zM14 18h1v1h-1zM16 18h1v1h-1zM17 18h1v1h-1zM19 18h1v1h-1zM22 18h1v1h-1zM24 18h1v1h-1zM25 18h1v1h-1zM28 18h1v1h-1zM4 19h1v1h-1zM8 19h1v1h-1zM14 19h1v1h-1zM15 19h1v1h-1zM16 19h1v1h-1zM24 19h1v1h-1zM0 20h1v1h-1zM1 20h1v1h-1zM3 20h1v1h-1zM5 20h1v1h-1zM6 20h1v1h-1zM9 20h1v1h-1zM12 20h1v1h-1zM13 20h1v1h-1zM14 20h1v1h-1zM16 20h1v1h-1zM19 20h1v1h-1zM20 20h1v1h-1zM21 20h1v1h-1zM22 20h1v1h-1zM23 20h1v1h-1zM24 20h1v1h-1zM25 20h1v1h-1zM27 20h1v1h-1zM8 21h1v1h-1zM9 21h1v1h-1zM12 21h1v1h-1zM13 21h1v1h-1zM14 21h1v1h-1zM17 21h1v1h-1zM19 21h1v1h-1zM20 21h1v1h-1zM24 21h1v1h-1zM25 21h1v1h-1zM26 21h1v1h-1zM28 21h1v1h-1zM0 22h1v1h-1zM1 22h1v1h-1zM2 22h1v1h-1zM3 22h1v1h-1zM4 22h1v1h-1zM5 22h1v1h-1zM6 22h1v1h-1zM8 22h1v1h-1zM9 22h1v1h-1zM10 22h1v1h-1zM12 22h1v1h-1zM15 22h1v1h-1zM16 22h1v1h-1zM17 22h1v1h-1zM18 22h1v1h-1zM20 22h1v1h-1zM22 22h1v1h-1zM24 22h1v1h-1zM28 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM10 23h1v1h-1zM12 23h1v1h-1zM13 23h1v1h-1zM18 23h1v1h-1zM19 23h1v1h-1zM20 23h1v1h-1zM24 23h1v1h-1zM27 23h1v1h-1zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h1v1h-1zM3 24h1v1h-1zM4 24h1v1h-1zM6 24h1v1h-1zM9 24h1v1h-1zM10 24h1v1h-1zM11 24h1v1h-1zM12 24h1v1h-1zM13 24h1v1h-1zM16 24h1v1h-1zM19 24h1v1h-1zM20 24h1v1h-1zM21 24h1v1h-1zM22 24h1v1h-1zM23 24h1v1h-1zM24 24h1v1h-1zM25 24h1v1h-1zM0 25h1v1h-1zM2 25h1v1h-1zM3 25h1v1h-1zM4 25h1v1h-1zM6 25h1v1h-1zM13 25h1v1h-1zM15 25h1v1h-1zM16 25h1v1h-1zM18 25h1v1h-1zM19 25h1v1h-1zM20 25h1v1h-1zM21 25h1v1h-1zM24 25h1v1h-1zM25 25h1v1h-1zM26 25h1v1h-1zM27 25h1v1h-1zM0 26h1v1h-1zM2 26h1v1h-1zM3 26h1v1h-1zM4 26h1v1h-1zM6 26h1v1h-1zM8 26h1v1h-1zM9 26h1v1h-1zM11 26h1v1h-1zM13 26h1v1h-1zM14 26h1v1h-1zM15 26h1v1h-1zM18 26h1v1h-1zM21 26h1v1h-1zM24 26h1v1h-1zM27 26h1v1h-1zM28 26h1v1h-1zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h1v1h-1zM10 27h1v1h-1zM11 27h1v1h-1zM15 27h1v1h-1zM18 27h1v1h-1zM20 27h1v1h-1zM21 27h1v1h-1zM23 27h1v1h-1zM25 27h1v1h-1zM0 28h1v1h-1zM1 28h1v1h-1zM2 28h1v1h-1zM3 28h1v1h-1zM4 28h1v1h-1zM5 28h1v1h-1zM6 28h1v1h-1zM8 28h1v1h-1zM15 28h1v1h-1zM16 28h1v1h-1zM19 28h1v1h-1zM20 28h1v1h-1zM22 28h1v1h-1zM25 28h1v1h-1zM28 28h1v1h-1z"/></symbol>
+</svg>
+
+<div class="doc">
+
+<h2>A · Die Karte für den Gruppenchat</h2>
+
+<div class="rowx">
+  <div class="col">
+    <div data-card="main"></div>
+    <p class="cap">Die neue Karte, 1080 × 1350, nur für „Als Bild &amp; Text teilen“: der Tag und die Frage, die Optionen als nummerierte Zeilen nach Uhrzeit, unten der Link zum Abtippen.</p>
+  </div>
+  <div class="col">
+    <div data-land="main"></div>
+    <p class="cap">Die Karte von heute, 1200 × 630, mit demselben Plan: Sie bleibt das Vorschaubild für den Link, weil ein Hochformat dort beschnitten würde.</p>
+    <div class="u18">
+      <span class="pc-d"><b>4+</b>Runde aufs Haus</span>
+      <span class="pc-d"><b>4+</b>Runde Limo aufs Haus</span>
+    </div>
+    <p class="cap">Die Deal-Marke auf der Karte: links, wenn die planende Person 18 oder älter ist, rechts die alkoholfreie Fassung des Deals für unter 18.</p>
+  </div>
+</div>
+
+<div class="rowx">
+  <div class="col">
+    <div class="chat">
+      <span class="day">Heute</span>
+      <div class="bub lnk">
+        <div class="pv"><div data-land="main"></div><div><b>Wer ist mitda?</b><small>mitda.de</small></div></div>
+        <a>https://mitda.de/v/k3x9</a><span class="time">19:42 <span class="ic">done_all</span></span>
+      </div>
+    </div>
+    <p class="cap">„Link zur Abstimmung teilen“: Der Link kommt mit der Querformat-Karte als Vorschau an, ein Tipp darauf öffnet die Abstimmung.</p>
+  </div>
+  <div class="col">
+    <div class="chat">
+      <span class="day">Heute</span>
+      <div class="bub pic"><div data-card="main" id="inchat"></div><span class="time">19:42 <span class="ic">done_all</span></span></div>
+      <div class="bub txt">Was machen wir? 🗳️
+1) Tischtennis-Turnier @ Atomino – Fr., 19:00, 3 €
+2) Kneipenquiz @ Weltecho – Fr., 20:00, Kostenlos, ab 4 Personen: Runde aufs Haus
+3) Karaoke-Nacht @ Flowerpower – Fr., 21:00, 5 €
+(Tipp: als WhatsApp-Umfrage einfügen)
+Oder direkt abstimmen: <a>https://mitda.de/v/k3x9</a><span class="time">19:42 <span class="ic">done_all</span></span></div>
+    </div>
+    <p class="cap">„Als Bild &amp; Text teilen“: Die Hochformat-Karte mit dem eingefügten Text darunter, die Nummern auf dem Bild sind die Nummern im Text. <span id="minpx"></span></p>
+  </div>
+</div>
+
+<div class="rowx">
+  <div class="col">
+    <div data-card="two"></div>
+    <p class="cap">Zwei Optionen: Die Zeilen verteilen sich über die Höhe, es bleibt kein Loch.</p>
+  </div>
+  <div class="col">
+    <div data-card="four"></div>
+    <p class="cap">Fünf Optionen: Die Karte zeigt höchstens vier und so viele, wie hineinpassen, der Rest wird zu „+ n weitere im Link“.</p>
+  </div>
+</div>
+
+<div class="rowx">
+  <div class="col">
+    <div data-card="place"></div>
+    <p class="cap">Ein Place als Option: die Uhrzeit des Plans, seine Art und seine Preisstufe, kein zweiter Place-Name.</p>
+  </div>
+  <div class="col">
+    <div data-card="long"></div>
+    <p class="cap">Lange Titel: Ein Titel, der in seiner Größe nicht in zwei Zeilen passt, wird eine Stufe kleiner gesetzt und erst dann nach zwei Zeilen gekürzt, nie mit einem Komma vor den Auslassungspunkten.</p>
+  </div>
+</div>
+
+<h2>B · Das Schild mit QR-Code</h2>
+
+<div class="ctl"><button aria-pressed="false" onclick="var d=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',d);document.querySelectorAll('.m').forEach(function(e){e.classList.toggle('dark',d)})">Dark</button></div>
+
+<div class="rowx">
+  <div class="col m">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>9:41</span><span class="sys"><span class="ic">signal_cellular_alt</span><span class="ic">wifi</span><i class="bat"></i></span></div>
+      <div class="nav"><b>Place</b></div>
+      <div class="card tile">
+        <div class="hd"><span class="thumb"></span><span><span class="t-hl" style="display:block">Weltecho</span><span class="t-sub">Annaberger Straße 24, Chemnitz</span></span></div>
+        <div class="facts">
+          <div class="fact"><span class="t-cap"><span class="ic">check</span>Öffnungszeiten<span class="ic acc">chevron_right</span></span><b>Di.–Sa. 18–1</b></div>
+          <div class="fact"><span class="t-cap"><span class="ic">check</span>Kategorien<span class="ic acc">chevron_right</span></span><b>Bar, Kultur</b></div>
+          <div class="fact"><span class="t-cap"><span class="ic">check</span>Adresse<span class="ic acc">chevron_right</span></span><b>Annaberger Str. 24</b></div>
+          <div class="fact"><span class="t-cap"><span class="ic">check</span>Beschreibung<span class="ic acc">chevron_right</span></span><b>Bar, Kino, Bühne</b></div>
+        </div>
+      </div>
+      <div class="card">
+        <div class="lr"><span class="ic">visibility</span><span class="tx t-hl">Öffentliche Seite ansehen</span><span class="ic acc">chevron_right</span></div>
+        <div class="lr"><span class="ic">ios_share</span><span class="tx t-hl">Link zum Place teilen</span><span class="ic acc">chevron_right</span></div>
+        <div class="lr"><span class="ic">content_copy</span><span class="tx t-hl">Link kopieren</span><span class="ic acc">chevron_right</span></div>
+        <div class="lr"><span class="ic">qr_code_2</span><span class="tx"><span class="t-hl">Schild mit QR-Code</span><span class="t-sub">Für Tür oder Tisch, zum Ausdrucken</span></span><span class="ic acc">chevron_right</span></div>
+      </div>
+      <div>
+        <div class="sech">Presse &amp; Posts</div>
+        <div class="card"><div class="lr"><span class="ic">add</span><span class="tx t-hl">Link hinzufügen</span><span class="ic acc">add</span></div></div>
+      </div>
+      <div class="tabs"><span><span class="ic">today</span>Heute</span><span><span class="ic">event</span>Programm</span><span><span class="ic">chat_bubble</span>Nachrichten</span><span class="on"><span class="ic">storefront</span>Place</span></div>
+    </div></div>
+    <p class="cap">Mein Place, die Seite „Place“: Die neue Zeile ist die vierte in der Gruppe mit dem öffentlichen Link, nach Ansehen, Teilen und Kopieren.</p>
+  </div>
+
+  <div class="col m">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>9:41</span><span class="sys"><span class="ic">signal_cellular_alt</span><span class="ic">wifi</span><i class="bat"></i></span></div>
+      <div class="nav"><span class="glass"><span class="ic">chevron_left</span></span><b>Schild mit QR-Code</b></div>
+      <div class="seg"><span class="on">Tür</span><span>Tisch</span></div>
+      <div class="well"><div data-paper="tuer" style="width:182px"></div></div>
+      <div>
+        <div class="sech">Scans<span class="t-sub">letzte 30 Tage</span></div>
+        <div class="stats">
+          <div class="stat"><b>41</b><span class="t-sub">Tür</span></div>
+          <div class="stat"><b>17</b><span class="t-sub">Tisch</span></div>
+        </div>
+      </div>
+      <div class="card"><div class="lr"><span class="ic">print</span><span class="tx"><span class="t-hl">Schwarz-weiß</span><span class="t-sub">Für Drucker ohne Farbe</span></span><span class="sw"></span></div></div>
+      <div class="bar"><span class="go"><span class="ic" style="font-size:20px">print</span>Drucken</span></div>
+    </div></div>
+    <p class="cap">Die Schild-Seite auf „Tür“: das A4-Blatt, wie es gedruckt wird, darunter die Scans beider Schilder in einer Reihe und ein fester Knopf.</p>
+  </div>
+</div>
+
+<div class="rowx">
+  <div class="col m">
+    <div class="ph"><div class="scr">
+      <div class="sb"><span>9:41</span><span class="sys"><span class="ic">signal_cellular_alt</span><span class="ic">wifi</span><i class="bat"></i></span></div>
+      <div class="nav"><span class="glass"><span class="ic">chevron_left</span></span><b>Schild mit QR-Code</b></div>
+      <div class="seg"><span>Tür</span><span class="on">Tisch</span></div>
+      <div class="well"><div data-paper="tisch" style="width:138px"></div></div>
+      <div>
+        <div class="sech">Scans<span class="t-sub">letzte 30 Tage</span></div>
+        <div class="none">Noch keine Scans. Häng’s auf.</div>
+      </div>
+      <div class="card"><div class="lr"><span class="ic">print</span><span class="tx"><span class="t-hl">Schwarz-weiß</span><span class="t-sub">Für Drucker ohne Farbe</span></span><span class="sw"></span></div></div>
+      <div class="bar"><span class="go"><span class="ic" style="font-size:20px">print</span>Drucken</span></div>
+    </div></div>
+    <p class="cap">Die Schild-Seite auf „Tisch“ vor dem ersten Scan: dieselbe Gestaltung als A6-Karte, und ein Satz an der Stelle der Zahlen.</p>
+  </div>
+
+  <div class="col m">
+    <div class="cut">
+      <div class="card"><div class="lr"><span class="ic">print</span><span class="tx"><span class="t-hl">Schwarz-weiß</span><span class="t-sub">Für Drucker ohne Farbe</span></span><span class="sw on"></span></div></div>
+    </div>
+    <p class="cap">Der Schalter „Schwarz-weiß“ an: Nur er ändert das Aussehen des Schilds, für Tür und Tisch gleich.</p>
+    <div class="cut" style="margin-top:18px">
+      <div class="card">
+        <div class="lr"><span class="ic">visibility_off</span><span class="tx"><span class="t-hl">Noch nicht live</span><span class="t-sub">Wir setzen deinen Place auf die Karte und schalten ihn frei. Danach findest du hier den Link zum Teilen. Dein Profil kannst du jetzt schon ausfüllen.</span></span></div>
+        <div class="lr"><span class="ic" style="color:var(--l3)">qr_code_2</span><span class="tx"><span class="t-hl" style="color:var(--l2)">Schild mit QR-Code</span><span class="t-sub">Geht, sobald dein Place live ist.</span></span></div>
+      </div>
+    </div>
+    <p class="cap">Ein Place, der noch nicht live ist: Die Zeile steht schon da, ohne Pfeil und mit dem Hinweis.</p>
+    <div class="cut" style="margin-top:18px">
+      <div class="sech">Zahlen</div>
+      <div class="stats">
+        <div class="stat"><b>12</b><span class="t-sub">heute</span></div>
+        <div class="stat"><b>47</b><span class="t-sub">in 7 Tagen</span></div>
+        <div class="stat"><b>163</b><span class="t-sub">in 30 Tagen</span></div>
+        <div class="stat"><b>58</b><span class="t-sub">Schild-Scans in 30 Tagen</span></div>
+      </div>
+    </div>
+    <p class="cap">„Heute“, der Block „Zahlen“: Die vierte Kachel ist neu und erscheint erst, wenn ein Schild gescannt wurde.</p>
+  </div>
+</div>
+
+<div class="rowx">
+  <div style="flex:1 1 280px;max-width:330px">
+    <div class="paper"><div data-paper="tuer"></div></div>
+    <p class="cap">Das Schild für die Tür, A4 hoch: die Frage, ein Satz, der Code auf Weiß mit seinem Rand, darunter klein die Adresse zum Abtippen, oben die Wortmarke.</p>
+  </div>
+  <div style="flex:1 1 200px;max-width:232px">
+    <div class="paper"><div data-paper="tisch"></div></div>
+    <p class="cap">Das Schild für den Tisch, A6: dasselbe Blatt in halber Größe mit eigenem Code (hier größer als maßstäblich gezeichnet, damit der Code lesbar ist).</p>
+  </div>
+</div>
+
+<div class="rowx">
+  <div style="flex:1 1 280px;max-width:330px">
+    <div class="paper"><div data-paper="tuer bw"></div></div>
+    <p class="cap">Das Tür-Schild mit „Schwarz-weiß“: Tinte auf Weiß, kein Grund, der im Drucker grau wird.</p>
+  </div>
+  <div style="flex:1 1 200px;max-width:232px">
+    <div class="paper"><div data-paper="tisch bw"></div></div>
+    <p class="cap">Das Tisch-Schild mit „Schwarz-weiß“.</p>
+  </div>
+</div>
+
+</div>
+
+<script>
+(function () {
+  var WM = 'viewBox="0 0 3780 1024" role="img" aria-label="mitda"><use href="#wm"/></svg>';
+  var pong = { t: 'Tischtennis-Turnier', m: '19:00 · Atomino · 3 €', l: 'Fr., 19:00 · Atomino · 3 €' };
+  var quiz = { t: 'Kneipenquiz', m: '20:00 · Weltecho · Kostenlos', d: 'Runde aufs Haus', l: 'Fr., 20:00 · Weltecho · Kostenlos · ab 4: Runde aufs Haus' };
+  var karaoke = { t: 'Karaoke-Nacht', m: '21:00 · Flowerpower · 5 €', l: 'Fr., 21:00 · Flowerpower · 5 €' };
+  // Every plan in the order of its times, as the pasted text numbers them.
+  var plans = {
+    main: { options: [pong, quiz, karaoke] },
+    two: { options: [quiz, karaoke] },
+    four: { options: [pong, quiz, { t: 'Lesebühne', m: '20:00 · Lokomov · ab 6 €' }, karaoke], more: '1 weitere' },
+    place: { options: [{ t: 'Satir', m: '20:00 · Bar · €€', d: 'Einer geht aufs Haus' }, quiz, { t: 'Aaltra', m: '20:00 · Kneipe · €' }] },
+    long: { options: [
+      { t: 'Feierabendkonzert der Robert-Schumann-Philharmonie', m: '19:00 · Stadthalle · ab 12 €' },
+      { t: 'Offene Bühne für Liedermacherinnen, Songwriter und alle dazwischen', m: '20:00 · Weltecho · Kostenlos', d: 'Runde aufs Haus' },
+      { t: 'Kneipenquiz im Weltecho', m: '20:00 · Weltecho · Kostenlos' },
+    ] },
+  };
+  function portrait(p) {
+    return '<div class="pc"><div class="pc-in' + (p.options.length < 4 ? ' lg' : '') + '"><svg class="pc-wm" ' + WM +
+      '<div class="pc-h">Fr., 11.12.<br>Wer ist mitda?</div><div class="pc-list">' +
+      p.options.map(function (o, i) {
+        return '<div class="pc-o"><span class="pc-n">' + (i + 1) + '</span><div><div class="pc-t" data-full="' + o.t + '">' + o.t + '</div><div class="pc-m">' + o.m + '</div>' +
+          (o.d ? '<span class="pc-d"><b>4+</b>' + o.d + '</span>' : '') + '</div></div>';
+      }).join('') +
+      (p.more ? '<div class="pc-more">+ ' + p.more + ' im Link</div>' : '') +
+      '</div><div class="pc-f"><div class="pc-go">Abstimmen: mitda.de/v/k3x9</div><div class="pc-m">Geht ohne App.</div></div></div></div>';
+  }
+  function landscape(p) {
+    return '<div class="lc"><div class="lc-in"><svg ' + WM + '<div class="lc-h">Wer ist mitda?</div><div class="lc-list">' +
+      p.options.map(function (o, i) {
+        return '<div class="lc-o"><span class="lc-n">' + (i + 1) + '</span><div><div class="lc-t">' + o.t + '</div><div class="lc-m">' + o.l + '</div></div></div>';
+      }).join('') + '</div></div></div>';
+  }
+  function paper(kind) {
+    var parts = kind.split(' ');
+    return '<div class="pp' + (parts[1] ? ' bw' : '') + '"><div class="pp-in"><svg class="pp-wm" ' + WM +
+      '<div class="pp-h">Was geht<br>hier?</div><div class="pp-l">Programm und Öffnungszeiten vom Weltecho. Ohne App.</div>' +
+      '<svg class="pp-qr" viewBox="0 0 37 37" role="img" aria-label="QR-Code"><use href="#qr-' + parts[0] + '"/></svg><div class="pp-a">mitda.de/p/weltecho</div></div></div>';
+  }
+  // A title that does not fit two lines at its size goes one step down; if it still does not fit, it loses words until it
+  // does, and whatever punctuation is left at the cut goes before the ellipsis is set.
+  function fit() {
+    document.querySelectorAll('.pc-t').forEach(function (el) {
+      el.classList.remove('sm');
+      el.textContent = el.dataset.full;
+      var over = function () { return el.scrollHeight > parseFloat(getComputedStyle(el).lineHeight) * 2 + 1; };
+      if (!over()) return;
+      el.classList.add('sm');
+      var full = el.dataset.full, n = full.length;
+      var cut = function (k) { el.textContent = full.slice(0, k).replace(/[\s,;:.–-]+$/, '') + '…'; };
+      while (over() && n > 1) cut(--n);
+      // Back to the end of a word or of a hyphenated part, so no word is cut in the middle.
+      var b = Math.max(full.lastIndexOf(' ', n), full.lastIndexOf('-', n));
+      if (b > n - 14) cut(b);
+    });
+    var min = Infinity;
+    document.querySelectorAll('#inchat .pc-m, #inchat .pc-d, #inchat .pc-more').forEach(function (el) { min = Math.min(min, parseFloat(getComputedStyle(el).fontSize)); });
+    document.getElementById('minpx').textContent = 'Die kleinste Schrift in dieser Blase ist ' + min.toFixed(1).replace('.', ',') + ' px hoch (die Deal-Marke).';
+  }
+  document.querySelectorAll('[data-card]').forEach(function (e) { e.innerHTML = portrait(plans[e.dataset.card]); });
+  document.querySelectorAll('[data-land]').forEach(function (e) { e.innerHTML = landscape(plans[e.dataset.land]); });
+  document.querySelectorAll('[data-paper]').forEach(function (e) { e.innerHTML = paper(e.dataset.paper); });
+  fit();
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(fit);
+  window.addEventListener('load', fit);
+  window.addEventListener('resize', fit);
+})();
+</script>
+</html>

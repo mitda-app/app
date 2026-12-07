@@ -13,11 +13,11 @@ import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Page, PageTitle } from '@/components/page';
 import { Appear, skeletonOut } from '@/components/motion';
 import { Message, VisibleCenter } from '@/components/screen-state';
+import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
 import { noBarTitle, space, touchTarget } from '@/constants/theme';
-import { useGate } from '@/hooks/use-nudge';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -77,7 +77,6 @@ export function CrewVisibleSwitch({ visible }: { visible: boolean }) {
 /** /crew: tonight (my switch, who is out) and the crew's plans, who is in your crew, take someone out, the visibility switch. */
 export function CrewScreen() {
   const router = useRouter();
-  const gate = useGate();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const list = useQuery(api.crew.list, isAuthenticated ? {} : 'skip');
   const remove = useMutation(api.crew.remove);
@@ -115,14 +114,7 @@ export function CrewScreen() {
           <Skeleton height={touchTarget * 2} />
         </Animated.View>
       ) : !list ? (
-        <VisibleCenter tabBar={false}>
-          <Message
-            icon="lips-sofa"
-            title={t('social.crew.guestTitle')}
-            body={t('social.crew.guest')}
-            action={{ label: t('social.crew.signIn'), onPress: () => gate('plan'), variant: 'filled' }}
-          />
-        </VisibleCenter>
+        <SignIn intro={t('social.crew.guest')} />
       ) : (
         <>
           {crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={crewNow.upcoming} tonight={tonight} titled /> : null}
@@ -135,7 +127,7 @@ export function CrewScreen() {
                 icon="lips-sofa"
                 title={t('social.crew.emptyTitle')}
                 body={t('social.crew.empty')}
-                action={{ label: t('social.crew.toFeed'), onPress: () => router.navigate('/') }}
+                action={{ label: t('common.toFeed'), onPress: () => router.navigate('/') }}
               />
             </VisibleCenter>
           ) : (
@@ -151,14 +143,14 @@ export function CrewScreen() {
                         <Button
                           variant="plain"
                           tone="destructive"
-                          label={t('social.crew.remove')}
+                          label={t('common.remove')}
                           accessibilityLabel={t('social.crew.removeLabel', { name: m.name })}
                           onPress={() =>
                             confirm({
                               title: t('social.crew.removeTitle'),
                               body: t('social.crew.removeConfirm', { name: m.name }),
-                              action: t('social.crew.remove'),
-                              cancel: t('social.crew.cancel'),
+                              action: t('common.remove'),
+                              cancel: t('common.cancel'),
                               onConfirm: () => run(() => remove({ userId: m._id }), t('social.crew.removed', { name: m.name })),
                             })
                           }

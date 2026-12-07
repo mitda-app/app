@@ -75,13 +75,13 @@ export function TeamMemberSheet() {
   if (asking) {
     return (
       <Sheet
-        title={t('manage.team.remove')}
+        title={t('common.remove')}
         body={t('manage.team.removeConfirm', { name })}
         actions={
           <Button
             variant="tonal"
             tone="destructive"
-            label={t('manage.team.remove')}
+            label={t('common.remove')}
             onPress={() => {
               close();
               void act(() => removeMember({ organizerId, membershipId: member.membershipId }), t('manage.team.removed', { name }));
@@ -95,7 +95,7 @@ export function TeamMemberSheet() {
     <Sheet
       title={name}
       body={t(`manage.team.roleHint.${member.role}`)}
-      actions={member.isMe ? undefined : <Button variant="plain" tone="destructive" icon="trash" label={t('manage.team.remove')} onPress={() => setAsking(true)} />}>
+      actions={member.isMe ? undefined : <Button variant="plain" tone="destructive" icon="trash" label={t('common.remove')} onPress={() => setAsking(true)} />}>
       <Segmented options={ROLE_OPTIONS} value={member.role} onChange={(role) => act(() => setRole({ organizerId, membershipId: member.membershipId, role }), t('manage.team.roleChanged'))} />
     </Sheet>
   );

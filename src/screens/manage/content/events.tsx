@@ -21,8 +21,8 @@ import { Touchable } from '@/components/touchable';
 import { colors, duration, ease, radius, space, touchTarget } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
-import { i18n, t } from '@/i18n';
-import { formatLong, formatTime } from '@/utils/format';
+import { t } from '@/i18n';
+import { formatDay, formatDayLong, formatDayMonth, formatLong, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { startOfDay, toYmd } from '@/utils/manage-dates';
 
@@ -37,10 +37,6 @@ const FILTERS = (['live', 'review', 'draft', 'past'] as const).map((value) => ({
 const matches = (e: Row, filter: Filter) =>
   filter === 'review' ? !!e.review : filter === 'draft' ? e.status === 'draft' && !e.review : filter === 'live' ? e.status === 'published' && !e.review : true;
 
-// Device-local days, like the forms' date fields (src/utils/manage-dates.ts).
-const weekdayFmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'short' });
-const dateFmt = new Intl.DateTimeFormat(i18n.locale, { day: 'numeric', month: 'short' });
-const longDayFmt = new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', day: 'numeric', month: 'long' });
 // How far a sideways swipe on the week has to travel to count.
 const SWIPE = touchTarget * 1.5;
 
@@ -150,7 +146,7 @@ export function ManageEvents({ org }: { org: string }) {
             </View>
             <Swap id={week} style={{ flex: 1 }}>
               <ThemedText variant="headline" accessibilityLiveRegion="polite" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-                {`${dateFmt.format(week)} – ${dateFmt.format(days[6])}`}
+                {`${formatDayMonth(week)}–${formatDayMonth(days[6])}`}
               </ThemedText>
             </Swap>
             <IconButton variant="plain" icon="chevron" iconSize="body" label={t('manage.content.nextWeek')} onPress={() => move(1)} />
@@ -172,7 +168,7 @@ export function ManageEvents({ org }: { org: string }) {
                         key={ms}
                         accessibilityRole="button"
                         accessibilityState={{ selected }}
-                        accessibilityLabel={`${longDayFmt.format(ms)}, ${t(count === 0 ? 'manage.content.dayFree' : 'manage.content.dayCount', { count })}`}
+                        accessibilityLabel={`${formatDayLong(ms)}, ${t(count === 0 ? 'manage.content.dayFree' : 'manage.content.dayCount', { count })}`}
                         accessibilityHint={free ? t('manage.content.dayFreeHint') : undefined}
                         onPress={() => {
                           // A second tap on a free day opens the form for that date.
@@ -199,7 +195,7 @@ export function ManageEvents({ org }: { org: string }) {
                           }}
                         />
                         <ThemedText variant="caption" tone="secondaryLabel">
-                          {weekdayFmt.format(ms)}
+                          {formatDay(ms)}
                         </ThemedText>
                         <ThemedText variant="headline" tone={ms === today ? 'accent' : 'label'} style={{ fontVariant: ['tabular-nums'] }}>
                           {new Date(ms).getDate()}
@@ -249,7 +245,7 @@ export function ManageEvents({ org }: { org: string }) {
           ) : day < today && past === undefined ? (
             <ProgramSkeleton rowsOnly />
           ) : dayEvents.length > 0 ? (
-            <Section title={longDayFmt.format(day)}>
+            <Section title={formatDayLong(day)}>
               {dayEvents.map((e, i) => (
                 <EventRow key={e._id} e={e} index={i} onPress={go(`event/${e._id}`)} trailing={skipAction(e)} />
               ))}
@@ -259,11 +255,11 @@ export function ManageEvents({ org }: { org: string }) {
             // Nothing planned at all: the first step, not an empty day.
             <Message icon="calendar" title={t('manage.content.noUpcoming')} body={t('manage.content.programEmpty')} action={{ label: t('manage.content.newEvent'), onPress: newOn(day) }} />
           ) : day >= today ? (
-            <Section title={longDayFmt.format(day)}>
+            <Section title={formatDayLong(day)}>
               <ListRow icon="add" title={t('manage.content.dayFreeAdd')} subtitle={t('manage.content.dayFreeSub')} onPress={newOn(day)} />
             </Section>
           ) : (
-            <Message icon="history" title={longDayFmt.format(day)} body={t('manage.content.dayPast')} action={{ label: t('manage.content.thisWeek'), onPress: toToday }} />
+            <Message icon="history" title={formatDayLong(day)} body={t('manage.content.dayPast')} action={{ label: t('manage.content.thisWeek'), onPress: toToday }} />
           )}
         </Swap>
       </Animated.View>

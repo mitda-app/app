@@ -62,14 +62,14 @@ export function ReportSheet(props: { kind: ReportKind; id: string; name?: string
   };
   const reasons =
     props.kind === 'round'
-      ? ROUND_REASONS.map((r) => ({ value: r as string, label: t(`social.rounds.reason.${r}`) }))
+      ? ROUND_REASONS.map((r) => ({ value: r as string, label: t(`report.round.${r}`) }))
       : reasonsFor(props.kind).map((r) => ({ value: r as string, label: t(`report.reason.${r}`) }));
 
-  if (sent) return <ScreenMessage icon="message-bottle" title={t('report.thanks')} body={mail ? t('report.thanksMail') : undefined} action={{ label: t('common.back'), onPress: back }} />;
+  if (sent) return <ScreenMessage icon="message-bottle" title={t('report.thanks')} body={mail ? t('report.thanksMail') : undefined} action={{ label: t('common.goBack'), onPress: back }} />;
   const form = (
     // A page, not a sheet: a sheet can't scroll, so the keyboard covered the send button. Dragging down puts the keyboard away.
     <Page
-      title={props.kind === 'round' ? t('social.rounds.reportTitle', { name: props.name }) : t('report.title')}
+      title={props.kind === 'round' ? t('social.rounds.reportTitle', { name: props.name }) : t('report.link')}
       subtitle={props.kind === 'round' ? t('social.rounds.reportBody') : props.name ? t('report.bodyNamed', { name: props.name }) : t('report.body')}
       automaticallyAdjustKeyboardInsets
       keyboardDismissMode={process.env.EXPO_OS === 'ios' ? 'interactive' : 'on-drag'}>

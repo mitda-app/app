@@ -191,7 +191,7 @@ export function useHours(initial: Hours | null) {
                       setForm({ ...form, exceptions: withExceptions(form.exceptions, dates, draft.ranges) });
                       setDraft(undefined);
                     }}>
-                    <Button variant="plain" tone="secondaryLabel" label={t('hours.discard')} onPress={() => setDraft(undefined)} />
+                    <Button variant="plain" tone="secondaryLabel" label={t('common.discard')} onPress={() => setDraft(undefined)} />
                   </Submit>
                 </View>,
               ]

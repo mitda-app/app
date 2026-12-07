@@ -5,7 +5,7 @@ import type { api } from '@convex/_generated/api';
 import { compare, type Audience, type FlagRule, type FlagSpec, type FlagValue, type VariantResult } from '@convex/lib/flags';
 import { CITY_TZ, DAY, fromWallClock, wallClock } from '@convex/lib/time';
 import { i18n, t } from '@/i18n';
-import { formatDate, formatDay, formatTime } from '@/utils/format';
+import { formatDate } from '@/utils/format';
 
 import { clean } from './rule';
 
@@ -105,9 +105,6 @@ export function diffRows(spec: FlagSpec, before: FlagRule | null | undefined, af
 
 /** One line for a diff: "Anteil: 10 % → 20 %, Städte: alle → Chemnitz". */
 export const diffLine = (rows: DiffRow[]) => (rows.length ? rows.map((r) => `${r.label}: ${r.from} → ${r.to}`).join(', ') : f('logSame'));
-
-/** "Fr. 6.12.2026, 18:00", Berlin time. */
-export const whenText = (ms: number) => `${formatDay(ms)} ${formatDate(ms)}, ${formatTime(ms)}`;
 
 /** The expiry cell: a date, or how soon; `soon` from 14 days before (the deploy check's grace starts then). */
 export function expiry(spec: FlagSpec, now: number): { text: string; soon: boolean } {

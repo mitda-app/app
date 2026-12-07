@@ -6,12 +6,14 @@ import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { WithAppBanner } from '@/components/app-banner';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { WebHomeMark } from '@/components/web-home-mark';
 import { colors, iconSize, markSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
@@ -121,7 +123,7 @@ export function useOffline(loading: boolean) {
  * @not An error that is not a missing connection (`Message` with its own words). A failed action (`StatusLine`, or a toast for row actions). A page for one entry (`DetailMissing` has it built in).
  */
 export function OfflineMessage({ onRetry }: { onRetry: () => void }) {
-  return <Message icon="offline" title={t('feed.errorTitle')} body={t('common.offline')} action={{ label: t('feed.retry'), onPress: onRetry }} />;
+  return <Message icon="offline" title={t('feed.errorTitle')} body={t('common.offline')} action={{ label: t('common.retry'), onPress: onRetry }} />;
 }
 
 /**
@@ -153,16 +155,37 @@ export function VisibleCenter({ children, aboveKeyboard = 0, tabBar = true }: { 
 }
 
 /**
+ * Web: what a page opened from a shared link keeps while it is only a message or a skeleton (PLATFORMS.md "Web rules"):
+ * the app banner, and the wordmark where the page's eyebrow has it. Native: the children alone.
+ */
+function LinkChrome({ on, children }: { on?: boolean; children: ReactNode }) {
+  if (!on) return children;
+  return (
+    // Both are web only: in the app this is the children alone.
+    <WithAppBanner>
+      <View style={{ padding: space.lg, paddingBottom: 0, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
+        <WebHomeMark />
+      </View>
+      {children}
+    </WithAppBanner>
+  );
+}
+
+/**
  * A message that is the whole screen: centred, so the art never sits under the status bar or the floating back button.
  * Its action is the screen's one way on, so it is `filled` unless the caller says otherwise (errors pass `tonal`).
- * @use A screen that has nothing but its message: signed out, not found, broken, nothing here yet. Same props as `Message`.
+ * @use A screen that has nothing but its message: signed out, not found, broken, nothing here yet. Same props as `Message`, plus `link` on a page opened from a shared link.
  * @not A message with other content above or below it (`Message`, in `VisibleCenter` on a tab root). A page whose one entry is loading or gone (`DetailMissing`).
  * @limit One per screen. It brings its own background and fills the screen.
  */
-export function ScreenMessage(props: Parameters<typeof Message>[0]) {
+export function ScreenMessage({ link, ...props }: Parameters<typeof Message>[0] & { /** A page opened from a shared link: on the web it keeps the app banner and the wordmark. */ link?: boolean }) {
   return (
-    <ThemedView style={{ flex: 1, justifyContent: 'center' }}>
-      <Message {...props} action={props.action && { variant: 'filled', ...props.action }} />
+    <ThemedView style={{ flex: 1 }}>
+      <LinkChrome on={link}>
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <Message {...props} action={props.action && { variant: 'filled', ...props.action }} />
+        </View>
+      </LinkChrome>
     </ThemedView>
   );
 }
@@ -171,24 +194,30 @@ export function ScreenMessage(props: Parameters<typeof Message>[0]) {
  * Detail-screen skeleton while loading (undefined), the error when that takes too long offline, or a not-found message (null).
  * @use Inside `DetailMissing` (`detail.tsx`) only, which fills in the words and the way home: the three states of a page for one entry that is loading or gone.
  * @not In a screen directly (`DetailMissing`). The loading state of an event or place page (`DetailSkeleton`). A list screen's states (`Skeleton` shaped like the list, `Message`, `OfflineMessage`).
- * @limit It clears the native bar's title and fills the screen.
+ * @limit It clears the native bar's title and fills the screen. On the web it carries the app banner and the wordmark.
  */
 export function DetailState({ loading, notFound }: { loading: boolean; notFound: { title: string; back: string; onBack: () => void } }) {
   const { offline, retry } = useOffline(loading);
   return (
-    <ThemedView style={{ flex: 1, justifyContent: loading && !offline ? undefined : 'center' }}>
-      <Stack.Screen options={{ title: '' }} />
-      {offline ? (
-        <OfflineMessage onRetry={retry} />
-      ) : loading ? (
-        <View style={{ padding: space.lg, gap: space.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
-          <Skeleton width="40%" height={16} />
-          <Skeleton width="80%" height={36} />
-          <Skeleton height={96} />
+    <ThemedView style={{ flex: 1 }}>
+      {/* Web: the wordmark is the way home, so no bar above it (its back button would sit on the mark). */}
+      <Stack.Screen options={{ title: '', headerShown: process.env.EXPO_OS !== 'web' }} />
+      <LinkChrome on>
+        <View style={{ flex: 1, justifyContent: loading && !offline ? undefined : 'center' }}>
+          {offline ? (
+            <OfflineMessage onRetry={retry} />
+          ) : loading ? (
+            <View style={{ padding: space.lg, gap: space.md, width: '100%', maxWidth: MaxContentWidth, alignSelf: 'center' }}>
+              <Skeleton width="40%" height={16} />
+              <Skeleton width="80%" height={36} />
+              <Skeleton height={96} />
+            </View>
+          ) : (
+            // The screen's one way on.
+            <Message icon="empty" title={notFound.title} action={{ label: notFound.back, onPress: notFound.onBack, variant: 'filled' }} />
+          )}
         </View>
-      ) : (
-        <Message icon="empty" title={notFound.title} action={{ label: notFound.back, onPress: notFound.onBack }} />
-      )}
+      </LinkChrome>
     </ThemedView>
   );
 }

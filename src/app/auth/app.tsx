@@ -2,9 +2,13 @@ import { useEffect } from 'react';
 
 import { useGoBack } from '@/components/sheet';
 import { ThemedView } from '@/components/themed-view';
+import { t } from '@/i18n';
+import { appMeta, noindex } from '@/utils/seo';
 
 // A secret link or a personal page: never in a search index (docs/tech/SEO.md).
-export { noindex as generateMetadata } from '@/utils/seo';
+export function generateMetadata() {
+  return { ...appMeta(t('account.title')), ...noindex() };
+}
 
 /**
  * Android delivers the OAuth return (mitda://auth/app, or exp://…/--/auth/app in Expo Go) as a deep link, so the

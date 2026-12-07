@@ -458,7 +458,8 @@ export const approveRequest = mutation({
         ],
         cta: { label: 'Konto anlegen ›', url },
         after: ['Der Link gilt 14 Tage und nur einmal. Abgelaufen? Antworten Sie auf diese Mail, wir schicken einen neuen.'],
-        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} auf mitda.de angemeldet haben.`,
+        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} bei mitda angefragt haben.`,
+        formal: true,
       });
     }
     return { organizerId, placeId, published };
@@ -507,7 +508,8 @@ export const rejectRequest = mutation({
           `Wir können ${request.venueName} gerade nicht aufnehmen.${rejectReason ? ` Grund: ${rejectReason}` : ''}`,
           'Wenn sich etwas ändert oder wir etwas falsch verstanden haben: Antworten Sie einfach auf diese Mail.',
         ],
-        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} auf mitda.de angemeldet haben.`,
+        footer: `Sie bekommen diese Mail, weil Sie ${request.venueName} bei mitda angefragt haben.`,
+        formal: true,
       });
     }
   },

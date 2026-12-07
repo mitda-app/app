@@ -14,7 +14,7 @@
 
 ## One shape
 
-Wordmark and a short headline with a full stop on the flamingo poster → one line → **one** blue button with "Button klappt nicht? Öffne <link>" under it → small print (limits, the second way, what happens next) → footer: "Bist du mitda?", why this mail came, "Fragen? Antworte einfach …" (replies reach hallo@mitda.de), Impressum · Datenschutz · Nutzungsbedingungen. Every mail also has a plain-text part with the same words and links.
+Wordmark and a short headline with a full stop on the flamingo poster → one line → **one** blue button with "Button klappt nicht? Öffne <link>" under it → small print (limits, the second way, what happens next) → footer: "Bist du mitda?", why this mail came, "Fragen? Antworte einfach …" (replies reach hallo@mitda.de), Impressum · Datenschutz · Nutzungsbedingungen. Every mail also has a plain-text part with the same words and links. The frame's lines are written in du. A mail to a venue that has no account yet (request receipt, invite) says Sie, and then the frame's lines say Sie too (`formal: true` in `render()`; rule: [BRAND.md](../design/BRAND.md#address)).
 
 ## The plain letter
 

@@ -1,5 +1,5 @@
 // Which changes to an event people are told about (docs/tech/SOCIAL.md "Changes to events"). Pure.
-import { DAY, deDate, deTime, deWhen, MIN } from './time.ts';
+import { DAY, deDateTime, deWhen, MIN } from './time.ts';
 
 export const DEBOUNCE_MS = 10 * MIN; // changes within this window become one notice
 const MOVED_MS = 30 * MIN; // a start that moves by less is silent
@@ -21,5 +21,5 @@ export function changeOf(known: Known, now: Known): Change | null {
 /** "Fr., 21:00" in the city's time; with the date ("Fr., 04.12. 21:00") once the weekday alone could mean another week. */
 export function whenLabel(startsAt: number, now: number, tz: string) {
   const near = startsAt - now < 6 * DAY && startsAt > now - DAY;
-  return near ? deWhen(startsAt, tz) : `${deDate(startsAt, tz)} ${deTime(startsAt, tz)}`;
+  return near ? deWhen(startsAt, tz) : deDateTime(startsAt, tz);
 }

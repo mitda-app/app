@@ -26,7 +26,12 @@ export type Mail = {
   plain?: boolean;
   /** Plain only: "Viele Grüße\nFelix von mitda". */
   signature?: string;
+  /** A mail written in Sie (a venue before its account exists): the frame's own lines say Sie too. */
+  formal?: boolean;
 };
+
+/** Where people reach us: the one place the address is typed. */
+export const CONTACT = 'hallo@mitda.de';
 
 const C = { flamingo: '#FAC7E1', plum: '#A5467C', ink: '#2A0A1E', blue: '#004AFD', canvas: '#F8F3F5', muted: '#6E5A66', line: '#E9DEE4' };
 const DISPLAY = "Unbounded,'Arial Black',Arial,sans-serif";
@@ -60,21 +65,23 @@ function plainOf(m: Mail, site: string): { html: string; text: string } {
 <body style="margin:0;padding:0;background:#FFFFFF"><div style="max-width:600px;padding:20px 16px">
 ${[...m.lines, ...cta].map((l) => p(inline(l))).join('')}${after.map((l) => p(inline(l), 14, C.muted)).join('')}${m.signature ? p(inline(m.signature), 15, C.ink, 28) : ''}
 <div style="border-top:1px solid ${C.line};padding-top:12px">
-${p(`mitda · ${a(host, site, C.muted)} · ${a('hallo@mitda.de', 'mailto:hallo@mitda.de', C.muted)}`, 12, C.muted, 6)}
+${p(`mitda · ${a(host, site, C.muted)} · ${a(CONTACT, `mailto:${CONTACT}`, C.muted)}`, 12, C.muted, 6)}
 ${p(legal, 12, C.muted, 0)}
 </div></div></body></html>`;
-  const text = [...m.lines, ...cta, ...after, ...(m.signature ? [m.signature] : []), `--\nmitda · ${host} · hallo@mitda.de\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}`].join('\n\n');
+  const text = [...m.lines, ...cta, ...after, ...(m.signature ? [m.signature] : []), `--\nmitda · ${host} · ${CONTACT}\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}`].join('\n\n');
   return { html, text };
 }
 
 export function render(m: Mail, site: string = env.SITE_URL): { html: string; text: string } {
   if (m.plain) return plainOf(m, site);
+  const claim = m.formal ? 'Sind Sie mitda?' : 'Bist du mitda?';
+  const ask = m.formal ? 'Fragen? Antworten Sie einfach auf diese Mail oder schreiben Sie an' : 'Fragen? Antworte einfach auf diese Mail oder schreib an';
   const p = (inner: string, size = 16, color = C.ink, margin = 16) => `<p style="margin:0 0 ${margin}px;font:${size}px/1.5 ${BODY};color:${color}">${inner}</p>`;
   const fine = (f: Fine) => p(typeof f === 'string' ? esc(f) : `${esc(f.text)} ${a(f.link.label, f.link.url)}`, 14, C.muted);
   const button = m.cta
     ? `<table role="presentation" cellpadding="0" cellspacing="0" style="margin:8px 0 12px"><tr><td bgcolor="${C.blue}" style="border-radius:999px">` +
       `<a href="${esc(safeUrl(m.cta.url))}" style="display:inline-block;padding:14px 28px;font:bold 16px/1 ${BODY};color:#FFFFFF;text-decoration:none;border-radius:999px">${esc(m.cta.label)}</a></td></tr></table>` +
-      p(`Button klappt nicht? Öffne ${a(m.cta.url, m.cta.url)}`, 13, C.muted, 28)
+      p(`Button klappt nicht? ${m.formal ? 'Öffnen Sie' : 'Öffne'} ${a(m.cta.url, m.cta.url)}`, 13, C.muted, 28)
     : '';
   const code = m.code
     ? (m.codeLabel ? p(esc(m.codeLabel), 14, C.muted) : '') +
@@ -94,10 +101,10 @@ export function render(m: Mail, site: string = env.SITE_URL): { html: string; te
 <tr><td style="padding:28px 28px 12px">${m.lines.map((l) => p(esc(l).replace(/\n/g, '<br>'))).join('')}${button}${code}${(m.after ?? []).map(fine).join('')}</td></tr>
 </table>
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px"><tr><td align="center" style="padding:28px 20px 8px">
-<p style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">Bist du mitda?</p>
+<p style="margin:0 0 16px;font:800 14px/1 ${DISPLAY};color:${C.ink}">${claim}</p>
 ${p(esc(m.footer), 12, C.muted)}
 <div style="height:1px;background:${C.line};margin:4px 0 16px"></div>
-${p(`Fragen? Antworte einfach auf diese Mail oder schreib an ${a('hallo@mitda.de', 'mailto:hallo@mitda.de', C.muted)}.`, 12, C.muted, 8)}
+${p(`${ask} ${a(CONTACT, `mailto:${CONTACT}`, C.muted)}.`, 12, C.muted, 8)}
 ${p(legal, 12, C.muted, 0)}
 </td></tr></table>
 </td></tr></table></body></html>`;
@@ -107,7 +114,7 @@ ${p(legal, 12, C.muted, 0)}
     ...(m.cta ? [`${m.cta.label.replace(/\s*›$/, '')}: ${m.cta.url}`] : []),
     ...(m.code ? [m.codeLabel ? `${m.codeLabel} ${m.code}` : m.code] : []),
     ...(m.after ?? []).map((f) => (typeof f === 'string' ? f : `${f.text} ${f.link.url}`)),
-    `--\nBist du mitda?\n\n${m.footer}\nFragen? Antworte einfach auf diese Mail oder schreib an hallo@mitda.de.\n\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}`,
+    `--\n${claim}\n\n${m.footer}\n${ask} ${CONTACT}.\n\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}`,
   ].join('\n\n');
   return { html, text };
 }

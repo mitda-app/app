@@ -33,7 +33,7 @@ import { formatBirth } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 import { writeReviewUrl } from '@/utils/review';
 
-import { CONTACT } from './mine';
+import { CONTACT } from '@/screens/site/shell';
 
 /**
  * The person's interest stickers in one line. If they don't fit, they drift by as an endless marquee, edge to edge of
@@ -171,8 +171,7 @@ export function Account() {
     (cities ?? []).filter((c) => c.slug === slug || hasListings(c)).length >= 2 ? <ListRow icon="location" title={t('account.region')} trailing={value(city?.name)} href={'/region' as Href} /> : null;
 
   return (
-    // A guest has no account yet: the sign-in poster is the page's headline, the title only names the tab.
-    <TitledScreen title={t(isAuthenticated ? 'account.hero' : 'account.title')} scrollY={scrollY}>
+    <TitledScreen title={t('account.hero')} scrollY={scrollY}>
       {(inset) => (
         <Animated.ScrollView
           onScroll={onScroll}

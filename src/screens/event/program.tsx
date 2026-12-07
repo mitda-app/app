@@ -9,13 +9,11 @@ import { ListRow, Section } from '@/components/form';
 import { slide, Swap } from '@/components/motion';
 import { space } from '@/constants/theme';
 import { useNow } from '@/hooks/use-now';
-import { i18n, t } from '@/i18n';
-import { formatTime, nightKey } from '@/utils/format';
+import { t } from '@/i18n';
+import { formatDay, formatDayLong, formatTime, nightKey } from '@/utils/format';
 
 // A night's key ("2026-11-27") is a date: read at UTC it names that night's weekday.
 // shortcut: the switch says the weekday only, so a programme over more than a week repeats its labels; add the date then.
-const dayFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'UTC', weekday: 'short' });
-const dayLongFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'UTC', weekday: 'long', day: 'numeric', month: 'long' });
 
 /**
  * An event's programme (line-up): the acts of one night (it runs to 06:00), grouped by stage. Over several nights a
@@ -37,7 +35,7 @@ export function Program({ slots }: { slots: readonly Slot[] }) {
       {days.length > 1 ? (
         <DayStrip
           label={t('feed.rangeLabel')}
-          options={days.map((d) => ({ value: d.day, label: dayFmt.format(Date.parse(d.day)), accessibilityLabel: dayLongFmt.format(Date.parse(d.day)) }))}
+          options={days.map((d) => ({ value: d.day, label: formatDay(Date.parse(d.day)), accessibilityLabel: formatDayLong(Date.parse(d.day)) }))}
           value={day.day}
           onChange={setPicked}
         />
@@ -48,7 +46,7 @@ export function Program({ slots }: { slots: readonly Slot[] }) {
           <Section key={group.stage ?? ''} title={group.stage ?? (staged ? t('event.programOther') : undefined)}>
             {group.slots.map((slot) => {
               const live = isLive(slot, slots, now);
-              const time = slot.endsAt === undefined ? formatTime(slot.startsAt) : `${formatTime(slot.startsAt)} – ${formatTime(slot.endsAt)}`;
+              const time = slot.endsAt === undefined ? formatTime(slot.startsAt) : `${formatTime(slot.startsAt)}–${formatTime(slot.endsAt)}`;
               return (
                 // One element to a screen reader: "20:00, Name, Bühne", and that it is on now.
                 <View key={`${slot.startsAt} ${slot.title}`} accessible accessibilityLabel={[time, slot.title, slot.stage, live && t('plans.now')].filter(Boolean).join(', ')}>

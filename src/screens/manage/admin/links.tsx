@@ -29,7 +29,7 @@ export function AdminLinks() {
       {!links ? (
         <ListSkeleton />
       ) : links.length === 0 ? (
-        <Message icon="link" title={t('links.edit.admin')} body={t('links.edit.empty')} />
+        <Message icon="link" title={t('manage.more.links.emptyTitle')} body={t('links.edit.empty')} />
       ) : (
         <Section title={t('manage.more.links.all', { count: links.length, shown: links.filter((l) => l.inFeed).length })} footer={t('links.edit.adminHint', { city: city?.name ?? DEFAULT_CITY_NAME })}>
           {shown.map((l, i) => (

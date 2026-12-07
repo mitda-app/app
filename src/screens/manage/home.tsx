@@ -19,7 +19,7 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, radius, space, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
-import { formatDate } from '@/utils/format';
+import { countText, formatDate } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
 
@@ -28,7 +28,7 @@ import { profileDone, stageOf, type Stage } from './journey';
 import { Recap, type RecapData } from './recap';
 import { factHref } from './facts/model';
 import { PlaceFacts } from './facts/place';
-import { Actions, Block, Columns, countText, Hero, InfoCard, Page, PageSkeleton, StubRow, useWide } from './page';
+import { Actions, Block, Columns, Hero, InfoCard, Page, PageSkeleton, StubRow, useWide } from './page';
 import { Counts, HowItWorks, RedemptionList, Signs, useRedemptions } from './redemptions';
 import { useVenue } from './venue/shell';
 

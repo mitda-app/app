@@ -24,7 +24,7 @@ export const clearConfirm = (ask?: ConfirmAsk) => {
  * `destructive` paints the confirm button red: only for deleting, removing, cancelling. Approve, publish and the like pass `false`.
  * `body` = the consequence in one line.
  */
-export function confirm({ cancel = t('account.cancel'), destructive = true, ...ask }: ConfirmAsk) {
+export function confirm({ cancel = t('common.cancel'), destructive = true, ...ask }: ConfirmAsk) {
   pendingConfirm = { cancel, destructive, ...ask };
   router.push('/confirm' as Href);
 }

@@ -17,7 +17,7 @@ export const de = {
   // The local notification at the expected arrival (src/live/home-nudge.tsx).
   nudgeTitle: 'Gut heimgekommen?',
   nudgeBody: 'Tipp, dann wissen %{who} Bescheid.',
-  nudgeAlone: 'Sag’s deiner Gruppe.',
+  nudgeAlone: 'Sag’s deiner Runde.',
 };
 
 export const en: typeof de = {
@@ -34,5 +34,5 @@ export const en: typeof de = {
   text: 'Made it home 🏠',
   nudgeTitle: 'Home already?',
   nudgeBody: 'Tap and %{who} will know.',
-  nudgeAlone: 'Let your group know.',
+  nudgeAlone: 'Let your round know.',
 };

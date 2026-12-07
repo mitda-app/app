@@ -37,7 +37,7 @@ export function NameBar({ vote }: { vote: ReturnType<typeof useVote> }) {
             />
           </View>
           {/* In line with the field, which pads itself. */}
-          <Button label={t('vote.nameDone')} disabled={!vote.name.trim()} onPress={vote.submitName} style={{ marginRight: space.lg, marginBottom: space.md }} />
+          <Button label={t('common.done')} disabled={!vote.name.trim()} onPress={vote.submitName} style={{ marginRight: space.lg, marginBottom: space.md }} />
         </View>
       </Animated.View>
     </Appear>

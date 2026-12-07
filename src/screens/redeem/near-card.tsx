@@ -80,7 +80,7 @@ export function NearCard({ venue, near, error }: { venue: Venue | null; near: Re
   const route = useRoute(venue);
   const { kind, meters, allow } = near;
   const failed = !!error && kind !== 'near';
-  const routeButton = <Button variant="tonal" label={t('redeem.claimed.near.route')} onPress={route.open} />;
+  const routeButton = <Button variant="tonal" label={t('action.route')} onPress={route.open} />;
   const row: Row = failed
     ? { key: `error:${error}`, icon: 'warning', color: colors.destructive, title: t('redeem.claimed.near.failed'), subtitle: error, trailing: kind === 'far' ? routeButton : undefined }
     : kind === 'near'

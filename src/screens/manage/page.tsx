@@ -176,9 +176,6 @@ export function DangerButton({ icon = 'trash', label, onPress }: { icon?: keyof 
   );
 }
 
-/** An unread count on a button or badge: "99+" past 99, so the label keeps its width. */
-export const countText = (n: number) => (n > 99 ? '99+' : n);
-
 /** `Segmented` as a row of a `Section`, with the row's padding. */
 export function SegmentedRow<T extends string>(props: ComponentProps<typeof Segmented<T>>) {
   return (

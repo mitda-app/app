@@ -84,7 +84,7 @@ export function Sheet({
   const keyboard = useKeyboardHeight(framed && os === 'android');
 
   const closeButton =
-    os === 'web' ? <IconButton icon="close" label={t('sheet.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
+    os === 'web' ? <IconButton icon="close" label={t('common.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
   const top = (
     <>
       {centred && hero ? <View style={{ alignItems: 'center' }}>{hero}</View> : null}

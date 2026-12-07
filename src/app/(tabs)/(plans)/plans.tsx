@@ -15,5 +15,5 @@ export default function PlansRoute() {
 }
 
 export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
-  return <RouteError retry={retry} body={t('feed.error')} />;
+  return <RouteError retry={retry} body={t('common.loadError')} />;
 }

@@ -24,7 +24,7 @@ import { firstName, useMe } from '@/hooks/use-me';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
-import { formatPrice, formatShort } from '@/utils/format';
+import { formatPrice, formatPriceLevel, formatShort } from '@/utils/format';
 import { track } from '@/utils/funnel';
 import { guestToken, saveName, savedName } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
@@ -37,7 +37,7 @@ type Kind = 'event' | 'place';
 /** Its own page: "/e/<id>" or "/p/<id>". */
 export const optionPath = (o: { _id: string; kind: Kind }) => `/${o.kind === 'place' ? 'p' : 'e'}/${o._id}`;
 /** A price for an event, the price level ("€€") for a place. */
-export const optionPrice = (o: { isFree: boolean; priceMin: number | null; priceLevel: number | null }) => formatPrice(o) ?? (o.priceLevel ? '€'.repeat(o.priceLevel) : null);
+export const optionPrice = (o: { isFree: boolean; priceMin: number | null; priceLevel: number | null }, inLine = false) => formatPrice(o, inLine) ?? formatPriceLevel(o.priceLevel);
 /** Where it is, by name: an event's place, or the place itself (whose `placeName` is empty: its name is the title). */
 export const optionWhere = (o: { kind: Kind; title: string; placeName: string | null }) => o.placeName ?? (o.kind === 'place' ? o.title : null);
 

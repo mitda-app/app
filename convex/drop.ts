@@ -13,7 +13,7 @@ import { pushTo } from './lib/notify';
 import { pushTooYoung } from './lib/social';
 
 // Never names alcohol (docs/tech/AGE.md rule 8): the same text goes to every age.
-const PUSH_BODY = 'Deine Picks fürs Wochenende sind da.';
+const PUSH_BODY = 'Deine Tipps fürs Wochenende sind da.';
 const PUSH_CHUNK = 500;
 const LIST_CAP = 200;
 

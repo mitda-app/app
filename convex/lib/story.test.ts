@@ -10,7 +10,7 @@ const event = { title: 'Indie Night', startsAt: Date.UTC(2026, 11, 6, 21), place
 
 test('event sticker: when, place, the first tier', () => {
   const c = storyCopy(event, null);
-  assert.equal(c.kicker, 'So., 06.12. · 22:00 · Atomino');
+  assert.equal(c.kicker, 'So., 6.12., 22:00 · Atomino');
   assert.deepEqual(c.hem, { lead: '4+', text: 'Runde Kurze' });
   assert.deepEqual(c.lines, ['Kommt wer mit?']);
   assert.equal(c.seats, null);
@@ -20,7 +20,7 @@ test('event sticker: when, place, the first tier', () => {
 test('round sticker: seats, meeting spot, a reachable deal goal', () => {
   const c = storyCopy(event, { adult: true, people: 3, spotsLeft: 2, meet: 'entrance' });
   assert.deepEqual(c.lines, ['Offene Runde: wir sind 3, noch 2 Plätze.', 'Treffpunkt: vorm Eingang']);
-  assert.equal(c.kicker, 'So., 06.12. · 22:00 · Atomino');
+  assert.equal(c.kicker, 'So., 6.12., 22:00 · Atomino');
   assert.deepEqual(c.seats, { taken: 3, free: 2 });
   assert.deepEqual(c.hem, { lead: null, text: 'Noch 1, dann: Runde Kurze' });
   assert.equal(storyCopy(event, { adult: true, people: 1, spotsLeft: 1, meet: null }).hem, null); // 3 missing, 1 seat

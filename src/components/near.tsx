@@ -51,7 +51,7 @@ export function NearHint({ floating }: { floating?: boolean }) {
     <Appear>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessibilityLiveRegion="polite">
         <ThemedText variant="subhead" tone="secondaryLabel" style={{ flex: 1 }}>
-          {t(denied ? 'near.denied' : 'near.away')}
+          {t(denied ? 'common.locationOff' : 'near.away')}
         </ThemedText>
         {web || !denied ? null : <Button variant="plain" label={t('near.settings')} accessibilityRole="link" onPress={() => openSettings()} />}
       </View>

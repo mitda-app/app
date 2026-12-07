@@ -29,5 +29,5 @@ export const redeemCode = errorCode;
 
 /** Friendly text with a next step for every code of convex/redemptions.ts, and 'location denied' from the phone. */
 export function redeemError(code: string): string {
-  return t(`redeem.error.${errorKey(code)}`, { defaultValue: t('redeem.error.generic') });
+  return t(`redeem.error.${errorKey(code)}`, { defaultValue: t('common.error') });
 }

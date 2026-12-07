@@ -1,7 +1,7 @@
 // The crew link (docs/tech/SOCIAL.md "Crew"): the sheet that shows mine as a QR code and shares it, and the page it opens (/c/<token>).
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { Stack, useRouter, type Href } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useRouter, type Href } from 'expo-router';
+import { useCallback, useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -15,10 +15,12 @@ import { Sheet } from '@/components/sheet';
 import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StatusLine } from '@/components/status-line';
-import { iconSize, noBarTitle, space, touchTarget } from '@/constants/theme';
+import { WebHomeMark } from '@/components/web-home-mark';
+import { iconSize, space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
+import { InviteSkeleton } from '@/screens/invite';
 import { savePendingInvite } from '@/utils/guest';
 import { publicUrl } from '@/utils/share';
 
@@ -30,16 +32,25 @@ export function CrewLinkSheet() {
   const share = useShareLink();
   const [token, setToken] = useState<string>();
   const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    link().then(setToken, () => setFailed(true));
-  }, [link]);
+  const load = useCallback(() => void link().then(setToken, () => setFailed(true)), [link]);
+  useEffect(load, [load]);
+  const retry = () => {
+    setFailed(false);
+    load();
+  };
   const path = `/c/${token}`;
   return (
     <Sheet
       title={t('social.crew.linkTitle')}
       body={t('social.crew.linkBody')}
-      status={{ text: failed ? t('social.crew.linkFailed') : undefined, error: true }}
-      actions={<Button icon="share" label={t('social.crew.linkShare')} disabled={!token} onPress={() => share(path, t('social.crew.linkShareText'))} />}>
+      status={{ text: failed ? t('common.error') : undefined, error: true }}
+      actions={
+        failed ? (
+          <Button variant="tonal" label={t('common.retry')} onPress={retry} />
+        ) : (
+          <Button icon="share" label={t('action.shareLink')} disabled={!token} onPress={() => share(path, t('social.crew.linkShareText'))} />
+        )
+      }>
       <View style={{ alignItems: 'center', height: QR }}>
         {token ? (
           <QrCode value={publicUrl(path)} label={t('social.crew.linkQr')} size={QR} />
@@ -68,27 +79,14 @@ export function CrewJoinPage({ token }: { token: string }) {
   }, [open, isLoading, isAuthenticated, token]);
 
   const toCrew = { label: t('social.crew.toCrew'), onPress: () => router.replace('/crew' as Href) };
-  const bar = <Stack.Screen options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />;
   let message: Parameters<typeof ScreenMessage>[0] | undefined;
-  if (invite === null) message = { icon: 'empty', title: t('social.crew.joinGone') };
+  // A dead link still has a way on.
+  if (invite === null) message = { icon: 'empty', title: t('social.crew.joinGone'), action: { label: t('common.toFeed'), onPress: () => router.replace('/') } };
   else if (invite?.state === 'mine') message = { icon: 'crew', title: t('social.crew.joinMine'), body: t('social.crew.joinMineBody'), action: toCrew };
   // `busy`, `accepted`: accepting flips the state to 'crew' a moment before this page is replaced.
   else if (invite?.state === 'crew' && !busy && !accepted) message = { icon: 'checked', title: t('social.crew.joinAlready', { name: invite.name }), action: toCrew };
-  if (message) {
-    return (
-      <>
-        {bar}
-        <ScreenMessage {...message} />
-      </>
-    );
-  }
+  if (message) return <ScreenMessage link {...message} />;
 
-  const skeleton = (
-    <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>
-      <Skeleton height={touchTarget * 2} />
-      <Skeleton height={touchTarget} />
-    </Animated.View>
-  );
   const submit = () =>
     run(async () => {
       await accept({ token });
@@ -98,14 +96,13 @@ export function CrewJoinPage({ token }: { token: string }) {
 
   return (
     <Page>
-      {bar}
       {!invite ? (
-        skeleton
+        <InviteSkeleton title />
       ) : (
         <>
-          <PageTitle title={t('social.crew.joinTitle', { name: invite.name })} subtitle={t('social.crew.joinBody')} />
+          <PageTitle eyebrow={<WebHomeMark spaced />} title={t('social.crew.joinTitle', { name: invite.name })} subtitle={t('social.crew.joinBody')} />
           {isLoading ? (
-            skeleton
+            <InviteSkeleton />
           ) : isAuthenticated ? (
             <View style={{ gap: space.sm }}>
               <StatusLine text={error} error />

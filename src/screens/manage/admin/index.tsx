@@ -17,7 +17,7 @@ import { space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useNow } from '@/hooks/use-now';
 import { t } from '@/i18n';
-import { weekdayName } from '@/utils/format';
+import { countText, weekdayName } from '@/utils/format';
 
 import { InfoCard } from '../page';
 import { useRowAction } from './actions';
@@ -276,7 +276,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
           <Chip label={t('manage.inbox.all')} selected={lane === 'all'} onPress={() => pickLane('all')} />
           {lanes.map((l) => (
             <Appear key={l}>
-              <Chip label={`${t(`manage.inbox.lane.${l}`)} ${counts[l]}`} selected={lane === l} onPress={() => pickLane(lane === l ? 'all' : l)} />
+              <Chip label={`${t(`manage.inbox.lane.${l}`)} ${countText(counts[l])}`} selected={lane === l} onPress={() => pickLane(lane === l ? 'all' : l)} />
             </Appear>
           ))}
         </View>
@@ -287,7 +287,7 @@ export function AdminInbox({ venue, lane: laneParam }: { venue?: string; lane?: 
           <ListRow
             icon="replies"
             title={t('manage.talk.open')}
-            badge={inbox?.counts.message ? { label: String(inbox.counts.message), tone: 'default' } : undefined}
+            badge={inbox?.counts.message ? { label: countText(inbox.counts.message), tone: 'default' } : undefined}
             href={'/manage/admin/talk' as Href}
           />
         </Section>

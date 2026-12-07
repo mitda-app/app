@@ -28,11 +28,12 @@ export const de = {
     problem: 'Problem',
     users: 'Leute',
     usersHint: 'Konten, Rollen und Sperren',
-    replies: 'Antworten',
-    repliesHint: 'Gespeicherte Antworten für Gespräche',
+    replies: 'Gespeicherte Antworten',
+    repliesHint: 'Texte, die du oft schreibst',
     repliesCount: { one: '1 gespeicherte Antwort', other: '%{count} gespeicherte Antworten' },
     log: 'Verlauf',
     logHint: 'Wer was wann geändert hat',
+    system: 'System',
   },
 };
 
@@ -65,10 +66,11 @@ export const en: typeof de = {
     problem: 'Problem',
     users: 'People',
     usersHint: 'Accounts, roles and bans',
-    replies: 'Replies',
-    repliesHint: 'Saved replies for conversations',
+    replies: 'Saved replies',
+    repliesHint: 'Texts you write often',
     repliesCount: { one: '1 saved reply', other: '%{count} saved replies' },
     log: 'History',
     logHint: 'Who changed what and when',
+    system: 'System',
   },
 };

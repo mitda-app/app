@@ -153,21 +153,27 @@ export const file = internalMutation({
           .withIndex('by_token', (q) => q.eq('token', token))
           .first()
       : null;
-    // Automated mail to our contact address (sign-in codes, store notices) goes to the mail lane uncut, never answered;
-    // an auto-reply to one of our conversations (out of office, bounce) is dropped.
-    if (auto) return thread ? set('skipped', `auto: ${auto}`, { threadId: thread._id }) : set('unmatched', 'automated', { text: cap(a.text, BODY_MAX) });
+    // An auto-reply to one of our conversations (out of office, bounce) is dropped. Automated mail to our contact address
+    // (sign-in codes, store notices) gets its sender's conversation like anyone's, below.
+    if (auto && thread) return set('skipped', `auto: ${auto}`, { threadId: thread._id });
     if (!thread) {
       // Not an answer to one of our conversations: mail to our contact address, from anyone. It gets a conversation of
       // its own, by sender address, so we can answer it. shortcut: a venue member writing from the sign-in address lands
       // here too, not in the venue's conversation (no lookup of an account by address); add one when that confuses.
       const email = addressOf(a.from);
-      const body = cap(contactBody(a.subject, cut), BODY_MAX);
+      // Automated mail uncut: a code or link may sit below what reads as a quote.
+      const body = cap(contactBody(a.subject, auto ? a.text.trim() : cut), BODY_MAX);
       const subject = a.subject?.trim() ? cap(a.subject.trim(), 300) : undefined;
       if (!/^[^@\s]+@[^@\s]+$/.test(email)) return set('unmatched', 'bad sender', { text: cut });
       if (!body) return set('skipped', 'empty');
       const own = await threadFor(ctx, { email });
       if (!(await tryHit(ctx, `mailin:${own._id}`, MAILS_PER_HOUR, HOUR))) return set('unmatched', 'rate limited', { threadId: own._id, text: cut });
-      const posted = await post(ctx, own, { from: 'venue', via: 'mail', body, raw: cap(a.text, RAW_MAX), subject, sender: email, rich: richFor(a.html, cut) });
+      // Automated (owner, 2026-12-07): in the conversation, but quiet: no push, not open, no receipt.
+      const posted = await post(ctx, own, { from: 'venue', via: 'mail', body, raw: cap(a.text, RAW_MAX), subject, sender: email, rich: richFor(a.html, auto ? a.text : cut) }, !!auto);
+      if (auto) {
+        await ctx.db.patch(own._id, { adminUnread: own.adminUnread });
+        return set('posted', 'automated', { threadId: own._id }).then(() => posted);
+      }
       await set('posted', 'contact', { threadId: own._id });
       // A person's mail gets one receipt per sender a day. Not when DMARC fails: a forged sender would turn us into a
       // mailer at someone else. Auto-Submitted keeps their autoresponder from answering the receipt.

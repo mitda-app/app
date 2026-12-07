@@ -3,7 +3,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
-import { memo, useMemo, useState } from 'react';
+import { memo, useState } from 'react';
 import { ScrollView, View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -19,8 +19,8 @@ import { Touchable } from '@/components/touchable';
 import { colors, radius, space, touchTarget } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
-import { i18n, t } from '@/i18n';
-import { formatTime } from '@/utils/format';
+import { t } from '@/i18n';
+import { countText, formatDay, formatDayDate, formatDayMonth, formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 
 import { Actions, ListSkeleton, Stub, Thumb } from '../../page';
@@ -103,7 +103,7 @@ const EventCard = memo(function EventCard({ e, wide, selected, onOpen, onAccept 
           {e.missing.length ? (
             <Button variant="tonal" label={p('look')} onPress={open} />
           ) : (
-            <Button variant="tonal" icon="check" label={p('accept')} onPress={() => onAccept(e._id)} />
+            <Button variant="tonal" icon="check" label={t('common.apply')} onPress={() => onAccept(e._id)} />
           )}
         </Actions>
       ) : null}
@@ -225,10 +225,6 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
   const [picked, setPicked] = useState<number>();
   // Another week keeps the last one's days on screen until its own are in.
   const data = useKept(useQuery(api.program.week, { citySlug: slug, from }), slug);
-  const fmt = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { day: 'numeric', month: 'numeric', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
-  const short = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
-  const long = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { weekday: 'long', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
-  const dated = useMemo(() => new Intl.DateTimeFormat(i18n.locale, { weekday: 'short', day: 'numeric', month: 'numeric', timeZone: data?.timezone ?? tz }), [data?.timezone, tz]);
   if (!data) return <ListSkeleton rows={4} />;
 
   const days = data.days;
@@ -236,7 +232,7 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
   const end = atDay(days[6].from, 1, data.timezone);
   const index = picked ?? dayIndex(days, focus !== undefined && focus >= start && focus < end ? focus : now, end);
   const counts = days.map((d) => d.count);
-  const thin = days.filter((d, i) => d.thin && (days[i + 1]?.from ?? end) > now).map((d) => long.format(d.from));
+  const thin = days.filter((d, i) => d.thin && (days[i + 1]?.from ?? end) > now).map((d) => formatDay(d.from, 'long'));
   const move = (weeks: number) => {
     haptic.select();
     setFrom(atDay(from, 7 * weeks, tz));
@@ -251,8 +247,8 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
     <DayBlock
       key={day.date}
       day={day}
-      date={dated.format(day.from)}
-      weekday={long.format(day.from)}
+      date={formatDayDate(day.from)}
+      weekday={formatDay(day.from, 'long')}
       fill={density(day.count, counts, FULL)}
       wide={wide}
       ahead={atDay(day.from, 1, data.timezone) > now}
@@ -274,14 +270,14 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
           </View>
           <Swap id={start} style={{ flex: 1 }}>
             <ThemedText variant="headline" accessibilityLiveRegion="polite" style={{ textAlign: 'center', fontVariant: ['tabular-nums'] }}>
-              {`${fmt.format(start)} – ${fmt.format(days[6].from)}`}
+              {`${formatDayMonth(start)}–${formatDayMonth(days[6].from)}`}
             </ThemedText>
           </Swap>
           <IconButton variant="plain" icon="chevron" iconSize="body" label={t('manage.content.nextWeek')} onPress={() => move(1)} />
         </View>
         <Swap id={`${start} ${thin.join()}`}>
           <ThemedText variant="subhead" tone="secondaryLabel" style={{ textAlign: 'center' }}>
-            {dots(start === current ? p('thisWeek') : p('weekOf', { date: fmt.format(start) }), p('live', { count: counts.reduce((a, b) => a + b, 0) }), thin.length > 0 && p('thinDays', { count: thin.length, days: thin.join(', ') }))}
+            {dots(start === current ? p('thisWeek') : p('weekOf', { date: formatDayMonth(start) }), p('live', { count: counts.reduce((a, b) => a + b, 0) }), thin.length > 0 && p('thinDays', { count: thin.length, days: thin.join(', ') }))}
           </ThemedText>
         </Swap>
         {from !== current ? (
@@ -309,7 +305,7 @@ export function Week({ wide, filter, selected, onOpen, day }: { wide: boolean; f
           <>
             <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>
               {days.map((d, i) => (
-                <Chip key={d.date} label={`${short.format(d.from)} ${d.count}`} selected={i === index} onPress={() => setPicked(i)} />
+                <Chip key={d.date} label={`${formatDay(d.from)} ${countText(d.count)}`} selected={i === index} onPress={() => setPicked(i)} />
               ))}
             </ScrollView>
             <Swap id={days[index].date}>{block(days[index])}</Swap>

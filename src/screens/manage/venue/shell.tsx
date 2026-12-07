@@ -14,6 +14,7 @@ import { ThemedView } from '@/components/themed-view';
 import { WebTabs } from '@/components/web-tabs';
 import { icons, tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
+import { countText } from '@/utils/format';
 
 import { TermsGate } from './terms';
 
@@ -96,7 +97,7 @@ export function VenueTabs({ org }: { org: string }) {
         <NativeTabs.Trigger.Icon sf="envelope.fill" md="mail" />
         <NativeTabs.Trigger.Label>{t('manage.shell.tab.messages')}</NativeTabs.Trigger.Label>
         {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
-        <NativeTabs.Trigger.Badge hidden={!unread}>{unread ? String(unread) : undefined}</NativeTabs.Trigger.Badge>
+        <NativeTabs.Trigger.Badge hidden={!unread}>{unread ? countText(unread) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(place)">
         <NativeTabs.Trigger.Icon sf="storefront.fill" md="storefront" />

@@ -202,11 +202,11 @@ function Companion(props: Parameters<typeof useHeimweg>[0]) {
         toast.show(t('home.companionOn'));
       } else {
         haptic.error();
-        toast.show(t('home.pushDenied'));
+        toast.show(t('common.pushOff'));
       }
     } catch (e) {
       haptic.error();
-      toast.show(t(errorCode(e) === 'rate limited' ? 'home.companionTooMany' : 'home.companionFailed'));
+      toast.show(t(errorCode(e) === 'rate limited' ? 'home.companionTooMany' : 'common.error'));
     } finally {
       setBusy(false);
     }

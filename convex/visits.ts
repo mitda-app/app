@@ -633,7 +633,7 @@ async function ask(
       ctx,
       userIds,
       "Wie war’s gestern?",
-      `${name}: Sag’s uns mit einem Tap.`,
+      `${name}: Sag’s uns mit einem Tippen.`,
       "/plans",
     );
 }

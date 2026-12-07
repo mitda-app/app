@@ -14,6 +14,7 @@ import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Appear, skeletonOut } from '@/components/motion';
 import { Message, VisibleCenter } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
+import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
@@ -142,7 +143,7 @@ export function FollowSheet({ eventId }: { eventId?: string }) {
       <Sheet
         title={t('social.crew.followGoneTitle')}
         body={t('social.crew.followGone')}
-        actions={<Button label={t('social.lists.toFeed')} onPress={() => router.replace('/')} />}
+        actions={<Button label={t('common.toFeed')} onPress={() => router.replace('/')} />}
       />
     );
   }
@@ -171,7 +172,6 @@ function FollowSwitch({ label, ...target }: Target & { label: string }) {
 /** The places and organizers you follow, or where to follow one (the /following page). Signed out: why, and the sign-in. */
 export function Following() {
   const router = useRouter();
-  const gate = useGate();
   const toast = useToast();
   const { isAuthenticated, isLoading } = useConvexAuth();
   const follows = useQuery(api.follows.mine, isAuthenticated ? {} : 'skip');
@@ -185,11 +185,7 @@ export function Following() {
   }
   if (!follows) {
     // Signed out (W14): what following is for, and the sign-in.
-    return (
-      <VisibleCenter tabBar={false}>
-        <Message icon="message-bottle" title={t('social.crew.followingGuestTitle')} body={t('social.crew.followingGuest')} action={{ label: t('social.crew.signIn'), onPress: () => gate('follow'), variant: 'filled' }} />
-      </VisibleCenter>
-    );
+    return <SignIn intro={t('social.crew.followingGuest')} />;
   }
   if (follows.length === 0) {
     return (
@@ -198,7 +194,7 @@ export function Following() {
           icon="message-bottle"
           title={t('social.crew.followingEmptyTitle')}
           body={t('social.crew.followingEmpty')}
-          action={{ label: t('social.lists.toFeed'), onPress: () => router.navigate('/') }}
+          action={{ label: t('common.toFeed'), onPress: () => router.navigate('/') }}
         />
       </VisibleCenter>
     );

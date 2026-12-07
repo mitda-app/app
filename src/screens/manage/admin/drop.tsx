@@ -20,7 +20,7 @@ import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatLong, formatShort, formatTime } from '@/utils/format';
+import { formatLong, formatShort, formatStamp } from '@/utils/format';
 
 import { Actions, NotFound, SegmentedRow } from '../page';
 import { AdminScreen, dots, ItemRow, ListOrDetail, ListSkeleton, MoreRow, SearchField, StaggerRow, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
@@ -39,7 +39,7 @@ const when = (pick: { startsAt: number | null; placeName: string | null }) =>
   [pick.startsAt != null && formatShort(pick.startsAt), pick.placeName].filter(Boolean).join(' · ') || undefined;
 
 /** A drop's state in a sentence: a draft and the day it is meant for, when it goes out, or when it went out. */
-const stateLine = (status: Status, publishAt: number) => t(`manage.more.drop.state.${status}`, { date: `${formatDate(publishAt)}, ${formatTime(publishAt)}` });
+const stateLine = (status: Status, publishAt: number) => t(`manage.more.drop.state.${status}`, { date: formatStamp(publishAt) });
 const STATE_ICON = { draft: 'edit', scheduled: 'time', published: 'check' } as const;
 
 const keyOf = (p: { kind: string; id: string }) => `${p.kind}:${p.id}`;
@@ -57,8 +57,8 @@ function PickSheet({ pick, index, count, onBlurb, onMove, onRemove, onClose }: {
         onClose={onClose}
         actions={
           <>
-            <Button label={t('manage.more.drop.blurbDone')} onPress={onClose} />
-            <Button variant="plain" tone="destructive" icon="trash" label={t('manage.admin.removePick')} onPress={onRemove} />
+            <Button label={t('common.done')} onPress={onClose} />
+            <Button variant="plain" tone="destructive" icon="trash" label={t('common.remove')} onPress={onRemove} />
           </>
         }>
         <Section>
@@ -198,7 +198,7 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       {/* The week's events follow the day the drop goes out. */}
       <Candidates citySlug={citySlug} from={publishAt} picks={picks} onAdd={(c) => setPicks([...picks, { kind: c.kind, id: c.id, title: c.title, startsAt: c.startsAt, placeName: c.placeName, blurb: '', missing: false }])} />
 
-      <Submit label={t(published ? 'manage.shell.save' : 'manage.admin.saveDraft')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
+      <Submit label={t(published ? 'common.save' : 'manage.admin.saveDraft')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
       {published ? null : (
         // Glides down when the save's error line appears above it.
         <Animated.View layout={slide}>
@@ -284,7 +284,7 @@ function DropPane({ id, swap, done }: PaneProps) {
   const drop = useQuery(api.drop.adminGet, isNew ? 'skip' : { dropId: id as Id<'drops'> });
   const slot = useQuery(api.drop.nextSlot, isNew ? { now, citySlug: slug } : 'skip');
   if (isNew ? slot === undefined : drop === undefined) return <ListSkeleton rows={4} thumb={false} />;
-  if (!isNew && !drop) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
+  if (!isNew && !drop) return <NotFound back={t('manage.frame.more.drop')} onBack={() => done(true)} />;
   // Mounted once loaded, so the fields start from the stored values; the status in the key resets it after publish.
   return <Editor key={drop ? `${drop._id}:${drop.status}` : 'new'} drop={drop ?? undefined} slot={slot ?? now} swap={swap} done={done} />;
 }
@@ -299,7 +299,7 @@ function List({ initial }: { initial?: string }) {
     <AdminScreen
       title={t('manage.admin.nav.drop')}
       section="drop"
-      add={{ label: t('manage.admin.new'), onPress: () => open('new') }}
+      add={{ label: t('manage.admin.newDrop'), onPress: () => open('new') }}
       detail={selected ? <DropPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       {!drops ? (
         <ListSkeleton rows={4} />

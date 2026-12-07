@@ -70,7 +70,7 @@ export function ManageDeal({ org, id, from, tonight }: { org: string; id?: strin
       <PageState
         title={t(id ? 'manage.content.editDeal' : 'manage.content.newDeal')}
         loading={!places || source === undefined || deleting}
-        back={t('manage.shell.title')}
+        back={t('manage.shell.tab.today')}
         onBack={() => router.replace(`/manage/${org}` as Href)}
       />
     );
@@ -173,7 +173,7 @@ function DealForm({
     if (alcohol === undefined) return fail(t('manage.content.alcoholMissing'));
     // The variant only exists for an alcohol deal; it needs a title and at least one perk (a perk without a title would be dropped).
     const variant = alcohol ? titleFree.trim() : '';
-    if (alcohol && !variant !== tiers.every((x) => !x.perkFree.trim())) return fail(t('manage.error.badAlcoholFree'));
+    if (alcohol && !variant !== tiers.every((x) => !x.perkFree.trim())) return fail(t('manage.error.badAlcohol-free'));
     const args = {
       organizerId: org,
       placeId,
@@ -243,7 +243,7 @@ function DealForm({
   return (
     <FormScreen
       title={formTitle}
-      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'manage.shell.save')}
+      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'common.save')}
       onSubmit={() => submit(false)}
       secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
       busy={busy}
@@ -454,7 +454,7 @@ function DealForm({
       ) : null}
       {/* Destructive, so apart from the rest. An active deal is paused first (the server refuses otherwise). */}
       {existing && existing.status !== 'active' ? (
-        <Danger label={t('manage.content.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('manage.content.delete'), onConfirm: remove })} />
+        <Danger label={t('common.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('common.delete'), onConfirm: remove })} />
       ) : null}
     </FormScreen>
   );

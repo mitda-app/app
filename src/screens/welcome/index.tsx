@@ -37,7 +37,7 @@ export function Welcome({ emailOpen, from, name }: { emailOpen: boolean; from?: 
     <Poster>
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
         <BrandMark kind="wordmark" scheme={useColorScheme() === 'dark' ? 'dark' : 'light'} />
-        <IconButton icon="close" label={t('welcome.close')} onPress={() => router.back()} color={p.fg} background={p.card} />
+        <IconButton icon="close" label={t('common.close')} onPress={() => router.back()} color={p.fg} background={p.card} />
       </View>
 
       {email ? (

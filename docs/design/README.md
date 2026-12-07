@@ -6,13 +6,14 @@
 
 | Doc | Covers |
 |---|---|
-| [BRAND.md](BRAND.md) | Who mitda is: name, personality, voice, colour roles, fonts, the web voting page look |
+| [BRAND.md](BRAND.md) | Who mitda is: name, personality, voice, the words and formats ("Words"), colour roles, fonts, the web voting page look |
 | [COMPONENTS.md](COMPONENTS.md) | The catalogue of shared components (screens, sheet, building blocks), the feedback and haptics map, the motion vocabulary. Read before any UI work |
 | [PLATFORMS.md](PLATFORMS.md) | iOS (Liquid Glass) vs Android (Material 3 Expressive) vs web: which component/API to use for each UI need |
 | [FOUNDATIONS.md](FOUNDATIONS.md) | Tokens: color, typography, spacing, shape, elevation, icons, imagery, brand layer |
 | [MOTION.md](MOTION.md) | Animation decisions, spring/easing tokens per platform, transitions, haptics, reduced motion |
 | [SYSTEM_INTEGRATION.md](SYSTEM_INTEGRATION.md) | OS features (share, calendar, maps, notifications, widgets, Live Activities, …), MVP vs later |
 | [AUDIT.md](AUDIT.md) | Open migration work towards COMPONENTS.md (temporary; deleted when empty) |
+| [CONSISTENCY.md](CONSISTENCY.md) | Where screens solve the same thing differently: 423 findings from a code read, 2026-12-07 (temporary; deleted when empty) |
 
 ## Owner decisions (2026-11-25)
 
@@ -27,13 +28,13 @@ Detail lives in [COMPONENTS.md](COMPONENTS.md) and the topic docs. Where these d
 
 1. **One of each.** UI that appears twice is one shared component. Screens compose, they don't rebuild. [COMPONENTS.md](COMPONENTS.md) is the catalogue.
 2. **Sheets: two kinds.** `ask` (left-aligned, no hero) and `moment` (centred, hero on top). The OS owns the transition. On iOS 26+ sheets are glass (transparent content, via `sheetScreenOptions`). No Cancel or "Später" buttons on native (swiping down is cancel); web gets a close button.
-3. **Titles.** Tab roots: the display title is content and scrolls away, only controls stay pinned (`TitledScreen`; owner, 2026-11-27, see the block below). Pushed consumer pages: native bar with only the back button, display title in the content. Dashboard pages: native bar title. See [PLATFORMS.md](PLATFORMS.md#navigation-structure).
+3. **Titles.** Tab roots: the display title is content and scrolls away, only controls stay pinned (`TitledScreen`; owner, 2026-11-27, see the block below). Pushed consumer pages: native bar with only the back button, display title in the content. Dashboard and admin pages: replaced by decisions 2 and 9 of 2026-12-07. See [PLATFORMS.md](PLATFORMS.md#navigation-structure).
 4. **Section headers: two levels.** `editorial` (display font) and `group` (headline).
-5. **Feedback.** Errors sit inline above the action. "Saved" and "copied" are a toast (our own, on every platform, mounted at the root). No Done pages, except at the end of a multi-step flow.
+5. **Feedback.** Errors sit inline above the action. "Saved" and "copied" are a toast (our own, on every platform, mounted at the root). No Done pages: a form that saves or sends ends with a toast and goes back (2026-12-07, decision 3). Only a flow of several steps (setup, redeeming a deal) ends on its own closing screen.
 6. **Arrival pop.** Text and cards never scale past 100 %. Only brand art overshoots (`pop` token, `Pop` component).
 7. **Native adoptions.** Glass sheets, `Link.AppleZoom` from feed to detail, tab bar `minimizeBehavior="onScrollDown"`, a stack cross-fade under Reduce Motion (`useStackScreenOptions()`). Rows stay our own `Section` / `ListRow` and the empty state stays our `Message` on every platform.
 8. **Motion: one vocabulary of six moves** (arrive, roll, select, appear, ready, commit) for the consumer app and the dashboard alike. The dashboard also gets a few delight moments. See [MOTION.md](MOTION.md#motion-vocabulary).
-9. **Haptics: one map** ([COMPONENTS.md](COMPONENTS.md#feedback-one-rule-per-outcome)). `useRun`, `Stepper`, `Chip`, `MenuPill` and `Segmented` own theirs; callers don't add another.
+9. **Haptics: one map** ([COMPONENTS.md](COMPONENTS.md#feedback-one-rule-per-outcome)). `useRun`, `Stepper`, `Chip`, `MenuPill`, `Segmented` and `SwitchRow` own theirs; callers don't add another.
 
 ## Owner decisions (2026-11-27)
 
@@ -44,6 +45,25 @@ More colour, more brand. Detail: [BRAND.md](BRAND.md#colour). Where these differ
 3. **Picked is ink, blue is only the action** (`selected` / `onSelected`).
 4. **One mould for every tab root.** The display title is content and scrolls away; only controls stay pinned, as floating glass capsules on iOS. Entdecken pins the filter and the days (date, weather and count are off for now), Karte has no title and pins the same row plus the locate button, Pläne and Konto pin nothing, Suche gets a display title too and its native bar keeps only the field. See [COMPONENTS.md](COMPONENTS.md) "Tab root".
 5. **Posters stay rare:** one more, "Als Nächstes" on Pläne. **No decorative background shapes.**
+
+## Owner decisions (2026-12-07)
+
+One answer where screens gave several. Where these differ from the blocks above, these win. These rules describe the target: [CONSISTENCY.md](CONSISTENCY.md) lists where the code does not follow these yet.
+
+1. **Venues: Sie until the account exists, du from the first sign-in.** Site, request and invite mails say Sie; the dashboard, pushes and later mails say du. Never ihr. Guests are always du. [BRAND.md](BRAND.md#address)
+2. **Titles in the dashboard and the admin area.** Tab root: display title in the content, empty bar. Pushed page: bar title, no display title. [PLATFORMS.md](PLATFORMS.md#navigation-structure)
+3. **After saving: toast and back.** Also after creating an event, deal or series and after a claim. No Done page. [COMPONENTS.md](COMPONENTS.md#forms-and-saving)
+4. **Removing.** Undo toast when it can be put back. Confirm when other people are told or it is gone for good. Hold only for deleting the account. [COMPONENTS.md](COMPONENTS.md#removing-and-confirming)
+5. **A list of actions is a native menu,** in the admin area too. A sheet only when it also holds a control. [PLATFORMS.md](PLATFORMS.md#component-map) "Menu / overflow"
+6. **One form, one save model.** A control that saves at once leaves the form: its own row above the form or on the list, with toast and undo. Inside a form everything waits for Save. [COMPONENTS.md](COMPONENTS.md#forms-and-saving)
+7. **A long form is a modal page with one close button,** on every platform, for guests and the dashboard alike (report, fact, Schalter). [PLATFORMS.md](PLATFORMS.md#component-map) "Modal page"
+8. **Leaving the dashboard or the admin area is a close X,** top leading, the bar's own button. The arrow stays for one step back. [PLATFORMS.md](PLATFORMS.md#navigation-structure)
+9. **Display titles.** Tab roots and brand moments: a sentence with a full stop. Pushed utility pages: a label. [PLATFORMS.md](PLATFORMS.md#navigation-structure)
+10. **Every pushed page staggers in,** because every pushed page is built on `Page`. [MOTION.md](MOTION.md#3-transitions)
+11. **The arrival pop plays on each new redemption** while the redemptions list is open, not only on the first. [MOTION.md](MOTION.md#delight-moments)
+12. **"Sa." with the full stop; the colon for roles** ("Inhaber:in"), neutral words where they exist. [BRAND.md](BRAND.md#words)
+
+The same day's rules that needed no decision (sheets, forms, controls, states, actions, rows, icons, one shape per entity, words and formats) are in [COMPONENTS.md](COMPONENTS.md#rules-across-screens), [PLATFORMS.md](PLATFORMS.md) and [BRAND.md](BRAND.md#words).
 
 ## Personality
 
@@ -116,7 +136,7 @@ Take screenshots on **iOS and Android, light and dark**, and run through:
 | **The Local Copy** | A row, card, sheet body, stepper, confirm or error line rebuilt inside a screen | The shared component from [COMPONENTS.md](COMPONENTS.md); extend it if a variant is missing |
 | **Glass Soup** | Glass cards, glass on glass, tinted glass everywhere | Glass only on chrome + max 1–2 floating controls |
 | **The Wrong Uniform** | FAB on iOS, iOS chevron on Android | Per-platform map in PLATFORMS.md |
-| **Emoji Iconography** | 🔥🎉 as icons | `SymbolView`; emoji only inside editorial copy |
+| **Emoji Iconography** | 🔥🎉 as icons | `SymbolView`; emoji only in a message the person sends ([BRAND.md](BRAND.md#punctuation)) |
 | **Bounce Everything** | Overshoot on menus, lists, tab switches | Standard springs; expressive springs only on rare moments |
 | **The Spinner Blink** | Full-screen spinner between states | Layout-shaped skeleton, then content |
 | **Accent Confetti** | Brand blue or pink on every label, icon and border | Semantic colors; accent ≤ 2 per screen |

@@ -9,3 +9,6 @@ export function euroText(cents: number) {
 
 /** An event's price as a line says it: "kostenlos", "ab 6,50 €", or null when unknown. */
 export const priceText = (e: { isFree: boolean; priceMin?: number | null }) => (e.isFree ? 'kostenlos' : e.priceMin != null ? `ab ${euroText(e.priceMin)}` : null);
+
+/** A place's price level, "€" or "€€€"; null for the usual one (2, also what a place has before anyone sets it: lib/facts.ts), which says nothing. */
+export const formatPriceLevel = (level?: number | null) => (level && level !== 2 ? '€'.repeat(level) : null);

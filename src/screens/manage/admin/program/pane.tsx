@@ -71,7 +71,7 @@ function Decisions({ e, dirty, missing, done }: { e: Extra; dirty: boolean; miss
       </Actions>
       {dirty ? (
         <Appear>
-          <StatusLine text={p('unsaved')} />
+          <StatusLine text={t('manage.inbox.saveFirst')} />
         </Appear>
       ) : null}
       {asking === 'discard' ? <DiscardSheet eventId={e._id} onClose={close} onDone={() => done(true)} /> : null}

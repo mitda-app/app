@@ -94,7 +94,7 @@ export function ProgramSection({
                 onOpen(undefined);
               }}
             />
-            <Button variant="plain" label={t('manage.content.ok')} onPress={() => onOpen(undefined)} />
+            <Button variant="plain" label={t('common.done')} onPress={() => onOpen(undefined)} />
           </View>,
         ];
       })}

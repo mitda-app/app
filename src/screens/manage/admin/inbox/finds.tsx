@@ -124,7 +124,7 @@ function DraftSheet({ value, onClose, onKeep }: { value: string; onClose: () => 
         actions={
           <Button
             icon="check"
-            label={t('manage.inbox.draftKeep')}
+            label={t('common.apply')}
             onPress={() => {
               onClose();
               onKeep(text);

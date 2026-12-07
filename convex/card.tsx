@@ -9,9 +9,9 @@ import satori from 'satori';
 import { api, internal } from './_generated/api';
 import { internalAction } from './_generated/server';
 import { DM_SANS_600, UNBOUNDED_800 } from './lib/cardFonts.generated';
-import { priceText } from './lib/euro';
+import { formatPriceLevel, priceText } from './lib/euro';
 import { storyCopy, type StoryCopy } from './lib/story';
-import { CITY_TZ, deWhen, HOUR } from './lib/time';
+import { CITY_TZ, deDateTime, deWhen, HOUR } from './lib/time';
 import { WORDMARK, WORDMARK_RATIO } from './lib/wordmark.generated';
 
 // Share card (docs/design/BRAND.md "Reference look"): flamingo → plum, Unbounded headline, DM Sans body, the real wordmark
@@ -59,7 +59,7 @@ export const render = internalAction({
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, maxWidth: 820 }}>
           {options.map((o, i) => {
             // A place as an option has a price level instead of a price, and no place line (its name is the title).
-            const price = priceText(o) ?? (o.priceLevel ? '€'.repeat(o.priceLevel) : null);
+            const price = priceText(o) ?? formatPriceLevel(o.priceLevel);
             const meta = [deWhen(o.startsAt, CITY_TZ), o.placeName, price].filter(Boolean).join(' · ');
             return (
               <div key={o._id} style={{ display: 'flex', alignItems: 'center', gap: 16, fontSize: options.length > 3 ? 26 : 30 }}>
@@ -94,8 +94,6 @@ export const render = internalAction({
 });
 
 // ── Link preview pictures for event, place and site pages (docs/tech/SEO.md) ──────────────────────────────────────────
-
-const day = new Intl.DateTimeFormat('de-DE', { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: CITY_TZ });
 
 /** The site pages' cards, by path. Fixed copy: a request can never put its own words on our card. */
 const PAGES: Record<string, { kicker: string; title: string; line: string }> = {
@@ -163,7 +161,7 @@ export const og = internalAction({
       const e = await ctx.runQuery(api.events.get, { id });
       if (e) {
         card = {
-          kicker: e.cancelled ? 'Abgesagt' : day.format(e.startsAt),
+          kicker: e.cancelled ? 'Abgesagt' : deDateTime(e.startsAt, CITY_TZ),
           title: e.title,
           line: [e.place?.name, priceText(e)].filter(Boolean).join(' · '),
           image: e.noImage ? null : await photo(e.image),
@@ -174,7 +172,7 @@ export const og = internalAction({
       if (p) {
         const next = p.events[0];
         card = {
-          kicker: [p.town || 'Chemnitz', p.priceLevel ? '€'.repeat(p.priceLevel) : null].filter(Boolean).join(' · '),
+          kicker: [p.town || 'Chemnitz', formatPriceLevel(p.priceLevel)].filter(Boolean).join(' · '),
           title: p.name,
           line: next ? `Als Nächstes: ${next.title}` : p.address,
           image: p.noImage ? null : await photo(p.image),

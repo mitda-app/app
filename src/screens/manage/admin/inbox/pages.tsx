@@ -100,13 +100,13 @@ export function AdminInboxThread({ organizerId, requestId, threadId, about }: { 
   const target = organizerId ? { organizerId } : requestId ? { requestId } : threadId ? { threadId } : null;
   if (!target) {
     return (
-      <AdminScreen title={t('manage.inbox.answer')} section="inbox">
+      <AdminScreen title={t('manage.talk.title')} section="inbox">
         <NotFound back={t('manage.inbox.title')} onBack={back} />
       </AdminScreen>
     );
   }
   return (
-    <AdminScreen title={t('manage.inbox.answer')} section="inbox" fill>
+    <AdminScreen title={t('manage.talk.title')} section="inbox" fill>
       <AdminChat target={target} about={about} wide={wide} onDone={back} />
     </AdminScreen>
   );

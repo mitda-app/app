@@ -5,8 +5,9 @@ import type { Id } from '@convex/_generated/dataModel';
 import { CITY_TZ as TZ, EVENING_H, NIGHT_CUT_H, nightDay, nightOffset, wallClock, type FeedRange } from '@convex/lib/time';
 import { metersApart, metersToRegion } from '@convex/lib/town';
 import type { Region } from '@/hooks/use-city';
-import { i18n, t } from '@/i18n';
+import { t } from '@/i18n';
 import type { Category } from '@/utils/categories';
+import { formatDay } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 import { queryClock } from '@/utils/clock';
 
@@ -15,9 +16,6 @@ export type Range = Exclude<FeedRange, 'week'>;
 export const RANGES: Range[] = ['tonight', 'tomorrow', 'weekend', 'day2', 'day3', 'day4', 'day5', 'day6'];
 
 // One city for now; every label is in its time, not the device's (same as utils/format.ts).
-const fmt = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(i18n.locale, { timeZone: TZ, ...options });
-const shortDay = fmt({ weekday: 'short' });
-const longDay = fmt({ weekday: 'long' });
 
 /** Noon of the day a single-night range starts on; null for the weekend. */
 const dayOf = (range: Range, now: number) => {
@@ -44,18 +42,18 @@ export const dayOptions = (now: number) =>
     const name = nameOf(range, now);
     if (name) return { value: range, label: t(`feed.range.${name}`) };
     const day = dayOf(range, now)!;
-    return { value: range, label: shortDay.format(day), accessibilityLabel: longDay.format(day) };
+    return { value: range, label: formatDay(day), accessibilityLabel: formatDay(day, 'long') };
   });
 
 /** "Heute Abend, Felix." / "Samstag." */
 export function heroTitle(range: Range, now: number, name: string | undefined) {
   const own = nameOf(range, now);
-  return t(`feed.${name ? 'heroNamed' : 'hero'}.${own ?? 'day'}`, { name, day: own ? undefined : longDay.format(dayOf(range, now)!) });
+  return t(`feed.${name ? 'heroNamed' : 'hero'}.${own ?? 'day'}`, { name, day: own ? undefined : formatDay(dayOf(range, now)!, 'long') });
 }
 
 /** The timeline's group of an event: the time of day within one night, the day when the range spans several. */
 export function timeGroup(range: Range, startsAt: number) {
-  if (range === 'weekend') return longDay.format(nightDay(0, startsAt, TZ));
+  if (range === 'weekend') return formatDay(nightDay(0, startsAt, TZ), 'long');
   const h = wallClock(startsAt, TZ).h;
   return t(`feed.group.${h < NIGHT_CUT_H ? 'late' : h < 18 ? 'day' : h < 21 ? 'evening' : 'night'}`);
 }

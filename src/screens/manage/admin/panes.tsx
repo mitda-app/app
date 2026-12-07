@@ -27,8 +27,9 @@ import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
 import { colors, control, fab as fabSize, manageLayout, MaxWideWidth, noBarTitle, radius, space, stagger, type, useStackScreenOptions, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
+import { countText } from '@/utils/format';
 
-import { Actions, countText, useWide as useWidePage } from '../page';
+import { Actions, useWide as useWidePage } from '../page';
 import { AdminBar } from './search/bar';
 import { FrameSearch } from './search/frame';
 
@@ -291,7 +292,7 @@ function SideItem({ icon, label, count, isFocused, onPress, onLongPress }: Pick<
       <ThemedText variant={isFocused ? 'label' : 'subhead'} tone={isFocused ? 'label' : 'secondaryLabel'} numberOfLines={1} style={{ flex: 1 }}>
         {label}
       </ThemedText>
-      {count > 0 ? <Badge label={String(countText(count))} /> : null}
+      {count > 0 ? <Badge label={countText(count)} /> : null}
     </Touchable>
   );
 }

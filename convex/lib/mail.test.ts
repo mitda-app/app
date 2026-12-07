@@ -20,6 +20,15 @@ test('render: mailto stays, button link is spelled out, legal links in the foote
   assert.ok(text.includes('Doch nicht? https://mitda.de/s') && text.includes('Datenschutz: https://mitda.de/legal/privacy'));
 });
 
+test('render formal: the frame says Sie, in html and text', () => {
+  const { html, text } = render({ preheader: 'p', title: 't', lines: [], cta: { label: 'Go ›', url: 'https://mitda.de/i' }, footer: 'f', formal: true }, 'https://mitda.de');
+  for (const part of [html, text]) {
+    assert.ok(part.includes('Sind Sie mitda?') && part.includes('Fragen? Antworten Sie einfach auf diese Mail oder schreiben Sie an'));
+    assert.ok(!/Bist du|Antworte einfach|Öffne </.test(part));
+  }
+  assert.ok(html.includes('Button klappt nicht? Öffnen Sie <a href="https://mitda.de/i"'));
+});
+
 test('render: the text part carries link and code', () => {
   const { text } = render({ preheader: 'p', title: 'Fast mitda.', lines: ['a'], cta: { label: 'Anmelden ›', url: 'https://mitda.de/x' }, codeLabel: 'Code:', code: '123456', footer: 'f' });
   assert.ok(text.includes('Anmelden: https://mitda.de/x'));

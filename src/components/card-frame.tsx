@@ -20,16 +20,16 @@ export const useLargeText = () => useWindowDimensions().fontScale >= LARGE_TEXT;
 
 export type Teaser = { firstTier: { minGroupSize: number; perk: string } | null } | null;
 
-/** The two halves of a card's ticket stub: "20:00" and "Fr.", or only "bis So" for an event that is simply on (`formatRun`). */
+/** The two halves of a card's ticket stub: "20:00" and "Fr.", or only "bis So." for an event that is simply on (`formatRun`). */
 export const stubOf = (item: { startsAt: number; endsAt?: number | null; runsUntil?: number | null }) => {
   const run = formatRun(item);
   // Within the hour, and while it is on, the day is said as "Gleich los" / "Läuft gerade" (docs/tech/HYPE.md "Live signals").
   return run ? { time: run, day: null } : { time: formatTime(item.startsAt), day: phaseLabel(item) ?? formatDay(item.startsAt) };
 };
-/** The stub as one line, day first: "Fr. 20:00", "bis So". */
+/** The stub as one line, day first: "Fr., 20:00", "bis So.". */
 export const stubLine = (item: Parameters<typeof stubOf>[0]) => {
   const stub = stubOf(item);
-  return [stub.day, stub.time].filter(Boolean).join(' ');
+  return [stub.day, stub.time].filter(Boolean).join(', ');
 };
 
 /**

@@ -57,7 +57,7 @@ function PinControl({ card, draft, set }: Props<{ lat: number; lng: number }>) {
 function TagsControl({ card, draft, set }: Props<string[]>) {
   return (
     <Section>
-      <ChoiceChips options={options('tag', Object.keys(de.tag), card.tags)} value={draft} onChange={set} />
+      <ChoiceChips options={options('tag', Object.keys(de.facts.tag), card.tags)} value={draft} onChange={set} />
     </Section>
   );
 }
@@ -127,7 +127,7 @@ const FACTS: Spec<PlaceCard, Args>[] = [
   }),
   one({
     fact: 'tags',
-    value: (c) => c.tags.map((k) => t(`tag.${k}`, { defaultValue: k })).join(', '),
+    value: (c) => c.tags.map((k) => t(`facts.tag.${k}.label`, { defaultValue: k })).join(', '),
     verb: 'pick',
     wide: true,
     edit: { keys: PLACE_KEYS.tags, initial: (c) => c.tags, Control: TagsControl, args: (tags) => ({ tags }) },

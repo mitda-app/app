@@ -2,7 +2,7 @@
 // The signals' own labels: ../awareness.ts.
 export const de = {
   title: 'Awareness',
-  hint: 'Kreuz nur an, was bei euch wirklich so ist. Neue Angaben prüfen wir, bevor Gäste sie sehen.',
+  hint: 'Kreuz nur an, was bei dir wirklich so ist. Neue Angaben prüfen wir, bevor Gäste sie sehen.',
   eventHint: 'Nur was für dieses Event dazukommt: Die Angaben deines Places zeigen wir hier automatisch mit. Neue Angaben prüfen wir, bevor Gäste sie sehen.',
   pending: 'In Prüfung: %{list}.',
   rejected: 'Zuletzt nicht übernommen: %{reason}',

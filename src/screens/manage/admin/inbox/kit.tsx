@@ -111,7 +111,7 @@ export function Decide({
 } & Pick<Props, 'onKeys' | 'wide'>) {
   const go = () =>
     gaps && state.missing.length > 0
-      ? confirm({ title: t('manage.admin.finds.approveGaps'), body: t('manage.inbox.gapsBody', { list: state.missing.join(', ') }), action: main.label, destructive: false, onConfirm: main.run })
+      ? confirm({ title: t('manage.program.approveGapsTitle'), body: t('manage.inbox.gapsBody', { list: state.missing.join(', ') }), action: t('manage.program.approveAnyway'), destructive: false, onConfirm: main.run })
       : main.run();
   const byKey = no && no.key !== false ? no : undefined;
   useKeys(onKeys, locked || state.dirty ? null : { approve: go, ...(mainKey === 'seen' && { seen: go }), ...(edit && { edit: edit.run }), ...(byKey && { return: byKey.run }) });

@@ -19,14 +19,14 @@ import { brandSurface, colors, control, radius, selectFade, space, spring, stubM
 import { useAge } from '@/hooks/use-age';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
-import { useNudge } from '@/hooks/use-nudge';
+import { useGate, useNudge } from '@/hooks/use-nudge';
 import { dealState } from '@/hooks/use-tonight';
-import { i18n, t } from '@/i18n';
+import { t } from '@/i18n';
 import { dealTerms, setOffer } from '@/screens/redeem/offer';
 import { queryClock } from '@/utils/clock';
 import { startsInMin, validNow } from '@/utils/deal-window';
 import { useFlag } from '@/utils/flags';
-import { formatCents, formatWeekdays } from '@/utils/format';
+import { formatCents, formatDayDate, formatWeekdays } from '@/utils/format';
 import { learn } from '@/utils/tips';
 
 type Deal = NonNullable<NonNullable<FunctionReturnType<typeof api.places.get>>['deal']>;
@@ -35,7 +35,6 @@ export type Tier = { minGroupSize: number; perk: string; condition?: string | nu
 const NUDGE_DELAY = 1500;
 const web = process.env.EXPO_OS === 'web';
 // `again` is a night ('2026-12-01'): read as UTC so the date never shifts.
-const againFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'UTC', weekday: 'short', day: 'numeric', month: 'numeric' });
 
 /**
  * The deal of an event or place page as this viewer sees it, and what can be done with it (owner, 2026-12-01: the claim
@@ -46,6 +45,7 @@ const againFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'UTC', weekday
  */
 export function useDealClaim(deal: Deal | null | undefined) {
   const nudge = useNudge();
+  const gate = useGate();
   const router = useRouter();
   const pathname = usePathname();
   const { age } = useAge();
@@ -71,8 +71,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
   const wait = redeemable ? null : startsInMin(deal, now);
   const days = formatWeekdays(deal.validWeekdays);
   const claim = () => {
-    // Signed out: the existing sign-in path (the nudge sheet; web has no sheets, so the sign-in page).
-    if (!isAuthenticated) return router.push((web ? '/welcome?from=deal' : '/nudge?from=deal') as Href);
+    if (!gate('deal')) return;
     learn('deal');
     setOffer({ dealId: deal._id, title: shown.deal.title, tiers, terms, finePrint: deal.finePrint });
     // The page goes along: opened again without the deal (a reload), the sheet leads back to it.
@@ -104,7 +103,7 @@ export function useDealClaim(deal: Deal | null | undefined) {
         : t('redeem.notNow')
       : standing?.again != null
         ? standing.again
-          ? t('deal.again', { date: againFmt.format(Date.parse(standing.again)) })
+          ? t('deal.again', { date: formatDayDate(Date.parse(standing.again)) })
           : t('deal.used')
         : left === 0
           ? t('deal.soldOut')

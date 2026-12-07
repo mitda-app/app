@@ -38,13 +38,13 @@ One vocabulary of six moves for the consumer app and the dashboard alike (owner,
 
 | Move | What happens | Implementation |
 |---|---|---|
-| **Arrive** | A list or page appears | `StaggerIn` (`stagger`, `spring.default`), see §3 |
+| **Arrive** | A list or page appears | `StaggerIn` (`stagger`, `spring.default`), see §3. Every pushed page arrives this way: it is built on `Page`, which staggers its first blocks (owner, 2026-12-07) |
 | **Roll** | A number the user changes | `RollingNumber` |
 | **Select** | A chip, check, save, follow or vote option changes state | Colour/icon change over `duration.small`, inside the shared control |
 | **Appear** | A block that is only sometimes there | `Appear`: fades on `spring.effects`, neighbours slide on `spring.default`. Rows of a `Section` do the same by themselves. Reduce Motion: it still fades, nothing slides |
 | **Swap** | Text or a small block changes in place (a title's day, a button's count, a subtitle, a badge) | `Swap` (`src/components/motion.tsx`): the old content fades where it is (`spring.effects`), the new one rises `shift.text` into its place (`spring.default`); nothing on the first frame. `dx`: it glides in from the side instead (the title of a day: `shift.title`, from the side the day lies on). `Button` labels and `ScreenTitle` already do it. Reduce Motion: a plain cross-fade |
 | **Ready** | The primary action becomes available | `Button` goes from disabled to filled |
-| **Commit** | The action worked | Haptic, then the sheet closes or a toast shows |
+| **Commit** | The action worked | Haptic, then the sheet closes when its result shows on the page under it, or a toast shows when nothing visible changed |
 | **Point** | Someone was sent to a block on another tab | `Spotlight` (`src/components/motion.tsx`): the page scrolls there, an `accentContainer` halo fades in over `duration.enter`, holds `duration.hold`, fades out. Opacity only, so it stays under Reduce Motion |
 | **Slide** | One of several places on a line is picked | `DayStrip`: one highlight slides and resizes with `spring.fast`, labels cross-fade over `duration.small`. Reduce Motion: each day's own fill fades in place |
 | **Hint** | A horizontal scroller hides more at an edge | `ScrollHint` (a chevron beside it, it never moves) and `EdgeMask` (the content runs out softly over `scrollHint.fade`, a real alpha mask, so pill backgrounds fade too). Both are scroll-linked on the UI thread: they come in over the first `scrollHint.fade` points scrolled away from that end. Opacity only, so they stay under Reduce Motion |
@@ -112,6 +112,7 @@ Never `ease-in` on UI. Exits are faster than entries (they fade on `spring.effec
 | Reload (another day, filter, segment) | A fade-through (`useFadeThrough`): the last page fades out at once (`spring.effects`, with the keys it had so its rows don't remount), and the next one arrives as soon as it is there and the old one is out of sight. The skeleton fades in (`spring.default`) only if the answer still isn't there by then, and turns back if it comes a moment later | same | Never a blink to empty, never a skeleton for a fast answer. Interruptible: picking the old day again mid-fade brings its page back |
 | Filter change | Filter capsule animates selection (`duration.small`); results arrive as below | same | |
 | **Arriving content** (owner decision 2026-11-26): Entdecken or the map tab is opened, or a filter changes | First `stagger.max` cards fade and rise in, `stagger.gap` apart, `spring.default` (`StaggerIn`). Map pins appear from the city centre outwards within `stagger.pinSteps × stagger.gap` (`useStaggeredPins`, also on the web map); the camera fits the day's pins over `mapCamera.fit` (no animation under Reduce Motion); on another day or filter the pins that are in both sets stay and only the new ones pop in | same | Purpose: *continuity*. Standard spring, never expressive. Only the front page's head blocks (context line, lead, rails), never timeline rows: nothing animates on scroll, on coming back from a detail page, or on a live data update. Content is tappable from the first frame |
+| **A pushed page opens** (owner, 2026-12-07) | The native push, then the page's first `stagger.max` blocks fade and rise in (`Page` wraps them in `StaggerIn`) | same | All pushed pages, consumer app and dashboard, with no page opting out and none building its own. Not again on coming back to the page. Reduce Motion: the blocks are simply there |
 | Reduce Motion on | Stack `animation: 'fade'` via `useStackScreenOptions()` | same | Every Stack takes its options from the hook. See §6 |
 
 ## 4. Press & gesture feedback
@@ -131,13 +132,13 @@ Always through `haptic` in `src/utils/haptics.ts`: Einstellungen → Haptik off 
 
 Actions that can't be taken back (redeeming a deal, deleting the account) use `HoldToConfirm` (`src/components/hold-to-confirm.tsx`): hold until the bar fills; screen reader, Reduce Motion and web get a button with a confirm dialog.
 
-Which outcome gets which haptic is one map: [COMPONENTS.md](COMPONENTS.md#feedback-one-rule-per-outcome) (owner, 2026-11-26). `useRun`, `Stepper`, `Chip`, `MenuPill` and `Segmented` fire their own; callers don't add another. Close, cancel, back and navigate get none.
+Which outcome gets which haptic is one map: [COMPONENTS.md](COMPONENTS.md#feedback-one-rule-per-outcome) (owner, 2026-11-26). `useRun`, `Stepper`, `Chip`, `MenuPill`, `Segmented` and `SwitchRow` (Android) fire their own; callers don't add another. Close, cancel, back and navigate get none.
 
 | Helper | Moment | iOS (`expo-haptics`) | Android |
 |---|---|---|---|
-| `haptic.select()` | Value ticks: step, pick, segment, menu option, vote option | `selectionAsync()` | `AndroidHaptics.Segment_Tick` |
+| `haptic.select()` | Value ticks: step, pick, segment, menu option, vote option; a removal that has an undo; a tap shown before the server answers | `selectionAsync()` | `AndroidHaptics.Segment_Tick` |
 | `haptic.toggle(on)` | Toggle on/off (custom chip) | `impactAsync(Light)` | `AndroidHaptics.Toggle_On` / `Toggle_Off` |
-| `haptic.success()` | Saved, copied, sent, removed, plan shared, deal redeemed | `notificationAsync(Success)` | `AndroidHaptics.Confirm` |
+| `haptic.success()` | Saved, copied, sent, removed for good, plan shared, deal redeemed. Never for a tap shown before the server answers | `notificationAsync(Success)` | `AndroidHaptics.Confirm` |
 | `haptic.error()` | Invalid code, network error on submit | `notificationAsync(Error)` | `AndroidHaptics.Reject` |
 | `haptic.tap()` | Button press on the brand screens (sign-in, setup) | `impactAsync(Light)` | `AndroidHaptics.Virtual_Key` |
 | `haptic.wave()` | End of setup, once | `impactAsync(Soft)` ×2, then `notificationAsync(Success)` | `Segment_Frequent_Tick` ×2, then `Confirm` |
@@ -174,7 +175,7 @@ The **only** places that get expressive springs + success haptic + symbol effect
 3. **Überrasch mich shuffle** (owner decision 2026-11-26, the one long animation): on "Neu mischen" and on first load the stop cards gather into a deck (`spring.default`), the deck of card backs riffles and cuts while the next evening loads (at least `shuffle.min`), then the new cards are dealt to their places (`spring.expressive`, `shuffle.dealStagger` apart). Interruptible: pressing again mid-deal gathers them back. Changing the setup swaps the cards in place, no shuffle. Reduce Motion: no deck, the cards crossfade. Tokens: `shuffle` in the theme; code: `src/screens/surprise/deck.tsx`.
 4. **Wochenend-Drop opened** (once per week): 5 picks stagger in the same way.
 5. **Onboarding first run** (Erstiwoche kit), ending in setup done ("Lena ist mitda.": the hand waves, `haptic.wave()`).
-6. **Dashboard** (owner, 2026-11-26; a work tool, so only these three): the **first event published**, a **submission approved**, the **first redemption of a deal**. Same `Pop` and success haptic, nothing longer.
+6. **Dashboard** (owner, 2026-11-26; a work tool, so only these three): the **first event published**, a **submission approved**, and **each new redemption while the redemptions list is open** (owner, 2026-12-07: staff want to see each one land; before, only a deal's first). Same `Pop` and success haptic, nothing longer.
 
 Everything else uses the six moves of the [vocabulary](#motion-vocabulary) with the standard tokens. "Bounce everything" is an anti-pattern.
 

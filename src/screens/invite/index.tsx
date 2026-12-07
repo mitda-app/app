@@ -1,5 +1,5 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { Stack, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -7,17 +7,38 @@ import Animated from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { skeletonOut, slide } from '@/components/motion';
 import { Button } from '@/components/button';
-import { Page, PageTitle } from '@/components/page';
+import { Page, pageContent, PageTitle } from '@/components/page';
 import { ScreenMessage } from '@/components/screen-state';
 import { SignIn } from '@/components/sign-in';
+import { Skeleton } from '@/components/skeleton';
 import { StatusLine } from '@/components/status-line';
-import { noBarTitle, space } from '@/constants/theme';
+import { WebHomeMark } from '@/components/web-home-mark';
+import { control, space, type } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
-import { PageSkeleton } from '@/screens/manage/page';
 import { queryClock } from '@/utils/clock';
 import { savePendingInvite } from '@/utils/guest';
 
+/**
+ * Loading state of the two "accept an invite" pages (team invite, crew link): with `title` the page's title block
+ * (the invite itself is not in yet), then the button.
+ */
+export function InviteSkeleton({ title }: { title?: boolean }) {
+  const button = <Skeleton height={control.md} />;
+  if (!title) return <Animated.View exiting={skeletonOut}>{button}</Animated.View>;
+  return (
+    <View style={{ gap: space.sm }}>
+      <WebHomeMark spaced />
+      <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
+        <View style={{ gap: space.sm }}>
+          <Skeleton width="80%" height={type.display.lineHeight} />
+          <Skeleton width="60%" height={type.body.lineHeight} />
+        </View>
+        {button}
+      </Animated.View>
+    </View>
+  );
+}
 
 /** Public landing page of a team invite link (docs/tech/MANAGE.md "Team invite"). The token never leaves this page. */
 export function InvitePage({ token }: { token: string }) {
@@ -43,40 +64,31 @@ export function InvitePage({ token }: { token: string }) {
       router.replace(`/manage/${organizerId}` as Href);
     });
 
-  const bar = <Stack.Screen options={{ title: t('manage.team.inviteTitle'), headerTitle: noBarTitle }} />;
+  // A dead link still has a way on.
+  const toFeed = { label: t('common.toFeed'), onPress: () => router.replace('/') };
   let message: Parameters<typeof ScreenMessage>[0] | undefined;
-  if (invite === null) message = { icon: 'empty', title: t('manage.team.notFound'), body: t('manage.team.askNew') };
+  if (invite === null) message = { icon: 'empty', title: t('manage.team.notFound'), body: t('manage.team.askNew'), action: toFeed };
   // `busy`, `accepted`: accepting flips the state to 'member' a moment before this page is replaced.
   else if (invite?.state === 'member' && !busy && !accepted) {
     message = { icon: 'checked', title: t('manage.team.member'), action: { label: t('manage.team.toManage'), onPress: () => router.replace('/manage' as Href) } };
   } else if (invite?.state === 'used' || invite?.state === 'expired') {
-    message = { icon: 'time', title: t(`manage.team.${invite.state}`), body: t('manage.team.askNew') };
+    message = { icon: 'time', title: t(`manage.team.${invite.state}`), body: t('manage.team.askNew'), action: toFeed };
   }
-  if (message) {
-    return (
-      <>
-        {bar}
-        <ScreenMessage {...message} />
-      </>
-    );
-  }
+  if (message) return <ScreenMessage link {...message} />;
 
-  const skeleton = (
-    <Animated.View exiting={skeletonOut}>
-      <PageSkeleton />
-    </Animated.View>
-  );
   let content;
-  if (!invite) content = skeleton;
+  if (!invite) content = <InviteSkeleton title />;
   else {
     content = (
       <>
+        {/* One title only: the bar stays blank (the layout), the invitation itself is the page's title. */}
         <PageTitle
+          eyebrow={<WebHomeMark spaced />}
           title={t('manage.team.inviteOpen', { name: invite.organizerName, role: t(`manage.team.role.${invite.role}`) })}
           subtitle={t(`manage.team.roleHint.${invite.role}`)}
         />
         {isLoading ? (
-          skeleton
+          <InviteSkeleton />
         ) : isAuthenticated ? (
           <View style={{ gap: space.sm }}>
             <StatusLine text={error} error />
@@ -92,11 +104,5 @@ export function InvitePage({ token }: { token: string }) {
     );
   }
 
-  return (
-    <Page>
-      {/* One title only: the bar stays blank, the invitation itself is the page's title. */}
-      {bar}
-      {content}
-    </Page>
-  );
+  return <Page>{content}</Page>;
 }

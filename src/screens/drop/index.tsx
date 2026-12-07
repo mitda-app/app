@@ -96,7 +96,7 @@ function DropSoon({ onFeed }: { onFeed: () => void }) {
   const me = useMe();
   const gate = useGate();
   const { setDrop } = useDropOptIn();
-  const { busy, error, run } = useRun((e) => (e === DENIED ? t('account.dropDenied') : errorText(e)));
+  const { busy, error, run } = useRun((e) => (e === DENIED ? t('common.pushOff') : errorText(e)));
   const notify = () => {
     if (gate('follow'))
       run(async () => {
@@ -122,7 +122,7 @@ function DropSoon({ onFeed }: { onFeed: () => void }) {
             <Button label={t('drop.notify')} icon="bell" onPress={notify} busy={busy} />
           ) : null}
         </Swap>
-        <Button variant="plain" label={t('drop.toFeed')} onPress={onFeed} />
+        <Button variant="plain" label={t('common.toFeed')} onPress={onFeed} />
       </Animated.View>
     </ThemedView>
   );
@@ -143,7 +143,7 @@ export function Drop() {
             icon="clock"
             title={t('drop.emptyTitle')}
             body={t('drop.emptyBody')}
-            action={{ label: t('drop.toFeed'), onPress: back }}
+            action={{ label: t('common.toFeed'), onPress: back }}
           />
         ) : (
           <DropSoon onFeed={back} />

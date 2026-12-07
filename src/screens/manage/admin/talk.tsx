@@ -20,10 +20,9 @@ import { Segmented } from '@/components/segmented';
 import { SwipeAction } from '@/components/swipe-action';
 import { ThemedText } from '@/components/themed-text';
 import { colors, manageLayout, radius, space } from '@/constants/theme';
-import { i18n, t } from '@/i18n';
-import { formatDay, formatTime } from '@/utils/format';
+import { t } from '@/i18n';
+import { countText, formatDay, formatDayMonth, formatTime } from '@/utils/format';
 
-import { countText } from '../page';
 import { dayName } from '../thread/model';
 import { useRowAction } from './actions';
 import { itemPage } from './inbox/pages';
@@ -37,7 +36,6 @@ type Talk = FunctionReturnType<typeof api.threads.adminGet>;
 const FILTERS: readonly Filter[] = ['open', 'all', 'mail'];
 // A snippet is two lines or so of a phone's row: the rest is in the chat.
 const SNIPPET = 70;
-const dateFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, day: 'numeric', month: 'short' });
 // A column of the desk, as in ./panes.tsx: the page's padding and room at the end, without its width cap.
 const column = { padding: pageContent.padding, paddingBottom: pageBottom, gap: pageContent.gap } as const;
 const divider = { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.separator } as const;
@@ -47,7 +45,7 @@ function stamp(ms: number, now: number) {
   const name = dayName(localDate(ms, CITY_TZ), now, CITY_TZ);
   if (name === 'today') return formatTime(ms);
   if (name === 'yesterday') return t('manage.threads.yesterday');
-  return now - ms < 6 * DAY ? formatDay(ms) : dateFmt.format(ms);
+  return now - ms < 6 * DAY ? formatDay(ms) : formatDayMonth(ms);
 }
 
 /** "Marie: So sieht die Bühne …": who wrote last and the start of it (photos only: the server says "Ein Foto"). */

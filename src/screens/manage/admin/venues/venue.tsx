@@ -26,9 +26,10 @@ import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
 import { colors, manageLayout, MaxWideWidth, space } from '@/constants/theme';
 import { t } from '@/i18n';
+import { countText } from '@/utils/format';
 
 import { PlaceFacts } from '../../facts/place';
-import { Actions, Block, Columns, countText, NotFound, PageSkeleton, Thumb } from '../../page';
+import { Actions, Block, Columns, NotFound, PageSkeleton, Thumb } from '../../page';
 import { SheetHost } from '../actions';
 import { dots, useWide, type PaneProps } from '../panes';
 import { ThreadPeek } from '../thread';
@@ -256,7 +257,7 @@ export function VenuePane({ id, done }: PaneProps) {
   const [now] = useState(() => Date.now());
   const venue = useQuery(api.adminContent.venue, { organizerId: id, now });
   if (venue === undefined) return <PageSkeleton />;
-  if (!venue) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
+  if (!venue) return <NotFound back={t('manage.frame.nav.organizers')} onBack={() => done(true)} />;
   // Mounted once loaded, so "Intern" starts from the stored values.
   return <VenuePage key={venue._id} v={venue} />;
 }

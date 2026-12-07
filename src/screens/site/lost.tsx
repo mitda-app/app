@@ -48,7 +48,7 @@ export function Lost({ kind, retry }: { kind: keyof typeof ART; retry?: () => vo
         </P>
         <View {...m('in', 3)} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', columnGap: space.xl, rowGap: space.sm }}>
           {retry ? (
-            <Button label={t('site.lost.retry')} onPress={retry} style={{ minHeight: control.lg }} />
+            <Button label={t('common.retry')} onPress={retry} style={{ minHeight: control.lg }} />
           ) : (
             <Button accessibilityRole="link" label={t('site.lost.home')} onPress={() => router.replace(START_PATH as Href)} style={{ minHeight: control.lg }} />
           )}

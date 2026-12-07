@@ -26,9 +26,8 @@ export const de = {
   lookUp: 'Öffnungszeiten nachschauen',
   lookUpHint: 'Wissen wir noch nicht. Schau nach, dann wissen’s alle.',
   // Back from the maps app
-  thanksTitle: 'Danke!',
+  thanksTitle: 'Danke.',
   thanksBody: 'Wir tragen die Öffnungszeiten nach, damit du beim nächsten Mal nicht suchen musst.',
-  thanksOk: 'Gern',
   osm: 'Zeiten: OpenStreetMap',
 
   // Dashboard: place form
@@ -57,7 +56,6 @@ export const de = {
   severalHint: 'Zum Beispiel für Betriebsferien.',
   otherTimes: 'Andere Zeiten',
   add: 'Hinzufügen',
-  discard: 'Verwerfen',
   removeSpecial: '%{date} entfernen',
   endBeforeStart: 'Der letzte Tag liegt vor dem ersten.',
   past: 'Der Tag ist schon vorbei.',
@@ -91,9 +89,8 @@ export const en: typeof de = {
   checkMaps: 'Check in your maps app',
   lookUp: 'Look up the opening hours',
   lookUpHint: 'We don’t know them yet. Check, and everyone will.',
-  thanksTitle: 'Thanks!',
+  thanksTitle: 'Thanks.',
   thanksBody: 'We’ll add the opening hours, so next time you won’t have to look.',
-  thanksOk: 'You’re welcome',
   osm: 'Hours: OpenStreetMap',
 
   missingBadge: 'Missing',
@@ -119,7 +116,6 @@ export const en: typeof de = {
   severalHint: 'For example when you’re closed for holidays.',
   otherTimes: 'Other times',
   add: 'Add',
-  discard: 'Discard',
   removeSpecial: 'Remove %{date}',
   endBeforeStart: 'The last day is before the first.',
   past: 'That day is already over.',

@@ -1,6 +1,6 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { Stack, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -13,14 +13,14 @@ import { ListRow, Section, type BadgeSpec } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { PhotoCredit } from '@/components/media';
 import { slide, Swap } from '@/components/motion';
-import { PageTitle } from '@/components/page';
+import { Page, PageTitle } from '@/components/page';
 import type { PageMenuItem } from '@/components/page-menu';
 import { ScreenMessage } from '@/components/screen-state';
 import { ShareButton } from '@/components/share-button';
-import { useGoBack } from '@/components/sheet';
+import { SignIn } from '@/components/sign-in';
 import { useToast } from '@/components/toast';
+import { WebHomeMark } from '@/components/web-home-mark';
 import { categoryColor, space } from '@/constants/theme';
-import { useGate } from '@/hooks/use-nudge';
 import { shareHome, useSayHome } from '@/hooks/use-say-home';
 import { t } from '@/i18n';
 import { roundArgs } from '@/utils/entry';
@@ -32,6 +32,7 @@ import { useRoundAction } from './action';
 import { leadText, SignDot, spotTitle, statusText, tagWords, useRoundUpdate, useSay } from './parts';
 
 type Round = NonNullable<FunctionReturnType<typeof api.rounds.get>>;
+const web = process.env.EXPO_OS === 'web';
 
 /**
  * The round page (/r/<id>, docs/tech/SOCIAL.md): the event's own skeleton (picture, title block on the category colour,
@@ -48,7 +49,7 @@ export function RoundPage({ id }: { id: string }) {
   const shown = round === null && leaving ? kept : round;
   const { isAuthenticated, isLoading } = useConvexAuth();
   // A shared or pushed link opened signed out: the round exists, it just shows itself to accounts only.
-  if (!isLoading && !isAuthenticated) return <SignIn />;
+  if (!isLoading && !isAuthenticated) return <SignedOut />;
   return (
     <Swap id={shown === undefined ? 'loading' : shown ? 'round' : 'gone'} style={{ flex: 1 }}>
       {shown === undefined ? <DetailSkeleton /> : shown ? <Content round={shown} setLeaving={setLeaving} /> : <Gone />}
@@ -56,29 +57,19 @@ export function RoundPage({ id }: { id: string }) {
   );
 }
 
-function SignIn() {
-  const gate = useGate();
+/** A page that needs an account explains itself and carries the sign-in (`SignIn` usage card). */
+function SignedOut() {
   return (
-    <>
-      <Stack.Screen options={{ title: '' }} />
-      <ScreenMessage icon="group" title={t('social.rounds.signInTitle')} body={t('social.rounds.signInBody')} action={{ label: t('social.rounds.signIn'), onPress: () => gate('round') }} />
-    </>
+    <Page>
+      <PageTitle eyebrow={<WebHomeMark spaced />} title={t('social.rounds.signInTitle')} />
+      <SignIn intro={t('social.rounds.signInBody')} />
+    </Page>
   );
 }
 
 function Gone() {
-  const goBack = useGoBack();
-  return (
-    <>
-      <Stack.Screen options={{ title: '' }} />
-      <ScreenMessage
-        icon="empty"
-        title={t('social.rounds.gone')}
-        body={t('social.rounds.goneBody')}
-        action={{ label: t('common.back'), onPress: goBack }}
-      />
-    </>
-  );
+  const router = useRouter();
+  return <ScreenMessage link icon="empty" title={t('social.rounds.gone')} body={t('social.rounds.goneBody')} action={{ label: t('common.toFeed'), onPress: () => router.replace('/') }} />;
 }
 
 function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: boolean) => void }) {
@@ -124,7 +115,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
       title: t('social.rounds.cancel'),
       body: t('social.rounds.cancelConfirm'),
       action: t('social.rounds.cancel'),
-      cancel: t('social.rounds.keep'),
+      cancel: t('common.cancel'),
       onConfirm: async () => {
         setLeaving(true);
         if (await run(() => leave({ roundId: round._id }), { done: t('social.rounds.done.cancelled') })) router.back();
@@ -178,7 +169,8 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
       title={event.title}
       {...heroOf('event', event, true)}
       tint={categoryColor(event.categories).soft}
-      menu={menu}
+      // Web has no bar for the ··· (a page opened from a shared link): its entries are the quiet buttons at the end.
+      menu={web ? undefined : menu}
       bar={bar}
       head={
         <PageTitle
@@ -186,6 +178,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
           titleStyle={live ? undefined : { textDecorationLine: 'line-through' }}
           eyebrow={
             <>
+              <WebHomeMark spaced />
               <DetailEyebrow
                 badge={my === 'accepted' ? t('social.rounds.accepted') : my === 'pending' ? t('social.rounds.pending') : null}
                 words={[host ? t('social.rounds.yours') : t('social.rounds.eyebrow', { name: round.host }), round.crewOnly ? t('social.rounds.crewOnly') : ''].filter(Boolean)}
@@ -276,6 +269,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
 
       {/* The quiet ways out, last. A section above that grows pushes them: they glide. */}
       <Animated.View layout={slide} style={{ alignItems: 'flex-start', gap: space.sm }}>
+        {web ? menu.map((item) => <Button key={item.title} variant="plain" icon={item.icon} label={item.title} onPress={item.onPress} />) : null}
         {host && round.crewOnly && live ? (
           <Button
             variant="tonal"

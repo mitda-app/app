@@ -2,8 +2,7 @@ export const de = {
   // Bookmark button
   save: 'Merken',
   saved: 'Gemerkt',
-  unsave: 'Entfernen',
-  unsaved: 'Von der Liste genommen.',
+  unsaved: 'Von der Liste entfernt.',
   pickHint: 'Gedrückt halten, um eine Liste auszusuchen',
   pick: 'Liste aussuchen',
 
@@ -30,15 +29,12 @@ export const de = {
   rename: 'Umbenennen',
   renamed: 'Umbenannt.',
   renameLabel: 'Name der Liste',
-  renameSave: 'Speichern',
-  cancel: 'Abbrechen',
   remove: 'Liste löschen',
   removed: 'Liste gelöscht.',
   removeConfirm: 'Die Liste ist dann weg, der Link auch. Wirklich löschen?',
   emptyTitle: 'Hier ist noch nichts drauf.',
   emptyMine: 'Tipp auf das Lesezeichen bei einem Event oder Place.',
-  emptyOther: 'Vielleicht ist alles schon vorbei. Im Feed gibt’s Nachschub.',
-  toFeed: 'Zum Feed',
+  emptyOther: 'Vielleicht ist alles schon vorbei. In Entdecken gibt’s Nachschub.',
   notFound: 'Diese Liste gibt’s nicht (mehr).',
 
   // Sign-up block for guests
@@ -50,19 +46,17 @@ export const de = {
 
   // Link preview: generic on purpose, the list is a secret link.
   ogTitle: 'Eine Liste für dich.',
-  ogDescription: 'Events und Places, die sich jemand gemerkt hat. Schau rein, ganz ohne Account.',
+  ogDescription: 'Events und Places, die sich jemand gemerkt hat. Schau rein, ganz ohne Konto.',
 
   // Errors
   errorFull: 'Die Liste ist voll. Mehr als 50 passen nicht drauf.',
   errorTooMany: '20 Listen reichen. Lösch erst eine.',
   errorTitle: 'Gib der Liste einen Namen (höchstens 40 Zeichen).',
-  error: 'Das hat nicht geklappt. Versuch’s noch mal.',
 };
 
 export const en: typeof de = {
   save: 'Save',
   saved: 'Saved',
-  unsave: 'Remove',
   unsaved: 'Removed from the list.',
   pickHint: 'Touch and hold to pick a list',
   pick: 'Pick a list',
@@ -86,15 +80,12 @@ export const en: typeof de = {
   rename: 'Rename',
   renamed: 'Renamed.',
   renameLabel: 'List name',
-  renameSave: 'Save',
-  cancel: 'Cancel',
   remove: 'Delete list',
   removed: 'List deleted.',
   removeConfirm: 'The list will be gone, and so will its link. Really delete it?',
   emptyTitle: 'Nothing on here yet.',
   emptyMine: 'Tap the bookmark on an event or place.',
-  emptyOther: 'Maybe it’s all over already. The feed has more.',
-  toFeed: 'To the feed',
+  emptyOther: 'Maybe it’s all over already. Discover has more.',
   notFound: 'This list doesn’t exist (any more).',
 
   promptTitle: 'Make your own list.',
@@ -109,5 +100,4 @@ export const en: typeof de = {
   errorFull: 'This list is full. It holds 50 at most.',
   errorTooMany: '20 lists are enough. Delete one first.',
   errorTitle: 'Give the list a name (40 characters at most).',
-  error: 'That didn’t work. Try again.',
 };

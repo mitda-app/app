@@ -63,7 +63,7 @@ test('kinds with a reason show it', () => {
 });
 
 test('unknown kind falls back instead of throwing', () => {
-  assert.deepEqual(copyOf({ kind: 'toString' }), { title: 'Neues in deinem Dashboard', body: 'Schau kurz rein.' });
+  assert.deepEqual(copyOf({ kind: 'toString' }), { title: 'Neues in Mein Place', body: 'Schau kurz rein.' });
 });
 
 test('admin pushes carry the admin badge, venue pushes do not', () => {

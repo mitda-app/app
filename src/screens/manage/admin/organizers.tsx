@@ -14,8 +14,9 @@ import { space } from '@/constants/theme';
 import { useCities } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
+import { countText } from '@/utils/format';
 
-import { Actions, countText } from '../page';
+import { Actions } from '../page';
 import { AdminScreen, ListOrDetail, ListSkeleton, MoreRow, SearchField, StaggerRow, useSelection, useShown, type PaneProps } from './panes';
 import { CreateVenue } from './venues/create';
 import { byMove, type Filter } from './venues/status';
@@ -76,7 +77,7 @@ function List({ initial }: { initial?: string }) {
     <AdminScreen
       title={t('manage.venues.title')}
       section="organizers"
-      add={{ label: t('manage.admin.new'), onPress: () => open('new') }}
+      add={{ label: t('manage.admin.newVenue'), onPress: () => open('new') }}
       detail={selected ? <OrganizerPane key={selected} id={selected} swap={swap} done={done} /> : null}>
       <SearchField label={t('manage.venues.search')} onSearch={setSearch} />
       <Actions>

@@ -21,14 +21,15 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, selectFade, space, unfitOpacity } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
-import { i18n } from '@/i18n';
+import { i18n, t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
+import { formatStamp } from '@/utils/format';
 
 import { Frame } from '../../facts/editor';
 import { InfoCard, PageSkeleton } from '../../page';
 import { Diff } from '../../tile';
 import { useRowAction } from '../actions';
-import { clean, diffRows, draftOf, evenWeights, f, fromPicker, join, keyTitle, same, shortText, stateText, toPicker, variantName, versionText, whenText, type CityName, type FlagRow, type Options } from './model';
+import { clean, diffRows, draftOf, evenWeights, f, fromPicker, join, keyTitle, same, shortText, stateText, toPicker, variantName, versionText, type CityName, type FlagRow, type Options } from './model';
 
 /** A row of the audience that opens its list. */
 type Pick = 'account' | 'surfaces' | 'cities' | 'version';
@@ -160,7 +161,7 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
         note={!changed ? f('unchanged') : loud ? f('pushNote') : undefined}
         actions={
           <>
-            <Button label={f('save')} busy={busy} disabled={!changed || !!problem} onPress={save} />
+            <Button label={t('common.save')} busy={busy} disabled={!changed || !!problem} onPress={save} />
             <Button variant="plain" label={f('later')} disabled={!changed || !!problem} onPress={() => setStep('schedule')} />
           </>
         }>
@@ -180,7 +181,7 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
             <SwitchRow
               icon="time"
               label={f('keep')}
-              hint={f('keepHint', { count: flag.schedules.length, first: `${whenText(first.at)} → ${shortText(spec, first.rule)}`, rest: flag.schedules.length - 1 })}
+              hint={f('keepHint', { count: flag.schedules.length, first: `${formatStamp(first.at)} → ${shortText(spec, first.rule)}`, rest: flag.schedules.length - 1 })}
               value={keep}
               onValueChange={setKeep}
             />
@@ -197,7 +198,7 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
         () => schedule({ key, at: at!, rule: after }),
         () => {
           back();
-          return f('planDone', { when: whenText(at!) });
+          return f('planDone', { when: formatStamp(at!) });
         },
       );
     return (
@@ -207,7 +208,7 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
         line={f('planBody')}
         error={error}
         note={!changed ? f('planFirst') : past ? f('whenPast') : undefined}
-        actions={<Button label={at === undefined || past ? f('planPick') : f('planFor', { when: whenText(at) })} busy={busy} disabled={at === undefined || past || !changed || !!problem} onPress={submit} />}>
+        actions={<Button label={at === undefined || past ? f('planPick') : f('planFor', { when: formatStamp(at) })} busy={busy} disabled={at === undefined || past || !changed || !!problem} onPress={submit} />}>
         <Section>
           <ListRow icon="edit" meta={f('then')} title={stateText(spec, after, city)} onPress={edit} />
         </Section>
@@ -220,13 +221,13 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
               <ListRow
                 key={s.id}
                 icon="time"
-                title={`${whenText(s.at)} → ${shortText(spec, s.rule)}`}
+                title={`${formatStamp(s.at)} → ${shortText(spec, s.rule)}`}
                 accessory="trash"
                 onPress={() =>
                   confirm({
                     title: f('unplanAsk'),
-                    body: f('unplanBody', { when: whenText(s.at), state: shortText(spec, s.rule) }),
-                    action: f('unplanAction'),
+                    body: f('unplanBody', { when: formatStamp(s.at), state: shortText(spec, s.rule) }),
+                    action: t('common.delete'),
                     onConfirm: () => void act(() => unschedule({ id: s.id }), f('unplanned')),
                   })
                 }
@@ -242,7 +243,7 @@ function Editor({ flag, options, plan, undo }: { flag: FlagRow; options: Options
     // A version a rule still names, though no active device runs it any more, stays in the list.
     const versions = (picked: string | undefined) => (picked && !options.versions.some((v) => v.version === picked) ? [{ version: picked, installs: 0 }, ...options.versions] : options.versions);
     return (
-      <Frame step={step} title={f(`field.${step}`)} line={f(`pick.${step}`)} actions={<Button label={f('done')} onPress={edit} />}>
+      <Frame step={step} title={f(`field.${step}`)} line={f(`pick.${step}`)} actions={<Button label={t('common.done')} onPress={edit} />}>
         {step === 'account' ? (
           <Section>
             {(['any', 'yes', 'no'] as const).map((v) => (

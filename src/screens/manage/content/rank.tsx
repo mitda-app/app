@@ -57,7 +57,7 @@ export function RankSection({
         <Field label={t('manage.admin.tier.fitAgeMax')} value={to} onChangeText={edit(setTo)} keyboardType="number-pad" maxLength={2} />
       </Section>
       <HypeSection computed={event.hype} value={hype} onChange={setHype} />
-      <Submit variant="tonal" label={t('manage.admin.tier.save')} onPress={save} busy={busy} error={error} />
+      <Submit variant="tonal" label={t('common.save')} onPress={save} busy={busy} error={error} />
     </>
   );
 }

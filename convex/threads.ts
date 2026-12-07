@@ -484,7 +484,7 @@ export const fanOut = internalMutation({
       lines: [...(m.body ? [m.body] : []), ...photoLine, ...(m.about ? [`Es geht um: ${m.about.title}`] : [])],
       cta: { label: 'In Mein Place öffnen ›', url: `${env.SITE_URL}${path}` },
       after: [replyTo ? 'Antworte einfach auf diese Mail oder in Mein Place.' : 'Antworte in Mein Place.'],
-      footer: 'organizerId' in of ? 'Du bekommst diese Mail, weil du ein Place bei mitda verwaltest.' : 'Du bekommst diese Mail, weil du bei mitda ein Place angefragt hast.',
+      footer: 'organizerId' in of ? 'Du bekommst diese Mail, weil du einen Place bei mitda verwaltest.' : 'Du bekommst diese Mail, weil du bei mitda einen Place angefragt hast.',
     };
     // A plain letter: the same words without the poster, signed by the one of us who wrote. A contact needs no "answer
     // to this mail" line: it is one.

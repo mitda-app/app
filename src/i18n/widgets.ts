@@ -4,7 +4,7 @@ export const de = {
   tonight: 'Heute Abend',
   tomorrow: 'Morgen',
   drop: 'Wochenend-Drop',
-  deal: 'Gruppendeal',
+  deal: 'Gruppen-Deal',
   // Nothing on, or the app has not been opened for a week.
   emptyTitle: 'Was geht heute?',
   emptyLine: 'Tippen und nachschauen',
@@ -26,7 +26,7 @@ export const de = {
   outOne: '%{names} ist unterwegs',
   outMany: '%{names} sind unterwegs',
   and: 'und',
-  quietTitle: 'Heute noch keiner unterwegs',
+  quietTitle: 'Heute noch niemand unterwegs',
   quietLine: 'Sag deiner Crew, dass du rausgehst',
   // No account, or no crew yet.
   noCrewTitle: 'Deine Crew',

@@ -23,7 +23,7 @@ export function usePlanActions() {
   const [device] = useState(guestToken);
   const failed = () => {
     haptic.error();
-    toast.show(t('plans.actionError'));
+    toast.show(t('common.error'));
   };
 
   return {
@@ -46,7 +46,7 @@ export function usePlanActions() {
       confirm({
         title: t(plan.mine ? 'plans.delete' : 'plans.leave'),
         body: t(plan.mine ? 'plans.deleteConfirm' : 'plans.leaveConfirm'),
-        action: t(plan.mine ? 'plans.deleteAction' : 'plans.leaveAction'),
+        action: t(plan.mine ? 'common.delete' : 'common.remove'),
         onConfirm: () =>
           removePlan({ token: plan.token, guestToken: device })
             .then(() => {

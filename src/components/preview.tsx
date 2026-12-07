@@ -16,7 +16,7 @@ import { ThemedText } from '@/components/themed-text';
 import { colors, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 import { categoryWords } from '@/utils/categories';
-import { formatDay, formatPrice, formatTime } from '@/utils/format';
+import { formatDay, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
 import type { Crop } from '@/utils/photo-fit';
 
 // shortcut: a guest's card picks its brand art from the entry's id; the preview has none, so the art variant can differ.
@@ -159,7 +159,7 @@ export function PlacePreview({
   priceLevel: number;
   description?: string | null;
 }) {
-  const meta = [...categoryWords(categories), '€'.repeat(priceLevel)]
+  const meta = [...categoryWords(categories), formatPriceLevel(priceLevel)]
     .filter(Boolean)
     .join(' · ');
   return (

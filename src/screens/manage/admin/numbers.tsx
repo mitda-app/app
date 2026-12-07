@@ -14,7 +14,7 @@ import { Touchable } from '@/components/touchable';
 import { colors, manageLayout, radius, space, touchTarget } from '@/constants/theme';
 import { i18n, t } from '@/i18n';
 import { queryClock } from '@/utils/clock';
-import { formatDay } from '@/utils/format';
+import { formatDay, formatDayMonth } from '@/utils/format';
 
 import { Block, Columns, ListSkeleton, PageSkeleton } from '../page';
 import { AdminScreen } from './panes';
@@ -24,8 +24,7 @@ type Pulse = FunctionReturnType<typeof api.pulse.adminStats>;
 
 const tabular = { fontVariant: ['tabular-nums'] } as const;
 // The people numbers are counted in UTC days ("2026-11-12" → "12.11.").
-const dayFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: 'UTC', day: 'numeric', month: 'numeric' });
-const dayText = (iso: string) => dayFmt.format(Date.parse(iso));
+const dayText = (iso: string) => formatDayMonth(Date.parse(iso));
 const percent = new Intl.NumberFormat(i18n.locale, { style: 'percent', maximumFractionDigits: 0 });
 const count = (n: number) => n.toLocaleString(i18n.locale);
 

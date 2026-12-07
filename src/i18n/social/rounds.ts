@@ -5,7 +5,7 @@ export const de = {
   guestHas: 'Hier suchen Leute noch Leute.',
   aroundHas: 'Leute suchen noch Leute zum Mitgehen.', // Pläne: the same line, without a "here"
   // Under "Runde aufmachen" while the event has no round yet.
-  openHint: 'Allein da? Finde Leute, die mitkommen.',
+  openHint: 'Allein da? Find Leute, die mitkommen.',
   ageHint: 'Runden gibt’s nur in deiner Altersgruppe.',
   join: 'Mitkommen',
   joinLabel: 'Bei %{name} mitkommen',
@@ -33,14 +33,16 @@ export const de = {
   noLabel: '%{name} absagen',
   cancel: 'Runde absagen',
   cancelConfirm: 'Alle, die dabei sind, bekommen Bescheid.',
-  keep: 'Behalten',
   // The sheet (/round/new).
   trust: 'Nur deine Altersgruppe sieht die Runde. Du entscheidest, wer mitkommt. Zu sehen sind nur Vornamen.',
   weAre: 'Wir sind',
   weAreHint: 'du mitgezählt',
   spotsFree: 'Plätze frei',
-  fewer: '%{what}: weniger',
-  more: '%{what}: mehr',
+  // The steppers' buttons, read out: the full phrase.
+  groupFewer: 'Eine Person weniger',
+  groupMore: 'Eine Person mehr',
+  spotsFewer: 'Ein Platz weniger',
+  spotsMore: 'Ein Platz mehr',
   whoWeAre: 'Wer seid ihr?',
   forAll: 'Für alle',
   crewOnly: 'Nur Crew',
@@ -84,7 +86,6 @@ export const de = {
   reportPerson: '%{name} melden',
   signInTitle: 'Hier trifft sich eine Runde.',
   signInBody: 'Wer mitkommt und wo ihr euch trefft, siehst du mit Konto.',
-  signIn: 'Anmelden',
   gone: 'Die Runde gibt’s nicht mehr.',
   goneBody: 'Vielleicht wurde sie abgesagt. Schau, wer sonst noch Leute sucht.',
   // The edit sheets (/round/edit?what=…), host only.
@@ -97,7 +98,6 @@ export const de = {
     signBody: 'Damit ihr euch im Gewusel findet.',
     tags: 'Wer seid ihr?',
     tagsBody: 'Bis zu drei. Dann kommen die Richtigen mit.',
-    save: 'Speichern',
   },
   // Quick messages on the night (SAYS). `say*`: what you send; `status*`: how the others see it.
   say: { here: 'Bin da', onWay: 'Bin unterwegs', late: '10 Min. später', where: 'Wo seid ihr?', cantMake: 'Schaff’s nicht', home: 'Bin daheim' },
@@ -118,10 +118,9 @@ export const de = {
     accepted: '%{name} ist dabei.',
     said: 'Die anderen wissen Bescheid.',
   },
-  // "Melden" about one person (convex/lib/report.ts ROUND_REASONS), in the report form.
+  // "Melden" about one person, in the report form. The reasons' words: `report.round`.
   reportTitle: '%{name} melden',
   reportBody: 'Wir schauen uns das an. Wer gemeldet hat, erfährt niemand.',
-  reason: { harass: 'Belästigt oder beleidigt', fake: 'Fake-Profil', age: 'Passt vom Alter nicht', unsafe: 'Fühlt sich unsicher an', other: 'Was anderes' },
   error: {
     full: 'Die Runde ist schon voll.',
     exists: 'Du hast hier schon eine Runde.',
@@ -136,7 +135,6 @@ export const de = {
     badTags: 'Höchstens drei, und nur aus der Liste.',
     badSign: 'Die Farbe kennt die App noch nicht.',
     badReason: 'Such einen Grund aus.',
-    generic: 'Das hat nicht geklappt. Versuch’s noch mal.',
   },
 };
 
@@ -170,13 +168,14 @@ export const en: typeof de = {
   noLabel: 'Turn %{name} down',
   cancel: 'Cancel round',
   cancelConfirm: 'Everyone who’s in gets told.',
-  keep: 'Keep it',
   trust: 'Only your age group sees the round. You decide who comes. First names only.',
   weAre: 'We are',
   weAreHint: 'you included',
   spotsFree: 'Spots free',
-  fewer: '%{what}: fewer',
-  more: '%{what}: more',
+  groupFewer: 'One person fewer',
+  groupMore: 'One person more',
+  spotsFewer: 'One spot fewer',
+  spotsMore: 'One spot more',
   whoWeAre: 'Who are you?',
   forAll: 'Everyone',
   crewOnly: 'Crew only',
@@ -215,7 +214,6 @@ export const en: typeof de = {
   reportPerson: 'Report %{name}',
   signInTitle: 'A round meets here.',
   signInBody: 'Sign in to see who comes and where you meet.',
-  signIn: 'Sign in',
   gone: 'That round is gone.',
   goneBody: 'Maybe it was called off. See who else is looking for people.',
   edit: {
@@ -227,7 +225,6 @@ export const en: typeof de = {
     signBody: 'So you find each other in the crowd.',
     tags: 'Who are you?',
     tagsBody: 'Up to three. Then the right people come along.',
-    save: 'Save',
   },
   say: { here: 'I’m here', onWay: 'On my way', late: '10 min late', where: 'Where are you?', cantMake: 'Can’t make it', home: 'I’m home' },
   status: { here: 'Here · %{time}', onWay: 'On the way', late: '10 min late', where: 'Asks: Where are you?', cantMake: 'Can’t make it', home: 'Home · %{time}' },
@@ -248,7 +245,6 @@ export const en: typeof de = {
   },
   reportTitle: 'Report %{name}',
   reportBody: 'We’ll take a look. Nobody learns who reported.',
-  reason: { harass: 'Harassing or insulting', fake: 'Fake profile', age: 'Age doesn’t fit', unsafe: 'Feels unsafe', other: 'Something else' },
   error: {
     full: 'That round is already full.',
     exists: 'You already have a round here.',
@@ -263,6 +259,5 @@ export const en: typeof de = {
     badTags: 'Three at most, and only from the list.',
     badSign: 'The app doesn’t know that colour yet.',
     badReason: 'Pick a reason.',
-    generic: 'That didn’t work. Try again.',
   },
 };

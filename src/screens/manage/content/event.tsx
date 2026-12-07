@@ -195,7 +195,7 @@ function EventForm({
   return (
     <FormScreen
       title={title}
-      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'manage.shell.save')}
+      submitLabel={t(rejected ? 'manage.content.resubmit' : canDraft ? 'manage.content.publish' : 'common.save')}
       onSubmit={() => submit(false)}
       secondary={canDraft ? { label: t('manage.content.saveDraft'), onPress: () => submit(true) } : undefined}
       busy={busy}
@@ -325,7 +325,7 @@ function EventForm({
             />
           </>
         ) : (
-          <Danger label={t('manage.content.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('manage.content.delete'), onConfirm: remove })} />
+          <Danger label={t('common.delete')} onPress={() => confirm({ title: t('manage.content.deleteConfirm'), action: t('common.delete'), onConfirm: remove })} />
         )
       ) : null}
     </FormScreen>

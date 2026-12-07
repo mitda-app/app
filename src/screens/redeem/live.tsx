@@ -13,7 +13,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { CLAIM_MS, SHOW_MS } from '@convex/lib/redeem';
 import { tickSlot } from '@convex/lib/sign';
-import { CITY_TZ, MIN } from '@convex/lib/time';
+import { MIN } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { HoldToConfirm } from '@/components/hold-to-confirm';
 import { Icon } from '@/components/icon';
@@ -29,8 +29,9 @@ import { ThemedView } from '@/components/themed-view';
 import { TimeRing } from '@/components/time-ring';
 import { brandSurface, colors, icons, MaxContentWidth, posterMaxScale, radius, signColors, space, spring, timeRing, touchTarget, useBrand } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
+import { useGate } from '@/hooks/use-nudge';
 import { useNow } from '@/hooks/use-now';
-import { i18n, t } from '@/i18n';
+import { t } from '@/i18n';
 import { formatTime } from '@/utils/format';
 import { haptic } from '@/utils/haptics';
 import { noteReview } from '@/utils/store-review';
@@ -42,7 +43,6 @@ import { ScrollEdge } from '../../../modules/scroll-edge';
 // A redemption this young was just activated: the plum floods out of the ring and the perk pops (MOTION.md "Delight moments").
 const FRESH_MS = 5000;
 
-const clockFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, hour: '2-digit', minute: '2-digit' });
 const mmss = (ms: number) => {
   const s = Math.max(0, Math.ceil(ms / 1000));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
@@ -76,7 +76,7 @@ function LiveFoot({ id, at, showUntil }: { id: Id<'redemptions'>; at: number; sh
   );
   return (
     <View style={{ flexDirection: 'row', gap: space.md, paddingTop: space.md, borderTopWidth: 1, borderTopColor: brandSurface.onDealFill }}>
-      {cell(t('redeem.live.at'), clockFmt.format(at))}
+      {cell(t('redeem.live.at'), formatTime(at))}
       {cell(t('redeem.live.left'), mmss(showUntil - now))}
       {cell(t('redeem.live.codeLabel'), code ?? '··', true)}
     </View>
@@ -152,7 +152,7 @@ function TopRow({ label, color, onClose, fill }: { label: string; color: string;
           {label}
         </ThemedText>
       </View>
-      <IconButton icon="close" label={t('sheet.close')} onPress={onClose} color={fill ? color : undefined} background={fill} />
+      <IconButton icon="close" label={t('common.close')} onPress={onClose} color={fill ? color : undefined} background={fill} />
     </View>
   );
 }
@@ -272,7 +272,7 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
       <ThemedView style={{ flex: 1 }}>
         {process.env.EXPO_OS === 'ios' ? (
           <Stack.Toolbar placement="left">
-            <Stack.Toolbar.Button icon={icons.close.ios} accessibilityLabel={t('sheet.close')} onPress={close} />
+            <Stack.Toolbar.Button icon={icons.close.ios} accessibilityLabel={t('common.close')} onPress={close} />
           </Stack.Toolbar>
         ) : null}
         <RingScreen bar>
@@ -307,7 +307,7 @@ function ClaimedScreen({ r, ringSize, close }: { r: Redemption; ringSize: number
             <HoldToConfirm
               holdLabel={t('redeem.claimed.hold')}
               label={t('redeem.claimed.activate')}
-              ask={{ title: t('redeem.claimed.askTitle'), body: t('redeem.claimed.askBody'), yes: t('redeem.claimed.yes'), cancel: t('redeem.claimed.no') }}
+              ask={{ title: t('redeem.claimed.askTitle'), body: t('redeem.claimed.askBody'), yes: t('redeem.claimed.yes'), cancel: t('common.cancel') }}
               busy={busy}
               onConfirm={go}
             />
@@ -333,6 +333,7 @@ export function RedeemLive({ id }: { id: string }) {
   const brand = useBrand();
   const insets = useSafeAreaInsets();
   const close = useGoBack();
+  const gate = useGate();
   const { isLoading, isAuthenticated } = useConvexAuth();
   // shortcut: the phone's clock against the server's deadlines; a wrong phone clock shifts the countdown, not the redemption.
   // The screen's clock moves each minute and at each deadline (below); only the countdowns tick every second.
@@ -366,7 +367,7 @@ export function RedeemLive({ id }: { id: string }) {
     navigation.setOptions({
       headerShown: bar,
       title: placeName,
-      headerLeft: bar && process.env.EXPO_OS !== 'ios' ? () => <IconButton icon="close" variant="plain" label={t('sheet.close')} onPress={close} /> : undefined,
+      headerLeft: bar && process.env.EXPO_OS !== 'ios' ? () => <IconButton icon="close" variant="plain" label={t('common.close')} onPress={close} /> : undefined,
     });
   }, [navigation, bar, placeName, close]);
   // Where the live ring's centre sits in the window, for the plum to flood out of.
@@ -388,7 +389,7 @@ export function RedeemLive({ id }: { id: string }) {
             <Skeleton width="70%" height={28} />
             <Skeleton width="50%" height={16} />
             {/* A full-screen modal has no swipe to close on iOS: never leave it without a way out. */}
-            <Button variant="plain" label={t('sheet.close')} onPress={close} />
+            <Button variant="plain" label={t('common.close')} onPress={close} />
           </View>
         </ThemedView>
       </Step>
@@ -399,8 +400,10 @@ export function RedeemLive({ id }: { id: string }) {
             icon="empty"
             title={t('redeem.live.notFoundTitle')}
             body={isAuthenticated ? t('redeem.live.notFoundBody') : t('redeem.live.signedOut')}
-            action={{ label: t('redeem.live.done'), onPress: close }}
+            action={isAuthenticated ? { label: t('common.done'), onPress: close } : { label: t('common.signIn'), onPress: () => gate('deal'), variant: 'filled' }}
           />
+          {/* The sign-in took the one action: a full-screen modal still needs its way out. */}
+          {isAuthenticated ? null : <Button variant="plain" label={t('common.close')} onPress={close} />}
         </Calm>
       </Step>
     );
@@ -414,7 +417,7 @@ export function RedeemLive({ id }: { id: string }) {
     return (
       <Step id="expired">
         <Calm>
-          <Message icon="time" title={t('redeem.live.expiredTitle')} body={t('redeem.live.expiredBody')} action={{ label: t('redeem.live.back'), onPress: close }} />
+          <Message icon="time" title={t('redeem.live.expiredTitle')} body={t('redeem.live.expiredBody')} action={{ label: t('common.goBack'), onPress: close }} />
         </Calm>
       </Step>
     );
@@ -446,7 +449,7 @@ export function RedeemLive({ id }: { id: string }) {
             <ListRow icon="crew" title={group} />
             <ListRow icon="time" title={t('redeem.live.doneTitle', { time: when })} />
           </Section>
-          <Button variant="tonal" label={t('redeem.live.done')} onPress={close} />
+          <Button variant="tonal" label={t('common.done')} onPress={close} />
         </Calm>
       </Step>
     );

@@ -1,6 +1,6 @@
 // Fact cells and their editors (src/screens/manage/facts/, tile.tsx, the route /fact).
 export const de = {
-  state: { missing: 'fehlt', guess: 'ungeprüft', waiting: 'wartet auf Prüfung' },
+  state: { missing: 'fehlt', guess: 'ungeprüft', waiting: 'in Prüfung' },
   origin: { venue: 'Place', admin: 'Wir', source: 'Quelle', ai: 'KI', stock: 'Symbolbild', default: 'Standard' },
   why: { notTried: 'noch nicht gelesen', sourceNone: 'Quelle hatte nichts', aiNone: 'KI hat nichts geschrieben' },
   label: {
@@ -32,24 +32,23 @@ export const de = {
     confirm: 'Stimmt so',
     confirmed: 'Bestätigt.',
     saved: 'Gespeichert.',
-    savedWaiting: 'Gespeichert. Das prüfen wir noch kurz.',
+    savedWaiting: 'Gespeichert. Ist jetzt in Prüfung.',
     anyway: 'Trotzdem speichern',
-    discard: 'Verwerfen',
     // The line above an editor's control: what is stored, then where it came from ("Jetzt: Di – Sa 17–1 · Quelle").
     now: 'Jetzt: %{value}',
     nowEmpty: 'Noch nichts eingetragen',
     changed: 'Inzwischen geändert. Jetzt steht dort: %{value}',
     changedEmpty: 'Inzwischen geändert. Jetzt steht dort nichts mehr.',
-    waiting: 'Unten steht die Änderung, die noch auf Prüfung wartet.',
+    waiting: 'Unten steht die Änderung, die noch in Prüfung ist.',
     hasEnd: 'Mit Ende',
     imageLinkOnly: 'Ohne Place-Konto geht nur ein Link, kein Upload.',
   },
-  gone: 'Das gibt es nicht mehr.',
+  gone: 'Das gibt’s nicht mehr.',
   loading: 'Wird geladen',
 };
 
 export const en: typeof de = {
-  state: { missing: 'missing', guess: 'unchecked', waiting: 'waiting for review' },
+  state: { missing: 'missing', guess: 'unchecked', waiting: 'in review' },
   origin: { venue: 'Place', admin: 'Us', source: 'Source', ai: 'AI', stock: 'Stock picture', default: 'Default' },
   why: { notTried: 'not read yet', sourceNone: 'the source had none', aiNone: 'the AI wrote none' },
   label: {
@@ -82,7 +81,6 @@ export const en: typeof de = {
     saved: 'Saved.',
     savedWaiting: 'Saved. We’ll briefly review it.',
     anyway: 'Save anyway',
-    discard: 'Discard',
     now: 'Now: %{value}',
     nowEmpty: 'Nothing here yet',
     changed: 'Changed in the meantime. It now says: %{value}',

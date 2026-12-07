@@ -466,5 +466,5 @@ export function CancelledLine({ reason }: { reason?: string | null }) {
  */
 export function DetailMissing({ title, back, loading = false }: { title?: string; back?: string; loading?: boolean }) {
   const router = useRouter();
-  return <DetailState loading={loading} notFound={{ title: title ?? t('common.notFound'), back: back ?? t('common.back'), onBack: () => router.replace('/') }} />;
+  return <DetailState loading={loading} notFound={{ title: title ?? t('common.notFound'), back: back ?? t('common.toFeed'), onBack: () => router.replace('/') }} />;
 }

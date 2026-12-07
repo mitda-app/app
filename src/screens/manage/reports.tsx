@@ -13,7 +13,7 @@ import { Appear } from '@/components/motion';
 import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatDate } from '@/utils/format';
+import { formatAgo, formatDate } from '@/utils/format';
 
 import { ReasonSheet, useRowAction } from './admin/actions';
 import { Actions } from './page';
@@ -125,6 +125,7 @@ export function AdminReports({ reports }: { reports: OpenReports | undefined }) 
 /** A venue's open reports about its own places and events (never DSA notices, never who reported). A row opens the item's form. */
 export function VenueReports({ org }: { org: string }) {
   const router = useRouter();
+  const [now] = useState(() => Date.now());
   const reports = useQuery(api.reports.forOrganizer, { organizerId: org as Id<'organizers'> });
   if (!reports?.length) return null;
   return (
@@ -135,7 +136,7 @@ export function VenueReports({ org }: { org: string }) {
           <ListRow
             key={r._id}
             icon="warning"
-            meta={`${reasonOf(r)} · ${formatDate(r._creationTime)}`}
+            meta={`${reasonOf(r)} · ${formatAgo(r._creationTime, now)}`}
             title={r.title}
             subtitle={r.note ? `„${r.note}“` : undefined}
             // An event's form is a page of the Programm tab: it lands over that tab's root, so there is a way back.

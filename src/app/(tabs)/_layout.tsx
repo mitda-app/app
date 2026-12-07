@@ -3,6 +3,7 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { WebTabs } from '@/components/web-tabs';
 import { useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
+import { countText } from '@/utils/format';
 import { usePlanCount } from '@/utils/plan-tray';
 
 // The app opens on Entdecken, not whichever tab the navigator would pick.
@@ -42,7 +43,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Icon sf="hand.wave.fill" md="waving_hand" />
         <NativeTabs.Trigger.Label>{t('plans.title')}</NativeTabs.Trigger.Label>
         {/* No children when empty: expo-router ignores `hidden` once the badge has a value and would show "0". */}
-        <NativeTabs.Trigger.Badge hidden={!planCount}>{planCount ? String(planCount) : undefined}</NativeTabs.Trigger.Badge>
+        <NativeTabs.Trigger.Badge hidden={!planCount}>{planCount ? countText(planCount) : undefined}</NativeTabs.Trigger.Badge>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="(account)">
         <NativeTabs.Trigger.Icon sf="person.crop.circle.fill" md="account_circle" />

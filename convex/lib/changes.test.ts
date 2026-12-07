@@ -44,5 +44,5 @@ test('whenLabel: weekday and time in the city, the date once it is a week away',
   const now = at('2026-11-26T12:00:00+01:00');
   assert.equal(whenLabel(at('2026-11-27T21:00:00+01:00'), now, TZ), 'Fr., 21:00');
   assert.equal(whenLabel(at('2026-11-28T00:05:00+01:00'), now, TZ), 'Sa., 00:05');
-  assert.equal(whenLabel(at('2026-12-04T21:30:00+01:00'), now, TZ), 'Fr., 04.12. 21:30');
+  assert.equal(whenLabel(at('2026-12-04T21:30:00+01:00'), now, TZ), 'Fr., 4.12., 21:30');
 });

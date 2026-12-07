@@ -52,7 +52,7 @@ function TrustSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
         onClose={onClose}
         actions={
           <>
-            <Button label={t('manage.venues.trust.action')} disabled={level === v.trust} onPress={() => set(level)} />
+            <Button label={t('common.save')} disabled={level === v.trust} onPress={() => set(level)} />
             {v.trustSet ? <Button variant="plain" icon="repeat" label={t('manage.venues.trust.reset')} onPress={() => set(null)} /> : null}
           </>
         }>
@@ -77,7 +77,7 @@ function TextSheet({ field, stored, save, onClose }: { field: (typeof TEXTS)[Tex
         title={field.label}
         onClose={onClose}
         status={{ text: error, error: true }}
-        actions={<Button label={busy ? t('manage.shell.saving') : t('manage.shell.save')} busy={busy} disabled={text.trim() === stored.trim()} onPress={submit} />}>
+        actions={<Button label={busy ? t('manage.shell.saving') : t('common.save')} busy={busy} disabled={text.trim() === stored.trim()} onPress={submit} />}>
         <Section>
           <Field {...field} value={text} onChangeText={setText} />
         </Section>

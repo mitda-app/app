@@ -19,7 +19,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { brandSurface, MaxContentWidth, MaxWideWidth, noBarTitle, space, WideBreakpoint } from '@/constants/theme';
+import { brandSurface, MaxContentWidth, MaxWideWidth, space, WideBreakpoint } from '@/constants/theme';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
@@ -118,8 +118,8 @@ export function VotePage({ token }: { token: string }) {
       style={[{ flex: 1 }, web && webOnly({ backgroundImage: brandSurface.gradientSoft, backgroundColor: brandSurface.flamingo, overflow: 'hidden' })]}
       // @ts-expect-error react-native-web prop: sets data-brand, which switches semantic colours to ink-on-pink (global.css)
       dataSet={web ? { brand: 'surface' } : undefined}>
-      {/* The web page is the poster: no app header on top of it. Browser back works. */}
-      <Stack.Screen options={{ title: t('vote.title'), headerTitle: noBarTitle, headerShown: !web }} />
+      {/* The loading state blanked it. */}
+      <Stack.Screen options={{ title: t('vote.title') }} />
       {/* Not `Page`: the poster background sits behind the scroll view. Same column as every page; Android adds the
           gesture bar's room (iOS insets the scroll view itself). */}
       <ScrollView
@@ -135,10 +135,8 @@ export function VotePage({ token }: { token: string }) {
           { flex: 1, ...webOnly({ position: 'sticky', top: space.xxxl }) },
           <PageTitle
             title={headline}
-            eyebrow={
-              // The poster is always flamingo, so always the light (ink) wordmark.
-              web ? <WebHomeMark scheme="light" spaced /> : undefined
-            }>
+            // The poster is always flamingo, so always the light (ink) wordmark.
+            eyebrow={<WebHomeMark scheme="light" spaced />}>
             {/* Each tap changes what it says: the line cross-fades. */}
             <Swap id={said}>
               {answered ? (

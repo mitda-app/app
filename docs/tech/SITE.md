@@ -135,7 +135,7 @@ Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (t
 - **No photo of the founders yet**: two blobs stand in on `/about`. Swap in a photo when there is one. The "Wer wir sind" text is a draft from PRODUCT and the imprint; the owners should read it once.
 - Link previews, preview pictures, sitemap and robots.txt: [SEO.md](SEO.md).
 - **The rail and the count load in the browser**, after the page is shown. A route `loader` could put them into the server's HTML if search engines should see tonight's events.
-- **The venue page says "Sie", the join form behind it says "du".** Decide on one before the first venues read both.
+- **The venue page says "Sie", the join form behind it says "du".** Decided 2026-12-07: Sie until the account exists ([BRAND.md](../design/BRAND.md#address)). The public form on `/for-places` says Sie; the join form in the app is behind a sign-in and says du.
 - **The cookie is a preference, not a login.** The privacy text lists it; have the lawyer confirm it counts as necessary ([LEGAL.md](LEGAL.md)).
 - **The board's "läuft" state never shows**: `feed.list` does not return events that have already started, nor their `endsAt`. That needs a backend decision.
 - **Two alcohol rules**: the hero drops an event with any alcohol category, while picks drops only events whose categories are all alcohol. Align them.

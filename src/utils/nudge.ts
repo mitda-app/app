@@ -4,8 +4,8 @@
  */
 import { DAY } from '../../convex/lib/time.ts';
 
-export type NudgeTrigger = 'vote' | 'deal' | 'plan' | 'round' | 'save' | 'follow' | 'less' | 'visit' | 'crew';
-export const NUDGE_TRIGGERS: NudgeTrigger[] = ['vote', 'deal', 'plan', 'round', 'save', 'follow', 'less', 'visit', 'crew'];
+export type NudgeTrigger = 'vote' | 'deal' | 'plan' | 'round' | 'save' | 'follow' | 'less' | 'visit';
+export const NUDGE_TRIGGERS: NudgeTrigger[] = ['vote', 'deal', 'plan', 'round', 'save', 'follow', 'less', 'visit'];
 export type NudgeState = { snooze?: Partial<Record<NudgeTrigger, number>>; streak?: number; pausedUntil?: number };
 
 export const canNudge = (s: NudgeState, trigger: NudgeTrigger, now: number) =>

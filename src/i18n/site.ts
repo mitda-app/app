@@ -9,7 +9,7 @@ export const de = {
     aboutTitle: 'Über uns · mitda',
     aboutBody: 'Wer hinter mitda steckt, warum es die App gibt und womit wir Geld verdienen. Chemnitz ist nicht tot, man kriegt nur nicht mit, was los ist.',
     venuesTitle: 'Für Places · mitda',
-    venuesBody: 'mitda bringt Gruppen in Chemnitzer Bars, Cafés und Kulturorte, an Tagen, an denen Sie Platz haben. Zurzeit kostenlos, für Gründungspartner später günstiger, jederzeit pausierbar.',
+    venuesBody: 'mitda bringt Gruppen in Chemnitzer Bars, Cafés und andere Places, an Tagen, an denen Sie Platz haben. Zurzeit kostenlos, für Gründungspartner später günstiger, jederzeit pausierbar.',
     // The legal pages' search snippets (src/app/legal/*); their titles are the pages' names.
     imprintBody: 'Wer hinter mitda steht und wie du uns erreichst.',
     privacyBody: 'Welche Daten mitda verarbeitet, wofür, wie lange, und welche Rechte du hast.',
@@ -49,7 +49,7 @@ export const de = {
     what: 'Was',
     where: 'Wo',
     running: 'läuft',
-    soon: 'in %{min} Min',
+    soon: 'in %{min} Min.',
     real: 'Kein Beispiel. Das läuft wirklich.',
   },
   // The stickers that filter the rail (src/screens/site/picks.tsx).
@@ -65,7 +65,7 @@ export const de = {
       // The planner is Lena (the vote card says so), so the two who answer are others. Jule picks the second option:
       // that one is the plan on the next screen.
       max: 'Max',
-      chatMax: 'Bin dabei!',
+      chatMax: 'Bin dabei.',
       jule: 'Jule',
       chatJule: 'Die Zwei. Ganz klar.',
       fixed: 'Steht.',
@@ -101,7 +101,7 @@ export const de = {
     data: { q: '„Und am Ende verkauft ihr meine Daten.“', a: 'Nein.', d: 'Keine Tracker, keine Analyse-Tools. Unser Server steht in Deutschland.' },
     when: { q: '„Wann kommt die App endlich?“', a: 'Bald.', d: 'Wir testen gerade in Chemnitz. Trag dich ein, dann schreiben wir dir genau einmal, wenn sie im App Store und bei Google Play ist.' },
     city: { q: '„Gibt’s das nur für Chemnitz?“', a: 'Erst mal ja.', d: 'Wir fangen da an, wo wir uns auskennen. Andere Städte kommen, wenn es hier läuft.' },
-    venue: { q: 'Sie haben eine Bar, ein Café oder einen Kulturort?', a: 'Dann gehören Sie rein.', d: 'Eintragen ist zurzeit kostenlos. Ihre Deals legen Sie selbst fest und pausieren sie, wann Sie wollen.', link: 'Place eintragen' },
+    venue: { q: 'Sie haben eine Bar, ein Café oder einen anderen Place?', a: 'Dann gehören Sie rein.', d: 'Eintragen ist zurzeit kostenlos. Ihre Deals legen Sie selbst fest und pausieren sie, wann Sie wollen.', link: 'Place eintragen' },
   },
   city: { alt: 'Der Chemnitzer Markt mit dem Neuen Rathaus, fast menschenleer', credit: 'Foto: Maximilian Scheffler / Unsplash' },
   why: {
@@ -109,7 +109,7 @@ export const de = {
     body: 'Man kriegt es nur nicht mit. Was los ist, steht verstreut in Storys, auf Plakaten und in Gruppenchats. mitda sammelt es an einem Ort, damit ihr rausgeht, statt wieder auf dem Sofa zu landen.',
     link: 'Wer dahintersteckt',
   },
-  venueBand: { eyebrow: 'Für Bars, Cafés und Kulturorte', title: 'Ihr Dienstag ist leer.\nUnsere Gruppen haben Zeit.', link: 'So funktioniert’s für Sie', cta: 'Place eintragen' },
+  venueBand: { eyebrow: 'Für Bars, Cafés und andere Places', title: 'Ihr Dienstag ist leer.\nUnsere Gruppen haben Zeit.', link: 'So funktioniert’s für Sie', cta: 'Place eintragen' },
   closing: { title: 'Bist du mitda?', cta: 'Ja, zeig mal.' },
   // Before launch: the start page's action and /warteliste (src/screens/site/waitlist.tsx, convex/waitlist.ts).
   wait: {
@@ -151,7 +151,7 @@ export const de = {
     who2: 'Kein Callcenter, kein Konzern. Schreib uns, wir antworten selbst.',
     moneyTitle: 'Wie wir Geld verdienen',
     money1: 'Im Moment gar nicht. Für dich ist mitda kostenlos: kein Abo, keine Testphase.',
-    money2: 'Später sollen die Places zahlen, und zwar nur, wenn wirklich eine Gruppe bei ihnen war. Bezahlte Plätze im Feed kennzeichnen wir als Anzeige.',
+    money2: 'Später sollen die Places zahlen, und zwar nur, wenn wirklich eine Gruppe bei ihnen war. Bezahlte Plätze in Entdecken kennzeichnen wir als Anzeige.',
     neverTitle: 'Was wir nie machen',
     neverEyebrow: 'Versprochen',
     never: {
@@ -165,7 +165,7 @@ export const de = {
     missing: {
       eyebrow: 'Fehler 404',
       title: 'Hier geht’s nicht weiter.',
-      body: 'Diese Seite gibt es nicht oder nicht mehr. Vielleicht war der Link alt oder ein Buchstabe ist verrutscht.',
+      body: 'Diese Seite gibt’s nicht oder nicht mehr. Vielleicht war der Link alt oder ein Buchstabe ist verrutscht.',
     },
     broken: {
       eyebrow: 'Kurz gestolpert',
@@ -173,7 +173,6 @@ export const de = {
       body: 'Etwas ist bei uns schiefgelaufen, nicht bei dir. Versuch es gleich noch mal.',
     },
     home: 'Zur Startseite',
-    retry: 'Noch mal versuchen',
     venues: 'Für Places',
   },
   venues: {
@@ -184,7 +183,7 @@ export const de = {
     mail: 'Lieber persönlich? Schreiben Sie uns',
     howTitle: 'So läuft es ab.',
     set: 'Sie legen den Deal fest.',
-    setBody: 'Zum Beispiel: ab 4 Personen etwas aufs Haus, ab 8 reservierte Plätze. Stufen, Vorteile und Bedingungen bestimmen Sie.',
+    setBody: 'Zum Beispiel: ab 4 Personen etwas aufs Haus, ab 8 reservierte Plätze. Staffeln, Vorteile und Bedingungen bestimmen Sie.',
     come: 'Die Gruppe kommt.',
     comeBody: 'Wer plant, sichert den Deal in der App und aktiviert ihn bei Ihnen vor dem Personal, auf dem eigenen Handy. Kein Scanner, keine Kasse.',
     see: 'Sie sehen, was es bringt.',
@@ -207,7 +206,7 @@ export const de = {
     facts: {
       cost: { q: 'Was kostet das?', a: 'Zurzeit nichts.', d: 'Ihr Place und Ihre Events bleiben kostenlos. Später zahlen Sie nur für Gruppen, die wirklich bei Ihnen waren, mit einem Deckel pro Monat. Den Preis bekommen Sie 2 Monate vorher schriftlich, und bis dahin sehen Sie in „Mein Place“ jeden Monat, wie viele Gruppen kamen. Sagen Sie nicht Ja, pausieren Ihre Deals, und es kostet nichts.' },
       bound: { q: 'Bin ich gebunden?', a: 'Nein.', d: 'Sie pausieren oder ändern jeden Deal selbst, jederzeit. Die Zusammenarbeit beenden Sie mit einer Nachricht an uns.' },
-      staff: { q: 'Was muss mein Personal können?', a: 'Hinschauen.', d: 'Der Gast zeigt den aktivierten Deal auf seinem Handy. Das Zeichen des Tages darauf muss zu dem in „Mein Place“ passen.' },
+      staff: { q: 'Was muss mein Personal können?', a: 'Hinschauen.', d: 'Der Gast zeigt den aktivierten Deal auf seinem Handy. Das Zeichen von heute darauf muss zu dem in „Mein Place“ passen.' },
       bargain: { q: 'Kommen dann Schnäppchenjäger?', a: 'Es kommen Gruppen.', d: 'Ein Deal gilt erst ab der Gruppengröße, die Sie festlegen. Sie begrenzen auch, wie oft er eingelöst wird.' },
       age: { q: 'Und der Jugendschutz?', a: 'Ist eingebaut.', d: 'Bei Deals mit Alkohol fragt mitda das Alter ab. Wer zu jung ist, sieht Ihre alkoholfreie Variante. Die Ausweiskontrolle bleibt bei Ihnen.' },
       plain: { q: 'Geht es auch ohne Deal?', a: 'Ja.', d: 'Ihr Place, Ihre Events und Ihre Öffnungszeiten stehen kostenlos in mitda. Sie pflegen sie selbst, in der App oder im Browser.' },
@@ -255,7 +254,7 @@ export const de = {
         venue: 'Bitte den Namen des Places eintragen.',
         address: 'Bitte eine Adresse mit Hausnummer eintragen.',
         name: 'Bitte Ihren Namen eintragen.',
-        email: 'Bitte eine gültige E-Mail-Adresse eintragen.',
+        email: 'Die E-Mail-Adresse sieht nicht richtig aus.',
       },
     },
   },
@@ -279,7 +278,7 @@ export const de = {
       dead: { title: '„In Chemnitz ist eh nix los.“', body: 'Fang mit dem Satz an, den alle kennen. Dann mitda auf und durch heute Abend scrollen: Zeig, was wirklich läuft, auch das, was nichts kostet.' },
       chat: { title: 'Das Chat-Chaos', body: '„Was machen wir heute?“ – „Egal.“ – „Keine Ahnung.“ Kennt jeder. Dann baust du in mitda einen Plan mit zwei, drei Vorschlägen, schickst den Link in die Gruppe und alle stimmen ab, ohne App.' },
       evening: { title: 'Ein Abend, ein Video', body: 'Plan machen, abstimmen, hingehen, und am Ende mit der Verbindung heim, die mitda beim Event anzeigt. Echte Aufnahmen vom Abend wirken mehr als jeder Bildschirm.' },
-      tip: { title: 'Dein Geheimtipp', body: 'Zeig deinen Lieblingsort in Chemnitz und was da diese Woche läuft. Gibt es dort gerade einen Gruppen-Deal, zeig, wie ihr ihn holt.' },
+      tip: { title: 'Dein Geheimtipp', body: 'Zeig deinen Lieblings-Place in Chemnitz und was da diese Woche läuft. Gibt’s dort gerade einen Gruppen-Deal, zeig, wie ihr ihn holt.' },
       weekend: { title: 'Der Wochenend-Check', body: 'Für Storys: Donnerstag oder Freitag drei Sachen, die am Wochenende in Chemnitz los sind, direkt aus der App. Kurz, mit Bildschirmaufnahme, Link-Sticker drunter.' },
     },
     rulesTitle: 'Worauf du achten musst',
@@ -408,7 +407,7 @@ export const en: typeof de = {
       voteBody: 'Lena suggested %{count} plans.',
       voteCta: 'Vote',
       max: 'Max',
-      chatMax: 'I’m in!',
+      chatMax: 'I’m in.',
       jule: 'Jule',
       chatJule: 'Number two. Obviously.',
       fixed: 'It’s on.',
@@ -513,7 +512,6 @@ export const en: typeof de = {
       body: 'Something went wrong on our side, not yours. Try again in a moment.',
     },
     home: 'Go to the start page',
-    retry: 'Try again',
     venues: 'For Places',
   },
   venues: {

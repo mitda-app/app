@@ -281,7 +281,7 @@ function DropStep({ name, onDone }: { name?: string; onDone: (optIn: boolean) =>
         <Button
           variant="plain"
           tone="secondaryLabel"
-          label={t('setup.dropNo')}
+          label={t('common.notNow')}
           onPress={() => {
             haptic.tap();
             onDone(false);

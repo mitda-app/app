@@ -38,7 +38,7 @@ const USERS_URL = '/manage/admin/users';
 export function spike(placeId: string, placeName: string, lastHour: number, past: number[]): Alert | null {
   const usual = past.reduce((a, b) => a + b, 0) / Math.max(past.length, 1);
   if (lastHour <= Math.max(SPIKE_MIN, SPIKE_FACTOR * usual)) return null;
-  return { key: `spike:${placeId}`, title: `Auffällig: ${lastHour} Einlösungen in 1 h`, body: `${placeName} · sonst etwa ${Math.round(usual)}`, url: placeUrl(placeId) };
+  return { key: `spike:${placeId}`, title: `Auffällig: ${lastHour} Einlösungen in 1 Std.`, body: `${placeName} · sonst etwa ${Math.round(usual)}`, url: placeUrl(placeId) };
 }
 
 /** Accounts that activated at HOP_PLACES distinct places within any HOP_MS window. */
@@ -49,7 +49,7 @@ export function hoppers(rows: Activation[]): Alert[] {
   for (const [userId, list] of byUser) {
     list.sort((a, b) => a.at - b.at);
     const hit = list.some((r, i) => new Set(list.slice(i).filter((x) => x.at - r.at <= HOP_MS).map((x) => x.placeId)).size >= HOP_PLACES);
-    if (hit) out.push({ key: `hop:${userId}`, title: `Auffällig: 1 Konto, ${HOP_PLACES}+ Places in ${HOP_MS / MIN} min`, body: 'Deal-Aktivierungen an mehreren Places fast gleichzeitig.', url: USERS_URL });
+    if (hit) out.push({ key: `hop:${userId}`, title: `Auffällig: 1 Konto, ${HOP_PLACES}+ Places in ${HOP_MS / MIN} Min.`, body: 'Deal-Aktivierungen an mehreren Places fast gleichzeitig.', url: USERS_URL });
   }
   return out;
 }
@@ -79,7 +79,7 @@ export function eventAlerts(events: SecurityEvent[], now: number, names: Record<
   for (const userId of count(within(LOCATION_MS, 'location.mocked'), (e) => e.userId).keys())
     out.push({ key: `mocked:${userId}`, title: 'Auffällig: Fake-GPS erkannt', body: 'Ein Konto hat einen simulierten Standort gesendet.', url: USERS_URL });
   for (const [userId, n] of count(within(LOCATION_MS, 'location.suspect'), (e) => e.userId))
-    if (n >= SUSPECT_PER_USER) out.push({ key: `suspect:${userId}`, title: `Auffällig: ${n} verdächtige Standorte`, body: 'Ein Konto in den letzten 24 h.', url: USERS_URL });
+    if (n >= SUSPECT_PER_USER) out.push({ key: `suspect:${userId}`, title: `Auffällig: ${n} verdächtige Standorte`, body: 'Ein Konto in den letzten 24 Std.', url: USERS_URL });
   for (const [placeId, n] of count(within(VENUE_MS, 'location.suspect', 'location.weak'), (e) => e.placeId))
     if (n >= VENUE_BAD) out.push({ key: `venue:${placeId}`, title: `Auffällig: ${n} unsichere Standorte`, body: `${names[placeId] ?? 'Ein Place'} · heute Nacht`, url: placeUrl(placeId) });
   const attest = within(ATTEST_MS, 'attest.failed');
@@ -98,7 +98,7 @@ export function atLimit(rows: { key: string; count: number; windowStart: number 
     const prefix = Object.keys(LIMITS).find((p) => r.key.startsWith(p));
     if (!prefix || r.count < LIMITS[prefix] || now - r.windowStart >= HOUR) return [];
     const what = prefix === 'redeem:' ? 'Deals geholt' : 'Deals aktiviert';
-    return [{ key: `limit:${r.key}`, title: `Auffällig: Konto am Limit (${what})`, body: `${r.count} in 1 h. Skript oder Weiterverkauf?`, url: USERS_URL }];
+    return [{ key: `limit:${r.key}`, title: `Auffällig: Konto am Limit (${what})`, body: `${r.count} in 1 Std. Skript oder Weiterverkauf?`, url: USERS_URL }];
   });
 }
 

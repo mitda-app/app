@@ -423,7 +423,7 @@ export function PlansScreen() {
           }}>
           <Button icon="shuffle" label={t('feed.surprise')} onPress={() => router.push('/surprise' as Href)} />
           {/* Plain has no capsule, so no capsule padding: the pair then fits one row on a phone (402 pt: ~315 of ~321). */}
-          <Button variant="plain" color={poster.fg} style={{ paddingHorizontal: 0 }} label={t('plans.toFeed')} onPress={() => router.navigate('/')} />
+          <Button variant="plain" color={poster.fg} style={{ paddingHorizontal: 0 }} label={t('common.toFeed')} onPress={() => router.navigate('/')} />
         </View>
       </StoryCard>
       {picks.length > 0 ? (
@@ -463,7 +463,7 @@ export function PlansScreen() {
     </Section>
   ));
 
-  // Quiet doors at the bottom. Signed out they show too, and a tap opens the sign-in nudge: both need an account.
+  // Quiet doors at the bottom. Signed out they show too: the page opens and asks for the sign-in itself.
   group('people', !isAuthenticated || (!!crew && !!follows), () => (
     <Section>
       {/* With a crew its group above has the way in ("Alle"). */}
@@ -473,7 +473,7 @@ export function PlansScreen() {
           icon="crew"
           title={t('social.crew.strip')}
           subtitle={t('plans.crewHint')}
-          onPress={() => gate('crew') && router.push('/crew' as Href)}
+          onPress={() => router.push('/crew' as Href)}
         />
       )}
       <ListRow
@@ -481,7 +481,7 @@ export function PlansScreen() {
         icon="following"
         title={t('plans.following')}
         subtitle={follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint')}
-        onPress={() => gate('follow') && router.push('/following' as Href)}
+        onPress={() => router.push('/following' as Href)}
       />
     </Section>
   ));

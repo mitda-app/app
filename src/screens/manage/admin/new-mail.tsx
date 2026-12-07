@@ -52,7 +52,7 @@ export function AdminNewMail() {
       <Actions>
         <Button
           variant="plain"
-          label={t('account.cancel')}
+          label={t('common.discard')}
           onPress={() => {
             allow();
             router.back();

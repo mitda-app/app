@@ -92,7 +92,7 @@ export function ManageSeries({ org, id, title, placeId }: { org: string; id?: st
   if (!places || (id && !data)) {
     return (
       <PageState
-        title={t(id ? 'manage.content.series' : 'manage.content.newSeries')}
+        title={t(id ? 'manage.content.editSeries' : 'manage.content.newSeries')}
         loading={!places || data === undefined}
         back={t('manage.content.series')}
         onBack={() => router.replace(`/manage/${org}/series` as Href)}
@@ -147,7 +147,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
     router.back();
   };
 
-  const formTitle = series ? series.title : t('manage.content.newSeries');
+  const formTitle = t(series ? 'manage.content.editSeries' : 'manage.content.newSeries');
   if (done) return <Done title={formTitle} outcome={done} />;
 
   // The card shows only weekday and time: the first date of the rule's weekday from the start date (or today) on.
@@ -188,7 +188,7 @@ function SeriesForm({ org, places, data, title, placeId }: { org: string; places
   return (
     <FormScreen
       title={formTitle}
-      submitLabel={t(rejected ? 'manage.content.resubmit' : series ? 'manage.shell.save' : 'manage.content.createSeries')}
+      submitLabel={t(rejected ? 'manage.content.resubmit' : series ? 'common.save' : 'manage.content.createSeries')}
       onSubmit={submit}
       busy={busy}
       error={error}

@@ -1,14 +1,13 @@
 // "Stimmt was nicht?" (docs/tech/LEGAL.md#reports): the link and sheet on event and place pages, plus the admin and venue lists.
 export const de = {
   link: 'Stimmt was nicht?',
-  title: 'Was stimmt nicht?',
   body: 'Sag kurz, was los ist. Wir schauen’s uns an.',
   bodyNamed: '%{name}: sag kurz, was los ist. Wir schauen’s uns an.',
   // Keys: convex/lib/report.ts REASONS
   reason: {
     cancelled: 'Fällt aus',
     time: 'Zeit falsch',
-    address: 'Ort/Adresse falsch',
+    address: 'Adresse falsch',
     hours: 'Öffnungszeiten falsch',
     price: 'Preis falsch',
     awareness: 'Awareness-Angabe stimmt nicht',
@@ -16,13 +15,14 @@ export const de = {
     noHours: 'Öffnungszeiten fehlen',
     notHeld: 'Fand nicht statt (Wie war’s?)',
   },
-  // "Melden" on a round, about one person in it. Keys: convex/lib/report.ts ROUND_REASONS
+  // "Melden" on a round, about one person in it: the same words for the guest who reports and the admin who reads it.
+  // Keys: convex/lib/report.ts ROUND_REASONS
   round: {
-    harass: 'Belästigung',
-    fake: 'Fake-Profil',
-    age: 'Falsches Alter',
+    harass: 'Belästigt oder beleidigt',
+    fake: 'Fake-Konto',
+    age: 'Passt vom Alter nicht',
     unsafe: 'Fühlt sich unsicher an',
-    other: 'Anderes',
+    other: 'Was anderes',
   },
   note: 'Was genau? (freiwillig)',
   noteIllegal: 'Was ist das Problem, und warum?',
@@ -59,13 +59,12 @@ export const de = {
 
 export const en: typeof de = {
   link: 'Something wrong?',
-  title: 'What’s wrong?',
   body: 'Tell us briefly what’s up. We’ll take a look.',
   bodyNamed: '%{name}: tell us briefly what’s up. We’ll take a look.',
   reason: {
     cancelled: 'Cancelled',
     time: 'Wrong time',
-    address: 'Wrong place or address',
+    address: 'Wrong address',
     hours: 'Wrong opening hours',
     price: 'Wrong price',
     awareness: 'Awareness info isn’t right',
@@ -74,9 +73,9 @@ export const en: typeof de = {
     notHeld: 'Didn’t take place (How was it?)',
   },
   round: {
-    harass: 'Harassment',
-    fake: 'Fake profile',
-    age: 'Wrong age',
+    harass: 'Harassing or insulting',
+    fake: 'Fake account',
+    age: 'Age doesn’t fit',
     unsafe: 'Feels unsafe',
     other: 'Something else',
   },

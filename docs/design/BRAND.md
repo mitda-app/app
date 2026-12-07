@@ -20,6 +20,105 @@
 - **Cheeky, not cringe.** Audience is Gen Z (18–30). No youth slang, no "Yo Leute 🔥", no hype in caps. Dry, short, a bit self-deprecating: *"Heute ist Chemnitz im Winterschlaf. Am Samstag nicht."*
 - **Local, but not provincial.** It knows the Kneipenquiz in the Weltecho, but the brand never says "Chemnitz brand", because it has to work in other cities too.
 
+## Words
+
+Owner, 2026-12-07. One word per thing, one verb per action, one format per value, for guests, venues and admins, in the app, pushes and mails. Strings live in `src/i18n/` (German is the source); nothing a person reads is typed in a screen.
+
+### Glossary
+
+| Thing | The word | Not |
+|---|---|---|
+| A venue | **Place** (see [Name & line](#name--line)) | Laden, Ort, Venue, Location, Kulturort, Veranstaltungsort |
+| The venue's account | **Place-Konto**; "Profil" only for the Place's facts | |
+| The venue's area of the app | **Mein Place** | Dashboard |
+| A person's account | **Konto** | Account, Profil |
+| Signing in | **anmelden**, **Anmeldelink** | Login-Link |
+| The home feed and its tab | **Entdecken** | Feed |
+| A deal for a group | **Gruppen-Deal** (with the hyphen); short: Deal | Gruppendeal |
+| A deal's levels | **Staffel** | Stufen ("Stufe" is a venue's trust level only) |
+| Claiming a deal | sichern, then aktivieren, then eingelöst. A claimed one is a **gesicherter Deal** | Reservierung (that is a table), Deal-Code |
+| What staff check at the bar | **Zeichen von heute**; "Live-Code" for its number | Zeichen des Tages, Code |
+| Our editorial picks | **Tipps** (so never for onboarding hints) | Picks, Empfehlungen |
+| An event that repeats | **Serie** | Reihe |
+| Keeping an event or Place | **Merken**, Gemerkt | Speichern, Liste |
+| Places and people you follow | **Folge ich** | Gefolgt, Folgst du |
+| The people you go out with | **Crew** (your people), **Runde** (an open round), **Gruppe** (the head count at a deal) | Freunde, deine Leute |
+| The phone | **Handy** | Gerät |
+| A notification | **Mitteilung** | Push, Benachrichtigung, Nachricht |
+| Guests can see it | **live** | online, sichtbar, veröffentlicht, öffentlich |
+| Taken out of sight | **ausgeblendet** | versteckt, rausgenommen |
+| Waiting for our check | **In Prüfung** | any other state word |
+| A picture | **Bild**; "Foto:" only in a credit | |
+| Mail | **E-Mail** for the field and the address, **Mail** in running text | Mail-Adresse |
+| Public transport | **Bus & Bahn** | ÖPNV |
+| Not open | "zu" in the short line, "geschlossen" in the hours table | |
+| Costs nothing | **Kostenlos** | gratis, Eintritt frei |
+| Without alcohol | **Alkoholfrei**; "ohne Promille" is the one witty line | ohne Alkohol |
+
+Brand words stay English and are never translated: **Deal, Event, Crew, Drop, Place**.
+
+### Buttons
+
+The shared ones are keys under `common.*` in `src/i18n/de.ts`. Use the key; do not add a copy of the word to another namespace.
+
+| Word | Key | Means |
+|---|---|---|
+| **Speichern** | `common.save` | Writes data |
+| **Fertig** | `common.done` | Closes a flow that is finished; writes nothing |
+| **Übernehmen** | `common.apply` | Takes a suggestion |
+| **Löschen** | `common.delete` | Destroys it for good |
+| **Entfernen** | `common.remove` | Takes it off a list; it still exists |
+| **Verwerfen** | `common.discard` | Drops unsaved edits |
+| **Nicht jetzt** | `common.notNow` | Declines a soft offer |
+| **Abbrechen** | `common.cancel` | The way out of a confirm |
+| **Schließen** | `common.close` | The close button's label |
+| **Zurück** | `common.goBack` | One step back |
+| **Noch mal versuchen** | `common.retry` | Retry |
+| **Was geht heute?** | `common.toFeed` | The one label for the way to Entdecken |
+
+- "Passt" on the age sheet is the one exception: it saves, and stays.
+- The generic error is `common.error`, the offline line `common.offline`. One text per error code, and a notice reads the same as a push and in the activity list.
+- A permission that is off: "Mitteilungen sind aus. Erlaub sie in den Einstellungen.", the same pattern for the location.
+
+### Address
+
+- **Guests are always du.**
+- **Venues are Sie until the account exists, du from the first sign-in** (owner, 2026-12-07). Sie: the public site, the request and invite mails, including the mail frame's lines (`formal` in `convex/lib/mail.ts`). du: Mein Place, pushes, every later mail. Never ihr, and never both in one text.
+- Imperatives in the short form where it can be said ("Merk dir", "Erlaub", "Meld dich", "Schalt"); "Öffne" stays.
+- One register for guests and Mein Place: the contracted form ("gibt’s", "geht’s").
+- Gendering: the colon for roles ("Inhaber:in", "Manager:in"); a neutral word where one exists ("alle, die abstimmen"). No pairs, no generic masculine.
+
+### Punctuation
+
+- A toast ends with a full stop ("Link kopiert."). So does a title that is a sentence, as the display titles do ("Noch keine Crew."). A label has none.
+- No exclamation marks.
+- Ranges take the closed en dash: "17:00–19:00", "Di.–Sa.", "8–12 €".
+- No "Bitte": say it directly, in du. (The Sie texts of the public site's form keep it.)
+- "noch mal", two words.
+- Emoji only in a message the person sends (a share text), never in the interface.
+
+### Formats
+
+Every value is formatted by `src/utils/format.ts` (the server: `convex/lib/time.ts`, `convex/lib/euro.ts`, with the same results). No formatter is built in a screen.
+
+| Value | Reads |
+|---|---|
+| A clock time | "20:00", never with "Uhr". The short hour only in the hours and live lines ("Offen bis 2", "Heute ab 21 Uhr") |
+| Minutes, hours | "Min." and "Std." |
+| A short weekday | "Sa." with the full stop |
+| A short date | "5.12.", not padded |
+| A price with only a minimum | "ab 6 €" |
+| A deal's group size | "4+" on cards, "ab 4 Personen" in a sentence; never "Pers." |
+| Numbers | In the app's language (`i18n.locale`), not the device's |
+
+### Accessibility labels
+
+Object + verb: "Lena entfernen", "Weltecho merken". A stepper's ends say the full phrase: "Eine Person weniger", "Eine Person mehr".
+
+### The one exception: legal texts
+
+No text a person reads names our tools or service providers. The legal texts (`/legal/*`) are the exception: a privacy policy has to name its processors ([LEGAL.md](../tech/LEGAL.md)).
+
 ## Colour
 
 Three brand colours with **fixed roles**, plus an ink colour. Hex values come from the owner's reference.
@@ -77,7 +176,7 @@ The look the owner chose (2026-11-25), also for Wochenend-Drop heroes and share 
 - Flamingo background, a soft radial gradient into plum toward a bottom corner.
 - Small `mitda` wordmark top left in Unbounded, ink.
 - Huge Unbounded headline in ink, max 2 lines: **"Freitag. Wer ist mitda?"**
-- One sentence of DM Sans body: *"Lena hat 3 Pläne vorgeschlagen. Stimm ab, ganz ohne Account."*
+- One sentence of DM Sans body: *"Lena hat 3 Pläne vorgeschlagen. Stimm ab, ganz ohne Konto."*
 - **One** blue pill button: **"Abstimmen ›"**.
 - No spheres or other decorative shapes (rule 4): the gradient and the type carry the page. Windows from `WideBreakpoint` (1000 px) lay it out in two columns.
 
@@ -89,7 +188,7 @@ Inspiration: a fintech landing page with the same three colours (flamingo surfac
 
 - **One title for every tab:** no bar, an Unbounded line at the top ("Heute Abend.", "Karte.", "Deine Pläne.").
 - **Entdecken is a front page, Pläne is your evening** (owner, 2026-11-26): one lead, rails with a reason, then the whole evening by time; Pläne leads with what is next.
-- **Cards are pictures first:** photo or brand art on top with the kind pill (Event / Ort), then the title, then the time in Unbounded; a deal is a plum hem across the card's foot with "4+" in Unbounded and the perk (owner, 2026-12-01).
+- **Cards are pictures first:** photo or brand art on top with the kind pill (Event / Place), then the title, then the time in Unbounded; a deal is a plum hem across the card's foot with "4+" in Unbounded and the perk (owner, 2026-12-01).
 - **Brand art:** entries without a photo get two circles and a category mark in their [category colours](#category-colours-owner-2026-11-27). Events are light (the soft colour as ground), places are ink with the same colour as the circle.
 - **Deals are plum** everywhere as text (`dealText`), never blue.
 - **The hand** is the recurring sign: the Pläne tab icon, friendly empty states, the share sheet ("Dein Plan steht."), the vote page wordmark, and it waves in the toast when you follow a place (`toast.show(text, { hand: true })`), while the Follow bell rings once (`Button wiggle`). Never in errors.
@@ -98,7 +197,7 @@ Inspiration: a fintech landing page with the same three colours (flamingo surfac
 
 ## Mail (2026-11-28)
 
-Every mail is the login mail's shape (`render()` in `convex/lib/mail.ts`, details in [MAIL.md](../tech/MAIL.md)): the wordmark (a PNG, Gmail drops SVG) and a short Unbounded headline with a full stop on the flamingo poster with the plum corner; one line in ink; **one** blue pill with "Button klappt nicht? Öffne <link>" under it; small print in a muted ink (limits, the second way, what happens next); then a quiet footer: "Bist du mitda?", why the mail came, "Fragen? Antworte einfach …" and Impressum · Datenschutz · Nutzungsbedingungen. Fonts fall back to Arial Black / Helvetica where clients don't load them.
+Every mail is the login mail's shape (`render()` in `convex/lib/mail.ts`, details in [MAIL.md](../tech/MAIL.md)): the wordmark (a PNG, Gmail drops SVG) and a short Unbounded headline with a full stop on the flamingo poster with the plum corner; one line in ink; **one** blue pill with "Button klappt nicht? Öffne <link>" under it; small print in a muted ink (limits, the second way, what happens next); then a quiet footer: "Bist du mitda?", why the mail came, "Fragen? Antworte einfach …" and Impressum · Datenschutz · Nutzungsbedingungen. A mail that says Sie (to a venue without an account, see [Address](#address)) gets these frame lines in Sie as well. Fonts fall back to Arial Black / Helvetica where clients don't load them.
 
 ## Full-screen brand moments (2026-11-26)
 

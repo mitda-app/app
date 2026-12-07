@@ -80,7 +80,7 @@ function Editor({ reply, done }: { reply?: Reply } & Pick<PaneProps, 'done'>) {
     confirm({
       title: t('manage.threads.replies.removeTitle', { title: reply.title }),
       body: t('manage.threads.replies.removeBody'),
-      action: t('manage.threads.replies.remove'),
+      action: t('common.delete'),
       onConfirm: () => void act(() => remove({ id: reply._id }), t('manage.threads.replies.removed')).then((ok) => ok && leave(true)),
     });
 
@@ -102,10 +102,10 @@ function Editor({ reply, done }: { reply?: Reply } & Pick<PaneProps, 'done'>) {
           </Section>
         </Appear>
       ) : null}
-      <Submit label={t('manage.threads.replies.save')} busy={busy} disabled={!title.trim() || !body.trim()} error={error} onPress={submit} />
+      <Submit label={t('common.save')} busy={busy} disabled={!title.trim() || !body.trim()} error={error} onPress={submit} />
       <Actions>
-        <Button variant="plain" label={t('account.cancel')} onPress={() => leave(true)} />
-        {reply ? <Button variant="plain" tone="destructive" icon="trash" label={t('manage.threads.replies.remove')} onPress={ask} /> : null}
+        <Button variant="plain" label={t('common.discard')} onPress={() => leave(true)} />
+        {reply ? <Button variant="plain" tone="destructive" icon="trash" label={t('common.delete')} onPress={ask} /> : null}
       </Actions>
     </>
   );

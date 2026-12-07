@@ -22,7 +22,7 @@ export default function BannedRoute() {
       body={t('banned.body')}
       actions={
         <>
-          <Button label={t('banned.ok')} onPress={close} />
+          <Button label={t('common.close')} onPress={close} />
           {/* The address is the label: shown once, and one tap writes to it. */}
           <Button variant="plain" tone="secondaryLabel" icon="mail" label={CONTACT} onPress={() => openUrl(`mailto:${CONTACT}`)} />
         </>

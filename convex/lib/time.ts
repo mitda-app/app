@@ -94,13 +94,15 @@ export const deTime = (ms: number, tz: string) => {
   const w = wallClock(ms, tz);
   return hhmm(w.h * 60 + w.min);
 };
-/** "Sa., 05.12." */
+/** "Sa., 5.12.": not padded, as the app writes it. */
 export const deDate = (ms: number, tz: string) => {
   const w = wallClock(ms, tz);
-  return `${DE_DAYS[w.weekday - 1]}., ${pad2(w.d)}.${pad2(w.m)}.`;
+  return `${DE_DAYS[w.weekday - 1]}., ${w.d}.${w.m}.`;
 };
 /** "Sa., 20:00" */
 export const deWhen = (ms: number, tz: string) => `${DE_DAYS[wallClock(ms, tz).weekday - 1]}., ${deTime(ms, tz)}`;
+/** "Sa., 5.12., 20:00" */
+export const deDateTime = (ms: number, tz: string) => `${deDate(ms, tz)}, ${deTime(ms, tz)}`;
 
 /** [from, to) for a feed range. Nights end at 06:00 next morning, so "tomorrow" starts where "tonight" ends. */
 export function feedWindow(range: FeedRange, now: number, tz: string): [number, number] {

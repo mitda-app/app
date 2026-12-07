@@ -667,7 +667,7 @@ export function useLeaveGuard(dirty: boolean) {
   const disable = usePreventRemove(dirty && !left, ({ repeat }) => {
     confirm({
       title: t('manage.content.leaveConfirm'),
-      action: t('manage.content.leave'),
+      action: t('common.discard'),
       cancel: t('manage.content.stay'),
       onConfirm: () => {
         setLeft(true);

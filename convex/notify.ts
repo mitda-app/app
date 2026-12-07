@@ -208,8 +208,8 @@ export const deliver = internalAction({
         preheader: n.body,
         title: /[.!?]$/.test(n.title) ? n.title : `${n.title}.`,
         lines: [n.body],
-        cta: { label: 'Zum Dashboard ›', url: `${env.SITE_URL}${n.url}` },
-        footer: 'Du bekommst diese Mail, weil du ein Place bei mitda verwaltest.',
+        cta: { label: 'In Mein Place öffnen ›', url: `${env.SITE_URL}${n.url}` },
+        footer: 'Du bekommst diese Mail, weil du einen Place bei mitda verwaltest.',
       });
     } catch (e) {
       console.error('notify.deliver failed', e);

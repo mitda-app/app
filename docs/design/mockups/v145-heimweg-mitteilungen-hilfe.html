@@ -1,0 +1,318 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.45: Heimweg, Mitteilungen, Hilfe</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Roboto:wght@400;500&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Same family as place-page-v2.html: the `.m` token block (canvas + brand from src/constants/palette.ts), the icon font, the phone frame, the controls. */
+  .m { --bg:#FFFCFD; --sf:#F7F1F4; --raised:#FFFFFF; --fill:#EEE6EA; --sep:#E0D6DB; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --l3:rgba(42,10,30,.32);
+       --blue:#004AFD; --ac:#FAC7E1; --onac:#2A0A1E; --track:var(--fill); --picked:var(--raised); --glass:rgba(255,255,255,.78); --off:rgba(42,10,30,.14); --on:#34C759;
+       --sheet:rgba(255,252,253,.86); --sheetEdge:rgba(255,255,255,.9); --scrim:rgba(0,0,0,.32);
+       color:var(--label); font:17px/22px -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#0D090B; --sf:#1C1619; --raised:#2A2227; --fill:#382F34; --sep:#3A3035; --label:#FFF5FA; --l2:rgba(255,245,250,.64); --l3:rgba(255,245,250,.32);
+       --blue:#3A67FF; --ac:#3A1430; --onac:#FAC7E1; --track:var(--sf); --picked:var(--fill); --glass:rgba(58,48,53,.78); --off:rgba(255,245,250,.2); --on:#30D158;
+       --sheet:rgba(34,26,30,.74); --sheetEdge:rgba(255,245,250,.22); --scrim:rgba(0,0,0,.56); }
+  /* Android: a Material You sample palette (pink wallpaper), as in android-m3.html. Brand colours stay fixed. */
+  .m.and { --bg:#FFF8F8; --sf:#F5EBED; --raised:#EFE5E7; --fill:#EAE0E2; --sep:#D6C2C6; --label:#22191C; --l2:#514347; --l3:#847377; --prim:#8C4A60; --sec:#F2DDE2;
+       font:16px/24px Roboto,system-ui,sans-serif; }
+  .m.and.dark { --bg:#1A1113; --sf:#261D1F; --raised:#31282A; --fill:#3C3234; --sep:#514347; --label:#F0DEE1; --l2:#D6C2C6; --l3:#9E8C90; --prim:#FFB1C8; --sec:#5A3F47; }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:24px;line-height:1;display:inline-block;flex:none;font-variation-settings:'FILL' 1;-webkit-font-smoothing:antialiased;user-select:none}
+  .ic.o{font-variation-settings:'FILL' 0}
+  .ctl{display:flex;gap:8px;margin:0 0 14px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:#eee;font:600 12px system-ui;cursor:pointer}
+  .ctl button[aria-pressed=true]{background:#111;color:#fff}
+  .grp{display:flex;flex-wrap:wrap;gap:24px 20px;align-items:flex-start;margin:0 0 36px}
+  .grp>div{width:340px;max-width:100%}
+  .lab{font:600 15px/1.3 system-ui;color:var(--foreground,#222);margin:0 0 10px}
+  .cap{font:13px/1.45 system-ui;color:var(--muted-foreground,#666);margin:8px 2px 0}
+  .note{font:13px/1.45 system-ui;color:var(--muted-foreground,#666);margin:-24px 2px 36px;max-width:700px}
+
+  /* Drawn at a real phone's 390 × 844 pt and scaled to 340 px, so every size and line break is the app's. */
+  .ph{background:var(--bg);border-radius:46px;overflow:hidden;position:relative;border:1px solid var(--sep);width:390px;height:844px;zoom:.8718}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none} .scr::-webkit-scrollbar{display:none}
+  /* The settings page is drawn whole, like a full-page screenshot, so the rows after the new group are in the picture. */
+  .ph.full{height:auto} .ph.full .scr{position:relative;overflow:visible}
+  .stat{position:absolute;top:0;left:0;right:0;height:50px;z-index:4;display:flex;justify-content:space-between;align-items:flex-end;padding:0 26px 6px 34px;font-size:15px;font-weight:600;pointer-events:none}
+  .stat .ic{font-size:16px;margin-left:4px}
+  .edge{position:absolute;top:0;left:0;right:0;height:120px;z-index:2;background:linear-gradient(var(--bg) 87%,transparent);pointer-events:none}
+  .glass{position:absolute;top:56px;z-index:3;width:44px;height:44px;border-radius:99px;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 1px 6px rgba(0,0,0,.1)}
+  .glass .ic{font-size:20px}
+  .homeind{position:absolute;left:50%;bottom:7px;width:124px;height:5px;margin-left:-62px;border-radius:9px;background:var(--label);z-index:9;pointer-events:none}
+
+  /* Type roles (theme.ts `type`, iOS values). */
+  .t-disp{font:800 34px/41px Unbounded,system-ui;letter-spacing:-.5px;margin:0}
+  .t-title{font-size:22px;line-height:28px}
+  .t-hl{font-size:17px;line-height:22px;font-weight:600}
+  .t-sub{font-size:15px;line-height:20px;color:var(--l2)}
+  .t-lbl{font-size:15px;line-height:20px;font-weight:600}
+  .t-cap{font-size:12px;line-height:16px;color:var(--l2)}
+
+  /* Detail page: title block on the category colour (ink text in light and dark), then the content column. */
+  .head{padding:124px 16px 20px;border-radius:0 0 28px 28px;color:#2A0A1E}
+  .head .eb{font-size:15px;line-height:20px;color:rgba(42,10,30,.72);display:flex;gap:8px;align-items:center;margin-bottom:6px}
+  .head .t-title{margin-top:6px}
+  .col{padding:16px;display:flex;flex-direction:column;gap:24px}
+  .col.pad{padding-bottom:170px}
+  .chap{display:flex;align-items:center;gap:12px;margin:12px 0 -8px;color:var(--l2)} .chap::after{content:"";flex:1;height:1px;background:var(--sep)}
+  .sec{display:flex;flex-direction:column;gap:8px}
+  .sh{display:flex;align-items:center;gap:12px} .sh .t-hl{flex:1}
+  .plain{display:flex;align-items:center;gap:6px;color:var(--blue);min-height:44px;max-width:50%;margin:-11px 0}
+  .plain .ic{font-size:20px} .plain span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card{background:var(--sf);border-radius:20px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:44px;position:relative}
+  .row+.row::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep);transform:scaleY(.6)}
+  .row.i+.row.i::before,.row+.row.i::before{left:52px}
+  .row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .row .acc{font-size:16px;color:var(--l3)}
+  [data-tap]{cursor:pointer}
+  .stub{display:flex;align-items:center;gap:12px;margin-bottom:4px}
+  .stub b{display:flex;align-items:center;gap:8px;padding:4px 12px;border-radius:12px;background:#FAC7E1;color:#2A0A1E;font:800 24px/28px Unbounded,system-ui;letter-spacing:-.3px;font-variant-numeric:tabular-nums}
+  .stub b .ic{font-size:20px}
+  .ans{min-height:132px} .swap{animation:swap .22s ease-out} @keyframes swap{from{opacity:0}}
+  .tonal{align-self:flex-start;display:flex;align-items:center;gap:8px;height:44px;padding:0 24px;border-radius:99px;background:var(--fill)} .tonal .ic{font-size:20px}
+  .quiet{align-self:flex-start;display:flex;align-items:center;height:44px;color:var(--blue)}
+  .small{display:flex;flex-direction:column;gap:4px;padding:0 4px}
+
+  /* Segmented: the app's control (track `fill`, picked `surfaceRaised`; dark steps down). */
+  .seg{display:flex;padding:2px;border-radius:99px;background:var(--track)}
+  .seg span{flex:1;min-height:40px;display:grid;place-items:center;border-radius:99px;cursor:pointer;font-variant-numeric:tabular-nums;transition:background .18s}
+  .seg span.on{background:var(--picked)}
+  /* Native switch. Disabled: grey whatever its value, the knob stays where it was. */
+  .sw{flex:none;width:51px;height:31px;border-radius:99px;background:var(--off);position:relative;transition:background .2s;cursor:pointer}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:99px;background:#fff;box-shadow:0 2px 4px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.3,1.3,.5,1)}
+  .sw.on{background:var(--on)} .sw.on::after{transform:translateX(20px)}
+  .sw.dis,.sw.dis.on{background:var(--off);opacity:.55;cursor:default}
+  .row.dis .tx,.row.dis>.ic{opacity:.4}
+
+  /* Pinned action bar of a detail page. */
+  .bar{position:absolute;left:0;right:0;bottom:0;z-index:3;display:flex;gap:8px;padding:8px 16px 26px;background:var(--bg);border-top:1px solid var(--sep)}
+  .bar .go{flex:1;height:44px;border-radius:99px;background:var(--blue);color:#fff;display:flex;align-items:center;justify-content:center;gap:8px} .bar .go .ic{font-size:20px}
+  .bar .rnd{width:44px;height:44px;border-radius:99px;background:var(--fill);display:grid;place-items:center} .bar .rnd .ic{font-size:20px}
+
+  /* Sheet (COMPONENTS.md "Sheet", kind `ask`): the system's glass sheet with a grabber, a thin layer of the canvas over it, our body inside. */
+  .scrim{position:absolute;inset:0;z-index:6;background:var(--scrim);opacity:0;pointer-events:none;transition:opacity .25s}
+  .sheet{position:absolute;left:6px;right:6px;bottom:6px;z-index:7;background:var(--sheet);backdrop-filter:blur(28px) saturate(1.4);-webkit-backdrop-filter:blur(28px) saturate(1.4);
+         border:1px solid var(--sheetEdge);border-radius:36px;padding:32px 24px 26px;display:flex;flex-direction:column;gap:16px;
+         transform:translateY(105%);transition:transform .38s cubic-bezier(.2,.9,.2,1);box-shadow:0 -4px 32px rgba(0,0,0,.22)}
+  .sheet::before{content:"";position:absolute;top:6px;left:50%;width:36px;height:5px;margin-left:-18px;border-radius:9px;background:var(--l3)}
+  .open>.scrim{opacity:1;pointer-events:auto} .open>.sheet{transform:none}
+  .sheet .foot{text-align:center}
+  .tel{user-select:text}
+  .aw{background:var(--ac);color:var(--onac);border-radius:20px;padding:16px;display:flex;flex-direction:column;gap:16px}
+  .aw .g{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 8px}
+  .aw .g div{display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;font-size:12px;line-height:16px;font-weight:600}
+  .aw .g i{width:44px;height:44px;border-radius:99px;background:var(--bg);color:var(--label);display:grid;place-items:center;font-style:normal}
+  .av{flex:none;width:32px;height:32px;border-radius:99px;background:var(--ac) center/cover}
+  .bdg{align-self:flex-start;font-size:12px;line-height:16px;padding:2px 8px;border-radius:8px;background:rgba(42,10,30,.08);border:1px solid rgba(42,10,30,.08)}
+
+  /* Android (Material 3): its own type scale, 48 dp targets, M3 switch, segmented buttons with a check, top app bar, floating toolbar and FAB. */
+  .and .t-disp{font-size:36px;line-height:44px;letter-spacing:0}
+  .and .t-hl{font-size:16px;line-height:24px;font-weight:500} .and .t-sub{font-size:14px;line-height:20px} .and .t-lbl{font-size:14px;line-height:20px;font-weight:500}
+  .and .row{min-height:48px}
+  .and .stat{height:36px;padding:0 20px 8px 24px;font-size:14px;font-weight:500}
+  .and .appbar{position:absolute;top:0;left:0;right:0;height:92px;z-index:3;background:var(--bg);display:flex;align-items:center;justify-content:space-between;padding:36px 16px 0}
+  .and .edge{display:none}
+  .and .sw{width:52px;height:32px;background:var(--fill);border:2px solid var(--l3)}
+  .and .sw::after{top:6px;left:6px;width:16px;height:16px;background:var(--l3);box-shadow:none;transition:all .2s cubic-bezier(.2,0,0,1)}
+  .and .sw.on{background:var(--prim);border-color:var(--prim)} .and .sw.on::after{top:2px;left:2px;width:24px;height:24px;background:var(--bg);transform:translateX(20px)}
+  .and .seg{padding:0;background:none;border:1px solid var(--l3);overflow:hidden}
+  .and .seg span{border-radius:0;display:flex;justify-content:center;align-items:center;gap:6px} .and .seg span+span{border-left:1px solid var(--l3)}
+  .and .seg span.on{background:var(--sec)} .and .seg span.on::before{content:"check";font:normal 18px/1 'Material Symbols Rounded'}
+  .and .tonal{height:40px;background:var(--sec)}
+  .and .ftb{position:absolute;left:16px;bottom:34px;z-index:3;height:64px;border-radius:99px;background:var(--raised);display:flex;align-items:center;gap:4px;padding:0 8px}
+  .and .ftb span{width:48px;height:48px;display:grid;place-items:center}
+  .and .fab{position:absolute;right:16px;bottom:34px;z-index:3;height:64px;border-radius:20px;background:var(--blue);color:#fff;display:flex;align-items:center;gap:10px;padding:0 20px;font-size:16px;font-weight:500;box-shadow:0 3px 8px rgba(0,0,0,.2)}
+  .and .homeind{width:108px;margin-left:-54px;height:4px;bottom:10px;opacity:.8}
+</style>
+
+<div class="ctl"><button aria-pressed="false" onclick="var d=this.getAttribute('aria-pressed')!=='true';this.setAttribute('aria-pressed',d);document.querySelectorAll('.m').forEach(function(m){m.classList.toggle('dark',d)})">Dark</button></div>
+
+<p class="lab">Heimweg: „Wann willst du los?“</p>
+<div class="grp" id="A"></div>
+
+<p class="lab">Einstellungen: „Mitteilungen“</p>
+<div class="grp" id="B"></div>
+
+<p class="lab">„Hilfe“ in der Runde</p>
+<div class="grp" id="C"></div>
+<p class="note">Vor dem Release offen: Die Nummer des Heimwegtelefons (030 12074182) und seine Zeiten (So.–Do. 21–24 Uhr, Fr. und Sa. 21–3 Uhr) stammen aus einer Websuche. Die Zeiten der Nummer gegen Kummer (Mo.–Sa. 14–20 Uhr) hat die Runde nicht vorgegeben. Beides muss der Inhaber bestätigen.</p>
+
+<script>
+(function () {
+  var AV = { a: 'data:image/webp;base64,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', b: 'data:image/webp;base64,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', c: 'data:image/webp;base64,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' };
+  var ic = function (n, c) { return '<span class="ic' + (c ? ' ' + c : '') + '">' + n + '</span>'; };
+  var stat = '<div class="stat"><span>9:41</span><span>' + ic('signal_cellular_alt') + ic('wifi') + ic('battery_full') + '</span></div>';
+  // One ListRow: icon or leading, optional block above, meta, title, up to two quiet lines, trailing, accessory.
+  function row(r) {
+    var tx = (r.above || '') + (r.meta ? '<span class="t-sub">' + r.meta + '</span>' : '') + (r.title ? '<span class="t-hl' + (r.tel ? ' tel' : '') + '">' + r.title + '</span>' : '') +
+      (r.sub ? '<span class="t-sub">' + r.sub + '</span>' : '') + (r.sub2 ? '<span class="t-sub">' + r.sub2 + '</span>' : '') + (r.badge ? '<span class="bdg">' + r.badge + '</span>' : '');
+    return '<div class="row' + (r.icon ? ' i' : '') + (r.cls ? ' ' + r.cls : '') + '"' + (r.tap ? ' data-tap="' + r.tap + '"' : '') + '>' + (r.lead || (r.icon ? ic(r.icon, r.io) : '')) +
+      '<span class="tx">' + tx + '</span>' + (r.trail || '') + (r.acc ? ic(r.acc, 'acc') : '') + '</div>';
+  }
+  var sw = function (on, dis) { return '<span class="sw' + (on ? ' on' : '') + (dis ? ' dis' : '') + '"' + (dis ? '' : ' data-tap="sw"') + '></span>'; };
+  function sec(s) {
+    return '<div class="sec">' + (s.title ? '<div class="sh"><span class="t-hl">' + s.title + '</span>' + (s.acc || '') + '</div>' : '') + (s.pre || '') +
+      (s.bare ? s.bare : '<div class="card">' + s.rows.join('') + '</div>') + (s.foot ? '<span class="t-cap">' + s.foot + '</span>' : '') + '</div>';
+  }
+  var seg = function (opts, on, tap) { return '<div class="seg t-lbl">' + opts.map(function (o, i) { return '<span class="' + (i === on ? 'on' : '') + '"' + (tap ? ' data-tap="seg" data-i="' + i + '"' : '') + '>' + o + '</span>'; }).join('') + '</div>'; };
+  var chap = function (t) { return '<div class="chap t-lbl">' + t + '</div>'; };
+  var stub = function (big, beside, icon) { return '<span class="stub"><b>' + ic(icon || 'directions_transit') + big + '</b><span class="t-sub">' + beside + '</span></span>'; };
+  var frame = function (inner, cls, ph) { return '<div class="m' + (cls ? ' ' + cls : '') + '"><div class="ph' + (ph ? ' ' + ph : '') + '">' + inner + '</div></div>'; };
+  var put = function (id, html, cap) { var d = document.createElement('div'); d.innerHTML = html + '<p class="cap">' + cap + '</p>'; document.getElementById(id).appendChild(d); return d; };
+  var detailTop = stat + '<div class="edge"></div><span class="glass" style="left:16px">' + ic('arrow_back_ios_new') + '</span><span class="glass" style="right:16px">' + ic('more_horiz') + '</span>';
+  var androidTop = stat + '<div class="appbar">' + ic('arrow_back') + ic('more_vert') + '</div>';
+
+  /* ---------- A. Heimweg ---------- */
+  // The row is the connection for the chosen moment; the night's last one stands under it as the deadline.
+  var next = function (leave, dep, walk, lastAt) { return { above: stub(leave, 'Spätestens los'), title: 'Los ' + dep + ' ab Zentralhaltestelle', sub: walk, sub2: 'Letzte Verbindung heute ' + lastAt, acc: 'open_in_new', cls: 'ans' }; };
+  var walk3 = '3 Min. zu Fuß zur Haltestelle';
+  var kinoNow = { ans: next('21:49', '21:52', walk3, '02:45'), foot: 'Laut Fahrplan' };
+  var kinoEnd = { ans: next('23:38', '23:41', walk3, '02:45'), remind: 'Erinnere mich um 23:08', foot: 'Laut Fahrplan' };
+  var kinoAt = { ans: next('23:33', '23:36', walk3, '02:45'), remind: 'Erinnere mich um 23:03', foot: 'Laut Fahrplan' };
+  // Nothing runs after the chosen moment: the last one before it, said so. Only here the row says "Letzte".
+  var early = { ans: { above: stub('22:38', 'Spätestens los'), title: 'Letzte Verbindung 22:41 ab Zentralhaltestelle', sub: 'Fährt vor dem Schluss. Das Konzert geht bis 23:30.', sub2: 'Die erste am Morgen fährt 05:12.', acc: 'open_in_new', cls: 'ans' },
+    remind: 'Erinnere mich um 22:08', taxi: true, foot: 'Laut Fahrplan' };
+  var konzertNow = { ans: next('20:08', '20:11', walk3, '22:41'), foot: 'Laut Fahrplan' };
+  var down = { ans: { icon: 'directions_transit', title: 'Bus &amp; Bahn antwortet gerade nicht.' }, retry: true };
+
+  // The section itself: header with the home button, the segmented switch, the answer row, then reminder and taxi as today.
+  function way(w) {
+    var s = w.states[w.sel] || w.states[0];
+    var rows = [row(s.ans).replace('class="row', 'class="row swap')];
+    if (s.retry) rows.push(row({ icon: 'refresh', title: 'Noch mal versuchen' }), row({ icon: 'map', title: 'In Karten nachschauen', acc: 'open_in_new' }));
+    if (s.remind && !w.compact) rows.push(row({ title: s.remind, trail: sw(false) }));
+    if (s.taxi) rows.push(row({ icon: 'local_taxi', title: 'Taxi in der Nähe', acc: 'open_in_new' }));
+    var labels = w.segs.map(function (l, i) { return i === w.segs.length - 1 && w.time ? w.time : l; });
+    return sec({ title: 'Wie komm ich heim?', acc: '<span class="plain t-lbl">' + ic('home') + '<span>' + w.home + '</span></span>', pre: seg(labels, w.sel, true), rows: rows, foot: s.foot });
+  }
+
+  var kino = { tint: '#DDD0FF', eb: 'Kino · Kultur · Drinnen', title: 'Kino im Brauclub', line: 'Mo., 22:00 · kostenlos',
+    about: 'Komm vorbei zum Kino im Brauclub am Montag, den 30. November um 22:00 Uhr. Der Eintritt ist frei, also bring gerne deine Freunde mit.', km: '2,3 km von zu Hause', home: 'Reichenhainer Straße 70' };
+  var konzert = { tint: '#C9D8FF', eb: 'Konzert · Musik · Drinnen', title: 'Konzert im Brauclub', line: 'Sa., 20:00 · 8 €',
+    about: 'Drei Bands aus Chemnitz, ein Abend. Einlass ab 19:30 Uhr, Schluss ist um 23:30 Uhr.', km: '9,4 km von zu Hause', home: 'Einsiedel' };
+
+  function eventPage(e, w, android) {
+    return (android ? androidTop : detailTop) + '<div class="scr"><div class="head" style="background:' + e.tint + '"><div class="eb">' + e.eb + '</div><h1 class="t-disp">' + e.title + '</h1><div class="t-title">' + e.line + '</div></div>' +
+      '<div class="col pad">' + chap('Worum geht’s?') + '<div>' + e.about + '</div>' + chap('Wann und wo') +
+      sec({ rows: [row({ icon: 'place', title: 'Brauclub', acc: 'chevron_right' }), row({ icon: 'directions', title: 'Route', sub: e.km, acc: 'open_in_new' })] }) +
+      '<span class="tonal t-lbl">' + ic('notification_add', 'o') + 'Brauclub folgen</span>' +
+      '<div data-way>' + way(w) + '</div>' + chap('Mehr') +
+      '<div class="small t-cap"><span>Zuletzt geprüft: 30.11.2026</span><span>Daten: DELFI e.V. über GTFS.DE (CC BY 4.0), © OpenStreetMap-Mitwirkende</span></div></div></div>' +
+      (android ? '<div class="ftb"><span>' + ic('bookmark_add', 'o') + '</span><span>' + ic('share') + '</span></div><div class="fab">' + ic('add_circle', 'o') + 'Zum Plan</div>'
+        : '<div class="bar"><span class="go t-lbl">' + ic('add_circle', 'o') + 'Zum Plan</span><span class="rnd">' + ic('bookmark_add', 'o') + '</span><span class="rnd">' + ic('share') + '</span></div>') +
+      '<div class="homeind"></div>';
+  }
+  function placePage(w) {
+    return detailTop + '<div class="scr"><div class="head" style="background:#FAC7E1"><div class="eb">Club · Drinnen</div><h1 class="t-disp">Club FX</h1><div class="t-title">2,6 km von zu Hause</div></div>' +
+      '<div class="col pad">' + chap('Wann und wo') +
+      sec({ rows: [row({ icon: 'place', title: 'Zwickauer Straße 152, Chemnitz', acc: 'open_in_new' }), row({ icon: 'schedule', title: 'Öffnungszeiten nachschauen', sub: 'Wissen wir noch nicht. Schau nach, dann wissen’s alle.', acc: 'open_in_new' })] }) +
+      '<div data-way>' + way(w) + '</div>' + chap('Mehr') +
+      '<div class="t-sub">Die nächsten zwei Wochen ist hier nichts geplant. Folg dem Place, dann sagen wir Bescheid.</div><span class="tonal t-lbl" style="margin-top:-12px">' + ic('notification_add', 'o') + 'Folgen</span>' +
+      sec({ rows: [row({ icon: 'link', title: 'clubfx.de', acc: 'open_in_new' })] }) + sec({ rows: [row({ icon: 'storefront', title: 'Das ist mein Place', acc: 'chevron_right' })] }) + '</div></div>' +
+      '<div class="bar"><span class="go t-lbl">' + ic('directions') + 'Route</span><span class="rnd">' + ic('add_circle', 'o') + '</span><span class="rnd">' + ic('bookmark_add', 'o') + '</span></div>' +
+      '<div class="homeind"></div>';
+  }
+  var S3 = ['Jetzt', 'Zum Ende', 'Uhrzeit'], S2 = ['Jetzt', 'Uhrzeit'];
+  function A(page, e, w, cap, android) {
+    var d = put('A', frame(page === 'place' ? placePage(w) : eventPage(e, w, android), android ? 'and' : ''), cap);
+    d.querySelector('.ph').way = w;
+  }
+  var kinoStates = [kinoNow, kinoEnd, kinoAt];
+  A('event', kino, { segs: S3, sel: 1, states: kinoStates, home: kino.home },
+    'Der Normalfall auf einer Event-Seite: „Zum Ende“ ist vorgewählt. Die Zeile zeigt die erste Verbindung nach dem Ende, darunter steht die letzte der Nacht als Frist.');
+  A('event', kino, { segs: S3, sel: 0, states: kinoStates, home: kino.home },
+    '„Jetzt“: die nächste Verbindung ab sofort. Die letzte der Nacht bleibt darunter stehen. Eine Erinnerung gibt es hier nicht, es ist zu kurz davor.');
+  A('event', kino, { segs: S3, sel: 2, time: '23:30', states: kinoStates, home: kino.home },
+    'Direkt nach der Auswahl im Zeitrad des Handys: Das dritte Feld zeigt „23:30“, die Antwort hat an Ort und Stelle gewechselt. Kein eigenes Sheet dazwischen.');
+  A('event', konzert, { segs: S3, sel: 1, states: [konzertNow, early, early], home: konzert.home },
+    'Nach dem Ende fährt nichts mehr: Die Zeile zeigt die letzte Verbindung davor, sagt das dazu und nennt die erste am Morgen. Nur hier steht „Letzte“ in der Zeile.');
+  A('event', konzert, { segs: S3, sel: 1, states: [down, down, down], home: konzert.home },
+    'Der Fahrplandienst antwortet nicht: Die Karte sagt genau das, bietet einen neuen Versuch und die Karten-App an. Kein Taxi, keine Erinnerung.');
+  A('place', null, { segs: S2, sel: 0, compact: true, home: 'Reichenhainer Straße 70',
+    states: [{ ans: next('21:48', '21:58', '10 Min. zu Fuß zur Haltestelle', '02:45'), foot: 'Laut Fahrplan' }, { ans: next('23:30', '23:40', '10 Min. zu Fuß zur Haltestelle', '02:45'), foot: 'Laut Fahrplan' }] },
+    'Eine Place-Seite: zwei Felder, „Jetzt“ ist vorgewählt, keine Erinnerung (wie heute). Ein Event ohne Endzeit sieht genauso aus.');
+  A('event', kino, { segs: S3, sel: 1, states: kinoStates, home: kino.home },
+    'Android: dieselbe Karte mit den Material-Segmenten (Haken am gewählten Feld) und dem Material-Schalter. „Uhrzeit“ öffnet dort den Zeit-Dialog des Systems.', true);
+
+  /* ---------- B. Mitteilungen ---------- */
+  var N = [['auto_awesome', 'Wochenend-Drop', 'Donnerstags um 17:00: 5 Tipps fürs Wochenende.', 1], ['waving_hand', 'Pläne und Runden', 'Stimmen, Zusagen, deine Crew und Änderungen an deinen Plänen.', 1],
+    ['place', 'Places und Events', 'Neues von dem, was du merkst und dem du folgst.', 1], ['wb_twilight', 'Der Morgen danach', 'Wie war’s gestern?', 0]];
+  var phone = row({ icon: 'notifications', title: 'Handy-Einstellungen', sub: 'Töne, Banner, Sperrbildschirm', acc: 'open_in_new' });
+  function settings(mode, android) {
+    var rows = N.map(function (n) {
+      return mode === 'guest' ? row({ icon: n[0], title: n[1], sub: n[2], acc: 'chevron_right' }) : row({ icon: n[0], title: n[1], sub: n[2], trail: sw(n[3], mode === 'off'), cls: mode === 'off' ? 'dis' : '' });
+    });
+    // Permission off: the reason and the way out lead the group; otherwise the phone's settings stay last.
+    rows = mode === 'off' ? [row({ above: '<span>Mitteilungen sind aus. Erlaub sie in den Einstellungen.</span>' }), phone].concat(rows) : rows.concat(phone);
+    var top = android ? stat + '<div class="appbar">' + ic('arrow_back') + '</div>' : stat + '<span class="glass" style="left:16px">' + ic('arrow_back_ios_new') + '</span>';
+    return top + '<div class="scr"><div class="col" style="padding-top:' + (android ? 100 : 116) + 'px;padding-bottom:48px"><h1 class="t-disp">Einstellungen</h1>' +
+      sec({ title: 'Darstellung', bare: seg(['System', 'Hell', 'Dunkel'], 0) }) +
+      sec({ title: 'Sprache', bare: seg(['System', 'Deutsch', 'English'], 0), foot: 'mitda startet dafür kurz neu.' }) +
+      sec({ title: 'Mitteilungen', rows: rows }) +
+      sec({ rows: [row({ icon: 'vibration', title: 'Haptik', sub: 'Kurzes Vibrieren, wenn du etwas tust.', trail: sw(1) })] }) +
+      sec({ rows: [row({ icon: 'repeat', title: 'Hinweise wieder zeigen', sub: 'Die Willkommenskarte und die kleinen Hinweise kommen noch mal.' })] }) +
+      sec({ title: 'Rechtliches &amp; Kontakt', rows: [['badge', 'Impressum'], ['verified_user', 'Datenschutz'], ['description', 'Nutzungsbedingungen'], ['signature', 'Partnerbedingungen'], ['favorite', 'Danke']].map(function (r) { return row({ icon: r[0], title: r[1], acc: 'chevron_right' }); })
+        .concat(row({ icon: 'mail', title: 'Kontakt', sub: 'hallo@mitda.de', acc: 'open_in_new' })), foot: 'Version 1.45.0' }) +
+      '</div></div><div class="homeind"></div>';
+  }
+  put('B', frame(settings('on'), '', 'full'), 'Angemeldet, die ganze Seite: Die Gruppe steht nach „Sprache“ und vor „Haptik“, „Hinweise wieder zeigen“ und „Rechtliches &amp; Kontakt“. Vier Schalter mit Icon, Name und Hinweis, „Handy-Einstellungen“ bleibt die letzte Zeile.');
+  put('B', frame(settings('off'), '', 'full'), 'Mitteilungen sind in den Einstellungen des Handys aus: Der Grund und der Weg dorthin stehen oben in der Gruppe. Die Schalter sind grau und lassen sich nicht bewegen, behalten aber ihre Stellung.');
+  put('B', frame(settings('guest'), '', 'full'), 'Als Gast: dieselben vier als Zeilen, die das Anmelde-Sheet öffnen, so wie die Drop-Zeile heute.');
+  put('B', frame(settings('on', true), 'and', 'full'), 'Android: Material-Schalter in den Farben des Hintergrundbilds. Die vier Namen sind auch die Namen der Mitteilungskanäle, in dieser Reihenfolge.');
+
+  /* ---------- C. Hilfe ---------- */
+  var SIG = [['shield_person', 'Team vor Ort'], ['assignment', 'Konzept'], ['diversity_1', 'Queer-freundlich'], ['front_hand', 'Ansprechbar'], ['water_drop', 'Wasser kostenlos'], ['spa', 'Rückzugsraum']];
+  // The event page's awareness block, not pressable here (no sheet on a sheet), with its source line.
+  var aw = function (n) { return '<div class="sec"><div class="aw"><span class="t-hl">Awareness</span><div class="g">' + SIG.slice(0, n).map(function (s) { return '<div><i>' + ic(s[0]) + '</i>' + s[1] + '</div>'; }).join('') + '</div></div><span class="t-cap">Angaben vom Place, von mitda geprüft.</span></div>'; };
+  var call = function (t, sub) { return row({ icon: 'call', title: t, sub: sub, acc: 'open_in_new', tel: true }); };
+  var HOURS = 'So.–Do. 21–24&nbsp;Uhr, Fr.&nbsp;und Sa.&nbsp;21–3&nbsp;Uhr'; // a time never breaks from its unit
+  function help(o) {
+    var rows = [call('Notruf 112'), call('Polizei 110'),
+      // Outside its hours the row is inert: no external mark, no dial.
+      o.closed ? row({ icon: 'call', title: 'Heimwegtelefon 030&nbsp;12074182', sub: 'Gerade nicht besetzt', sub2: HOURS, tel: true, cls: 'dis' }) : call('Heimwegtelefon 030&nbsp;12074182', HOURS)];
+    if (o.u18) rows.push(call('Nummer gegen Kummer 116&nbsp;111', 'Mo.–Sa. 14–20 Uhr'));
+    rows.push(row({ icon: 'flag', title: 'Jemanden aus der Runde melden', acc: 'chevron_right' }));
+    return '<div class="scrim" data-tap="close"></div><div class="sheet"><div style="display:flex;flex-direction:column;gap:8px"><h2 class="t-disp">Wenn was ist.</h2>' + (o.signals ? '' : '<span style="color:var(--l2)">Sprich das Personal an.</span>') + '</div>' +
+      (o.signals ? aw(o.signals) : '') + '<div class="card">' + rows.join('') + '</div><span class="t-cap foot">mitda sieht nicht, wo du bist, und kann niemanden schicken.</span></div>';
+  }
+  var who = function (k, meta, name, sub) { return row({ lead: '<span class="av" style="background-image:url(' + AV[k] + ')"></span>', meta: meta, title: name, sub: sub }); };
+  function round(o) {
+    return detailTop + '<div class="scr"><div class="head" style="background:#DDD0FF"><div class="eb"><span class="bdg">Du bist dabei</span>Runde von Lena</div><h1 class="t-disp">Kino im Brauclub</h1><div class="t-title">Mo., 22:00 · Brauclub</div></div>' +
+      '<div class="col pad">' +
+      '<div data-focus>' + sec({ title: 'Treffpunkt', rows: [row({ icon: 'place', title: 'Am Eingang', sub: 'Brauclub', acc: 'open_in_new' }), row({ icon: 'schedule', title: '21:45', sub: '15 Min. vor Beginn' })] }) + '</div>' +
+      sec({ title: 'Wer kommt', rows: [who('a', 'Macht die Runde', 'Lena', 'Ist da · 21:42'), who('b', '', 'Du'), who('c', '', 'Jonas', 'Unterwegs')] }) +
+      sec({ rows: [row({ icon: 'help', title: 'Hilfe', sub: 'Awareness vor Ort, Notruf, Heimwegtelefon', acc: 'chevron_right', tap: 'open' })] }) +
+      '<span class="quiet t-lbl">Verlassen</span></div></div>' +
+      '<div class="bar"><span class="go t-lbl">Bin da</span><span class="rnd">' + ic('more_horiz') + '</span></div>' + help(o) + '<div class="homeind"></div>';
+  }
+  function C(o, cap, open) { var d = put('C', frame(round(o)), cap); if (open) d.querySelector('.ph').classList.add('open'); }
+  C({ signals: 6 }, 'Die Runden-Seite: eine ruhige Zeile nach „Wer kommt“, vor dem Verlassen. Ein Tipp darauf öffnet das Sheet.');
+  C({ signals: 6 }, 'Das Sheet: die Awareness-Angaben des Events mit ihrer Quelle, dann Nummern, die das Telefon nur vorausfüllen und als Weg aus der App markiert sind, zuletzt das Melden. Kein Button. Das Melden bleibt außerdem im ···-Menü.', true);
+  C({ signals: 3, u18: true }, 'Eine Runde von unter 18-Jährigen: Die Nummer gegen Kummer kommt vor der Melde-Zeile dazu.', true);
+  C({ signals: 0, closed: true }, 'Ein Event ohne Awareness-Angaben, außerhalb der Zeiten des Heimwegtelefons: Ein Satz steht anstelle der Angaben. Die Zeile des Heimwegtelefons ist grau, lässt sich nicht antippen und nennt die Zeiten.', true);
+
+  /* ---------- behaviour ---------- */
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-tap]'); if (!t) return;
+    var ph = t.closest('.ph'), kind = t.dataset.tap;
+    if (kind === 'sw') t.classList.toggle('on');
+    else if (kind === 'open') ph.classList.add('open');
+    else if (kind === 'close') ph.classList.remove('open');
+    else if (kind === 'seg') {
+      // "Uhrzeit" stands for the system's time picker: the drawing jumps to the moment after 23:30 was picked.
+      var w = ph.way, i = +t.dataset.i;
+      if (i === w.segs.length - 1) w.time = '23:30';
+      w.sel = i; ph.querySelector('[data-way]').innerHTML = way(w);
+    }
+  });
+  // Detail pages open scrolled to their subject, like a screenshot taken mid-page; the page above and below is all there.
+  function place() {
+    document.querySelectorAll('.ph').forEach(function (ph) {
+      var s = ph.querySelector('.scr'), f = ph.querySelector('[data-way],[data-focus]'); if (!s || !f) return;
+      var top = f.offsetTop; // .scr is the offset parent; rects would come back scaled by the frame's zoom
+      s.scrollTop = Math.max(0, top - (f.hasAttribute('data-way') ? (ph.way.compact ? 322 : ph.closest('.and') ? 346 : 374) : 120));
+    });
+  }
+  place(); if (document.fonts && document.fonts.ready) document.fonts.ready.then(place);
+})();
+</script>

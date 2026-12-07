@@ -1,7 +1,7 @@
 import { useConvexAuth } from 'convex/react';
-import { useRouter, type Href } from 'expo-router';
+import { usePathname, useRouter, type Href } from 'expo-router';
 
-import { nudgeState } from '@/utils/guest';
+import { nudgeState, savePendingInvite } from '@/utils/guest';
 import { canNudge, type NudgeTrigger } from '@/utils/nudge';
 
 let shownThisSession = false;
@@ -10,14 +10,22 @@ let shownThisSession = false;
  * For an action that needs an account (join a round, save, follow; docs/tech/SOCIAL.md). Returns `gate(trigger)`:
  * true when signed in; otherwise it opens the sign-in sheet with that action's copy and returns false.
  * Unlike the passive nudge it is never snoozed: the person asked for something. Web has no sheets: the welcome page,
- * which names the action and `name` (what was tapped: the place followed, the event saved) in its reason line.
+ * which names the action and `name` (what was tapped: the place followed, the event saved) in its reason line. The web
+ * also keeps the page that asked: a provider or an emailed link comes back on a fresh page, and `ResumeInvite` leads
+ * back to it.
  */
 export function useGate() {
   const { isAuthenticated, isLoading } = useConvexAuth();
   const router = useRouter();
+  const pathname = usePathname();
   return (trigger: NudgeTrigger, name?: string) => {
     if (isAuthenticated) return true;
-    if (!isLoading) router.push(process.env.EXPO_OS === 'web' ? { pathname: '/welcome', params: { from: trigger, ...(name && { name }) } } : (`/nudge?from=${trigger}` as Href));
+    if (isLoading) return false;
+    if (process.env.EXPO_OS !== 'web') router.push(`/nudge?from=${trigger}` as Href);
+    else {
+      savePendingInvite(pathname);
+      router.push({ pathname: '/welcome', params: { from: trigger, ...(name && { name }) } });
+    }
     return false;
   };
 }

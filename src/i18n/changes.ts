@@ -8,7 +8,7 @@ export const de = {
   // Dashboard: cancelling an event
   reasonLabel: 'Grund für die Absage (optional)',
   reasonPlaceholder: 'z. B. Die Band ist krank',
-  reasonHint: 'Steht auf der Event-Seite und in der Nachricht an alle, die dabei sein wollten.',
+  reasonHint: 'Steht auf der Event-Seite und in der Mitteilung an alle, die dabei sein wollten.',
 };
 
 export const en: typeof de = {
@@ -17,5 +17,5 @@ export const en: typeof de = {
 
   reasonLabel: 'Reason for cancelling (optional)',
   reasonPlaceholder: 'e.g. The band is ill',
-  reasonHint: 'Shown on the event page and in the message to everyone who planned to come.',
+  reasonHint: 'Shown on the event page and in the notification to everyone who planned to come.',
 };

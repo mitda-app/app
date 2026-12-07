@@ -98,7 +98,7 @@ function Program({ initial, view, day }: { initial?: string; view: Kind; day?: s
     <AdminScreen
       title={p('title')}
       section="program"
-      add={{ label: t('manage.admin.new'), onPress: () => setAsking(true) }}
+      add={{ label: t('manage.admin.newEntry'), onPress: () => setAsking(true) }}
       detail={view === 'events' ? (selected ? <EventPane key={selected} id={selected} swap={swap} done={done} /> : null) : view === 'places' ? (selected ? <PlacePane key={selected} id={selected} swap={swap} done={done} /> : null) : undefined}>
       <View style={{ gap: space.md }}>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space.sm, alignItems: 'center' }}>

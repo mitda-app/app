@@ -6,7 +6,7 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { fold, MIN_QUERY } from '@convex/lib/search';
-import { CITY_TZ, HOUR, NIGHT_CUT_H } from '@convex/lib/time';
+import { HOUR, NIGHT_CUT_H } from '@convex/lib/time';
 import { cardSurface, SectionHeader } from '@/components/card';
 import { Chip } from '@/components/chip';
 import { Appear, fadeIn, fadeOut, slide } from '@/components/motion';
@@ -24,11 +24,11 @@ import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
-import { i18n, t } from '@/i18n';
+import { t } from '@/i18n';
 import { FeedRow, type FeedItem, type FeedPlace } from '@/screens/feed/event-card';
 import { useWhen } from '@/screens/feed/filters';
 import { CATEGORIES, type Category } from '@/utils/categories';
-import { nightKey } from '@/utils/format';
+import { formatDayLong, nightKey } from '@/utils/format';
 import { trackUse } from '@/utils/funnel';
 
 import { SearchField } from './field';
@@ -38,14 +38,13 @@ type Row = { key: string; event: FeedItem } | { key: string; place: FeedPlace } 
 const TYPING_PAUSE = 250; // ms after the last key before the search runs
 const os = process.env.EXPO_OS;
 // Search reaches past this week, so a day says its date: "Freitag, 5. Dezember".
-const dayFmt = new Intl.DateTimeFormat(i18n.locale, { timeZone: CITY_TZ, weekday: 'long', day: 'numeric', month: 'long' });
 
 /** The events under a header per night, as the feed's timeline groups them (01:00 is still the evening before). */
 function byDay(events: FeedItem[]): Row[] {
   let night = '';
   return events.flatMap((event) => {
     const key = nightKey(event.startsAt);
-    const head = key === night ? [] : [{ key: `day-${(night = key)}`, day: dayFmt.format(event.startsAt - NIGHT_CUT_H * HOUR) }];
+    const head = key === night ? [] : [{ key: `day-${(night = key)}`, day: formatDayLong(event.startsAt - NIGHT_CUT_H * HOUR) }];
     return [...head, { key: event._id, event }];
   });
 }
@@ -212,7 +211,7 @@ export function Search() {
                   title={t('search.emptyTitle')}
                   body={t('search.empty')}
                   action={{
-                    label: t('plans.toFeed'),
+                    label: t('common.toFeed'),
                     onPress: () => router.navigate('/'),
                   }}
                 />

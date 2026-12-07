@@ -22,11 +22,10 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { VENUE_KINDS } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
-import { formatDate } from '@/utils/format';
+import { formatAgo } from '@/utils/format';
 
 import { useRowAction } from './admin/actions';
 import { AddressField } from './address-field';
-import { ago } from './ago';
 import { Actions, Page, PageSkeleton, Submit } from './page';
 
 type Mine = FunctionReturnType<typeof api.requests.mine>[number];
@@ -49,7 +48,7 @@ export function Sent() {
       title={t('manage.requests.sentTitle')}
       body={t('manage.requests.sentBody')}
       action={{
-        label: t('manage.requests.done'),
+        label: t('common.done'),
         onPress: () => router.back(),
       }}
     />
@@ -97,12 +96,7 @@ function stateText(r: Mine) {
   return `${why}\n${t(`manage.requests.rejectedNext.${r.kind}`)}`;
 }
 
-function sentText(then: number, now: number) {
-  const a = ago(then, now);
-  return t('manage.requests.sentAt', {
-    when: a ? t(`manage.shell.ago.${a.key}`, { count: a.count }) : formatDate(then),
-  });
-}
+const sentText = (then: number, now: number) => t('manage.requests.sentAt', { when: formatAgo(then, now) });
 
 /** A request that waits for us: where it stands, and what its sender can do about it. */
 function PendingCard({ r, now, onEdit }: { r: Mine; now: number; onEdit: () => void }) {
@@ -206,13 +200,13 @@ function JoinForm({ request, onDone }: { request?: Mine; onDone: () => void }) {
       </Section>
       {contact.section}
       <Submit
-        label={t(request ? 'manage.shell.save' : 'manage.requests.submit')}
+        label={t(request ? 'common.save' : 'manage.requests.submit')}
         busyLabel={request ? undefined : t('manage.requests.sending')}
         onPress={submit}
         busy={busy}
         error={error}
       >
-        {request ? <Button variant="plain" tone="secondaryLabel" label={t('manage.requests.discard')} onPress={onDone} /> : <LegalNote note="partnerRequest" />}
+        {request ? <Button variant="plain" tone="secondaryLabel" label={t('common.discard')} onPress={onDone} /> : <LegalNote note="partnerRequest" />}
       </Submit>
     </>
   );

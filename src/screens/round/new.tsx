@@ -45,7 +45,7 @@ export function NewRoundSheet() {
       <Sheet
         title={t('social.rounds.missingTitle')}
         body={t('social.rounds.missing')}
-        actions={<Button label={t('social.lists.toFeed')} onPress={() => router.replace('/')} />}
+        actions={<Button label={t('common.toFeed')} onPress={() => router.replace('/')} />}
       />
     );
   }
@@ -63,14 +63,14 @@ export function NewRoundSheet() {
   };
   // A fourth pick lets the oldest go, so a tap always shows a change.
   const toggle = (tag: string) => setTags(tags.includes(tag) ? tags.filter((x) => x !== tag) : [...tags, tag].slice(-ROUND_TAGS_MAX));
-  const stepper = (label: string, value: number, max: number, onChange: (value: number) => void) => (
+  const stepper = (label: string, what: 'group' | 'spots', value: number, max: number, onChange: (value: number) => void) => (
     <Stepper
       value={value}
       max={max}
       onChange={onChange}
       label={label}
-      fewer={t('social.rounds.fewer', { what: label })}
-      more={t('social.rounds.more', { what: label })}
+      fewer={t(`social.rounds.${what}Fewer`)}
+      more={t(`social.rounds.${what}More`)}
       disabled={busy}
     />
   );
@@ -85,9 +85,9 @@ export function NewRoundSheet() {
         <ListRow
           title={t('social.rounds.weAre')}
           subtitle={t('social.rounds.weAreHint')}
-          trailing={stepper(t('social.rounds.weAre'), groupSize, ROUND_MAX_GROUP, setGroupSize)}
+          trailing={stepper(t('social.rounds.weAre'), 'group', groupSize, ROUND_MAX_GROUP, setGroupSize)}
         />
-        <ListRow title={t('social.rounds.spotsFree')} trailing={stepper(t('social.rounds.spotsFree'), spots, ROUND_MAX_SPOTS, setSpots)} />
+        <ListRow title={t('social.rounds.spotsFree')} trailing={stepper(t('social.rounds.spotsFree'), 'spots', spots, ROUND_MAX_SPOTS, setSpots)} />
       </Section>
       <Group title={t('social.rounds.whoWeAre')}>
         <View style={chips}>

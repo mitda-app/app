@@ -4,11 +4,14 @@ export const de = {
   title: 'Noch mal?',
   // `names`: the one or two other options of the vote.
   or: 'Oder: %{names}',
-  notNow: 'Heute nicht',
+  // Read out for the two buttons: object + verb.
+  askLabel: 'Abstimmung zu %{title} starten',
+  skipLabel: '%{title} überspringen',
 };
 
 export const en: typeof de = {
   title: 'Again?',
   or: 'Or: %{names}',
-  notNow: 'Not today',
+  askLabel: 'Start a vote on %{title}',
+  skipLabel: 'Skip %{title}',
 };

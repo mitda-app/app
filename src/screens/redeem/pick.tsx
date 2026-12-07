@@ -9,6 +9,7 @@ import { DealTiers } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
 import { Sheet } from '@/components/sheet';
 import { Stepper } from '@/components/stepper';
+import { useGate } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { deviceId } from '@/utils/device';
 import { trackUse } from '@/utils/funnel';
@@ -28,6 +29,7 @@ export function RedeemSheet() {
   const { at } = useLocalSearchParams<{ at?: string }>();
   const router = useRouter();
   const claim = useMutation(api.redemptions.claim);
+  const gate = useGate();
   const [size, setSize] = useState(offer?.tiers[0]?.minGroupSize ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -43,7 +45,7 @@ export function RedeemSheet() {
       <Sheet
         title={t('redeem.goneTitle')}
         body={t('redeem.gone')}
-        actions={<Button label={t(back ? 'redeem.goneBack' : 'redeem.goneFeed')} icon="deal" onPress={() => router.replace((back ?? '/') as Href)} />}
+        actions={<Button label={t(back ? 'redeem.goneBack' : 'common.toFeed')} icon="deal" onPress={() => router.replace((back ?? '/') as Href)} />}
       />
     );
   }
@@ -60,9 +62,14 @@ export function RedeemSheet() {
       router.replace(`/redeem/${id}` as Href);
     } catch (e) {
       const code = redeemCode(e);
-      // Both have their own sheet that fixes it; the guest comes back through the deal.
+      // The age sheet fixes it; the guest comes back through the deal.
       if (code === 'age needed') return router.replace('/age?from=deal' as Href);
-      if (code === 'not signed in') return router.replace((process.env.EXPO_OS === 'web' ? '/welcome?from=deal' : '/nudge?from=deal') as Href);
+      // The session ended while the sheet was open: sign in over it, then tap again.
+      if (code === 'not signed in') {
+        setBusy(false);
+        gate('deal');
+        return;
+      }
       haptic.error();
       setError(redeemError(code));
       setBusy(false);

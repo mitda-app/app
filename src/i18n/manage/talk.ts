@@ -1,6 +1,6 @@
 // The admin desk of conversations, "Gespräche" (/manage/admin/talk). Keys: t('manage.talk.<key>'). German first; `en` has the same shape.
 export const de = {
-  title: 'Gespräche',
+  title: 'Nachrichten',
   // "Neue Mail": we write first, to any address
   newMail: {
     open: 'Neue Mail',
@@ -8,30 +8,30 @@ export const de = {
     to: 'An',
     toPlaceholder: 'name@beispiel.de',
     subject: 'Betreff',
-    subjectPlaceholder: 'Worum geht es?',
+    subjectPlaceholder: 'Worum geht’s?',
     body: 'Nachricht',
     bodyPlaceholder: 'Hallo …',
     plain: 'Schlichte Mail',
     plainHint: 'Wie aus einem Mailprogramm: Text, Gruß mit deinem Vornamen, kurze Fußzeile. Aus: die gestaltete mitda-Mail.',
-    footer: 'Antworten landen hier in Gespräche, unter Mail.',
+    footer: 'Antworten landen hier in Nachrichten, unter Mail.',
     send: 'Senden',
     sending: 'Wird gesendet …',
     sent: 'Mail ist raus.',
   },
-  open: 'Gespräche',
+  open: 'Nachrichten',
   filter: { open: 'Offen', openCount: 'Offen %{n}', all: 'Alle', mail: 'Mail' },
   empty: {
     open: { title: 'Alles beantwortet', body: 'Schreibt dir ein Place, steht es hier.' },
-    all: { title: 'Noch keine Gespräche', body: 'Sobald ein Place oder jemand per Mail schreibt, steht es hier.' },
+    all: { title: 'Noch keine Nachrichten', body: 'Sobald ein Place oder jemand per Mail schreibt, steht es hier.' },
     mail: { title: 'Keine Mails', body: 'Mails von Leuten ohne Place landen hier.' },
   },
   noMessages: 'Noch keine Nachricht',
   tag: { mail: 'Mail', files: { one: '1 Anhang', other: '%{count} Anhänge' }, noPlace: 'Kein Place', request: 'Anfrage' },
   unreadLabel: 'Neu',
   done: 'Erledigt',
-  doneToast: 'Erledigt',
+  doneToast: 'Erledigt.',
   markUnread: 'Wieder offen',
-  unreadToast: 'Wieder offen',
+  unreadToast: 'Wieder offen.',
   reach: { mail: 'App und Mail', app: 'Nur App', contact: 'Per Mail an %{email}', request: 'Anfrage' },
   team: 'Team',
   noTeam: 'Noch niemand im Team',
@@ -45,7 +45,7 @@ export const de = {
 };
 
 export const en: typeof de = {
-  title: 'Conversations',
+  title: 'Messages',
   newMail: {
     open: 'New mail',
     title: 'New mail',
@@ -57,12 +57,12 @@ export const en: typeof de = {
     bodyPlaceholder: 'Hello …',
     plain: 'Plain mail',
     plainHint: 'Like from a mail program: text, a greeting with your first name, a short footer. Off: the styled mitda mail.',
-    footer: 'Replies land here in Conversations, under Mail.',
+    footer: 'Replies land here in Messages, under Mail.',
     send: 'Send',
     sending: 'Sending …',
     sent: 'Mail sent.',
   },
-  open: 'Conversations',
+  open: 'Messages',
   filter: { open: 'Open', openCount: 'Open %{n}', all: 'All', mail: 'Mail' },
   empty: {
     open: { title: 'All answered', body: 'When a place writes to you, it shows up here.' },

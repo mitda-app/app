@@ -21,8 +21,6 @@ export type RecapData = NonNullable<FunctionReturnType<typeof api.recap.forOrgan
 // shortcut: dots for the first groups only, so a busy month mounts a bounded number of views; the numbers above stay exact.
 const MAX_DOT_GROUPS = 120;
 const n = (v: number) => v.toLocaleString(i18n.locale);
-/** "Mo." → "Mo": a bar's label. */
-const dayLabel = (i: number) => weekdayName(i + 1).replace(/\.$/, '');
 
 /**
  * "Dein Monat" on Mein Place "Heute" (docs/design/mockups/free-to-paid.html, section 1; docs/tech/MANAGE.md "Free now,
@@ -133,7 +131,7 @@ function MonthCard({ data }: { data: RecapData }) {
           <View style={{ flexDirection: 'row', gap: space.sm }}>
             {data.byWeekday.map((_, i) => (
               <ThemedText key={i} variant="captionStrong" style={[on, { flex: 1, textAlign: 'center' }]}>
-                {dayLabel(i)}
+                {weekdayName(i + 1)}
               </ThemedText>
             ))}
           </View>

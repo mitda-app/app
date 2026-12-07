@@ -5,7 +5,7 @@ import { t } from '@/i18n';
 
 const sheet = sheetScreenOptions;
 
-// Tab roots have no bar: every tab starts with the same display-font title in its content (ScreenTitle).
+// Tab roots have no bar: every tab starts with the same display-font title in its content (`TitledScreen`).
 export default function AccountTabLayout() {
   const stackScreenOptions = useStackScreenOptions();
   return (

@@ -103,14 +103,14 @@ function legText(mode: Mode, answer: LegAnswer | undefined, estimate: Estimate |
 }
 
 const NODE = touchTarget - space.md; // the rail's node; the line runs through its middle
-// Android's M3 segments have no room for "ÖPNV 10 Min." on one line: there the minutes go in a caption under each segment.
+// Android's M3 segments have no room for "Bus & Bahn 10 Min." on one line: there the minutes go in a caption under each segment.
 const minutesBelow = process.env.EXPO_OS !== 'ios';
 
 /**
  * Between two stop cards: how to get from the one to the next, as a stop on a rail (the mode's icon in the node).
  * First line how and how long, second line leave → arrive with the buffer, or how late an event is reached, or that the
  * next place moves to the arrival (`moved`, see ./legs.ts `arrival`). Tapping the text opens the route in the maps app.
- * `onMode` set = segmented walk / ÖPNV / Auto with each one's minutes (omit it on a read-only page).
+ * `onMode` set = segmented walk / Bus & Bahn / Auto with each one's minutes (omit it on a read-only page).
  */
 export function LegRow({
   mode,

@@ -35,7 +35,7 @@ export function pageMeta(o: { path: string; title: string; description: string; 
 export const noindex = (): Metadata => ({ robots: 'noindex, nofollow' });
 
 /** A browser tab's title: "<Page> · mitda", or "mitda" alone. Server (`appMeta`) and client (DocumentTitle) agree. */
-export const tabTitle = (title?: string) => (!title || title === 'mitda' || title.endsWith(' · mitda') ? title || 'mitda' : `${title} · mitda`);
+export const tabTitle = (title?: string) => (!title || /^mitda( · |$)| · mitda$/.test(title) ? title || 'mitda' : `${title} · mitda`);
 
 /** An app page (feed, map, settings, a sheet …): its title, and kept out of the index, as it is the same for nobody. */
 export const appMeta = (title: string): Metadata => ({ title: tabTitle(title), robots: 'noindex' });

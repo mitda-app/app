@@ -31,7 +31,7 @@ const PRICE_LEVELS = ['1', '2', '3'].map((value) => ({ value, label: '€'.repea
 
 /** Known keys plus whatever the place already has, so saving never drops a label we have no copy for. */
 export const options = (scope: 'category' | 'tag', known: string[], current: string[]) =>
-  [...new Set([...known, ...current])].map((value) => ({ value, label: t(`${scope}.${value}`, { defaultValue: value }) }));
+  [...new Set([...known, ...current])].map((value) => ({ value, label: t(scope === 'tag' ? `facts.tag.${value}.label` : `category.${value}`, { defaultValue: value }) }));
 
 type Fields = Pick<Doc<'places'>, 'categories' | 'tags' | 'setting' | 'priceLevel'> & { description?: string | null; pendingChange?: { description?: string } | null };
 
@@ -75,7 +75,7 @@ export function usePlaceFields(place: Fields | undefined, name: string, pending 
           <ChoiceChips options={options('category', CATEGORIES, place?.categories ?? [])} value={categories} onChange={setCategories} />
         </Section>
         <Section title={t('manage.shell.tags')}>
-          <ChoiceChips options={options('tag', Object.keys(de.tag), place?.tags ?? [])} value={tags} onChange={setTags} />
+          <ChoiceChips options={options('tag', Object.keys(de.facts.tag), place?.tags ?? [])} value={tags} onChange={setTags} />
         </Section>
       </>
     ),

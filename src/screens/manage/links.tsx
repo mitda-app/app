@@ -58,17 +58,17 @@ export function LinkSheet({ link, asAdmin, onClose }: { link: EditorLink | Admin
         onClose={onClose}
         actions={
           <>
-            {custom === undefined || title.trim() === custom ? null : <Button label={t('manage.shell.save')} onPress={() => act(() => update({ id: link._id, customTitle: title.trim() }), saved)} />}
+            {custom === undefined || title.trim() === custom ? null : <Button label={t('common.save')} onPress={() => act(() => update({ id: link._id, customTitle: title.trim() }), saved)} />}
             <Button variant="tonal" icon="external" label={t('links.open', { platform: t(`links.platform.${link.platform}`) })} onPress={() => openLink(link)} />
             <Button
               variant="plain"
               tone="destructive"
               icon="trash"
-              label={t('links.edit.remove')}
+              label={t('common.remove')}
               onPress={() => {
                 // The question is a sheet of its own: this one makes room first.
                 onClose();
-                confirm({ title: t('links.edit.removeAsk'), action: t('links.edit.remove'), onConfirm: () => act(() => remove({ id: link._id }), t('links.edit.removed')) });
+                confirm({ title: t('links.edit.removeAsk'), action: t('common.remove'), onConfirm: () => act(() => remove({ id: link._id }), t('links.edit.removed')) });
               }}
             />
           </>

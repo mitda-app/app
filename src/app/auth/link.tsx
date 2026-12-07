@@ -5,7 +5,7 @@ import { useEffect } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { Swap } from '@/components/motion';
-import { Message } from '@/components/screen-state';
+import { ScreenMessage } from '@/components/screen-state';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedView } from '@/components/themed-view';
 import { space, touchTarget } from '@/constants/theme';
@@ -44,24 +44,24 @@ export default function MagicLinkRoute() {
   const inApp = otherDevice && process.env.EXPO_OS === 'web' && !!code && visitorPlatform() !== null;
 
   return (
-    <ThemedView style={{ flex: 1, padding: space.lg, justifyContent: state.status === 'error' ? 'center' : undefined }}>
-      {/* The skeleton fades into the message, never a blink. */}
-      <Swap id={state.status === 'error' ? 'error' : 'wait'}>
-        {state.status === 'error' ? (
-          <Message
-            icon="empty"
-            title={t('auth.linkFailedTitle')}
-            body={state.userError.error === 'MISSING_SECRET' ? t('auth.linkOtherDevice') : t('auth.linkExpired')}
-            action={
-              inApp
-                ? { label: t('auth.openInApp'), onPress: () => Linking.openURL(`mitda://auth/link?code=${encodeURIComponent(code)}`) }
-                : { label: t('auth.tryAgain'), onPress: () => router.replace('/account') }
-            }
-          />
-        ) : (
+    // The skeleton fades into the message, never a blink.
+    <Swap id={state.status === 'error' ? 'error' : 'wait'} style={{ flex: 1 }}>
+      {state.status === 'error' ? (
+        <ScreenMessage
+          icon="empty"
+          title={t('auth.linkFailedTitle')}
+          body={state.userError.error === 'MISSING_SECRET' ? t('auth.linkOtherDevice') : t('auth.linkExpired')}
+          action={
+            inApp
+              ? { label: t('auth.openInApp'), onPress: () => Linking.openURL(`mitda://auth/link?code=${encodeURIComponent(code)}`) }
+              : { label: t('auth.tryAgain'), onPress: () => router.replace('/account') }
+          }
+        />
+      ) : (
+        <ThemedView style={{ flex: 1, padding: space.lg }}>
           <Skeleton height={touchTarget} />
-        )}
-      </Swap>
-    </ThemedView>
+        </ThemedView>
+      )}
+    </Swap>
   );
 }

@@ -1,6 +1,7 @@
 // The model's two jobs on descriptions (convex/descriptions.ts, docs/tech/DESCRIPTIONS.md): a draft from the form's facts,
 // and the translation into the other app language. Pure: prompts, inputs, and the checks on what comes back.
 import { checkDescription, type DescriptionLang } from './description.ts';
+import { euroText } from './euro.ts';
 import { CITY_TZ } from './time.ts';
 
 export const TRANSLATE_PROMPT = `You translate the description of an event or a place in a local going-out app between German and English.
@@ -57,7 +58,6 @@ export type DraftFacts = {
 };
 
 const cut = (s: string, n: number) => s.replace(/\s+/g, ' ').trim().slice(0, n);
-const euro = (cents: number) => `${(cents / 100).toLocaleString('de-DE')} €`;
 
 /** The facts as the model reads them: one line each, bounded (the args come from a client). */
 export function draftInput(f: DraftFacts, tz = CITY_TZ) {
@@ -69,8 +69,8 @@ export function draftInput(f: DraftFacts, tz = CITY_TZ) {
     ? 'free entry'
     : f.priceMin !== undefined
       ? f.priceMax !== undefined && f.priceMax !== f.priceMin
-        ? `${euro(f.priceMin)} to ${euro(f.priceMax)}`
-        : euro(f.priceMin)
+        ? `${euroText(f.priceMin)} to ${euroText(f.priceMax)}`
+        : euroText(f.priceMin)
       : undefined;
   const lines = [
     `LANG: ${f.lang}`,

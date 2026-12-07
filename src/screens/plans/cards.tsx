@@ -206,7 +206,7 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
         </Link>
         <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.lg }}>
           <Button variant="tonal" icon="share" label={t('action.share')} onPress={share} style={{ flexGrow: 1 }} />
-          {maps ? <Button variant="tonal" icon="directions" label={t('action.maps')} onPress={maps} style={{ flexGrow: 1 }} /> : null}
+          {maps ? <Button variant="tonal" icon="directions" label={t('action.route')} onPress={maps} style={{ flexGrow: 1 }} /> : null}
           {/* It stands, so it can go into the calendar. The plan knows no end and no address: 3 h, and the place by name. */}
           {item.cancelled ? null : (
             <AddToCalendar
@@ -241,7 +241,7 @@ export function VoteCard({ plan, onFix, onRemove }: { plan: Plan; onFix?: () => 
 
   return (
     // Swipe left: the trash without aiming for it; it still asks first.
-    <SwipeAction edge="end" tone="destructive" icon="trash" label={t(plan.mine ? 'plans.swipeDelete' : 'plans.swipeLeave')} onAction={onRemove}>
+    <SwipeAction edge="end" tone="destructive" icon="trash" label={t(plan.mine ? 'common.delete' : 'common.remove')} onAction={onRemove}>
       <View style={cardSurface}>
         <Touchable
           accessibilityRole="link"
@@ -269,7 +269,7 @@ export function VoteCard({ plan, onFix, onRemove }: { plan: Plan; onFix?: () => 
               </Appear>
             ) : null}
             <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' }}>
-              <Button variant="plain" icon="share" label={t('plans.reshare')} onPress={() => router.push({ pathname: '/share/[token]', params: { token: plan.token } })} />
+              <Button variant="plain" icon="share" label={t('action.shareLink')} onPress={() => router.push({ pathname: '/share/[token]', params: { token: plan.token } })} />
               {/* The first vote makes the plan fixable. */}
               {onFix ? (
                 <Appear>

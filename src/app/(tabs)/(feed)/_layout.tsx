@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
 
-// Tab roots have no bar: every tab starts with the same display-font title in its content (ScreenTitle).
+// Tab roots have no bar: every tab starts with the same display-font title in its content (`TitledScreen`).
 export default function FeedTabLayout() {
   const stackScreenOptions = useStackScreenOptions();
   return (

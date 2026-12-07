@@ -201,7 +201,7 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
             </>
           }>
           {/* The line that decides: when (the whole range over several days), and what it costs. */}
-          <DecisionLine parts={[live && phaseLabel(event), days ?`${formatShort(event.startsAt)} – ${formatShort(event.endsAt!)}` : formatShort(event.startsAt), price]} />
+          <DecisionLine parts={[live && phaseLabel(event), days ?`${formatShort(event.startsAt)} – ${formatShort(event.endsAt!)}` : formatShort(event.startsAt), formatPrice(event, true)]} />
           {/* "Is this for me?" before the first scroll: the strongest facts, each opens what it means; the age limits after them. */}
           <FactChips tags={tags} awareness={awareness} extra={badges.length ? badges.map((b) => <Badge key={b} label={b} />) : undefined} />
           {/* There with the page it is just there; arriving after it, it fades in and the title block grows on a spring. */}

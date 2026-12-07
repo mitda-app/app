@@ -60,7 +60,7 @@ iOS: Apple, then Google. Android: Google only. Web: Google, then Apple (iPhones 
 
 ## Nudge
 
-A native sheet offering Apple/Google in one tap, after a vote (in-app vote page), a deal shown (`DealBox`, after 1.5 s) and a saved plan (when the share sheet closes). Signed-out only, at most once per app session; closing it snoozes that trigger 7 days; two closes in a row pause all triggers 30 days (`src/utils/nudge.ts`, state on the device). Web keeps the inline prompt on the vote page. Actions that need an account open the same sheet through `useGate` instead (never snoozed): join a round, save, follow, and the Pläne tab's *Deine Crew* and *Folge ich* rows, which show signed out too.
+A native sheet offering Apple/Google in one tap, after a vote (in-app vote page), a deal shown (`DealBox`, after 1.5 s) and a saved plan (when the share sheet closes). Signed-out only, at most once per app session; closing it snoozes that trigger 7 days; two closes in a row pause all triggers 30 days (`src/utils/nudge.ts`, state on the device). Web keeps the inline prompt on the vote page. Actions that need an account open the same sheet through `useGate` instead (never snoozed): join a round, save, follow, claim a deal. On the web `useGate` opens the page `/welcome?from=…` instead of the sheet, on purpose: the passive nudge does not exist there. It stores the path that asked (the pending-path store that invites use), and `ResumeInvite` leads back to it after sign-in. The Pläne tab's *Deine Crew* and *Folge ich* rows show signed out too and open their page without a gate. A page that needs an account does not use the gate: it shows the `SignIn` block ([COMPONENTS.md](../design/COMPONENTS.md#asking-for-sign-in)).
 
 ## Setup
 

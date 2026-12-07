@@ -110,7 +110,7 @@ function Strip({
   };
   // A placeholder is no link: a plain View, since a disabled Touchable would look dimmed.
   const Card = listed ? Touchable : View;
-  const close = <IconButton icon="close" label={t('get.banner.close')} size="sm" variant="plain" onPress={rest} />;
+  const close = <IconButton icon="close" label={t('common.notNow')} size="sm" variant="plain" onPress={rest} />;
   const row = { flexDirection: 'row', alignItems: 'center', gap: space.md } as const;
   const text = (
     <View style={{ flex: 1, gap: space.xxs }}>

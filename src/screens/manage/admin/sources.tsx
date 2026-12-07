@@ -23,7 +23,7 @@ import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { CATEGORIES } from '@/utils/categories';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatShort, formatTime } from '@/utils/format';
+import { formatAgo, formatDate, formatShort, formatStamp, formatTime } from '@/utils/format';
 
 import { Actions, DangerButton, NotFound, Submit, ThumbIcon } from '../page';
 import { Fact, Facts, Tile } from '../tile';
@@ -41,11 +41,7 @@ const saved = () => t('manage.admin.saved');
 const host = (url: string) => url.replace(/^https?:\/\/(www\.)?/, '').split('/')[0];
 
 /** "vor 20 Min.": how long ago a source was last read; undefined before its first read. */
-function readAgo(s: Source, now: number) {
-  if (s.checkedAt == null) return undefined;
-  const hours = (now - s.checkedAt) / HOUR;
-  return hours < 1 ? f('ago.min', { count: Math.max(1, Math.round(hours * 60)) }) : hours < 48 ? f('ago.hours', { count: Math.round(hours) }) : f('ago.days', { count: Math.round(hours / 24) });
-}
+const readAgo = (s: Source, now: number) => (s.checkedAt == null ? undefined : formatAgo(s.checkedAt, now));
 
 /** "12 Events · gelesen vor 20 Min. · iCal". */
 function readLine(s: Source, now: number) {
@@ -179,7 +175,7 @@ export function AdminSources() {
             <ListRow
               key={x._id}
               title={x.event.title}
-              subtitle={dots(x.sourceName, formatShort(x.at), x.what === 'new' ? f('new') : f('fixed', { fields: x.what.split(',').map(field).join(', ') }))}
+              subtitle={dots(x.sourceName, formatStamp(x.at), x.what === 'new' ? f('new') : f('fixed', { fields: x.what.split(',').map(field).join(', ') }))}
               onPress={() => router.push(`/manage/admin/event/${x.event._id}` as Href)}
             />
           ))}
@@ -314,7 +310,7 @@ function SourceForm({ source, cityId, onClose }: { source?: Source; cityId: Id<'
           />
         ) : null}
       </Section>
-      <Submit label={t('manage.shell.save')} busy={busy} error={error} disabled={!name.trim() || (kind === 'web' && !url.trim())} onPress={submit}>
+      <Submit label={t('common.save')} busy={busy} error={error} disabled={!name.trim() || (kind === 'web' && !url.trim())} onPress={submit}>
         {source ? <Button variant="tonal" label={f('checkNow')} onPress={() => act(() => checkNow({ sourceId: source._id }), f('reading'))} /> : null}
       </Submit>
       {source ? (

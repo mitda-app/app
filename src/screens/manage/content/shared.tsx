@@ -99,7 +99,7 @@ export function Done({ title, outcome }: { title: string; outcome: Outcome }) {
           icon={outcome === 'pending' ? 'time' : 'checked'}
           title={t(`manage.content.done.${outcome}`)}
           body={t(`manage.content.doneBody.${outcome}`)}
-          action={{ label: t('manage.content.ok'), onPress: () => router.back() }}
+          action={{ label: t('common.done'), onPress: () => router.back() }}
         />
       </Pop>
     </Page>

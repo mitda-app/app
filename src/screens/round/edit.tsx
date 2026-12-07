@@ -87,7 +87,7 @@ export function RoundEditSheet() {
         status={{ text: error, error: true }}
         actions={
           <Button
-            label={t('social.rounds.edit.save')}
+            label={t('common.save')}
             busy={busy}
             disabled={!tags}
             onPress={async () => {

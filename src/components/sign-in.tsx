@@ -7,7 +7,7 @@ import * as AppleAuthentication from 'expo-apple-authentication';
 import Constants, { ExecutionEnvironment } from 'expo-constants';
 import { Image } from 'expo-image';
 import * as Linking from 'expo-linking';
-import { useRouter, type Href } from 'expo-router';
+import { usePathname, useRouter, type Href } from 'expo-router';
 import { openAuthSessionAsync } from 'expo-web-browser';
 import { useAction, useMutation } from 'convex/react';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
@@ -26,6 +26,7 @@ import { Touchable } from '@/components/touchable';
 import { control, iconSize, providerButton, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
+import { savePendingInvite } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { magicLinkError } from '@/utils/magic-link';
 import { isBanned } from '@/utils/manage-error';
@@ -401,12 +402,13 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
 
 /**
  * Apple + Google up front; the email link is a plain text button that opens its own screen, above the legal note.
- * @use The sign-in block on a page that needs an account to go on: Konto signed out, an invite, the crew link, a round page, the dashboard signed out. `intro` says why.
- * @not The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see.
+ * @use The sign-in block on a page that needs an account to go on: Konto signed out, an invite, the crew link, a round page, /crew and /following, the dashboard signed out. `intro` says what signing in gets you ("Melde dich an, um …").
+ * @not An action that needs an account (`useGate`). The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see.
  * @limit It brings its own error line, haptics and legal note. After sign-in `SetupGate` moves on: the screen does not navigate.
  */
 export function SignIn({ intro }: { intro?: string }) {
   const router = useRouter();
+  const pathname = usePathname();
   return (
     <View style={{ gap: space.md }}>
       {/* Full strength: the one line that says why this page needs an account. */}
@@ -420,6 +422,8 @@ export function SignIn({ intro }: { intro?: string }) {
             style={{ alignSelf: 'center' }}
             onPress={() => {
               haptic.tap();
+              // Web: the emailed link opens a fresh page; `ResumeInvite` leads back here.
+              if (process.env.EXPO_OS === 'web') savePendingInvite(pathname);
               router.push('/welcome?email=1' as Href);
             }}
           />

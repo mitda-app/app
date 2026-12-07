@@ -178,7 +178,7 @@ function Ours({ place, dirty }: { place: Place; dirty: boolean }) {
           onPress={() => setChoosing('hype')}
         />
       </Facts>
-      <StatusLine text={dirty ? t('manage.venues.place.saveFirst') : undefined} />
+      <StatusLine text={dirty ? t('manage.inbox.saveFirst') : undefined} />
       {choosing === 'tier' ? (
         <ChoiceSheet
           title={t('manage.admin.tier.title')}
@@ -228,7 +228,7 @@ function Site({ place, onDone }: { place: Place; onDone: () => void }) {
         <Field label={t('manage.admin.siteRadius')} value={radius} onChangeText={(text) => setRadius(text.replace(/\D/g, ''))} placeholder="0" keyboardType="number-pad" maxLength={4} />
       </Section>
       <EntrancesSection pin={{ lat: place.lat, lng: place.lng }} radiusM={radiusM} value={entrances} onChange={setEntrances} />
-      <Submit label={t('manage.shell.save')} busy={busy} disabled={!dirty} error={error} onPress={save} />
+      <Submit label={t('common.save')} busy={busy} disabled={!dirty} error={error} onPress={save} />
     </>
   );
 }
@@ -257,7 +257,7 @@ export function PlacePane({ id, swap, done }: PaneProps) {
   const place = useQuery(api.adminContent.place, id === 'new' ? 'skip' : { placeId: id, now });
   if (id === 'new') return <Create swap={swap} />;
   if (place === undefined) return <PageSkeleton />;
-  if (!place) return <NotFound back={t('manage.shell.notice.back')} onBack={() => done(true)} />;
+  if (!place) return <NotFound back={t('common.goBack')} onBack={() => done(true)} />;
   // Mounted once the place has loaded, so the site's fields start from its values.
   return <PlacePage key={place._id} place={place} />;
 }
@@ -280,7 +280,7 @@ export function AdminPlaceSite({ id }: { id: string }) {
   const back = () => (router.canGoBack() ? router.back() : router.replace(`/manage/admin/place/${id}` as Href));
   return (
     <AdminScreen title={t('manage.venues.place.siteTitle')} section="organizers">
-      {place === undefined ? <PageSkeleton /> : place ? <Site key={place._id} place={place} onDone={back} /> : <NotFound back={t('manage.shell.notice.back')} onBack={back} />}
+      {place === undefined ? <PageSkeleton /> : place ? <Site key={place._id} place={place} onDone={back} /> : <NotFound back={t('common.goBack')} onBack={back} />}
     </AdminScreen>
   );
 }

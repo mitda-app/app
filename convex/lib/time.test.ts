@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { deDate, deTime, deWhen, endOf, EVENT_MS, feedWindow, fromWallClock, hhmm, localDate, nightDay, nightOf } from './time.ts';
+import { deDate, deDateTime, deTime, deWhen, endOf, EVENT_MS, feedWindow, fromWallClock, hhmm, localDate, nightDay, nightOf } from './time.ts';
 
 const TZ = 'Europe/Berlin';
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -75,6 +75,7 @@ test('endOf, hhmm and the German formatters', () => {
   assert.equal(hhmm(9 * 60 + 5), '09:05');
   const sat20 = Date.parse('2026-12-05T19:00:00Z');
   assert.equal(deTime(sat20, TZ), '20:00');
-  assert.equal(deDate(sat20, TZ), 'Sa., 05.12.');
+  assert.equal(deDate(sat20, TZ), 'Sa., 5.12.');
+  assert.equal(deDateTime(sat20, TZ), 'Sa., 5.12., 20:00');
   assert.equal(deWhen(sat20, TZ), 'Sa., 20:00');
 });

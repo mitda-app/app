@@ -19,7 +19,7 @@ export default function HoursThanksRoute() {
       hero={<WavingHand size={markSize.md} wave={1} />}
       title={t('hours.thanksTitle')}
       body={t('hours.thanksBody')}
-      actions={<Button label={t('hours.thanksOk')} onPress={close} />}
+      actions={<Button label={t('common.done')} onPress={close} />}
     />
   );
 }

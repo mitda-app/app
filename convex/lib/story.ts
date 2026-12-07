@@ -1,6 +1,6 @@
 // The words on an Instagram story sticker (docs/tech/SHARING.md "Story"), drawn by convex/card.tsx `story`.
 import { missingFor } from './social.ts';
-import { CITY_TZ, deDate, deTime } from './time.ts';
+import { CITY_TZ, deDateTime } from './time.ts';
 
 type Tier = { minGroupSize: number; perk: string };
 export type StoryEvent = { title: string; startsAt: number; place: { name: string } | null; deal: { tiers: Tier[]; alcoholFree: { tiers: Tier[] } | null } | null };
@@ -19,7 +19,7 @@ const seatsWord = (n: number) => `${n} ${n === 1 ? 'Platz' : 'Plätze'}`;
 
 /** For an event, or an open round at it. Fixed German copy, never a person's name (a story is public). */
 export function storyCopy(e: StoryEvent, round: StoryRound | null): StoryCopy {
-  const kicker = [`${deDate(e.startsAt, CITY_TZ)} · ${deTime(e.startsAt, CITY_TZ)}`, e.place?.name].filter(Boolean).join(' · ');
+  const kicker = [deDateTime(e.startsAt, CITY_TZ), e.place?.name].filter(Boolean).join(' · ');
   if (!round) {
     const tier = e.deal?.tiers[0];
     return {

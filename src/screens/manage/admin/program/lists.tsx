@@ -14,7 +14,7 @@ import { Sheet } from '@/components/sheet';
 import { colors, type icons } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
 import { t } from '@/i18n';
-import { formatDate, formatTime, formatWeekdays } from '@/utils/format';
+import { formatStamp, formatWeekdays } from '@/utils/format';
 
 import { ReasonForm, SheetHost, useRowAction } from '../actions';
 import { dots, ItemRow, ListSkeleton, MoreRow, StaggerRow, Thumb, ThumbIcon, useShown } from '../panes';
@@ -203,7 +203,7 @@ export function Rows({ view, filter, selected, open, onReset, onNew }: { view: K
           ? events?.map((e) => ({
               id: e._id,
               title: e.title,
-              subtitle: dots(`${formatDate(e.startsAt)}, ${formatTime(e.startsAt)}`, e.placeName, e.organizerName),
+              subtitle: dots(formatStamp(e.startsAt), e.placeName, e.organizerName),
               thumb: <Thumb image={e.image} kind="event" seed={e._id} categories={e.categories} />,
               badges: [reviewBadge(e.review, e.status), !e.organizerId && muted(t('manage.admin.noVenue')), !e.placeId && muted(t('manage.admin.noPlace')), e.categories.length === 0 && muted(t('manage.admin.noCategory'))],
               organizerId: e.organizerId,
@@ -248,7 +248,7 @@ export function Rows({ view, filter, selected, open, onReset, onNew }: { view: K
             icon="empty"
             title={t('manage.admin.noResults')}
             body={t(filtered ? 'manage.admin.noResultsFiltered' : 'manage.admin.noResultsEmpty')}
-            action={filtered && view !== 'events' ? { label: t('manage.admin.resetFilters'), onPress: onReset } : view === 'events' ? undefined : { label: t('manage.admin.new'), onPress: onNew }}
+            action={filtered && view !== 'events' ? { label: t('manage.admin.resetFilters'), onPress: onReset } : view === 'events' ? undefined : { label: t('manage.admin.newEntry'), onPress: onNew }}
           />
         ) : (
           // Another search or filter starts at the top again.

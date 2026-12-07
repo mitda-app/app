@@ -41,6 +41,9 @@ import { WidgetSync } from '@/widgets/sync';
 // Deep links (shared /e/:id, /p/:id, /v/:token) get the feed underneath, so there is always a way back.
 export const unstable_settings = { anchor: '(tabs)' };
 
+// A page opened from a shared link: on the web no app bar, its wordmark leads home (PLATFORMS.md "Web rules").
+const linkPage = { headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' };
+
 applyAppearance(savedAppearance());
 
 // Sessions survive app restarts in the keychain / keystore. Web uses the provider's localStorage default.
@@ -116,21 +119,21 @@ function RootLayout() {
             name="share/[token]"
             options={{ title: t('share.title'), ...sheetScreenOptions }}
           />
-          <Stack.Screen name="auth/link" options={{ title: t('account.title') }} />
-          <Stack.Screen name="auth/app" options={{ headerShown: false, animation: 'none' }} />
+          <Stack.Screen name="auth/link" options={{ title: t('account.title'), headerTitle: noBarTitle }} />
+          <Stack.Screen name="auth/app" options={{ title: t('account.title'), headerShown: false, animation: 'none' }} />
           {/* Sign-in and setup: the full-screen brand poster (BRAND.md), and the nudge as a native sheet. */}
-          <Stack.Screen name="welcome" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
-          <Stack.Screen name="setup" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
+          <Stack.Screen name="welcome" options={{ title: t('account.title'), headerShown: false, presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="setup" options={{ title: t('account.title'), headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen
             name="nudge"
             options={{ title: t('account.title'), ...sheetScreenOptions }}
           />
           {/* Bans: the full ban's screen can't be left, the account ban's popup can. SetupGate opens and closes both. */}
-          <Stack.Screen name="blocked" options={{ headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
-          <Stack.Screen name="banned" options={sheetScreenOptions} />
+          <Stack.Screen name="blocked" options={{ title: t('blocked.title'), headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false, animation: 'fade' }} />
+          <Stack.Screen name="banned" options={{ title: t('banned.title'), ...sheetScreenOptions }} />
           <Stack.Screen
             name="age"
-            options={{ title: t('age.title'), ...sheetScreenOptions }}
+            options={{ title: t('account.age'), ...sheetScreenOptions }}
           />
           {/* Switch region (Account; only offered with 2+ regions). */}
           <Stack.Screen name="region" options={{ title: t('account.region'), ...sheetScreenOptions }} />
@@ -146,7 +149,7 @@ function RootLayout() {
           {/* A Schalter's editor (admin flags): the same surface as a fact's, for the same reason. */}
           <Stack.Screen name="flag-edit" options={{ title: t('manage.flags.title'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Home stop for "Wie komm ich heim?" (docs/tech/TRANSIT.md). */}
-          <Stack.Screen name="home" options={{ title: t('home.title'), ...sheetScreenOptions }} />
+          <Stack.Screen name="home" options={{ title: t('account.home'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title. */}
           <Stack.Screen name="filter" options={{ title: t('filter.open'), ...sheetScreenOptions }} />
           {/* Where: the pin next to the filter button (a town, a distance, or a search for another city). */}
@@ -162,7 +165,7 @@ function RootLayout() {
             name="redeem/index"
             options={{ title: t('redeem.action'), ...sheetScreenOptions }}
           />
-          <Stack.Screen name="redeem/[id]" options={{ title: t('redeem.live.heading'), headerShown: false, presentation: 'fullScreenModal' }} />
+          <Stack.Screen name="redeem/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
           {/* Wochenend-Drop; the push's deep link lands here with the feed underneath. */}
           <Stack.Screen name="drop" options={{ title: t('drop.label'), headerTitle: noBarTitle }} />
           <Stack.Screen name="surprise" options={{ title: t('surprise.title'), headerTitle: noBarTitle }} />
@@ -172,15 +175,15 @@ function RootLayout() {
             options={{ title: t('social.rounds.open'), ...sheetScreenOptions }}
           />
           <Stack.Screen name="round/edit" options={{ title: t('social.rounds.meetHeading'), ...sheetScreenOptions }} />
-          <Stack.Screen name="r/[id]" options={{ title: t('social.rounds.roundHeading') }} />
+          <Stack.Screen name="r/[id]" options={{ title: t('social.rounds.roundHeading'), ...linkPage }} />
           <Stack.Screen
             name="save"
-            options={{ title: t('social.lists.sheetTitle'), ...sheetScreenOptions }}
+            options={{ title: t('social.lists.save'), ...sheetScreenOptions }}
           />
-          <Stack.Screen name="follow" options={{ title: t('social.crew.followSheetTitle'), ...sheetScreenOptions }} />
+          <Stack.Screen name="follow" options={{ title: t('social.crew.follow'), ...sheetScreenOptions }} />
           <Stack.Screen name="crew" options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />
           <Stack.Screen name="crew-link" options={{ title: t('social.crew.link'), ...sheetScreenOptions }} />
-          <Stack.Screen name="c/[token]" options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />
+          <Stack.Screen name="c/[token]" options={{ title: t('social.crew.title'), ...linkPage }} />
           <Stack.Screen name="following" options={{ title: t('social.crew.following'), headerTitle: noBarTitle }} />
           <Stack.Screen name="saved" options={{ title: t('social.lists.mine'), headerTitle: noBarTitle }} />
           <Stack.Screen name="settings" options={{ title: t('account.settings'), headerTitle: noBarTitle }} />
@@ -191,7 +194,7 @@ function RootLayout() {
           <Stack.Screen name="legal/credits" options={{ title: t('settings.credits'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/partners" options={{ title: t('settings.partners'), headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}
-          <Stack.Screen name="hallo" options={{ title: 'mitda', headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="hallo" options={{ title: t('site.meta.startTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="hallo/creator" options={{ title: t('site.creator.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="hallo/testflight" options={{ title: t('site.beta.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
@@ -199,8 +202,10 @@ function RootLayout() {
           <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="warteliste" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), headerTitle: noBarTitle }} />
-          <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle'), headerTitle: noBarTitle }} />
+          <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), ...linkPage }} />
+          <Stack.Screen name="v/[token]" options={{ title: t('vote.title'), ...linkPage }} />
+          <Stack.Screen name="a/[token]" options={{ title: t('eveningPage.title'), ...linkPage }} />
+          <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle'), ...linkPage }} />
           {/* The nested stack in manage/_layout owns the header. */}
           <Stack.Screen name="manage" options={{ headerShown: false }} />
         </Stack>

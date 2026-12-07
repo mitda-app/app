@@ -332,7 +332,7 @@ export function Surprise() {
                   // Cut for the way home and nothing fits anymore: the way out is to drop the cut.
                   endBy !== undefined
                     ? { label: t('evening.stay'), onPress: () => setEndBy(undefined) }
-                    : { label: t('surprise.toFeed'), onPress: goBack }
+                    : { label: t('common.toFeed'), onPress: goBack }
                 }
               />
             </Animated.View>

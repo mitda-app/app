@@ -8,6 +8,7 @@ import { useHydrated } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { colors, MaxContentWidth, radius, space, tabBarInset, touchTarget, useBrand, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
+import { countText } from '@/utils/format';
 
 /** `badge`: a count on the icon (Pläne: what is in the plan), shown when above 0. `badgeLabel`: what a screen reader hears for it (default: the plan's wording). */
 export type WebTab = { name: string; href: Href; icon: keyof typeof icons; label: string; badge?: number; badgeLabel?: string };
@@ -69,7 +70,7 @@ function Item({ icon, label, badge, badgeLabel, isFocused, ...props }: Omit<TabT
         {count ? (
           <View style={[styles.badge, { backgroundColor: brand.accent }]}>
             <ThemedText variant="captionStrong" tone="onAccent" style={{ fontVariant: ['tabular-nums'] }}>
-              {count}
+              {countText(count)}
             </ThemedText>
           </View>
         ) : null}

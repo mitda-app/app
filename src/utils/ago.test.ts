@@ -1,5 +1,5 @@
 /// <reference types="node" />
-// Run: node --test src/screens/manage/ago.test.ts
+// Run: node --test src/utils/ago.test.ts
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 

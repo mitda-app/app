@@ -14,8 +14,7 @@ export const de = {
   nearby: 'In der Nähe',
   locate: 'Meinen Standort zeigen',
 
-  // After a "no" to the location question.
-  denied: 'Dafür brauchen wir deinen Standort. Er bleibt auf deinem Handy.',
+  // After a "no" to the location question (the line is `common.locationOff`).
   settings: 'Einstellungen',
 
   // Located far from every place we have (another city).
@@ -34,7 +33,6 @@ export const en: typeof de = {
   nearby: 'Near me',
   locate: 'Show my location',
 
-  denied: 'We need your location for that. It stays on your phone.',
   settings: 'Settings',
 
   away: 'We’re not here yet. We’re working on it.',

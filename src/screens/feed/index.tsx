@@ -432,7 +432,7 @@ export function Feed() {
               {t(range === 'tonight' ? 'feed.noEventsTonight' : 'feed.noEvents')}
             </ThemedText>
             {/* A single day further out: one next step (tonight has tomorrow's rail for that). */}
-            {range === 'tonight' || range === 'weekend' ? null : <Button variant="plain" label={t('feed.showWeekend')} onPress={() => pickRange('weekend')} />}
+            {range === 'tonight' || range === 'weekend' ? null : <Button variant="plain" label={t('map.toWeekend')} onPress={() => pickRange('weekend')} />}
           </View>
         );
       case 'soon':
@@ -534,7 +534,7 @@ export function Feed() {
                 ? { label: t('feed.resetFilters'), onPress: reset }
                 : range === 'tonight'
                   ? {
-                      label: t('feed.showWeekend'),
+                      label: t('map.toWeekend'),
                       onPress: () => pickRange('weekend'),
                     }
                   : undefined
