@@ -7,11 +7,12 @@ import { makeFunctionReference, type GenericDataModel, type GenericMutationCtx, 
 import { ConvexError, v, type ObjectType, type PropertyValidators } from 'convex/values';
 
 import { components, internal } from './_generated/api';
-import { action, internalMutation, internalQuery, mutation } from './_generated/server';
+import { action, internalMutation, internalQuery, mutation, type QueryCtx } from './_generated/server';
 import { requireUser } from './lib/access';
 import { verifyAppleToken } from './lib/appleToken';
 import { env } from './lib/env';
 import { saltedHash } from './lib/rateLimit';
+import { bannedSignIn } from './users';
 
 type SendEmailRef = EmailSenderOptions['sendEmail'];
 
@@ -77,7 +78,8 @@ const bind = (auth as unknown as Bindable).bindMethod;
  */
 const SIGN_IN_PURPOSE = 'convexAuth/emailMagicLink/signIn';
 // The library binds 'emailMagicLink' for the sending, and allows one binding per name.
-const emailLink = bind({ name: 'emailLink', createUser: internal.users.createUser, onSignIn: undefined });
+// `onSignIn` notes the address in `signIns`, which is what linking reads (never the mail component's rate-limited lookup).
+const emailLink = bind({ name: 'emailLink', createUser: internal.users.createUser, onSignIn: internal.users.onSignIn });
 
 export const signInWithEmailMagicLink = emailLink.authMutation({
   args: { emailCode: v.string(), browserSecret: v.string() },
@@ -90,18 +92,22 @@ export const signInWithEmailMagicLink = emailLink.authMutation({
       if (peek.userError.error === 'WRONG_USER') throw new Error('Unexpected WRONG_USER in a magic link'); // the flow starts for no user
       return { status: 'error' as const, userError: peek.userError };
     }
+    // What the link proved: the mailbox of this address.
+    const proven = { email: peek.email, emailVerified: true };
+    let profile: object = proven;
     let userId = peek.emailOwnerId;
     if (userId === null) {
-      userId = (await ctx.convexAuth.signUpWithoutSession({ profile: { email: peek.email, emailVerified: true } })).userId;
+      userId = (await ctx.convexAuth.signUpWithoutSession({ profile: proven })).userId;
       // A linked account that has a sign-in address already keeps that one: the link is used up, nothing is recorded.
       const has = (await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId })).length > 0;
       const done = has ? await ctx.runMutation(custom.complete, { ...claim, currentUserId: null }) : await ctx.runMutation(custom._internal_dangerous_completeForNewUser, { ...claim, userId });
       if (!done.success) throw new Error(`Unexpected error when recording the email address: ${done.userError.error}`); // rolls the new user back
+      if (has) profile = {};
     } else {
       const done = await ctx.runMutation(custom.complete, { ...claim, currentUserId: null });
       if (!done.success || done.emailOwnerId !== userId) throw new Error('Unexpected error when claiming the magic link');
     }
-    return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId, profile: {}, authenticatedBy: components.authEmail }) };
+    return { status: 'complete' as const, tokens: await ctx.convexAuth.completeSignIn({ userId, profile, authenticatedBy: components.authEmail }) };
   },
 });
 
@@ -127,6 +133,8 @@ export const signInWithAppleNative = appleNative.authMutation({
     const authenticatedBy = components.authApple;
     const userId = await ctx.runQuery(components.authApple.provider.getUserIdByAccount, { providerAccountId: profile.id });
     if (link) {
+      // As at sign-up (`users.createUser`): a banned Apple ID or address gets into no account, a fresh one included.
+      if (await bannedSignIn(ctx as unknown as QueryCtx, { name: 'appleNative', profile })) return { status: 'error' as const, userError: { error: 'BANNED' } };
       const me = await getAuthUserId(ctx);
       if (!me) return { status: 'error' as const, userError: { error: 'SIGNED_OUT' } };
       // Another account's way in: nothing is merged and nobody is switched over. The app says so.

@@ -1,3 +1,5 @@
+import { HOUR } from './time.ts';
+
 /** Shorter queries match nearly everything. */
 export const MIN_QUERY = 2;
 
@@ -5,18 +7,20 @@ export const MIN_QUERY = 2;
 export const fold = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/ß/g, 'ss');
 
 /**
- * `fold` for searching, with ae/oe/ue as the plain vowel: "baer" and "bar" both find "Bär", "Mueller" finds "Müller".
- * Both sides are folded, so "Blues" turning into "blus" costs nothing. Never for anything stored.
+ * A text as search reads it, in two spellings: `fold`, and the same with ae/oe/ue as the plain vowel. A word is found
+ * when either spelling holds it: "baer" and "bar" both find "Bär", "Mueller" finds "Müller", and a word part that starts
+ * at such an "e" still finds its word ("esbar" in "Bluesbar"). Never for anything stored.
  */
-export const searchFold = (s: string) => fold(s).replace(/([aou])e/g, '$1');
+export type Spelled = readonly [plain: string, umlaut: string];
+const spelled = (folded: string): Spelled => [folded, folded.replace(/([aou])e/g, '$1')];
+export const hayOf = (parts: (string | undefined)[]): Spelled => spelled(fold(parts.filter(Boolean).join(' ')));
+export const wordsOf = (query: string): Spelled[] => fold(query).split(/\s+/).filter(Boolean).map(spelled);
+export const holds = (hay: Spelled, word: Spelled) => hay[0].includes(word[0]) || hay[1].includes(word[1]);
 
 /** Every word of the query appears somewhere in the fields. Word parts count ("garten" finds "Biergarten"). An empty query matches. */
 export function matches(query: string, fields: (string | undefined)[]) {
-  const hay = searchFold(fields.filter(Boolean).join(' '));
-  return searchFold(query)
-    .split(/\s+/)
-    .filter(Boolean)
-    .every((word) => hay.includes(word));
+  const hay = hayOf(fields);
+  return wordsOf(query).every((word) => holds(hay, word));
 }
 
 /** One typo apart at most: a letter missing, extra or wrong, or two neighbours swapped. */
@@ -49,12 +53,11 @@ const TEXT = 1;
  * shortcut: typos are not looked for in the running text or in the middle of a word ("quizz" misses "Kneipenquiz"); a search index with fuzzy terms does both.
  */
 export function relevance(query: string, fields: Fields, typos = false): number | null {
-  const [title, names, text] = [fields.title, fields.names ?? [], fields.text ?? []].map((group) => searchFold(group.filter(Boolean).join(' ')));
-  const tokens = typos ? [title, names].map((hay) => hay.split(/[^a-z0-9]+/)) : [];
+  const [title, names, text] = [fields.title, fields.names ?? [], fields.text ?? []].map(hayOf);
   let score = 0;
-  for (const word of searchFold(query).split(/\s+/).filter(Boolean)) {
-    const fuzzy = (group: number) => typos && word.length >= MIN_FUZZY && tokens[group].some((token) => nearToken(word, token));
-    const points = title.includes(word) ? TITLE : names.includes(word) ? NAMES : text.includes(word) ? TEXT : fuzzy(0) ? TITLE / 2 : fuzzy(1) ? NAMES / 2 : 0;
+  for (const word of wordsOf(query)) {
+    const fuzzy = (hay: Spelled) => typos && word[0].length >= MIN_FUZZY && ([0, 1] as const).some((form) => hay[form].split(/[^a-z0-9]+/).some((token) => nearToken(word[form], token)));
+    const points = holds(title, word) ? TITLE : holds(names, word) ? NAMES : holds(text, word) ? TEXT : fuzzy(title) ? TITLE / 2 : fuzzy(names) ? NAMES / 2 : 0;
     if (!points) return null;
     score += points;
   }
@@ -86,3 +89,16 @@ export function ranked<T>(
     .sort((a, b) => b.score - a.score)
     .slice(0, opts.limit);
 }
+
+/**
+ * "Probier mal" on the idle search tab: plain words the category chips don't reach. German whatever the app's language,
+ * because they are searched in what Places write. `drinks`: never offered to a known under-18 (a Kneipe is a bar).
+ */
+export const IDEAS: readonly { word: string; drinks?: true }[] = [{ word: 'Karaoke' }, { word: 'Flohmarkt' }, { word: 'Open Mic' }, { word: 'Kneipenquiz', drinks: true }, { word: 'Tischkicker' }];
+
+/**
+ * Whether `search.ideas` answers this call at all, decided before it reads anything: the clock on the full hour and
+ * the words exactly ours (or none), so a caller can't ask for a fresh scan with every other second or word list.
+ */
+export const ideasAsked = (now: number, words?: readonly string[]) =>
+  Number.isFinite(now) && now % HOUR === 0 && (!words || (words.length === IDEAS.length && words.every((word, i) => word === IDEAS[i].word)));

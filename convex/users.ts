@@ -3,17 +3,17 @@ import { ConvexError, v } from 'convex/values';
 
 import { components, internal } from './_generated/api';
 import type { Id } from './_generated/dataModel';
-import { internalMutation, mutation, query, type MutationCtx } from './_generated/server';
+import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { authUserId, optionalUser } from './lib/access';
 import { removeUserFollows } from './follows';
 import { addBan, emailValue, identityValue, isBanned, revokeAllSessions, spreadFrom } from './lib/bans';
 import { labels, text } from './lib/manage';
-import { checkPublicName } from './lib/names';
+import { checkPersonName } from './lib/names';
 import { hit } from './lib/rateLimit';
 import { USER_TERMS } from './lib/terms';
 import { DAY } from './lib/time';
 import { checkToken } from './lib/plan';
-import { emailKey, isRelay, linkTarget, providerOf, verifiedEmail } from './lib/signIns';
+import { emailKey, isRelay, linkTarget, methodOf, verifiedEmail } from './lib/signIns';
 import { samePool } from './lib/social';
 import { isLastOwner } from './lib/team';
 import { removeUserLists } from './lists';
@@ -35,27 +35,38 @@ async function signInValues({ name: method, profile }: { name: string; profile: 
 }
 
 /**
- * The accounts that have proven this address: Apple and Google keep theirs in `signIns`, the sign-in link in its
- * component (`mail`: ask it too; its lookup is limited per IP, and a new account is not made on a guess).
+ * Whether this sign-in may not be: its Apple/Google account or its verified address is banned. For `createUser` and
+ * for adding a sign-in to an account (auth.ts): a banned Apple ID must not get back in through someone's fresh account.
  */
-async function ownersOf(ctx: MutationCtx, email: string, mail: boolean) {
+export async function bannedSignIn(ctx: QueryCtx, method: { name: string; profile: unknown }) {
+  for (const { value } of await signInValues(method)) if (await isBanned(ctx, value)) return true;
+  return false;
+}
+
+/**
+ * The accounts that have proven this address, from our own table only (`signIns`: Apple, Google and the sign-in
+ * link). Not the mail component's lookup: it allows 60 an hour per IP, and a venue's Wi-Fi on a full night would
+ * have locked new people out. An account whose row is missing is simply not found: the sign-in goes on unlinked.
+ */
+async function ownersOf(ctx: QueryCtx, email: string) {
   const rows = await ctx.db
     .query('signIns')
     .withIndex('by_email', (q) => q.eq('emailKey', emailKey(email)))
     .take(5);
-  const owners: string[] = rows.map((r) => r.userId);
-  if (mail) {
-    // The lookup needs the caller's IP for its limit and throws without one: then the sign-in goes on unlinked, and the log says so.
-    const found = await ctx.runMutation(components.authEmail.verifiedEmails.lookupEmail, { email }).catch((e: unknown) => {
-      console.error('users.ownersOf: the address lookup failed, the sign-in is not linked', e);
-      return null;
-    });
-    if (found?.success) owners.push(found.userId);
-    else if (found?.userError.error === 'RATE_LIMITED') throw new ConvexError('rate limited');
-  }
   // A row can outlive its account for a moment (deletion sweeps in batches).
-  const alive = await Promise.all(owners.map(async (id) => ((await ctx.db.get(id as Id<'users'>)) ? id : null)));
+  const alive = await Promise.all(rows.map(async (r) => ((await ctx.db.get(r.userId)) ? r.userId : null)));
   return alive.filter((id) => id !== null);
+}
+
+/** Notes a way in and the address it proved: one row per account and way. A sign-in without an address keeps the one we know. */
+async function noteSignIn(ctx: MutationCtx, userId: Id<'users'>, method: 'apple' | 'google' | 'email', email: string | undefined) {
+  const fields = { email, emailKey: email && emailKey(email) };
+  const row = await ctx.db
+    .query('signIns')
+    .withIndex('by_user', (q) => q.eq('userId', userId).eq('method', method))
+    .first();
+  if (!row) await ctx.db.insert('signIns', { userId, method, ...fields });
+  else if (email && row.email !== email) await ctx.db.patch(row._id, fields);
 }
 
 /**
@@ -69,7 +80,7 @@ export const createUser = internalMutation({
   args: { method: vMethod },
   returns: v.id('users'),
   handler: async (ctx, { method }) => {
-    for (const { value } of await signInValues(method)) if (await isBanned(ctx, value)) throw new ConvexError('banned');
+    if (await bannedSignIn(ctx, method)) throw new ConvexError('banned');
     // "Anmeldung hinzufügen" (auth.ts `link`): set and used inside one transaction, so it can only be the caller's own.
     const intent = await ctx.db
       .query('linkIntents')
@@ -81,8 +92,7 @@ export const createUser = internalMutation({
       if (await ctx.db.get(intent.userId)) return intent.userId;
     }
     const email = verifiedEmail(method.profile);
-    // The sign-in link asked its own component already (auth.ts): only Apple and Google look there.
-    const owner = email ? linkTarget(await ownersOf(ctx, email, providerOf(method.name) !== null)) : null;
+    const owner = email ? linkTarget(await ownersOf(ctx, email)) : null;
     if (owner) return owner as Id<'users'>;
     const name = typeof method.profile?.name === 'string' ? method.profile.name.slice(0, 30) : undefined;
     // Signing in shows the line that accepts the Nutzungsbedingungen (`legal.signIn`): the account starts on the version in force.
@@ -91,26 +101,18 @@ export const createUser = internalMutation({
 });
 
 /**
- * Every Apple/Google sign-in, the first included. Notes the provider and the address it verified (`signIns`). A banned
- * account's sign-in bans its provider account too: those can't be listed when the ban is made, and without it,
+ * Every sign-in, the first included (Apple, Google, and the sign-in link through our own completion in auth.ts). Notes
+ * the way in and the address it proved (`signIns`). A banned account's sign-in bans its provider account too: those can't be listed when the ban is made, and without it,
  * deleting the account and signing up again would lift the ban.
  */
 export const onSignIn = internalMutation({
   args: { method: vMethod, userId: v.id('users') },
   returns: v.null(),
   handler: async (ctx, { method, userId }) => {
-    const provider = providerOf(method.name);
-    if (provider) {
-      const email = verifiedEmail(method.profile);
-      const fields = { email, emailKey: email && emailKey(email) };
-      const row = await ctx.db
-        .query('signIns')
-        .withIndex('by_user', (q) => q.eq('userId', userId).eq('method', provider))
-        .first();
-      if (!row) await ctx.db.insert('signIns', { userId, method: provider, ...fields });
-      // A sign-in without an address keeps the one we know.
-      else if (email && row.email !== email) await ctx.db.patch(row._id, fields);
-    }
+    const way = methodOf(method.name);
+    const email = verifiedEmail(method.profile);
+    // The sign-in link without an address: an account that signed in with a second address of its own (auth.ts). Nothing to note.
+    if (way && (way !== 'email' || email)) await noteSignIn(ctx, userId, way, email);
     const user = await ctx.db.get(userId);
     if (!user?.bannedAt) return null;
     // A ban caught from a shared device stays on the account only (lib/bans.ts banUser `spread`).
@@ -148,9 +150,10 @@ export const signIns = query({
     ]);
     return [
       ...mails.map((m) => ({ method: 'email' as const, email: m.email as string | null, hidden: false })),
-      ...rows.map((r) => {
+      // The sign-in link's address is shown from its component, above.
+      ...rows.filter((r) => r.method !== 'email').map((r) => {
         const hidden = !!r.email && isRelay(r.email);
-        return { method: r.method, email: hidden ? null : (r.email ?? null), hidden };
+        return { method: r.method as 'apple' | 'google', email: hidden ? null : (r.email ?? null), hidden };
       }),
     ];
   },
@@ -171,7 +174,7 @@ export const updateProfile = mutation({
     const user = await optionalUser(ctx);
     if (!user) throw new ConvexError('signed out');
     const userId = user._id;
-    const name = args.name === undefined ? undefined : checkPublicName(text(args.name, 1, 30, 'bad name'));
+    const name = args.name === undefined ? undefined : checkPersonName(text(args.name, 1, 30, 'bad name'));
     const birth = args.birth;
     const year = new Date().getUTCFullYear();
     if (birth && !(Number.isInteger(birth.year) && birth.year >= year - 100 && birth.year <= year - 10 && Number.isInteger(birth.month) && birth.month >= 1 && birth.month <= 12)) {
@@ -266,6 +269,9 @@ const OWN = [
   ['attestChallenges', 'by_user', 'userId'],
   ['votes', 'by_user', 'userId'],
   ['signIns', 'by_user', 'userId'],
+  ['linkIntents', 'by_user', 'userId'],
+  // "Wie komm ich heim?" set on their device: the reminder stays the device's, without the account (it goes after the night).
+  ['homeReminders', 'by_user', 'userId', { userId: undefined }],
   // Join/claim requests hold contact details.
   ['requests', 'by_user', 'userId'],
   // Their plans and evenings stay for the others until their cleanup, but without their account or name (privacy text § 16).
@@ -391,8 +397,45 @@ export const forgetOrphan = mutation({
   returns: v.null(),
   handler: async (ctx) => {
     const userId = await getAuthUserId(ctx);
-    if (userId && !(await ctx.db.get(userId))) await forgetIdentities(ctx, userId);
+    if (userId && !(await ctx.db.get(userId))) {
+      await forgetIdentities(ctx, userId);
+      // The dead id's addresses too, or the next sign-in with one of them would look them up for nothing.
+      for (const table of ['signIns', 'linkIntents'] as const) {
+        const rows = await ctx.db
+          .query(table)
+          .withIndex('by_user', (q) => q.eq('userId', userId))
+          .take(20);
+        await Promise.all(rows.map((row) => ctx.db.delete(row._id)));
+      }
+    }
     return null;
+  },
+});
+
+/**
+ * Once after deploy: `npx convex run users:backfillSignIns`. Accounts that signed in by link before `signIns` kept
+ * that address get their row (the mail component lists an account's addresses, not all addresses), so an Apple or
+ * Google sign-in with the same address links to them at once instead of after their next sign-in. Safe to run again.
+ */
+export const backfillSignIns = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  returns: v.number(),
+  handler: async (ctx, { cursor }): Promise<number> => {
+    const page = await ctx.db.query('users').paginate({ cursor: cursor ?? null, numItems: 100 });
+    let noted = 0;
+    for (const user of page.page) {
+      const mails = await ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId: user._id });
+      const mail = mails.find((m) => m.isPrimary) ?? mails[0];
+      const has = await ctx.db
+        .query('signIns')
+        .withIndex('by_user', (q) => q.eq('userId', user._id).eq('method', 'email'))
+        .first();
+      if (!mail || has) continue;
+      await noteSignIn(ctx, user._id, 'email', mail.email);
+      noted += 1;
+    }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.users.backfillSignIns, { cursor: page.continueCursor });
+    return noted;
   },
 });
 

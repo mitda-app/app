@@ -51,8 +51,8 @@ export const rounds = query({
 });
 
 /**
- * "Fast weg" on cards: the places whose deal has little ('few') or nothing ('none') left of its limit, by place id;
- * every other place is not in the answer. In words, never the number. The same for every viewer, so one cached answer
+ * "Fast weg" on cards: the deals with little ('few') or nothing ('none') left of their limit, by deal id (and, for
+ * builds before 1.45, by place id for the place's first deal); every other deal is not in the answer. In words, never the number. The same for every viewer, so one cached answer
  * serves all; it is asked again whenever a deal is claimed, which is why this is not part of the feed rows.
  */
 export const deals = query({
@@ -64,9 +64,11 @@ export const deals = query({
       .query('deals')
       .withIndex('by_status', (q) => q.eq('status', 'active'))
       .take(CAP);
-    // The deal a card shows: the place's first active one (`activeDeal`, also oldest first).
+    // Every deal with a limit, keyed by its own id: a card reads the deal it shows (the teaser's `_id`), whichever of a
+    // place's deals that is. Builds before 1.45 read by place id: they get the place's first deal, as before.
+    const shown = active.filter((d) => dealCap(d));
     const seen = new Set<string>();
-    const shown = active.filter((d) => !seen.has(d.placeId) && !!seen.add(d.placeId) && dealCap(d));
+    const first = new Set(active.filter((d) => !seen.has(d.placeId) && !!seen.add(d.placeId)).map((d) => d._id));
     const left = await Promise.all(
       shown.map(async (d) => {
         const cap = dealCap(d)!;
@@ -79,7 +81,9 @@ export const deals = query({
       }),
     );
     shown.forEach((d, i) => {
-      if (left[i] !== 'some') out[d.placeId] = left[i];
+      if (left[i] === 'some') return;
+      out[d._id] = left[i];
+      if (first.has(d._id)) out[d.placeId] = left[i];
     });
     return out;
   },

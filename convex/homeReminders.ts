@@ -14,6 +14,9 @@ import {
   goCopy,
   lastOf,
   liveActivityPayload,
+  MOVED_BATCH,
+  MOVED_SPREAD_MS,
+  movedTimes,
   nextStep,
   STEPS,
   toHeimwegState,
@@ -21,6 +24,7 @@ import {
   type Step,
 } from './lib/reminder';
 import { expoSend, isExpoToken } from './lib/send';
+import { paginationOptsValidator } from 'convex/server';
 import { DAY, endOf, HOUR, MIN } from './lib/time';
 import { inArea, nightEnd, toHome, type HomeAnswer, type LatLng } from './lib/transit';
 import { allowed, homeAnswer, TZ, wayAnswer } from './transit';
@@ -98,10 +102,11 @@ export const attachLiveActivity = mutation({
 /** The reminder's newest answer, reactive. `live` = it used live data. Null when stopped, expired or not this device's. */
 export const get = query({
   args: { id: v.id('homeReminders'), pushToken: v.string() },
-  handler: async (ctx, { id, pushToken }): Promise<{ answer: HomeAnswer; checkedAt: number; live: boolean } | null> => {
+  // `at`: the moment it is for now (it follows a moved event); unset on older builds' reminders.
+  handler: async (ctx, { id, pushToken }): Promise<{ answer: HomeAnswer; checkedAt: number; live: boolean; at?: number } | null> => {
     const r = await ctx.db.get(id);
     if (!r || r.pushToken !== pushToken) return null;
-    return { answer: r.answer, checkedAt: r.checkedAt, live: toHeimwegState(r.answer, false)?.live ?? false };
+    return { answer: r.answer, checkedAt: r.checkedAt, live: toHeimwegState(r.answer, false)?.live ?? false, at: r.at };
   },
 });
 
@@ -165,12 +170,13 @@ export const load = internalQuery({
 });
 
 export const saved = internalMutation({
-  args: { id: v.id('homeReminders'), step: stepV, answer: v.any(), checked: v.boolean(), reminded: v.boolean(), changed: v.boolean() },
-  handler: async (ctx, { id, step, answer, checked, reminded, changed }) => {
+  // `skip`: steps this one made pointless (`go`, when its push already said "Jetzt los").
+  args: { id: v.id('homeReminders'), step: stepV, answer: v.any(), checked: v.boolean(), reminded: v.boolean(), changed: v.boolean(), skip: v.optional(v.array(stepV)) },
+  handler: async (ctx, { id, step, answer, checked, reminded, changed, skip }) => {
     const r = await ctx.db.get(id);
     if (!r) return;
     await ctx.db.patch(id, { answer, reminded, changed, ...(checked ? { checkedAt: Date.now() } : {}) });
-    await scheduleNext(ctx, id, answer as HomeAnswer, r.after, [...(r.done as Step[]), step]);
+    await scheduleNext(ctx, id, answer as HomeAnswer, r.after, [...(r.done as Step[]), step, ...(skip ?? [])]);
   },
 });
 
@@ -198,49 +204,74 @@ export const forgetActivity = internalMutation({
   },
 });
 
-// An event with more reminders than this is not looked through to the end (a burst of made-up ones).
-const MAX_PER_EVENT = 500;
-
 /**
  * The event these reminders are for was written (convex/changes.ts `eventChanged`, with the row as it was before).
- * Cancelled: its reminders go, and their live surfaces end. Another time or place: they follow it ("Zum Ende" to the
- * new end, a picked time by as much as the start moved) and are checked again now, which pushes only what changed.
+ * Cancelled, or another time or place: its reminders follow, in `follow`. Here only one job is scheduled and no
+ * reminder is read, so the venue's edit never waits for them or fails over them.
  */
 export async function eventReminders(ctx: MutationCtx, before: Doc<'events'>, after: Doc<'events'>) {
-  const cancelled = after.status === 'cancelled';
-  const end = endOf(after);
-  if (!cancelled && after.startsAt === before.startsAt && end === endOf(before) && after.placeId === before.placeId) return;
-  const rows = await ctx.db
-    .query('homeReminders')
-    .withIndex('by_target', (q) => q.eq('target', `/e/${after._id}`))
-    .take(MAX_PER_EVENT);
-  if (rows.length === 0) return;
-  const place = !cancelled && after.placeId && after.placeId !== before.placeId ? await ctx.db.get(after.placeId) : null;
-  for (const r of rows) {
-    if (cancelled) {
-      await remove(ctx, r);
-      await ctx.scheduler.runAfter(0, internal.homeReminders.endLive, {
-        pushToken: r.pushToken,
-        platform: r.platform,
-        activityToken: r.activityToken,
-        state: toHeimwegState(r.answer, r.changed),
-      });
-      continue;
-    }
-    if (r.jobId) await ctx.scheduler.cancel(r.jobId);
-    if (r.cleanupJobId) await ctx.scheduler.cancel(r.cleanupJobId);
-    await ctx.db.patch(r._id, {
-      after: end,
-      at: r.at === undefined ? undefined : r.at === r.after ? end : r.at + after.startsAt - before.startsAt,
-      ...(place ? { from: { lat: place.lat, lng: place.lng } } : {}),
-      // The schedule starts over from the new answer; the "time to go" push may come again for the new time.
-      done: [],
-      reminded: false,
-      jobId: await ctx.scheduler.runAfter(0, internal.homeReminders.check, { id: r._id, step: 'moved' }),
-      cleanupJobId: await ctx.scheduler.runAt(cleanupAt(end, nightEnd(end, TZ)), internal.homeReminders.expire, { id: r._id }),
-    });
-  }
+  const placeChanged = after.placeId !== before.placeId;
+  if (after.status !== 'cancelled' && after.startsAt === before.startsAt && endOf(after) === endOf(before) && !placeChanged) return;
+  await ctx.scheduler.runAfter(0, internal.homeReminders.follow, {
+    eventId: after._id,
+    shift: after.startsAt - before.startsAt,
+    placeChanged,
+    done: 0,
+    paginationOpts: { numItems: MOVED_BATCH, cursor: null },
+  });
 }
+
+/**
+ * An event's reminders follow it, a batch per run until all are done (`done`: how many so far). Reads the event as it
+ * is now. Cancelled: they go, and their live surfaces end. Another time or place: "Zum Ende" moves to the new end, a
+ * picked time by as much as the start moved (`shift`), `from` to the new place; the schedule starts over and a
+ * re-check (`moved`) pushes only what changed. The re-checks are spread out, so the planner is never asked by all at once.
+ */
+export const follow = internalMutation({
+  args: { eventId: v.id('events'), shift: v.number(), placeChanged: v.boolean(), done: v.number(), paginationOpts: paginationOptsValidator },
+  handler: async (ctx, { eventId, shift, placeChanged, done, paginationOpts }) => {
+    const e = await ctx.db.get(eventId);
+    if (!e) return;
+    const { page, isDone, continueCursor } = await ctx.db
+      .query('homeReminders')
+      .withIndex('by_target', (q) => q.eq('target', `/e/${eventId}`))
+      .paginate(paginationOpts);
+    const end = endOf(e);
+    const place = e.status !== 'cancelled' && placeChanged && e.placeId ? await ctx.db.get(e.placeId) : null;
+    for (const [i, r] of page.entries()) {
+      if (e.status === 'cancelled') {
+        await remove(ctx, r);
+        await ctx.scheduler.runAfter(0, internal.homeReminders.endLive, {
+          pushToken: r.pushToken,
+          platform: r.platform,
+          activityToken: r.activityToken,
+          state: toHeimwegState(r.answer, r.changed),
+        });
+        continue;
+      }
+      if (r.jobId) await ctx.scheduler.cancel(r.jobId);
+      if (r.cleanupJobId) await ctx.scheduler.cancel(r.cleanupJobId);
+      await ctx.db.patch(r._id, {
+        ...movedTimes(r, end, shift),
+        ...(place ? { from: { lat: place.lat, lng: place.lng } } : {}),
+        // The schedule starts over from the new answer; the "time to go" push may come again for the new time.
+        done: [],
+        reminded: false,
+        jobId: await ctx.scheduler.runAfter((done + i) * MOVED_SPREAD_MS, internal.homeReminders.check, { id: r._id, step: 'moved' }),
+        cleanupJobId: await ctx.scheduler.runAt(cleanupAt(end, nightEnd(end, TZ)), internal.homeReminders.expire, { id: r._id }),
+      });
+    }
+    if (!isDone) {
+      await ctx.scheduler.runAfter(0, internal.homeReminders.follow, {
+        eventId,
+        shift,
+        placeChanged,
+        done: done + page.length,
+        paginationOpts: { numItems: MOVED_BATCH, cursor: continueCursor },
+      });
+    }
+  },
+});
 
 /** A deleted reminder's live surface ends: nobody counts down to a cancelled evening. */
 export const endLive = internalAction({
@@ -275,7 +306,7 @@ export const check = internalAction({
     }
     if (step === 'go') {
       await ctx.runMutation(internal.homeReminders.saved, { id, step, answer: r.answer, checked: false, reminded: r.reminded, changed: r.changed });
-      const copy = goCopy(r.answer, TZ);
+      const copy = goCopy(r.answer, TZ, now);
       const state = toHeimwegState(r.answer, r.changed);
       if (!copy || !state) return;
       // "Jetzt los" only where no live surface says it. iOS: no Live Activity is attached. Android: the phone knows
@@ -299,6 +330,7 @@ export const check = internalAction({
       checked: next.kind !== 'unknown',
       reminded: d.reminded,
       changed,
+      ...(d.go ? { skip: ['go' as const] } : {}),
     });
     const state = d.live ? toHeimwegState(d.answer, changed) : null;
     const messages: ({ to: string } & Record<string, unknown>)[] = [];

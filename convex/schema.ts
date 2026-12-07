@@ -211,6 +211,7 @@ export default defineSchema({
     title: v.string(),
     startsAt: v.number(),
     endsAt: v.optional(v.number()),
+    longUntil: v.optional(v.number()), // = endsAt on a run of more than a week (an exhibition), else unset; every writer calls convex/lib/longRun.ts `markLongRun`
     categories: v.array(v.string()),
     setting,
     priceMin: v.optional(v.number()), // euro cents
@@ -253,7 +254,7 @@ export default defineSchema({
   })
     .index('by_unseen', ['unseen'])
     .index('by_city_status_start', ['cityId', 'status', 'startsAt'])
-    .index('by_city_status_end', ['cityId', 'status', 'endsAt']) // long runs still on (convex/feed.ts `eventsIn`)
+    .index('by_city_status_long', ['cityId', 'status', 'longUntil']) // long runs still on (convex/feed.ts `eventsIn`)
     .index('by_organizer_start', ['organizerId', 'startsAt'])
     .index('by_place_start', ['placeId', 'startsAt'])
     .index('by_series_occurrence', ['seriesId', 'occurrence'])
@@ -324,7 +325,7 @@ export default defineSchema({
     // the plan's one option (in eventIds or placeIds), so votes, fixing and everything that reads a vote stay as they are.
     stops: v.optional(v.array(eveningStop)),
     endsAt: v.optional(v.number()), // the plan's evening (its last start), for cleanup; plans from before get it there
-    // The manage link (SHARING.md "Manage link"): hashes of the keys that still work, and the devices that came in by one.
+    // The manage link (SHARING.md "Manage link"): the hash of the one unused key, and the devices that came in by one.
     manageHashes: v.optional(v.array(v.string())),
     managers: v.optional(v.array(v.string())), // guest tokens; never leave the server
   })
@@ -374,10 +375,11 @@ export default defineSchema({
     .index('by_admin', ['isAdmin'])
     .index('by_crew_token', ['crewToken']),
 
-  // How an account signs in with Apple or Google (docs/tech/AUTH.md "Linking"): one row per account and provider, with
-  // the address the provider verified (never an unverified one). The auth components keep no address for these two, so
-  // this is what result mails, the Konto row and linking read. `emailKey` is the address in lower case, for the lookup.
-  signIns: defineTable({ userId: v.id('users'), method: v.union(v.literal('apple'), v.literal('google')), email: v.optional(v.string()), emailKey: v.optional(v.string()) })
+  // How an account signs in (docs/tech/AUTH.md "Linking"): one row per account and way in (Apple, Google, the sign-in
+  // link), with the address that way proved (never an unverified one). The auth components keep no address for Apple and
+  // Google and only a rate-limited lookup for the link's, so this is what result mails, the Konto row and linking read.
+  // `emailKey` is the address in lower case and NFC, for the lookup (lib/signIns.ts).
+  signIns: defineTable({ userId: v.id('users'), method: v.union(v.literal('apple'), v.literal('google'), v.literal('email')), email: v.optional(v.string()), emailKey: v.optional(v.string()) })
     .index('by_user', ['userId', 'method'])
     .index('by_email', ['emailKey']),
 
@@ -385,7 +387,8 @@ export default defineSchema({
   // `userId` instead of making an account. Used once, gone after 10 minutes. `live` marks the one being redeemed.
   linkIntents: defineTable({ stateHash: v.string(), userId: v.id('users'), live: v.optional(v.boolean()) })
     .index('by_state', ['stateHash'])
-    .index('by_live', ['live']),
+    .index('by_live', ['live'])
+    .index('by_user', ['userId']), // account deletion
 
   // --- Social (docs/tech/SOCIAL.md) ---
 
@@ -827,7 +830,8 @@ export default defineSchema({
     userId: v.optional(v.id('users')), // the device's account when it was set, for "Heute was los" (convex/hype.ts); unset on old rows and guests
   })
     .index('by_token', ['pushToken'])
-    .index('by_target', ['target']), // an event's reminders, when it moves or is cancelled (convex/homeReminders.ts)
+    .index('by_target', ['target']) // an event's reminders, when it moves or is cancelled (convex/homeReminders.ts)
+    .index('by_user', ['userId']), // account deletion takes the account off the row (convex/users.ts)
 
   // "Wie war's?" (docs/tech/VISITS.md): where someone probably was on a night, and what they said about it the morning
   // after. One row per person, thing and night; it names the place and the series itself, so it stands without the

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, homeFrom, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, pushTooYoung, samePool, sayOpen, tagsFor, toggleItem, tooYoung } from './social.ts';
+import { ageOf, blocked, checkListTitle, checkMeet, checkRound, checkTags, firstName, hasItem, homeFrom, isAdult, isSay, LIST_MAX_ITEMS, meetAtOf, missingFor, parting, pushTooYoung, samePool, sayOpen, tagsFor, toggleItem, tooYoung } from './social.ts';
 
 test('round v2 presets', () => {
   assert.deepEqual(checkTags(['dance', 'dance', 'chill'], false), ['dance', 'chill']);
@@ -118,6 +118,22 @@ test('people-to-people features start at 14; an unknown age is not too young', (
   assert.equal(tooYoung({ birthYear: 2012, birthMonth: 12 }, now), true);
   assert.equal(tooYoung({ birthYear: 2012, birthMonth: 11 }, now), false);
   assert.equal(tooYoung({ birthYear: 2000, birthMonth: 1 }, now), false);
+});
+
+test('removing someone from the crew parts the two in every round they share', () => {
+  // My round: they go, or their request gets the usual no.
+  assert.equal(parting('host', 'accepted'), 'kick');
+  assert.equal(parting('host', 'pending'), 'decline');
+  // Their round, or a third person's they are in: I leave (removing is no way to throw someone out of any round).
+  assert.equal(parting('accepted', 'host'), 'leave');
+  assert.equal(parting('pending', 'host'), 'leave');
+  assert.equal(parting('accepted', 'accepted'), 'leave');
+  assert.equal(parting('pending', 'accepted'), 'leave');
+  // I'm in, they only ask: their request goes. Both only ask: the host's yes to one declines the other.
+  assert.equal(parting('accepted', 'pending'), 'decline');
+  assert.equal(parting('pending', 'pending'), null);
+  assert.equal(parting('host', null), null);
+  assert.equal(parting(null, 'accepted'), null);
 });
 
 test('a list title goes through the name check', () => {

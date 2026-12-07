@@ -21,6 +21,9 @@ export const LIVE_AHEAD_MS = 8 * HOUR;
 /** Worth starting now: the departure is ahead, and near enough. */
 export const startable = (s: HeimwegState, now: number) => s.departs >= now && s.departs - now <= LIVE_AHEAD_MS;
 
+/** A state for the reminder `target` belongs in the surface saved for `saved`: the same reminder, or one side unknown (older builds, older backends). */
+export const sameReminder = (saved: string | undefined, target: string | undefined) => !saved || !target || saved === target;
+
 const TARGET = /^\/(e|p)\/[A-Za-z0-9_-]+$/;
 /**
  * Where a tap on the surface lands: the reminder's page, at its "Wie komm ich heim?" (`heim`: src/screens/home brings

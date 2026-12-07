@@ -64,5 +64,7 @@ export function useDealState(deal: Window | null | undefined, placeId: string | 
   // Fixed per mount, so the subscription isn't recreated every render.
   const [now] = useState(() => Date.now());
   const left = useQuery(api.live.deals, deal ? { night: nightKey(now) } : 'skip');
-  return deal && (startsAt === undefined || isTonight(startsAt, now, CITY_TZ)) ? dealState(deal, (placeId && left?.[placeId]) || 'some', now) : undefined;
+  // By the deal the card shows; a card from a backend before 1.45 has no deal id and reads by its place.
+  const key = (deal && '_id' in deal && typeof deal._id === 'string' ? deal._id : placeId) ?? '';
+  return deal && (startsAt === undefined || isTonight(startsAt, now, CITY_TZ)) ? dealState(deal, left?.[key] || 'some', now) : undefined;
 }

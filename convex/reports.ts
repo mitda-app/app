@@ -147,7 +147,8 @@ export const forOrganizer = query({
  * "Erledigt": closes the report and drops the reporter's email and name (they were only there for the confirmation and
  * the answer). `upheld`: the report was right; the venue whose item it is drops a trust level (docs/tech/ADMIN.md).
  * `outcome`: the decision the reporter is mailed first (DSA Art. 16(5)), with the optional `reason`; only a report with
- * an address gets one. Without `outcome` (builds from before it) nothing is mailed.
+ * an address gets one, and it cannot be closed without: closing deletes the address, so an admin build from before
+ * `outcome` gets 'needs outcome' and updates.
  */
 export const resolve = mutation({
   args: { id: v.id('reports'), upheld: v.optional(v.boolean()), outcome: v.optional(v.union(...OUTCOMES.map((o) => v.literal(o)))), reason: v.optional(v.string()) },
@@ -158,6 +159,7 @@ export const resolve = mutation({
     if (report.status !== 'open') throw new ConvexError('not pending');
     const reason = args.reason?.trim() || undefined;
     if (reason && reason.length > REASON_MAX) throw new ConvexError('bad reason');
+    if (report.email && !outcome) throw new ConvexError('needs outcome');
     if (report.email && outcome) {
       const { subject, mail } = decisionMail((await targetOf(ctx, report))?.title ?? 'einem Eintrag, den es nicht mehr gibt', outcome, reason);
       await mailTo(ctx, report.email, subject, mail, 30_000);

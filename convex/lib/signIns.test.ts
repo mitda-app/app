@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { emailKey, isRelay, linkTarget, providerOf, verifiedEmail } from './signIns.ts';
+import { emailKey, isRelay, linkTarget, methodOf, providerOf, verifiedEmail } from './signIns.ts';
 
 test('only a verified address counts', () => {
   assert.equal(verifiedEmail({ email: ' Lena@Example.com ', emailVerified: true }), 'Lena@Example.com');
@@ -17,6 +17,18 @@ test('only a verified address counts', () => {
 
 test('two spellings of one mailbox are one key', () => {
   assert.equal(emailKey(' Lena@Example.com'), emailKey('lena@example.COM'));
+  // "ü" composed and as "u" + combining dots: one provider sends one, the next the other.
+  assert.notEqual('j\u00fcrgen@example.com', 'ju\u0308rgen@example.com');
+  assert.equal(emailKey('J\u00fcrgen@example.com'), emailKey('ju\u0308rgen@Example.com'));
+  assert.equal(emailKey('ju\u0308rgen@example.com'), 'j\u00fcrgen@example.com');
+});
+
+test('each way in is filed under one name', () => {
+  assert.equal(methodOf('emailLink'), 'email');
+  assert.equal(methodOf('appleNative'), 'apple');
+  assert.equal(methodOf('google'), 'google');
+  assert.equal(methodOf('emailMagicLink'), null); // the library's binding only sends the mail
+  assert.equal(methodOf('anonymous'), null);
 });
 
 test("Apple's forwarding address is told apart", () => {

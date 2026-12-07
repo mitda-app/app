@@ -96,7 +96,8 @@ function useNativeApple(link: boolean) {
       await refreshKeys();
       r = await signIn(args);
     }
-    if (r.status === 'error' && r.userError.error === 'TAKEN') throw new ConvexError('taken');
+    // Adding it in Konto: another account's already, or a banned Apple ID. Thrown, so the buttons say which.
+    if (r.status === 'error' && (r.userError.error === 'TAKEN' || r.userError.error === 'BANNED')) throw new ConvexError(r.userError.error.toLowerCase());
     if (r.status !== 'complete') return false;
     await setSession(r.tokens as unknown as Parameters<typeof setSession>[0]);
     return true;

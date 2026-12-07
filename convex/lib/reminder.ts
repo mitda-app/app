@@ -125,11 +125,31 @@ const named = (answer: HomeAnswer, changed: boolean) => {
   return changed ? (last ? 'Neue letzte Verbindung:' : 'Neue Verbindung:') : last ? 'Letzte Verbindung' : 'Verbindung';
 };
 
-/** "Jetzt los", at the moment to leave: for a phone with no live surface counting down (it says so itself). */
-export const goCopy = (answer: HomeAnswer, tz: string): Copy | null => {
+/** A `go` step that runs later than this says nothing: "Jetzt los" minutes after the moment is noise. */
+export const GO_LATE_MS = 2 * MIN;
+/**
+ * "Jetzt los", at the moment to leave: for a phone with no live surface counting down (it says so itself). Null when
+ * there is nothing to leave for, or the step runs late (a departure that moved earlier made it overdue).
+ */
+export const goCopy = (answer: HomeAnswer, tz: string, now: number): Copy | null => {
   const c = lastOf(answer);
-  return c && reminderCopy(answer, 'none', leaveAt(c), tz);
+  return c && now - leaveAt(c) <= GO_LATE_MS ? reminderCopy(answer, 'none', leaveAt(c), tz) : null;
 };
+
+// --- The event moved (convex/homeReminders.ts `follow`) ---
+
+/** Reminders handled per mutation: each cancels and schedules two jobs, far below the scheduler's limit per mutation. */
+export const MOVED_BATCH = 50;
+/** One re-check after another this far apart: 500 reminders ask the planner over about four minutes, not at once. */
+export const MOVED_SPREAD_MS = 500;
+/**
+ * A reminder's times after its event moved: `after` is the new end; one for "Zum Ende" (`at` = the old `after`)
+ * moves to it, one for a picked time by as much as the start did.
+ */
+export const movedTimes = (r: { after: number; at?: number }, end: number, shift: number) => ({
+  after: end,
+  at: r.at === undefined ? undefined : r.at === r.after ? end : r.at + shift,
+});
 
 /** The push for a changed answer. */
 export function changeCopy(change: Change, answer: HomeAnswer, tz: string): Copy | null {
@@ -174,14 +194,23 @@ export function toHeimwegState(answer: HomeAnswer, changed: boolean): HeimwegSta
  * What a re-check does: the answer to keep (a failed check keeps the old one), whether to push and what, and whether
  * to update the live surfaces (on a change, and at m60 and m10 so a phone that shows none yet can start one). One push
  * at most: the planned reminder (at m30, or m10 if m30 was skipped) carries a change in its body; otherwise only a real
- * change pushes.
+ * change pushes. `go`: that push came at the moment to leave (the planned one then reads "Jetzt los"), so the `go`
+ * step has nothing left to say.
  */
 export function decide(o: { step: Step; prev: HomeAnswer; next: HomeAnswer; reminded: boolean; now: number; tz: string }) {
   const answer = o.next.kind === 'unknown' ? o.prev : o.next;
   const change = changeOf(o.prev, o.next);
   const remind = (o.step === 'm30' || o.step === 'm10') && !o.reminded;
   const push = remind ? reminderCopy(answer, change, o.now, o.tz) : changeCopy(change, answer, o.tz);
-  return { answer, change, push, reminded: o.reminded || (remind && push !== null), live: change !== 'none' || o.step === 'm60' || o.step === 'm10' };
+  const c = lastOf(answer);
+  return {
+    answer,
+    change,
+    push,
+    reminded: o.reminded || (remind && push !== null),
+    live: change !== 'none' || o.step === 'm60' || o.step === 'm10',
+    go: push !== null && c !== null && leaveAt(c) - o.now <= MIN,
+  };
 }
 
 /**

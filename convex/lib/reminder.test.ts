@@ -10,6 +10,7 @@ import {
   decide,
   dueAtStart,
   goCopy,
+  movedTimes,
   liveActivityPayload,
   nextStep,
   reminderCopy,
@@ -139,9 +140,35 @@ test('copy: "Letzte" only for the last one tonight; "Jetzt los" at the moment to
   assert.equal(reminderCopy(open, 'none', at('27T22:51:00'), TZ)?.body, 'Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß');
   assert.equal(changeCopy('later', open, TZ)?.body, 'Neue Verbindung: 23:35 ab Bf Mitte · 14 Min. zu Fuß');
   assert.equal(changeCopy('back', open, TZ)?.body, 'Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß');
-  assert.deepEqual(goCopy(a, TZ), { title: 'Jetzt los', body: 'Letzte Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß' });
-  assert.equal(goCopy(gone, TZ), null);
-  assert.equal(goCopy({ kind: 'unknown' }, TZ), null);
+  const leave = at('27T23:21:00');
+  assert.deepEqual(goCopy(a, TZ, leave), { title: 'Jetzt los', body: 'Letzte Verbindung 23:35 ab Bf Mitte · 14 Min. zu Fuß' });
+  assert.equal(goCopy(gone, TZ, leave), null);
+  assert.equal(goCopy({ kind: 'unknown' }, TZ, leave), null);
+  // The step runs late (the departure moved earlier and made it overdue): nothing.
+  assert.ok(goCopy(a, TZ, leave + 2 * MIN));
+  assert.equal(goCopy(a, TZ, leave + 3 * MIN), null);
+});
+
+test('"Jetzt los" once: a push at the moment to leave stands for the go step', () => {
+  // The 10-minute check finds a connection ten minutes earlier: the planned reminder already reads "Jetzt los".
+  const now = at('27T23:11:00');
+  const early = decide({ step: 'm10', prev: last('27T23:35:00'), next: last('27T23:25:00'), reminded: false, now, tz: TZ });
+  assert.equal(early.push?.title, 'Jetzt los');
+  assert.equal(early.go, true);
+  // Reminded before: the change push comes at the moment to leave, and go stays quiet too.
+  assert.equal(decide({ step: 'm10', prev: last('27T23:35:00'), next: last('27T23:25:00'), reminded: true, now, tz: TZ }).go, true);
+  // Ten minutes ahead, or no push: go is still to come.
+  assert.equal(decide({ step: 'm10', prev: last('27T23:35:00'), next: last('27T23:35:00'), reminded: false, now, tz: TZ }).go, false);
+  assert.equal(decide({ step: 'm10', prev: last('27T23:25:00'), next: last('27T23:25:00'), reminded: true, now, tz: TZ }).go, false);
+  // With go marked done, the schedule goes straight to the end.
+  assert.equal(nextStep(last('27T23:25:00'), AFTER, TZ, now, ['afternoon', 'm60', 'm30', 'm10', 'go'])?.step, 'end');
+});
+
+test('movedTimes: "Zum Ende" follows the new end, a picked time moves with the start, older reminders keep none', () => {
+  const end = at('27T23:00:00');
+  assert.deepEqual(movedTimes({ after: AFTER, at: AFTER }, end, 30 * MIN), { after: end, at: end });
+  assert.deepEqual(movedTimes({ after: AFTER, at: at('27T21:15:00') }, end, 30 * MIN), { after: end, at: at('27T21:45:00') });
+  assert.deepEqual(movedTimes({ after: AFTER }, end, 30 * MIN), { after: end, at: undefined });
 });
 
 test('decide: one push at most, silent when nothing changed, failed checks keep the old answer', () => {
@@ -149,7 +176,7 @@ test('decide: one push at most, silent when nothing changed, failed checks keep 
   const base = { prev: a, reminded: false, now: at('27T22:21:00'), tz: TZ };
   // Nothing changed: no push. The live surface still gets its state at m60 (and m10), so a phone without one can start it.
   assert.deepEqual(decide({ ...base, step: 'm60', next: last('27T23:35:30') }), {
-    answer: last('27T23:35:30'), change: 'none', push: null, reminded: false, live: true,
+    answer: last('27T23:35:30'), change: 'none', push: null, reminded: false, live: true, go: false,
   });
   assert.equal(decide({ ...base, step: 'afternoon', next: last('27T23:35:30') }).live, false);
   // The event moved: only what changed is said.

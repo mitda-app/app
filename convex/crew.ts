@@ -18,6 +18,7 @@ import { expoSend } from './lib/send';
 import { blocked, firstName, homeFrom, tooYoung } from './lib/social';
 import { isToken, newToken } from './lib/token';
 import { CITY_TZ, DAY, NIGHT_CUT_H, nightOf, wallClock } from './lib/time';
+import { partRounds } from './rounds';
 import { visitedBy } from './visits';
 
 const PLANS = 30; // newest plans looked at, per direction
@@ -156,6 +157,8 @@ export const remove = mutation({
     if (userId === me._id || removed.includes(userId)) return;
     if (removed.length >= 500) throw new ConvexError('too many');
     await ctx.db.patch(me._id, { crewRemoved: [...removed, userId] });
+    // And out of each other's rounds: hidden from each other inside one, neither could act on the other.
+    await partRounds(ctx, me, userId);
     // A crew link between the two goes with it (the privacy text says so); `crewRemoved` alone already hides them.
     const pair = (a: Id<'users'>, b: Id<'users'>) =>
       ctx.db

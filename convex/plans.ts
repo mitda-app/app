@@ -12,7 +12,7 @@ import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
 import { publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
-import { checkName, checkToken, dealNews, isOver, leading, MAX_MANAGE_KEYS, MAX_MANAGERS, MAX_VOTE_ROWS, MAX_VOTERS, newest, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, tally, type Viewer } from './lib/plan';
+import { checkName, checkToken, dealNews, duringEvent, isOver, leading, MAX_VOTE_ROWS, MAX_VOTERS, newManageLink, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, spendManageKey, tally, type Viewer } from './lib/plan';
 import { caller, countersOf, saltedHash, tryHit, tryHits } from './lib/rateLimit';
 import { firstName, isAdult } from './lib/social';
 import { CITY_TZ, DAY, deWhen, HOUR, MIN, wallClock } from './lib/time';
@@ -93,10 +93,13 @@ export const createEvening = mutation({
     if (!city) throw new ConvexError('unknown city');
     const { stops, endsAt } = checkStops(args.stops, Date.now());
     const items = await Promise.all(stops.map((s) => publishedItem(ctx, s)));
-    for (const item of items) {
+    items.forEach((item, i) => {
       if (!item) throw new ConvexError('unknown item');
       if ((item.kind === 'place' ? item.place : item.event).cityId !== city._id) throw new ConvexError('mixed cities');
-    }
+      // Every voter reads "Stopp 1 · um 23:00": an event's time is the event's, not the client's. A place has none of
+      // its own; `checkStops` keeps it in order and inside the one evening.
+      if (item.kind === 'event' && !duringEvent(stops[i].at, item.event)) throw new ConvexError('bad time');
+    });
     const first = items[0]!;
     return insertPlan(
       ctx,
@@ -491,7 +494,8 @@ const keyHash = (key: string) => saltedHash(`manage:${key}`);
 /**
  * The planner's manage link (docs/tech/SHARING.md "Manage link"): a planner without an account is only known by their
  * device, and a browser forgets. Returns a fresh key for `/v/<token>#k=<key>`; only its hash is kept, so this is the
- * one time it leaves. The newest three keys work, so a second copy does not kill the first.
+ * one time it leaves. A new link ends the old one and throws out every device that came in by one (`newManageLink`):
+ * that is how a planner takes a leaked link back.
  */
 export const manageKey = mutation({
   args: { token: v.string(), guestToken: v.optional(v.string()) },
@@ -500,15 +504,16 @@ export const manageKey = mutation({
     if (!plan || !owns(plan, { userId: await authUserId(ctx), guestToken })) throw new ConvexError('unknown plan');
     if (!(await tryHit(ctx, `manageKey:${plan._id}`, 10, HOUR))) throw new ConvexError('rate limited');
     const key = newShareToken();
-    await ctx.db.patch(plan._id, { manageHashes: newest(plan.manageHashes, await keyHash(key), MAX_MANAGE_KEYS) });
+    await ctx.db.patch(plan._id, newManageLink(plan, await keyHash(key), guestToken));
     return key;
   },
 });
 
 /**
- * Opening the manage link: with the right key this device is a planner of the plan too (`owns`), and a signed-in
- * caller becomes its account when it has none. False for a wrong or outdated key or an unknown plan, never a throw:
- * a throw would roll the attempt's count back.
+ * Opening the manage link: with the right key this device is a planner of the plan too (`owns`). The key works once
+ * (`spendManageKey`), so a link that got around makes one more planner at most, and the next new link throws that one
+ * out. It never makes an account the plan's: only the creating device's own sign-in does (`users.claimGuestVotes`).
+ * False for a wrong or used key or an unknown plan, never a throw: a throw would roll the attempt's count back.
  */
 export const claim = mutation({
   args: { token: v.string(), key: v.string(), guestToken: v.string() },
@@ -518,9 +523,9 @@ export const claim = mutation({
     const counters = [{ key: `claim:${(await caller(ctx)).key}`, limit: 20 }, ...(isToken(token) ? [{ key: `claim:t:${token}`, limit: 60 }] : [])];
     if (!(await tryHits(ctx, counters, HOUR))) throw new ConvexError('rate limited');
     const plan = isToken(token) && isToken(key) ? await byToken(ctx, token) : null;
-    if (!plan?.manageHashes?.includes(await keyHash(key))) return false;
-    const userId = await authUserId(ctx);
-    await ctx.db.patch(plan._id, { managers: newest(plan.managers, device, MAX_MANAGERS), ...(userId && !plan.creatorId && { creatorId: userId }) });
+    const spent = plan && spendManageKey(plan, await keyHash(key), device);
+    if (!spent) return false;
+    await ctx.db.patch(plan._id, spent);
     return true;
   },
 });

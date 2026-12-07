@@ -86,6 +86,13 @@ export const activated = (r: Row) => r.activatedAt !== undefined || r.claimedUnt
  */
 export const counted = (r: Row & { trial?: true }) => activated(r) && !r.trial;
 
+/** A trial skips the venue's total limit and is never counted, so it has one of its own: this many per place and night. */
+export const TRIAL_MAX = 3;
+
+/** The trials at `placeId` in `night` that hold: activated, or a claim still running. */
+export const trialsUsed = (rows: (Row & { trial?: true; placeId: string; day: string })[], placeId: string, night: string, now: number) =>
+  rows.filter((r) => r.trial && r.placeId === placeId && r.day === night && holdsSpot(r, now)).length;
+
 /** Holds a spot in the limits: activated, or a claim that hasn't run out. */
 export const holdsSpot = (r: Row, now: number) => activated(r) || r.claimedUntil! > now;
 

@@ -1,11 +1,12 @@
 import { v, type ObjectType } from 'convex/values';
 
 import type { Doc, Id } from './_generated/dataModel';
-import { query, type QueryCtx } from './_generated/server';
+import { internal } from './_generated/api';
+import { internalMutation, query, type QueryCtx } from './_generated/server';
 import { authUserId } from './lib/access';
 import { followedIds } from './follows';
 import { hasSignal } from './lib/awareness';
-import { dealAt, dealTeaser, dealValidAt } from './lib/deals';
+import { byPlace, dealAt, dealTeaser, pickDeal, standingDeal } from './lib/deals';
 import { cached } from './lib/cache';
 import { cityBySlug } from './lib/city';
 import { imageFor } from './lib/images';
@@ -13,8 +14,8 @@ import { proofOf } from './lib/hype';
 import { openAt, openRank } from './lib/hours';
 import { hypeWeight, tierWeight } from './lib/rank';
 import { isSolo } from './lib/social';
-import { cardTime, isLongRun, longRunTime, MAX_RUN_MS, running, type CardTime } from './lib/span';
-import { endOf, feedWindow, wallClock } from './lib/time';
+import { cardTime, isLongRun, longRunTime, longUntilOf, MAX_RUN_MS, stillOn, type CardTime } from './lib/span';
+import { CITY_TZ, endOf, feedWindow, wallClock } from './lib/time';
 import { classify, dayWindow, tonightWindow, weatherBadge, weatherFactor, type WeatherBadge } from './lib/weather';
 import { feedRange, forecast } from './weather';
 import { townName } from './cities';
@@ -40,9 +41,9 @@ export const siteOf = (p: Doc<'places'>) => ({ lat: p.lat, lng: p.lng, radiusM: 
 const LONG_CAP = 200;
 
 /**
- * The city's published events that are on in [from, to): first the ones that started before `from` and are not over
- * then (convex/lib/span.ts `running`: a club night until its end, a festival on each of its days), then the ones
- * starting in it, by start. Every list of "what's on" reads through this.
+ * The city's published events that are on in [from, to): first the ones that started before `from` and belong in a
+ * list starting there (convex/lib/span.ts `stillOn`: a club night until its end while `from` is in its own night, a
+ * festival on each of its days), then the ones starting in it, by start. Every list of "what's on" reads through this.
  * `long`: also the runs of more than a week that began over a week ago (an exhibition), first of all. They have no
  * evening of their own, so a caller that cannot tell whether one is open (`longRunTime`) leaves them out.
  */
@@ -55,17 +56,34 @@ export async function eventsIn(ctx: QueryCtx, cityId: Id<'cities'>, from: number
         return hi === undefined ? lower : lower.lt('startsAt', hi);
       })
       .take(SAMPLE_CAP);
-  // shortcut: scans every published event of the city that ends after `from` to find the few long runs; past a few
-  // thousand upcoming events, mark long runs on the row when they are written and index that.
-  const longRuns = () =>
-    ctx.db
-      .query('events')
-      .withIndex('by_city_status_end', (q) => q.eq('cityId', cityId).eq('status', 'published').gt('endsAt', from))
-      .filter((q) => q.lt(q.field('startsAt'), from - MAX_RUN_MS))
-      .take(LONG_CAP);
-  const [runs, before, within] = await Promise.all([long ? longRuns() : [], starting(from - MAX_RUN_MS, from), starting(from, to)]);
-  return [...runs, ...before.filter((e) => running(e, from)), ...within];
+  // Only the long runs that are not over: `longUntil` is unset on every other event (convex/lib/longRun.ts), and unset
+  // sorts before every number. The ones that began within the week are in `before` already.
+  const longRuns = async () =>
+    (
+      await ctx.db
+        .query('events')
+        .withIndex('by_city_status_long', (q) => q.eq('cityId', cityId).eq('status', 'published').gt('longUntil', from))
+        .take(LONG_CAP)
+    ).filter((e) => e.startsAt < from - MAX_RUN_MS);
+  const [runs, before, within, city] = await Promise.all([long ? longRuns() : [], starting(from - MAX_RUN_MS, from), starting(from, to), ctx.db.get(cityId)]);
+  const tz = city?.timezone ?? CITY_TZ;
+  return [...runs, ...before.filter((e) => stillOn(e, from, tz)), ...within];
 }
+
+/**
+ * One-off, after the deploy that adds `events.longUntil`: marks the long runs among the events written before it.
+ * `npx convex run feed:backfillLongRuns` (it pages through the table by itself; running it again changes nothing).
+ */
+export const backfillLongRuns = internalMutation({
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
+    const page = await ctx.db.query('events').paginate({ cursor: cursor ?? null, numItems: 500 });
+    const stale = page.page.filter((e) => e.longUntil !== longUntilOf(e));
+    await Promise.all(stale.map((e) => ctx.db.patch(e._id, { longUntil: longUntilOf(e) })));
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.feed.backfillLongRuns, { cursor: page.continueCursor });
+    return { marked: stale.length, done: page.isDone };
+  },
+});
 
 /**
  * One event card row. `place` = its published place or null, `deal` = the deal valid at the event's start or null,
@@ -119,15 +137,12 @@ export async function eventCard(ctx: QueryCtx, event: Doc<'events'>, place: Doc<
 }
 
 /**
- * Every active deal by place: the first per place, as `activeDeal` picks it. One read instead of one per place.
+ * Every active deal by place, all of a place's: the caller picks the one valid at its time (`pickDeal`), or for a card
+ * without a time `standingDeal`. One read instead of one per place.
  * shortcut: up to SAMPLE_CAP active deals across all cities; add a city to deals past that.
  */
 export async function activeDeals(ctx: QueryCtx) {
-  const byPlace = new Map<string, Doc<'deals'>>();
-  for (const d of await ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(SAMPLE_CAP)) {
-    if (!byPlace.has(d.placeId)) byPlace.set(d.placeId, d);
-  }
-  return byPlace;
+  return byPlace(await ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(SAMPLE_CAP));
 }
 
 /** One place card row. `now` only where "Neu" may show (the feed). */
@@ -172,24 +187,28 @@ export const list = query({
     category: v.optional(v.string()),
     town: townFilter,
     towns: townsFilter,
+    // Long runs (an exhibition of months) as a row of each day they are open, with `longUntil`. Only a caller that
+    // keeps them out of its rails and leads asks for them (Entdecken, the map): the widgets, the Pläne starter, the
+    // site and builds before 1.45 rank every row as an event, and would lead with the same exhibition for months.
+    long: v.optional(v.boolean()),
   },
   handler: async (ctx, args) => {
     const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return [];
 
     const [from, to] = feedWindow(args.range, args.now, city.timezone);
-    const events = await eventsIn(ctx, city._id, from, to);
+    const events = await eventsIn(ctx, city._id, from, to, { long: !!args.long });
 
     const [get, deals] = [cached(ctx), await activeDeals(ctx)];
     const all = await Promise.all(
       events.map(async (event) => {
         const found = await get(event.placeId);
         const place = found?.status === 'published' ? found : null;
-        const deal = (event.placeId && deals.get(event.placeId)) || null;
+        const placeDeals = (event.placeId && deals.get(event.placeId)) || [];
         // A festival's second day: the card, the deal and the weather are that day's, not the opening's. An exhibition
         // is a row of the days it is open, at that day's opening time.
-        const time = isLongRun(event) ? longRunTime(event, place?.hours, from, to, args.now, city.timezone) : cardTime(event, from, to, args.now);
-        const dealValid = time && deal && dealValidAt(deal, time.startsAt, city.timezone) ? deal : null;
+        const time = args.long && isLongRun(event) ? longRunTime(event, place?.hours, from, to, args.now, city.timezone) : cardTime(event, from, to, args.now);
+        const dealValid = time ? pickDeal(placeDeals, time.startsAt, city.timezone) : null;
         return time && { event, time, place, deal: dealValid };
       }),
     );
@@ -278,7 +297,9 @@ async function placesFor(ctx: QueryCtx, args: ObjectType<typeof placeArgs>, limi
   const deals = await activeDeals(ctx);
   const ranked = matching
     .map((place) => {
-      const deal = deals.get(place._id) ?? null;
+      // The deal guests get now; without a clock (an older build), the one a card without a time shows.
+      const placeDeals = deals.get(place._id) ?? [];
+      const deal = args.now === undefined ? standingDeal(placeDeals) : pickDeal(placeDeals, args.now, city.timezone);
       const tier = place.tier ?? 'normal';
       // What works now comes first: open, then opening later today, unknown, closed (convex/lib/hours.ts `openRank`).
       const open = at ? openRank(place.hours, at) : 0;

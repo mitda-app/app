@@ -10,7 +10,7 @@ import { cached } from './lib/cache';
 import { activeDeal } from './lib/deals';
 import { imageFor } from './lib/images';
 import { itemDoc, publishedItem, type ItemRef } from './lib/items';
-import { isOver, newShareToken } from './lib/plan';
+import { isOverEvent, newShareToken, overAt } from './lib/plan';
 import { checkListTitle, currentItems, DEFAULT_LIST, firstName, hasItem, LISTS_MAX, toggleItem } from './lib/social';
 import { CITY_TZ } from './lib/time';
 
@@ -40,16 +40,16 @@ async function checkItem(ctx: QueryCtx, item: ItemRef) {
 }
 
 /**
- * The list without what its page no longer shows: events that are over, and things that are gone. (Something taken
- * down for now stays: it may come back.) Without this "Gemerkt" filled up with last month's events and refused a
+ * The list without what its page no longer shows: events that are over (by their end: an exhibition still running
+ * stays, `overAt`), and things that are gone. (Something taken down for now stays: it may come back.) Without this "Gemerkt" filled up with last month's events and refused a
  * new save as "full" while looking empty.
  */
 async function current(ctx: QueryCtx, items: ItemRef[], now: number) {
   const docs = await Promise.all(items.map((item) => itemDoc(ctx, item)));
   return currentItems(
     items,
-    docs.map((d) => (!d ? undefined : d.kind === 'event' ? d.event.startsAt : null)),
-    (startsAt) => isOver(startsAt, now),
+    docs.map((d) => (!d ? undefined : d.kind === 'event' ? overAt(d.event) : null)),
+    now,
   );
 }
 
@@ -59,7 +59,7 @@ async function previewItem(ctx: QueryCtx, item: ItemRef) {
   if (!r) return null;
   if (r.kind === 'place') {
     const { place } = r;
-    return { kind: 'place' as const, _id: place._id as string, title: place.name, startsAt: null, placeName: null, categories: place.categories, ...(await imageFor(ctx, place)) };
+    return { kind: 'place' as const, _id: place._id as string, title: place.name, startsAt: null, endsAt: null, placeName: null, categories: place.categories, ...(await imageFor(ctx, place)) };
   }
   const { event, place } = r;
   return {
@@ -67,6 +67,7 @@ async function previewItem(ctx: QueryCtx, item: ItemRef) {
     _id: event._id as string,
     title: event.title,
     startsAt: event.startsAt as number | null,
+    endsAt: (event.endsAt ?? null) as number | null, // with `startsAt`, for the client's "is it over" (`isOverEvent`)
     placeName: place?.name ?? null,
     categories: event.categories,
     ...(await imageFor(ctx, event, place)),
@@ -151,7 +152,7 @@ export const remove = mutation({
 
 /**
  * The list page (/l/<token>), public like a vote link. Rows are feed rows, so the feed's cards render them.
- * Events that are over (`isOver`, as in plans) and anything unpublished are left out.
+ * Events that are over (`isOverEvent`: by their end, so a long run stays while it is on) and anything unpublished are left out.
  */
 export const get = query({
   args: { token: v.string(), now: v.number() },
@@ -166,7 +167,7 @@ export const get = query({
       list.items.map(async (item) => {
         const r = await publishedItem(ctx, item);
         if (r?.kind === 'place') return { kind: 'place' as const, place: await placeRow(ctx, r.place, await activeDeal(ctx, r.place._id)) };
-        if (!r || isOver(r.event.startsAt, now)) return null;
+        if (!r || isOverEvent(r.event, now)) return null;
         const tz = (await get(r.event.cityId))?.timezone ?? CITY_TZ; // a list may mix cities: each read once
         return { kind: 'event' as const, event: await eventCard(ctx, r.event, r.place, tz) };
       }),

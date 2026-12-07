@@ -31,12 +31,12 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
   };
   const item = (x: { eventId?: string; placeId?: string }) => (x.eventId ? named('events', x.eventId) : named('places', x.placeId));
   const all = <T>(rows: T[], out: (row: T) => Promise<Record<string, unknown>> | Record<string, unknown>) => Promise.all(rows.map(out));
-  const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks'>(table: T, n: number) =>
+  const by = <T extends 'votes' | 'follows' | 'roundMembers' | 'roundSays' | 'roundLive' | 'redemptions' | 'reports' | 'devices' | 'pushTokens' | 'notifications' | 'memberships' | 'requests' | 'crewLinks' | 'signIns' | 'messages'>(table: T, n: number) =>
     // Each of these has a `by_user` index that starts with the user.
     (ctx.db.query(table) as any).withIndex('by_user', (q: any) => q.eq('userId', userId)).order('desc').take(n) as Promise<Doc<T>[]>;
 
   // shortcut: the newest rows per table up to these caps (as account deletion, convex/users.ts); page the export if an account ever has more.
-  const [emails, plans, votes, lists, evenings, follows, crewLinks, crewOut, crewHome, rounds, roundMembers, roundSays, roundMates, roundLive, visits, redemptions, reports, devices, pushTokens, notifications, memberships, requests] =
+  const [emails, plans, votes, lists, evenings, follows, crewLinks, crewOut, crewHome, rounds, roundMembers, roundSays, roundMates, roundLive, visits, redemptions, reports, devices, pushTokens, notifications, memberships, requests, signIns, messages] =
     await Promise.all([
       ctx.runQuery(components.authEmail.verifiedEmails.getEmails, { userId }),
       ctx.db.query('plans').withIndex('by_creator', (q) => q.eq('creatorId', userId)).order('desc').take(500),
@@ -60,6 +60,8 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
       by('notifications', 1000),
       by('memberships', 50),
       by('requests', 200),
+      by('signIns', 10),
+      by('messages', 2000),
     ]);
 
   const data = {
@@ -67,12 +69,14 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
       `Alles, was mitda zu deinem Konto gespeichert hat. Stand: ${iso(Date.now())}. Zeiten sind in UTC.`,
       'Die Namen der Felder sind deutsch, einzelne Werte sind Kürzel aus der App (zum Beispiel „open“ für offen).',
       'Nicht enthalten, weil es nur auf deinem Gerät liegt: dein Zuhause für den Heimweg, deine Gast-Kennung, deine Einstellungen.',
-      'Nicht enthalten, aber auf Anfrage per Mail an hallo@mitda.de: die Kennung deiner Anmeldung mit Apple oder Google, Einträge im Sicherheitsprotokoll und, wenn du zum Team eines Places gehörst, das Änderungsprotokoll.',
-      'Andere Personen stehen hier nur, wo du sie in der App ohnehin siehst.',
+      'Nicht enthalten, aber auf Anfrage per Mail an hallo@mitda.de: die Kennung deiner Anmeldung mit Apple oder Google, Einträge im Sicherheitsprotokoll, Sperren und, wenn du zum Team eines Places gehörst, das Änderungsprotokoll.',
+      'Andere Personen stehen hier nur, wo du sie in der App ohnehin siehst. Bei Nachrichten stehen deshalb nur deine eigenen; unsere Antworten und die deines Teams liest du in der Unterhaltung in der App.',
     ],
     Konto: {
       Name: user.name,
       'E-Mail-Adressen': emails.map((e: { email: string }) => e.email),
+      // Apple and Google: the address the provider verified, kept per way in (docs/tech/AUTH.md "Linking").
+      Anmeldungen: signIns.map((s) => ({ Mit: s.method, 'E-Mail-Adresse': s.email, Seit: iso(s._creationTime) })),
       'Angelegt am': iso(user._creationTime),
       'Einrichtung abgeschlossen am': iso(user.setupDoneAt),
       Interessen: user.allInterests ? 'alle' : user.interests,
@@ -158,6 +162,21 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
     Geräte: devices.map((d) => ({ Plattform: d.platform, 'Zuletzt genutzt': iso(d.lastSeen), 'Als echtes Gerät bestätigt': d.attested ?? false })),
     'Mitteilungen aufs Handy': [...pushTokens, ...roundLive].map((p) => ({ Plattform: p.platform, 'Angemeldet am': iso(p._creationTime), Wofür: 'roundId' in p ? 'Runde auf dem Sperrbildschirm' : 'Push' })),
     'Mitteilungen in der App': notifications.map((n) => ({ Am: iso(n._creationTime), Art: n.kind, Über: n.title, Text: n.detail, 'Gelesen am': iso(n.readAt) })),
+    // Only what this person wrote: the other side's answers are theirs, and stay readable in the app's conversation.
+    'Meine Nachrichten': await all(messages, async (m) => {
+      const thread = await ctx.db.get(m.threadId);
+      const request = thread?.requestId && (await ctx.db.get(thread.requestId));
+      return {
+        Am: iso(m._creationTime),
+        'Unterhaltung mit mitda für': thread?.organizerId ? await named('organizers', thread.organizerId) : request ? request.venueName : undefined,
+        Per: m.via === 'mail' ? 'E-Mail' : 'App',
+        Absender: m.sender,
+        Betreff: m.subject,
+        'Geht um': m.about?.title,
+        Text: m.raw ?? m.body,
+        Anhänge: m.attachments?.map((a) => a.name),
+      };
+    }),
     'Mein Place': {
       Teams: await all(memberships, async (m) => ({ Place: await named('organizers', m.organizerId), Rolle: m.role, Seit: iso(m._creationTime) })),
       Anfragen: requests.map((r) => ({

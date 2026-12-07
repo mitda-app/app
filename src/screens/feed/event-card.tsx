@@ -9,6 +9,7 @@ import Animated, { interpolate, useAnimatedStyle, useReducedMotion, useSharedVal
 import { api } from '@convex/_generated/api';
 import { dealFor, fitsAge } from '@convex/lib/age';
 import type { Reason } from '@convex/lib/rank';
+import { endingSoon } from '@convex/lib/span';
 import { Badge } from '@/components/badge';
 import { cardSurface } from '@/components/card';
 import { CardFrame, DealHem, DealLine, EventMeta, stubLine, stubOf, useLargeText, type Teaser } from '@/components/card-frame';
@@ -38,6 +39,14 @@ import { count, learn, useTip } from '@/utils/tips';
 export type FeedItem = FunctionReturnType<typeof api.feed.list>[number];
 export type FeedPlace = FunctionReturnType<typeof api.feed.places>[number];
 export type { Teaser };
+
+/** A long run (an exhibition) on one of its many days, not its opening: a row of the day (`feed.list` with `long`). */
+export const everyDay = (x: FeedItem) => x.longUntil != null && (x.endsAt != null || x.runsUntil != null);
+/**
+ * What may be a card of a rail, a pick or the lead: every event, but a long run only in its last 14 days
+ * (`endingSoon`), where its card says "Nur noch bis 20.12." (`PickCard`). Otherwise it would fill the rails for months.
+ */
+export const inRail = (x: FeedItem, now: number) => !everyDay(x) || endingSoon(x.longUntil, now);
 
 /**
  * The teaser this viewer gets (docs/tech/AGE.md): the deal, its alcohol-free variant when too young, or none.
@@ -337,7 +346,7 @@ export const PickCard = memo(function PickCard({
       categories={item.categories}
       line={
         event
-          ? [stubLine(event), event.place?.name, event.place?.town].filter(Boolean).join(' · ')
+          ? [everyDay(event) ? t('feed.lastDays', { date: formatDayMonth(event.longUntil!) }) : stubLine(event), event.place?.name, event.place?.town].filter(Boolean).join(' · ')
           : [placeMeta(item as FeedPlace, tz), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
       }
       reason={reason ? <ReasonLine reason={reason} lines={1} /> : null}

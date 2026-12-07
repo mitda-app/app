@@ -46,7 +46,7 @@ export function EditName() {
   const [typed, setTyped] = useState<string>();
   const name = typed ?? me?.name ?? '';
   return (
-    <EditSheet title={t('account.name')} busy={busy} error={error} onSubmit={() => (name.trim() ? (nameRefused(name) ? fail(nameRefused(name)!) : save({ name })) : fail(t('account.nameMissing')))}>
+    <EditSheet title={t('account.name')} busy={busy} error={error} onSubmit={() => (name.trim() ? (nameRefused(name, true) ? fail(nameRefused(name, true)!) : save({ name })) : fail(t('account.nameMissing')))}>
       <Section>
         <Field
           label={t('setup.nameAsk')}

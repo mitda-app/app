@@ -46,7 +46,7 @@ import { pull } from '@/utils/pull';
 import { useTip } from '@/utils/tips';
 
 import { AgeCard } from './age-card';
-import { FeedRow, FeedSkeleton, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
+import { everyDay, FeedRow, FeedSkeleton, inRail, LeadCard, PickCard, teaserFor, type FeedItem, type FeedPlace } from './event-card';
 import { FLAGS, dayOf, dayOptions, filterLabels, heroTitle, isEvening, pickRange, placeIn, placeLabel, rangesAt, resetAll, setKind, timeGroup } from './filters';
 import { PlanBar } from './plan-bar';
 import { WelcomeCard } from './welcome-card';
@@ -77,9 +77,6 @@ type Row =
   /** The end of a capped places list: all of them ("Orte" picked). */
   | { type: 'more' }
   | { type: 'empty' };
-
-/** A long run on one of its many days (not its opening): a row of the day, never a lead, a pick or a rail card. */
-const everyDay = (x: FeedItem) => x.longUntil != null && (x.endsAt != null || x.runsUntil != null);
 
 // The "Für dich" rail: the best of the day next to the lead. With the age card it is a rail from one pick on.
 /** Our page first, with the post lit up there; a city link has no page of ours, so it opens the post. */
@@ -283,7 +280,8 @@ export function Feed() {
       if (rest.length > 0) list.push({ type: 'header', title: placesTitle, places: true });
       for (const place of rest.slice(0, PLACES_LIST)) list.push({ type: 'row', item: place });
       if (rest.length > PLACES_LIST) list.push({ type: 'more' });
-      const soon = (next ?? []).filter((x) => !everyDay(x)).slice(0, RAIL_MAX);
+      // An exhibition only in its last two weeks ("Nur noch bis …"), as on every rail.
+      const soon = (next ?? []).filter((x) => inRail(x, now)).slice(0, RAIL_MAX);
       if (soon.length) list.push({ type: 'soon', items: soon });
       if (askAge) list.push({ type: 'age' });
       list.push({ type: 'surprise' });

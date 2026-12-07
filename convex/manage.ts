@@ -5,6 +5,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import { internal } from './_generated/api';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { approvedEdit } from './admin';
+import { markLongRun } from './lib/longRun';
 import { audit, gateManager as gate, isTrusted, limitCreates, marksUnseen, needsReview, optionalUser, PARTNER_TERMS, requireRole, TRUST_AFTER } from './lib/access';
 import { claim, formState } from './lib/awareness';
 import { dealPhase, publicDeal, shadowedBy } from './lib/deals';
@@ -348,6 +349,9 @@ type PlacePatch = Partial<Pick<Doc<'places'>, 'name' | 'address' | 'categories' 
 export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'places'>, args: PlacePatch, detail?: string) {
   if (args.priceLevel !== undefined) checkPriceLevel(args.priceLevel);
   if (args.hours && !validHours(args.hours)) throw new ConvexError('bad hours');
+  // A link guests are sent to is not a new venue's to set (it could point anywhere and nothing reviews it): we set it
+  // for them, like the website, until their entries go live at once. The phone number is theirs from the start.
+  if (args.bookingUrl !== undefined && needsReview(access)) throw new ConvexError('forbidden');
   const name = args.name === undefined ? p.name : text(args.name, 2, 80, 'bad name');
   const address = args.address === undefined ? p.address : text(args.address, 5, 200, 'bad address');
   const changed = name !== p.name || address !== p.address;
@@ -375,7 +379,7 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
     ...(args.setting && { setting: args.setting }),
     ...(args.priceLevel !== undefined && { priceLevel: args.priceLevel }),
     ...(args.tags && { tags: labels(args.tags, 20, 'bad tags') }),
-    // Live at once: they show only as "Reservieren" on the Place's own deal, which has its own review.
+    // Live at once (the link only from a venue we no longer review, see above): "Reservieren" on the Place's own deals.
     ...(args.bookingUrl !== undefined && { bookingUrl: checkUrl(args.bookingUrl ?? undefined) }),
     ...(args.phone !== undefined && { phone: checkPhone(args.phone ?? undefined) }),
     ...claimed,
@@ -476,6 +480,7 @@ export const createEvent = mutation({
       source: 'organizer',
       verifiedAt: Date.now(),
     });
+    await markLongRun(ctx, eventId);
     if (args.description?.trim()) await translateLater(ctx, 'events', eventId);
     await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
     await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
@@ -511,6 +516,7 @@ export const updateEvent = mutation({
       ...(approving && { unseen: undefined }),
       verifiedAt: Date.now(),
     });
+    await markLongRun(ctx, e._id);
     if (described) await translateLater(ctx, 'events', e._id);
     if (access.asAdmin) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source
     await noteOrigins(ctx, e, access.asAdmin ? 'admin' : 'venue');
@@ -665,18 +671,29 @@ export const resumeDeal = internalMutation({
 /**
  * Daily, when the night is over: a deal past its last date is switched off, so nothing lists it as running; its row
  * on "Heute" says "Abgelaufen". Guests never got it anyway (`dealValidAt`).
- * shortcut: the first 1000 active deals across all cities, as the feed reads them; add a city to deals past that.
+ * Every active deal, a page at a time (the next page is its own run). Only a deal with a last date costs a read, of
+ * its place, once per place; the cities' time zones are read once per page.
  */
 export const endDeals = internalMutation({
-  args: {},
-  handler: async (ctx) => {
+  args: { cursor: v.optional(v.string()) },
+  handler: async (ctx, { cursor }) => {
     const now = Date.now();
-    const active = await ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(1000);
-    for (const d of active) {
-      if (d.validToDate !== undefined && dealPhase(d, now, await dealTz(ctx, d)) === 'ended') await ctx.db.patch(d._id, { status: 'paused' });
+    const page = await ctx.db
+      .query('deals')
+      .withIndex('by_status', (q) => q.eq('status', 'active'))
+      .paginate({ cursor: cursor ?? null, numItems: END_PAGE });
+    const zones = new Map((await ctx.db.query('cities').take(200)).map((c) => [c._id as string, c.timezone]));
+    const places = new Map<string, Promise<Doc<'places'> | null>>();
+    const placeOf = (id: Id<'places'>) => places.get(id) ?? places.set(id, ctx.db.get(id)).get(id)!;
+    for (const d of page.page) {
+      if (d.validToDate === undefined) continue;
+      const tz = zones.get((await placeOf(d.placeId))?.cityId ?? '') ?? CITY_TZ;
+      if (dealPhase(d, now, tz) === 'ended') await ctx.db.patch(d._id, { status: 'paused' });
     }
+    if (!page.isDone) await ctx.scheduler.runAfter(0, internal.manage.endDeals, { cursor: page.continueCursor });
   },
 });
+const END_PAGE = 500;
 
 export const deleteDeal = mutation({
   args: { organizerId: v.string(), dealId: v.string() },

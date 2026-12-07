@@ -7,6 +7,7 @@ import type { Doc, Id } from './_generated/dataModel';
 import type { MutationCtx } from './_generated/server';
 import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
+import { markLongRun } from './lib/longRun';
 import { isClaimable } from './lib/access';
 import { MAX_VOTE_ROWS } from './lib/plan';
 
@@ -98,6 +99,7 @@ export async function mergeEvents(ctx: MutationCtx, loserId: Id<'events'>, winne
     // The public one stays public: a draft that wins over a live duplicate goes live with it.
     ...(loser.status === 'published' && winner.status === 'draft' && { status: 'published' as const, review: undefined }),
   });
+  await markLongRun(ctx, winnerId); // it may have taken the loser's end
   await ctx.db.patch(loserId, { status: 'hidden', review: undefined, reviewNote: `Doppelt: ${winner.title}` });
   if (winner.description === undefined && loser.description !== undefined && !loser.descriptionAlt) await translateLater(ctx, 'events', winnerId);
   await eventChanged(ctx, winner);

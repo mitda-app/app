@@ -4,7 +4,7 @@ import { text } from './manage.ts';
 import { checkPublicName } from './names.ts';
 import { PICK_STEPS } from './picks.ts';
 import { USE_STEPS } from './pulse.ts';
-import { DAY, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
+import { DAY, endOf, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
 import { isToken } from './token.ts';
 
 // shortcut: hard cap instead of the per-IP rate limit from SHARING.md (Convex functions don't see the IP); add an HTTP-action limiter when abuse shows up.
@@ -68,17 +68,35 @@ export type Viewer = { userId: string | null; guestToken?: string };
 export const owns = (doc: { creatorId?: string; creatorGuest?: string; managers?: readonly string[] }, { userId, guestToken }: Viewer) =>
   (!!userId && doc.creatorId === userId) || (!!guestToken && (doc.creatorGuest === guestToken || !!doc.managers?.includes(guestToken)));
 
-/** How many a plan keeps of each: devices that came in by the manage link, and manage links that still work. */
+/** How many devices that came in by a manage link a plan keeps. */
 export const MAX_MANAGERS = 5;
-export const MAX_MANAGE_KEYS = 3;
 /** `list` with `item` in front, once, cut to `max`: the oldest falls out. */
 export const newest = (list: readonly string[] | undefined, item: string, max: number) => [item, ...(list ?? []).filter((x) => x !== item)].slice(0, max);
+
+type Managed = { manageHashes?: readonly string[]; managers?: readonly string[] };
+/**
+ * A new manage link ends everything before it ("Link zurücksetzen"): only its key works, and every device that came in
+ * by an earlier link is out. The device that asks stays when it is one of those, or it would lock itself out.
+ */
+export const newManageLink = (plan: Managed, hash: string, device?: string) => ({ manageHashes: [hash], managers: device && plan.managers?.includes(device) ? [device] : [] });
+/** Opening a manage link: the key is spent (it works once) and the device is in. Null for a wrong or used key. */
+export const spendManageKey = (plan: Managed, hash: string, device: string) =>
+  plan.manageHashes?.includes(hash) ? { manageHashes: plan.manageHashes.filter((h) => h !== hash), managers: newest(plan.managers, device, MAX_MANAGERS) } : null;
+
+/** An event stop of an evening is on at its own time: from the event's start to its end, never a time the client made up. */
+export const duringEvent = (at: number, event: { startsAt: number; endsAt?: number | null }) => at >= event.startsAt && at <= endOf(event);
 
 // --- The life of a plan (Pläne tab): collected → voting → fixed → over. Pure, shared by server and client. ---
 // Not the event's end (`endOf`): a plan, list or round stays "on" this long after its start, so a long night still counts.
 const OVER_AFTER_MS = 6 * HOUR;
 /** An evening is over 6 h after it started: the same cut as lists and rounds. */
 export const isOver = (startsAt: number, now: number) => startsAt < now - OVER_AFTER_MS;
+/**
+ * When a saved event is over: 6 h after its start like an evening, or at its own end when that is later. An exhibition
+ * that opened last week and runs until next month is still on, so a list keeps it (convex/lists.ts).
+ */
+export const overAt = (e: { startsAt: number; endsAt?: number | null }) => Math.max(e.startsAt + OVER_AFTER_MS, endOf(e));
+export const isOverEvent = (e: { startsAt: number; endsAt?: number | null }, now: number) => overAt(e) < now;
 
 // --- "Wann?": a place has no time of its own, so a plan with a place carries the evening (`plans.at`). ---
 /** Today 20:00 in the city, or the next full hour once that has passed. */

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { IDEAS } from '@convex/lib/search';
 import { HOUR } from '@convex/lib/time';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
@@ -20,11 +21,6 @@ import { haptic } from '@/utils/haptics';
 
 import { forgetSearch, setRecentSearches, useRecentSearches } from './recents';
 
-/**
- * "Probier mal": plain words the category chips don't reach. German whatever the app's language, because they are
- * searched in what Places write. `drinks`: never offered to a known under-18 (a Kneipe is a bar).
- */
-const IDEAS: { word: string; drinks?: true }[] = [{ word: 'Karaoke' }, { word: 'Flohmarkt' }, { word: 'Open Mic' }, { word: 'Kneipenquiz', drinks: true }, { word: 'Tischkicker' }];
 const WORDS = IDEAS.map((x) => x.word);
 
 /** Where the search is narrowed to, as the search itself sends it. */

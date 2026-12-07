@@ -119,20 +119,23 @@ export function geocodeUrl(text: string, near?: LatLng) {
   return `/api/v1/geocode?${q}`;
 }
 
+/** The search starts this long before the moment: far enough to find the last ride before it, short enough for the planner's timeout. */
+const BEFORE_MS = 4 * HOUR;
+
 /**
  * What to ask the planner for the moment `at`: departures from `since`, "tonight" until `end`, searched until `until`.
- * The night starts at noon, so the last one before `at` is found too. Up to 06:00 (where the app's nights end) `at`
- * belongs to the night before: a club night until 05:00 still has last evening's last connection. Once that night is
- * over (`end` <= `since`) nothing counts as tonight and only the morning is searched.
+ * Evening and night (noon to 03:00): from up to four hours before the moment, so the last ride before it is found
+ * too, until a few hours into the morning. Morning (03:00 to noon, also a club night's end at 05:00): the night is
+ * over, nothing counts as tonight (`end` = `since`), and the answer is the next ride without a deadline.
  */
 export function wayWindow(at: number, now: number, tz: string) {
-  const w = wallClock(at, tz);
-  const end = fromWallClock(w.y, w.m, w.h >= 6 ? w.d + 1 : w.d, NIGHT_END_HOUR, tz);
   // Five minutes back: a phone's clock that runs behind must not lose the tram leaving now.
   const floor = now - 5 * MIN;
   const moment = Math.max(at, floor);
-  const since = Math.max(floor, Math.min(moment, end - 15 * HOUR));
-  return { at: moment, since, end: Math.max(end, since), until: Math.max(end, moment) + MORNING_MS };
+  const h = wallClock(moment, tz).h;
+  if (h >= NIGHT_END_HOUR && h < 12) return { at: moment, since: moment, end: moment, until: moment + MORNING_MS };
+  const end = nightEnd(moment, tz);
+  return { at: moment, since: Math.max(floor, moment - BEFORE_MS), end, until: end + MORNING_MS };
 }
 
 /** 'HH:mm' on the clock in `tz`, the first time at or after `anchor`: what a picked time of day means. */

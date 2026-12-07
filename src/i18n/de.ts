@@ -63,6 +63,8 @@ export const de = {
     until: 'bis %{when}',
     // A long run (an exhibition) on a day it is open, before the price: "läuft noch bis 11.1.".
     runsUntil: 'läuft noch bis %{date}',
+    // The same run on a rail card, which it only gets in its last 14 days.
+    lastDays: 'Nur noch bis %{date}',
     sample: 'Beispieldaten',
     weatherRain: 'Regen erwartet',
     weatherSun: 'Perfektes Wetter',
@@ -756,6 +758,7 @@ export const de = {
       groupTooSmall: 'Dafür seid ihr noch zu wenige. Hol noch wen dazu.',
       limitReached: 'Den hattest du schon. In der Deal-Box steht, wann er wieder geht.',
       soldOut: 'Der Deal ist gerade weg. Schau später noch mal.',
+      trialLimit: 'Drei Probeläufe pro Abend und Place, mehr geht nicht. Morgen wieder.',
       rateLimited: 'Das war viel in kurzer Zeit. Probier’s in einer Stunde noch mal.',
       claimExpired: 'Die 15 Minuten sind um. Sicher dir den Deal noch mal.',
       tooFar: 'Du bist nicht vor Ort. Aktivier den Deal, wenn du da bist.',

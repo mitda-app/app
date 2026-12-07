@@ -6,7 +6,7 @@ import { t } from '@/i18n';
 import { formatTime } from '@/utils/format';
 
 import { HeimwegLive } from '../../modules/heimweg-live';
-import { androidSpec, isOver, liveUrl, parseHeimwegPush, startable, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
+import { androidSpec, isOver, liveUrl, parseHeimwegPush, sameReminder, startable, type HeimwegAttributes, type HeimwegState } from './heimweg-core';
 import { heimwegRefs, saveRef } from './heimweg-refs';
 import { clearSaved, LIVE_URL, loadSaved, save } from './heimweg-store';
 import { handleRoundPush } from './round-live';
@@ -34,9 +34,10 @@ if (HeimwegLive && requireOptionalNativeModule('ExpoTaskManager')) {
     if (!msg) return;
     if ('end' in msg) return endHeimweg();
     if (!msg.go) return updateHeimweg(msg.state, msg.target);
-    // Time to leave. The live notification says so itself (its alarm switched it); where it is not up (never started,
-    // swiped away), a plain one does. It opens the page's way home, like the reminder's other pushes (src/utils/push.ts).
-    if (HeimwegLive?.isActive()) return updateHeimweg(msg.state, msg.target);
+    // Time to leave. The live notification says so itself (its alarm switched it); where it is not up for this
+    // reminder (never started, swiped away, or it shows another reminder's way), a plain one does. It opens the page's
+    // way home, like the reminder's other pushes (src/utils/push.ts).
+    if (HeimwegLive?.isActive() && sameReminder(loadSaved()?.target, msg.target)) return updateHeimweg(msg.state, msg.target);
     await Notifications.scheduleNotificationAsync({
       content: { title: msg.go.title, body: msg.go.body, data: msg.target ? { url: `${msg.target}?heim=1` } : {} },
       trigger: { channelId: 'default' },
@@ -66,7 +67,7 @@ async function updateHeimweg(state: HeimwegState, target?: string): Promise<void
   const saved = loadSaved();
   if (saved) {
     // One Heimweg at a time: another reminder's state never lands in the one that is showing.
-    if (saved.target && target && saved.target !== target) return;
+    if (!sameReminder(saved.target, target)) return;
     // A notification the user dismissed stays dismissed (Live Update rule): then this is the end.
     if (post(saved.attrs, state, true, saved.target)) save({ ...saved, state });
     else clearSaved();

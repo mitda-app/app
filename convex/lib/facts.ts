@@ -56,6 +56,8 @@ export type PlaceCard = ImageForm & {
   /** For "Reservieren" on a deal with the rule "Nur mit Reservierung": the Place or an admin sets them, nothing is guessed. */
   bookingUrl: string | null;
   phone: string | null;
+  /** Whether this side may set the booking link: an admin, or a venue whose entries go live at once. A new venue's is ours to set. */
+  canBook: boolean;
   /** Live signals only; the waiting ones are in `awarenessPending`. */
   awareness: string[];
   awarenessPending: string[];

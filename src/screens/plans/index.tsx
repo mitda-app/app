@@ -5,7 +5,7 @@ import { useWindowDimensions, View } from 'react-native';
 import Animated, { useAnimatedRef } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { isOver, isTonight, leading, nextUp, planState } from '@convex/lib/plan';
+import { isOverEvent, isTonight, leading, nextUp, planState } from '@convex/lib/plan';
 import { rank } from '@convex/lib/rank';
 import { CLAIM_MS } from '@convex/lib/redeem';
 import { CITY_TZ, EVENING_H, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
@@ -193,7 +193,7 @@ export function PlansScreen() {
   const asking = (rounds ?? []).filter((r) => r.requests > 0);
   const waiting = (rounds ?? []).filter((r) => r.my === 'pending');
   const savedCount = (lists ?? []).reduce((n, l) => n + l.count, 0);
-  const saved: PosterItem[] = [...new Map((lists ?? []).flatMap((l) => l.preview).map((x) => [x._id, x])).values()].filter((x) => x.startsAt == null || !isOver(x.startsAt, now)).slice(0, SAVED_SHOWN);
+  const saved: PosterItem[] = [...new Map((lists ?? []).flatMap((l) => l.preview).map((x) => [x._id, x])).values()].filter((x) => x.startsAt == null || !isOverEvent({ startsAt: x.startsAt, endsAt: x.endsAt }, now)).slice(0, SAVED_SHOWN);
 
   // Nothing planned, collected or saved: the tab offers a start instead (PRODUCT: useful to one person alone).
   const starter = ready && fixed.length + asking.length + waiting.length + voting.length + trayCount + savedCount + (evenings?.length ?? 0) === 0;

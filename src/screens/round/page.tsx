@@ -59,9 +59,10 @@ export function RoundPage({ id }: { id: string }) {
   // Nothing for this viewer: usually the round is gone. But rounds show themselves only to people who said their age
   // (and are 14 or older), so someone who signed in from a round link gets the question, not "gone". Answered, the
   // round appears by itself.
-  // The account's answer decides, as on the server; one given on this device as a guest is on its way there (`useAge`).
+  // The account's answer decides, as on the server. One given on this device as a guest is on its way there (`useAge`)
+  // and may never arrive ('age locked', offline): the question shows meanwhile, and the round replaces it by itself.
   const onAccount = !!(me?.birthYear && me.birthMonth);
-  const why = me === undefined ? undefined : !me ? 'gone' : !onAccount ? (age === undefined ? 'age' : undefined) : age !== undefined && age < MEET_MIN_AGE ? 'young' : 'gone';
+  const why = me === undefined ? undefined : !me ? 'gone' : !onAccount ? 'age' : age !== undefined && age < MEET_MIN_AGE ? 'young' : 'gone';
   const state = shown ? 'round' : shown === undefined || !why ? 'loading' : why;
   return (
     <Swap id={state} style={{ flex: 1 }}>
@@ -149,14 +150,6 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
       cancel: t('common.cancel'),
       onConfirm: () => void run(() => kick({ roundId: round._id, userId: who._id }), { done: t('social.rounds.done.kicked', { name: who.name }) }),
     });
-  // A yes can come back as "gone" (`false`): the person took the request back, or may not be in this round.
-  const accept = (r: { _id: Id<'roundMembers'>; name: string }) => {
-    let ok: unknown;
-    return run(async () => {
-      ok = await answer({ memberId: r._id, accept: true });
-    }).then((ran) => ran && toast.show(t(ok === false ? 'social.rounds.error.unknownRequest' : 'social.rounds.done.accepted', { name: r.name })));
-  };
-
   const mine = me?.say ?? null;
   const here = mine === 'here';
   // "Bin daheim" leads once the evening winds down, and stays when the other messages are over.
@@ -240,7 +233,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
                     label={t('social.rounds.yes')}
                     accessibilityLabel={t('social.rounds.yesLabel', { name: r.name })}
                     disabled={busy}
-                    onPress={() => void accept(r)}
+                    onPress={() => run(() => answer({ memberId: r._id, accept: true }), { done: t('social.rounds.done.accepted', { name: r.name }) })}
                   />
                 </View>
               }

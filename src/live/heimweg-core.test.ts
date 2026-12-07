@@ -5,7 +5,7 @@ import { test } from 'node:test';
 
 import { CITY_TZ } from '../../convex/lib/time.ts';
 import { de } from '../i18n/live.ts';
-import { androidSpec, endsAt, isOver, labels, liveUrl, parseHeimwegPush, parseSaved, parseState, startable, type HeimwegState } from './heimweg-core.ts';
+import { androidSpec, endsAt, isOver, labels, liveUrl, parseHeimwegPush, parseSaved, parseState, sameReminder, startable, type HeimwegState } from './heimweg-core.ts';
 
 const at = (s: string) => Date.parse(`2026-11-27T${s}:00+01:00`);
 const STATE: HeimwegState = { departs: at('23:35'), leaveAt: at('23:21'), stop: 'Bf Mitte', lines: 'RB30 › RB2', walkMin: 14, status: 'ok', live: true };
@@ -88,6 +88,13 @@ test('liveUrl: a tap lands on the page’s way home; startable: the departure is
   assert.ok(startable(STATE, at('20:00')));
   assert.ok(!startable(STATE, at('15:00')));
   assert.ok(!startable(STATE, at('23:36')));
+});
+
+test('sameReminder: another reminder never lands in the surface that is showing', () => {
+  assert.ok(sameReminder('/e/a', '/e/a'));
+  assert.ok(!sameReminder('/e/a', '/e/b'));
+  assert.ok(sameReminder(undefined, '/e/b')); // started by an older build
+  assert.ok(sameReminder('/e/a', undefined)); // sent by an older backend
 });
 
 test('parseSaved round-trips and drops broken storage', () => {

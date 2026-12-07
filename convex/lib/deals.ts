@@ -2,7 +2,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import type { QueryCtx } from '../_generated/server';
 import { dealAgeMin } from './age.ts';
 import { dealCap, guestLimit } from './redeem.ts';
-import { feedWindow, fromWallClock, hhmm, localDate, MIN, NIGHT_CUT_H, nightOf, wallClock } from './time.ts';
+import { feedWindow, fromWallClock, localDate, MIN, NIGHT_CUT_H, nightOf, wallClock } from './time.ts';
 
 /** When a deal runs. Dates may arrive as null (the client's copy of `publicDeal`). */
 export type DealWindow = {
@@ -38,8 +38,19 @@ export function pickDeal<T extends DealWindow & { _creationTime: number }>(deals
  * one (that one may not have begun), then the newer. With a time at hand use `dealAt`.
  */
 export async function activeDeal(ctx: QueryCtx, placeId: Id<'places'>) {
-  const deals = await activeDeals(ctx, placeId);
-  return deals.sort((a, b) => Number(dated(a)) - Number(dated(b)) || b._creationTime - a._creationTime)[0] ?? null;
+  return standingDeal(await activeDeals(ctx, placeId));
+}
+
+/** `activeDeal`'s choice from a place's active deals that are already read. */
+export function standingDeal<T extends DealWindow & { _creationTime: number }>(deals: readonly T[]): T | null {
+  return [...deals].sort((a, b) => Number(dated(a)) - Number(dated(b)) || b._creationTime - a._creationTime)[0] ?? null;
+}
+
+/** Active deals by their place, from one read of them all: what `pickDeal` and `standingDeal` choose from. */
+export function byPlace<T extends { placeId: string }>(deals: readonly T[]) {
+  const out = new Map<string, T[]>();
+  for (const d of deals) out.set(d.placeId, [...(out.get(d.placeId) ?? []), d]);
+  return out;
 }
 
 /** The place's deal that is valid at `ms`, else null: what a card at that time shows. */
@@ -56,26 +67,26 @@ export async function dealOn(ctx: QueryCtx, placeId: Id<'places'>, ms: number, t
   return pickDeal(deals, ms, tz) ?? deals.filter((d) => dealPhase(d, ms, tz) === null).sort(byPriority)[0] ?? null;
 }
 
+const CUT = NIGHT_CUT_H * 60;
+const minutes = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
+
 /**
- * The day a deal counts `ms` to, or null outside its hours. The hours after midnight belong to the evening before: in a
- * window that wraps ("20:00"–"02:00"), and for a deal without an end, which runs to the end of the night (06:00) like
- * everything else here. A deal without a start begins where the night before ends.
+ * The day a deal counts `ms` to, or null outside its hours. A deal's day is the night (06:00 to 06:00, like everything
+ * else here): the hours after midnight belong to the evening before, whatever the window ("Di 20:00–02:00" and
+ * "Sa 00:30–04:00" both run in that weekday's night). A missing start or end is 06:00, so a deal without an end runs
+ * to the end of the night. Only a window across 06:00 itself ("20:00–08:00") reaches into the next night's morning.
  */
 function dealDay(deal: DealWindow, ms: number, tz: string) {
   const w = wallClock(ms, tz);
-  const at = hhmm(w.h * 60 + w.min);
-  const { validFromTime: from, validToTime: to } = deal;
-  let early: boolean;
-  if (from && to) {
-    const wraps = from > to;
-    if (wraps ? at < from && at > to : at < from || at > to) return null;
-    early = wraps && at <= to;
-  } else {
-    early = w.h < NIGHT_CUT_H;
-    if (from && !early && at < from) return null;
-    if (to && (early || at > to)) return null;
-  }
-  const noon = fromWallClock(w.y, w.m, w.d - (early ? 1 : 0), 12, tz);
+  // Minutes on the night's own clock: 06:00 = 360 … 05:59 = 1799.
+  const onNight = (m: number) => (m < CUT ? m + 1440 : m);
+  const at = onNight(w.h * 60 + w.min);
+  const from = deal.validFromTime ? onNight(minutes(deal.validFromTime)) : CUT;
+  const to = deal.validToTime ? (minutes(deal.validToTime) === CUT ? CUT + 1440 : onNight(minutes(deal.validToTime))) : CUT + 1440;
+  // The morning after 06:00 of a window that began the night before.
+  const morning = from > to && at <= to;
+  if (from <= to ? at < from || at > to : at < from && !morning) return null;
+  const noon = fromWallClock(w.y, w.m, w.d - (w.h < NIGHT_CUT_H ? 1 : 0) - (morning ? 1 : 0), 12, tz);
   return { date: localDate(noon, tz), weekday: wallClock(noon, tz).weekday };
 }
 
@@ -149,6 +160,7 @@ export function publicDeal(deal: Doc<'deals'>, place?: Pick<Doc<'places'>, 'book
 export function dealTeaser(deal: Doc<'deals'>) {
   const d = publicDeal(deal);
   return {
+    _id: d._id, // "Fast weg" is read by the deal the card shows (convex/live.ts)
     title: d.title,
     firstTier: d.tiers[0] ?? null,
     ageMin: d.ageMin,

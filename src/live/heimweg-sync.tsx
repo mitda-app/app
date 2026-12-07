@@ -3,7 +3,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 import { api } from '@convex/_generated/api';
 import { toHeimwegState } from '@convex/lib/reminder';
-import { MIN } from '@convex/lib/time';
+import { DAY, MIN } from '@convex/lib/time';
 
 import { useNow } from '@/hooks/use-now';
 
@@ -45,6 +45,12 @@ function One({ target, r }: { target: string; r: Ref }) {
     planHomeNudge(target, null);
     if (r.activity) run(async () => (activeHeimweg()?.id === r.activity ? endHeimweg() : undefined));
   }, [server, target, r.activity]);
+
+  // The event moved and the reminder with it: the device follows, so the card opens on the moment it is for now.
+  const at = server?.at;
+  useEffect(() => {
+    if (at !== undefined && at !== r.at) saveRef(target, { ...r, at, until: Math.max(r.until, at + DAY) });
+  }, [at, r, target]);
 
   // "Gut heimgekommen?" (home-nudge.tsx) at the expected arrival, plus the walk from the stop. Walking home or no
   // connection tonight: no time to know, no nudge.

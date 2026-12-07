@@ -10,6 +10,7 @@ import { allPlaces, decide as review, eventOut } from './admin';
 import { eventChanged } from './changes';
 import { townIdFor } from './cities';
 import { announce } from './follows';
+import { markLongRun } from './lib/longRun';
 import { audit, ensureHouse, requireAdmin } from './lib/access';
 import { checkDescription } from './lib/description';
 import { claimKey, clearClaim } from './lib/inbox';
@@ -134,6 +135,7 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
   // Who set what is written down now: the find's `fact` moves on with the source, the event may not.
   const origins = { ...originsOf(eventFacts(doc, { fact: f, reader: source.reader, nightAge: nightAge(place) })), ...(said !== undefined && { description: 'admin' }) };
   const eventId = await ctx.db.insert('events', { ...doc, origins });
+  await markLongRun(ctx, eventId);
   if (description) await translateLater(ctx, eventId);
   await findStockPhoto(ctx, [{ table: 'events', id: eventId }]);
   await mirrorImages(ctx, [{ table: 'events', id: eventId }]);
@@ -156,6 +158,7 @@ async function follow(ctx: MutationCtx, source: Source, find: Find, event: Doc<'
   }
   if (event.review === 'pending' || (source.auto && isPublic(event) && !wouldNotify(event, f))) {
     await ctx.db.patch(event._id, { ...applied(event, f, fields), origins: marked(event.origins, factsOf(fields), source.reader === 'llm' ? 'ai' : 'source'), verifiedAt: Date.now() });
+    await markLongRun(ctx, event._id);
     await ctx.db.patch(find._id, { ...settle, ...(isPublic(event) && { autoAt: Date.now(), autoWhat: fields.join(',') }), ...(find.ask === 'change' && noAsk) });
     await eventChanged(ctx, event);
     return null;
@@ -686,6 +689,7 @@ export const saveEvent = mutation({
     const retell = said !== undefined && fields.description !== old?.description; // the translation follows the text
     if (!old) {
       const id = await ctx.db.insert('events', { cityId: city, ...fields, source: 'manual', status: 'published' });
+      await markLongRun(ctx, id);
       if (retell) await translateLater(ctx, id);
       await findStockPhoto(ctx, [{ table: 'events', id }]);
       await announce(ctx, 'events', id);
@@ -693,6 +697,7 @@ export const saveEvent = mutation({
       return id;
     }
     await ctx.db.patch(old._id, fields);
+    await markLongRun(ctx, old._id);
     if (retell) await translateLater(ctx, old._id);
     await noteEdit(ctx, old);
     await noteOrigins(ctx, old, 'admin');
@@ -734,6 +739,7 @@ export const decide = mutation({
       const event = find.eventId ? await ctx.db.get(find.eventId) : null;
       if (yes && event && find.fact) {
         await ctx.db.patch(event._id, { ...applied(event, find.fact, differs(event, find.fact)), verifiedAt: Date.now() });
+        await markLongRun(ctx, event._id);
         await noteOrigins(ctx, event, 'admin'); // an admin looked at the source's value and took it
         await eventChanged(ctx, event);
       }

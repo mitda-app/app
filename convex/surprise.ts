@@ -1,13 +1,12 @@
 import { v } from 'convex/values';
 
-import type { Doc } from './_generated/dataModel';
 import { query } from './_generated/server';
 import { eventRow, eventsIn, placeRow } from './feed';
 import { followedIds } from './follows';
 import { authUserId } from './lib/access';
 import { fitsAge } from './lib/age';
 import { cityBySlug } from './lib/city';
-import { dealValidAt } from './lib/deals';
+import { byPlace, pickDeal } from './lib/deals';
 import { dealUntil, nightClock } from './lib/evening';
 import { confirmedHours, covers, spans, type Hours } from './lib/hours';
 import { proofOf } from './lib/hype';
@@ -65,14 +64,11 @@ export const build = query({
       cityWalks(ctx, city._id),
     ]);
     const published = new Map(places.map((p) => [p._id as string, p]));
-    // A place's first active deal, as lib/deals.ts activeDeal picks it.
-    const deals = new Map<string, Doc<'deals'>>();
-    for (const d of active) if (published.has(d.placeId) && !deals.has(d.placeId)) deals.set(d.placeId, d);
-    // A deal counts when it is valid then and its smallest tier fits the group. shortcut: ignores the deal's age rule.
-    const dealAt = (placeId: string | undefined) => (ms: number) => {
-      const d = placeId ? deals.get(placeId) : null;
-      return !!d && dealValidAt(d, ms, tz) && d.tiers.some((t) => t.minGroupSize <= args.groupSize);
-    };
+    // Every active deal of each published place; the one guests get at a time is `pickDeal`'s (lib/deals.ts).
+    const deals = byPlace(active.filter((d) => published.has(d.placeId)));
+    const dealOf = (placeId: string | undefined, ms: number) => pickDeal((placeId && deals.get(placeId)) || [], ms, tz);
+    // A deal counts when it is the place's deal then and its smallest tier fits the group. shortcut: ignores the deal's age rule.
+    const dealAt = (placeId: string | undefined) => (ms: number) => !!dealOf(placeId, ms)?.tiers.some((t) => t.minGroupSize <= args.groupSize);
 
     // Opening hours in minutes since the night's midnight (lib/hours.ts), read once per place. Unknown hours: lib/surprise.ts decides.
     const openOf = (hours: Hours | undefined) => {
@@ -150,13 +146,11 @@ export const build = query({
         evening.stops.map(async (s) => {
           if (s.kind === 'place') {
             const p = published.get(s.id)!;
-            const d = deals.get(s.id) ?? null;
-            return { kind: 'place' as const, ...base(s, s.id), place: await placeRow(ctx, p, d && dealValidAt(d, s.at, tz) ? d : null) };
+            return { kind: 'place' as const, ...base(s, s.id), place: await placeRow(ctx, p, dealOf(s.id, s.at)) };
           }
           const e = eventById.get(s.id)!;
           const p = e.placeId ? (published.get(e.placeId) ?? null) : null;
-          const d = e.placeId ? (deals.get(e.placeId) ?? null) : null;
-          return { kind: 'event' as const, ...base(s, e.placeId), event: await eventRow(ctx, e, p, d && dealValidAt(d, s.at, tz) ? d : null) };
+          return { kind: 'event' as const, ...base(s, e.placeId), event: await eventRow(ctx, e, p, dealOf(e.placeId, s.at)) };
         }),
       ),
     };

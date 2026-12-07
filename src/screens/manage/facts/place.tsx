@@ -180,6 +180,8 @@ const FACTS: Spec<PlaceCard, Args>[] = [
     fact: 'booking',
     value: (c) => (c.bookingUrl ? host(c.bookingUrl) : undefined),
     verb: 'fillIn',
+    // A venue we still review can't send guests to a link nobody looked at: we set it, like the website. The phone is theirs.
+    locked: (c) => !c.canBook,
     edit: {
       keys: PLACE_KEYS.booking,
       initial: (c) => c.bookingUrl ?? '',

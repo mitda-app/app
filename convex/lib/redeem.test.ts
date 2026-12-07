@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { activated, checkId, dealCap, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, used } from './redeem.ts';
+import { activated, checkId, dealCap, guestLimit, holdsSpot, locationVerdict, nearVenue, nextPeriod, nightOf, periodStart, pickTier, redeemPerk, tally, TRIAL_MAX, trialsUsed, used } from './redeem.ts';
 
 const tiers = [
   { minGroupSize: 8, perk: 'Flasche Sekt', perkAlcoholFree: 'Pitcher Limo' },
@@ -119,4 +119,13 @@ test('locationVerdict: OS mock blocks, near-certain fakes are suspect, odd fixes
   assert.deepEqual(locationVerdict(place, { ...fix, accuracy: 10 }, now), { kind: 'weak', rule: 'round accuracy' });
   // The web can't tell; no accuracy there is the browser, not a fake.
   assert.deepEqual(locationVerdict(place, { ...fix, platform: 'web', accuracy: 0 }, now), { kind: 'weak', rule: 'web' });
+});
+
+test('trials: counted per place and night, run-out claims do not hold', () => {
+  const now = 1000;
+  const row = (o: object) => ({ trial: true as const, placeId: 'a', day: '2026-12-08', activatedAt: 1, claimedUntil: 2, ...o });
+  const rows = [row({}), row({}), row({ activatedAt: undefined, claimedUntil: 2000 }), row({ activatedAt: undefined, claimedUntil: 900 }), row({ placeId: 'b' }), row({ day: '2026-12-07' }), row({ trial: undefined })];
+  assert.equal(trialsUsed(rows, 'a', '2026-12-08', now), 3);
+  assert.equal(trialsUsed(rows, 'a', '2026-12-08', now) >= TRIAL_MAX, true);
+  assert.equal(trialsUsed(rows, 'b', '2026-12-08', now), 1);
 });

@@ -15,7 +15,7 @@ export const de = {
   removeLabel: '%{name} entfernen',
   removed: '%{name} ist raus.',
   removeTitle: 'Aus der Crew entfernen',
-  removeConfirm: '%{name} für immer rausnehmen? Ihr seht dann nichts mehr voneinander.',
+  removeConfirm: '%{name} für immer rausnehmen? Ihr seht dann nichts mehr voneinander und seid in keiner Runde mehr zusammen.',
 
   visible: 'Crew sieht, was ich merke',
   visibleHint: 'Aus heißt: Niemand sieht, was du dir merkst, wofür du stimmst, wem du folgst oder wo du warst.',
@@ -114,7 +114,7 @@ export const en: typeof de = {
   removeLabel: 'Remove %{name}',
   removed: '%{name} is out.',
   removeTitle: 'Remove from the crew',
-  removeConfirm: 'Take %{name} out for good? You won’t see anything of each other after that.',
+  removeConfirm: 'Take %{name} out for good? You won’t see anything of each other after that, and you’ll share no round.',
 
   visible: 'Crew sees what I save',
   visibleHint: 'Off means nobody sees what you save, vote for, follow or where you’ve been.',

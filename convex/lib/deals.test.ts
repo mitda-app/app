@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { dealPhase, dealValidAt, pickDeal, shadowedBy } from './deals.ts';
+import { byPlace, dealPhase, dealValidAt, pickDeal, shadowedBy, standingDeal } from './deals.ts';
 
 const TZ = 'Europe/Berlin';
 type D = Parameters<typeof dealValidAt>[0];
@@ -79,4 +79,41 @@ test('pickDeal: the deal valid then; a dated one beats a standing one, then the 
   assert.equal(shadowedBy(standing, [today], at('2026-12-08T11:00:00Z'), TZ), 'Heute');
   assert.equal(shadowedBy(today, [standing], at('2026-12-08T11:00:00Z'), TZ), null);
   assert.equal(shadowedBy(standing, [today], at('2026-12-09T11:00:00Z'), TZ), null);
+});
+
+test('dealValidAt: a missing start or end is 06:00, and a time before 06:00 is late in the night', () => {
+  const until2 = deal({ validToTime: '02:00' }); // 06:00–02:00
+  assert.equal(dealValidAt(until2, at('2026-12-09T00:00:00Z'), TZ), true); // 01:00
+  assert.equal(dealValidAt(until2, at('2026-12-09T11:00:00Z'), TZ), true); // 12:00
+  assert.equal(dealValidAt(until2, at('2026-12-09T02:00:00Z'), TZ), false); // 03:00
+  const from2 = deal({ validFromTime: '02:00' }); // 02:00–06:00
+  assert.equal(dealValidAt(from2, at('2026-12-09T02:00:00Z'), TZ), true); // 03:00
+  assert.equal(dealValidAt(from2, at('2026-12-09T00:00:00Z'), TZ), false); // 01:00
+  assert.equal(dealValidAt(from2, at('2026-12-09T11:00:00Z'), TZ), false); // 12:00
+  // Across 06:00 itself: the morning still belongs to the night it began in.
+  const long = deal({ validWeekdays: [2], validFromTime: '20:00', validToTime: '08:00' });
+  assert.equal(dealValidAt(long, at('2026-12-09T06:30:00Z'), TZ), true); // Wed 07:30
+  assert.equal(dealValidAt(long, at('2026-12-08T06:30:00Z'), TZ), false); // Tue 07:30: Monday's
+});
+
+test('dealValidAt: a window after midnight that does not wrap counts to the night too', () => {
+  // "Sa 00:30–04:00" runs late in Saturday's night: on Sunday's calendar day. 2026-12-12 is a Saturday.
+  const sat = deal({ validWeekdays: [6], validFromTime: '00:30', validToTime: '04:00' });
+  assert.equal(dealValidAt(sat, at('2026-12-12T00:00:00Z'), TZ), false); // Sat 01:00: Friday's night
+  assert.equal(dealValidAt(sat, at('2026-12-13T00:00:00Z'), TZ), true); // Sun 01:00
+  assert.equal(dealValidAt(sat, at('2026-12-13T03:30:00Z'), TZ), false); // Sun 04:30
+  // "Deal für heute" made on Tuesday with the hours 00:00–03:00 runs that night.
+  const today = deal({ validWeekdays: [2], validFromTime: '00:00', validToTime: '03:00', validFromDate: at('2026-12-07T23:00:00Z'), validToDate: at('2026-12-08T22:59:59.999Z') });
+  assert.equal(dealValidAt(today, at('2026-12-09T00:30:00Z'), TZ), true); // Wed 01:30
+  assert.equal(dealValidAt(today, at('2026-12-08T00:30:00Z'), TZ), false); // Tue 01:30
+});
+
+test('standingDeal and byPlace: a card without a time takes a standing deal first', () => {
+  const standing = { ...deal({}), _creationTime: 1, placeId: 'a' };
+  const dated = { ...deal({ validFromDate: 1 }), _creationTime: 2, placeId: 'a' };
+  const other = { ...deal({}), _creationTime: 3, placeId: 'b' };
+  const map = byPlace([standing, dated, other]);
+  assert.deepEqual(map.get('a'), [standing, dated]);
+  assert.equal(standingDeal(map.get('a')!), standing);
+  assert.equal(standingDeal([]), null);
 });

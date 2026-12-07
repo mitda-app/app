@@ -2,6 +2,7 @@
 import { normalEmail } from './loginCode.ts';
 
 export type Provider = 'apple' | 'google';
+export type Method = Provider | 'email';
 
 /** The provider behind an auth method's name: Apple's native sheet is the same Apple account as the web flow. */
 export const providerOf = (method: string): Provider | null => (method === 'apple' || method === 'appleNative' ? 'apple' : method === 'google' ? 'google' : null);
@@ -17,8 +18,14 @@ export function verifiedEmail(profile: unknown): string | undefined {
   return /^[^@\s]+@[^@\s]+$/.test(email) ? email : undefined;
 }
 
-/** The lookup form of an address: two spellings of one mailbox are one account. */
-export const emailKey = normalEmail;
+/** The way in behind an auth method's name, as `signIns` files it. 'emailLink' is our own completion of the sign-in link (auth.ts). */
+export const methodOf = (method: string): Method | null => providerOf(method) ?? (method === 'emailLink' ? 'email' : null);
+
+/**
+ * The lookup form of an address: two spellings of one mailbox are one account. Lower case and NFC, as the mail
+ * component keys its addresses: "ü" as one character and as "u" plus dots must not be two keys.
+ */
+export const emailKey = (email: string) => normalEmail(email).normalize('NFC');
 
 /** Apple's "E-Mail-Adresse verbergen": a forwarding address per app, which matches no other sign-in and tells its owner nothing. */
 export const isRelay = (email: string) => /@privaterelay\.appleid\.com$/i.test(email.trim());

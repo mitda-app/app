@@ -37,9 +37,10 @@ export function useFeed() {
   const km = kmIn(filters, slug);
   const towns = km !== undefined && city ? townsWithin(city, originOf(city, from), km) : undefined;
   const args = { citySlug: slug, category: filters.category, town: townIn(filters, slug), towns, ...filters.flags };
+  // `long`: exhibitions as rows of the days they are open (convex/feed.ts); `everyDay` and `inRail` (event-card.tsx) keep them out of the rails.
   // A pull or coming back to the app only moves the clock: keep showing the last answer until the new one is there.
   const key = JSON.stringify([range, kind, args]);
-  const events = useKept(useQuery(api.feed.list, kind === 'places' ? 'skip' : { ...args, range, now }), key);
+  const events = useKept(useQuery(api.feed.list, kind === 'places' ? 'skip' : { ...args, range, now, long: true }), key);
   const more = useSyncExternalStore(subscribe, getLoaded, getLoaded);
   const limit = (more.key === key ? more.pages : 1) * PLACE_PAGE;
   // The longer answer replaces the shorter one when it is there (`useKept`), so the list grows without a blink.
@@ -47,7 +48,7 @@ export function useFeed() {
   const loading = (kind !== 'places' && events === undefined) || (kind !== 'events' && page === undefined);
   // A night with nothing on: tomorrow's events, so the page still has somewhere to go.
   const quiet = range === 'tonight' && events?.length === 0;
-  const next = useKept(useQuery(api.feed.list, quiet ? { ...args, range: 'tomorrow', now } : 'skip'), key);
+  const next = useKept(useQuery(api.feed.list, quiet ? { ...args, range: 'tomorrow', now, long: true } : 'skip'), key);
   const places = page?.rows;
   const morePlaces =
     page && page.rows.length < page.total && page.rows.length >= limit

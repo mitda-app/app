@@ -283,11 +283,13 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
   const now = useNow(STEP);
   const pageKey = target ?? `${from.lat},${from.lng}`;
   const times = useSyncExternalStore(picked.subscribe, picked.get, picked.get);
-  // A reminder already set on this page: the card opens on the moment it is for.
+  // A reminder already set on this page: the card opens on the moment it is for (the server's, kept in step by
+  // <HeimwegSync />: it follows a moved event), until the person picks another.
   const reminder = useSyncExternalStore(heimwegRefs.subscribe, heimwegRefs.get, heimwegRefs.get)[target ?? ''];
-  const [set] = useState(reminder?.at);
+  const set = reminder?.at;
   const time = times[pageKey] ?? (set !== end ? set : undefined);
-  const [moment, setMoment] = useState<Moment>(set !== undefined && set !== end ? 'time' : end !== undefined ? 'end' : 'now');
+  const [chosen, setMoment] = useState<Moment>();
+  const moment: Moment = chosen ?? (set !== undefined && set !== end ? 'time' : end !== undefined ? 'end' : 'now');
   const mode: Moment = moment === 'time' && time === undefined ? 'now' : moment === 'end' && end === undefined ? 'now' : moment;
   const at = mode === 'now' ? now : mode === 'end' ? end! : time!;
   const { home, answer, retry } = useWay(from, at);

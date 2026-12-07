@@ -27,6 +27,8 @@ import {
   redeemPerk,
   SHOW_MS,
   tally,
+  TRIAL_MAX,
+  trialsUsed,
   used,
   type Limit,
 } from './lib/redeem';
@@ -176,6 +178,14 @@ export const claim = mutation({
     await hit(ctx, 'redeem:' + user._id, 10, HOUR);
     // The venue's own team, or one of us, trying the flow: a trial (lib/redeem.ts `counted`).
     const trial = !!user.isAdmin || (!!place.organizerId && !!(await membershipOf(ctx, user._id, place.organizerId)));
+    if (trial) {
+      // Tonight's rows of the venue (of this deal, at a place without one): trials are free of the caps, so they have their own.
+      const { organizerId } = place;
+      const recent = organizerId
+        ? await ctx.db.query('redemptions').withIndex('by_organizer', (q) => q.eq('organizerId', organizerId).gt('_creationTime', now - 2 * DAY)).take(LIMIT_SCAN)
+        : await ctx.db.query('redemptions').withIndex('by_deal_day', (q) => q.eq('dealId', dealId).eq('day', night)).take(LIMIT_SCAN);
+      if (trialsUsed(recent, place._id, night, now) >= TRIAL_MAX) throw new ConvexError('trial limit');
+    }
 
     return ctx.db.insert('redemptions', {
       dealId,

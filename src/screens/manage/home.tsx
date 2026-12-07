@@ -1,7 +1,7 @@
 import { useMutation, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
-import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
+import { usePathname, useRouter, type Href } from 'expo-router';
+import { useEffect, useRef, useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -303,6 +303,19 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
       );
   });
 
+  // What to say once the confirm sheet (a route) is gone again, however it was closed.
+  const afterSheet = useRef<{ open: boolean; run: () => void } | null>(null);
+  const pathname = usePathname();
+  useEffect(() => {
+    const wait = afterSheet.current;
+    if (!wait) return;
+    if (pathname === '/confirm') wait.open = true;
+    else if (wait.open) {
+      afterSheet.current = null;
+      wait.run();
+    }
+  }, [pathname]);
+
   const { organizer, events, deals, places } = home;
   // Pages of another tab land over that tab's root, so there is a way back.
   const go = (path: string) => () => router.push(`/manage/${org}/${path}` as Href, { withAnchor: true });
@@ -391,15 +404,6 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
       dealId: d._id,
       status: on ? 'active' : 'paused',
     }).then((r) => {
-      // Paused in one tap; the sheet then offers to have it come back by itself ("Pause bis morgen").
-      if (!on && plain && r.status === 'paused') {
-        return offerPauseUntilMorning(d.title, () =>
-          void setDealStatus({ organizerId: org, dealId: d._id, status: 'paused', untilMorning: true }).then(
-            (x) => toast.show(x.resumeAt ? t('manage.shell.dealOffUntil', { title: d.title, time: formatTime(x.resumeAt) }) : t('manage.shell.dealOff', { title: d.title })),
-            fail,
-          ),
-        );
-      }
       const key = r.review === 'pending' ? 'dealSubmitted' : r.status === 'active' ? 'dealOn' : 'dealOff';
       const undo = () =>
         void setDealStatus({
@@ -407,7 +411,19 @@ function Today({ org, now, home, check, red, recap }: { org: string; now: number
           dealId: d._id,
           status: on ? 'paused' : 'active',
         }).catch(fail);
-      toast.show(t(`manage.shell.${key}`, { title: d.title }), plain ? { undo } : undefined);
+      const said = () => toast.show(t(`manage.shell.${key}`, { title: d.title }), plain ? { undo } : undefined);
+      if (on || !plain || r.status !== 'paused') return said();
+      // Paused in one tap; the sheet then offers to have it come back by itself ("Pause bis morgen"). Whatever the
+      // answer, the toast with its undo follows once the sheet is gone (under the sheet nobody would see it).
+      let until = false;
+      afterSheet.current = { open: false, run: () => until || said() };
+      offerPauseUntilMorning(d.title, () => {
+        until = true;
+        void setDealStatus({ organizerId: org, dealId: d._id, status: 'paused', untilMorning: true }).then(
+          (x) => (x.resumeAt ? toast.show(t('manage.shell.dealOffUntil', { title: d.title, time: formatTime(x.resumeAt) }), { undo }) : said()),
+          fail,
+        );
+      });
     }, fail);
   };
 

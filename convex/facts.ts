@@ -13,6 +13,7 @@ import { eventChanged } from './changes';
 import { translateLater } from './descriptions';
 import { nightAge, OWN_SOURCES } from './finds';
 import { announce } from './follows';
+import { markLongRun } from './lib/longRun';
 import { audit, ensureHouse, marksUnseen, needsReview, requireRole, requireUser } from './lib/access';
 import { claim } from './lib/awareness';
 import { EVENT_FACTS, eventFacts, expectOf, noteOrigins, PLACE_FACTS, placeFacts, type EventCard, type PlaceCard } from './lib/facts';
@@ -55,7 +56,7 @@ export const place = query({
     const id = ctx.db.normalizeId('places', placeId);
     const p = id && (await ctx.db.get(id));
     if (!p) return null;
-    const { side } = await sideOf(ctx, user, p.organizerId);
+    const { side, access } = await sideOf(ctx, user, p.organizerId);
     const [organizer, finds] = await Promise.all([
       p.organizerId ? ctx.db.get(p.organizerId) : null,
       ctx.db
@@ -68,6 +69,7 @@ export const place = query({
     const spot = finds.find((f) => f.spot && f._creationTime < p._creationTime + 1000)?.spot;
     return {
       ...{ _id: p._id, side, organizerId: p.organizerId ?? null, organizerName: organizer?.name ?? null, status: p.status },
+      canBook: !access || !needsReview(access),
       ...placeFields(p),
       ...(await imageOut(ctx, p)),
       image: (await imageFor(ctx, p)).image,
@@ -135,7 +137,7 @@ export const patchPlace = mutation({
     hours: v.optional(v.union(hoursValidator, v.null())), // null = unknown
     description: v.optional(v.string()), // '' clears
     website: v.optional(v.union(v.string(), v.null())), // admin only; null removes
-    bookingUrl: v.optional(v.union(v.string(), v.null())), // the Place's too, like `phone`; null removes
+    bookingUrl: v.optional(v.union(v.string(), v.null())), // admins and venues past review (`canBook`); null removes
     phone: v.optional(v.union(v.string(), v.null())),
     awareness: v.optional(v.array(v.string())), // every ticked signal
     image: v.optional(v.object(imageArgs)), // the picture group's state, whole
@@ -254,6 +256,7 @@ export const patchEvent = mutation({
         ...(access && e.status === 'published' && marksUnseen(access) && { unseen: true as const }),
         verifiedAt: Date.now(),
       });
+      await markLongRun(ctx, e._id);
       review = back;
       if (described) await translateLater(ctx, 'events', e._id);
       if (!access) await noteEdit(ctx, e); // what an admin changed of a found event counts against its source

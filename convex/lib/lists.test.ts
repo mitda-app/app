@@ -3,9 +3,27 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { isOverEvent, overAt } from './plan.ts';
 import { currentItems, LIST_MAX_ITEMS, toggleItem } from './social.ts';
+import { DAY, HOUR } from './time.ts';
 
-const over = (startsAt: number) => startsAt < 100;
+const over = 100; // now: what ended before it is over
+
+test('a saved event is over by its end, an evening 6 h after its start', () => {
+  const now = Date.UTC(2026, 11, 7, 12);
+  const night = { startsAt: now - 7 * HOUR };
+  const lateNight = { startsAt: now - 5 * HOUR };
+  const exhibition = { startsAt: now - 7 * DAY, endsAt: now + 30 * DAY };
+  const closed = { startsAt: now - 30 * DAY, endsAt: now - HOUR };
+  const shortGig = { startsAt: now - 3 * HOUR, endsAt: now - 2 * HOUR }; // ended, but its evening still counts
+  assert.equal(isOverEvent(night, now), true);
+  assert.equal(isOverEvent(lateNight, now), false);
+  assert.equal(isOverEvent(exhibition, now), false); // the bug: dropped at the next save because it opened last week
+  assert.equal(isOverEvent(closed, now), true);
+  assert.equal(isOverEvent(shortGig, now), false);
+  assert.equal(isOverEvent({ startsAt: now - 7 * HOUR, endsAt: null }, now), true);
+  assert.deepEqual(currentItems(['night', 'exhibition'], [overAt(night), overAt(exhibition)], now), ['exhibition']);
+});
 
 test('a list keeps what it still shows: places, coming events', () => {
   assert.deepEqual(currentItems(['past', 'place', 'gone', 'coming'], [50, null, undefined, 150], over), ['place', 'coming']);

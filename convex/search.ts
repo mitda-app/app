@@ -4,15 +4,14 @@ import type { Doc } from './_generated/dataModel';
 import { query, type QueryCtx } from './_generated/server';
 import { eventRow, eventsIn, inTown, placeRow, townFilter, townsFilter } from './feed';
 import { cityBySlug } from './lib/city';
-import { activeDeal, dealAt, dealValidAt } from './lib/deals';
-import { MIN_QUERY, ranked, searchFold, type Fields } from './lib/search';
+import { activeDeals, dealAt, dealOn, dealPhase, dealValidAt } from './lib/deals';
+import { hayOf, holds, IDEAS, ideasAsked, MIN_QUERY, ranked, wordsOf, type Fields } from './lib/search';
 import { cardTime } from './lib/span';
 
 // shortcut: every keystroke pause scans the region in memory: up to SAMPLE_CAP upcoming events (plus as many still running), places (published only), active deals (all regions) and organizers, each folded and matched word by word. Fine for one region; add a search index past ~1k events
 const SAMPLE_CAP = 1000;
 const LIMIT = 30;
 const MAX_TEXT = 80;
-const MAX_IDEAS = 12;
 
 const none = { events: [], places: [] };
 const region = { citySlug: v.string(), town: townFilter, towns: townsFilter };
@@ -51,13 +50,16 @@ export const find = query({
     const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return none;
 
-    const [upcoming, allPlaces, deals, organizers] = await Promise.all([
+    const [upcoming, allPlaces, everyDeal, organizers] = await Promise.all([
       eventsIn(ctx, city._id, args.now), // also a festival that is on right now
       publishedPlaces(ctx, city),
       ctx.db.query('deals').withIndex('by_status', (q) => q.eq('status', 'active')).take(SAMPLE_CAP),
       ctx.db.query('organizers').withIndex('by_city', (q) => q.eq('cityId', city._id)).take(SAMPLE_CAP),
     ]);
     const published = new Map<string, Doc<'places'>>(allPlaces.map((p) => [p._id, p]));
+    // Deals carry no region. While one read holds every active deal, it is the region's too; past that, the region's places are asked one by one, so none of their perks goes missing.
+    // shortcut: that is one index read per place and search; give deals a `cityId` with an index once there are that many.
+    const deals = everyDeal.length < SAMPLE_CAP ? everyDeal.filter((d) => published.has(d.placeId)) : (await Promise.all(allPlaces.map((p) => activeDeals(ctx, p._id)))).flat();
     const dealsOf = new Map<string, Doc<'deals'>[]>();
     for (const d of deals) dealsOf.set(d.placeId, [...(dealsOf.get(d.placeId) ?? []), d]);
     // The house account ("mitda Redaktion") is on everything curated: its name finds nothing.
@@ -88,7 +90,8 @@ export const find = query({
     const places = allPlaces.filter((place) => inTown(place, args.town, args.towns)).sort((a, b) => a.name.localeCompare(b.name));
     const placeFields = (place: Doc<'places'>): Fields => ({
       title: [place.name],
-      names: [by(place.organizerId), ...(dealsOf.get(place._id) ?? []).flatMap(dealWords)],
+      // Only deals whose dates hold now: one that is over or not begun is on no card.
+      names: [by(place.organizerId), ...(dealsOf.get(place._id) ?? []).filter((d) => dealPhase(d, args.now, city.timezone) === null).flatMap(dealWords)],
       text: [place.address, place.description, place.descriptionAlt?.text],
     });
     const findPlaces = (typos: boolean) => ranked(text, places, placeFields, { ...opts<Doc<'places'>>((x) => x), typos });
@@ -108,19 +111,24 @@ export const find = query({
           .sort((a, b) => a.time.startsAt - b.time.startsAt)
           .map(async ({ event, place, time }) => eventRow(ctx, event, place, place && (await dealAt(ctx, place._id, time.startsAt, city.timezone)), null, time)),
       ),
-      places: await Promise.all(foundPlaces.map(async ({ item }) => placeRow(ctx, item, await activeDeal(ctx, item._id)))),
+      places: await Promise.all(foundPlaces.map(async ({ item }) => placeRow(ctx, item, await dealOn(ctx, item._id, args.now, city.timezone)))),
     };
   },
 });
 
 /**
- * "Probier mal" on the idle search tab: which of `words` are in the title, the description or the programme of
- * something upcoming, so a suggestion never leads to "Nichts gefunden". One read of the upcoming events (the places
- * only under a town filter); the client rounds `now` to the hour, so everyone in a region shares one cached answer.
+ * "Probier mal" on the idle search tab: which of the words to try (`IDEAS`) are in the title, the description or the
+ * programme of something upcoming, so a suggestion never leads to "Nichts gefunden". One read of the upcoming events
+ * (the places only under a town filter).
+ * Public and it scans, so it answers only what the app asks (`ideasAsked`: the clock on the full hour, the words ours)
+ * and says "none" to anything else before reading: everyone in a region shares one cached answer per hour.
+ * shortcut: a caller can still ask for other hours or towns, one scan each, as with any text in `find`; queries have no rate limit. Move both behind an action with one if that is abused.
  */
 export const ideas = query({
-  args: { ...region, now: v.number(), words: v.array(v.string()) },
+  // `words`: sent by the app, must be `IDEAS`; optional because the server has the list.
+  args: { ...region, now: v.number(), words: v.optional(v.array(v.string())) },
   handler: async (ctx, args) => {
+    if (!ideasAsked(args.now, args.words)) return [];
     const city = await cityBySlug(ctx, args.citySlug);
     if (!city) return [];
     const narrowed = args.town !== undefined || !!args.towns;
@@ -128,10 +136,10 @@ export const ideas = query({
     const published = new Map<string, Doc<'places'>>(places.map((p) => [p._id, p]));
     const hays = upcoming
       .filter((event) => !narrowed || inTown((event.placeId && published.get(event.placeId)) || null, args.town, args.towns))
-      .map((event) => searchFold([event.title, event.description, event.descriptionAlt?.text, ...(event.program ?? []).map((s) => s.title)].filter(Boolean).join(' ')));
-    return args.words.slice(0, MAX_IDEAS).filter((word) => {
-      const parts = searchFold(word.slice(0, MAX_TEXT)).split(/\s+/).filter(Boolean);
-      return parts.length > 0 && hays.some((hay) => parts.every((part) => hay.includes(part)));
+      .map((event) => hayOf([event.title, event.description, event.descriptionAlt?.text, ...(event.program ?? []).map((s) => s.title)]));
+    return IDEAS.map((x) => x.word).filter((word) => {
+      const parts = wordsOf(word);
+      return hays.some((hay) => parts.every((part) => holds(hay, part)));
     });
   },
 });

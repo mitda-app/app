@@ -5,6 +5,7 @@ import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { approvedEdit } from './admin';
+import { markLongRun } from './lib/longRun';
 import { audit, gateManager as gate, limitCreates, marksUnseen, needsReview } from './lib/access';
 import { changedFields } from './lib/inbox';
 import { checkEvent, newDescription } from './lib/manage';
@@ -157,6 +158,7 @@ async function materialize(ctx: MutationCtx, seriesId: Id<'eventSeries'>) {
       occurrence: date,
       stockImage,
     });
+    await markLongRun(ctx, id);
     if (!stockImage) fresh.push(id);
     else if (!stockImage.storageId) uncopied.push(id); // the earlier date's copy is not there yet
     created++;
@@ -208,6 +210,7 @@ async function syncEvents(ctx: MutationCtx, s: Series) {
       .filter((e) => keep.has(e.occurrence!))
       .map(async (e) => {
         await ctx.db.patch(e._id, eventFields(s, e.occurrence!, tz));
+        await markLongRun(ctx, e._id);
         await eventChanged(ctx, e);
       }),
   );

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, leading, MAX_MANAGERS, minutesUntil, newest, newShareToken, nextUp, optionIds, optionOf, owns, planState, saneAt, shortOf, tally } from './plan.ts';
+import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, duringEvent, leading, MAX_MANAGERS, minutesUntil, newest, newManageLink, newShareToken, nextUp, optionIds, optionOf, owns, planState, saneAt, shortOf, spendManageKey, tally } from './plan.ts';
 
 test('share tokens are url-safe, 22 chars and unique', () => {
   const tokens = new Set(Array.from({ length: 1000 }, newShareToken));
@@ -215,4 +215,30 @@ test('newest: in front, once, the oldest falls out', () => {
   assert.deepEqual(newest(undefined, 'a', 3), ['a']);
   assert.deepEqual(newest(['a', 'b'], 'b', 3), ['b', 'a']);
   assert.deepEqual(newest(['a', 'b', 'c', 'd', 'e'], 'f', MAX_MANAGERS), ['f', 'a', 'b', 'c', 'd']);
+});
+
+test('a manage key works once, and a new link ends the old one and the devices it let in', () => {
+  const plan = { manageHashes: ['h1'], managers: ['g2'] };
+  assert.equal(spendManageKey(plan, 'wrong', 'g3'), null);
+  assert.equal(spendManageKey({}, 'h1', 'g3'), null);
+  const spent = spendManageKey(plan, 'h1', 'g3')!;
+  assert.deepEqual(spent, { manageHashes: [], managers: ['g3', 'g2'] });
+  // The same key again, for another device: refused.
+  assert.equal(spendManageKey(spent, 'h1', 'g4'), null);
+  // Reset by the creator: nobody who came by a link stays.
+  assert.deepEqual(newManageLink(spent, 'h2', 'g1'), { manageHashes: ['h2'], managers: [] });
+  assert.deepEqual(newManageLink(spent, 'h2'), { manageHashes: ['h2'], managers: [] });
+  // Reset by a device that came by a link itself: it stays, the others go.
+  assert.deepEqual(newManageLink(spent, 'h2', 'g3'), { manageHashes: ['h2'], managers: ['g3'] });
+});
+
+test('an event stop is on at the event\'s own time', () => {
+  const event = { startsAt: NOW, endsAt: NOW + 3 * H };
+  assert.equal(duringEvent(NOW, event), true);
+  assert.equal(duringEvent(NOW + 3 * H, event), true);
+  assert.equal(duringEvent(NOW - 1, event), false);
+  assert.equal(duringEvent(NOW + 4 * H, event), false);
+  // No end known: two hours, as everywhere.
+  assert.equal(duringEvent(NOW + 2 * H, { startsAt: NOW }), true);
+  assert.equal(duringEvent(NOW + 2 * H + 1, { startsAt: NOW }), false);
 });

@@ -26,6 +26,21 @@ export const isAdult = (age: number) => age >= 18;
 export const MEET_MIN_AGE = 14;
 export const tooYoung = (user: { birthYear?: number; birthMonth?: number }, now: number) => (ageOf(user, now) ?? MEET_MIN_AGE) < MEET_MIN_AGE;
 
+/** Where someone stands in a round. */
+export type InRound = 'host' | 'accepted' | 'pending' | null;
+/**
+ * What taking someone out of your crew does to a round the two share (`mine`: the one who removes). 'kick': my round,
+ * they go. 'decline': their request can't be accepted any more, they get the usual no. 'leave': I go (or my request
+ * does). In a third person's round it is the remover who leaves: otherwise removing someone would be a way to throw
+ * them out of any round. Two open requests wait: whoever is accepted second is declined then (`rounds.answer`).
+ */
+export function parting(mine: InRound, theirs: InRound): 'kick' | 'decline' | 'leave' | null {
+  if (!mine || !theirs) return null;
+  if (mine === 'host') return theirs === 'accepted' ? 'kick' : 'decline';
+  if (theirs === 'host' || theirs === 'accepted') return 'leave';
+  return mine === 'accepted' ? 'decline' : null;
+}
+
 /** Known to be under 16: no marketing push (docs/tech/AGE.md rule 8). Unknown age gets it. */
 export const pushTooYoung = (user: { birthYear?: number; birthMonth?: number }, now: number) => (ageOf(user, now) ?? 16) < 16;
 
@@ -117,13 +132,13 @@ const same = (a: Item, b: Item) => a.kind === b.kind && a.id === b.id;
 export const hasItem = (items: Item[], item: Item) => items.some((i) => same(i, item));
 
 /**
- * The saves a list still shows. `starts[i]` is item i's start (an event), null (a place) or undefined (gone); `over`
- * says whether a start lies behind us. Dropped before every new save, so the cap counts what the person can see.
+ * The saves a list still shows. `ends[i]` is when item i is over (an event: `overAt`, its end for a long run), null
+ * (a place, never over) or undefined (gone). Dropped before every new save, so the cap counts what the person can see.
  */
-export const currentItems = <T>(items: T[], starts: (number | null | undefined)[], over: (startsAt: number) => boolean) =>
+export const currentItems = <T>(items: T[], ends: (number | null | undefined)[], now: number) =>
   items.filter((_, i) => {
-    const at = starts[i];
-    return at !== undefined && (at === null || !over(at));
+    const at = ends[i];
+    return at !== undefined && (at === null || at >= now);
   });
 
 /** Adds the item (newest first) or takes it out. Throws when a full list would grow. */
