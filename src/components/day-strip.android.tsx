@@ -3,12 +3,11 @@ import { FilterChip, Row, Text } from '@expo/ui/jetpack-compose';
 import { onSizeChanged } from '@expo/ui/jetpack-compose/modifiers';
 import { useEffect, useEffectEvent, useState } from 'react';
 import { View } from 'react-native';
-import Animated, { useAnimatedReaction } from 'react-native-reanimated';
-import { scheduleOnRN } from 'react-native-worklets';
+import Animated from 'react-native-reanimated';
 
 import type { DayStripProps } from '@/components/day-strip';
 import { space } from '@/constants/theme';
-import { edgeFade, useRevealStrip } from '@/components/scroll-hint';
+import { useEdgeFade, useRevealStrip } from '@/components/scroll-hint';
 import { haptic } from '@/utils/haptics';
 
 /**
@@ -32,14 +31,7 @@ export function DayStrip<T extends string>({ options, value, onChange, label }: 
     });
   });
   useEffect(() => placeAll(), [widths]);
-  // RN draws a fading edge at full strength whatever the scroll position, so each end fades only while it hides more.
-  const [ends, setEnds] = useState({ start: 0, end: 0 });
-  useAnimatedReaction(
-    () => ({ start: more.left.get() > 0 ? edgeFade : 0, end: more.right.get() > 0 ? edgeFade : 0 }),
-    (now, before) => {
-      if (now.start !== before?.start || now.end !== before?.end) scheduleOnRN(setEnds, now);
-    },
-  );
+  const ends = useEdgeFade(more);
 
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center' }}>

@@ -114,7 +114,7 @@ export function SettingsScreen() {
             {push.kinds.map((kind) =>
               // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
               me === null ? (
-                <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('follow')} />
+                <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('push')} />
               ) : (
                 <SwitchRow
                   key={kind}

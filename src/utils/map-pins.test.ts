@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { centreFor, circleRing, clusterPins, degPerPx, pinBounds, pinsOf, withDeals, withQuiet, zoomAt, type Pin } from './map-pins.ts';
+import { centreFor, circleRing, clusterPins, degPerPx, nearestFeature, pinBounds, pinsOf, withDeals, withQuiet, zoomAt, type Pin } from './map-pins.ts';
 import { metersBetween } from './near.ts';
 
 const place = (id: string) => ({ _id: id, name: id, lat: 1, lng: 2 }) as never;
@@ -115,4 +115,12 @@ test('withDeals: a deal Place without an event gets its own pin with the mark, o
   );
   assert.equal(pins[0].lat, 1);
   assert.deepEqual(withDeals(day, []), day);
+});
+
+test('a tap between two close pins takes the nearer one, whatever order the map lists them in', () => {
+  const at = (id: string, lng: number, lat: number) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: [lng, lat] }, properties: { id } }) as GeoJSON.Feature;
+  const [a, b] = [at('a', 12.9, 50.83), at('b', 12.9004, 50.83)];
+  assert.equal(nearestFeature({ lngLat: [12.9003, 50.83], features: [a, b] })?.properties?.id, 'b');
+  assert.equal(nearestFeature({ lngLat: [12.9001, 50.83], features: [b, a] })?.properties?.id, 'a');
+  assert.equal(nearestFeature({ lngLat: [12.9, 50.83], features: [] }), undefined);
 });

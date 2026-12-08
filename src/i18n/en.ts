@@ -552,6 +552,7 @@ export const en: Strings = {
     save: { title: 'Save it. On every phone.', body: 'With an account your list stays, and you can share it with a link.' },
     follow: { title: "Don't miss a thing from your places.", body: "With an account we'll tell you when something new is on there.", bodyWeb: 'With an account, who you follow is kept. In the app we tell you when something new is on there.' },
     vote: { title: "Want to know how it ends?", body: "With an account you'll find out what everyone picked." },
+    push: { title: 'Notifications go to your account.', body: "With an account we'll tell you when someone votes, when something is on at your places and what's on at the weekend." },
     deal: { title: "You don't want to lose this deal.", body: 'With an account your deals and plans are always with you, on any phone.' },
     plan: {
       title: 'Your plan is out. Who votes?',

@@ -13,7 +13,7 @@ import { Chip } from '@/components/chip';
 import { Appear, fadeIn, fadeOut, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message, OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
-import { EdgeMask, edgeFade, ScrollHint, useScrollHints } from '@/components/scroll-hint';
+import { EdgeMask, ScrollHint, useEdgeFade, useScrollHints } from '@/components/scroll-hint';
 import { ScreenTitle, TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
@@ -104,6 +104,7 @@ export function Search() {
   const { now } = useWhen();
   const { age } = useAge();
   const chips = useScrollHints();
+  const chipsFade = useEdgeFade(chips.more);
   const tabFocused = useTabFocused();
   useTabUse('tabSearch');
   const { scrollY, onScroll } = useTitleScroll();
@@ -222,7 +223,7 @@ export function Search() {
                   showsHorizontalScrollIndicator={false}
                   keyboardShouldPersistTaps="handled"
                   accessibilityLabel={t('filter.category')}
-                  fadingEdgeLength={edgeFade}
+                  fadingEdgeLength={chipsFade}
                   contentContainerStyle={{
                     gap: space.sm,
                     paddingHorizontal: space.lg,

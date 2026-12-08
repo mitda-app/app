@@ -6,7 +6,7 @@ import { useReducedMotion } from 'react-native-reanimated';
 import { mapArea, mapCamera, mapZoom, useBrand } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useStaggeredPins } from '@/hooks/use-staggered-pins';
-import { ME_ZOOM } from '@/utils/map-pins';
+import { ME_ZOOM, nearestFeature } from '@/utils/map-pins';
 import { useMapCentre } from '@/hooks/use-city';
 
 import type { EventMapProps } from './event-map';
@@ -73,7 +73,7 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
         attribution={false}
         touchRotate={false}
         touchPitch={false}
-        // MapLibre reports a tap to the map only when no source took it (a pin, a cluster).
+        // A tap a source took (a pin, a cluster) bubbles up to the map too, unless the source stops it (below).
         onPress={onMapPress}
         onDidFinishLoadingMap={() => setReady(scheme)}>
         <Camera ref={camera} initialViewState={{ center: [start.lng, start.lat], zoom: mapZoom.city }} />
@@ -90,12 +90,13 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
           data={quiet}
           {...quietSource}
           onPress={async (e) => {
-            const feature = e.nativeEvent.features[0];
+            e.stopPropagation();
+            const feature = nearestFeature(e.nativeEvent);
             const id = feature?.properties?.id;
             if (typeof id === 'string') return onPinPress?.(id);
             // A cluster: in to where it opens, on the camera's ease (MapLibre has no spring); at once under Reduce Motion.
             const cluster = feature?.properties?.cluster_id;
-            if (typeof cluster !== 'number' || feature.geometry.type !== 'Point') return;
+            if (typeof cluster !== 'number' || feature?.geometry.type !== 'Point') return;
             const zoom = await source.current?.getClusterExpansionZoom(cluster);
             const [lng, lat] = feature.geometry.coordinates;
             if (zoom !== undefined) camera.current?.easeTo({ center: [lng, lat], zoom, duration: reduced ? 0 : mapCamera.fit, easing: 'ease' });
@@ -105,7 +106,8 @@ export function EventMap({ pins: all, play, onPinPress, onMapPress, topInset = 0
         <GeoJSONSource
           data={data}
           onPress={(e) => {
-            const id = e.nativeEvent.features[0]?.properties?.id;
+            e.stopPropagation();
+            const id = nearestFeature(e.nativeEvent)?.properties?.id;
             if (typeof id === 'string') onPinPress?.(id);
           }}>
           {layers('pins')}

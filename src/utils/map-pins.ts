@@ -145,3 +145,10 @@ export function clusterPins(pins: Pin[], zoom: number, quietZoom: number, reach:
   }
   return out;
 }
+
+/** Of the features in a tap's hit box (Android's is 44 dp, so two close pins are both in it), the one nearest the finger. */
+export function nearestFeature({ lngLat: [lng, lat], features }: { lngLat: [number, number]; features: GeoJSON.Feature[] }) {
+  const wide = Math.cos((lat * Math.PI) / 180);
+  const away = (f: GeoJSON.Feature) => (f.geometry.type === 'Point' ? Math.hypot((f.geometry.coordinates[0] - lng) * wide, f.geometry.coordinates[1] - lat) : Infinity);
+  return [...features].sort((a, b) => away(a) - away(b))[0] as GeoJSON.Feature | undefined;
+}

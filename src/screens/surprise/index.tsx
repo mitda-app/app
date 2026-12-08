@@ -17,7 +17,7 @@ import { MenuPill } from '@/components/menu-pill';
 import { Appear, slide, Swap } from '@/components/motion';
 import { pageContent, PageTitle } from '@/components/page';
 import { Message, OfflineMessage, useOffline } from '@/components/screen-state';
-import { EdgeMask, edgeFade, ScrollHint, useScrollHints } from '@/components/scroll-hint';
+import { EdgeMask, ScrollHint, useEdgeFade, useScrollHints } from '@/components/scroll-hint';
 import { useGoBack } from '@/components/sheet';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
@@ -338,6 +338,7 @@ export function Surprise() {
   const bar = !!shown && !single && !offline;
   useToastClearance(bar ? Math.max(0, barH - insets.bottom) : 0);
   const pills = useScrollHints();
+  const pillsFade = useEdgeFade(pills.more);
 
   return (
     <ThemedView style={{ flex: 1 }} onLayout={(e) => viewH.set(e.nativeEvent.layout.height)}>
@@ -362,7 +363,7 @@ export function Surprise() {
               {...pills.scroll}
               horizontal
               showsHorizontalScrollIndicator={false}
-              fadingEdgeLength={edgeFade}
+              fadingEdgeLength={pillsFade}
               contentContainerStyle={{ gap: space.sm, alignItems: 'center', paddingHorizontal: space.lg, paddingVertical: pillSlop }}>
               <MenuPill
                 label={t('surprise.people', { count: groupSize })}

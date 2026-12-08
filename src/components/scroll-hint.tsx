@@ -96,6 +96,22 @@ const clear = scrollHint.inset + iconSize.inline + space.sm;
 export const edgeFade = clear + scrollHint.fade;
 
 /**
+ * Android: the `fadingEdgeLength` of a scroller with `more` (`useScrollHints`, `useRevealStrip`). RN draws a fading edge
+ * at full strength whatever the scroll position, so each end fades only while it hides more. Zero elsewhere.
+ */
+export function useEdgeFade(more: { left: Edge; right: Edge }) {
+  const android = process.env.EXPO_OS === 'android';
+  const [ends, setEnds] = useState({ start: 0, end: 0 });
+  useAnimatedReaction(
+    () => ({ start: android && more.left.get() > 0 ? edgeFade : 0, end: android && more.right.get() > 0 ? edgeFade : 0 }),
+    (now, before) => {
+      if (now.start !== before?.start || now.end !== before?.end) scheduleOnRN(setEnds, now);
+    },
+  );
+  return ends;
+}
+
+/**
  * "There is more this way": a small chevron floating over one end of a horizontal scroller (put it after the `EdgeMask`,
  * in the same row), where the content has already faded out. It takes no room, so the row runs to its edge while there
  * is nothing more and nothing shifts when it comes and goes; it fades in as the row is scrolled away from that end and
@@ -157,6 +173,8 @@ function MaskEdge({ side, soft }: { side: 'left' | 'right'; soft: Edge }) {
  */
 export function EdgeMask({ more, children }: { more: { left: Edge; right: Edge }; children: ReactNode }) {
   if (process.env.EXPO_OS === 'web') return <WebEdgeMask more={more}>{children}</WebEdgeMask>;
+  // Android: the scroll view's own fading edge (`useEdgeFade`) is the soft end; a mask over it would fade twice.
+  if (process.env.EXPO_OS === 'android') return <View style={{ flex: 1 }}>{children}</View>;
   return (
     <Masked
       style={{ flex: 1 }}

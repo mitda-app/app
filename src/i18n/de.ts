@@ -587,6 +587,8 @@ export const de = {
     save: { title: 'Merk’s dir. Auf jedem Handy.', body: 'Mit Konto bleibt deine Liste, und du kannst sie mit einem Link teilen.' },
     follow: { title: 'Verpass nichts von deinen Places.', body: 'Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.', bodyWeb: 'Mit Konto bleibt, wem du folgst. In der App sagen wir dir Bescheid, wenn dort was Neues ansteht.' },
     vote: { title: 'Willst du wissen, wie’s ausgeht?', body: 'Mit Konto erfährst du, wofür sich alle entschieden haben.' },
+    // A Mitteilungen row in the settings, tapped without an account.
+    push: { title: 'Mitteilungen gehen an dein Konto.', body: 'Mit Konto sagen wir dir Bescheid, wenn jemand abstimmt, wenn bei deinen Places was ansteht und was am Wochenende geht.' },
     deal: { title: 'Den Deal willst du nicht verlieren.', body: 'Mit Konto hast du Deals und Pläne immer dabei, auf jedem Handy.' },
     plan: {
       title: 'Dein Plan ist raus. Wer stimmt ab?',

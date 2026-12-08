@@ -67,6 +67,8 @@ Run `gradlew --stop` before starting the emulator: Gradle, the emulator and Metr
 
   The Release bundle takes `EXPO_PUBLIC_*` from `.env.local`. Use `-gpu host`, because `swiftshader_indirect` crashed the emulator. If the app shows only skeletons, the emulator has no network (`Unable to resolve host` in `adb logcat -s ReactNativeJS`): run `adb shell svc wifi enable` and `adb shell svc data enable`.
 
+  **The map needs hardware graphics.** On software graphics (`-gpu auto` without a usable driver, `GLES: … SwiftShader` in `adb shell dumpsys SurfaceFlinger`) the map draws no text at all: no street names, no pin names, no numbers in the clusters. An emulator that a tool started for you may run that way: shut it down and start it with `-gpu host` (above) before judging the map.
+
 **Emulator with the debug dev client.** Start the emulator with `Start-Process` so it outlives the session. A crashed emulator leaves `*.lock` files in `~/.android/avd/mitda.avd`: delete them before the next start. Install the `assembleDebug` APK (x86_64, see above), then:
 
 ```powershell

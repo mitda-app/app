@@ -48,3 +48,8 @@ public/maplibre-gl.css
 
 # Gradle output of local native modules
 modules/*/android/build/
+
+# The knowledge graph's per-session files
+/graphify-out/cache/hook_sessions/
+/graphify-out/cache/last_query_stamp
+/graphify-out/cache/*.tmp
