@@ -129,6 +129,7 @@ import type * as lib_social from "../lib/social.js";
 import type * as lib_span from "../lib/span.js";
 import type * as lib_stock from "../lib/stock.js";
 import type * as lib_story from "../lib/story.js";
+import type * as lib_subtitle from "../lib/subtitle.js";
 import type * as lib_surprise from "../lib/surprise.js";
 import type * as lib_taste from "../lib/taste.js";
 import type * as lib_team from "../lib/team.js";
@@ -309,6 +310,7 @@ declare const fullApi: ApiFromModules<{
   "lib/span": typeof lib_span;
   "lib/stock": typeof lib_stock;
   "lib/story": typeof lib_story;
+  "lib/subtitle": typeof lib_subtitle;
   "lib/surprise": typeof lib_surprise;
   "lib/taste": typeof lib_taste;
   "lib/team": typeof lib_team;

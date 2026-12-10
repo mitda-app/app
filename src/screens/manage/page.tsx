@@ -154,10 +154,10 @@ export function Columns({ left, right }: { left: ReactNode; right: ReactNode }) 
  * Error line + the one submit button of a form without `FormScreen` (a pane, a section's own action). `children` go under
  * the button (a hint, the legal note). `busyLabel`: what the button says while it runs.
  */
-export function Submit({ error, busyLabel, children, ...button }: ComponentProps<typeof Button> & { error?: string; busyLabel?: string; children?: ReactNode }) {
+export function Submit({ error, note, busyLabel, children, ...button }: ComponentProps<typeof Button> & { error?: string; /** A quiet line while there is no error. */ note?: string; busyLabel?: string; children?: ReactNode }) {
   return (
     <View style={{ gap: space.sm }}>
-      <StatusLine text={error} error />
+      <StatusLine text={error ?? note} error={!!error} />
       {/* An error line makes room above: the button glides down instead of jumping. */}
       <Animated.View layout={slide} style={{ gap: space.sm }}>
         <Button {...button} label={button.busy ? (busyLabel ?? t('manage.shell.saving')) : button.label} />

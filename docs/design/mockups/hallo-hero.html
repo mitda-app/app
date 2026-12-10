@@ -1,0 +1,183 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>/hallo hero: four directions</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-10: "I don't like how it currently looks" (headline left, phone right, pill: the template every app
+     page uses). Four directions for the look and feel, before launch (waitlist, no live data). Each hero is drawn once
+     and shown in a 1280 and a 390 window; its layout switches by container query. Images load from this checkout. */
+  .mk{font:14px/1.5 var(--font-sans,system-ui);color:var(--foreground)} .mk *{box-sizing:border-box}
+  .mk h2{font:700 18px/1.3 var(--font-sans,system-ui);margin:40px 0 2px} .mk h2:first-child{margin-top:0}
+  .mk .feel{margin:0 0 12px;opacity:.75}
+  .vp{container-type:inline-size;overflow:hidden;position:relative}
+  .vp.d{width:1280px;height:720px;zoom:.556;border-radius:24px}
+  .vp.p{width:390px;height:780px;zoom:.8;border-radius:40px;flex:none}
+  .row{display:flex;gap:20px;margin-top:14px;align-items:flex-start}
+  .tabs{display:flex;gap:6px;margin-bottom:16px;flex-wrap:wrap}
+  .tabs button{font:600 14px var(--font-sans,system-ui);padding:8px 14px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--foreground);cursor:pointer}
+  .tabs button[aria-pressed=true]{background:var(--foreground);color:var(--background)}
+  .mk section[hidden]{display:none} .mk section h2{margin-top:0}
+  .notes{margin:0;font-size:13.5px} .notes dt{font-weight:700} .notes dd{margin:0 0 10px;opacity:.82}
+
+  /* The poster, by day and at night (sitePoster in theme.ts) */
+  .h{--bg:#FAC7E1;--fg:#2A0A1E;--mut:rgba(42,10,30,.72);--card:rgba(255,255,255,.55);--glow:radial-gradient(130% 100% at 100% 100%,#EBA9CF 0%,rgba(250,199,225,0) 60%);
+     height:100%;background:var(--glow),var(--bg);color:var(--fg);font:400 17px/25px 'DM Sans',system-ui;padding:28px 24px 0;display:flex;flex-direction:column;position:relative;isolation:isolate}
+  .h.night{--bg:#2A0A1E;--fg:#FAC7E1;--mut:rgba(255,240,248,.74);--card:rgba(255,240,248,.14);--glow:radial-gradient(120% 90% at 100% 100%,#8A3868 0%,rgba(42,10,30,0) 60%)}
+  .u{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.035em}
+  .nav{display:flex;align-items:center;justify-content:space-between;flex:none} .nav img{height:26px;display:block} .nav span{font-weight:700;font-size:15px;margin-left:22px}
+  .lead{margin:0;max-width:560px}
+  .wl{display:flex;background:var(--card);border-radius:99px;padding:4px;height:56px;box-shadow:0 6px 18px rgba(42,10,30,.12);max-width:480px;width:100%}
+  .wl i{flex:1;font-style:normal;align-self:center;padding-left:20px;color:var(--mut);font-size:16px}
+  .wl b{background:#004AFD;color:#fff;border-radius:99px;padding:0 20px;display:flex;align-items:center;font-size:15px;white-space:nowrap}
+  .fine{font-size:13px;line-height:18px;color:var(--mut);margin:8px 0 0}
+  .doch{line-height:.98;margin-left:-.05em}
+  @container (min-width:700px){ .h{padding:36px 96px 0;font-size:20px;line-height:30px} .nav img{height:30px} .nav span{font-size:16px;margin-left:32px} }
+
+  /* A · Plakat: every objection struck out, one answer */
+  .ha .asks{display:grid;gap:8px;margin-top:52px;font-size:17px;line-height:1.3}
+  .ha s{text-decoration:line-through 2px #A5467C;width:fit-content}
+  .ha .doch{font-size:105px;margin-top:14px}
+  .ha .foot{display:flex;flex-direction:column;gap:18px;margin-top:26px}
+  @container (min-width:700px){
+    .ha .asks{grid-template-columns:auto auto;justify-content:start;column-gap:64px;row-gap:10px;font-size:28px;margin-top:40px}
+    .ha .doch{font-size:318px;margin-top:6px}
+    .ha s{text-decoration-thickness:3px}
+    .ha .foot{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:56px;margin-top:22px} .ha .foot>div{width:480px;flex:none}
+  }
+
+  /* B · Leerer Markt: the empty square is the objection */
+  .hb{background:#2A0A1E}
+  .hb .tone{position:absolute;inset:0;z-index:-1;background:#F3B4D5;overflow:hidden}
+  .hb .tone img{position:absolute;max-width:none;width:1200px;left:-357px;top:0;filter:grayscale(1) contrast(1.1) brightness(1.05);mix-blend-mode:multiply}
+  .hb .tone::before{content:"";position:absolute;inset:0;background:#2A0A1E;mix-blend-mode:lighten;z-index:1}
+  .hb .tone::after{content:"";position:absolute;inset:0;z-index:2;background:linear-gradient(180deg,rgba(42,10,30,.92) 0%,rgba(42,10,30,.7) 26%,rgba(42,10,30,0) 44%,rgba(42,10,30,0) 62%,rgba(42,10,30,.94) 80%)}
+  .hb .ask{font-size:21px;line-height:1.2;margin-top:34px;color:#fff}
+  .hb .doch{font-size:105px}
+  .hb .foot{margin-top:auto;padding-bottom:22px;display:flex;flex-direction:column;gap:14px} .hb .lead{color:#fff}
+  .hb .credit{position:absolute;right:10px;bottom:6px;font-size:12px;line-height:1;color:var(--mut)}
+  @container (min-width:700px){
+    .hb .tone img{width:1500px;left:190px;top:-120px}
+    .hb .tone::after{background:linear-gradient(90deg,#2A0A1E 0%,#2A0A1E 26%,rgba(42,10,30,.8) 40%,rgba(42,10,30,0) 62%),linear-gradient(180deg,rgba(42,10,30,.5) 0%,rgba(42,10,30,0) 22%)}
+    .hb .ask{font-size:34px;margin-top:84px} .hb .doch{font-size:176px}
+    .hb .foot{margin-top:28px;max-width:520px;gap:20px} .hb .credit{right:16px;bottom:12px;font-size:12px}
+  }
+
+  /* C · Gruppenchat: the chat everyone knows, and the one reply */
+  .hc .chat{display:flex;flex-direction:column;gap:8px;margin-top:30px;align-items:flex-start}
+  .hc .m{background:var(--card);border-radius:22px 22px 22px 6px;padding:8px 16px 10px;max-width:86%}
+  .hc .m small,.hc .who{display:block;font-size:12.5px;line-height:16px;font-weight:700;color:var(--mut)} .hc .m p{margin:0}
+  .hc .re{display:flex;flex-direction:column;margin-top:14px}
+  .hc .who{align-self:flex-end;margin:0 12px 4px 0}
+  .hc .bub{background:var(--fg);color:var(--bg);border-radius:44px 44px 10px 44px;padding:.14em .2em .2em;font-size:90px;line-height:1;align-self:stretch;text-align:center}
+  .hc .lead{margin-top:20px} .hc .wl{margin-top:16px}
+  @container (min-width:700px){
+    .hc .grid{display:grid;grid-template-columns:440px 1fr;column-gap:64px;align-items:center;flex:1;padding-bottom:40px}
+    .hc .chat{margin:0;gap:14px} .hc .m{font-size:25px;line-height:34px;padding:14px 26px 18px;border-radius:28px 28px 28px 8px;max-width:100%} .hc .m small{font-size:14px}
+    .hc .re{margin:0} .hc .bub{font-size:150px;border-radius:72px 72px 14px 72px;align-self:flex-end;padding:.16em .3em .22em}
+    .hc .who{font-size:14px;margin-right:20px} .hc .lead{margin-top:28px} .hc .wl{margin-top:20px}
+  }
+
+  /* D · Skyline: Chemnitz with the lights on */
+  .hd{--glow:radial-gradient(90% 60% at 50% 100%,#8A3868 0%,rgba(42,10,30,0) 70%);overflow:hidden}
+  .hd .mid{display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:56px;position:relative;z-index:1}
+  .hd .ask{font-size:21px;line-height:1.2;color:var(--mut)} .hd .doch{font-size:105px;margin:0 0 14px}
+  .hd .wl{margin-top:16px;text-align:left}
+  .hd .sky{position:absolute;bottom:-2px;left:-70px;width:620px;z-index:0}
+  @container (min-width:700px){
+    .hd .mid{margin-top:26px} .hd .ask{font-size:30px} .hd .doch{font-size:150px;margin-bottom:10px} .hd .lead{max-width:640px}
+    .hd .sky{width:1120px;left:50%;transform:translateX(-50%)}
+  }
+</style>
+
+<template id="t-a"><div class="h ha">
+  <div class="nav"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="asks u"><s>Hier ist nix los?</s><s>Ohne Geld geht nix?</s><s>Allein geht hier nix?</s><s>Nachts kommst du nicht heim?</s></div>
+  <div class="doch u">Doch.</div>
+  <div class="foot"><p class="lead">mitda zeigt dir, was heute in Chemnitz geht. Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p>
+    <div><div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p></div></div>
+</div></template>
+
+<template id="t-b"><div class="h hb night">
+  <div class="tone"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/site-chemnitz.jpg" alt=""></div>
+  <div class="nav"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark-dark.svg" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="ask u">Hier ist nix los?</div>
+  <div class="doch u">Doch.</div>
+  <div class="foot"><p class="lead">mitda zeigt dir, was heute in Chemnitz geht. Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p>
+    <div><div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p></div></div>
+  <span class="credit">Foto: Maximilian Scheffler</span>
+</div></template>
+
+<template id="t-c"><div class="h hc">
+  <div class="nav"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="grid">
+    <div class="chat">
+      <div class="m"><small>Lena</small><p>Was machen wir heute?</p></div>
+      <div class="m"><small>Max</small><p>Egal.</p></div>
+      <div class="m"><small>Jonas</small><p>Keine Ahnung. Hier ist eh nix los.</p></div>
+    </div>
+    <div class="re"><span class="who">mitda</span><div class="bub u">Doch.</div>
+      <p class="lead">mitda zeigt dir, was heute in Chemnitz geht. Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p>
+      <div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p></div>
+  </div>
+</div></template>
+
+<template id="t-d"><div class="h hd night">
+  <div class="nav"><img src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark-dark.svg" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="mid"><div class="ask u">Hier ist nix los?</div><div class="doch u">Doch.</div>
+    <p class="lead">mitda zeigt dir, was heute in Chemnitz geht. Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p>
+    <div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p></div>
+  <img class="sky" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/chemnitz-dark.svg" alt="">
+</div></template>
+
+<div class="mk" lang="de">
+  <div class="tabs"></div>
+  <h2>A · Plakat</h2>
+  <p class="feel">Loud, dry, print. No picture at all: every objection is struck out and one word answers them all.</p>
+  <div class="vp d" data-t="a"></div>
+  <div class="row"><div class="vp p" data-t="a"></div><dl class="notes">
+    <dt>Feel</dt><dd>A poster on a wall. The type is the picture, the way BRAND describes the brand: loud type, soft colour.</dd>
+    <dt>Motion</dt><dd>The four lines are struck out one after another, then "Doch." is stamped. Once, on arrival.</dd>
+    <dt>Why it could convert</dt><dd>All four reasons to stay home are on screen at once, and the form is in the first screen on a phone.</dd>
+    <dt>Risk</dt><dd>Shows nothing of the app. The screenshot moves into the band below.</dd>
+  </dl></div>
+
+  <h2>B · Leerer Markt</h2>
+  <p class="feel">Cinematic, local, real. The empty Markt is the objection; the headline contradicts the picture.</p>
+  <div class="vp d" data-t="b"></div>
+  <div class="row"><div class="vp p" data-t="b"></div><dl class="notes">
+    <dt>Feel</dt><dd>A film poster for the city. The photo is toned in ink and flamingo, so it is ours and not a stock picture.</dd>
+    <dt>Motion</dt><dd>The picture drifts slowly as you scroll; "Doch." is stamped. By the clock the tone changes: flamingo by day, ink at night.</dd>
+    <dt>Why it could convert</dt><dd>The only direction that shows Chemnitz itself in the first second. Someone from here knows the square.</dd>
+    <dt>Risk</dt><dd>Needs a better photo than this one to be great (an evening shot, shot for us). The same picture is in the band further down and on /about, which would have to change.</dd>
+  </dl></div>
+
+  <h2>C · Gruppenchat</h2>
+  <p class="feel">Funny, human, familiar. The chat everyone has had, and mitda's one-word reply.</p>
+  <div class="vp d" data-t="c"></div>
+  <div class="row"><div class="vp p" data-t="c"></div><dl class="notes">
+    <dt>Feel</dt><dd>You read it and hear your own friends. "Doch." stops being a slogan and becomes an answer to someone.</dd>
+    <dt>Motion</dt><dd>The messages arrive one by one with the typing dots, then the ink bubble pops in.</dd>
+    <dt>Why it could convert</dt><dd>The words are the audience's own ("Egal.", "Keine Ahnung."). No explaining needed.</dd>
+    <dt>Risk</dt><dd>You turned down group-chat slogans in November. This is the "nix los" objection inside a chat, not a planning slogan, but it is close to that line. It can also read as a messenger app.</dd>
+  </dl></div>
+
+  <h2>D · Skyline</h2>
+  <p class="feel">Warm, playful, ours. Chemnitz as our own drawing at the foot of the poster, at night.</p>
+  <div class="vp d" data-t="d"></div>
+  <div class="row"><div class="vp p" data-t="d"></div><dl class="notes">
+    <dt>Feel</dt><dd>A picture book of the city. Friendly where A is loud; the drawing from Einstellungen (1.46) gets a big stage.</dd>
+    <dt>Motion</dt><dd>Windows light up one after another and the chimney smokes. By the clock: day sky, dusk, then night with the lights on.</dd>
+    <dt>Why it could convert</dt><dd>Local without a photo we don't have, and it carries the day, dusk and night poster better than any other.</dd>
+    <dt>Risk</dt><dd>The drawing was made small, for a settings page. At this size it needs more detail (windows, a tram, people), and a day colouring: its back row is flamingo, which vanishes on the day poster.</dd>
+  </dl></div>
+</div>
+<script>
+  for (const vp of document.querySelectorAll('.vp')) vp.append(document.getElementById('t-' + vp.dataset.t).content.cloneNode(true));
+  // One direction at a time: each h2 and what follows it becomes a section with a button.
+  const mk = document.querySelector('.mk'), tabs = mk.querySelector('.tabs'), secs = [];
+  for (const el of [...mk.children].slice(1)) { if (el.tagName === 'H2') { secs.push(document.createElement('section')); mk.append(secs.at(-1)); } secs.at(-1).append(el); }
+  const show = (n) => secs.forEach((s, i) => { s.hidden = i !== n; tabs.children[i].setAttribute('aria-pressed', i === n); });
+  secs.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.querySelector('h2').textContent; b.onclick = () => show(i); tabs.append(b); });
+  show(0);
+</script>

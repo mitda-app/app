@@ -144,7 +144,8 @@ function EventForm({
   const [done, setDone] = useState<Outcome>();
   const [reason, setReason] = useState('');
   const [awareness, setAwareness] = useState(source?.awareness ?? []);
-  const dirty = useDirty(JSON.stringify([d, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
+  const [subtitle, setSubtitle] = useState(source?.subtitle ?? '');
+  const dirty = useDirty(JSON.stringify([d, subtitle, startsAt, endsAt, image.imageUrl, image.imageId, image.imageHidden, image.crop, awareness, acts]));
   const allowLeave = useLeaveGuard(dirty && !done);
   const back = () => {
     allowLeave();
@@ -168,7 +169,7 @@ function EventForm({
       setOpenAct(badAct.key);
       return fail(t('manage.error.badProgram'));
     }
-    const args = { organizerId: org, ...detailArgs(d, existing?.description), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined };
+    const args = { organizerId: org, ...detailArgs(d, existing?.description), subtitle: subtitle.trim(), ...imageArgs(image), awareness, startsAt, endsAt, program: programArgs(acts), draft: draft || undefined };
     run(
       () => (existing ? updateEvent({ ...args, eventId: existing._id }) : createEvent(args)),
       // A new event ends on its closing page; an edit says what became of it and goes back.
@@ -235,6 +236,7 @@ function EventForm({
 
       <Section title={t('manage.content.basics')} footer={endsAt !== undefined && endsAt - base > DAY ? t('manage.content.multiDay') : undefined}>
         <Field label={t('manage.content.title')} value={d.title} onChangeText={(title) => set({ title })} placeholder={t('manage.content.eventPlaceholder')} maxLength={120} />
+        <Field label={t('manage.content.subtitle')} value={subtitle} onChangeText={setSubtitle} placeholder={t('manage.content.subtitlePlaceholder')} hint={t('manage.content.subtitleHint')} maxLength={120} />
         <DateTimeField
           label={t('manage.content.start')}
           mode="datetime"

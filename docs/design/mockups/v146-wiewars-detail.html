@@ -1,0 +1,193 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.46: "Wie war's?" card and the place / event page order</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-09: the "Wie war's?" card looks cheap and nobody wants to tap it; the place and event pages have no order. Dark first. */
+  .m { --bg:#140810; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --l3:rgba(255,240,248,.4); --sep:#3A2532;
+       --blue:#3A67FF; --plum:#A5467C; --flamingo:#FFB8D9; --ink:#2A0A1E; --hero:#3B241A; --glass:rgba(60,40,52,.72);
+       color:var(--label); font:16px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:22px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1}
+  h2.sh{font:700 18px var(--font-sans,system-ui);margin:28px 0 4px} p.sn{margin:0 0 14px;opacity:.75;font-size:14px;line-height:1.5}
+  .rowx{display:flex;gap:16px;flex-wrap:wrap;align-items:flex-start}
+  .col{width:340px;flex:none} .cap{font:600 13px system-ui;margin:0 0 6px;opacity:.8}
+  .ph{background:var(--bg);border-radius:32px;overflow:hidden;position:relative;border:1px solid var(--sep);padding:0 0 84px}
+  .pad{padding:16px}
+  .disp{font:800 26px/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:0}
+  .h{font-size:21px;font-weight:700;margin:0 0 10px;letter-spacing:-.01em}
+  .fn{font-size:13px;color:var(--l2)}
+  .tabt{font:800 26px Unbounded,system-ui;margin:4px 0 14px}
+
+  /* ---- Wie war's ---- */
+  .now{background:var(--sf);border-radius:22px;padding:16px}
+  .now b{display:block;font-size:19px;margin:2px 0 12px}
+  .pills{display:flex;flex-wrap:wrap;gap:8px} .pill{flex:1 0 auto;text-align:center;padding:12px 14px;border-radius:99px;background:var(--fill);font-weight:600;font-size:15px}
+  .stack{position:relative;margin-top:6px}
+  .under{position:absolute;inset:0;border-radius:26px;background:var(--fill)}
+  .u1{transform:rotate(-3deg)} .u2{transform:rotate(2deg);background:#4a2f3f}
+  .ww{position:relative;border-radius:26px;overflow:hidden;background:var(--sf)}
+  .pic{background:linear-gradient(135deg,#4d2a6b 0%,#c0456f 45%,#f09a5a 80%,#2b3d6e 100%);position:relative}
+  .pic.b{background:linear-gradient(135deg,#8DB3B5 0%,#D9C38F 38%,#C86F4E 64%,#3F5C7A 100%)}
+  .pic.c{background:linear-gradient(160deg,#243b55,#7b4397 60%,#dc2430)}
+  .wwA .pic{height:150px} .wwA .pic::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 30%,rgba(20,8,16,.86))}
+  .wwA .on{position:absolute;left:16px;right:16px;bottom:12px;z-index:1} .wwA .on .fn{color:rgba(255,255,255,.8)}
+  .wwA .on b{display:block;font:800 20px/1.15 Unbounded,system-ui;color:#fff;margin-top:2px}
+  .react{display:flex;gap:8px;padding:14px 12px 6px}
+  .rc{flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600}
+  .rc i{width:64px;height:64px;border-radius:99px;display:grid;place-items:center;background:var(--fill);font-style:normal}
+  .rc i .ic{font-size:30px}
+  .rc.top i{background:var(--flamingo);color:var(--ink)}
+  .quiet{display:flex;justify-content:center;gap:18px;padding:8px 12px 14px;font-size:13px;color:var(--l2)}
+  .quiet span{text-decoration:underline;text-decoration-color:var(--l3);text-underline-offset:3px}
+  /* B: a ticket stub */
+  .wwB{display:flex;background:var(--sf)}
+  .wwB .pic{width:104px;flex:none}
+  .wwB .bd{flex:1;padding:14px 14px 12px;border-left:2px dashed var(--bg)}
+  .wwB b{display:block;font-size:18px;line-height:1.2;margin:2px 0 12px}
+  .seg{display:flex;background:var(--fill);border-radius:16px;overflow:hidden}
+  .seg div{flex:1;padding:10px 8px;text-align:center;font-size:12px;font-weight:600;display:flex;flex-direction:column;gap:3px;align-items:center}
+  .seg div+div{border-left:1px solid var(--sf)}
+  .wwB .quiet{justify-content:flex-start;padding:10px 0 0}
+  /* C: the poster */
+  .wwC{background:var(--flamingo);color:var(--ink);padding:18px 16px 14px}
+  .wwC .fn{color:rgba(42,10,30,.66)} .wwC b{display:block;font:800 22px/1.12 Unbounded,system-ui;margin:4px 0 16px}
+  .stk{display:flex;gap:8px;flex-wrap:wrap}
+  .stk span{padding:11px 15px;border-radius:14px;background:var(--ink);color:#FFF0F8;font-weight:700;font-size:15px}
+  .stk span:nth-child(1){transform:rotate(-3deg)} .stk span:nth-child(2){transform:rotate(2deg);background:#fff;color:var(--ink)} .stk span:nth-child(3){transform:rotate(-1.5deg);background:#fff;color:var(--ink)}
+  .wwC .quiet{justify-content:flex-start;padding:16px 0 0;color:rgba(42,10,30,.66)} .wwC .quiet span{text-decoration-color:rgba(42,10,30,.3)}
+
+  /* ---- detail pages ---- */
+  .hero{height:210px} .hero::after{content:"";position:absolute;inset:0;background:linear-gradient(to bottom,transparent 55%,var(--hero))}
+  .head{background:var(--hero);padding:2px 16px 18px;border-radius:0 0 26px 26px}
+  .head .disp{font-size:30px;margin:4px 0 6px} .dec{font-size:19px;font-weight:500}
+  .dec em{font-style:normal;color:#7BE0A0}
+  .crew{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:14px;font-weight:600}
+  .av{display:flex} .av u{width:22px;height:22px;border-radius:99px;border:2px solid var(--hero);background:#c0456f;margin-left:-6px} .av u:first-child{margin:0;background:#3A67FF} .av u:last-child{background:#f09a5a}
+  .acts{display:flex;gap:8px;padding:14px 16px 0}
+  .act{flex:1;background:var(--sf);border-radius:18px;padding:11px 8px 9px;text-align:center;font-size:12px;font-weight:600;display:flex;flex-direction:column;gap:5px;align-items:center}
+  .act .ic{color:var(--flamingo)}
+  .sec{padding:0 16px;margin-top:30px}
+  .card{background:var(--sf);border-radius:22px;overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:54px;position:relative}
+  .r+.r::before{content:"";position:absolute;top:0;left:48px;right:0;height:1px;background:var(--sep)}
+  .r .ic{color:var(--l2)} .r .tx{flex:1;padding:9px 0;font-weight:600;font-size:15px} .r .tx small{display:block;font-weight:400;font-size:13px;color:var(--l2)}
+  .r .acc{color:var(--l3);font-size:19px}
+  .deal{background:var(--plum);color:#fff;border-radius:22px;padding:16px;display:flex;gap:14px;align-items:center}
+  .deal .n{font:800 20px Unbounded,system-ui;background:rgba(255,255,255,.2);border-radius:14px;width:54px;height:54px;display:grid;place-items:center;flex:none}
+  .deal b{display:block;font-size:17px} .deal small{font-size:13px;opacity:.85}
+  .evs{display:flex;gap:10px;overflow:hidden;margin-right:-16px}
+  .ev{flex:none;width:150px;background:var(--sf);border-radius:20px;overflow:hidden}
+  .ev .pic{height:84px} .ev div.t{padding:10px 12px 12px;font-weight:600;font-size:14px;line-height:1.25} .ev small{display:block;color:var(--flamingo);font-size:12px;font-weight:700;margin-bottom:2px}
+  .about{font-size:16px;line-height:1.5;margin:0} .about span{color:var(--blue);font-weight:600}
+  .tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:12px}
+  .tag{display:flex;align-items:center;gap:5px;height:32px;padding:0 12px 0 9px;border-radius:99px;background:var(--sf);font-size:13px;font-weight:600} .tag .ic{font-size:16px;color:var(--flamingo)}
+  .map{height:110px;background:linear-gradient(120deg,#2c2130 0 22%,#35283a 22% 24%,#2c2130 24% 55%,#35283a 55% 57%,#2c2130 57%),#2c2130;position:relative}
+  .map::after{content:"place";font-family:'Material Symbols Rounded';font-variation-settings:'FILL' 1;position:absolute;left:50%;top:38%;font-size:30px;color:var(--flamingo);transform:translate(-50%,-50%)}
+  .foot{padding:0 16px;margin-top:26px;font-size:12.5px;line-height:1.7;color:var(--l2)} .foot span{text-decoration:underline;text-underline-offset:3px;text-decoration-color:var(--l3)}
+  .bar{position:absolute;left:12px;right:12px;bottom:14px;display:flex;gap:8px;padding:6px;border-radius:99px;background:var(--glass)}
+  .bar .go{flex:1;height:48px;border-radius:99px;background:var(--blue);color:#fff;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px}
+  .bar .rnd{width:48px;height:48px;border-radius:99px;background:var(--fill);display:grid;place-items:center}
+  ol.why{margin:0;padding-left:20px;font-size:14px;line-height:1.55} ol.why li{margin-bottom:6px}
+</style>
+
+<h2 class="sh">1 · "Wie war's?" card</h2>
+<p class="sn">Today it is a grey survey: no picture, four equal grey pills, nothing that reminds you of the night. Three directions. All keep one tap per answer, the stack, and "War nicht da" / "Fand nicht statt" as quiet text.</p>
+<div class="rowx m">
+  <div class="col"><p class="cap">Now</p>
+    <div class="ph" style="padding:0"><div class="pad"><div class="h">Wie war's gestern?</div>
+      <div class="now"><span class="fn">Atomino</span><b>Indie Night mit DJ Luca</b>
+        <div class="pills"><div class="pill">War super</div><div class="pill">War okay</div><div class="pill">Nicht meins</div><div class="pill">War nicht da</div></div>
+        <div class="fn" style="margin-top:12px">Fand nicht statt</div></div></div></div>
+  </div>
+  <div class="col"><p class="cap">A · Memory (recommended): the night's picture, three big reactions</p>
+    <div class="ph" style="padding:0"><div class="pad"><div class="h">Wie war's gestern?</div>
+      <div class="stack"><div class="under u1"></div><div class="under u2"></div>
+        <div class="ww wwA"><div class="pic"><div class="on"><span class="fn">Gestern · Atomino</span><b>Indie Night mit DJ Luca</b></div></div>
+          <div class="react">
+            <div class="rc top"><i><span class="ic">favorite</span></i>Super</div>
+            <div class="rc"><i><span class="ic">thumb_up</span></i>Okay</div>
+            <div class="rc"><i><span class="ic">thumb_down</span></i>Nicht meins</div>
+          </div>
+          <div class="quiet"><span>War nicht da</span><span>Fand nicht statt</span></div>
+        </div></div></div></div>
+  </div>
+  <div class="col"><p class="cap">B · Ticket stub: compact, picture left, one segmented answer</p>
+    <div class="ph" style="padding:0"><div class="pad"><div class="h">Wie war's gestern?</div>
+      <div class="stack"><div class="under u1"></div>
+        <div class="ww wwB"><div class="pic"></div><div class="bd"><span class="fn">Gestern · Atomino</span><b>Indie Night mit DJ Luca</b>
+          <div class="seg"><div><span class="ic">favorite</span>Super</div><div><span class="ic">thumb_up</span>Okay</div><div><span class="ic">thumb_down</span>Nicht meins</div></div>
+          <div class="quiet"><span>War nicht da</span><span>Fand nicht statt</span></div></div></div></div></div></div>
+  </div>
+  <div class="col"><p class="cap">C · Poster: flamingo, answers as stickers (loudest; a second poster on Pläne)</p>
+    <div class="ph" style="padding:0"><div class="pad"><div class="h">Wie war's gestern?</div>
+      <div class="stack"><div class="under u1"></div>
+        <div class="ww wwC"><span class="fn">Gestern · Atomino</span><b>Indie Night mit DJ Luca</b>
+          <div class="stk"><span>War super</span><span>War okay</span><span>Nicht meins</span></div>
+          <div class="quiet"><span>War nicht da</span><span>Fand nicht statt</span></div></div></div></div></div>
+  </div>
+</div>
+
+<h2 class="sh">2 · Place and event page: one order, one of everything</h2>
+<p class="sn">Today: facts appear twice (chips in the head, tiles below), every block is the same grey card, two header styles mix, hours and address sit two screens down, and "Mehr" is a drawer for Folgen, website, tour and "Das ist mein Place". Proposal below, in the order a person decides.</p>
+<div class="rowx m">
+  <div class="col"><p class="cap">Place, proposed</p>
+    <div class="ph">
+      <div class="pic b hero"></div>
+      <div class="head"><span class="fn">Bar · Drinnen</span><h3 class="disp">Satir</h3>
+        <div class="dec"><em>Offen bis 2 Uhr</em> · 400 m · €€</div>
+        <div class="crew"><span class="av"><u></u><u></u><u></u></span>Mia und Jonas fanden's super</div></div>
+      <div class="acts"><div class="act"><span class="ic">directions</span>Route</div><div class="act"><span class="ic">notifications</span>Folgen</div><div class="act"><span class="ic">language</span>Website</div><div class="act"><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="sec"><div class="deal"><div class="n">4+</div><div><small>Gruppen-Deal · täglich</small><b>Einer geht aufs Haus</b><small>1 Eintritt gratis ab 4 Leuten</small></div></div></div>
+      <div class="sec"><div class="h">Was läuft</div>
+        <div class="evs"><div class="ev"><div class="pic"></div><div class="t"><small>Fr., 12.12. · 22 Uhr</small>Indie Night mit DJ Luca</div></div><div class="ev"><div class="pic c"></div><div class="t"><small>Sa., 13.12. · 20 Uhr</small>Pub Quiz</div></div><div class="ev"><div class="pic b"></div><div class="t"><small>Do., 18.12.</small>Karaoke</div></div></div></div>
+      <div class="sec"><div class="h">Der Place</div>
+        <p class="about">Besuche unsere Bar Satir und genieße eine gemütliche Zeit in unseren Innenräumen. Komm einfach vorbei … <span>mehr</span></p>
+        <div class="tags"><div class="tag"><span class="ic">shield_person</span>Awareness-Team</div><div class="tag"><span class="ic">emoji_people</span>Auch solo gut</div><div class="tag"><span class="ic">confirmation_number</span>Eintritt frei</div><div class="tag"><span class="ic">local_bar</span>Alkoholfreie Drinks</div><div class="tag"><span class="ic">school</span>Studi-freundlich</div><div class="tag">+5</div></div></div>
+      <div class="sec"><div class="h">Hinkommen</div>
+        <div class="card"><div class="map"></div>
+          <div class="r"><span class="ic">place</span><div class="tx">Eulitzstraße 1, Chemnitz<small>4 Min. zu Fuß</small></div><span class="ic acc">open_in_new</span></div>
+          <div class="r"><span class="ic">schedule</span><div class="tx">Offen bis 2 Uhr<small>Alle Zeiten</small></div><span class="ic acc">expand_more</span></div>
+          <div class="r"><span class="ic">tram</span><div class="tx">Letzte Bahn heim 1:12 Uhr<small>Linie 4 ab Zentralhaltestelle</small></div><span class="ic acc">chevron_right</span></div></div></div>
+      <div class="sec"><div class="h">Ähnliche Places</div>
+        <div class="evs"><div class="ev"><div class="pic c"></div><div class="t"><small>Bar · 600 m</small>Weltecho</div></div><div class="ev"><div class="pic"></div><div class="t"><small>Kneipe · 1 km</small>Aaltra</div></div><div class="ev"><div class="pic b"></div><div class="t"><small>Bar</small>Lokomov</div></div></div></div>
+      <div class="foot">Zuletzt geprüft: 1.12.2026 · Foto: Hotel Carmen<br><span>Dein Place? Übernimm ihn</span></div>
+      <div class="bar"><div class="go"><span class="ic">sell</span>Deal sichern</div><div class="rnd"><span class="ic">add_circle</span></div><div class="rnd"><span class="ic">bookmark</span></div></div>
+    </div>
+  </div>
+  <div class="col"><p class="cap">Event, proposed</p>
+    <div class="ph">
+      <div class="pic hero"></div>
+      <div class="head" style="--hero:#3a1d3a;background:#3a1d3a"><span class="fn">Party · Drinnen · ab 18</span><h3 class="disp" style="font-size:25px">Indie Night mit DJ Luca</h3>
+        <div class="dec">Fr., 12.12. · 22 Uhr · 8 €</div>
+        <div class="crew"><span class="av"><u></u><u></u></span>Mia ist dabei</div></div>
+      <div class="acts"><div class="act"><span class="ic">calendar_add_on</span>Kalender</div><div class="act"><span class="ic">directions</span>Route</div><div class="act"><span class="ic">confirmation_number</span>Tickets</div><div class="act"><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="sec"><div class="deal"><div class="n">4+</div><div><small>Gruppen-Deal · nur heute</small><b>Einer geht aufs Haus</b><small>1 Eintritt gratis ab 4 Leuten</small></div></div></div>
+      <div class="sec"><div class="h">Der Abend</div>
+        <p class="about">Gitarren, Synths und die Hits von 2005 bis heute. DJ Luca legt bis in den Morgen auf … <span>mehr</span></p>
+        <div class="card" style="margin-top:12px"><div class="r"><span class="fn" style="width:44px">22:00</span><div class="tx">Einlass</div></div><div class="r"><span class="fn" style="width:44px">23:00</span><div class="tx">DJ Luca</div></div></div>
+        <div class="tags"><div class="tag"><span class="ic">shield_person</span>Awareness-Team</div><div class="tag"><span class="ic">emoji_people</span>Auch solo gut</div></div></div>
+      <div class="sec"><div class="h">Mit wem?</div>
+        <div class="card"><div class="r"><span class="ic">groups</span><div class="tx">2 Runden nehmen noch Leute mit<small>Fehlt euch einer für den Deal? Schließ dich an</small></div><span class="ic acc">chevron_right</span></div></div></div>
+      <div class="sec"><div class="h">Hinkommen</div>
+        <div class="card"><div class="map"></div>
+          <div class="r"><span class="ic">place</span><div class="tx">Atomino · Chemnitz<small>Moritzstraße 20 · 6 Min. zu Fuß</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">tram</span><div class="tx">Letzte Bahn heim 3:42 Uhr<small>Linie 4 ab Zentralhaltestelle</small></div><span class="ic acc">chevron_right</span></div></div></div>
+      <div class="sec"><div class="h">Mehr davon</div>
+        <div class="evs"><div class="ev"><div class="pic c"></div><div class="t"><small>Sa., 13.12.</small>80s Night</div></div><div class="ev"><div class="pic b"></div><div class="t"><small>Fr., 19.12.</small>Indie Night</div></div><div class="ev"><div class="pic"></div><div class="t"><small>Sa., 20.12.</small>Disko</div></div></div></div>
+      <div class="foot">Quelle: <span>atomino.de</span> · Zuletzt geprüft: 1.12.2026</div>
+      <div class="bar"><div class="go"><span class="ic">sell</span>Deal sichern</div><div class="rnd"><span class="ic">add_circle</span></div><div class="rnd"><span class="ic">bookmark</span></div></div>
+    </div>
+  </div>
+</div>
+<h2 class="sh">What changes</h2>
+<ol class="why">
+  <li><b>Head is calm:</b> name, the deciding line, your crew. The fact chips leave the head; they were shown twice.</li>
+  <li><b>An action row</b> under the head (Route, Folgen, Website, Teilen; event: Kalender, Route, Tickets, Teilen). Website and Folgen get a real home; "Mehr" is gone.</li>
+  <li><b>The deal is the page's one coloured block</b>, a plum ticket; no label + display title + card-in-card.</li>
+  <li><b>One header style</b> (bold title) and more air between sections than inside them. No hairline chapter labels.</li>
+  <li><b>Facts once:</b> a chip line under the text; the awareness chip opens the awareness sheet. The 2×2 tiles and the plum awareness block go.</li>
+  <li><b>"Hinkommen" is one card</b> with a small map: address, hours, last connection home.</li>
+  <li><b>"Das ist mein Place"</b> becomes a text link in the footer; the Kneipentour row moves into the ⋯ menu.</li>
+</ol>

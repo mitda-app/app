@@ -12,7 +12,7 @@ import { countText } from '@/utils/format';
 
 import { Block, Hero, Page, PageSkeleton, ThumbIcon } from './page';
 import { Tile } from './tile';
-import { BarLeading } from './venue/shell';
+import { BarLeading } from '@/components/bar-leading';
 
 /** /manage: pick a venue (or go straight to the only one), start a join request, enter the admin area. */
 export function ManageIndex() {

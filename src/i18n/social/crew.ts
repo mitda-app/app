@@ -1,7 +1,6 @@
 // Crew, friend signals, follow a place or an organizer (docs/tech/SOCIAL.md). Keys: t('social.crew.<key>').
 export const de = {
   title: 'Crew',
-  hero: 'Deine Crew.',
   intro: 'Wer mit Konto bei deinen Plänen abstimmt oder deinen Crew-Link annimmt, ist drin.',
   strip: 'Deine Crew',
 
@@ -106,7 +105,6 @@ export const de = {
 
 export const en: typeof de = {
   title: 'Crew',
-  hero: 'Your crew.',
   intro: 'Whoever votes on your plans with an account or accepts your crew link is in.',
   strip: 'Your crew',
 

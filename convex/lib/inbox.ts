@@ -37,6 +37,7 @@ export function urgency(e: { lane: Lane; waitingSince: number; nudged?: boolean;
 // The fields a venue form edits, as the venue reads them in "Wir haben vorher angepasst: …".
 const FIELD_NAMES: Record<string, string> = {
   title: 'Titel',
+  subtitle: 'Unterzeile',
   titleAlcoholFree: 'Titel',
   description: 'Beschreibung',
   placeId: 'Place',

@@ -7,10 +7,11 @@ import { t } from '@/i18n';
 
 import { PhoneStory } from './phone';
 import { TileCard, type Tile } from './features';
+import { m } from './motion';
 import { JoinBar, jumpTo } from './join-bar';
-import { Band, Closing, CONTACT, Cta, Faq, onInk, P, Pitch, SiteHero, SiteLink, SitePage } from './shell';
+import { Band, Closing, CONTACT, Faq, onInk, P, Pitch, SiteHero, SiteLink, SitePage } from './shell';
 import { VenueCost } from './venue-cost';
-import { VenueForm } from './venue-form';
+import { VenueSearch } from './venue-search';
 import { DealScreen, LiveScreen, ShopScreen } from './venue-screens';
 import { EmptyTuesday } from './week';
 
@@ -34,11 +35,13 @@ const TABLE = [
 /**
  * /for-places (docs/tech/SITE.md): the pitch a venue owner reads after a visit, in "Sie", with facts instead of
  * jokes. Every answer is what the dashboard does today (docs/tech/MANAGE.md) or what the partner terms say
- * (/legal/partners); the one action is the join form at the bottom (no account), reached also from the sticky pill once the hero's button is scrolled away. The same brand as the start page, more sober: its hero is the
- * ink of the start page's venue band, with the same picture, so the way from there to here is one surface.
+ * (/legal/partners). The one action is "Wie heißt Ihr Place?" (venue-search.tsx): in the hero, on the closing poster,
+ * and reached from the sticky pill in between; it leads to /for-places/start (venue-start.tsx). The order is what an
+ * owner needs to decide: what it is, what they get, what it costs, how an evening goes, the objections. The same brand
+ * as the start page, more sober: its hero is the ink of the start page's venue band, with the same picture.
  */
 export function Venues() {
-  // Every button goes to the form at the bottom: no account, no search (venue-form.tsx).
+  // Every button goes to the search on the closing poster and puts the cursor in it.
   const join = () => jumpTo('join');
   const [empty, groups] = t('site.venues.title').split('\n');
   const focused = useIsFocused();
@@ -60,10 +63,8 @@ export function Venues() {
         <P lead enter={1} color={onInk.muted}>
           {t('site.venues.lead')}
         </P>
-        <View nativeID="join-top">
-          <Cta enter={2} label={t('site.venues.cta')} onPress={join}>
-            <SiteLink href={`mailto:${CONTACT}`} label={t('site.venues.mail')} chevron />
-          </Cta>
+        <View {...m('in', 2)}>
+          <VenueSearch tone="ink" id="join-top" />
         </View>
       </SiteHero>
 
@@ -73,6 +74,10 @@ export function Venues() {
         tiles={PERKS.map((p) => ({ ...p, t: t(`site.venues.perks.${p.key}.t`), d: t(`site.venues.perks.${p.key}.d`) }))}
         art={TABLE}
       />
+
+      <Band style={{ gap: space.xxl }}>
+        <VenueCost onJoin={join} />
+      </Band>
 
       <Band tone="soft">
         <Pitch>{t('site.venues.howTitle')}</Pitch>
@@ -86,23 +91,20 @@ export function Venues() {
       </Band>
 
       <Band style={{ gap: space.xxl }}>
-        <VenueCost onJoin={join} />
-      </Band>
-
-      <Band style={{ gap: space.xxl }}>
         <Pitch>{t('site.venues.factsTitle')}</Pitch>
         <Faq
-          rows={(['cost', 'bound', 'staff', 'bargain', 'age', 'plain'] as const).map((k) => ({
+          rows={(['bound', 'staff', 'bargain', 'age', 'plain'] as const).map((k) => ({
             q: t(`site.venues.facts.${k}.q`),
             a: t(`site.venues.facts.${k}.a`),
             d: t(`site.venues.facts.${k}.d`),
-            ...(k === 'cost' || k === 'bound' ? { link: { href: '/legal/partners', label: t('site.venues.terms') } } : null),
+            ...(k === 'bound' ? { link: { href: '/legal/partners', label: t('site.venues.terms') } } : null),
           }))}
         />
       </Band>
 
       <Closing title={t('site.venues.closingTitle')} body={t('site.venues.closingBody')} cta={t('site.venues.cta')}>
-        <VenueForm id="join" />
+        <VenueSearch tone="poster" center id="join" />
+        <SiteLink href={`mailto:${CONTACT}`} label={t('site.venues.mail')} chevron />
       </Closing>
     </SitePage>
   );

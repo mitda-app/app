@@ -1,0 +1,138 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>/hallo hero: the group chat, animated</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-10: direction C of hallo-hero.html, "more alive, animated, natural, with profile pictures".
+     The chat plays like a real one: someone types, the message lands, the older ones move up. mitda answers every
+     objection with "Doch.". The lead and the form stand from the first paint and nothing below the chat ever moves.
+     Images load from this checkout. */
+  .mk{font:14px/1.5 var(--font-sans,system-ui);color:var(--foreground)} .mk *{box-sizing:border-box}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{font:600 14px var(--font-sans,system-ui);padding:8px 14px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--foreground);cursor:pointer}
+  .vp{container-type:inline-size;overflow:hidden;position:relative}
+  .vp.d{width:1280px;height:720px;zoom:.556;border-radius:24px}
+  .vp.p{width:390px;height:780px;zoom:.8;border-radius:40px;flex:none}
+  .row{display:flex;gap:20px;margin-top:14px;align-items:flex-start}
+  .notes{margin:0;font-size:13.5px} .notes dt{font-weight:700} .notes dd{margin:0 0 10px;opacity:.82}
+
+  .h{--bg:#FAC7E1;--fg:#2A0A1E;--mut:rgba(42,10,30,.72);--card:rgba(255,255,255,.6);--glow:radial-gradient(130% 100% at 100% 100%,#EBA9CF 0%,rgba(250,199,225,0) 60%);
+     --out:cubic-bezier(.23,1,.32,1);--pop:cubic-bezier(.34,1.56,.64,1);
+     height:100%;background:var(--glow),var(--bg);color:var(--fg);font:400 17px/25px 'DM Sans',system-ui;padding:28px 24px 0;display:flex;flex-direction:column;transition:background-color .4s,color .4s}
+  .h.night{--bg:#2A0A1E;--fg:#FAC7E1;--mut:rgba(255,240,248,.74);--card:rgba(255,240,248,.14);--glow:radial-gradient(120% 90% at 100% 100%,#8A3868 0%,rgba(42,10,30,0) 60%)}
+  .h .dk,.h.night .lt{display:none} .h.night .dk{display:block}
+  .u{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.035em}
+  .nav{display:flex;align-items:center;justify-content:space-between;flex:none} .nav img{height:26px} .nav span{font-weight:700;font-size:15px;margin-left:22px}
+  .lead{margin:16px 0 0;max-width:560px}
+  .wl{display:flex;background:var(--card);border-radius:99px;padding:4px;height:56px;box-shadow:0 6px 18px rgba(42,10,30,.12);max-width:480px;width:100%;margin-top:16px}
+  .wl i{flex:1;font-style:normal;align-self:center;padding-left:20px;color:var(--mut);font-size:16px}
+  .wl b{background:#004AFD;color:#fff;border-radius:99px;padding:0 20px;display:flex;align-items:center;font-size:15px;white-space:nowrap}
+  .fine{font-size:13px;line-height:18px;color:var(--mut);margin:8px 0 0}
+
+  /* The chat: a window of fixed height. A new row opens its own room, so the older ones move up and fade out at the top. */
+  .chat{height:214px;margin-top:14px;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;
+        -webkit-mask-image:linear-gradient(transparent 0,#000 34%);mask-image:linear-gradient(transparent 0,#000 34%)}
+  .r{display:grid;grid-template-rows:0fr;transition:grid-template-rows .42s var(--out);flex:none} .r.in{grid-template-rows:1fr}
+  .ri{min-height:0;overflow:hidden;display:flex;gap:8px;align-items:flex-end;padding-top:3px} .r.first .ri{padding-top:10px}
+  .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;transform:scale(0);transition:transform .4s var(--pop)} .av img{width:88%;display:block}
+  .r.in .av{transform:none} .r:not(.first) .av{visibility:hidden;height:0}
+  .r small,.who{display:block;font-size:12.5px;line-height:16px;font-weight:700;color:var(--mut);margin:0 0 2px 14px}
+  .bb{background:var(--card);border-radius:20px 20px 20px 6px;padding:7px 15px 9px;width:fit-content;transform-origin:0 100%;transform:scale(.5);opacity:0;transition:transform .38s var(--pop),opacity .15s}
+  .r.in .bb{transform:none;opacity:1} .r.said .bb{animation:said .3s var(--pop)}
+  @keyframes said{from{transform:scale(.9)}}
+  .dots{display:flex;gap:4px;height:25px;align-items:center} .dots b{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.55;animation:dot 1s infinite}
+  .dots b:nth-child(2){animation-delay:.15s} .dots b:nth-child(3){animation-delay:.3s}
+  @keyframes dot{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}
+
+  /* mitda's reply: it types small, then the word bursts out of the corner its tail is in. Its room is always kept. */
+  .re{display:flex;flex-direction:column;margin-top:10px}
+  .who{align-self:flex-end;display:flex;align-items:center;gap:6px;margin:0 10px 4px 0} .who img{height:18px}
+  .bw{position:relative}
+  .bub{background:var(--fg);color:var(--bg);border-radius:44px 44px 10px 44px;padding:.14em .2em .2em;font-size:90px;line-height:1;text-align:center;transform-origin:100% 100%;transition:transform .55s var(--pop),opacity .12s}
+  .re:not([data-s=on]) .bub{transform:scale(.2);opacity:0;transition:transform .18s ease-in,opacity .18s}
+  .ty{position:absolute;right:0;bottom:0;background:var(--fg);color:var(--bg);border-radius:20px 20px 6px 20px;padding:7px 15px 9px;transform-origin:100% 100%;transform:scale(.4);opacity:0;transition:transform .3s var(--pop),opacity .12s}
+  .re[data-s=typing] .ty{transform:none;opacity:1}
+  .seen{display:flex;justify-content:flex-end;gap:3px;height:20px;margin:5px 8px 0 0} .seen .av{width:20px;height:20px;transform:none;animation:seen .4s var(--pop) both}
+  @keyframes seen{from{transform:scale(0)}}
+
+  @container (min-width:700px){
+    .h{padding:36px 96px 0;font-size:20px;line-height:30px} .nav img{height:30px} .nav span{font-size:16px;margin-left:32px}
+    .grid{display:grid;grid-template-columns:440px 1fr;column-gap:64px;align-items:center;flex:1;padding-bottom:40px}
+    .chat{height:430px;margin:0;font-size:24px;line-height:32px} .r.first .ri{padding-top:16px} .ri{gap:12px;padding-top:5px}
+    .av{width:48px;height:48px} .r small{font-size:14px;margin-left:20px} .bb{padding:12px 22px 15px;border-radius:28px 28px 28px 8px}
+    .dots{height:32px} .dots b{width:9px;height:9px}
+    .re{margin:0} .who{font-size:14px;margin-right:20px} .who img{height:22px}
+    .bub{font-size:150px;border-radius:72px 72px 14px 72px;padding:.16em .3em .22em;width:fit-content;margin-left:auto}
+    .ty{padding:12px 22px 15px;border-radius:28px 28px 8px 28px} .seen{height:26px;margin-right:16px} .seen .av{width:26px;height:26px}
+    .lead{margin-top:20px} .wl{margin-top:20px}
+  }
+  @media (prefers-reduced-motion:reduce){ .h *{transition:none!important;animation:none!important} }
+</style>
+
+<template id="hero"><div class="h">
+  <div class="nav"><img class="lt" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt="mitda"><img class="dk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark-dark.svg" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="grid">
+    <div class="chat"></div>
+    <div class="re" data-s="off">
+      <span class="who"><img class="lt" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt=""><img class="dk" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol-dark.svg" alt="">mitda</span>
+      <div class="bw"><div class="bub u">Doch.</div><div class="ty"><i class="dots"><b></b><b></b><b></b></i></div></div>
+      <div class="seen"></div>
+      <p class="lead">mitda zeigt dir, was heute in Chemnitz geht. Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p>
+      <div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p>
+    </div>
+  </div>
+</div></template>
+
+<div hidden><img id="av-lena" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png" alt=""><img id="av-max" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><img id="av-jonas" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow600.png" alt=""></div>
+<div class="mk" lang="de">
+  <div class="tabs"><button id="again">Noch mal abspielen</button><button id="phase">Nacht</button></div>
+  <div class="vp d"></div>
+  <div class="row"><div class="vp p"></div><dl class="notes">
+    <dt>What plays</dt><dd>The first exchange and "Doch." arrive with the page, within a second, so the headline is never missing. Then the chat goes on live: a friend types (the dots), the objection lands, the older messages move up, mitda types and "Doch." bursts out of its corner again. Three objections, three answers, then Max gives in.</dd>
+    <dt>What makes it a chat</dt><dd>The profile pictures are the app's own. People write in bursts and in lowercase, short answers come fast, and the three read "Doch." (their pictures under it).</dd>
+    <dt>What never moves</dt><dd>The lead and the form are there from the first paint, and the chat has a fixed room. Nothing a visitor wants to tap shifts.</dd>
+    <dt>Once, then quiet</dt><dd>About 15 seconds, played once. It pauses off screen. With Reduce Motion the end state stands: the last messages and "Doch.".</dd>
+    <dt>For you to decide</dt><dd>Lowercase messages ("egal", "ok. wohin?"): natural, but not how the brand itself writes. The names. Whether it should start over after a while.</dd>
+  </dl></div>
+</div>
+<script>
+  const WHO = { lena: ['Lena', '#DDD0FF'], max: ['Max', '#C9D8FF'], jonas: ['Jonas', '#C6F0D6'] };
+  // [who, text, pause before typing, typing] in ms; 'doch' = [pause, typing]; a number = hold. No typing = it arrives
+  // with the page (the first exchange and its "Doch." are the first paint's; the chat goes on live from there).
+  const SCRIPT = [
+    ['lena', 'Was machen wir heute?', 150, 0], ['max', 'egal', 150, 0], ['jonas', 'keine Ahnung', 150, 0], ['jonas', 'hier ist eh nix los', 150, 0], ['doch', 250, 0], 2400,
+    ['max', 'ohne Geld geht eh nix', 0, 1300], ['doch', 400, 800], 2600,
+    ['lena', 'und nachts kommt man nicht heim', 0, 1300], ['doch', 350, 700], 1800,
+    ['max', 'ok. wohin?', 0, 800],
+  ];
+  const still = matchMedia('(prefers-reduced-motion:reduce)').matches;
+  const av = (k) => `<span class="av" style="background:${WHO[k][1]}"><img src="${document.getElementById('av-' + k).src}" alt=""></span>`;
+  let run = 0;
+  async function play(vp, id) {
+    const chat = vp.querySelector('.chat'), re = vp.querySelector('.re'), seen = vp.querySelector('.seen');
+    const wait = (ms) => new Promise((ok, stop) => setTimeout(() => (id === run ? ok() : stop()), still ? 0 : ms));
+    chat.innerHTML = seen.innerHTML = ''; re.dataset.s = 'off';
+    let last;
+    for (const step of SCRIPT) {
+      if (typeof step === 'number') { await wait(step); continue; }
+      const [who, a, b, c] = step;
+      if (who === 'doch') {
+        await wait(a); if (b) { re.dataset.s = 'typing'; await wait(b); } re.dataset.s = 'on'; last = null;
+        if (!seen.children.length) for (const k in WHO) { await wait(220); seen.insertAdjacentHTML('beforeend', av(k)); }
+        continue;
+      }
+      await wait(b);
+      chat.insertAdjacentHTML('beforeend', `<div class="r${last === who ? '' : ' first'}"><div class="ri">${av(who)}<div>${last === who ? '' : `<small>${WHO[who][0]}</small>`}<div class="bb"><i class="dots"><b></b><b></b><b></b></i></div></div></div></div>`);
+      const row = chat.lastChild; row.offsetHeight; row.classList.add('in'); last = who;
+      if (!c) { row.querySelector('.bb').textContent = a; continue; }
+      await wait(c); row.querySelector('.bb').textContent = a; row.classList.add('said');
+    }
+  }
+  const vps = [...document.querySelectorAll('.vp')];
+  for (const vp of vps) vp.append(document.getElementById('hero').content.cloneNode(true));
+  const start = () => { run++; for (const vp of vps) play(vp, run).catch(() => {}); };
+  document.getElementById('again').onclick = start;
+  document.getElementById('phase').onclick = (e) => { const n = document.querySelector('.h').classList.contains('night'); document.querySelectorAll('.h').forEach((h) => h.classList.toggle('night', !n)); e.target.textContent = n ? 'Nacht' : 'Tag'; };
+  start();
+</script>

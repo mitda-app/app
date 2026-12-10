@@ -24,7 +24,7 @@ export const descriptionFor = (text?: string, alt?: Alt) => (text && alt?.lang =
  * measured cut to the measured full text, so what follows glides along (no jump; Reduce Motion: it just opens). A
  * translation into the viewer's language is shown first, with a quiet line to see the original and back (`Swap`).
  * No text: no section at all.
- * @use The venue's description on an event or place page, in the chapter "Worum geht's?" (`DetailChapter`): after the deal on both.
+ * @use The venue's description on an event or place page, first in its chapter (`DetailChapter`: "Der Abend", "Der Place"), before the `FactChips`.
  * @not Other running text (`ThemedText`, in a `Card` when it needs a surface). A long text cut by hand with its own "Mehr": extend this instead. Search snippets and calendar notes take the text itself (`descriptionFor`).
  * @limit Plain text on the page: no header and no card of its own, and don't wrap it in either.
  */
@@ -61,7 +61,7 @@ export function AboutText({ text, alt }: { text?: string; alt?: Alt }) {
   };
 
   return (
-    // Straight on the page, no card and no header of its own: the page's chapter "Worum geht's?" names it (owner,
+    // Straight on the page, no card and no header of its own: the page's chapter names it (owner,
     // 2026-12-01: every block in the same grey card read as one wall).
     <Animated.View layout={slide} style={{ gap: space.sm }}>
       <View>

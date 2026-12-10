@@ -10,7 +10,8 @@ import { ScreenMessage } from '@/components/screen-state';
 import { titleBreak } from '@/components/screen-title';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { MaxContentWidth, noBarTitle, space, tabBarInset } from '@/constants/theme';
+import { MaxContentWidth, space, tabBarInset } from '@/constants/theme';
+import { titleVariant } from '@/utils/title-fit';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
@@ -46,10 +47,13 @@ export function useColumnHeader(): object {
 }
 
 /**
- * A pushed page's title (owner, 2026-11-26): the display font in the content, under a native bar that only carries the
- * back button. `eyebrow` is a short kind label above it, `subtitle` one quiet line below. It is the page's h1.
- * @use The display title of a pushed consumer page, in the content under a native bar that only carries the back button.
- * @not Tab roots (`TitledScreen`). Dashboard pages: the native bar title. A heading inside the page (`SectionHeader`). A page built on `Page` with `title`: that renders this already.
+ * The display title of a page that is a moment of its own, in the content under a native bar that only carries the
+ * back button: a page opened from a shared link (an invite, a list, an evening, a vote), the Drop, the filter.
+ * `eyebrow` is a short kind label above it, `subtitle` one quiet line below. It is the page's h1.
+ * `fit`: a title somebody else wrote (an event, a place) steps down a display size when it would not fit in two
+ * lines (`titleVariant`); our own titles are written to fit and stay at the one size.
+ * @use The display title of a shared-link page or a brand moment, in the content under a native bar that only carries the back button.
+ * @not An ordinary pushed page: its title is the native bar's (`Page` with `title`; owner, 2026-12-08). Tab roots (`TitledScreen`). Dashboard pages: the native bar title. A heading inside the page (`SectionHeader`).
  * @limit One per page: it is the h1. Never next to a bar title.
  */
 export function PageTitle({
@@ -58,6 +62,7 @@ export function PageTitle({
   subtitle,
   children,
   titleStyle,
+  fit,
 }: {
   title: string;
   eyebrow?: ReactNode;
@@ -65,6 +70,8 @@ export function PageTitle({
   children?: ReactNode;
   /** A state of the thing itself, e.g. struck through when cancelled. Not for restyling. */
   titleStyle?: StyleProp<TextStyle>;
+  /** For a title we did not write: the display size steps down until it fits in two lines. */
+  fit?: boolean;
 }) {
   const breaks = titleBreak();
   return (
@@ -72,13 +79,14 @@ export function PageTitle({
       {eyebrow}
       {/* Renamed or re-counted while open: the words cross-fade in place. */}
       <Swap id={title}>
-        <ThemedText variant="display" accessibilityRole="header" aria-level={1} {...breaks} style={[breaks.style, titleStyle]}>
+        <ThemedText variant={fit ? titleVariant(title) : 'display'} accessibilityRole="header" aria-level={1} {...breaks} style={[breaks.style, titleStyle]}>
           {title}
         </ThemedText>
       </Swap>
       {subtitle ? (
         <Swap id={subtitle}>
-          <ThemedText tone="secondaryLabel">{subtitle}</ThemedText>
+          {/* Under a title somebody else wrote it is the title's second half (an event's subtitle): as strong as a row title. */}
+          {fit ? <ThemedText variant="headline">{subtitle}</ThemedText> : <ThemedText tone="secondaryLabel">{subtitle}</ThemedText>}
         </Swap>
       ) : null}
       {children}
@@ -88,32 +96,32 @@ export function PageTitle({
 
 /**
  * The scaffold of a pushed page: scrolls under the native bar (iOS draws its own fading blur there), one content column.
- * `title` renders `PageTitle` and blanks the bar's title, so the title is never shown twice.
- * Tab roots use `TitledScreen` instead; the dashboard wraps this in its own `Page` (native bar title, wide layout).
- * @use The scaffold of a pushed consumer page: one content column that scrolls under the native bar; `title` gives it its display title.
+ * `title` is the native bar's title, next to its back button (owner, 2026-12-08: display titles are for tab roots; a
+ * subpage wears the system's bar). `subtitle` is one quiet line that opens the content.
+ * Tab roots use `TitledScreen` instead; the dashboard has its own `Page` (wide layout).
+ * @use The scaffold of a pushed consumer page: one content column that scrolls under the native bar; `title` is the bar's title.
  * @not Tab roots (`TitledScreen`). Event and place pages (`DetailPage`). Sheets (`Sheet`). Dashboard pages (`Page` in `screens/manage/page.tsx`) and forms (`FormScreen`). Brand moments (`Poster`). Public site pages (`SitePage`).
  */
 export function Page({
   title,
-  eyebrow,
   subtitle,
   children,
   ...scroll
-}: { title?: string; eyebrow?: ReactNode; subtitle?: string; children: ReactNode } & Omit<ScrollViewProps, 'children' | 'contentContainerStyle'>) {
+}: { title?: string; subtitle?: string; children: ReactNode } & Omit<ScrollViewProps, 'children' | 'contentContainerStyle'>) {
   const header = useColumnHeader();
   // iOS adds the home indicator itself (`automatic`); Android draws edge to edge, so the end clears the navigation bar here.
   const insets = useSafeAreaInsets();
   const bottom = os === 'ios' ? 0 : insets.bottom;
   return (
     <ThemedView style={{ flex: 1 }}>
-      {title || os === 'web' ? <Stack.Screen options={{ ...(title && { title, headerTitle: noBarTitle }), ...header }} /> : null}
+      {title || os === 'web' ? <Stack.Screen options={{ ...(title && { title }), ...header }} /> : null}
       <WithAppBanner>
         <ScrollView
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
           {...scroll}
           contentContainerStyle={[pageContent, { paddingBottom: pageBottom + bottom }]}>
-          {title ? <PageTitle title={title} eyebrow={eyebrow} subtitle={subtitle} /> : null}
+          {subtitle ? <ThemedText tone="secondaryLabel">{subtitle}</ThemedText> : null}
           {children}
         </ScrollView>
       </WithAppBanner>

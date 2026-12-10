@@ -5,6 +5,7 @@ import { api } from '@convex/_generated/api';
 import { leading } from '@convex/lib/plan';
 import { useToast } from '@/components/toast';
 import { t } from '@/i18n';
+import { tieOfTwo, tossFor } from '@/screens/plans/coin';
 import type { PlanView } from '@/screens/vote/options';
 import { confirm } from '@/utils/confirm';
 import { forgetPlan, guestToken } from '@/utils/guest';
@@ -27,20 +28,23 @@ export function usePlanActions() {
   };
 
   return {
+    // A tie of two is tossed for (./coin.tsx); otherwise the one in front is asked about.
     fix: (plan: PlanView) =>
-      confirm({
-        title: t('plans.fix'),
-        body: t('plans.fixConfirm', { title: leading(plan.options)?.title }),
-        action: t('plans.fix'),
-        destructive: false,
-        // Success needs no toast: the card moves up to "Als Nächstes", the page names the winner.
-        onConfirm: () =>
-          lock({ token: plan.token, guestToken: device }).then(() => {
-            // The vote link did its job: a good moment for the store review (docs/tech/REVIEWS.md).
-            if (plan.voters >= 2) noteReview('fixed');
-            askReview();
-          }, failed),
-      }),
+      tieOfTwo(plan)
+        ? tossFor(plan)
+        : confirm({
+            title: t('plans.fix'),
+            body: t('plans.fixConfirm', { title: leading(plan.options)?.title }),
+            action: t('plans.fix'),
+            destructive: false,
+            // Success needs no toast: the card moves up to "Als Nächstes", the page names the winner.
+            onConfirm: () =>
+              lock({ token: plan.token, guestToken: device }).then(() => {
+                // The vote link did its job: a good moment for the store review (docs/tech/REVIEWS.md).
+                if (plan.voters >= 2) noteReview('fixed');
+                askReview();
+              }, failed),
+          }),
     /** `done` runs once it is gone: leave the page, or re-read the device's plans. */
     remove: (plan: PlanView, done?: () => void) =>
       confirm({

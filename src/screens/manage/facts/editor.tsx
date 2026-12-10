@@ -1,13 +1,12 @@
 // The editor of one fact, on its own surface (the route /fact, docs/tech/ADMIN.md "The fact contract"): the tile is
 // where you read, this is where you type. Native: a modal page under the native bar, since a sheet cannot scroll and
 // hours, a picture or a description are long. Web: the house dialog, which scrolls its body and pins its buttons.
-import { Stack } from 'expo-router';
 import { useEffect, useRef, type ComponentRef, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Button } from '@/components/button';
-import { IconButton } from '@/components/icon-button';
+import { BarLeading } from '@/components/bar-leading';
 import { fadeIn, slide } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Message } from '@/components/screen-state';
@@ -50,7 +49,7 @@ export function Frame({ title, line, note, error, actions, step, children }: { t
     <LayoutAnimationConfig skipEntering>
       <Page key={step} title={title}>
         {/* iOS: a modal has no back button of its own (Android's bar has the arrow); swiping down closes too. */}
-        {os === 'ios' ? <Stack.Screen options={{ headerLeft: () => <IconButton icon="close" variant="plain" label={t('common.close')} onPress={back} /> }} /> : null}
+        <BarLeading icon="close" label={t('common.close')} onPress={back} />
         <Animated.View entering={fadeIn} style={{ gap: pageContent.gap }}>
           {line ? <ThemedText tone="secondaryLabel">{line}</ThemedText> : null}
           {children}

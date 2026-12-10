@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { sameName } from './requests.ts';
+import { FOLLOW_UP_MS, followUpOpen, guestGaps, sameName } from './requests.ts';
 
 const place = (name: string, over: object = {}) => ({ _id: name, cityId: 'c', name, address: 'x', status: 'published', ...over });
 
@@ -17,4 +17,19 @@ test('no match across cities, for hidden places, or for names too short to mean 
   assert.equal(sameName([place('Weltecho', { cityId: 'd' })], 'c', 'Weltecho'), undefined);
   assert.equal(sameName([place('Weltecho', { status: 'hidden' })], 'c', 'Weltecho'), undefined);
   assert.equal(sameName([place('Ab')], 'c', 'ab'), undefined);
+});
+
+test('a request takes more details only from its own address, while it waits, within the hour', () => {
+  const row = { status: 'pending', email: 'a@b.de', _creationTime: 1000 };
+  assert.equal(followUpOpen(row, 'a@b.de', 2000), true);
+  assert.equal(followUpOpen(row, 'x@b.de', 2000), false);
+  assert.equal(followUpOpen({ ...row, status: 'approved' }, 'a@b.de', 2000), false);
+  assert.equal(followUpOpen({ ...row, email: undefined }, '', 2000), false);
+  assert.equal(followUpOpen(row, 'a@b.de', 1000 + FOLLOW_UP_MS), false);
+  assert.equal(followUpOpen(null, 'a@b.de', 2000), false);
+});
+
+test('only gaps a guest sees are shown, part-filled hours as hours, each once', () => {
+  assert.deepEqual(guestGaps([{ key: 'hoursDays' }, { key: 'tags' }, { key: 'picture' }, { key: 'categories' }]), ['hours', 'picture']);
+  assert.deepEqual(guestGaps([{ key: 'hours' }, { key: 'description' }]), ['hours', 'description']);
 });

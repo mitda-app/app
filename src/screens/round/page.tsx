@@ -75,8 +75,8 @@ export function RoundPage({ id }: { id: string }) {
 function SignedOut() {
   return (
     <Page>
-      <PageTitle eyebrow={<WebHomeMark spaced />} title={t('social.rounds.signInTitle')} />
-      <SignIn intro={t('social.rounds.signInBody')} />
+      <WebHomeMark spaced />
+      <SignIn title={t('social.rounds.signInTitle')} intro={t('social.rounds.signInBody')} />
     </Page>
   );
 }
@@ -327,7 +327,7 @@ function Content({ round, setLeaving }: { round: Round; setLeaving: (leaving: bo
         ) : null}
       </Animated.View>
       {/* The photo's full credit in the small print, as on the event page (the corner tag would sit under the fade). */}
-      {event.credit && !event.noImage ? <DetailFooter rows={[]} notes={<PhotoCredit credit={event.credit} />} /> : null}
+      {event.credit && !event.noImage ? <DetailFooter><PhotoCredit credit={event.credit} /></DetailFooter> : null}
     </DetailPage>
   );
 }

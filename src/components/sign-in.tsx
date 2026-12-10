@@ -20,11 +20,13 @@ import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
 import { LegalNote } from '@/components/legal';
 import { slide, sprung, Swap } from '@/components/motion';
+import { PosterCard } from '@/components/poster';
 import { StatusLine } from '@/components/status-line';
 import { StoryCard, type StoryRow } from '@/components/story-card';
 import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { control, iconSize, providerButton, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
+import { WavingHand } from '@/components/waving-hand';
+import { control, iconSize, markSize, providerButton, radius, space, stickerTilt, type, useBrand, usePoster, withAlpha } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { useFlag } from '@/utils/flags';
@@ -163,25 +165,22 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
       }}
       style={{
         minHeight: control.lg,
-        paddingHorizontal: space.xl + iconSize.body + space.sm,
+        paddingHorizontal: space.xl,
+        gap: space.sm,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'center',
         borderRadius: radius.full,
         borderWidth: 1,
         borderColor: c.border,
         backgroundColor: c.bg,
       }}>
-      {/* The mark in a fixed slot at the start, so stacked buttons line their marks up; the words stay centred. */}
-      <Image
-        source={colour ?? marks[provider]}
-        tintColor={colour ? undefined : c.fg}
-        style={{ position: 'absolute', left: space.xl, width: iconSize.body, height: iconSize.body }}
-        accessible={false}
-      />
-      <ThemedText variant="headline" style={{ color: c.fg }}>
+      {/* The mark in a fixed slot at the start, so stacked buttons line their marks up; an empty slot of its width at
+          the end keeps the words centred. In the row, not laid over it: an absolute mark did not show on iOS. */}
+      <Image source={colour ?? marks[provider]} tintColor={colour ? undefined : c.fg} contentFit="contain" style={{ width: iconSize.body, height: iconSize.body }} accessible={false} />
+      <ThemedText variant="headline" style={{ flex: 1, textAlign: 'center', color: c.fg }}>
         {t(`auth.${provider}`)}
       </ThemedText>
+      <View style={{ width: iconSize.body }} />
     </Touchable>
   );
 }
@@ -459,36 +458,50 @@ export function EmailSignIn({ fg, muted, card, onBack }: { fg: string; muted: st
   );
 }
 
-/**
- * Apple + Google up front; the email link is a plain text button that opens its own screen, above the legal note.
- * @use The sign-in block on a page that needs an account to go on: Konto signed out, an invite, the crew link, a round page, /crew and /following, the dashboard signed out. `intro` says what signing in gets you ("Melde dich an, um …").
- * @not An action that needs an account (`useGate`). The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see.
- * @limit It brings its own error line, haptics and legal note. After sign-in `SetupGate` moves on: the screen does not navigate.
- */
-export function SignIn({ intro }: { intro?: string }) {
+/** Apple + Google, then the email link as a text button that opens its own screen, above the legal note. On a poster surface. */
+function PosterSignIn() {
   const router = useRouter();
   const pathname = usePathname();
+  const p = usePoster();
   return (
-    <View style={{ gap: space.md }}>
-      {/* Full strength: the one line that says why this page needs an account. */}
-      {intro ? <ThemedText>{intro}</ThemedText> : null}
-      <ProviderButtons
-        more={
-          // A real third way in: in the action colour, not grey (grey read as disabled).
-          <Button
-            variant="plain"
-            label={t('auth.emailToggle')}
-            style={{ alignSelf: 'center' }}
-            onPress={() => {
-              haptic.tap();
-              // Web: the emailed link opens a fresh page; `ResumeInvite` leads back here.
-              if (process.env.EXPO_OS === 'web') savePendingInvite(pathname);
-              router.push('/welcome?email=1' as Href);
-            }}
-          />
-        }
-      />
-    </View>
+    <ProviderButtons
+      more={
+        // A real third way in: full strength in the poster's ink. The accent does not read on flamingo, and grey read as disabled.
+        <Button
+          variant="plain"
+          color={p.fg}
+          label={t('auth.emailToggle')}
+          style={{ alignSelf: 'center' }}
+          onPress={() => {
+            haptic.tap();
+            // Web: the emailed link opens a fresh page; `ResumeInvite` leads back here.
+            if (process.env.EXPO_OS === 'web') savePendingInvite(pathname);
+            router.push('/welcome?email=1' as Href);
+          }}
+        />
+      }
+    />
+  );
+}
+
+/**
+ * The sign-in as the brand poster card, the same on every page (owner, 2026-12-08): the hand, a title, the line that
+ * says what the account gets you, Apple + Google, the email link.
+ * @use The sign-in block on a page that needs an account to go on: Konto signed out, an invite, the crew link, a round page, /crew and /following, the dashboard signed out. `intro` says what signing in gets you ("Melde dich an, um …").
+ * @not An action that needs an account (`useGate`). The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see. A sign-in card hand-built from `PosterCard`.
+ * @limit One per screen. It brings its own surface, error line, haptics and legal note. After sign-in `SetupGate` moves on: the screen does not navigate.
+ */
+export function SignIn({ title = t('welcome.title'), intro }: { title?: string; intro?: string }) {
+  const p = usePoster();
+  return (
+    <PosterCard>
+      <WavingHand size={markSize.xl} wave={1} />
+      <ThemedText variant="display" accessibilityRole="header" aria-level={2} style={{ color: p.fg }}>
+        {title}
+      </ThemedText>
+      {intro ? <ThemedText style={{ color: p.muted }}>{intro}</ThemedText> : null}
+      <PosterSignIn />
+    </PosterCard>
   );
 }
 
@@ -505,7 +518,7 @@ export function SignUpPrompt({ title, rows, cta, onPress }: { title: string; row
     // The story card: a friend cheering, what an account gets you, one button.
     <StoryCard crew={['smiling', 'cheering']} title={title} rows={rows}>
       {/* The button gives way to the sign-in in place, cross-faded. */}
-      <Swap id={open ? 'open' : 'cta'}>{open ? <SignIn /> : <Button icon="account" label={cta} onPress={onPress ?? (() => setOpen(true))} />}</Swap>
+      <Swap id={open ? 'open' : 'cta'}>{open ? <PosterSignIn /> : <Button icon="account" label={cta} onPress={onPress ?? (() => setOpen(true))} />}</Swap>
     </StoryCard>
   );
 }

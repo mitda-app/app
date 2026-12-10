@@ -150,6 +150,8 @@ function RootLayout() {
           <Stack.Screen name="my-data" options={{ title: t('privacy.data.row'), ...sheetScreenOptions }} />
           {/* confirm(): our "are you sure?" sheet, never a native alert. */}
           <Stack.Screen name="confirm" options={sheetScreenOptions} />
+          {/* Festmachen on a tie of two: the coin decides (src/screens/plans/coin.tsx). */}
+          <Stack.Screen name="coin" options={sheetScreenOptions} />
           {/* The admin chat's Antwort-Knöpfe and saved replies (src/screens/manage/admin/chat-sheet). */}
           <Stack.Screen name="chat-sheet" options={sheetScreenOptions} />
           {/* Team (Mein Place): invite a person (role, then QR code and link) and one member's role. */}
@@ -183,7 +185,7 @@ function RootLayout() {
           <Stack.Screen name="redeem/[id]" options={{ headerShown: false, presentation: 'fullScreenModal' }} />
           {/* Wochenend-Drop; the push's deep link lands here with the feed underneath. */}
           <Stack.Screen name="drop" options={{ title: t('drop.label'), headerTitle: noBarTitle }} />
-          <Stack.Screen name="surprise" options={{ title: t('surprise.title'), headerTitle: noBarTitle }} />
+          <Stack.Screen name="surprise" options={{ title: t('surprise.title') }} />
           {/* Social (docs/tech/SOCIAL.md): compose steps are native sheets; the crew screen and a shared list are normal pages. */}
           <Stack.Screen
             name="round/new"
@@ -197,12 +199,12 @@ function RootLayout() {
             options={{ title: t('social.lists.save'), ...sheetScreenOptions }}
           />
           <Stack.Screen name="follow" options={{ title: t('social.crew.follow'), ...sheetScreenOptions }} />
-          <Stack.Screen name="crew" options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />
+          <Stack.Screen name="crew" options={{ title: t('social.crew.title') }} />
           <Stack.Screen name="crew-link" options={{ title: t('social.crew.link'), ...sheetScreenOptions }} />
           <Stack.Screen name="c/[token]" options={{ title: t('social.crew.title'), ...linkPage }} />
-          <Stack.Screen name="following" options={{ title: t('social.crew.following'), headerTitle: noBarTitle }} />
-          <Stack.Screen name="saved" options={{ title: t('social.lists.mine'), headerTitle: noBarTitle }} />
-          <Stack.Screen name="settings" options={{ title: t('account.settings'), headerTitle: noBarTitle }} />
+          <Stack.Screen name="following" options={{ title: t('social.crew.following') }} />
+          <Stack.Screen name="saved" options={{ title: t('social.lists.mine') }} />
+          <Stack.Screen name="settings" options={{ title: t('account.settings') }} />
           {/* Public, signed in or not; on the web these are the mitda.de legal pages. */}
           <Stack.Screen name="legal/imprint" options={{ title: t('settings.imprint'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/privacy" options={{ title: t('settings.privacy'), headerShown: process.env.EXPO_OS !== 'web' }} />
@@ -215,6 +217,7 @@ function RootLayout() {
           <Stack.Screen name="hallo/testflight" options={{ title: t('site.beta.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="for-places/start" options={{ title: t('site.venues.start.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="warteliste" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />

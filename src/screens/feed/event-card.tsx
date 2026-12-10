@@ -478,9 +478,15 @@ export const LeadCard = memo(function LeadCard({
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm, padding: space.lg, paddingRight: space.sm }}>
                 <View style={[{ flex: 1, gap: space.xs }, dim]}>
                   {web && askWhy ? <ReasonLine reason={reason ?? t('less.title')} onWhy={askWhy} /> : reason ? <ReasonLine reason={reason} /> : null}
-                  <ThemedText variant="title" numberOfLines={3}>
+                  {/* The name in two lines at most, then "…": the page has it whole. Its subtitle is one quiet line. */}
+                  <ThemedText variant="title" numberOfLines={2}>
                     {item.title}
                   </ThemedText>
+                  {item.subtitle ? (
+                    <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={1}>
+                      {item.subtitle}
+                    </ThemedText>
+                  ) : null}
                   <EventMeta time={stub.time} where={[stub.day, item.place?.name, item.place?.town, near].filter(Boolean).join(' · ')} />
                   <CrewSignal names={signal} compact />
                 </View>

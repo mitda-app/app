@@ -11,6 +11,8 @@ export const de = {
     no: 'Nicht meins',
     absent: 'War nicht da',
   },
+  // The word under an answer's circle; `answer` stays what a screen reader hears.
+  short: { super: 'Super', okay: 'Okay', no: 'Nicht meins' },
   notHeld: 'Fand nicht statt',
   // Asked first when we only know they were interested (a plan, a save), not that they went.
   confirm: 'Warst du dabei?',
@@ -45,6 +47,7 @@ export const en: typeof de = {
     no: 'Not my thing',
     absent: 'Wasn’t there',
   },
+  short: { super: 'Loved it', okay: 'Okay', no: 'Not for me' },
   notHeld: 'Didn’t take place',
   confirm: 'Were you there?',
   yes: 'Yes',

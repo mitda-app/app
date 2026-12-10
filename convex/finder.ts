@@ -11,7 +11,8 @@ import { markGone, nightAge, takeFact, takeSpot, tellAdmins, translateLater, typ
 import { env } from './lib/env';
 import { detailFacts, listsEvents, websiteFacts, isIcal, jsonLdEvents, pageMarkup, pageText, uniqueFacts, type Detail } from './lib/extract';
 import { flyerText, INSTAGRAM_NOTE, instagramHandle, instagramPosts, isInstagram, postsHtml } from './lib/instagram';
-import { gemini, MAX_MARKUP, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE } from './lib/reader';
+import { gemini, MAX_MARKUP, NAME_RULE, PAGE_NOTE, readPage, SCHEMA, SHARED_RULES, sha, SUMMARY_RULE } from './lib/reader';
+import { saidParts, titleIs } from './lib/subtitle';
 import { fetchChecked } from './lib/fetchChecked';
 import { cleanLink, readPreview } from './lib/links';
 import { fold } from './lib/search';
@@ -94,6 +95,9 @@ const DETAIL_SCHEMA = {
     fitAgeMax: { type: 'integer' },
   },
 };
+// `split`: the event's title was read by code (iCal, JSON-LD), so this model, asked anyway, also says its two parts.
+const SPLIT_RULE = `${NAME_RULE} The title meant is the EVENT's, as given above, not the page's.`;
+const SPLIT_PROPS = { name: { type: 'string' }, subtitle: { type: 'string' } };
 
 const SUMMARY_SCHEMA = { ...DETAIL_SCHEMA, properties: { ...DETAIL_SCHEMA.properties, summary: { type: 'string' } } };
 
@@ -213,8 +217,8 @@ export const read = internalAction({
  * a description: the model also sums the page up in its own words (code-read listings bring no summary of their own).
  */
 export const detail = internalAction({
-  args: { eventId: v.id('events'), title: v.string(), startsAt: v.number(), url: v.optional(v.string()), creator: v.string(), not: v.optional(v.string()), summarize: v.optional(v.boolean()), attempt: v.optional(v.number()) },
-  handler: async (ctx, { eventId, title, startsAt, url, creator, not, summarize, attempt = 0 }) => {
+  args: { eventId: v.id('events'), title: v.string(), startsAt: v.number(), url: v.optional(v.string()), creator: v.string(), not: v.optional(v.string()), summarize: v.optional(v.boolean()), split: v.optional(v.boolean()), attempt: v.optional(v.number()) },
+  handler: async (ctx, { eventId, title, startsAt, url, creator, not, summarize, split, attempt = 0 }) => {
     // An Instagram post is no page of its own for us: its picture is not ours to take (Meta's terms), and guests get a login wall.
     const got = url && !isInstagram(url) ? await fetchChecked(url, BROWSER) : null;
     const html = got?.res.ok && (got.res.headers.get('content-type') ?? '').includes('html') ? await htmlOf(got.res) : null;
@@ -227,14 +231,17 @@ export const detail = internalAction({
     const [text, markup] = html ? [pageText(html), pageMarkup(html, base).slice(0, MAX_MARKUP)] : ['', ''];
 
     let said: ReturnType<typeof detailFacts> = {};
+    let parts: ReturnType<typeof saidParts>; // the title's parts, when the title backs them (lib/subtitle.ts)
     let busy = false;
     let asked = false; // the model answered: a summary it left out is its own "none", not a failed read
     if (env.GEMINI_API_KEY) {
       try {
         const input = `EVENT: ${title}, on ${day}\n\nTEXT:\n${markup || '(this event has no page of its own)'}`;
         const sum = summarize && !!markup; // without a page there is nothing to sum up, and no extra words are paid for
-        said = detailFacts((await gemini(sum ? `${DETAIL_PROMPT}
-${SUMMARY_RULE}` : DETAIL_PROMPT, input, sum ? SUMMARY_SCHEMA : DETAIL_SCHEMA)) as Detail, text, markup, base);
+        const schema = sum ? SUMMARY_SCHEMA : DETAIL_SCHEMA;
+        const raw = (await gemini([DETAIL_PROMPT, split && SPLIT_RULE, sum && SUMMARY_RULE].filter(Boolean).join('\n'), input, split ? { ...schema, properties: { ...schema.properties, ...SPLIT_PROPS } } : schema)) as Detail;
+        said = detailFacts(raw, text, markup, base);
+        if (split) parts = saidParts(title, raw.name, raw.subtitle);
         asked = true;
       } catch (e) {
         busy = /gemini (429|5\d\d)/.test(String(e));
@@ -253,11 +260,12 @@ ${SUMMARY_RULE}` : DETAIL_PROMPT, input, sum ? SUMMARY_SCHEMA : DETAIL_SCHEMA)) 
       fitAgeMin: said.fitAgeMin,
       fitAgeMax: said.fitAgeMax,
       description: summarize ? said.description : undefined,
+      ...(parts && { split: { title, ...parts } }),
       // Who gave each value (lib/facts.ts): the page's own data, or the model reading the page.
       from: { picture: by(image !== said.image || image === own?.image), age: by(own?.ageMin !== undefined), ticketUrl: by(!!own?.ticketUrl), price: by(own?.isFree !== undefined) },
       noText: summarize && asked && !said.description ? (markup ? 'none:ai' : 'none:source') : undefined, // no page of its own: nothing to sum up
     });
-    if (busy && attempt < 2) await ctx.scheduler.runAfter(DETAIL_RETRY, internal.finder.detail, { eventId, title, startsAt, url, creator, not, summarize, attempt: attempt + 1 });
+    if (busy && attempt < 2) await ctx.scheduler.runAfter(DETAIL_RETRY, internal.finder.detail, { eventId, title, startsAt, url, creator, not, summarize, split, attempt: attempt + 1 });
   },
 });
 
@@ -274,8 +282,9 @@ export const setDetail = internalMutation({
     ...{ ageMin: v.optional(v.number()), ticketUrl: v.optional(v.string()), isFree: v.optional(v.boolean()), priceMin: v.optional(v.number()), priceMax: v.optional(v.number()) },
     ...{ fitAgeMin: v.optional(v.number()), fitAgeMax: v.optional(v.number()), description: v.optional(v.string()) },
     ...{ from: v.optional(v.record(v.string(), v.string())), noText: v.optional(v.string()) }, // origins: who gave picture, age, ticketUrl, price; why there is no text
+    split: v.optional(v.object({ title: v.string(), name: v.string(), subtitle: v.optional(v.string()) })), // the model's parts of the written `title`
   },
-  handler: async (ctx, { eventId, creator, pageUrl, image, ageMin, ticketUrl, isFree, priceMin, priceMax, fitAgeMin, fitAgeMax, description, from, noText }) => {
+  handler: async (ctx, { eventId, creator, pageUrl, image, ageMin, ticketUrl, isFree, priceMin, priceMax, fitAgeMin, fitAgeMax, description, from, noText, split }) => {
     const e = await ctx.db.get(eventId);
     if (!e) return;
     const noPicture = !e.imageId && !e.imageUrl && !e.imageHidden; // else someone gave it one, or wants none
@@ -284,7 +293,10 @@ export const setDetail = internalMutation({
     const place = e.placeId ? await ctx.db.get(e.placeId) : null;
     const age = ageMin ?? nightAge(place);
     const noAge = e.ageMin === undefined || (ageMin !== undefined && e.ageMin === nightAge(place));
+    // The model's split replaces the code's, only while the title still reads as the source wrote it and no person set it.
+    const cut = !!split && !['venue', 'admin'].includes(e.origins?.title ?? '') && titleIs(e, split) && (e.title !== split.name || e.subtitle !== split.subtitle);
     const patch = {
+      ...(cut && { title: split.name, subtitle: split.subtitle }),
       ...(image && pageUrl && noPicture && { imageUrl: image, imageCredit: { creator, pageUrl } }),
       ...(age !== undefined && age !== e.ageMin && noAge && (e.ageMax === undefined || age <= e.ageMax) && { ageMin: age }),
       ...(ticketUrl && !e.ticketUrl && { ticketUrl }),

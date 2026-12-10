@@ -7,8 +7,8 @@ import { Linking, View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { SectionHeader, cardSurface } from '@/components/card';
-import { DetailScroll } from '@/components/detail';
+import { cardSurface } from '@/components/card';
+import { DetailChapter, DetailScroll } from '@/components/detail';
 import { Icon } from '@/components/icon';
 import { Photo } from '@/components/media';
 import { Appear, Spotlight } from '@/components/motion';
@@ -98,9 +98,9 @@ export function LinkCard({ link, href, wide }: { link: LinkCardData; href?: Href
  * "Presse & Posts" on an event or place page. Nothing while loading or without links: it is an extra.
  * `?link=<id>` (a card in the feed's "Aus Chemnitz" rail): that post comes first, the page scrolls to the section and
  * lights it up once, like Pläne's `?focus=people`.
- * @use The section "Presse & Posts" on an event or place page, in the chapter "Mehr", right before the `DetailFooter`.
+ * @use The chapter "Presse & Posts" on an event or place page, right before the `DetailFooter`.
  * @not The feed's "Aus Chemnitz" rail (a `Rail` of `LinkCard`s with `href`). A page that is not a `DetailPage`: it scrolls and lights up through that page's context.
- * @limit Once per page. Nothing while loading or without links. Its title is one of the page's one or two editorial headers.
+ * @limit Once per page. Nothing while loading or without links. It brings its own `DetailChapter` title.
  */
 export function LinkRail(target: { eventId: string } | { placeId: string }) {
   const links = useQuery(api.links.forItem, target);
@@ -127,8 +127,9 @@ export function LinkRail(target: { eventId: string } | { placeId: string }) {
       {ordered?.length ? (
         <Appear onLayout={(e) => (y.current = e.nativeEvent.layout.y)}>
           <Spotlight play={spot}>
-            <View style={{ gap: space.sm }}>
-              <SectionHeader level="editorial" title={t('links.section')} />
+            {/* A chapter of the page like the others: its title brings its own room above and below. */}
+            <View style={{ gap: space.xl }}>
+              <DetailChapter title={t('links.section')} />
               <Rail>
                 {ordered.map((link, i) => (
                   <StaggerIn key={link._id} index={i}>

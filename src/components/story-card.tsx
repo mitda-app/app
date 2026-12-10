@@ -6,6 +6,7 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { LiveBlob } from '@/components/blob';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { PosterCard } from '@/components/poster';
@@ -26,6 +27,8 @@ const BLOBS = {
   shop: { source: require('@/assets/images/illustrations/brick-shop.png'), inset: 0.044 },
   neon: { source: require('@/assets/images/illustrations/cocktail-sign.png'), inset: 0.145 },
   books: { source: require('@/assets/images/illustrations/book-stack.png'), inset: 0 },
+  // The live blob, asleep (BRAND.md "The blob"): drawn, not a picture; his left hand starts a fifth in.
+  sleepy: { source: null, inset: 0.2 },
 } as const;
 export type BlobName = keyof typeof BLOBS;
 
@@ -35,15 +38,23 @@ const SIZE = { lead: 116, friend: 84, solo: 104 } as const;
 const overlap = space.xl;
 const sizeOf = (crew: readonly BlobName[], i: number) => (crew.length === 1 ? SIZE.solo : i === Math.floor(crew.length / 2) ? SIZE.lead : SIZE.friend);
 
-function Blob({ name, size, drop, phase, clock }: { name: BlobName; size: number; drop: number; phase: number; clock: SharedValue<number> }) {
+function Blob({ name, size, drop, phase, clock, still }: { name: BlobName; size: number; drop: number; phase: number; clock: SharedValue<number>; still?: boolean }) {
   // A point on a circle, a phase apart per blob: up/down and a little sideways, never a turn that stops.
   const drift = useAnimatedStyle(() => {
     const a = 2 * Math.PI * (clock.get() + phase);
     return { transform: [{ translateY: Math.sin(a) * float.rise }, { translateX: Math.cos(a) * float.sway }, { rotate: `${Math.sin(a + 1) * float.tilt}deg` }] };
   });
+  const { source } = BLOBS[name];
+  // He floats and breathes by himself.
+  if (!source)
+    return (
+      <View style={{ marginTop: drop, marginHorizontal: -overlap / 2 }}>
+        <LiveBlob size={size} mood="asleep" still={still} />
+      </View>
+    );
   return (
     <Animated.View style={[{ marginTop: drop, marginHorizontal: -overlap / 2 }, drift]}>
-      <Image source={BLOBS[name].source} style={{ width: size, height: size }} contentFit="contain" />
+      <Image source={source} style={{ width: size, height: size }} contentFit="contain" />
     </Animated.View>
   );
 }
@@ -80,6 +91,7 @@ export function BlobCrew({ crew, align = 'center', still }: { crew: readonly Blo
           drop={i === lead ? 0 : space.lg}
           phase={i / crew.length}
           clock={clock}
+          still={still}
         />
       ))}
     </View>

@@ -13,11 +13,14 @@ import Animated, {
   useReducedMotion,
   useScrollViewOffset,
   useSharedValue,
+  withSpring,
 } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
 
 import { WithAppBanner } from '@/components/app-banner';
+import { cardSurface } from '@/components/card';
+import { useLargeText } from '@/components/card-frame';
 import { IconButton } from '@/components/icon-button';
 import { useColumnHeader } from '@/components/page';
 import { PageMenu, type PageMenuItem } from '@/components/page-menu';
@@ -25,11 +28,11 @@ import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { Fab, FloatingToolbar } from '@/components/fab';
 import { Icon } from '@/components/icon';
+import { Touchable } from '@/components/touchable';
 import { Media, ProofSticker, type Credit, type Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
 import { DetailState } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
-import { Section } from '@/components/form';
 import { slide, Swap } from '@/components/motion';
 import { Skeleton } from '@/components/skeleton';
 import { OnSoft, ThemedText } from '@/components/themed-text';
@@ -38,7 +41,7 @@ import { useToastClearance } from '@/components/toast';
 import { ZoomHero } from '@/components/zoom-hero';
 import { TipSpot } from '@/components/tip';
 import { bump } from '@/utils/tips';
-import { actionBarInset, colors, control, detailArt, fab, detailHero, detailHeroMax, detailScrim, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space } from '@/constants/theme';
+import { actionBarInset, colors, control, icons, detailArt, fab, detailHero, detailHeroMax, detailScrim, liquidGlass, MaxContentWidth, noBarTitle, parallax, radius, space, spring, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
@@ -52,8 +55,8 @@ export const DetailScroll = createContext<(y: number) => void>(() => {});
 
 /**
  * The page of one event or one place (owner, 2026-11-26). Same skeleton for both, so the eye learns it once:
- * picture edge to edge with the back button over it → title and the one line that decides → deal → facts as rows,
- * each with its own action → the rest. The one filled action sits in `bar`, pinned at the bottom, always in reach.
+ * picture edge to edge with the back button over it → title and the one line that decides → the quick actions
+ * (`DetailActions`) → deal → the chapters (`DetailChapter`), in the order a person decides → the small print. The one filled action sits in `bar`, pinned at the bottom, always in reach.
  *
  * `hero`: the picture (a `Media`); without one the page is a plain pushed page. It drifts a little slower than the
  * page (`parallax`); `still` turns that off (Reduce Motion does too). `sticker` sits on the picture, outside the
@@ -78,7 +81,7 @@ export function DetailPage({
   menu,
   children,
 }: {
-  /** For back labels and the web tab; the bar itself shows no title. */
+  /** For back labels and the web tab, and the bar's title once the picture has scrolled away. */
   title: string;
   hero?: ReactNode;
   still?: boolean;
@@ -127,17 +130,30 @@ export function DetailPage({
   });
   // The buttons over the picture get a bar under them once the picture has scrolled away, so the title never slides
   // under the status bar or between bare buttons (M3 top app bar on scroll; iOS: the canvas, as under a native bar).
-  // Scroll-linked, so Reduce Motion keeps it. Web: the bar sits under the app banner, which the header also clears.
+  // It slides down on a spring with the page's name in it (owner, 2026-12-08); Reduce Motion: it fades.
+  // Web: the bar sits under the app banner, which the header also clears.
   const appBar = headerHeight - banner;
   const heroEnd = useDerivedValue(() => height.get() + (wide ? space.lg : 0) - appBar);
-  const barStyle = useAnimatedStyle(() => ({ opacity: interpolate(scrollY.get(), [heroEnd.get() - space.xl, heroEnd.get()], [0, 1], 'clamp') }));
+  const shown = useSharedValue(0);
+  const barStyle = useAnimatedStyle(() => {
+    const k = Math.min(1, Math.max(0, shown.get()));
+    return { opacity: k, transform: [{ translateY: reduce ? 0 : (k - 1) * appBar }] };
+  });
+  // The name follows the bar: it lands a moment after it.
+  const barTitleStyle = useAnimatedStyle(() => ({
+    opacity: interpolate(shown.get(), [0.5, 1], [0, 1], 'clamp'),
+    transform: [{ translateY: reduce ? 0 : interpolate(shown.get(), [0, 1], [-space.md, 0], 'clamp') }],
+  }));
   // Over the picture the status bar takes its contrast (brand art is the same in both schemes, a photo has the scrim);
   // under the bar it follows the scheme.
   const [underBar, setUnderBar] = useState(false);
   useAnimatedReaction(
-    () => os !== 'web' && scrollY.get() > heroEnd.get(),
+    // Not before the picture is measured: its end would be above the top.
+    () => height.get() > 0 && scrollY.get() > heroEnd.get(),
     (now, before) => {
-      if (now !== before) scheduleOnRN(setUnderBar, now);
+      if (now === before) return;
+      shown.set(withSpring(now ? 1 : 0, spring.default));
+      if (os !== 'web') scheduleOnRN(setUnderBar, now);
     },
   );
   // Web: the buttons keep to the column (inside the picture's corner once it is inset), clear of the banner.
@@ -252,7 +268,32 @@ export function DetailPage({
           </DetailScroll.Provider>
         </Animated.ScrollView>
         {hero ? (
-          <Animated.View pointerEvents="none" style={[{ position: 'absolute', top: 0, left: 0, right: 0, height: appBar, backgroundColor: os === 'ios' ? colors.background : colors.surface }, barStyle]} />
+          <Animated.View
+            pointerEvents="none"
+            // The page's h1 is the title block; this is the same words again.
+            aria-hidden
+            style={[
+              {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: appBar,
+                paddingTop: insets.top + (wide ? space.lg : 0),
+                // Clear of the back button and the menu.
+                paddingHorizontal: (os === 'web' ? side : space.md) + control.md + space.md,
+                justifyContent: 'center',
+                alignItems: os === 'ios' ? 'center' : 'flex-start',
+                backgroundColor: os === 'ios' ? colors.background : colors.surface,
+              },
+              barStyle,
+            ]}>
+            <Animated.View style={barTitleStyle}>
+              <ThemedText variant="title" numberOfLines={1}>
+                {title}
+              </ThemedText>
+            </Animated.View>
+          </Animated.View>
         ) : null}
         {bar ? (
           <View pointerEvents="box-none" onLayout={(e) => setBarHeight(Math.ceil(e.nativeEvent.layout.height))} style={{ position: 'absolute', left: 0, right: 0, bottom: 0 }}>
@@ -374,41 +415,86 @@ export function DecisionLine({ parts }: { parts: (string | null | undefined | fa
 }
 
 /**
- * A chapter of an event or place page: the question its blocks answer, quiet, with a hairline running out after it
- * (owner, 2026-12-01). "Worum geht's?", "Passt das zu mir?", "Wann und wo", "Mehr": people skip a whole part by its
- * question. More room above it than below, so it reads as the start of what follows.
- * @use The start of each part of a `DetailPage`'s content, before its blocks; only when one of them has something to show.
- * @not A header over one block (`SectionHeader`, `Section` `title`). The page's title (`PageTitle`). A divider between rows (`Section` draws its hairlines).
- * @limit Event and place pages only, four at most, in the order above. Labels are questions or one word, never a sentence.
+ * The quick actions of an event or place page (owner, 2026-12-09): one row of equal tiles right under the title block,
+ * in fixed places on both pages: Route · Folgen · the one of its kind (event: Tickets, else Kalender; place: Website) ·
+ * Teilen. The tiles share the width, so a missing one closes up and the order never changes; which ones show is
+ * `pickActions` (src/utils/detail-actions.ts). Folgen lives here and nowhere else on the page.
+ * @use The first block of a `DetailPage`'s content: two to four `DetailAction`s, picked with `pickActions`.
+ * @not The page's main action (`DetailPage` `bar`). Facts with a line to read (`Section` + `ListRow`). A list of rare actions (the page's menu). Filters or choices (`Chip`).
+ * @limit Four tiles at most, in the fixed order, one per page. Renders nothing without children. Largest text: two to a row.
  */
-export function DetailChapter({ title }: { title: string }) {
+export function DetailActions({ children }: { children: ReactNode }) {
+  if (Children.count(children) === 0) return null;
+  // It glides when the title block above it grows. It wraps only at the largest text sizes, where a tile asks for half the row.
   return (
-    // It glides when a block above it comes, goes or grows. Above: the page's gap and a step more; below: a step less.
-    <Animated.View layout={slide} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, marginBottom: -space.sm }}>
-      {/* Web: an <h2> under the page's title (react-native-web makes every header without a level an <h1>). */}
-      <ThemedText variant="label" tone="secondaryLabel" accessibilityRole="header" {...({ 'aria-level': 2 } as object)}>
-        {title}
-      </ThemedText>
-      <View style={{ flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />
+    <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+      {children}
     </Animated.View>
   );
 }
 
 /**
- * The end of an event or place page: the quiet actions as one group of rows (claim, report, source), then the small
- * print (checked on, photo and data credits) close together, never spread over the page.
- * @use The last block of an event or place page: `rows` for claim, source and "Stimmt was nicht?", `notes` for the small print.
- * @not The page's main action (`DetailPage` `bar`). Fact rows (`Section` + `ListRow` further up). Credits or a "checked on" line placed elsewhere on the page.
- * @limit One per page, last.
+ * One tile of `DetailActions`: a filled icon over one word. `checked`: an on/off action in its on state ("Folge ich"):
+ * the tile is picked, ink like every picked thing (BRAND.md "Picked is ink").
+ * @use A child of `DetailActions`.
+ * @not Anywhere else: a button is `Button`, an icon alone `IconButton`, a row `ListRow`.
+ * @limit One word, two lines at most at large text. No haptic of its own: the action's owner gives it.
  */
-export function DetailFooter({ rows, notes }: { rows: ReactNode[]; notes: ReactNode }) {
+export function DetailAction({ icon, label, onPress, checked, link }: { icon: keyof typeof icons; label: string; onPress: () => void; checked?: boolean; link?: boolean }) {
+  const brand = useBrand();
+  const large = useLargeText();
   return (
-    <Animated.View layout={slide} style={{ gap: space.md }}>
-      {rows.some(Boolean) ? <Section>{rows}</Section> : null}
-      {/* A row that arrives late (the claim row) pushes the small print: it glides. */}
-      <Animated.View layout={slide} style={{ gap: space.xs, paddingHorizontal: space.xs }}>
-        {notes}
-      </Animated.View>
+    <Touchable
+      accessibilityRole={link ? 'link' : 'button'}
+      accessibilityLabel={label}
+      accessibilityState={checked === undefined ? undefined : { checked }}
+      onPress={onPress}
+      style={[
+        cardSurface,
+        { flexGrow: 1, flexShrink: 1, flexBasis: large ? '40%' : 0, alignItems: 'center', justifyContent: 'center', gap: space.xs, minHeight: control.lg, paddingVertical: space.md, paddingHorizontal: space.sm },
+        checked && { backgroundColor: brand.selected },
+      ]}>
+      <Icon name={icon} color={checked ? brand.onSelected : undefined} />
+      <ThemedText variant="caption" numberOfLines={2} style={[{ textAlign: 'center' }, checked && { color: brand.onSelected }]}>
+        {label}
+      </ThemedText>
+    </Touchable>
+  );
+}
+
+/**
+ * A chapter of an event or place page: a plain bold title over its blocks (owner, 2026-12-09: one header style, more
+ * room between chapters than inside them; the quiet labels with a hairline of 2026-12-01 are gone). A chapter with
+ * nothing to show is left out with its title.
+ * @use The start of each part of a `DetailPage`'s content, before its blocks; only when one of them has something to show.
+ * @not A header over grouped rows elsewhere (`SectionHeader`, `Section` `title`). The page's title (`PageTitle`). A divider between rows (`Section` draws its hairlines).
+ * @limit Event and place pages only. A few words, never a sentence. It is the page's only header level: no `editorial` or `group` header beside it (the way home and the rounds use it too). `accessory`: one small control for the chapter (the way home's moment).
+ */
+export function DetailChapter({ title, accessory }: { title: string; accessory?: ReactNode }) {
+  return (
+    // It glides when a block above it comes, goes or grows. Above: the page's gap and a step more; below: half of it.
+    <Animated.View layout={slide} style={{ flexDirection: 'row', alignItems: 'center', gap: space.md, marginTop: space.md, marginBottom: -space.md }}>
+      {/* Web: an <h2> under the page's title (react-native-web makes every header without a level an <h1>). */}
+      <ThemedText variant="title" accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={{ flex: 1 }}>
+        {title}
+      </ThemedText>
+      {accessory}
+    </Animated.View>
+  );
+}
+
+/**
+ * The end of an event or place page: the small print close together, never spread over the page: checked on, the
+ * source, photo and data credits, the owner's way in. Links in it are quiet text (`Button` plain), not rows.
+ * @use The last block of an event or place page.
+ * @not The page's main action (`DetailPage` `bar`). Fact rows (`Section` + `ListRow` further up). Credits or a "checked on" line placed elsewhere on the page.
+ * @limit One per page, last. No rows.
+ */
+export function DetailFooter({ children }: { children: ReactNode }) {
+  return (
+    // A line that arrives late (the claim link) pushes the rest: it glides.
+    <Animated.View layout={slide} style={{ gap: space.xs, paddingHorizontal: space.xs }}>
+      {children}
     </Animated.View>
   );
 }

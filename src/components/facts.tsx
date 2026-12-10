@@ -1,10 +1,9 @@
 import { router, useLocalSearchParams, type Href } from 'expo-router';
-import { useContext, useEffect, type ReactNode } from 'react';
+import { useContext, useEffect } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { AWARENESS, type AwarenessKey } from '@convex/lib/awareness';
-import { cardSurface } from '@/components/card';
 import { useLargeText } from '@/components/card-frame';
 import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
@@ -12,7 +11,7 @@ import { slide } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { categoryColors, colors, control, icons, onSoft, radius, space, useBrand } from '@/constants/theme';
+import { colors, control, icons, onSoft, radius, space, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
 
 // What a place or an event is like, at a glance (owner, 2026-12-01: the page was a wall of text). The facts are chips in
@@ -70,66 +69,26 @@ function GlanceChip({ icon, label, onPress }: { icon: keyof typeof icons; label:
 }
 
 /**
- * The glance strip: the strongest facts of a place or an event as chips in its title block, so "is this for me?" is
- * answered before the first scroll. Awareness leads when there is any, then the tags in `TAGS` order, four at most.
- * Each chip opens the same sheet as its tile further down (the repeat is on purpose: here to see, there to look up).
- * `extra`: plain facts that come with it and open nothing (an event's age limit, as `Badge`s), after the chips.
- * @use The row of facts in a `DetailPage`'s `head`, after the `DecisionLine`: awareness and the place tags (an event's "Auch solo").
- * @not The full list of facts (`FactTiles`, `AwarenessCard`). A filter (`Chip`). A plain tag that opens nothing (`Badge`). A sticker on the picture (`ProofSticker`).
- * @limit Four chips at most; nothing drawn without a fact. Sits on the title block's soft colour (`OnSoft`).
+ * The facts of a place or an event as one line of chips under its text (owner, 2026-12-09: each fact once on the page;
+ * the tiles and the awareness block of 2026-12-01 said them a second time). Awareness leads when there is any, then the
+ * tags in `TAGS` order. Each chip opens the sheet with what it means.
+ * @use The facts of a `DetailPage`, after `AboutText` in its first chapter: awareness and the place tags (an event's "Auch solo").
+ * @not A filter (`Chip`). A plain tag that opens nothing (`Badge`). A sticker on the picture (`ProofSticker`). The awareness signals spelled out (`AwarenessCard`, on the round's help page).
+ * @limit Nothing drawn without a fact. Once per page.
  */
-export function FactChips({ tags, awareness = [], extra }: { tags: TagKey[]; awareness?: AwarenessKey[]; extra?: ReactNode }) {
+export function FactChips({ tags, awareness = [] }: { tags: TagKey[]; awareness?: AwarenessKey[] }) {
   const chips = [
     ...(awareness.length
       ? [{ key: 'awareness', icon: 'awarenessTeam' as const, label: awareness.includes('awareness_team') ? t('facts.awarenessTeam') : t('awareness.badge'), onPress: () => openAwareness(awareness) }]
       : []),
     ...tags.map((k) => ({ key: k, icon: tagIcon[k], label: t(`facts.tag.${k}.label`), onPress: () => openTag(k) })),
-  ].slice(0, 4);
-  if (chips.length === 0 && !extra) return null;
-  return (
-    // A step more room above than the title block's own gap: the strip is its own line, not part of the deciding one.
-    <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm, paddingTop: space.xs }}>
-      {chips.map(({ key, ...chip }) => (
-        <GlanceChip key={key} {...chip} />
-      ))}
-      {extra}
-    </View>
-  );
-}
-
-/**
- * The facts of a place or an event as tiles, two to a row: a filled icon on the page's category colour and a few
- * words. What a fact means is in the sheet a tap opens, not under it on the page.
- * @use The tags of a place (and an event's "Auch solo") on its page, in the chapter "Passt das zu mir?", before the `AwarenessCard`.
- * @not The awareness signals (`AwarenessCard`). Facts with an action of their own, like the address or the website (`Section` + `ListRow`). The glance strip in the title block (`FactChips`).
- * @limit `tint` is the page's category `soft` colour (the title block's). One column at large text. Nothing drawn without a tag.
- */
-export function FactTiles({ tags, tint }: { tags: TagKey[]; tint: string }) {
-  const large = useLargeText();
-  if (tags.length === 0) return null;
+  ];
+  if (chips.length === 0) return null;
   return (
     // It glides when a block above it comes, goes or grows.
-    <Animated.View layout={slide} style={{ gap: space.sm }}>
-      {rows(tags, large ? 1 : 2).map((row) => (
-        <View key={row.join()} style={{ flexDirection: 'row', gap: space.sm }}>
-          {row.map((k, i) =>
-            k ? (
-              <Touchable
-                key={k}
-                accessibilityRole="button"
-                accessibilityLabel={t(`facts.tag.${k}.label`)}
-                onPress={() => openTag(k)}
-                style={[cardSurface, { flex: 1, padding: space.md, gap: space.sm }]}>
-                <View style={{ width: control.sm, height: control.sm, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: tint }}>
-                  <Icon name={tagIcon[k]} size="body" color={categoryColors.on} />
-                </View>
-                <ThemedText variant="headline">{t(`facts.tag.${k}.label`)}</ThemedText>
-              </Touchable>
-            ) : (
-              <View key={`empty${i}`} style={{ flex: 1 }} />
-            ),
-          )}
-        </View>
+    <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space.sm }}>
+      {chips.map(({ key, ...chip }) => (
+        <GlanceChip key={key} {...chip} />
       ))}
     </Animated.View>
   );
@@ -138,8 +97,8 @@ export function FactTiles({ tags, tint }: { tags: TagKey[]; tint: string }) {
 /**
  * The awareness signals as one block on the brand surface: a mark and two words for each, and a tap opens what each
  * one means. One promise the place makes, so one block, not six paragraphs.
- * @use The awareness signals on an event or place page, in the chapter "Passt das zu mir?", after the `FactTiles`.
- * @not Feed cards and rows: they carry only the one "Awareness" `Badge`. Other facts (`FactTiles`). The full words of each signal on the page: they are in the sheet.
+ * @use The awareness signals spelled out as one block, on the round's help page. Event and place pages say them with the awareness chip of `FactChips`.
+ * @not Feed cards and rows: they carry only the one "Awareness" `Badge`. Other facts (`FactChips`). The full words of each signal on the page: they are in the sheet.
  * @limit Nothing drawn without a signal. Never glass. Three marks to a row (two at large text). `inert` only inside a sheet (the round page's "Hilfe"): no sheet opens on a sheet.
  */
 export function AwarenessCard({ signals = [], inert }: { signals?: AwarenessKey[]; inert?: boolean }) {
@@ -199,7 +158,7 @@ const isSignal = (k: string): k is AwarenessKey => (AWARENESS as readonly string
 /**
  * /facts: what a fact means, opened from a chip or a tile (`?tag=solo`), or every awareness signal of the page with
  * its plain line (`?awareness=awareness_team,free_water`). The keys come from the URL, so unknown ones are dropped.
- * @use The body of the /facts sheet route; opened by `FactChips`, `FactTiles` and `AwarenessCard`, never by hand.
+ * @use The body of the /facts sheet route; opened by `FactChips` and `AwarenessCard`, never by hand.
  * @not Explaining anything else (a sheet route of its own with `Sheet`). The words of a fact laid out on the page itself.
  */
 export function FactSheet() {

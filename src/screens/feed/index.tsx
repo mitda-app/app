@@ -1,5 +1,5 @@
 import { useQuery } from 'convex/react';
-import { useNavigation, type Href } from 'expo-router';
+import { router, useNavigation, type Href } from 'expo-router';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { RefreshControl, StyleSheet, View, type FlatList } from 'react-native';
 import Animated from 'react-native-reanimated';
@@ -32,6 +32,7 @@ import { useKept } from '@/hooks/use-kept';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNear } from '@/hooks/use-near';
 import { openedBefore } from '@/hooks/use-seen';
+import { useShake } from '@/hooks/use-shake';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { useSignals } from '@/screens/crew';
@@ -181,6 +182,8 @@ export function Feed() {
   const filterKey = [range, kind, filters.categories.join('+'), filters.price, JSON.stringify(place), ...FLAGS.filter((f) => filters.flags[f])].join();
   const tabFocused = useTabFocused();
   useTabUse('tabFeed');
+  // A secret: shaking the phone here deals an evening, the same as the "Überrasch mich" row (which shakes on in there).
+  useShake(() => router.push('/surprise' as Href));
   const reset = () => {
     haptic.select();
     resetAll();
@@ -531,7 +534,7 @@ export function Feed() {
         // No events, but places are open: the same art as the empty feed, a bit smaller, since the places follow below.
         return (
           <View style={{ alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.xl }}>
-            <Illustration name={range === 'tonight' ? 'sleepy-bed' : 'bus-stop'} scale={0.8} />
+            <Illustration name={range === 'tonight' ? 'sleepy-blob' : 'bus-stop'} scale={0.8} />
             <ThemedText tone="secondaryLabel" style={{ textAlign: 'center' }}>
               {t(range === 'tonight' ? 'feed.noEventsTonight' : 'feed.noEvents')}
             </ThemedText>
@@ -630,7 +633,7 @@ export function Feed() {
       case 'empty':
         return (
           <Message
-            icon={filtered ? 'kitten-lamp' : range === 'tonight' ? 'sleepy-bed' : 'bus-stop'}
+            icon={filtered ? 'kitten-lamp' : range === 'tonight' ? 'sleepy-blob' : 'bus-stop'}
             title={t('feed.emptyTitle')}
             body={filtered ? t('feed.emptyFiltered') : range === 'tonight' ? t('feed.emptyTonight', { city: cityName }) : range === 'weekend' ? t('feed.empty') : t('feed.emptyOther')}
             action={

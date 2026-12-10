@@ -1,4 +1,4 @@
-// "Was es kostet" on /for-places (docs/tech/SITE.md, docs/PRODUCT.md §12.1, mock-up docs/design/mockups/free-to-paid.html §3):
+// "Was kostet das?" on /for-places (docs/tech/SITE.md, docs/PRODUCT.md §12.1, mock-up docs/design/mockups/free-to-paid.html §3):
 // what stays free, what costs after the start, and the founding partners' better deal, before anyone asks. No price,
 // discount or date anywhere: nothing here knows one. The founding column comes last and on ink, the only one better
 // than "Nach dem Start" (the decoy); its tag is true and dateless; the partners' pictures show only from 5 on.
@@ -229,11 +229,10 @@ export function VenueCost({ onJoin }: { onJoin: () => void }) {
     <>
       <Css css={CSS} />
       <View style={{ gap: space.md }}>
-        <ThemedText {...m('reveal')} variant="label" tone="secondaryLabel" style={brandBodyBold}>
-          {t('site.venues.cost.eyebrow')}
-        </ThemedText>
+        {/* The question big, its answer right under it as the lead: read as one (no label over a headline that answers it). */}
         <Pitch>{t('site.venues.cost.title')}</Pitch>
         <P lead>{t('site.venues.cost.lede')}</P>
+        <P>{t('site.venues.cost.founding')}</P>
       </View>
       <View {...m('reveal', 1)}>
         {web ? <Wide /> : null}

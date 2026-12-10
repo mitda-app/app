@@ -109,3 +109,11 @@ test('expectOf: the sent keys only, whatever their order and the order of an obj
   assert.equal(expectOf(card, ['description']), '[["description",null]]');
   assert.notEqual(expectOf(card, ['name']), expectOf({ ...card, name: 'Bar 2' }, ['name']));
 });
+
+test('a split title still counts as the source’s, and the subtitle belongs to the title fact', () => {
+  const said = { ...fact, title: 'Good Feeling - Die 2010er Party' };
+  const e = { ...event, title: 'Good Feeling', subtitle: 'Die 2010er Party' };
+  assert.equal(eventFacts(e, { fact: said }).title.origin, 'source');
+  assert.equal(eventFacts({ ...e, subtitle: 'Die beste Party' }, { fact: said }).title.origin, 'admin');
+  assert.deepEqual(touched(e, { ...e, subtitle: 'Die 2000er Party' }), ['title']);
+});

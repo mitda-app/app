@@ -2,21 +2,21 @@ import { useConvexAuth, useQuery } from 'convex/react';
 import type { FunctionReturnType } from 'convex/server';
 import { usePathname, useRouter, type Href } from 'expo-router';
 import { openBrowserAsync } from 'expo-web-browser';
-import { useEffect, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Linking, StyleSheet, View } from 'react-native';
-import Animated, { useAnimatedStyle, withSpring } from 'react-native-reanimated';
+import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { dealFor } from '@convex/lib/age';
 import { dealLeft } from '@convex/lib/live';
 import { Button } from '@/components/button';
-import { cardSurface, SectionHeader } from '@/components/card';
+import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
-import { Appear, slide, Swap } from '@/components/motion';
+import { Appear, Pop, slide, Swap } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { TipSpot } from '@/components/tip';
 import { Touchable } from '@/components/touchable';
-import { brandSurface, colors, control, radius, selectFade, space, spring, stubMaxScale, unfitOpacity, useBrand } from '@/constants/theme';
+import { brandSurface, colors, control, ease, glint, radius, selectFade, space, spring, stubMaxScale, unfitOpacity, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
@@ -140,7 +140,7 @@ export type DealClaim = NonNullable<ReturnType<typeof useDealClaim>>;
  * The group deal on an event or place page (owner, 2026-12-01, "deals rework"): the deal's name as the section title,
  * what it is doing right now, the tiers as rows with the plum group-size mark, then the small print. The claim itself is
  * the page's bar button (`useDealClaim().action`); this only says why there is none right now.
- * @use The group deal on an event or place page, from `useDealClaim` (the page passes the same result to its bar): the first block of the chapter "Worum geht's?" on both, before `AboutText`.
+ * @use The group deal on an event or place page, from `useDealClaim` (the page passes the same result to its bar): right after the quick actions (`DetailActions`) on both, before the first chapter.
  * @not A deal on a feed card or row (`DealHem`, `DealLine`). A deal shown without claiming, like the dashboard's preview (`DealSection` + `DealTiers`). A "Deal sichern" button of its own: that is the page's bar.
  * @limit Never glass. One per page. The page's bar takes `action`: don't render it twice.
  */
@@ -188,8 +188,8 @@ export function DealBox({ claim }: { claim: DealClaim }) {
 }
 
 /**
- * The frame of a deal on a page, without its logic: the deal's name as an editorial header, the deal mark with "Gruppen-Deal"
- * and its state, when it is valid, the venue's words, then the children (the tiers and the small print).
+ * The frame of a deal on a page, without its logic: one plum block with "Gruppen-Deal" and its state, the deal's name
+ * and when it is valid, then the venue's words, then the children (the tiers and the small print).
  * @use The look of a deal on a page: `DealBox` and the dashboard's preview of a deal being edited (`DealPreview`).
  * @not A live deal on an event or place page (`DealBox`, which is built on it). Any content that is not a deal: plum is the deal's colour.
  * @limit Leave `tip` unset outside `DealBox`.
@@ -210,12 +210,14 @@ export function DealSection({
   children: ReactNode;
 }) {
   const brand = useBrand();
+  // The header is the page's one coloured block (owner, 2026-12-09): white on plum, as the picked tier.
+  const on = { color: brand.onDeal };
   const line = (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-      <Icon name="deal" size="inline" color={brand.dealText} />
+      <Icon name="deal" size="inline" color={brand.onDeal} />
       {/* What the deal is doing right now ("Fast weg", "Läuft jetzt", "Heute ab 21 Uhr") joins the heading and cross-fades with the clock. */}
       <Swap id={heading} style={{ flexShrink: 1 }}>
-        <ThemedText variant="label" tone="dealText">
+        <ThemedText variant="label" style={on}>
           {heading}
         </ThemedText>
       </Swap>
@@ -224,7 +226,7 @@ export function DealSection({
   return (
     // It glides when the title block above grows, and grows itself on a spring when the age answer opens the tiers.
     <Animated.View layout={slide} style={{ gap: space.md }}>
-      <View style={{ gap: space.xs }}>
+      <View style={[cardSurface, { gap: space.xs, padding: space.lg, backgroundColor: brand.deal }]}>
         {/* "How do group deals work?" points at this line the first time a deal is open to this viewer. */}
         {tip === undefined ? (
           line
@@ -234,9 +236,14 @@ export function DealSection({
           </TipSpot>
         )}
         {/* The age answer can swap in the alcohol-free variant: its name cross-fades in. */}
-        <SectionHeader level="editorial" title={title} />
+        <Swap id={title}>
+          {/* Web: an <h2> under the page's title. */}
+          <ThemedText variant="displaySmall" accessibilityRole="header" {...({ 'aria-level': 2 } as object)} style={on}>
+            {title}
+          </ThemedText>
+        </Swap>
         {validity ? (
-          <ThemedText variant="subhead" tone="secondaryLabel">
+          <ThemedText variant="subhead" style={{ color: brandSurface.onDealMuted }}>
             {validity}
           </ThemedText>
         ) : null}
@@ -278,25 +285,26 @@ export function DealMark({ minGroupSize, onDeal }: { minGroupSize: number; onDea
  * The tiers of a deal as rows on one surface: the group-size mark, the perk (and its condition), the price with the
  * regular one small and struck under it. In the claim sheet they are the picker (owner, 2026-12-01): `picked` is the
  * tier the group gets (it turns plum), the tiers above `reach` are dimmed, and tapping one sets the group to its size.
- * @use The tiers of a deal: on a page (`DealBox`, `DealPreview`) and in the claim sheet (with `picked`, `reach`, `onPick`).
+ * `cheer`: a new number above 0 plays "Ganze Bande" on the picked row (a light sweeps it, its mark dips and settles).
+ * @use The tiers of a deal: on a page (`DealBox`, `DealPreview`) and in the claim sheet (with `picked`, `reach`, `onPick`, `cheer`).
  * @not Other rows (`Section` + `ListRow`). A deal's first tier on a card (`DealHem`, `DealLine`).
- * @limit `onPick` fires no haptic: the caller gives the tap its one selection haptic, as the stepper beside it does.
+ * @limit `onPick` fires no haptic: the caller gives the tap its one selection haptic, as the stepper beside it does, and plays `haptic.crowd` with `cheer`.
  */
-export function DealTiers({ tiers, picked, reach, onPick }: { tiers: Tier[]; picked?: number | null; reach?: number; onPick?: (size: number) => void }) {
+export function DealTiers({ tiers, picked, reach, onPick, cheer = 0 }: { tiers: Tier[]; picked?: number | null; reach?: number; onPick?: (size: number) => void; cheer?: number }) {
   return (
     <View style={cardSurface}>
       {tiers.map((tier, i) => (
         // By position: a form being edited can briefly hold two tiers of one size.
         <View key={i}>
           {i ? <View style={{ height: StyleSheet.hairlineWidth, marginLeft: space.lg, backgroundColor: colors.separator }} /> : null}
-          <TierRow tier={tier} picked={picked === tier.minGroupSize} out={reach != null && tier.minGroupSize > reach} onPick={onPick} />
+          <TierRow tier={tier} picked={picked === tier.minGroupSize} out={reach != null && tier.minGroupSize > reach} onPick={onPick} cheer={picked === tier.minGroupSize ? cheer : 0} />
         </View>
       ))}
     </View>
   );
 }
 
-function TierRow({ tier, picked, out, onPick }: { tier: Tier; picked: boolean; out: boolean; onPick?: (size: number) => void }) {
+function TierRow({ tier, picked, out, onPick, cheer }: { tier: Tier; picked: boolean; out: boolean; onPick?: (size: number) => void; cheer: number }) {
   // The tiers the group isn't big enough for step back; the colours of the picked one fade over the row (opacity, not colour).
   const dim = useAnimatedStyle(() => ({ opacity: withSpring(out ? unfitOpacity : 1, spring.effects) }));
   const label = [t('deal.tier', { count: tier.minGroupSize }), perkText(tier.perk), tier.condition, tier.price == null ? null : formatCents(tier.price)].filter(Boolean).join(', ');
@@ -307,11 +315,12 @@ function TierRow({ tier, picked, out, onPick }: { tier: Tier; picked: boolean; o
       {onPick || picked ? (
         <Animated.View
           pointerEvents="none"
-          style={[StyleSheet.absoluteFill, { opacity: picked ? 1 : 0 }, selectFade]}
+          style={[StyleSheet.absoluteFill, { opacity: picked ? 1 : 0, overflow: 'hidden' }, selectFade]}
           importantForAccessibility="no-hide-descendants"
           accessibilityElementsHidden
           {...(web ? ({ 'aria-hidden': true } as object) : null)}>
-          <TierContent tier={tier} onDeal />
+          <TierContent tier={tier} onDeal cheer={cheer} />
+          <Glint play={cheer} />
         </Animated.View>
       ) : null}
     </>
@@ -331,7 +340,43 @@ function TierRow({ tier, picked, out, onPick }: { tier: Tier; picked: boolean; o
   );
 }
 
-function TierContent({ tier, onDeal }: { tier: Tier; onDeal?: boolean }) {
+/**
+ * The light of "Ganze Bande" (MOTION.md "Delight moments"): a soft white band sweeps once across the plum row, left to
+ * right, each time `play` changes to a new number above 0. Reduce Motion: nothing travels, the row brightens and fades.
+ */
+function Glint({ play }: { play: number }) {
+  const reduce = useReducedMotion();
+  const [width, setWidth] = useState(0);
+  const at = useSharedValue(0);
+  const glow = useSharedValue(0);
+  useEffect(() => {
+    if (!play || !width) return;
+    if (reduce) glow.set(withSequence(withTiming(1, { duration: glint.ms / 3, easing: ease.out }), withTiming(0, { duration: (glint.ms * 2) / 3, easing: ease.out })));
+    else {
+      at.set(0);
+      at.set(withTiming(1, { duration: glint.ms, easing: ease.inOut }));
+    }
+  }, [play, width, reduce, at, glow]);
+  const band = width * glint.band;
+  // From fully off the left edge to fully off the right one, so it never sits on the row at rest.
+  // Faded sideways so both edges are clear, then slanted as a whole: a slanted gradient would leave its sides showing.
+  const sweep = useAnimatedStyle(() => ({ transform: [{ translateX: -band + at.get() * (width + band) }, { skewX: `${90 - glint.angle}deg` }] }));
+  const flash = useAnimatedStyle(() => ({ opacity: glow.get() }));
+  return (
+    <View pointerEvents="none" style={StyleSheet.absoluteFill} onLayout={(e) => setWidth(e.nativeEvent.layout.width)}>
+      {reduce ? (
+        <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: brandSurface.onDealFill }, flash]} />
+      ) : (
+        <Animated.View
+          // design-ok: a light that fades to nothing at both edges; only its middle has a colour (`glint.light`)
+          style={[{ position: 'absolute', top: 0, bottom: 0, left: 0, width: band, backgroundImage: `linear-gradient(90deg, transparent, ${glint.light}, transparent)` }, sweep]}
+        />
+      )}
+    </View>
+  );
+}
+
+function TierContent({ tier, onDeal, cheer = 0 }: { tier: Tier; onDeal?: boolean; cheer?: number }) {
   const brand = useBrand();
   // On the plum row the text is white; on the card it takes the canvas labels.
   const on = onDeal ? { color: brand.onDeal } : undefined;
@@ -342,7 +387,10 @@ function TierContent({ tier, onDeal }: { tier: Tier; onDeal?: boolean }) {
         { flexGrow: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, paddingHorizontal: space.lg, paddingVertical: space.md, minHeight: control.md },
         onDeal && { backgroundColor: brand.deal },
       ]}>
-      <DealMark minGroupSize={tier.minGroupSize} onDeal={onDeal} />
+      {/* "Ganze Bande": the mark dips and settles as the light passes (a new key plays the pop again). */}
+      <Pop key={cheer} play={cheer > 0}>
+        <DealMark minGroupSize={tier.minGroupSize} onDeal={onDeal} />
+      </Pop>
       <View style={{ flex: 1, gap: space.xxs }}>
         <ThemedText variant="headline" style={on}>
           {perkText(tier.perk)}

@@ -7,7 +7,6 @@ import { TextInput, View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
@@ -22,7 +21,7 @@ import { Css, m } from './motion';
 const ERRORS: Record<string, string> = { 'bad email': 'auth.errorEmail', 'disposable email': 'auth.errorDisposable', 'rate limited': 'auth.errorTooMany' };
 
 /**
- * One field and one button in a pill, three ticks under it; once sent, "check your inbox" in their place. `center`: the
+ * One field and one button in a pill, one line under it (what the address is for, the age, the privacy text); once sent, "check your inbox" in their place. `center`: the
  * closing poster's. `id`: where the start page's sticky button jumps to (join-bar.tsx).
  */
 export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
@@ -71,20 +70,9 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
         />
         <Button label={t('site.wait.cta')} onPress={send} busy={busy} style={{ minHeight: control.lg }} />
       </View>
-      {/* What the address is for, as three ticks instead of fine print. */}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: space.lg, rowGap: space.xs, justifyContent: center ? 'center' : undefined }}>
-        {(['free', 'once', 'gone'] as const).map((k) => (
-          <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-            <Icon name="check" size="inline" color={onPoster.label} />
-            <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }]}>
-              {t(`site.wait.trust.${k}`)}
-            </ThemedText>
-          </View>
-        ))}
-      </View>
-      {/* Art. 8 DSGVO: consent counts from 16, said where it is given. Art. 13: the privacy text right there too (docs/tech/LEGAL.md). */}
+      {/* What the address is for, in one line: four reassurances under one field read as doubt. Art. 8 DSGVO: consent counts from 16, said where it is given. Art. 13: the privacy text right there too (docs/tech/LEGAL.md). */}
       <ThemedText variant="subhead" style={[brandBody, { color: onPoster.secondaryLabel }, align]}>
-        {t('site.wait.age')}{' '}
+        {t('site.wait.fine')}{' '}
         <Link href="/legal/privacy" style={{ textDecorationLine: 'underline' }}>
           {t('site.wait.privacy')}
         </Link>

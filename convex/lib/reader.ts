@@ -6,7 +6,7 @@ import { CITY_TZ } from './time.ts';
 
 const BUSY_WAITS = [10_000, 20_000, 40_000]; // after a 429 or 5xx of the model: together longer than its per-minute window
 export const MAX_MARKUP = 100_000; // of the page with its links and pictures, sent to the model
-const READER = 'v5:'; // part of a page's hash: raise it when the prompt changes, and every page is read once more
+const READER = 'v6:'; // part of a page's hash: raise it when the prompt changes, and every page is read once more
 
 export const sha = async (s: string) =>
   [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
@@ -22,6 +22,9 @@ export const SHARED_RULES = `- priceMin/priceMax in euros (door price and presal
 - ticketUrl: the address of the link where tickets for this event are bought or reserved ("Tickets", "Karten", "VVK", "Vorverkauf", a ticket shop), copied exactly. Leave it out when there is none.
 - image: the address of this event's own picture (its poster, flyer or photo), copied exactly from a ![…](address). Never a logo, an icon, a sponsor, or a picture that stands for the whole site or for another event. Leave it out when unsure.`;
 
+// The title's two parts (lib/subtitle.ts): code takes them only when both stand in the title and together make it up.
+export const NAME_RULE = `- name and subtitle: the parts of the title, for a title that is two things in one: the event's own name, and a second part (a label before it like "Familienkino:" or "LIVE:", or a tagline, description, tour or edition after it). name: the short name people would call it by. subtitle: the rest. Both copied character for character from the title: no word added, changed or left out, only the separator between them (":", "-", "|") and a date fall away. "Good Feeling - Die 2010er Party": name "Good Feeling", subtitle "Die 2010er Party". "Familienkino: Wildwood": name "Wildwood", subtitle "Familienkino". When the title is one name ("Rock - Pop Night", "Tatort: Chemnitz"), name is the whole title and subtitle is left out.`;
+
 const PROMPT = `You extract public events from the text of a venue's or a city's website. ${PAGE_NOTE}
 Return every upcoming event the text lists with a date. Rules:
 - Only what the text states. Never guess, never fill a gap with what is usual. A field the text does not give is left out; a missing field is correct, an invented one is a serious error.
@@ -30,6 +33,7 @@ Return every upcoming event the text lists with a date. Rules:
 - time and endTime: HH:MM, 24 h, as written (local time). "Einlass" (doors) is not the start when a start ("Beginn") is given.
 - quote: copied character for character from the text, the shortest passage that contains the day of the month and, if you give a time, the start hour. It must appear in the text exactly. Only the words a visitor reads: no brackets and no addresses.
 - title: exactly as written in the text, without the date, without brackets and addresses.
+${NAME_RULE}
 ${SHARED_RULES}
 - cancelled = true only when the text says so ("abgesagt", "fällt aus").
 - url: the address of the link to this event's own page (the link on its title or picture, or "mehr", "Details"), copied exactly. Not a ticket shop, not the page itself.
@@ -48,6 +52,8 @@ export const SCHEMA = {
         type: 'object',
         properties: {
           title: { type: 'string' },
+          name: { type: 'string' },
+          subtitle: { type: 'string' },
           date: { type: 'string' },
           time: { type: 'string' },
           endTime: { type: 'string' },

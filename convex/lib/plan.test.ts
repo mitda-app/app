@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, duringEvent, leading, MAX_MANAGERS, minutesUntil, newest, newManageLink, newPlanCode, newShareToken, nextUp, CODE_ALPHABET, isPlanCode, optionIds, optionOf, owns, planState, saneAt, shortOf, spendManageKey, tally } from './plan.ts';
+import { atOn, checkName, checkToken, daysAhead, dealNews, defaultAt, isOver, isTonight, ladder, duringEvent, leading, MAX_MANAGERS, minutesUntil, newest, newManageLink, newPlanCode, newShareToken, nextUp, CODE_ALPHABET, isPlanCode, optionIds, optionOf, owns, planState, saneAt, shortOf, spendManageKey, tally, tied } from './plan.ts';
 
 test('plan codes: 8 of the 31 characters, no look-alikes, never a share token', () => {
   assert.equal(CODE_ALPHABET.length, 31);
@@ -47,6 +47,14 @@ test('the leading option has the most votes; ties go to the earlier start; cance
   assert.equal(leading([opt('a', NOW + 3 * H, 2), opt('b', NOW + 2 * H, 2)])?._id, 'b');
   assert.equal(leading([opt('a', NOW + 2 * H, 5, true), opt('b', NOW + 3 * H, 0)])?._id, 'b');
   assert.equal(leading([]), null);
+});
+
+test('a tie is every option with the most votes, never a cancelled one, and none before the first vote', () => {
+  const ids = (o: { _id: string }[]) => o.map((x) => x._id);
+  assert.deepEqual(ids(tied([opt('a', NOW, 2), opt('b', NOW + H, 2), opt('c', NOW, 1)])), ['a', 'b']);
+  assert.deepEqual(ids(tied([opt('a', NOW, 3), opt('b', NOW + H, 2)])), ['a']);
+  assert.deepEqual(ids(tied([opt('a', NOW, 2, true), opt('b', NOW + H, 2), opt('c', NOW, 2)])), ['b', 'c']);
+  assert.deepEqual(tied([opt('a', NOW, 0), opt('b', NOW + H, 0)]), []);
 });
 
 test('a plan is voting, then fixed, then over', () => {

@@ -10,7 +10,7 @@ import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { Appear, skeletonOut, slide, Swap } from '@/components/motion';
-import { Page, pageContent } from '@/components/page';
+import { Page, pageContent, PageTitle } from '@/components/page';
 import { PosterCard } from '@/components/poster';
 import { Message, OfflineMessage, ScreenMessage, useOffline, VisibleCenter } from '@/components/screen-state';
 import { useGoBack } from '@/components/sheet';
@@ -154,9 +154,10 @@ export function Drop() {
     );
   }
   return (
-    <Page title={drop?.title} subtitle={drop?.intro || undefined}>
-      {/* No bar title while loading or empty either: the page never shows two titles. */}
+    <Page>
+      {/* A brand moment: the Drop's own title in the display font, and no bar title beside it (also while loading or empty). */}
       <Stack.Screen options={{ headerTitle: noBarTitle }} />
+      {drop ? <PageTitle title={drop.title} subtitle={drop.intro || undefined} /> : null}
       {offline ? (
         <VisibleCenter tabBar={false}>
           <Appear>

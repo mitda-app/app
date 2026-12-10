@@ -12,11 +12,11 @@ import { CITY_TZ, HOUR, MIN, wallClock } from '@convex/lib/time';
 import { clockAt, toHome, type Connection, type HomeAnswer, type LatLng, type Spot } from '@convex/lib/transit';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
-import { DetailScroll } from '@/components/detail';
+import { DetailChapter, DetailScroll } from '@/components/detail';
+import { MenuPill } from '@/components/menu-pill';
 import { DateTimeField, Field, ListRow, Section, SwitchRow } from '@/components/form';
 import { slide, Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { Segmented } from '@/components/segmented';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
@@ -275,8 +275,11 @@ export function HomeSheet() {
  * `after`: the event's end (a default one when it has none), or now: the night the reminder belongs to. `title` +
  * `target` (page path) enable the reminder. `compact` (place pages): no reminder or Google Maps.
  * `footerCredit={false}`: the page's footer carries the data credit (detail pages).
+ * `chapter`: on an event or place page its title is a chapter of the page (`DetailChapter`), the size of the others.
+ * The moment and the way to change home are one quiet menu by the title (owner, 2026-12-09: the three-part switch
+ * between "Jetzt", "Zum Ende" and "Uhrzeit" did not look or feel good): the pill says the moment, its menu changes it.
  */
-export function WayHome({ from, after, end, title, target, compact, footerCredit = true }: { from: LatLng; after: number; end?: number; title?: string; target?: string; compact?: boolean; footerCredit?: boolean }) {
+export function WayHome({ from, after, end, title, target, compact, footerCredit = true, chapter }: { from: LatLng; after: number; end?: number; title?: string; target?: string; compact?: boolean; footerCredit?: boolean; chapter?: boolean }) {
   const { city } = useCity();
   const router = useRouter();
   // "Jetzt" moves on every five minutes: a page left open asks again then, not every minute.
@@ -315,8 +318,8 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
   if (!home) {
     return (
       // It glides when a block above it comes, goes or grows.
-      <Animated.View layout={slide} style={{ gap: space.sm }}>
-        <SectionHeader title={t('home.section')} />
+      <Animated.View layout={slide} style={{ gap: chapter ? space.xl : space.sm }}>
+        {chapter ? <DetailChapter title={t('home.section')} /> : <SectionHeader title={t('home.section')} />}
         <Section>
           <ListRow icon="transit" title={t('home.ask')} subtitle={t('home.askHint')} href={{ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }} />
         </Section>
@@ -404,32 +407,29 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
   // from the timetable none can be set; one that is on stays in reach, to turn it off.
   const remind = !compact && !!title && !!target && process.env.EXPO_OS !== 'web' && mode !== 'now' && !!shown && !!a && (a.kind !== 'down' || !!reminder);
 
+  // For when, and where home is: one menu by the title. The pill says the moment; it is filled once it is not the default.
+  const first = end !== undefined ? 'end' : 'now';
+  const when = (
+    <MenuPill
+      label={moments.find((m) => m.value === mode)!.label}
+      active={mode !== first}
+      selected={[mode]}
+      sections={[{ options: moments }, { options: [{ value: 'home', label: t('home.change', { name: home.short ?? home.name.split(',')[0] }) }] }]}
+      onSelect={(value) => (value === 'home' ? router.push({ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }) : choose(value as Moment))}
+    />
+  );
+
   return (
     // It glides when a block above it comes, goes or grows; the rows an answer adds (reminder, taxi) grow it on a spring.
     <Animated.View
       layout={slide}
-      style={{ gap: space.sm }}
+      // A chapter's title brings its own room: the page's gap above it, half of it below.
+      style={{ gap: chapter ? space.xl : space.sm }}
       onLayout={(e) => {
         y.current = e.nativeEvent.layout.y;
       }}>
-      <SectionHeader
-        title={t('home.section')}
-        accessory={
-          // Changing home is rare: a quiet button by the header, not a row in the answer. The street is enough to recognise it.
-          <Button
-            variant="plain"
-            truncate
-            icon="home"
-            label={home.short ?? home.name.split(',')[0]}
-            accessibilityLabel={t('home.change', { name: home.name })}
-            href={{ pathname: '/home', params: { lat: String(from.lat), lng: String(from.lng) } }}
-            // Flush with the card's edge, not inset by a button's padding.
-            style={{ paddingHorizontal: 0 }}
-          />
-        }
-      />
-      {/* For when: its own surface, straight on the page between the header and the answer. */}
-      <Segmented options={moments} value={mode} onChange={choose} />
+      {chapter ? <DetailChapter title={t('home.section')} accessory={when} /> : <SectionHeader title={t('home.section')} accessory={when} />}
+      <View style={{ gap: space.sm }}>
       {/* Android: "Uhrzeit" opens the system's time dialog straight away. Out of the flow, so it adds no gap. */}
       {dialog && time !== undefined ? (
         <View style={{ position: 'absolute' }}>
@@ -458,6 +458,7 @@ export function WayHome({ from, after, end, title, target, compact, footerCredit
           <ListRow key="taxi" accessibilityRole="link" icon="taxi" title={t('home.taxi')} accessory="external" onPress={() => openNearby('Taxi', from)} />
         ) : null}
       </Section>
+      </View>
     </Animated.View>
   );
 }

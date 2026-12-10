@@ -40,7 +40,7 @@ const placeFields = (p: Doc<'places'>) => ({
 });
 
 const eventFields = (e: Doc<'events'>) => ({
-  ...{ title: e.title, startsAt: e.startsAt, endsAt: e.endsAt ?? null, placeId: e.placeId ?? null, categories: e.categories, setting: e.setting },
+  ...{ title: e.title, subtitle: e.subtitle ?? null, startsAt: e.startsAt, endsAt: e.endsAt ?? null, placeId: e.placeId ?? null, categories: e.categories, setting: e.setting },
   ...{ isFree: e.isFree, priceMin: e.priceMin ?? null, priceMax: e.priceMax ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null },
   ...{ ticketUrl: e.ticketUrl ?? null, description: e.description ?? null },
   ...{ awareness: e.awareness ?? [], awarenessPending: e.awarenessPending ?? [], awarenessNote: e.awarenessNote ?? null },
@@ -176,6 +176,7 @@ export const patchEvent = mutation({
     expect: v.optional(v.string()),
     confirm: v.optional(v.array(v.string())),
     title: v.optional(v.string()),
+    subtitle: v.optional(v.union(v.string(), v.null())), // the line under the title, part of the `title` fact; null or '' clears
     startsAt: v.optional(v.number()),
     endsAt: v.optional(v.union(v.number(), v.null())),
     placeId: v.optional(v.union(v.string(), v.null())),
@@ -214,9 +215,11 @@ export const patchEvent = mutation({
         ...{ ageMin: over(sent.ageMin, e.ageMin), ageMax: over(sent.ageMax, e.ageMax), ticketUrl: over(sent.ticketUrl, e.ticketUrl), solo: e.solo },
         program: e.program?.map((s) => ({ ...s, startsAt: s.startsAt + shift, ...(s.endsAt !== undefined && { endsAt: s.endsAt + shift }) })),
         ...(sent.description !== undefined && { description: sent.description }),
+        ...(sent.subtitle !== undefined && { subtitle: sent.subtitle ?? '' }),
       });
       const doc = {
         ...(has('title') && { title: checked.title }),
+        ...('subtitle' in checked && { subtitle: checked.subtitle }),
         ...(has('startsAt') && { startsAt: checked.startsAt, endsAt: checked.endsAt, program: checked.program }),
         ...(has('endsAt') && { endsAt: checked.endsAt }),
         ...(has('categories') && { categories: checked.categories }),

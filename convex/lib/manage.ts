@@ -96,6 +96,7 @@ export type EventInput = {
   solo?: boolean;
   program?: Slot[];
   description?: string; // unset = not sent (builds before descriptions): left alone; '' clears
+  subtitle?: string; // the same: unset = left alone, '' clears
 };
 
 export const MAX_SLOTS = 150;
@@ -142,6 +143,7 @@ export function checkEvent(e: EventInput) {
     solo: e.solo || undefined,
     program: checkProgram(e.program, e),
     ...(e.description !== undefined && { description: checkDescription(e.description) }),
+    ...(e.subtitle !== undefined && { subtitle: e.subtitle.trim() ? text(e.subtitle, 1, 120, 'bad title') : undefined }),
   };
 }
 

@@ -175,7 +175,7 @@ On create: a short explainer with a link to the guide. Example chips fill a tier
 - From the queue there is no direct way to the place a join approval just made; the admin finds it hidden under Inhalte → Orte (its row shows the gaps).
 - The quick "Veröffentlichen" in the place list's ··· sheet shows no gap notice (the row's badge does).
 - Address suggestions fill the text only; the position they come with is not kept, so we still set the pin by hand.
-- The public form on /for-places has neither suggestions nor the request card (no account).
+- The lead flow behind /for-places has neither address suggestions nor the request card (no account).
 - Dates of special days read day.month.year in English too.
 - `ExpandRow`'s chevron does not turn when open.
 
@@ -288,3 +288,13 @@ A section "Programm" (`content/lineup.tsx`) holds the event's acts ([DATA_MODEL.
 - "Approve all" sends one notice per item.
 - Push needs the `expo-notifications` plugin (in `app.json`), a new native build and APNs / FCM credentials in EAS.
 - Setup after deploy: `adminContent.ensureHouse`, then `adminContent.adoptCurated` (both are buttons under Admin → Inhalte).
+
+## Lead flow (/for-places)
+
+Since 2026-12-09 the site no longer shows the long public form; `requests.apply` stays for whoever still calls it. The flow ([SITE.md](SITE.md#the-lead-flow-for-places--for-placesstart)) uses four functions in `convex/requests.ts`, all new (nothing renamed, no args changed):
+
+- **`requests.lookup({ citySlug, text })`** (query): up to 5 published Places of the city by name (address counts too), a typo only when nothing fits as typed. Each row: name, address, first category, picture, `gaps` (what guests miss: `hours`, `picture`, `description`, from `placeGaps`), `taken` (not claimable). Only what the place page shows anyway. **`requests.listing({ placeId })`**: one such row.
+- **`requests.start({ citySlug, email, placeId? | venueName + where, website? })`** (mutation): the lead. With `placeId` a **claim** on that Place without an account (name and address from the listing; refused when it has an owner); else a **join** with the typed name and a town or street (2+ characters). `contactName` is empty and `contact` is the address until `more`. The same boundary as `apply`: address check, disposable addresses refused, the honeypot `website` answered as if it worked, bans, and the **same rate-limit keys** (`apply:<caller>` 5 an hour, 10 signed in; `apply-mail:<address>` 3 a day), so both ways in share one budget. Sends the receipt mail. Returns the request's id.
+- **`requests.more({ id, email, contactName?, phone?, message? })`** (mutation): adds a name, a phone number and a note to that request. Only with the address it was sent with, while it waits, within an hour (`followUpOpen` in `convex/lib/requests.ts`), 10 an hour per caller: the id alone opens nothing.
+
+In the queue these are ordinary requests with "no account yet"; approving either kind mails the owner invite (`approveRequest` already handled a claim without an account through `request.email`).

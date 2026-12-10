@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 104" width="360" height="104">
+  <!-- Chemnitz for the foot of Einstellungen (src/screens/account/sign-off.tsx), drawn in the hand's flat, rounded
+       style: the Roter Turm, the Nischel, the church, the painted chimney and the big hotel. Rendered by
+       scripts/brand-assets.mjs; the dark version swaps the flamingo for the dark accent container. -->
+  <!-- Back row, flamingo -->
+  <g fill="#3A1430">
+    <!-- Low roofs between the landmarks -->
+    <rect x="4" y="74" width="40" height="26" rx="4"/>
+    <!-- The church: the nave, its gable in front, the tall spire -->
+    <rect x="148" y="66" width="62" height="34" rx="4"/>
+    <path d="M128 100V64q0-2 1-3l12-18q2-3 4 0l12 18q1 1 1 3v36z"/>
+    <path d="M170 100V44q0-3 3-3h1l5-34q1-3 2 0l5 34h1q3 0 3 3v56z"/>
+    <!-- The smoke from the chimney -->
+    <path d="M215 12a6 6 0 0 1 10-4 6 6 0 0 1 10-1 5 5 0 0 1 3 9h-19a4 4 0 0 1-4-4z"/>
+    <!-- The big hotel: stair tower, slab, low wing -->
+    <rect x="252" y="12" width="22" height="88" rx="4"/>
+    <rect x="266" y="26" width="56" height="74" rx="4"/>
+    <rect x="316" y="56" width="40" height="44" rx="4"/>
+    <!-- Ground -->
+    <rect x="0" y="97" width="360" height="6" rx="3"/>
+  </g>
+  <!-- The chimney, painted in blocks: the category colours -->
+  <rect x="228" y="20" width="10" height="24" rx="2" fill="#D99A00"/>
+  <rect x="228" y="42" width="10" height="16" fill="#6B3FE0"/>
+  <rect x="228" y="58" width="10" height="14" fill="#E8591C"/>
+  <rect x="228" y="72" width="10" height="13" fill="#004AFD"/>
+  <rect x="228" y="85" width="10" height="13" fill="#1F8F5F"/>
+  <!-- Front row, plum -->
+  <g fill="#A5467C">
+    <!-- Roter Turm: the round tower, its dome and the lantern -->
+    <rect x="18" y="44" width="30" height="56" rx="3"/>
+    <rect x="14" y="40" width="38" height="7" rx="3.5"/>
+    <path d="M18 42c0-11 7-17 15-17s15 6 15 17z"/>
+    <rect x="29" y="16" width="8" height="12" rx="2"/>
+    <rect x="32.25" y="6" width="1.5" height="12" rx="0.75"/>
+    <circle cx="33" cy="7" r="2.5"/>
+  </g>
+  <!-- The Nischel on its block, a little smaller than drawn: hair and beard in one, the lighter face with the
+       moustache arch where the beard starts, stern brows -->
+  <g transform="translate(95 98) scale(0.86) translate(-89 -98)">
+    <g fill="#A5467C">
+      <rect x="58" y="80" width="62" height="18" rx="3"/>
+      <path d="M66 80c-6-6-8-14-6-22-4-8-3-20 3-27 6-8 15-12 26-12s20 4 26 12c6 7 7 19 3 27 2 8 0 16-6 22z"/>
+    </g>
+    <path fill="#3A1430" d="M72 39c0-7 8-11 17-11s17 4 17 11v13c0 3-2 5-5 5-5-3-19-3-24 0-3 0-5-2-5-5z"/>
+    <g fill="#A5467C">
+      <circle cx="82" cy="46" r="2.2"/>
+      <circle cx="96" cy="46" r="2.2"/>
+      <path d="M87.5 47h3l.8 5h-4.6z"/>
+    </g>
+    <path fill="none" stroke="#A5467C" stroke-width="2.4" stroke-linecap="round" d="M77 40l8 1.8M93 41.8l8-1.8"/>
+  </g>
+</svg>

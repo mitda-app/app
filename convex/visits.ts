@@ -13,6 +13,7 @@ import {
 } from "./_generated/server";
 import { noteMates, openMates } from "./crew";
 import { authUserId, requireUser } from "./lib/access";
+import { imageFor } from "./lib/images";
 import { pushTo } from "./lib/notify";
 import { tryHit } from "./lib/rateLimit";
 import { MAX_VOTE_ROWS } from "./lib/plan";
@@ -146,7 +147,8 @@ async function note(
  * The cards at the top of the Pläne tab: up to three things the viewer probably went to on a night that is over and at
  * most a week ago, surest first. For an account: its unanswered `visits` rows. For everyone, guests too: the fixed plans
  * this device knows (`tokens`, `guestToken`, as in `plans.mine`), so a guest sees the card and signs up to answer.
- * `visitId` or `token` is what `answer` takes. `now`: the client's clock, by the hour.
+ * `visitId` or `token` is what `answer` takes. `now`: the client's clock, by the hour. `image`, `noImage`, `credit` and
+ * `crop` are `imageFor`'s, as on a feed card (since 1.46; older builds ignore them).
  */
 export const pending = query({
   args: {
@@ -220,7 +222,12 @@ export const pending = query({
           : [],
       ),
     );
+    // The night's picture, as the feed shows it (an event without one takes its place's).
+    const pictures = await Promise.all(
+      picked.map(({ at }) => imageFor(ctx, at.doc, at.event ? at.place : null)),
+    );
     return picked.map(({ at, ...c }, i) => ({
+      ...pictures[i],
       key: `${thingKey(c)}|${c.day}`,
       visitId: c.visitId,
       token: c.token,

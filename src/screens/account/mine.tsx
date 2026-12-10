@@ -1,7 +1,6 @@
 import { useQuery } from 'convex/react';
 import { reloadAppAsync } from 'expo';
 import * as Application from 'expo-application';
-import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
 import { type Href } from 'expo-router';
 import { useState } from 'react';
@@ -19,6 +18,7 @@ import { useGate } from '@/hooks/use-nudge';
 import { usePushSettings } from '@/hooks/use-push-settings';
 import { t } from '@/i18n';
 import { CrewVisibleSwitch, Following } from '@/screens/crew';
+import { SignOff } from '@/screens/account/sign-off';
 import { MyLists } from '@/screens/list';
 import { CONTACT } from '@/screens/site/shell';
 import { countingOn, saveCounting } from '@/utils/counting';
@@ -69,7 +69,6 @@ export function SettingsScreen() {
     if (native) reloadAppAsync().catch(() => {});
     else window.location.reload();
   };
-  const version = Constants.expoConfig?.version;
 
   return (
     <Page title={t('account.settings')}>
@@ -185,7 +184,7 @@ export function SettingsScreen() {
 
         {/* Slides down to make room for it. */}
         <Appear>
-          <Section title={t('settings.legal')} footer={version ? t('settings.version', { version }) : undefined}>
+          <Section title={t('settings.legal')}>
             <ListRow icon="idCard" title={t('settings.imprint')} href={'/legal/imprint' as Href} />
             <ListRow icon="shield" title={t('settings.privacy')} href={'/legal/privacy' as Href} />
             <ListRow icon="terms" title={t('settings.terms')} href={'/legal/terms' as Href} />
@@ -193,6 +192,10 @@ export function SettingsScreen() {
             <ListRow icon="thanks" title={t('settings.credits')} href={'/legal/credits' as Href} />
             <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} accessory="external" href={`mailto:${CONTACT}`} />
           </Section>
+        </Appear>
+        {/* The very end: the city it is made in, and the version. */}
+        <Appear>
+          <SignOff />
         </Appear>
       </LayoutAnimationConfig>
     </Page>

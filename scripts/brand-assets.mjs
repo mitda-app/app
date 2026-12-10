@@ -68,6 +68,18 @@ for (const [name, file] of [
 copyFileSync('scripts/google-g.svg', `${img}/brand/google-g-colour.svg`);
 console.log('wrote', `${img}/brand/google-g-colour.svg`);
 
+// Chemnitz at the foot of Einstellungen (src/screens/account/sign-off.tsx), from docs/design/art. Dark: the flamingo
+// back row turns the dark accent container, the plum and the chimney's category colours stay.
+const skyline = readFileSync('docs/design/art/chemnitz-skyline.svg', 'utf8');
+for (const [name, svg] of [
+  ['chemnitz', skyline],
+  ['chemnitz-dark', skyline.replace(/fill="#FAC7E1"/g, 'fill="#3A1430"')],
+]) {
+  for (const d of [1, 2, 3]) png(svg, `${img}/brand/${name}${d > 1 ? `@${d}x` : ''}.png`, 360 * d);
+  writeFileSync(`${img}/brand/${name}.svg`, svg);
+  console.log('wrote', `${img}/brand/${name}.svg`);
+}
+
 // Android notification icon (app.json expo-notifications): the hand in white on transparent, ~90 % of a 96 px canvas.
 png(canvas(src('mitda-symbol'), { scale: 0.9, fill: '#FFFFFF' }), `${img}/notification-icon.png`, 96);
 

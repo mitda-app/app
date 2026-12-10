@@ -53,7 +53,7 @@ export function Start() {
 
   return (
     <SitePage overlay={open ? null : <JoinBar top="join-top" bottom="join" />}>
-      <Hero week={launched ? week : []} now={now} onGo={open ? go : undefined} />
+      <Hero onGo={open ? go : undefined} />
       {launched ? (
         <>
           <Board week={week} now={now} />

@@ -1,5 +1,6 @@
 // "Folgen" (docs/tech/SOCIAL.md): the button on place and event pages, the sheet of an event with two things to follow,
 // and the "Folge ich" list. You follow a place or an organizer, nothing else.
+import type { ReactNode } from 'react';
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import * as Notifications from 'expo-notifications';
 import { useRouter, type Href } from 'expo-router';
@@ -56,7 +57,15 @@ function useFollow(target: Target, onFollowed?: (reachable: boolean) => void) {
  * The one look of "Folgen" / "Folge ich": the bell rings when it changes. Beside it, on the same line, which crew
  * members follow it too ("Maya folgt", "3 Freunde folgen"); it fades in when that arrives, nothing moves.
  */
-function FollowRow({ following, onPress, name, style, ...target }: { following: boolean; onPress: () => void; name?: string; style?: StyleProp<ViewStyle>; placeId?: string; organizerId?: string }) {
+/** `render`: the caller draws the control itself (a tile of `DetailActions`) from the state and the tap. */
+type Render = (following: boolean, onPress: () => void) => ReactNode;
+
+function FollowRow({ following, onPress, name, style, render, ...target }: { following: boolean; onPress: () => void; name?: string; style?: StyleProp<ViewStyle>; render?: Render; placeId?: string; organizerId?: string }) {
+  if (render) return render(following, onPress);
+  return <FollowLine following={following} onPress={onPress} name={name} style={style} {...target} />;
+}
+
+function FollowLine({ following, onPress, name, style, ...target }: { following: boolean; onPress: () => void; name?: string; style?: StyleProp<ViewStyle>; placeId?: string; organizerId?: string }) {
   const { isAuthenticated } = useConvexAuth();
   const names = useQuery(api.follows.crew, isAuthenticated ? target : 'skip') ?? [];
   const sentence = names.length > 2 ? t('social.crew.followedByMany', { count: names.length }) : t('social.crew.followedBy', { who: names.length === 2 ? t('social.crew.two', { a: names[0], b: names[1] }) : names[0], count: names.length });
@@ -96,7 +105,7 @@ function Bell({ following, onPress, name, style }: { following: boolean; onPress
  * sign-in sheet. `name`: the button and toast say whom, where the page is not the thing followed (an event page). `gateName`: whom,
  * for the web's welcome page only (a place page's own name).
  */
-export function FollowButton({ name, gateName = name, style, ...target }: Target & { name?: string; gateName?: string; style?: StyleProp<ViewStyle> }) {
+export function FollowButton({ name, gateName = name, style, render, ...target }: Target & { name?: string; gateName?: string; style?: StyleProp<ViewStyle>; render?: Render }) {
   const gate = useGate();
   const toast = useToast();
   // A friendly moment, once per follow: the hand waves in the toast.
@@ -111,7 +120,7 @@ export function FollowButton({ name, gateName = name, style, ...target }: Target
     haptic.select();
     toggle();
   };
-  return <FollowRow following={following} onPress={onPress} name={name} style={style} {...target} />;
+  return <FollowRow following={following} onPress={onPress} name={name} style={style} render={render} {...target} />;
 }
 
 /**
@@ -119,13 +128,13 @@ export function FollowButton({ name, gateName = name, style, ...target }: Target
  * toggles like on a place page; a place and an organizer of its own open the sheet with a switch each. Nothing to
  * follow: no button. `organizer` is only set when it is not simply the business behind the place (`events.get`).
  */
-export function EventFollowButton({ eventId, place, organizer, style }: { eventId: string; place: Named | null; organizer: Named | null; style?: StyleProp<ViewStyle> }) {
-  if (place && organizer) return <FollowEither eventId={eventId} placeId={place._id} organizerId={organizer._id} name={place.name} style={style} />;
-  if (place) return <FollowButton placeId={place._id} name={place.name} style={style} />;
-  return organizer ? <FollowButton organizerId={organizer._id} name={organizer.name} style={style} /> : null;
+export function EventFollowButton({ eventId, place, organizer, style, render }: { eventId: string; place: Named | null; organizer: Named | null; style?: StyleProp<ViewStyle>; render?: Render }) {
+  if (place && organizer) return <FollowEither eventId={eventId} placeId={place._id} organizerId={organizer._id} name={place.name} style={style} render={render} />;
+  if (place) return <FollowButton placeId={place._id} name={place.name} style={style} render={render} />;
+  return organizer ? <FollowButton organizerId={organizer._id} name={organizer.name} style={style} render={render} /> : null;
 }
 
-function FollowEither({ eventId, placeId, organizerId, name, style }: { eventId: string; placeId: string; organizerId: string; name: string; style?: StyleProp<ViewStyle> }) {
+function FollowEither({ eventId, placeId, organizerId, name, style, render }: { eventId: string; placeId: string; organizerId: string; name: string; style?: StyleProp<ViewStyle>; render?: Render }) {
   const gate = useGate();
   const router = useRouter();
   const place = useQuery(api.follows.state, { placeId }) ?? false;
@@ -137,6 +146,7 @@ function FollowEither({ eventId, placeId, organizerId, name, style }: { eventId:
         if (gate('follow', name)) router.push(`/follow?id=${eventId}` as Href);
       }}
       style={style}
+      render={render}
       placeId={placeId}
       organizerId={organizerId}
     />

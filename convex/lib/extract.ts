@@ -5,12 +5,15 @@ import { checkDescription, copiedFrom } from './description.ts';
 import type { Range } from './hours.ts';
 import { parseOpeningHours } from './osmHours.ts';
 import { fold } from './search.ts';
+import { saidParts } from './subtitle.ts';
 import { DAY, fromWallClock, localDate } from './time.ts';
 
 /** What a source says about one event. Unset = the source doesn't say. Prices in euro cents. */
 export type Fact = {
   key: string; // the source's own handle for the event: its uid, else its link, else title + day
-  title: string;
+  title: string; // as written: never split here, it makes the key and is what later reads are compared with
+  name?: string; // the model's split of `title` (lib/subtitle.ts `saidParts`): the event's own name …
+  subtitle?: string; // … and the rest. Unset where code read the page: the heuristic splits then (`partsOf`)
   startsAt: number;
   endsAt?: number;
   noTime?: boolean; // the source names a day only: startsAt is that day's 00:00
@@ -310,6 +313,8 @@ export function icalEvents(body: string, tz: string): Fact[] {
 /** One event as the model reports it (convex/finder.ts asks for exactly this shape). */
 export type Read = {
   title: string;
+  name?: string | null; // the title's parts as the model sees them, both copied out of `title`
+  subtitle?: string | null;
   date: string; // 'YYYY-MM-DD'
   time?: string | null; // 'HH:MM', the city's wall clock
   endTime?: string | null;
@@ -425,6 +430,7 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
         // date is then a new event. Key by the link (and re-key the old finds) when that hurts.
         key: madeKey(title, start.at, tz),
         title,
+        ...saidParts(title, r.name, r.subtitle), // name + subtitle, only when the written title backs them
         startsAt: start.at,
         ...(start.noTime && { noTime: true }),
         ...(end !== undefined && { endsAt: end }),
@@ -450,7 +456,7 @@ export function readFacts(reads: Read[], text: string, markup: string, tz: strin
 }
 
 /** What the model reports about one event from the event's own page (convex/finder.ts `detail`). */
-export type Detail = Pick<Read, 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin' | 'summary'> & {
+export type Detail = Pick<Read, 'ticketUrl' | 'image' | 'free' | 'priceMin' | 'priceMax' | 'ageMin' | 'summary' | 'name' | 'subtitle'> & {
   fitAgeMin?: number | null; // the ages it suits best: the model's judgement, not a fact (docs/tech/RANKING.md)
   fitAgeMax?: number | null;
 };

@@ -29,7 +29,7 @@ export function useSayHome() {
   return async () => {
     const { names } = await say({});
     noteReview('home');
-    toast.show(names.length ? t('social.home.told', { who: people(names), count: names.length }) : t('social.home.toldNobody'), { hand: true });
+    toast.show(names.length ? t('social.home.told', { who: people(names), count: names.length }) : t('social.home.toldNobody'), { sleepy: true });
     return names;
   };
 }

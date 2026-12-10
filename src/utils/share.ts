@@ -60,6 +60,31 @@ export function storyAvailable(): Promise<boolean> {
   return (instagram ??= StoryShare.available().catch(() => false));
 }
 
+// The two pictures of a story, once they are on the device: a second tap within five minutes (as long as the server
+// keeps them) hands them over at once. Not fetched ahead of the tap: the server limits pictures per IP, and a campus
+// shares one.
+const STORY_FRESH = 5 * 60 * 1000;
+const stories = new Map<string, { at: number; files: Promise<[{ uri: string }, { uri: string }]>; done: boolean }>();
+function storyFiles(kind: StoryOf['kind'], id: string) {
+  const key = `${kind}-${id}`;
+  const kept = stories.get(key);
+  if (kept && Date.now() - kept.at < STORY_FRESH) return kept;
+  const file = (part: 'bg' | 'sticker') => File.downloadFileAsync(storyUrl(kind, id, part), new File(Paths.cache, `story-${key}-${part}.png`), { idempotent: true });
+  const entry = { at: Date.now(), files: Promise.all([file('bg'), file('sticker')]), done: false };
+  stories.set(key, entry);
+  entry.files.then(
+    () => (entry.done = true),
+    () => stories.delete(key), // a failed download is asked again on the next tap
+  );
+  return entry;
+}
+
+/** The story's pictures are on the device already: the hand-over is instant, no "one moment" needed. */
+export const storyReady = ({ kind, id }: StoryOf) => {
+  const kept = stories.get(`${kind}-${id}`);
+  return !!kept?.done && Date.now() - kept.at < STORY_FRESH;
+};
+
 /**
  * Opens Instagram's story composer with our picture behind and our sticker on top (rendered by the server), and puts the
  * link on the clipboard for the link sticker. `src=story` on the link is what the Numbers page counts (`storyOpen`).
@@ -68,8 +93,7 @@ export function storyAvailable(): Promise<boolean> {
 export async function shareStory(path: string, { kind, id }: StoryOf): Promise<boolean> {
   trackUse('shareStory');
   try {
-    const file = (part: 'bg' | 'sticker') => File.downloadFileAsync(storyUrl(kind, id, part), new File(Paths.cache, `story-${kind}-${id}-${part}.png`), { idempotent: true });
-    const [bg, sticker] = await Promise.all([file('bg'), file('sticker')]);
+    const [bg, sticker] = await storyFiles(kind, id).files;
     return (await StoryShare?.share(META_APP_ID, bg.uri, sticker.uri, publicUrl(`${path}?src=story`))) ?? false;
   } catch {
     return false;

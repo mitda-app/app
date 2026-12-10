@@ -21,7 +21,7 @@ test('readPage: code reads iCal and JSON-LD without the model', async () => {
 test('readPage: an unchanged page with the same brief is not sent to the model', async () => {
   const html = '<p>Sa 5. Dezember 22 Uhr Karaoke</p>';
   // The hash is the reader's version, the brief and the text: changing its shape would read every page once more.
-  const hash = createHash('sha256').update(`v5:EDITORS' NOTES about this page (from us, follow them):\nnur Partys${pageText(html)}`).digest('hex');
+  const hash = createHash('sha256').update(`v6:EDITORS' NOTES about this page (from us, follow them):\nnur Partys${pageText(html)}`).digest('hex');
   const r = await readPage(html, 'https://bar.example/', { today, notes: 'nur Partys', last: hash });
   assert.deepEqual([r.reader, r.unchanged, r.facts, r.hash], ['llm', true, [], hash]);
 });

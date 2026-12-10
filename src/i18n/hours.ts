@@ -1,7 +1,7 @@
 // Opening hours of places (docs/tech/DATA_MODEL.md#opening-hours). Keys: t('hours.<key>').
 export const de = {
   // Cards and the place page
-  openUntil: 'Offen bis %{time}',
+  openUntil: 'Offen bis %{time} Uhr',
   openAlways: 'Durchgehend offen',
   opens: 'Öffnet %{time} Uhr',
   closedToday: 'Heute geschlossen',
@@ -9,7 +9,7 @@ export const de = {
   closedNow: 'Schon zu',
   opensTomorrow: 'Öffnet morgen %{time} Uhr',
   unknown: 'Zeiten unbekannt',
-  // A public holiday the place entered no hours for: instead of "Offen bis 2", on cards and the place page.
+  // A public holiday the place entered no hours for: instead of "Offen bis 2 Uhr", on cards and the place page.
   mayDiffer: 'Zeiten können abweichen',
   // The day's name, once, in Entdecken's context row (convex/lib/holidays.ts).
   holiday: {
@@ -27,7 +27,7 @@ export const de = {
     boxingDay: '2. Weihnachtstag',
     newYearsEve: 'Silvester',
   },
-  // A full hour inside those lines: "Offen bis 2". With minutes it is always "2:30".
+  // A full hour inside those lines: "Offen bis 2 Uhr". With minutes it is always "2:30". Always with "Uhr" (owner, 2026-12-08).
   hour: '%{h}',
 
   // Place page

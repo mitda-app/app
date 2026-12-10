@@ -3,8 +3,9 @@ import { View, type ColorValue, type StyleProp, type ViewStyle } from 'react-nat
 
 import { OnToolbar } from '@/components/fab';
 import { Icon } from '@/components/icon';
+import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { colors, control, pressedCorner, radius, touchTarget, type iconSize, type icons } from '@/constants/theme';
+import { brandSurface, colors, control, pressedCorner, radius, space, touchTarget, visitCard, type iconSize, type icons } from '@/constants/theme';
 
 /**
  * Round icon-only button (squares off while pressed on Android), always a full touch target (`sm` through hitSlop). `fill` sits on a grey disc (close, stepper), `plain` has none (row
@@ -63,4 +64,30 @@ export function IconButton({
   );
   // Android takes no touch outside the parent, so the hitSlop of a small one needs a parent of the full target (48 dp).
   return size === 'sm' && process.env.EXPO_OS === 'android' ? <View style={{ minWidth: touchTarget, minHeight: touchTarget, alignItems: 'center', justifyContent: 'center' }}>{button}</View> : button;
+}
+
+/**
+ * One of a few equal answers in a row: a big round disc with a filled icon and its word under it. One tap answers.
+ * `brand`: the disc is flamingo with an ink icon, for the one answer the row hopes for.
+ * @use One of two or three answers to a question on a card, side by side, each a tap ("Wie war's?": Super, Okay, Nicht meins; Ja, Nein).
+ * @not An action of a screen or a form (`Button`). An icon alone (`IconButton`). A choice that stays picked (`Chip`, `Segmented`). A quiet way out under the row (`Button` `plain`).
+ * @limit Two or three in a row, each takes an equal share (`flex: 1`); at most one `brand`. The word wraps under its disc at large text. No haptic of its own: the caller's `useRun` brings it.
+ */
+export function RoundChoice({ icon, label, accessibilityLabel, onPress, brand }: { icon: keyof typeof icons; label: string; /** With what it is about, when the word alone is not enough for a screen reader. */ accessibilityLabel?: string; onPress: () => void; brand?: boolean }) {
+  return (
+    <Touchable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? label}
+      onPress={onPress}
+      // The corner clips Android's ripple around the disc and its word.
+      style={{ flex: 1, alignItems: 'center', gap: space.sm, paddingVertical: space.xs, borderRadius: radius.lg }}>
+      {/* min, not fixed: the glyph grows with the font scale on Android. */}
+      <View style={{ minWidth: visitCard.disc, minHeight: visitCard.disc, alignItems: 'center', justifyContent: 'center', borderRadius: radius.full, backgroundColor: brand ? brandSurface.flamingo : colors.fill }}>
+        <Icon name={icon} size="hero" color={brand ? brandSurface.ink : colors.label} />
+      </View>
+      <ThemedText variant="label" style={{ textAlign: 'center' }}>
+        {label}
+      </ThemedText>
+    </Touchable>
+  );
 }

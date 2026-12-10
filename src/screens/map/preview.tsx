@@ -67,10 +67,13 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
         title={pin.name}
         body={place === null ? t('common.notFound') : meta || undefined}
         onClose={onClose}
+        // It stays open over the live map: a visible way out, on every platform (owner, 2026-12-08).
+        closable
         actions={
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
             {place === null ? null : (
               <Button
+                icon="eye"
                 label={t('action.view')}
                 accessibilityRole="link"
                 style={{ flex: 1 }}
@@ -78,7 +81,7 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
                 onPress={() => go(place?.total === 1 ? { pathname: '/e/[id]', params: { id: events[0]._id } } : { pathname: '/p/[id]', params: { id: pin.id } })}
               />
             )}
-            <Button variant="plain" label={t('action.route')} accessibilityRole="link" onPress={place ? route.open : () => void openInMaps(pin.name, pin)} />
+            <Button variant="plain" icon="directions" label={t('action.route')} accessibilityRole="link" onPress={place ? route.open : () => void openInMaps(pin.name, pin)} />
           </View>
         }>
         {tier ? (

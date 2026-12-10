@@ -799,7 +799,7 @@ Rules used: `docs/design/README.md` (owner decisions 2026-11-26 no. 2 and 5, gol
 - **Severity:** low
 
 #### Bare `TextInput` outside the shared fields
-- **A:** `manage/admin/panes.tsx:351`, `src/screens/site/venue-form.tsx:199`, `src/screens/site/waitlist.tsx:56`.
+- **A:** `manage/admin/panes.tsx:351`, `src/screens/site/venue-form.tsx:199 (removed 2026-12-09, replaced by the search-first flow in venue-start.tsx)`, `src/screens/site/waitlist.tsx:56`.
 - **B:** `Field` / `SearchField` / `BrandInput` everywhere else (`manage/admin/search.tsx:17`, `src/screens/setup/index.tsx:88`).
 - **Rule:** `Field` card ("A bare `TextInput` in a screen: extend this instead").
 - **Suggest:** `SearchField` in the admin pane; `BrandInput` on the site posters.

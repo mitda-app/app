@@ -327,8 +327,10 @@ export const og = internalAction({
 
 // ── Instagram story: a background and a sticker (docs/tech/SHARING.md "Story") ──────────────────────────────────────────
 
-const STORY_W = 1080;
-const STORY_H = 1920;
+// 9:16 at 720 wide (was 1080 × 1920 until 2026-12-09): the photo is darkened and sits behind the sticker, and the
+// smaller picture is drawn and encoded in about half the time (2.2 s → 1.2 s measured locally) at half the bytes. Instagram scales it to the screen.
+const STORY_W = 720;
+const STORY_H = 1280;
 const STICKER_W = 720; // the card; the image is wider so the tilt and the shadow fit
 const STICKER_PAD = 48;
 const BAND_H = STICKER_W / 2; // the photo band in the feed's 2:1, so the owner's framing reads the same
@@ -371,9 +373,14 @@ function StorySticker({ kicker, title, lines, image, crop, hem, seats, foot }: S
   const size = title.length > 44 ? 44 : title.length > 26 ? 52 : 60;
   const whole = crop?.fit === 'whole';
   // A framed photo sits as in the feed's 2:1 card: zoomed, the focus point as near the middle as its edges allow.
-  const at = image && crop && !whole ? placement(shapeOf(image), STICKER_W / BAND_H, crop) : null;
+  const shape = image ? shapeOf(image) : 0;
+  const at = image && !whole ? placement(shape, STICKER_W / BAND_H, crop ?? { x: 0.5, y: 0.5, zoom: 1 }) : null;
   const px = (pct: string, of: number) => (parseFloat(pct) / 100) * of;
-  const box = at && { left: px(at.left, STICKER_W), top: px(at.top, BAND_H), width: px(at.width, STICKER_W), height: px(at.height, BAND_H) };
+  // Always in pixels when the photo's shape is known: satori's own `cover` left a thin ink edge on the tilted card.
+  const fitted = whole && shape > 0 ? { width: Math.min(STICKER_W, BAND_H * shape), height: Math.min(BAND_H, STICKER_W / shape) } : null;
+  const box = at
+    ? { left: px(at.left, STICKER_W), top: px(at.top, BAND_H), width: px(at.width, STICKER_W), height: px(at.height, BAND_H) }
+    : fitted && { left: (STICKER_W - fitted.width) / 2, top: (BAND_H - fitted.height) / 2, ...fitted };
   return (
     <div style={{ width: STICKER_W + STICKER_PAD * 2, display: 'flex', padding: STICKER_PAD }}>
       <div
@@ -390,13 +397,21 @@ function StorySticker({ kicker, title, lines, image, crop, hem, seats, foot }: S
           boxShadow: '0 20px 40px rgba(0,0,0,0.35)',
         }}>
         {image && (
-          <div style={{ width: STICKER_W, height: BAND_H, display: 'flex', position: 'relative', overflow: 'hidden', backgroundColor: INK }}>
-            {box ? (
-              <img src={image} width={box.width} height={box.height} style={{ position: 'absolute', left: box.left, top: box.top }} />
-            ) : (
-              <img src={image} width={STICKER_W} height={BAND_H} style={{ objectFit: whole ? 'contain' : 'cover', objectPosition: focus(crop) }} />
-            )}
-          </div>
+          // The photo is the band's background, not an <img> in it: satori clips a child picture with an upright box
+          // while the card is tilted, which left ink wedges at the band's corners.
+          <div
+            style={{
+              width: STICKER_W,
+              height: BAND_H,
+              display: 'flex',
+              backgroundColor: INK,
+              backgroundImage: `url(${image})`,
+              backgroundRepeat: 'no-repeat',
+              ...(box
+                ? { backgroundSize: `${box.width}px ${box.height}px`, backgroundPosition: `${box.left}px ${box.top}px` }
+                : { backgroundSize: whole ? 'contain' : 'cover', backgroundPosition: whole ? 'center' : focus(crop) }),
+            }}
+          />
         )}
         <div style={{ display: 'flex', flexDirection: 'column', padding: '36px 40px 32px' }}>
           <div style={{ fontSize: 30, opacity: 0.72 }}>{kicker}</div>
@@ -438,6 +453,9 @@ function StorySticker({ kicker, title, lines, image, crop, hem, seats, foot }: S
   );
 }
 
+/** The background as PNG. */
+export const storyBackground = async (image: string | null, crop: Crop) => toPng(await satori(<StoryBackground image={image} crop={crop} />, { width: STORY_W, height: STORY_H, fonts: await ready }));
+
 /** The sticker as PNG, as tall as its content. */
 export const storySticker = async (card: StoryCard) => toPng(await satori(<StorySticker {...card} />, { width: STICKER_W + STICKER_PAD * 2, fonts: await ready }));
 
@@ -454,7 +472,7 @@ export const story = internalAction({
     const e = await ctx.runQuery(api.events.get, { id: round ? round.eventId : id });
     if (!e || e.cancelled) return null;
     const image = e.noImage ? null : await photo(e.image);
-    if (part === 'bg') return toPng(await satori(<StoryBackground image={image} crop={e.crop} />, { width: STORY_W, height: STORY_H, fonts: await ready }));
+    if (part === 'bg') return storyBackground(image, e.crop);
     return storySticker({ ...storyCopy(e, round), image, crop: e.crop });
   },
 });

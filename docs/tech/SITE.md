@@ -16,7 +16,7 @@ Most visitors never see the start page: vote links, share cards and event pages 
 |---|---|---|---|
 | `/hallo` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`); before launch the waitlist |
 | `/about` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed; before launch the waitlist |
-| `/for-places` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Place eintragen" → the join form at the bottom (`venue-form.tsx`, no account; docs/tech/MANAGE.md "Public join form") |
+| `/for-places` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Wie heißt Ihr Place?" → `/for-places/start` (`venue-search.tsx`, `venue-start.tsx`, no account; see "The lead flow" below) |
 | `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
 | `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
 | any unknown path | `Lost` (`lost.tsx`, `src/app/+not-found.tsx`) | **Error pages**: the 404 (one-way sign, "Hier geht's nicht weiter.") and, from the root `ErrorBoundary` in `_layout.tsx`, the crash page (traffic cone, retry). Need no backend; native gets a plain `ScreenMessage` | "Zur Startseite" / "Noch mal versuchen" |
@@ -40,10 +40,10 @@ Decided with the owner on 2026-11-28: **until the app is in a store, the site ne
 
 Before launch:
 
-- **Start page** (reworked 2026-11-28, owner: "premium and converting"; goal: waitlist sign-ups and venue sign-ups): no `feed.list` query. The hero has a "Chemnitz · Bald als App" pill, the first objection and "Doch.", the pitch and the **waitlist**; on the right (below the form on a phone) the app's **screenshot** in a phone frame with three stickers of what it does (deal, last train, free). The picture is `assets/images/site-hero-shot.png` (1179 × 2556), a **placeholder until the owner drops in a real screenshot** (owner: a real screenshot, not a rebuilt screen). Under the hero, **"Rausgehen. Mit deinen Leuten."** (`features.tsx`): the app's welcome card as a poster card, the floating blob crew (`BlobCrew`: the welcome card's three, `smiling`, `cheering`, `calm`) and six feature tiles. The card is `TileCard`, shared with `/about` and `/for-places`. Then "So geht's" with category stand-ins (`shots()` with no events), **"Ja, aber …" as an accordion** (`Faq` in `shell.tsx`, with "Wann kommt die App?" and a venue question that links to `/for-places`), the venue band with a **"Laden eintragen"** button, and the closing poster with the waitlist. A **sticky pill** (`join-bar.tsx`) shows once the hero's form is scrolled away and hides again when the closing form is in view; it jumps to the closing form and focuses it. The waitlist is one pill (field + button), with three ticks under it instead of fine print.
+- **Start page** (reworked 2026-11-28, owner: "premium and converting"; goal: waitlist sign-ups and venue sign-ups): no `feed.list` query. The hero is the dialogue (below, "The hero"); its base states the offer (what it shows, that the app is not out yet and free, what the mail is for) and holds the **waitlist** with one line under the field; no eyebrow pill, no ticks, no phone picture. The app's screenshot in a phone (`Shot`, `assets/images/site-hero-shot.png`, 1179 × 2556, a **placeholder until the owner drops in a real screenshot**) is on `/get` only. Under the hero, **"Rausgehen. Mit deinen Leuten."** (`features.tsx`): the app's welcome card as a poster card, the floating blob crew (`BlobCrew`: the welcome card's three, `smiling`, `cheering`, `calm`) and six feature tiles. The card is `TileCard`, shared with `/about` and `/for-places`. Then "So geht's" with category stand-ins (`shots()` with no events), **"Ja, aber …" as an accordion** (`Faq` in `shell.tsx`, with "Wann kommt die App?" and a venue question that links to `/for-places`), the venue band with a **"Laden eintragen"** button, and the closing poster with the waitlist. A **sticky pill** (`join-bar.tsx`) shows once the hero's form is scrolled away and hides again when the closing form is in view; it jumps to the closing form and focuses it. The waitlist is one pill (field + button), with three ticks under it instead of fine print.
 - **`/about`**: the closing poster carries the waitlist instead of "Ja, zeig mal." → `/`.
 - **Footer**: no `/get` link.
-- **`/for-places` keeps "Place eintragen" → `/manage/join`** (owner: getting venues on board before launch is how the feed fills up).
+- **`/for-places` keeps its action before launch**, now the search for the own Place (owner: getting venues on board before launch is how the feed fills up).
 - `mitda.de/` keeps its cookie rule (owner): only a browser that reached the feed some other way gets the feed there.
 
 ### Waitlist
@@ -70,7 +70,7 @@ The privacy text (§11 E-Mails) says that consent is the legal basis: one mail a
 
 Rebuilt 2026-11-28 (owner: "as premium, branded and alive as possible"; mobile first, desktop polished too). Every piece that shows content shows **real events** from the one query; nothing is invented.
 
-1. **Hero** (poster by the clock, see below): an objection carousel. Each objection ("Hier ist nix los?", "Ohne Geld geht nix?", …) is answered by "Doch." and proven by a real event card: something tonight, something free, something you can go to alone, something late (`hero-proofs.ts`, tested). It advances every 4.5 s through a filling selector and pauses on focus, press, off screen and a hidden tab. One paragraph, the blue button, "App holen", the fine print. Two columns from 720 px.
+1. **Hero** (poster by the clock, see below): the dialogue on its base ("The hero"): the pitch, the blue button, "App holen", the fine print.
 2. **Board** (ink): tonight as a split-flap departures board (`board.tsx`, rows in `board-rows.ts`, tested). It shows tonight when there is something, otherwise "Diese Woche." with the day in each row. Five rows a page, paging every 6 s, a live Chemnitz clock (mounted only, never in the server's HTML). Rows link to `/e/[id]`. Below it: "Kein Beispiel. Das läuft wirklich." It also carries the count line.
 3. **Picks** ("Worauf hast du Lust?"): category stickers you can tap or throw (Gesture Handler, `spring.expressive`) to filter a `Rail` of `PickCard`s (`picks.tsx`, `picks-filter.ts`, tested). It has the page's "Alles ansehen" link.
 4. **So geht's**: one phone stays pinned while the three steps scroll by, and its screen changes with the step in front (`phone.tsx`; screens in `screens.tsx`, which are drawings with `aria-hidden` and are built from tonight's events). On a phone the steps stack under it like cards; from 900 px they stand on the left. On native the plain step tiles are shown.
@@ -83,15 +83,29 @@ Rebuilt 2026-11-28 (owner: "as premium, branded and alive as possible"; mobile f
 
 **Photos**: a card shows the event's real photo, or its category art when the owner turned photos off (`noImage`). The site never brings photos of its own.
 
-### "Was es kostet" on /for-places
+### "Was kostet das?" on /for-places
+
+Reworked 2026-12-09 (owner: the label was tiny and the answer stood big without context): no eyebrow; the **question is the headline** and its answer the lead right under it ("Zurzeit nichts. Später zahlen Sie nur für Gruppen, …"), then one line on founding partners. The section sits right after "what you get", before the phone story, and the FAQ no longer repeats the cost question.
 
 `venue-cost.tsx`, between "So läuft es ab." and the facts (owner, 2026-12-02; mock-up `docs/design/mockups/free-to-paid.html` §3, product: PRODUCT §12.1). **No price, discount or date anywhere** (§12.1 point 7): the copy only says what holds at any price.
 
 - **The comparison**: four rows (Place, Events, Zeiten · Follower und Ihre Zahlen · Gruppen-Deals · Ohne Ihr Ja) in three columns: Heute, Nach dem Start, Gründungspartner. The founding column is last, on ink, with the flamingo tag "Nur bis zur Ankündigung": the only column better than "Nach dem Start" (the decoy), and a scarcity that is true and has no date. What is free carries the filled check (`checked`).
 - **Two layouts, picked by CSS**: from `siteShell.cost.wide` (900 px of window) one table of four columns (`role="table"`, column shares `siteShell.cost.columns`); below it "Heute" and "Nach dem Start" condensed (each row's name over its two answers), then the founding column as its own ink card, last and the strongest thing in the section. Both are in the server's HTML and a media query shows one, so nothing reflows on hydration; native renders only the stacked one.
-- **Proof**: `api.recap.partners({ citySlug: DEFAULT_CITY })` returns `null` below 5 founding partners (`PROOF_MIN_PARTNERS`), else `{ count, faces }`, faces being up to 5 of the newest partners' place pictures (`name`, `image`). With it the strip shows the overlapping pictures (alt = the place's name), "<count> Places in Chemnitz sind schon Gründungspartner." and the notice line; without it only "Preis und Start erfahren Sie 2 Monate vorher, schriftlich." Either way the blue "Gründungspartner werden" jumps to the join form (`jumpTo('join')`), like the page's other buttons. The count and pictures rise in when the query answers (`m('in')`). This is the one piece of live data the site shows before launch: it only ever names venues, never guests.
+- **Proof**: `api.recap.partners({ citySlug: DEFAULT_CITY })` returns `null` below 5 founding partners (`PROOF_MIN_PARTNERS`), else `{ count, faces }`, faces being up to 5 of the newest partners' place pictures (`name`, `image`). With it the strip shows the overlapping pictures (alt = the place's name), "<count> Places in Chemnitz sind schon Gründungspartner." and the notice line; without it only "Preis und Start erfahren Sie 2 Monate vorher, schriftlich." Either way the blue "Gründungspartner werden" jumps to the search on the closing poster (`jumpTo('join')`), like the page's other buttons. The count and pictures rise in when the query answers (`m('in')`). This is the one piece of live data the site shows before launch: it only ever names venues, never guests.
 - **Signature**: "Felix & Leon" in the display font and "Wir kommen gern vorbei und richten alles mit Ihnen ein." A scanned signature (SVG) replaces the names once the owner sends one.
 - The FAQ's "Was kostet das?" and the perk "Bleibt kostenlos" say the same, in more words.
+
+### The hero
+
+Reworked 2026-12-10 with the owner over five rounds of mock-ups (`docs/design/mockups/hallo-hero*.html`; the last, `hallo-hero-chat-4.html` option 1, is what is built). He disliked headline left, phone right; then a whole group chat beside the content (no reading order, too much motion, "Doch." under messages it does not answer); then a card or more bubbles under "Doch." for the pitch. The same hero before and after launch; only the action differs (waitlist or "Was geht heute?").
+
+- **Two bubbles, read top to bottom.** A friend's objection (the app's own profile picture, `AvatarStack`, their name, "hier ist eh nix los") and under it mitda's answer, **"Doch."**, the page's headline, as wide as the column in the poster's text colour. "Doch." only ever stands under an objection.
+- **Typed live** (`hero-chat.ts`, tested): the first objection and its answer are the server's HTML, so the headline stands at once. After a few seconds the objection leaves and the next is written letter by letter at an uneven, human pace, with a caret, the bubble growing with it ("ohne Geld geht eh nix", "nachts kommt man nicht heim"). While it is typed "Doch." stands pale; it lands again when the message is complete. After the third it types the first again and rests there, about 25 s in all. It waits while the hero is off screen or the tab is hidden. Native and Reduce Motion: the first objection, answered, standing still.
+- **Nothing moves the page.** An objection stays on one line on a phone (`MAX_LETTERS`, tested for both languages), so typing changes only the bubble's width.
+- **The base.** The hero stands on a block in the other poster's colours (ink under the day and dusk posters, flamingo at night) that runs from edge to edge of the window with rounded upper corners: the pitch on the left (one bold line, one line of what follows), the action on the right, stacked on a phone. It sets the poster's CSS variables for itself (`posterVars`), so the waitlist and every text on it take the right colours without knowing where they are.
+- **The messages are written the way people text** (lowercase, no full stop): they are the friends', not the brand's voice. Each name picks its picture (`AvatarStack` hashes the name): a new name needs a look at the page.
+- **For a screen reader** the dialogue is a drawing (`aria-hidden`); the heading reads "Hier ist nix los? Doch.".
+- Gone with this: the objection carousel with a real event as proof per objection (`hero-proofs.ts`, in git history up to 1.45.1). After launch the board right under the hero is the proof.
 
 ### Poster by the clock
 
@@ -105,7 +119,7 @@ Two brand-filled controls on the page (the hero button and the closing button), 
 
 ### Proof without numbers we don't have
 
-There are no testimonials and no user counts before launch, and PRODUCT §4 forbids dead-room numbers. The proof is the feed: one query (`feed.list`, range `week`) feeds the hero, board, picks, phone screens and the count line. The line counts **events listed**, not people, and only shows when it is worth showing: the week from 10 events ("Diese Woche: 19 Sachen."), today as well from 5 ("Heute: 23 Sachen. Diese Woche: 143."). Below that it stays away; its line is kept so nothing jumps when it arrives.
+There are no testimonials and no user counts before launch, and PRODUCT §4 forbids dead-room numbers. The proof is the feed: one query (`feed.list`, range `week`) feeds the board, picks, phone screens and the count line. The line counts **events listed**, not people, and only shows when it is worth showing: the week from 10 events ("Diese Woche: 19 Sachen."), today as well from 5 ("Heute: 23 Sachen. Diese Woche: 143."). Below that it stays away; its line is kept so nothing jumps when it arrives.
 
 ## Rules for the copy
 
@@ -124,24 +138,43 @@ There are no testimonials and no user counts before launch, and PRODUCT §4 forb
 
 ## Motion
 
-CSS in `src/screens/site/motion.tsx` plus one `<Css>` stylesheet per block, server-rendered, web only. Moves: the hero carousel, the board flipping in as it scrolls into view, throwable stickers, the pinned phone, answers dropping in, the waving hand, scroll-linked reveals. Rules and reduce motion: [MOTION.md "The public site"](../design/MOTION.md#the-public-site).
+CSS in `src/screens/site/motion.tsx` plus one `<Css>` stylesheet per block, server-rendered, web only. Moves: the hero's typed objections, the board flipping in as it scrolls into view, throwable stickers, the pinned phone, answers dropping in, the waving hand, scroll-linked reveals. Rules and reduce motion: [MOTION.md "The public site"](../design/MOTION.md#the-public-site).
 
 ## Counting
 
-Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (the start page shown), `startGo` (its button, hero or closing), `venueJoin` ("Place eintragen" on the venue page). `start → startGo` is the page doing its job.
+Three anonymous funnel steps ([CONVERSION.md](CONVERSION.md#funnel)): `start` (the start page shown), `startGo` (its button, hero or closing), `venueJoin` (a lead stored by `/for-places/start`). `start → startGo` is the page doing its job.
 
 ## Shortcuts and open points
 
 - **No photo of the founders yet**: two blobs stand in on `/about`. Swap in a photo when there is one. The "Wer wir sind" text is a draft from PRODUCT and the imprint; the owners should read it once.
 - Link previews, preview pictures, sitemap and robots.txt: [SEO.md](SEO.md).
 - **The rail and the count load in the browser**, after the page is shown. A route `loader` could put them into the server's HTML if search engines should see tonight's events.
-- **The venue page says "Sie", the join form behind it says "du".** Decided 2026-12-07: Sie until the account exists ([BRAND.md](../design/BRAND.md#address)). The public form on `/for-places` says Sie; the join form in the app is behind a sign-in and says du.
+- **The venue page says "Sie", the join form behind it says "du".** Decided 2026-12-07: Sie until the account exists ([BRAND.md](../design/BRAND.md#address)). The lead flow behind `/for-places` says Sie; the join form in the app is behind a sign-in and says du.
 - **The cookie is a preference, not a login.** The privacy text lists it; have the lawyer confirm it counts as necessary ([LEGAL.md](LEGAL.md)).
 - **The board's "läuft" state**: since 1.45 `feed.list` keeps an event that has started until it is over and returns its `endsAt` ([RANKING.md](RANKING.md#several-days)). The board still counts a running event by the default length (`board-rows.ts`); read the row's `endsAt` there.
-- **Two alcohol rules**: the hero drops an event with any alcohol category, while picks drops only events whose categories are all alcohol. Align them.
 - **The picks band lifts itself over the band above** with a `:has()` selector (so a thrown sticker stays on top). A `zIndex` on `Band` would be cleaner.
-- **The board, picks and phone screens load in the browser.** The hero and board keep their room meanwhile.
+- **The board, picks and phone screens load in the browser.** The board keeps its room meanwhile.
 - **"Was es kostet" needs `recap.partners` on the backend**: a deployment that lacks it makes the query throw, and the page shows the crash page. The backend goes out first (docs/tech/RELEASE.md), so this only bites a dev server against an older backend.
 - **The partner count arrives after the page**: it rises in, but the strip grows by its line and pictures when it does.
 - City and time zone are hardcoded (`chemnitz`, `Europe/Berlin`), like the feed's.
 - Later: an Erstiwoche campaign page before the semester starts; a public archive of the Wochenend-Drop.
+
+## The lead flow (/for-places → /for-places/start)
+
+Reworked 2026-12-09 (owner: "a standard form, we're losing leads"). Before: ten fields in one card at the very bottom (venue, address, kind, name, email, phone, message), four of them required, nothing stored until all were right. Now the venue starts from its Place, and the lead is stored after two inputs.
+
+1. **`/for-places`**: the hero's action is one field, "Wie heißt Ihr Place?" with "Eintrag suchen" (`VenueSearch` in `venue-search.tsx`; a light pill on the ink hero, the poster's colours on the closing poster, where it stands again with the mail link). It sends nothing: the name goes to `/for-places/start?q=…`. The sticky pill jumps to the closing one.
+2. **`/for-places/start`** (`venue-start.tsx`, noindex, a poster band): the name is looked up while typing (`requests.lookup`, 250 ms after the last key, the previous rows stay until the next answer). One tap picks a row; the last row is always "„…“ neu eintragen". A link may carry `?place=<id>` (`requests.listing`) and opens on the next step.
+3. **The own listing as guests see it** (picture, name, kind, address) with what guests still miss (opening hours, own picture, description; `guestGaps`), then the one question: "Wohin dürfen wir Ihren Zugang schicken?", an address. Sending stores the lead (`requests.start`) and mails the receipt. A Place that already has an owner shows that and the mail link instead. Not listed: name (as typed) and "Ort oder Straße" above the address field.
+4. **Done**, in the same place: "Angekommen." and, optional and in one go, name, phone and when to call (`requests.more`). Leaving here loses nothing.
+
+Every step has "Lieber per E-Mail? Schreiben Sie uns", a mail to us with subject and text filled in. Errors show under the field they belong to; the server's (address refused, too many tries, Place taken meanwhile) in the same line. Steps fade through each other (`Appear`), the band keeps a minimum height so the footer stays put.
+
+**One frame, one of each** (owner, 2026-12-09: "everything looks different, no reading flow"). The flow page is built like the hero of `/for-places`: the nav, then the step on the page's left edge (headline, then fields, cards and notes in one column of `pillWidth`, the hero field's width), and beside it (under it on a phone) "So geht es weiter": the three steps (Place finden, Zugang anfordern, Wir prüfen kurz und melden uns) with the current one marked, and the mail link under it. The same card on every step, so nothing but the step itself changes. Rules for anything added here:
+
+- **One field shape:** `Pill` (`venue-search.tsx`), with its button inside or without one (`Field` = label + pill). No other input style on these two pages.
+- **One card:** `CARD` (`radius.xxl`, the poster's card colour); a picture inside follows at `radius.xl`. A Place is always `Line` (picture, name, where), in the list and on its card.
+- **Type by role:** the step's question in `siteType.pitch`, a question inside a step as `headline`, field labels and card labels as `subhead` bold, fine print as `subhead`.
+- **Two links, each in its place:** going back ("Anderen Place suchen", underlined) ends the step's column; the way out to mail (chevron) sits under the steps card.
+
+To look at a later step: `node scripts/site-shot.mjs "for-places/start?q=sub" out.png --click "neu eintragen"`, or `?place=<id>` for the listing step. Backend: [MANAGE.md](MANAGE.md#lead-flow-for-places).

@@ -10,7 +10,7 @@ import type { Id } from '@convex/_generated/dataModel';
 import { EVENT_FACTS, type EventCard, type EventFact } from '@convex/lib/facts';
 import { HOUR } from '@convex/lib/time';
 import { Card } from '@/components/card';
-import { ChoiceChips, DateTimeField, MoneyField, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, DateTimeField, Field, MoneyField, Section, SwitchRow } from '@/components/form';
 import { t } from '@/i18n';
 import { EVENT_CATEGORIES, categoryWords } from '@/utils/categories';
 import { formatDate, formatDateTime, formatPrice, formatTime, nightKey } from '@/utils/format';
@@ -31,6 +31,24 @@ export type EventTileState = { card: EventCard | null | undefined; dirty: boolea
 type Args = Omit<FunctionArgs<typeof api.facts.patchEvent>, 'eventId'>;
 type Props<D> = ControlProps<EventCard, D>;
 const one = <D,>(spec: Parameters<typeof fact<EventCard, Args, D>>[0] & { fact: EventFact }) => fact<EventCard, Args, D>(spec);
+
+type Title = { title: string; subtitle: string };
+/** The title and the line under it are one fact: who names the event words both. */
+function TitleControl({ draft, set }: Props<Title>) {
+  return (
+    <Section>
+      <Field label={t('manage.content.title')} value={draft.title} onChangeText={(title) => set((d) => ({ ...d, title }))} maxLength={120} />
+      <Field
+        label={t('manage.content.subtitle')}
+        value={draft.subtitle}
+        onChangeText={(subtitle) => set((d) => ({ ...d, subtitle }))}
+        placeholder={t('manage.content.subtitlePlaceholder')}
+        hint={t('manage.content.subtitleHint')}
+        maxLength={120}
+      />
+    </Section>
+  );
+}
 
 function StartControl({ draft, set }: Props<number>) {
   return (
@@ -121,14 +139,14 @@ const ageText = ({ ageMin, ageMax }: Age) =>
 const FACTS: Spec<EventCard, Args>[] = [
   one({
     fact: 'title',
-    value: (c) => c.title,
+    value: (c) => [c.title, c.subtitle].filter(Boolean).join(' · '),
     verb: 'fillIn',
     edit: {
       keys: EVENT_KEYS.title,
-      initial: (c) => c.title,
-      Control: textControl('manage.content.title', { maxLength: 120 }),
-      args: (title) => ({ title }),
-      bad: (title) => title.trim().length < 2,
+      initial: (c): Title => ({ title: c.title, subtitle: c.subtitle ?? '' }),
+      Control: TitleControl,
+      args: ({ title, subtitle }) => ({ title, subtitle: subtitle.trim() || null }),
+      bad: ({ title }) => title.trim().length < 2,
     },
   }),
   one({

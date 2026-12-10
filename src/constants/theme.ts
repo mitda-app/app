@@ -286,6 +286,8 @@ export const providerButton: Record<keyof typeof providerPalette, ProviderColors
 export const marquee = { speed: 28 } as const;
 
 export const stickerTilt = ['-3deg', '2deg', '-1.5deg', '3deg', '-2deg', '1.5deg'] as const;
+/** Cards waiting under the top one of a stack ("Wie war's?"): how each leans. */
+export const cardStack = { tilt: ['-3deg', '2deg'] } as const;
 /** …and bob gently, each on its own beat (`period` + index × `stagger`). `cascade`: average gap between stickers when all get picked at once.
  * `off`/`on`: a picked sticker grows ~6 %. Both stay below 1 so the text is only ever scaled down (scaling up blurs it). */
 export const stickerFloat = { rise: 4, sway: 1.5, period: 2600, stagger: 230, cascade: 70, off: 0.93, on: 0.99 } as const;
@@ -299,6 +301,8 @@ export const type = {
   display: { fontFamily: DISPLAY_FONT, fontSize: ios ? 34 : 36, lineHeight: ios ? 41 : 44, letterSpacing: web ? -0.5 : 0, ...hyphenate },
   /** The poster headline on sign-in and setup ("Bist du mitda?", "Lena ist mitda."). Android and web: Unbounded's line box is 1.24 em, a tighter one clips descenders there. */
   poster: { fontFamily: DISPLAY_FONT, fontSize: 44, lineHeight: ios ? 50 : 55, letterSpacing: web ? -1 : -0.5, ...hyphenate },
+  /** Between `display` and `displaySmall`: the middle step of a long event or place title (src/utils/title-fit.ts). */
+  displayMedium: { fontFamily: DISPLAY_FONT, fontSize: 28, lineHeight: ios ? 34 : 36, letterSpacing: web ? -0.4 : 0, ...hyphenate },
   /** Brand display font at a smaller size: deal headline, card hero lines. Line height: as `poster`. */
   displaySmall: { fontFamily: DISPLAY_FONT, fontSize: 24, lineHeight: ios ? 28 : 30, letterSpacing: web ? -0.3 : 0, ...hyphenate },
   /** Brand display font for short numbers: the time on feed cards ("ticket stub"). */
@@ -404,37 +408,28 @@ export const sitePhone = {
 } as const;
 
 /**
- * The start page's hero (src/screens/site/hero.tsx): it runs through objections, stamps "Doch." onto each and proves it
- * with a real event. `hold` ms an objection stays. One change, in ms from its start: the old line, "Doch." and the old
- * proof fade over `leave`, then the new line rises `shift` em over `ask`, "Doch." is stamped again at `land` and the
- * proof is thrown on at `card` over `throw`, from `drop` px above and `spin`° more crooked. `fade`: each half of the
- * plain swap under Reduce Motion. `shout`: "Doch." is set as wide as its column: `em` = the room one of its letters
- * gets ("Doch." takes 0.70 each, "There is." 0.57), `max` px its cap, `leading` its line height. `split`: the window
- * width from which the proof sits beside the text, `proof` px wide or `share` of the row when that is less, `gap`
- * between the two. `aspect` / `aspectWide`: its picture below and from `split`; `lean`: the share of its tilt a proof keeps below `split`, where it is as wide
- * as the page. `bar`: a selector segment's thickness, `track`: the opacity of one that is not picked (3:1 on every poster).
+ * The start page's hero (src/screens/site/hero.tsx): a friend's objection, typed live, and mitda's "Doch.", on an ink
+ * base that holds the pitch and the action. `ask`: the objection's type. `caret`: its width and one blink in ms.
+ * `leave` ms and `shift` px: the old objection going. While the next one is typed "Doch." stands at `wait` opacity
+ * (`fade` ms), then lands over `land` ms from `landFrom` of its size. `shout`: "Doch." is set as wide as its column:
+ * `em` = the room one of its letters gets ("Doch." takes 0.70 each, "There is." 0.57), `pad` em of bubble beside it,
+ * `round` / `tail` em its corners, `max` px its cap, `leading` its line height. `pitch`: the base's first line.
+ * `gap` between the base's two halves, `form` the widest its action gets. `tail`: the objection bubble's corner at its speaker.
  */
 export const siteHero = {
-  hold: 4500,
-  leave: 110,
-  ask: 320,
-  shift: 0.3,
-  land: 200,
-  card: 320,
-  throw: 450,
-  drop: 20,
-  spin: 5,
-  fade: 120,
-  shout: { em: 0.74, max: 176, leading: 1.04 },
-  split: 720,
-  proof: 400,
-  share: 0.42,
+  ask: { fontSize: fluid(19, 2.65, 34, 19), lineHeight: fluid(28, 3.45, 44, 28) },
+  caret: { width: 2, ms: 1000 },
+  leave: 220,
+  shift: 6,
+  wait: 0.16,
+  fade: 250,
+  land: 500,
+  landFrom: 0.94,
+  shout: { em: 0.74, pad: 0.26, round: 0.46, tail: 0.1, max: 190, leading: 1.1 },
+  pitch: { fontSize: fluid(20, 2, 25, 20), lineHeight: fluid(26, 2.5, 32, 26) },
   gap: 56,
-  aspect: 1.9,
-  aspectWide: 1.25,
-  lean: 0.6,
-  bar: 4,
-  track: 0.7,
+  form: 460,
+  tail: 8,
 } as const;
 
 /**
@@ -601,6 +596,19 @@ export const detailScrim = 'linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0))';
 export const actionBarInset = 21;
 /** Pläne tab cards (src/screens/plans): picture shapes as width / height, and the height of a vote card's share bar. */
 export const planCard = { hero: 1.8, poster: 1.6, strip: 3.2, bar: 6, thumb: 56 } as const;
+/**
+ * "Wie war's?" (src/screens/plans/visit-card.tsx): the night's picture is at least `picture` pt high (`aspect` until it is
+ * measured), under an ink fade that keeps the white `title` and `meta` above 7:1 on the lightest brand art. `disc`: the
+ * circle of an answer (`RoundChoice`).
+ */
+export const visitCard = {
+  picture: 150,
+  aspect: 2.4,
+  disc: 64,
+  scrim: 'linear-gradient(rgba(42,10,30,0) 0%, rgba(42,10,30,0.72) 45%, rgba(42,10,30,0.92) 100%)',
+  title: '#FFFFFF',
+  meta: 'rgba(255, 255, 255, 0.8)',
+} as const;
 export const MaxContentWidth = 720;
 /** Dashboard on wide web: from this window width on, list and detail sit side by side (docs/tech/MANAGE.md). */
 export const WideBreakpoint = 1000;
@@ -647,14 +655,6 @@ export function useStackScreenOptions() {
 /** iOS 26+: the system draws the sheet as Liquid Glass when our content has no background of its own. */
 export const liquidGlass = ios && isLiquidGlassAvailable();
 export const glassSheet = liquidGlass;
-/**
- * The canvas laid thinly into a glass sheet's body (owner, 2026-12-01: keep glass, fix legibility): the glass still
- * shows, but what lies under the sheet never reads as shapes or text through it. Reduce Transparency: the system makes
- * the sheet opaque itself. Only on glass sheets (`Sheet`).
- */
-export const glassSheetTint: ColorValue = ios
-  ? DynamicColorIOS({ light: withAlpha(canvas.light.background, 0.72), dark: withAlpha(canvas.dark.background, 0.72) })
-  : 'transparent';
 
 /**
  * Every sheet route (COMPONENTS.md "Sheet"): fits its content, has a grabber, and the OS owns the transition.
@@ -756,10 +756,163 @@ export const scrollHint = { fade: 32, inset: space.sm } as const;
 export const wave = { beat: 180, angles: [-14, 12, -8, 0] } as const;
 
 /**
+ * "Ganze Bande" (MOTION.md "Delight moments"): the group reaches a deal's top tier and a light sweeps once across its
+ * plum row. `ms`: the sweep, three wave beats, so `haptic.crowd`'s last beat lands as the light leaves; `band`: the
+ * light's width as a share of the row; `angle`: its slant (the band is skewed by it); `light`: the white at its middle (`onDealEdge`).
+ */
+export const glint = { ms: 3 * wave.beat, band: 0.55, angle: 105, light: brandSurface.onDealEdge } as const;
+
+/**
+ * The coin toss on a tied vote (MOTION.md "Delight moments", src/screens/plans/coin.tsx): how many half turns at
+ * least, how long the toss takes, how high the coin flies and how much bigger it gets at the top, the coin's size.
+ */
+export const coin = { turns: 7, ms: 1300, lift: 64, grow: 1.12, size: 132 } as const;
+
+/**
  * The blob crew floating (src/components/story-card.tsx): one full loop in ms on a sine (no easing turns), how far each
  * blob rises and sways in points, and its tilt in degrees. Blobs run a third of a loop apart.
  */
 export const float = { ms: 4800, rise: 5, sway: 2, tilt: 2.5 } as const;
+
+/**
+ * The live blob (src/components/blob.tsx, BRAND.md "The blob"): the blue `cheering` blob drawn in views and moving on
+ * its own. `box`: the design box of the reference picture (docs/design/art/blob/), in which every length below is
+ * given; the component scales the box to its `size`. Brand art: these colours are the drawing's own and the same in
+ * light and dark. `loop`: the always-on idle in ms per turn (breath, float, the shines' drift), lengths chosen not to
+ * line up; `sleep` slows the breath. `act`: the random idle acts, each `[min, max]` ms apart. The timelines are the
+ * ones designed in Rive (docs/design/art/blob/scene.rml), in ms. `size`: the blob's width per place.
+ */
+export const blob = {
+  box: { w: 416, h: 406 },
+  color: {
+    // A square's default circle reaches its corners: 71 % is the edge of the box.
+    halo: 'radial-gradient(circle, rgba(190, 215, 252, 0.85) 0%, rgba(190, 215, 252, 0.6) 40%, rgba(190, 215, 252, 0.3) 55%, rgba(190, 215, 252, 0) 71%)',
+    // On a dark ground the pale glow reads as fog: a deeper blue, fainter.
+    haloDark: 'radial-gradient(circle, rgba(96, 150, 245, 0.55) 0%, rgba(96, 150, 245, 0.35) 40%, rgba(96, 150, 245, 0.15) 55%, rgba(96, 150, 245, 0) 71%)',
+    // The default circle reaches the farthest corner; the stops are Rive's, scaled onto that radius.
+    body: 'radial-gradient(circle at 65% 34%, #E8F8FF 0%, #CAEBFE 34%, #9FD3F9 59%, #6C9FE2 76%)',
+    hand: 'radial-gradient(circle at 59% 39%, #E2F2FF 0%, #B9DAFA 38%, #6F9ADF 69%)',
+    shine: '#F1FBFD',
+    shineGlow: '0 0 12px 3px rgba(255, 255, 255, 0.55)',
+    face: '#8CC8F8',
+  },
+  // Centre of the rig (the body's foot) in the box; everything on the body is placed from there.
+  rig: { x: 208, y: 311 },
+  halo: { x: 208, y: 208, d: 416 },
+  body: { y: -107, d: 221, sx: 1.032, sy: 0.968 },
+  hand: { d: 44 },
+  arm: { x: 54, y: -59, hx: 43, hy: 55.5, reach: 7.5 },
+  eyes: { y: -87, gap: 41, w: 18, h: 12, top: 6, bottom: 3 },
+  mouth: { y: -85, w: 36, h: 22, top: 3, bottom: 18 },
+  shine: { small: { x: 43, y: -216, d: 30 }, big: { x: 90, y: -156, d: 64 } },
+  dx: -4,
+  loop: { breath: 3600, sleep: 5600, float: 4400, drift: 5000, rise: 4, breathe: 0.025, glow: 0.2, shine: 1.5 },
+  act: { blink: [1800, 5200], glance: [4000, 9000], wave: [9000, 20000], doze: 6000 },
+  curve: {
+    io: [0.45, 0, 0.55, 1],
+    in: [0.55, 0, 1, 0.45],
+    out: [0, 0.55, 0.45, 1],
+    back: [0.3, 0, 0.35, 1.25],
+    dart: [0.3, 0, 0.15, 1],
+  },
+  // How long a reaction holds the stage before what caused it moves on (the "Wie war's?" card leaving).
+  react: 900,
+  /**
+   * Each act: per moving part, keys `[to, ms, curve]` played one after the other from wherever the part is. A hold is
+   * a key to the same value. Parts: `armL`/`armR` (radians, about the shoulder; up is + for the left, − for the right),
+   * `reachL`/`reachR` (the hand out along the arm), `lean` (radians), `hop` (up is −), `sqx`/`sqy` (squash and
+   * stretch), `happy` (0–1, the eyes squeezed into a smile), `mouthX`/`mouthY` (1 = the smile; − flips it to a frown),
+   * `lookX`/`lookY` (the face), `eyeX`/`eyeY` (the blink), `sleepy` (0–1). Every act ends where the part rests.
+   */
+  acts: {
+    blink: {
+      eyeY: [[0.08, 83, 'in'], [0.08, 33], [1.06, 150, 'out'], [1, 167]],
+      eyeX: [[1.12, 83, 'in'], [1.12, 33], [1, 183, 'out']],
+    },
+    doubleBlink: {
+      eyeY: [[0.08, 83, 'in'], [0.08, 33], [0.85, 100, 'out'], [0.08, 67, 'in'], [0.08, 33], [1.06, 167, 'out'], [1, 167]],
+      eyeX: [[1.12, 83, 'in'], [1.12, 33], [1.02, 100, 'out'], [1.12, 67, 'in'], [1.12, 33], [1, 200, 'out']],
+    },
+    glanceLeft: {
+      lookX: [[-7, 267, 'dart'], [-7, 1650], [0, 450]],
+      lookY: [[1.5, 267, 'dart'], [1.5, 1650], [0, 450]],
+    },
+    glanceUp: {
+      lookX: [[7, 300, 'dart'], [7, 1650], [0, 450]],
+      lookY: [[-3, 300, 'dart'], [-3, 1650], [0, 450]],
+    },
+    // Dip, rise past the top, four sways that shrink, down past rest and settle; the body leans a beat behind.
+    hello: {
+      armR: [[0.1, 267], [-1.4, 833, 'back'], [-1.1, 633], [-1.55, 700], [-1.18, 600], [-1.48, 533], [-1.3, 433], [0.08, 1167], [-0.03, 367], [0, 300]],
+      reachR: [[0, 267], [7.5, 900], [7.5, 2833], [0, 1100]],
+      lean: [[-0.015, 333], [0.045, 967], [0.03, 600], [0.052, 700], [0.034, 600], [0.046, 533], [-0.012, 1633], [0, 550]],
+    },
+    wave: {
+      armR: [[0.06, 200], [-0.95, 667, 'back'], [-0.7, 500], [-1, 433], [-0.82, 367], [0.05, 917], [0, 333]],
+      reachR: [[0, 200], [3.5, 717], [3.5, 1250], [0, 917]],
+      lean: [[0.025, 1000], [0.015, 533], [0.03, 433], [0, 1450]],
+    },
+    giggle: {
+      happy: [[1, 100, 'out'], [1, 450], [0, 250]],
+      sqy: [[0.92, 90, 'out'], [1.05, 160], [0.98, 140], [1, 160]],
+      sqx: [[1.06, 90, 'out'], [0.97, 160], [1.01, 140], [1, 160]],
+      hop: [[-8, 150, 'out'], [0, 200, 'in']],
+      armL: [[0.3, 120], [-0.05, 140], [0.18, 120], [0, 160]],
+      armR: [[-0.3, 120], [0.05, 140], [-0.18, 120], [0, 160]],
+    },
+    // Two hops, both hands up and shaking, the smile wide.
+    cheer: {
+      happy: [[1, 120, 'out'], [1, 1300], [0, 300]],
+      armL: [[1.95, 300, 'back'], [1.75, 180], [1.95, 180], [1.75, 180], [1.95, 180], [0, 520]],
+      armR: [[-1.95, 300, 'back'], [-1.75, 180], [-1.95, 180], [-1.75, 180], [-1.95, 180], [0, 520]],
+      hop: [[0, 80], [-26, 240, 'out'], [0, 200, 'in'], [-14, 180, 'out'], [0, 180, 'in']],
+      sqy: [[0.9, 80, 'out'], [1.06, 240], [0.93, 200, 'in'], [1.03, 180], [0.97, 180], [1, 200]],
+      sqx: [[1.06, 80, 'out'], [0.96, 240], [1.05, 200, 'in'], [0.98, 180], [1.02, 180], [1, 200]],
+      mouthY: [[1.25, 150], [1.25, 1300], [1, 250]],
+    },
+    // Hands out, a tilt, the eyes up, the mouth a flat line: "ging so".
+    shrug: {
+      armL: [[0.75, 300, 'out'], [0.75, 700], [0, 400]],
+      armR: [[-0.75, 300, 'out'], [-0.75, 700], [0, 400]],
+      lean: [[0.06, 300], [0.06, 700], [0, 400]],
+      sqy: [[1.03, 300], [1.03, 700], [1, 400]],
+      mouthY: [[0.3, 250], [0.3, 750], [1, 400]],
+      lookY: [[-3, 300], [-3, 700], [0, 400]],
+    },
+    // Sinks a little and looks down, the smile turned over.
+    droop: {
+      hop: [[6, 450], [6, 900], [0, 500]],
+      sqy: [[0.95, 450], [0.95, 900], [1, 500]],
+      sqx: [[1.03, 450], [1.03, 900], [1, 500]],
+      lookY: [[4, 450], [4, 900], [0, 500]],
+      mouthY: [[-0.55, 400], [-0.55, 950], [1, 500]],
+      armL: [[-0.15, 450], [-0.15, 900], [0, 500]],
+      armR: [[0.15, 450], [0.15, 900], [0, 500]],
+    },
+    // Looks one way, then the other, the mouth small: "war da wer?".
+    peek: {
+      lookX: [[-7, 267, 'dart'], [-7, 500], [7, 400], [7, 600], [0, 450]],
+      lookY: [[2, 267, 'dart'], [2, 1500], [0, 450]],
+      mouthX: [[0.6, 300], [0.6, 1500], [1, 400]],
+      mouthY: [[0.5, 300], [0.5, 1500], [1, 400]],
+    },
+    // A big yawn and a stretch, then the eyes fall shut.
+    yawn: {
+      mouthX: [[0.7, 500], [0.7, 700], [1, 400]],
+      mouthY: [[1.7, 500], [1.7, 700], [1, 400]],
+      sqy: [[1.06, 500], [1.06, 700], [1, 400]],
+      armL: [[0.5, 500], [0.5, 700], [0, 400]],
+      armR: [[-0.5, 500], [-0.5, 700], [0, 400]],
+      sleepy: [[0, 1100], [1, 1400]],
+    },
+    wake: {
+      sleepy: [[0, 300, 'out']],
+      sqy: [[1.06, 300], [1, 300]],
+      armR: [[0, 450], [-0.95, 600, 'back'], [-0.7, 450], [-1, 400], [0.05, 850], [0, 300]],
+    },
+  },
+  size: { illustration: 168, card: 120, visit: 104, toast: 56 },
+} as const;
 
 /** Swiping a dismissible card away (MOTION.md §4): past this share of its width, or flung faster than this (pt/s). */
 export const swipeAway = { distance: 0.35, velocity: 800 } as const;
@@ -863,6 +1016,9 @@ export const icons = {
   print: icon('printer.fill', 'print'), // the Place's sign and the month as a file (Mein Place)
   partnerTerms: icon('signature', 'signature'),
   thanks: icon('heart.fill', 'favorite'),
+  // The answers of "Wie war's?" (RoundChoice); `thanks` is its heart.
+  thumbUp: icon('hand.thumbsup.fill', 'thumb_up'),
+  thumbDown: icon('hand.thumbsdown.fill', 'thumb_down'),
   costs: icon('eurosign.circle.fill', 'euro'), // "Was kostet mitda?"
   rate: icon('star.fill', 'star'), // Konto's "mitda bewerten"
   feedback: icon('bubble.left.fill', 'chat_bubble'),

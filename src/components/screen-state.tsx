@@ -7,6 +7,7 @@ import Animated, { useAnimatedKeyboard, useAnimatedStyle } from 'react-native-re
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { WithAppBanner } from '@/components/app-banner';
+import { LiveBlob } from '@/components/blob';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { Icon } from '@/components/icon';
@@ -14,13 +15,12 @@ import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { WebHomeMark } from '@/components/web-home-mark';
-import { colors, iconSize, markSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
+import { blob, colors, iconSize, markSize, MaxContentWidth, nativeTabBar, space, type icons } from '@/constants/theme';
 import { t } from '@/i18n';
 
 /** CC0 illustrations from Kitbitz (kitbitz.art): always big and alone, never in place of a small icon. Friendly states only, never errors. */
 // The files are cropped to their visible pixels; `ar` (width / height) is the file's, so each one can get the same area.
 const illustrations = {
-  'sleepy-bed': { src: require('@/assets/images/illustrations/sleepy-bed.png'), ar: 578 / 1002 },
   'lips-sofa': { src: require('@/assets/images/illustrations/lips-sofa.png'), ar: 804 / 585 },
   'message-bottle': { src: require('@/assets/images/illustrations/message-bottle.png'), ar: 176 / 329 },
   'bus-stop': { src: require('@/assets/images/illustrations/bus-stop.png'), ar: 1209 / 1007 },
@@ -35,7 +35,10 @@ const illustrations = {
   'treasure-map': { src: require('@/assets/images/illustrations/treasure-map.png'), ar: 526 / 321 },
 };
 
-export type IllustrationName = keyof typeof illustrations;
+// Not a picture: the live blob, asleep (BRAND.md "The blob"), for "nothing more tonight". A tap wakes him for a moment.
+const SLEEPY = 'sleepy-blob';
+export type IllustrationName = keyof typeof illustrations | typeof SLEEPY;
+const isIllustration = (name: string): name is IllustrationName => name === SLEEPY || name in illustrations;
 
 /**
  * Same visual weight for every shape: the area of an `iconSize.illustration` square, a tall one capped at 1.25× that height.
@@ -45,6 +48,12 @@ export type IllustrationName = keyof typeof illustrations;
  * @limit Always big and alone, one per state. Decorative: the title under it carries the meaning.
  */
 export function Illustration({ name, scale = 1 }: { name: IllustrationName; scale?: number }) {
+  if (name === SLEEPY)
+    return (
+      <View style={{ marginBottom: space.sm }}>
+        <LiveBlob size={blob.size.illustration * scale} mood="asleep" />
+      </View>
+    );
   const { src, ar } = illustrations[name];
   const side = iconSize.illustration * scale;
   const height = Math.min(side / Math.sqrt(ar), side * 1.25);
@@ -74,8 +83,8 @@ export function Message({
     <View style={{ alignItems: 'center', gap: space.sm, paddingVertical: space.xxxl, paddingHorizontal: space.xl }}>
       {icon === 'hand' ? (
         <BrandMark kind="symbol" size={markSize.lg} />
-      ) : icon in illustrations ? (
-        <Illustration name={icon as IllustrationName} />
+      ) : isIllustration(icon) ? (
+        <Illustration name={icon} />
       ) : (
         // Quieter than the title: the words carry the state, the glyph only marks it.
         <Icon name={icon as keyof typeof icons} size="hero" color={colors.secondaryLabel} />

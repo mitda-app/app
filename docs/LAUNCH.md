@@ -31,7 +31,7 @@ Some steps take days, so start them first.
 | What | Where | Cost (check) | Needed for | Status |
 |---|---|---|---|---|
 | **Apple Developer Program** | [developer.apple.com/programs/enroll](https://developer.apple.com/programs/enroll/) | 99 €/year | The App Store and TestFlight. Without it none of these work on iPhones: push (reminders, drop, plan results), **Sign in with Apple** (app and web), universal links (`mitda.de` links opening the app), Live Activities | [x] 2026-11-29 |
-| **Google Play Console** | [play.google.com/console](https://play.google.com/console/) | 25 US$ once | Google Play | [ ] |
+| **Google Play Console** | [play.google.com/console](https://play.google.com/console/) | 25 US$ once | Google Play | [x] 2026-12-08 |
 | **Domain `mitda.de`** (if not registered yet) | Any German registrar, e.g. INWX or Hetzner | About 1 €/month | Web app, shared links, email, universal links | [ ] check who owns it |
 | **Mailbox `hallo@mitda.de`** | A mail host, e.g. mailbox.org, or the registrar's mail | About 1–3 €/month | The DSA contact point and report address; it must be read ([LEGAL.md](tech/LEGAL.md)). Resend can only *send* | [ ] |
 | **Server backups** | Hetzner Cloud Console → server → Backups | +20 % of the server price | Database, uploaded pictures and the transit data live only on this VPS | [ ] |

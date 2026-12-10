@@ -5,6 +5,7 @@ import Animated, {
   FadeInDown,
   FadeInRight,
   FadeOut,
+  FadeOutUp,
   LayoutAnimationConfig,
   LinearTransition,
   ReduceMotion,
@@ -46,9 +47,11 @@ export const rise = () => {
 
 export const fadeIn = sprung(FadeIn, spring.effects).reduceMotion(ReduceMotion.Never);
 export const fadeOut = sprung(FadeOut, spring.effects).reduceMotion(ReduceMotion.Never);
-export const slide = sprung(LinearTransition);
-
 const web = process.env.EXPO_OS === 'web';
+
+// Web: none. Reanimated web plays a layout transition as a scale from the old size, so a block that changes height
+// stretches vertically while it slides (Pläne's groups on arrival); there it simply takes its new place.
+export const slide = web ? undefined : sprung(LinearTransition);
 const never = () => () => {};
 
 /**
@@ -70,6 +73,86 @@ export function Appear({ children, style, onLayout }: { children: ReactNode; sty
   return (
     <Animated.View entering={hydrated ? fadeIn : undefined} exiting={fadeOut} layout={slide} style={style} onLayout={onLayout}>
       {children}
+    </Animated.View>
+  );
+}
+
+/** A card that leaves a stack: it fades while it moves up and away. Under Reduce Motion pass `fadeOut` instead: nothing moves. */
+export const leaveUp = sprung(FadeOutUp, spring.effects);
+
+/**
+ * A box whose content changes height in place (a card whose lower half swaps, the top card of a stack): its edge glides
+ * to the new height on `spring.default` instead of jumping, and what follows glides along. Give it the surface's clip
+ * (radius, `overflow: 'hidden'`) so the content is cut at the moving edge. Purpose: state. Reduce Motion: the new
+ * height is simply there. Native: a layout transition, so only the frame moves and the neighbours' own `slide` starts
+ * in the same frame. Web: Reanimated's layout transition would stretch the content (it scales the box) and leave the
+ * neighbours to jump (it only runs on views React re-rendered), so the height itself springs to what the content measures.
+ * @use A box whose content changes height in place: a card whose lower half swaps, the top card of a stack. Its edge glides to the new height and what follows glides along.
+ * @not A block that comes and goes (`Appear`, `Fold`). Text that changes in place without a surface around it (`Swap`). A long text behind "Mehr" (`AboutText`).
+ * @limit Give it the clip of the surface. The content keeps its natural height; never put a `flex: 1` child in it.
+ */
+export function Resize({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const height = useSharedValue(-1);
+  const box = useAnimatedStyle(() => ({ height: height.get() < 0 ? ('auto' as const) : height.get() }));
+  if (!web) return <Animated.View layout={slide} style={style}>{children}</Animated.View>;
+  return (
+    <Animated.View style={[style, box]}>
+      <View
+        onLayout={(e) => {
+          const to = e.nativeEvent.layout.height;
+          // The first height is simply there; later ones are glided to (not at all under Reduce Motion: the spring's default).
+          height.set(height.get() < 0 ? to : withSpring(to, spring.default));
+        }}>
+        {children}
+      </View>
+    </Animated.View>
+  );
+}
+
+/**
+ * A block that goes away as a whole while the page stays (the "Wie war's?" section after its last card): pass its
+ * content, or nothing once it is over. It fades, and what follows glides into its place. `gap`: the gap of the column
+ * it stands in, which closes with it. Purpose: state. Reduce Motion: it only fades. Native: this is `Appear`. Web: the
+ * neighbours of an `Appear` only slide when React re-rendered them too, so here the box keeps what it showed, fades,
+ * and its height and gap glide to zero (and back, when content arrives while it closes).
+ * @use A block that goes away as a whole while its neighbours did not change (their data is another query): it fades, its height and gap glide to zero, what follows glides up.
+ * @not A block whose neighbours re-render with it (`Appear`). Content that changes height in place (`Resize`).
+ * @limit Pass `gap`, the gap of the column around it. While it closes it shows what it showed last and takes no taps.
+ */
+export function Fold({ children, gap = 0, style }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle> }) {
+  const reduce = useReducedMotion();
+  const open = !!children;
+  const [kept, setKept] = useState(children);
+  if (open && kept !== children) setKept(children);
+  const [gone, setGone] = useState(!open);
+  if (open && gone) setGone(false);
+  // 1 open, 0 closed. Mounted with content: simply there.
+  const at = useSharedValue(open ? 1 : 0);
+  const height = useSharedValue(0);
+  useEffect(() => {
+    if (!web) return;
+    at.set(withSpring(open ? 1 : 0, reduce ? soft : spring.default, (done) => done && !open && scheduleOnRN(setGone, true)));
+  }, [open, reduce, at]);
+  const box = useAnimatedStyle(() => {
+    const p = Math.min(1, Math.max(0, at.get()));
+    const still = p === 1 || reduce;
+    return {
+      opacity: p,
+      height: still ? ('auto' as const) : height.get() * p,
+      marginBottom: still ? 0 : -gap * (1 - p),
+      overflow: still ? ('visible' as const) : ('hidden' as const),
+      // Closed: out of the column, so its gap goes with it, in the frame the margin had closed it anyway.
+      display: p === 0 ? ('none' as const) : ('flex' as const),
+    };
+  });
+  if (!web) return open ? <Appear style={style}>{children}</Appear> : null;
+  return (
+    // The box itself stays (hidden once closed): Reanimated web has no `skipExiting`, so unmounting it would play the
+    // exits of everything inside over the page. Its content goes once it is closed.
+    <Animated.View pointerEvents={open ? 'auto' : 'none'} aria-hidden={!open} style={box}>
+      <View style={style} onLayout={(e) => !gone && height.set(e.nativeEvent.layout.height)}>
+        {open ? children : gone ? null : kept}
+      </View>
     </Animated.View>
   );
 }

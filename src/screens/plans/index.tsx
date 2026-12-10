@@ -440,7 +440,7 @@ export function PlansScreen() {
   group('starter', starter, () => (
     <View style={{ gap: space.lg }}>
       {/* Nothing planned yet: the crew asks, with the two ways in. */}
-      <StoryCard crew={['mushroom']} align="start" title={t('plans.emptyTitle')} body={t('plans.empty')}>
+      <StoryCard crew={['sleepy']} align="start" title={t('plans.emptyTitle')} body={t('plans.empty')}>
         <View
           style={{
             flexDirection: 'row',

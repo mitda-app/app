@@ -51,6 +51,7 @@ export function Media({
   crop,
   rounded,
   credit,
+  creditTop,
   dot = true,
   popMark,
   alt,
@@ -61,6 +62,8 @@ export function Media({
   alt?: string;
   /** Set for stock photos: a small credit tag in the corner. The full, linked credit is PhotoCredit. */
   credit?: Credit | null;
+  /** The credit tag sits in the top corner: the bottom edge carries a title ("Wie war's?"). */
+  creditTop?: boolean;
   kind: Kind;
   /** The entry's id: picks the art variant. */
   seed: string;
@@ -121,7 +124,7 @@ export function Media({
           style={{
             position: 'absolute',
             right: space.sm,
-            bottom: space.sm,
+            ...(creditTop ? { top: space.sm } : { bottom: space.sm }),
             maxWidth: '70%',
             flexDirection: 'row',
             paddingHorizontal: space.sm,

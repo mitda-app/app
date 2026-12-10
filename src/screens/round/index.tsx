@@ -10,6 +10,7 @@ import { missingFor } from '@convex/lib/social';
 import { HOUR } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
+import { DetailChapter } from '@/components/detail';
 import { ListRow, Section, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { Appear, Swap, skeletonOut } from '@/components/motion';
@@ -129,7 +130,10 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
   const titled = viewer === 'guest' || viewer === 'noAge' ? hasRounds : rounds.length > 0;
 
   return (
-    <Section title={titled ? t('social.rounds.heading') : undefined}>
+    <>
+      {/* A chapter of the event page like the others (owner, 2026-12-09: one header size). */}
+      {titled ? <DetailChapter title={t('social.rounds.heading')} /> : null}
+      <Section>
       {/* One row that is its own action, for guests, people without an age, and an event without rounds. A button
           beside the line squeezed the text into a narrow column. */}
       {viewer === 'guest' ? (
@@ -150,6 +154,7 @@ export function RoundSection({ eventId, startsAt, deal }: { eventId: string; sta
           <Button variant="plain" icon="add" label={t('social.rounds.open')} onPress={openNew} />
         </View>
       ) : null}
-    </Section>
+      </Section>
+    </>
   );
 }

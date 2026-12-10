@@ -8,7 +8,7 @@ import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { useLargeText } from '@/components/card-frame';
 import { Chip } from '@/components/chip';
-import { IconButton } from '@/components/icon-button';
+import { BarLeading } from '@/components/bar-leading';
 import { Appear, slide } from '@/components/motion';
 import { pageContent, PageTitle } from '@/components/page';
 import { Segmented } from '@/components/segmented';
@@ -161,11 +161,11 @@ export function FilterSheet() {
           headerTitle: noBarTitle,
           // Solid, so the chips never pass under the close button.
           headerTransparent: false,
-          // iOS: a modal has no back button of its own (Android's bar has the arrow); swiping down closes too.
-          headerLeft: os === 'ios' ? () => <IconButton icon="close" variant="plain" label={t('common.close')} onPress={close} /> : undefined,
           headerRight: () => reset,
         }}
       />
+      {/* iOS: a modal has no back button of its own (Android's bar has the arrow); swiping down closes too. */}
+      <BarLeading icon="close" label={t('common.close')} onPress={close} />
       <ScrollView contentInsetAdjustmentBehavior="automatic" contentContainerStyle={[pageContent, { paddingBottom: space.xl }]}>
         <PageTitle title={t('filter.title')} />
         {groups}

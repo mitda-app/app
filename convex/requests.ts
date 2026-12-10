@@ -2,15 +2,19 @@
 import { ConvexError, v } from 'convex/values';
 
 import { components } from './_generated/api';
-import type { Id } from './_generated/dataModel';
+import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
 import { authUserId, claimable, membershipOf, requireUser } from './lib/access';
 import { emailValue, isBanned } from './lib/bans';
-import { requireCity } from './lib/city';
+import { cityBySlug, requireCity } from './lib/city';
 import { isDisposable } from './lib/disposable';
 import { env } from './lib/env';
 import { isEmail, normalEmail } from './lib/loginCode';
+import { imageFor } from './lib/images';
 import { checkCoords, text } from './lib/manage';
+import { placeGaps } from './lib/placeGaps';
+import { followUpOpen, guestGaps } from './lib/requests';
+import { MIN_QUERY, ranked, type Fields } from './lib/search';
 import { caller, hit } from './lib/rateLimit';
 import { requestReceivedMail } from './lib/mail';
 import { langOf } from './lib/notify';
@@ -283,5 +287,121 @@ export const claimState = query({
     }
     const pending = userId ? await pendingOf(ctx, userId) : [];
     return pending.some((r) => r.placeId === place._id) ? ('pending' as const) : ('claimable' as const);
+  },
+});
+
+// The lead flow of /for-places (docs/tech/MANAGE.md "Lead flow"): find the own Place, leave an address, done.
+
+/** A listed Place as its owner sees it before joining: what guests see, what they miss, and whether someone runs it already. */
+async function listingOf(ctx: QueryCtx, place: Doc<'places'>) {
+  return {
+    _id: place._id,
+    name: place.name,
+    address: place.address,
+    category: place.categories[0] ?? null,
+    image: (await imageFor(ctx, place)).image,
+    gaps: guestGaps(placeGaps(place)),
+    taken: !(await claimable(ctx, place)),
+  };
+}
+
+const LOOKUP_LIMIT = 5;
+
+/**
+ * "Wie heißt Ihr Place?": the city's published Places by name (the address counts too), best first, one typo allowed
+ * only when nothing fits as typed. Public and it only reads what the place page shows anyway.
+ * shortcut: scans the city's places (up to 1000) per search like `search.find`; a search index past that.
+ */
+export const lookup = query({
+  args: { citySlug: v.string(), text: v.string() },
+  handler: async (ctx, args) => {
+    const words = args.text.trim().slice(0, 80);
+    if (words.length < MIN_QUERY) return [];
+    const city = await cityBySlug(ctx, args.citySlug);
+    if (!city) return [];
+    const places = await ctx.db
+      .query('places')
+      .withIndex('by_city_status', (q) => q.eq('cityId', city._id).eq('status', 'published'))
+      .take(1000);
+    const fields = (p: Doc<'places'>): Fields => ({ title: [p.name], text: [p.address] });
+    const found = ranked(words, places, fields, { limit: LOOKUP_LIMIT });
+    const hits = found.length ? found : ranked(words, places, fields, { limit: LOOKUP_LIMIT, typos: true });
+    return Promise.all(hits.map((x) => listingOf(ctx, x.item)));
+  },
+});
+
+/** One listed Place for the flow's page (a link with its id). null = no such published Place. */
+export const listing = query({
+  args: { placeId: v.string() },
+  handler: async (ctx, args) => {
+    const id = ctx.db.normalizeId('places', args.placeId);
+    const place = id ? await ctx.db.get(id) : null;
+    return place?.status === 'published' ? listingOf(ctx, place) : null;
+  },
+});
+
+/**
+ * The lead: a Place and an address, nothing else. `placeId`: a listed Place (a claim on it, name and address from the
+ * listing); else `venueName` and `where` (a town or street is enough) make a join request. Same limits, address checks
+ * and honeypot as `apply`, counted on the same keys. Returns the request's id for `more`, null when nothing was stored.
+ */
+export const start = mutation({
+  args: {
+    citySlug: v.string(),
+    email: v.string(),
+    placeId: v.optional(v.string()),
+    venueName: v.optional(v.string()),
+    where: v.optional(v.string()),
+    website: v.optional(v.string()),
+  },
+  handler: async (ctx, args): Promise<Id<'requests'> | null> => {
+    const email = normalEmail(args.email);
+    if (!isEmail(email)) throw new ConvexError('bad email');
+    if (isDisposable(email)) throw new ConvexError('disposable email');
+    const typed = args.placeId ? null : { venueName: text(args.venueName ?? '', 2, 80, 'bad venue name'), address: text(args.where ?? '', 2, 200, 'bad address') };
+    if (args.website) return null;
+    const who = await caller(ctx);
+    await hit(ctx, `apply:${who.key}`, who.user ? 10 : 5, HOUR);
+    const value = await emailValue(email);
+    await hit(ctx, `apply-mail:${value}`, 3, DAY);
+    if (await isBanned(ctx, value)) return null;
+    const city = await requireCity(ctx, args.citySlug);
+    const placeId = args.placeId ? ctx.db.normalizeId('places', args.placeId) : null;
+    const place = placeId ? await ctx.db.get(placeId) : null;
+    if (!typed && (!place || place.status !== 'published' || place.cityId !== city._id)) throw new ConvexError('no place');
+    if (place && !(await claimable(ctx, place))) throw new ConvexError('already claimed');
+    const userId = await authUserId(ctx);
+    if (userId && (await pendingOf(ctx, userId)).length >= MAX_PENDING) throw new ConvexError('too many requests');
+    const fields = typed ? { kind: 'join' as const, ...typed } : { kind: 'claim' as const, placeId: place!._id, venueName: place!.name, address: place!.address };
+    // The name comes with `more`, or when we talk: until then the address is the contact.
+    const id = await ctx.db.insert('requests', { ...fields, ...(userId && { userId }), email, cityId: city._id, status: 'pending', contactName: '', contact: email });
+    const receipt = requestReceivedMail(fields.venueName, env.SITE_URL, langOf(userId && (await ctx.db.get(userId))?.lang));
+    await mailTo(ctx, email, receipt.subject, receipt.mail);
+    return id;
+  },
+});
+
+/**
+ * After `start`: a name, a phone number, when to call. Only from the address the request was sent with, while it waits,
+ * within the hour (`followUpOpen`): the id alone opens nothing.
+ */
+export const more = mutation({
+  args: { id: v.string(), email: v.string(), contactName: v.optional(v.string()), phone: v.optional(v.string()), message: v.optional(v.string()) },
+  handler: async (ctx, args): Promise<'saved'> => {
+    const who = await caller(ctx);
+    await hit(ctx, `apply-more:${who.key}`, 10, HOUR);
+    const id = ctx.db.normalizeId('requests', args.id);
+    const row = id ? await ctx.db.get(id) : null;
+    if (!row || !followUpOpen(row, normalEmail(args.email), Date.now())) throw new ConvexError('no request');
+    const name = text(args.contactName ?? '', 0, 80, 'bad contact name');
+    const phone = text(args.phone ?? '', 0, 40, 'bad phone');
+    const message = args.message?.trim();
+    if (message && message.length > 500) throw new ConvexError('bad message');
+    await ctx.db.patch(row._id, {
+      ...(name && { contactName: name }),
+      ...(phone && { contact: `${row.email} · ${phone}` }),
+      ...(message && { message }),
+    });
+    return 'saved';
   },
 });

@@ -15,7 +15,7 @@ import { ActionBar } from '@/components/detail';
 import { IconButton } from '@/components/icon-button';
 import { MenuPill } from '@/components/menu-pill';
 import { Appear, slide, Swap } from '@/components/motion';
-import { pageContent, PageTitle } from '@/components/page';
+import { pageContent } from '@/components/page';
 import { Message, OfflineMessage, useOffline } from '@/components/screen-state';
 import { EdgeMask, ScrollHint, useEdgeFade, useScrollHints } from '@/components/scroll-hint';
 import { useGoBack } from '@/components/sheet';
@@ -23,7 +23,7 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { useToast, useToastClearance } from '@/components/toast';
-import { control, duration, noBarTitle, shuffle, space, touchTarget } from '@/constants/theme';
+import { control, duration, shuffle, space, touchTarget } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
@@ -31,6 +31,7 @@ import { useLegs } from '@/hooks/use-legs';
 import { firstName, useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { useRun } from '@/hooks/use-run';
+import { useShake } from '@/hooks/use-shake';
 import { t } from '@/i18n';
 import { EventCard, PlaceCard } from '@/screens/feed/event-card';
 import { formatDay, formatTime } from '@/utils/format';
@@ -337,13 +338,16 @@ export function Surprise() {
   // (the table shows the error then, not the evening).
   const bar = !!shown && !single && !offline;
   useToastClearance(bar ? Math.max(0, barH - insets.bottom) : 0);
+  // Shaking the phone is "Neu mischen" (a deck is shuffled by shaking it): whenever the button could be pressed, and
+  // not while the evening is being sent off.
+  useShake(reshuffle, !!shown && !offline && !deciding);
   const pills = useScrollHints();
   const pillsFade = useEdgeFade(pills.more);
 
   return (
     <ThemedView style={{ flex: 1 }} onLayout={(e) => viewH.set(e.nativeEvent.layout.height)}>
-      {/* The display title in the content is the page's title; the bar only carries the back button. */}
-      <Stack.Screen options={{ headerTitle: noBarTitle }} />
+      {/* A subpage: its title is the native bar's. */}
+      <Stack.Screen options={{ title: tour ? t('surprise.tour') : t('surprise.evening') }} />
       {/* Not `Page`: the deck needs the scroll offset, so the scroll view is Reanimated's. */}
       <Animated.ScrollView
         ref={scroll}
@@ -353,8 +357,6 @@ export function Surprise() {
           // Room for the pinned bar (measured: it grows with the text size) so the last card can scroll above it.
           paddingBottom: bar ? pageContent.paddingBottom + barH : pageContent.paddingBottom,
         }}>
-        <PageTitle title={tour ? t('surprise.heroTour') : t('surprise.evening')} />
-
         {/* One row that scrolls sideways, as the filter pills elsewhere (the native pills don't wrap). Where it hides more
             it runs out softly towards a chevron, as the day strip does. */}
         <View style={{ flexDirection: 'row', alignItems: 'center', marginHorizontal: -space.lg }}>
@@ -439,7 +441,7 @@ export function Surprise() {
           ) : shown === undefined ? null : shown === null ? (
             <Animated.View style={fade}>
               <Message
-                icon="sleepy-bed"
+                icon="sleepy-blob"
                 title={tonight ? t('surprise.emptyTitle') : t('evening.emptyOn', { day: dayName(day, 'long') })}
                 body={tonight ? t('surprise.emptyBody') : undefined}
                 action={

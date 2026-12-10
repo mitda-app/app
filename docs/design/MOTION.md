@@ -34,7 +34,7 @@ A page that arrives in pieces: every block of an event or place page glides by i
 
 One user action turns every part at once: picking a day slides the strip's highlight, the title glides in from the side that day lies on, and the page fades through, all starting in the same frame.
 
-One vocabulary of six moves for the consumer app and the dashboard alike (owner, 2026-11-26), plus two for the front page (Slide, Drift; the owner asked for richer native motion the same day). If a motion isn't one of these or a [delight moment](#delight-moments), don't build it. When to use each: [COMPONENTS.md](COMPONENTS.md#motion-vocabulary).
+One vocabulary of a few moves for the consumer app and the dashboard alike (owner, 2026-11-26), plus two for the front page (Slide, Drift; the owner asked for richer native motion the same day). If a motion isn't one of these or a [delight moment](#delight-moments), don't build it. When to use each: [COMPONENTS.md](COMPONENTS.md#motion-vocabulary).
 
 | Move | What happens | Implementation |
 |---|---|---|
@@ -43,6 +43,7 @@ One vocabulary of six moves for the consumer app and the dashboard alike (owner,
 | **Select** | A chip, check, save, follow or vote option changes state | Colour/icon change over `duration.small`, inside the shared control |
 | **Appear** | A block that is only sometimes there | `Appear`: fades on `spring.effects`, neighbours slide on `spring.default`. Rows of a `Section` do the same by themselves. Reduce Motion: it still fades, nothing slides |
 | **Swap** | Text or a small block changes in place (a title's day, a button's count, a subtitle, a badge) | `Swap` (`src/components/motion.tsx`): the old content fades where it is (`spring.effects`), the new one rises `shift.text` into its place (`spring.default`); nothing on the first frame. `dx`: it glides in from the side instead (the title of a day: `shift.title`, from the side the day lies on). `Button` labels and `ScreenTitle` already do it. Reduce Motion: a plain cross-fade |
+| **Resize** | A box's content changes height in place (the top "Wie war's?" card, a card whose lower half swaps) | `Resize` (`src/components/motion.tsx`): the box's edge glides to the new height on `spring.default` and cuts the content there; what follows glides along. A block that goes away while its neighbours did not re-render: `Fold` (fades, height and gap glide to zero). A card leaving a stack: `leaveUp` (fades up and away on `spring.effects`). Reduce Motion: the new height is simply there, cards cross-fade (`fadeOut`) |
 | **Ready** | The primary action becomes available | `Button` goes from disabled to filled |
 | **Commit** | The action worked | Haptic, then the sheet closes when its result shows on the page under it, or a toast shows when nothing visible changed |
 | **Point** | Someone was sent to a block on another tab | `Spotlight` (`src/components/motion.tsx`): the page scrolls there, an `accentContainer` halo fades in over `duration.enter`, holds `duration.hold`, fades out. Opacity only, so it stays under Reduce Motion |
@@ -95,6 +96,8 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `shift
 | `wave` | `beat` 180 ms, `angles` −14° / 12° / −8° / 0° | The hand's wave (`WavingHand`); `haptic.wave` pulses on the same beat |
 | `stickerFloat` | `rise` 4, `sway` 1.5, `period` 2600 ms, `stagger` 230 ms, `cascade` 70 ms, `off` 0.93, `on` 0.99 | Interest stickers on the brand screens bob gently; a picked one grows from `off` to `on` (both below 1) |
 | `marquee` | `speed` 28 pt/s | The one-line run of interest stickers on the account card |
+| `glint` | `ms` 3 × `wave.beat`, `band` 0.55, `angle` 105°, `light` `onDealEdge` | "Ganze Bande": the light sweeping a deal's top tier ([delight moments](#delight-moments)) |
+| `coin` | `turns` 7, `ms` 1300, `lift` 64, `grow` 1.12, `size` 132 | The coin toss on a tied vote ([delight moments](#delight-moments)) |
 
 Never `ease-in` on UI. Exits are faster than entries (they fade on `spring.effects`, entries move on `spring.default`). Keep custom UI animations ≤ 300 ms (platform transitions may be longer; don't override them). `hold` and the toast durations are waiting times, not animations.
 
@@ -142,6 +145,7 @@ Which outcome gets which haptic is one map: [COMPONENTS.md](COMPONENTS.md#feedba
 | `haptic.error()` | Invalid code, network error on submit | `notificationAsync(Error)` | `AndroidHaptics.Reject` |
 | `haptic.tap()` | Button press on the brand screens (sign-in, setup) | `impactAsync(Light)` | `AndroidHaptics.Virtual_Key` |
 | `haptic.wave()` | End of setup, once | `impactAsync(Soft)` ×2, then `notificationAsync(Success)` | `Segment_Frequent_Tick` ×2, then `Confirm` |
+| `haptic.crowd()` | "Ganze Bande": the group reached a deal's top tier. Follows the step's own `select` tick, a beat (`wave.beat`) apart | `impactAsync(Medium)`, then `notificationAsync(Success)` | `Segment_Frequent_Tick`, then `Confirm` |
 | not implemented | Drag commits / item snaps into place | `impactAsync(Light)` | `AndroidHaptics.Gesture_End` |
 
 - Android picks the constant by API level (`src/utils/haptics-android.ts`: the crispest one each level has, e.g. `segment-tick` from API 34, `clock-tick` below), because expo-haptics throws below the level a constant was added in. The table above lists the newest.
@@ -172,10 +176,12 @@ The **only** places that get expressive springs + success haptic + symbol effect
 
 1. **Deal activated** (`/redeem/<id>`, owner 2026-12-01): the hold completes with the success haptic, the plum floods out of the time ring to fill the screen (`spring.slow`), tonight's sign fills the ring and the perk pops. When the 10 minutes run out on screen, the ring closes into a check disc that pops (`art`). Reduce Motion: the plum is simply there, nothing pops; the ring still runs down (it is the time, not decoration).
 2. **Plan shared / vote result arrives:** result card pops in, success haptic. In the Pläne tab: the "Als Nächstes" card pops once per plan when a vote this device saw open is fixed (`screens/plans/fixed.ts`).
-3. **Überrasch mich shuffle** (owner decision 2026-11-26, the one long animation): on "Neu mischen" and on first load the stop cards gather into a deck (`spring.default`), the deck of card backs riffles and cuts while the next evening loads (at least `shuffle.min`), then the new cards are dealt to their places (`spring.expressive`, `shuffle.dealStagger` apart). Interruptible: pressing again mid-deal gathers them back. Changing the setup swaps the cards in place, no shuffle. Reduce Motion: no deck, the cards crossfade. Tokens: `shuffle` in the theme; code: `src/screens/surprise/deck.tsx`.
+3. **Überrasch mich shuffle** (owner decision 2026-11-26, the one long animation): on "Neu mischen" (or shaking the phone, `useShake`, 1.46) and on first load the stop cards gather into a deck (`spring.default`), the deck of card backs riffles and cuts while the next evening loads (at least `shuffle.min`), then the new cards are dealt to their places (`spring.expressive`, `shuffle.dealStagger` apart). Interruptible: pressing again mid-deal gathers them back. Changing the setup swaps the cards in place, no shuffle. Reduce Motion: no deck, the cards crossfade. Tokens: `shuffle` in the theme; code: `src/screens/surprise/deck.tsx`.
 4. **Wochenend-Drop opened** (once per week): 5 picks stagger in the same way.
 5. **Onboarding first run** (Erstiwoche kit), ending in setup done ("Lena ist mitda.": the hand waves, `haptic.wave()`).
 6. **Dashboard** (owner, 2026-11-26; a work tool, so only these three): the **first event published**, a **submission approved**, and **each new redemption while the redemptions list is open** (owner, 2026-12-07: staff want to see each one land; before, only a deal's first). Same `Pop` and success haptic, nothing longer.
+7. **"Ganze Bande"** (1.46): in the claim sheet, the step that takes the group onto the top tier of a deal with more than one. A soft white light sweeps once across the plum row (`glint`, `ease.inOut`), the "8+" mark dips and settles (`Pop`), and `haptic.crowd` adds two beats to the step's own tick. Again each time the group steps up onto it. Reduce Motion: the row brightens and fades in place, nothing travels.
+8. **The coin toss** (1.46): Festmachen on a tie of two ([SHARING.md](../tech/SHARING.md#fixing-a-plan-146-2026-12-09)). The coin flies up `coin.lift` and grows to `coin.grow`, turns over at least `coin.turns` half turns (`ease.out`) so it lands on the winner, falls back, and squashes to `pop.from` and bounces back on `spring.expressiveFast` (brand art). Its faces swap edge-on. The landing is the one haptic (`haptic.select`). Reduce Motion: no flight and no spin, the coin fades to the side it landed on.
 
 Everything else uses the six moves of the [vocabulary](#motion-vocabulary) with the standard tokens. "Bounce everything" is an anti-pattern.
 
@@ -185,7 +191,7 @@ The start page, `/about` and `/for-places` ([SITE.md](../tech/SITE.md)) are a br
 
 - **CSS, not Reanimated.** One stylesheet (`src/screens/site/motion.tsx`), hooked onto nodes by `m('…')` (a `data-m` attribute). The server's HTML already carries it, so the hero plays before the JS has loaded and nothing flashes on hydration. Native ignores the attributes: in the app the pages stand still. Values: `siteMotion` in the theme.
 - **Moves:**
-  - The hero arrives in order, then turns through its objections; each one gets "Doch." stamped onto it and swaps in its proof card.
+  - The hero is a dialogue: a friend's objection and "Doch." stand from the first paint; then the objection leaves and the next is typed letter by letter at a human pace, with a caret, while "Doch." stands pale and lands again when the message is complete. Three objections, then it rests on the first, about 25 s; it waits while the hero is off screen or the tab is hidden.
   - The board's cells flip like a split-flap display as it scrolls into view and on each page.
   - The category stickers pop in and can be thrown; they spring back home.
   - The "So geht's" phone stays pinned while its screens swap, and the pieces inside each screen arrive on beats (`phone-in`, `phone-pop`, `phone-out`).
@@ -211,6 +217,7 @@ Reduce Motion means **fewer and gentler, not zero**:
 - Everything runs on the UI thread (Reanimated 4 worklets). `.get()`/`.set()` on shared values, never read them during render.
 - Never animate blur intensity, glass opacity or Android elevation. Crossfade a static layer instead.
 - **Web: never `.withInitialValues()` or `Keyframe` for `entering`.** Reanimated 4.7 leaves the element `position: absolute` afterwards, which scrambles the page. Use a plain preset (`fadeIn`), and `useHydrated()` (`motion.tsx`) to keep `entering` out of the server HTML.
+- **A height that changes: `Resize` and `Fold`, never by hand.** Native: `layout={slide}` moves only the view's frame, and the neighbours' own `slide` starts in the same commit. Never drive a height from a shared value above blocks that have `layout={slide}`: every frame is a new layout for them and their springs chase it. Web: Reanimated's `LinearTransition` scales the box (text stretches past 100 %) and only runs on views React re-rendered (neighbours fed by another query jump), and `LayoutAnimationConfig skipExiting` does nothing there. So on the web `slide` is off (blocks simply take their new place) and the two pieces spring the height itself to what the content measures, and `Fold` hides its box instead of unmounting it.
 - No `entering` animations on virtualized list rows. `StaggerIn` animates only the first `stagger.max` rows, which a `FlatList` keeps mounted.
 - 120 Hz on ProMotion: ensure `ios.infoPlist.CADisableMinimumFrameDurationOnPhone: true` in `app.json`.
 - **Feel is judged in a release build on the slowest supported Android device**, not in Expo Go or the simulator.

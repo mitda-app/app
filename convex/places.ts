@@ -51,7 +51,7 @@ export const get = query({
       tonightUntil: place.tonightUntil ?? null, // "Heute was los" until then (HYPE.md "Live signals")
       ...(await imageFor(ctx, place)),
       deal: deal ? publicDeal(deal, place) : null,
-      events: upcoming.map((e) => ({ _id: e._id, title: e.title, categories: e.categories, ...cardTime(e, now, Infinity, now), isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null })),
+      events: upcoming.map((e) => ({ _id: e._id, title: e.title, subtitle: e.subtitle ?? null, categories: e.categories, ...cardTime(e, now, Infinity, now), isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null })),
     };
   },
 });

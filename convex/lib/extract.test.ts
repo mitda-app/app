@@ -312,3 +312,13 @@ test('readFacts and detailFacts: the summary becomes the draft description, outs
   assert.equal(detailFacts({ summary: 'Harte Beats im Keller.' }, pageText(HTML), pageMarkup(HTML, BASE), BASE).description, 'Harte Beats im Keller.');
   assert.equal(detailFacts({ summary: 'Harte Beats im Keller.' }, '', '', '').description, undefined); // no page: nothing to sum up
 });
+
+test('readFacts: the split of the title the model gives rides on the fact, the title and the key stay whole', () => {
+  const read = { title: 'Techno Keller', date: '2026-12-05', time: '22:00', quote: 'Sa 05.12. 22 Uhr Techno Keller' };
+  const one = (over: object) => readFacts([{ ...read, ...over }], PAGE, PAGE, TZ, 'https://club.example/programm')[0];
+  const plain = one({});
+  const cut = one({ name: 'Keller', subtitle: 'Techno' });
+  assert.deepEqual([cut.title, cut.key, cut.name, cut.subtitle], [plain.title, plain.key, 'Keller', 'Techno']);
+  assert.deepEqual([plain.name, plain.subtitle], [undefined, undefined]);
+  assert.equal(one({ name: 'Keller', subtitle: 'Die beste Nacht' }).name, undefined); // words the title does not have
+});

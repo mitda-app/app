@@ -19,12 +19,12 @@ import { notifiedNoHours, saveNotifiedNoHours } from '@/utils/guest';
 import { openInMaps } from '@/utils/share';
 import { postReport } from '@/utils/site';
 
-/** "2" / "2:30" in German lines ("Offen bis 2"), "2:00" in English ones. */
+/** "2" / "2:30" in German lines ("Offen bis 2 Uhr"), "2:00" in English ones. */
 const time = (min: number) => (min % 60 === 0 ? t('hours.hour', { h: min / 60 }) : clock(min));
 const span = (r: Range) => (r.from === 0 && r.to === 0 ? '0–24' : `${time(r.from)}–${time(r.to)}`);
 
 /**
- * "Offen bis 2" · "Schließt um 2" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt",
+ * "Offen bis 2 Uhr" · "Schließt um 2 Uhr" · "Öffnet 18 Uhr" · "Öffnet morgen 9 Uhr" / "Schon zu" (after today's hours) · "Heute geschlossen" · "Zeiten unbekannt",
  * by the clock of the moment it is drawn. On a public holiday the place entered no hours for: "Zeiten können abweichen".
  * `tz`: the region's time zone, where the caller has it.
  * `day`: the card stands on another day's list (any instant of that day; tonight's is today). The line then speaks about

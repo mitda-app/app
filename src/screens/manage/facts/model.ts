@@ -29,7 +29,7 @@ export const PLACE_KEYS: Record<PlaceFact, readonly string[]> = {
   priceLevel: ['priceLevel'],
 };
 export const EVENT_KEYS: Record<EventFact, readonly string[]> = {
-  title: ['title'],
+  title: ['title', 'subtitle'],
   startsAt: ['startsAt'],
   endsAt: ['endsAt'],
   place: ['placeId'],

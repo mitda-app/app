@@ -1,5 +1,6 @@
 // The "Bild" group of the place and event forms (docs/tech/DATA_MODEL.md#images).
 import { useMutation } from 'convex/react';
+import { useState } from 'react';
 import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
@@ -10,7 +11,7 @@ import { space } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { errorText } from '@/utils/manage-error';
-import type { Crop } from '@/utils/photo-fit';
+import { imageQuality, type Crop } from '@/utils/photo-fit';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
 
 import { DangerButton, Submit } from './page';
@@ -51,6 +52,7 @@ export const isImageLink = (link: string) => /^https:\/\/\S+$/.test(link);
 export function ImageSection({ org, image, set }: { org: string; image: ImageState; set: (patch: Partial<ImageState>) => void }) {
   const generateUploadUrl = useMutation(api.manage.generateImageUploadUrl);
   const { error, setError, run, fail } = useRun();
+  const [lowRes, setLowRes] = useState(false); // the upload is small: taken, with a note
   const link = image.imageUrl.trim();
   const linkOk = isImageLink(link);
   const shown = image.preview ?? (linkOk ? link : null);
@@ -62,6 +64,10 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
     if (!file) return;
     if (!IMAGE_TYPES.includes(file.type)) return fail(t('manage.shell.image.badType'));
     if (file.size > MAX_IMAGE_BYTES) return fail(t('manage.shell.image.tooBig'));
+    // shortcut: checked here only (a mutation can't read a picture's pixels) and a pasted link is not measured; read the file's header in an action if that ever matters.
+    const quality = imageQuality(file.width, file.height);
+    if (quality === 'bad') return fail(t('manage.shell.image.tooSmall'));
+    setLowRes(quality === 'low');
     set({ uploading: true });
     await run(async () => set({ imageId: await file.upload(await generateUploadUrl({ organizerId: org })), preview: file.uri, crop: null }));
     set({ uploading: false });
@@ -71,7 +77,7 @@ export function ImageSection({ org, image, set }: { org: string; image: ImageSta
     <Section title={t('manage.shell.image.title')} footer={t('manage.shell.image.inherit')}>
       {shown && !image.imageHidden ? <PhotoCrop uri={shown} crop={image.crop} onChange={(crop) => set({ crop })} /> : null}
       <View style={{ padding: space.lg }}>
-        <Submit variant="tonal" icon="image" label={t('manage.shell.image.upload')} busyLabel={t('manage.shell.image.uploading')} onPress={upload} busy={image.uploading} error={error}>
+        <Submit variant="tonal" icon="image" label={t('manage.shell.image.upload')} busyLabel={t('manage.shell.image.uploading')} onPress={upload} busy={image.uploading} error={error} note={lowRes && image.imageId ? t('manage.shell.image.lowRes') : undefined}>
           <ThemedText variant="caption" tone="secondaryLabel">
             {t('manage.shell.image.uploadHint')}
           </ThemedText>

@@ -144,6 +144,12 @@ export function leading<T extends Option>(options: readonly T[]): T | null {
   return [...options].filter((o) => !o.cancelled).sort((a, b) => b.votes - a.votes || a.startsAt - b.startsAt)[0] ?? null;
 }
 
+/** The options sharing the most votes, once there is at least one: two or more is a tie (the coin, SHARING.md "Fixing a plan"). A cancelled one never leads. */
+export function tied<T extends Option>(options: readonly T[]): T[] {
+  const lead = leading(options.filter((o) => o.votes > 0));
+  return lead ? options.filter((o) => !o.cancelled && o.votes === lead.votes) : [];
+}
+
 type Tier = { minGroupSize: number; perk: string };
 
 /**

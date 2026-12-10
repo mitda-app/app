@@ -28,7 +28,7 @@ Detail lives in [COMPONENTS.md](COMPONENTS.md) and the topic docs. Where these d
 
 1. **One of each.** UI that appears twice is one shared component. Screens compose, they don't rebuild. [COMPONENTS.md](COMPONENTS.md) is the catalogue.
 2. **Sheets: two kinds.** `ask` (left-aligned, no hero) and `moment` (centred, hero on top). The OS owns the transition. On iOS 26+ sheets are glass (transparent content, via `sheetScreenOptions`). No Cancel or "Später" buttons on native (swiping down is cancel); web gets a close button.
-3. **Titles.** Tab roots: the display title is content and scrolls away, only controls stay pinned (`TitledScreen`; owner, 2026-11-27, see the block below). Pushed consumer pages: native bar with only the back button, display title in the content. Dashboard and admin pages: replaced by decisions 2 and 9 of 2026-12-07. See [PLATFORMS.md](PLATFORMS.md#navigation-structure).
+3. **Titles.** Tab roots: the display title is content and scrolls away, only controls stay pinned (`TitledScreen`; owner, 2026-11-27, see the block below). Pushed consumer pages: replaced by decision 1 of 2026-12-08. Dashboard and admin pages: replaced by decisions 2 and 9 of 2026-12-07. See [PLATFORMS.md](PLATFORMS.md#navigation-structure).
 4. **Section headers: two levels.** `editorial` (display font) and `group` (headline).
 5. **Feedback.** Errors sit inline above the action. "Saved" and "copied" are a toast (our own, on every platform, mounted at the root). No Done pages: a form that saves or sends ends with a toast and goes back (2026-12-07, decision 3). Only a flow of several steps (setup, redeeming a deal) ends on its own closing screen.
 6. **Arrival pop.** Text and cards never scale past 100 %. Only brand art overshoots (`pop` token, `Pop` component).
@@ -60,10 +60,33 @@ One answer where screens gave several. Where these differ from the blocks above,
 8. **Leaving the dashboard or the admin area is a close X,** top leading, the bar's own button. The arrow stays for one step back. [PLATFORMS.md](PLATFORMS.md#navigation-structure)
 9. **Display titles.** Tab roots and brand moments: a sentence with a full stop. Pushed utility pages: a label. [PLATFORMS.md](PLATFORMS.md#navigation-structure)
 10. **Every pushed page staggers in,** because every pushed page is built on `Page`. [MOTION.md](MOTION.md#3-transitions)
+
+## Owner decisions (2026-12-08)
+
+Where these differ from the blocks above, these win.
+
+1. **A subpage wears the native bar.** Display titles are for main pages: tab roots, the first pages of the dashboard and the admin area. A pushed consumer page ("Deine Crew", "Euer Abend", Einstellungen) has its title in the native bar next to the back button (`Page` with `title`). Pages opened from a shared link and brand moments (invite, list, evening, vote, round, Drop, filter) keep their display title (`PageTitle`) under an empty bar. [PLATFORMS.md](PLATFORMS.md#navigation-structure)
+2. **A bar that comes in is animated.** It slides down on a spring with its title following; Reduce Motion: it fades. Today that is the bar of `DetailPage` once the picture has scrolled away.
+3. **One sign-in card.** Every "sign in to see this" place shows the same poster card (`SignIn`): the waving hand, a title, one line, the provider buttons with their logos, the email link in the poster's ink. Never a hand-built one, never a blue link on the poster.
+4. **A sheet over the map has a close button** (`Sheet` with `closable`), and its buttons carry icons.
+5. **A bar button on iOS is the bar's own** (`BarLeading`, `Stack.Toolbar`). A button of ours in `headerLeft` is stretched into a capsule by the glass bar.
+6. **A time in a sentence ends with "Uhr"** ("Schließt um 23 Uhr", "Offen bis 2 Uhr"). [BRAND.md](BRAND.md)
+7. **Several "Wie war’s?" cards lie as a stack,** like shuffled cards: the top one is asked, the others lean out under it (`cardStack`).
 11. **The arrival pop plays on each new redemption** while the redemptions list is open, not only on the first. [MOTION.md](MOTION.md#delight-moments)
 12. **"Sa." with the full stop; the colon for roles** ("Inhaber:in"), neutral words where they exist. [BRAND.md](BRAND.md#words)
 
 The same day's rules that needed no decision (sheets, forms, controls, states, actions, rows, icons, one shape per entity, words and formats) are in [COMPONENTS.md](COMPONENTS.md#rules-across-screens), [PLATFORMS.md](PLATFORMS.md) and [BRAND.md](BRAND.md#words).
+
+## Owner decisions (2026-12-09)
+
+Where these differ from the blocks above, these win.
+
+1. **A glass sheet is only glass.** `Sheet` puts nothing of its own behind the content on iOS 26+; the 72 % canvas layer of 2026-12-01 is gone. [PLATFORMS.md](PLATFORMS.md#liquid-glass-rules)
+2. **Event and place pages follow the order a person decides:** quick actions, the deal, what is on, the place or the evening, the way there and home, press and posts, small print. One header style, each fact once, an empty chapter is left out. "Das ist mein Place" is small print; the website is a quick action. [COMPONENTS.md](COMPONENTS.md) "Event or place page"
+3. **Quick actions sit in fixed places on both pages:** Route · Folgen · the one of its kind · Teilen. A missing one closes up, the order never changes, and Folgen is nowhere else on the page (`pickActions`).
+4. **"Wie war’s?" is a memory, not a survey:** the night's picture, three big reactions, the rest as quiet text. Mock-ups: [mockups/v146-wiewars-detail.html](mockups/v146-wiewars-detail.html).
+5. **Long titles: split, then step down, clamp only on cards.** An event has a short title and an optional subtitle (set by hand in the dashboard; the scrapers split what they read). On its page a title that still does not fit in two lines steps down a display size, three steps; a page never cuts its own name, cards clamp to two lines. Mock-ups: [mockups/v146-titles-consistency.html](mockups/v146-titles-consistency.html).
+6. **One header size on event and place pages** (`DetailChapter`), also for the way home and the rounds. **The source is small print.** A long list of a place's events folds after three. The way home's moment is one menu pill, not a switch. Teilen offers the story where Instagram can take one.
 
 ## Personality
 

@@ -32,6 +32,20 @@ const all = {
       later(360, () => droid('success'));
     }
   },
+  /**
+   * "Ganze Bande": the group reached a deal's top tier. It follows the select tick of the step that got there (the
+   * stepper's or the tier's own), so the three read as one rising pattern: tick, a firmer tap, success. Timed to the
+   * light that sweeps the row (`glint`).
+   */
+  crowd: () => {
+    if (os === 'ios') {
+      later(180, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium));
+      later(360, () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+    } else if (os === 'android') {
+      later(180, () => droid('tick'));
+      later(360, () => droid('success'));
+    }
+  },
   select: () =>
     os === 'ios' ? Haptics.selectionAsync() : os === 'android' && droid('select'),
   toggle: (on: boolean) =>

@@ -8,11 +8,12 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { roleCovers } from '@convex/lib/roles';
+import { BarLeading } from '@/components/bar-leading';
 import { IconButton } from '@/components/icon-button';
 import { PageMenu } from '@/components/page-menu';
 import { ThemedView } from '@/components/themed-view';
 import { WebTabs } from '@/components/web-tabs';
-import { icons, tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
+import { tabBarInset, useBrand, useStackScreenOptions } from '@/constants/theme';
 import { t } from '@/i18n';
 import { countText } from '@/utils/format';
 
@@ -20,21 +21,6 @@ import { TermsGate } from './terms';
 
 const web = process.env.EXPO_OS === 'web';
 const ios = process.env.EXPO_OS === 'ios';
-
-/**
- * The leading button of a stack's first page, which has no back entry of its own. iOS: the bar's own button (round, on
- * glass), which only a screen can set, so it is rendered inside the page. Elsewhere `headerLeft` draws ours.
- */
-export function BarLeading({ icon, label, onPress, beside }: { icon: 'back' | 'close'; label: string; onPress: () => void; beside?: ReactElement }) {
-  if (!ios) return null;
-  return (
-    <Stack.Toolbar placement="left">
-      <Stack.Toolbar.Button icon={icons[icon].ios} accessibilityLabel={label} onPress={onPress} />
-      {/* Beside the button, without glass of its own: a picture, not a control (the chat's faces). */}
-      {beside ? <Stack.Toolbar.View hidesSharedBackground>{beside}</Stack.Toolbar.View> : null}
-    </Stack.Toolbar>
-  );
-}
 
 /**
  * Who is looking at this venue. `staff`: only "Heute" is theirs (the server refuses the rest). `several`: there is

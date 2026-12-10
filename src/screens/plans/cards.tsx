@@ -13,6 +13,7 @@ import { AddToCalendar } from '@/components/add-to-calendar';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
+import { LiveBlob } from '@/components/blob';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -30,7 +31,7 @@ import { Touchable } from '@/components/touchable';
 import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
 import { useShareLink } from '@/hooks/use-share-link';
-import { brandArt, colors, icons, iconSize, planCard, radius, space, stubMaxScale, usePoster } from '@/constants/theme';
+import { blob, brandArt, colors, icons, iconSize, planCard, radius, space, stubMaxScale, usePoster } from '@/constants/theme';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { optionPath, optionWhere, useVote, VoteOptions } from '@/screens/vote/options';
@@ -133,7 +134,8 @@ function useHomeHint(item: Fixed) {
  * share and maps.
  * A fixed evening reads as one: its stops in order with their times instead of one title, and it opens the plan.
  * The card is a poster (owner, 2026-11-27): the brand surface under the text, so its texts take the poster's colours.
- * `celebrate`: the vote result just landed, so the card pops once (MOTION.md "Delight moments"); Reduce Motion: it is just there.
+ * `celebrate`: the vote result just landed, so the card pops once (MOTION.md "Delight moments") and the blob cheers in the
+ * picture's corner (BRAND.md "The blob"); Reduce Motion: it is just there.
  */
 export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; celebrate: boolean }) {
   const poster = usePoster();
@@ -164,6 +166,12 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
                   <Media image={item.noImage ? null : item.image} credit={item.credit} crop={item.crop} kind={item.kind} seed={item._id} categories={item.categories} aspect={planCard.hero}>
                     {tonight ? <TodayPill /> : null}
                   </Media>
+                  {celebrate ? (
+                    // Inside the picture and inert: the whole card is a link, a tap on him opens the plan.
+                    <View pointerEvents="none" style={{ position: 'absolute', right: space.xs, bottom: 0 }}>
+                      <LiveBlob size={blob.size.visit} act="cheer" inert />
+                    </View>
+                  ) : null}
                 </View>
               </Link.AppleZoom>
               <View style={{ padding: space.lg, gap: space.xs }}>

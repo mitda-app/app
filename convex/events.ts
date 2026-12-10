@@ -26,6 +26,7 @@ export const get = query({
     return {
       _id: event._id,
       title: event.title,
+      subtitle: event.subtitle ?? null, // the second line: "Die 2010er Party" under "Good Feeling"
       startsAt: event.startsAt,
       endsAt: event.endsAt ?? null,
       categories: event.categories,

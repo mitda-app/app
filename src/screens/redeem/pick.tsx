@@ -33,6 +33,12 @@ export function RedeemSheet() {
   const [size, setSize] = useState(offer?.tiers[0]?.minGroupSize ?? 1);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
+  const [wasTop, setWasTop] = useState(false);
+  const [cheer, setCheer] = useState(0);
+  // Its own haptic follows the step's select tick, in the frame the light starts across the row.
+  useEffect(() => {
+    if (cheer) haptic.crowd();
+  }, [cheer]);
   // A deal was opened to redeem; claiming it is counted from its own row (`trackUse`: once per session).
   useEffect(() => {
     if (offer) trackUse('dealOpen');
@@ -51,6 +57,12 @@ export function RedeemSheet() {
   }
 
   const tier = pickTier(offer.tiers, size);
+  // "Ganze Bande": the group just stepped up onto the top tier of a deal with more than one.
+  const top = offer.tiers.length > 1 && tier?.minGroupSize === Math.max(...offer.tiers.map((x) => x.minGroupSize));
+  if (top !== wasTop) {
+    setWasTop(top);
+    if (top) setCheer(cheer + 1);
+  }
   // Not `useRun`: two of the failures are no errors but a redirect, with no error haptic.
   const go = async () => {
     if (busy || !tier) return;
@@ -92,7 +104,7 @@ export function RedeemSheet() {
       status={error ? { text: error, error: true } : { text: tier ? undefined : t('redeem.tooSmall', { count: offer.tiers[0]?.minGroupSize ?? 0 }) }}
       actions={<Button label={t('redeem.action')} icon="deal" disabled={!tier} busy={busy} onPress={go} />}
       footnote={[t('redeem.hold'), offer.terms.join(' · '), offer.finePrint].filter(Boolean).join('\n')}>
-      <DealTiers tiers={offer.tiers} picked={tier?.minGroupSize} reach={size} onPick={pick} />
+      <DealTiers tiers={offer.tiers} picked={tier?.minGroupSize} reach={size} onPick={pick} cheer={cheer} />
       <Section>
         <ListRow
           title={t('redeem.group')}

@@ -91,7 +91,9 @@ export const eveningStop = v.object({
 // What a source says about one event (convex/lib/extract.ts `Fact`; docs/tech/FINDS.md). Prices in euro cents.
 export const fact = v.object({
   key: v.string(),
-  title: v.string(),
+  title: v.string(), // as written, whole
+  name: v.optional(v.string()), // the model's split of it (convex/lib/subtitle.ts); not part of `finds.sig`
+  subtitle: v.optional(v.string()),
   startsAt: v.number(),
   endsAt: v.optional(v.number()),
   noTime: v.optional(v.boolean()),
@@ -210,7 +212,8 @@ export default defineSchema({
   events: defineTable({
     cityId: v.id('cities'),
     placeId: v.optional(v.id('places')),
-    title: v.string(),
+    title: v.string(), // the short name: "Good Feeling"
+    subtitle: v.optional(v.string()), // the rest: "Die 2010er Party". Typed by hand, or cut from a source's title (convex/lib/subtitle.ts)
     startsAt: v.number(),
     endsAt: v.optional(v.number()),
     longUntil: v.optional(v.number()), // = endsAt on a run of more than a week (an exhibition), else unset; every writer calls convex/lib/longRun.ts `markLongRun`

@@ -21,6 +21,7 @@ import { eventFacts, marked, noteOrigins, originsOf, placeFacts } from './lib/fa
 import { countFind, noteEdit } from './lib/findStats';
 import { checkEvent, labels, text } from './lib/manage';
 import { parseOpeningHours } from './lib/osmHours';
+import { partsOf } from './lib/subtitle';
 import { applied, bestEvent, bestPlace, CLOSE_MS, differs, placeByName, wouldNotify, type Field } from './lib/match';
 import { pushTo } from './lib/notify';
 import { tryHit } from './lib/rateLimit';
@@ -39,7 +40,11 @@ const QUEUE = 100;
 const WEBSITE_GAP_MS = 5000; // between two reads of venues' websites: nobody waits for these, so the model is asked gently
 const DETAIL_GAP_MS = 1000; // between two detail reads: gentle on the site. The model's limits are `finder.gemini`'s business
 
-/** Everything of a fact that can change what we show: two facts with the same signature say the same. */
+/**
+ * Everything of a fact that can change what we show: two facts with the same signature say the same. `name` and
+ * `subtitle` (the model's split of the title) stay out: they are a reading of `title`, not something the source says,
+ * and with them every find made before the split would look changed.
+ */
 const sig = (f: Fact | undefined) => f && JSON.stringify([f.title, f.startsAt, f.endsAt, f.noTime, f.isFree, f.priceMin, f.priceMax, f.ageMin, f.cancelled, f.url, f.ticketUrl]);
 const isPublic = (e: Doc<'events'>) => e.status === 'published' || e.status === 'cancelled';
 
@@ -92,6 +97,8 @@ async function askDetail(ctx: MutationCtx, source: Source, eventId: Id<'events'>
   source.details = (source.details ?? 0) + 1;
   await ctx.scheduler.runAfter(source.details * DETAIL_GAP_MS, internal.finder.detail, {
     ...{ eventId, title: f.title, startsAt: f.startsAt, creator: source.name, not: source.siteImage, ...(summarize && { summarize }) },
+    ...(!f.name && { split: true }), // no model has read this title yet: the detail's model splits it too
+
     url: f.url && f.url !== source.url ? f.url : undefined,
   });
 }
@@ -114,7 +121,7 @@ async function eventFromFact(ctx: MutationCtx, source: Source, f: Fact, place: D
     placeId: place?._id,
     // A claimed place's venue manages what happens there; everything else is the house organizer's, edited by admins.
     organizerId: place?.organizerId ?? (await ensureHouse(ctx, source.cityId)),
-    title: f.title.slice(0, 120),
+    ...partsOf(f), // title and subtitle: the model's split, else the heuristic's (lib/subtitle.ts). The fact keeps the whole title
     startsAt: f.startsAt,
     endsAt: f.endsAt,
     categories: f.categories?.length ? f.categories : source.categories, // what the page says, else what the source is
@@ -186,7 +193,9 @@ export async function takeFact(ctx: MutationCtx, source: Source, f: Fact, places
     // The source now links the event's own page: read it once for what our entry still lacks.
     if (f.url && !find.fact?.url && event.startsAt > Date.now()) await askDetail(ctx, source, event._id, f);
     if (sig(f) === sig(find.settled)) {
-      await ctx.db.patch(find._id, { seenAt: Date.now(), ...(find.ask === 'change' && sig(f) !== sig(find.fact) && { fact: f, ...noAsk }) });
+      // The model's split of the same title is kept on the find (for `splitTitles`); the event is not touched for it.
+      const resplit = !!f.name && sig(f) === sig(find.fact) && (f.name !== find.fact?.name || f.subtitle !== find.fact?.subtitle);
+      await ctx.db.patch(find._id, { seenAt: Date.now(), ...(resplit && { fact: f }), ...(find.ask === 'change' && sig(f) !== sig(find.fact) && { fact: f, ...noAsk }) });
       return out(false);
     }
     return out((await follow(ctx, source, find, event, f)) === 'ask');
@@ -464,6 +473,35 @@ export const redetail = internalMutation({
       }
     }
     return { asked };
+  },
+});
+
+/**
+ * One-off, for the events made before titles were split: gives upcoming events a source brought, whose title nobody
+ * typed (its origin is the source or the model) and that have no subtitle, the split of their title. In pages of
+ * `limit` events; `dryRun` (the default) changes nothing and returns what it would change.
+ * `npx convex run finds:splitTitles` shows the first page; pass the returned `cursor` for the next.
+ * `npx convex run finds:splitTitles '{"dryRun":false}'` does it, page after page on its own.
+ */
+export const splitTitles = internalMutation({
+  args: { dryRun: v.optional(v.boolean()), cursor: v.optional(v.string()), limit: v.optional(v.number()) },
+  handler: async (ctx, { dryRun = true, cursor, limit = 200 }) => {
+    const page = await ctx.db.query('events').paginate({ cursor: cursor ?? null, numItems: Math.min(limit, 500) });
+    const changes: { _id: Id<'events'>; source: string; from: string; title: string; subtitle: string | null }[] = [];
+    for (const e of page.page) {
+      if (e.startsAt < Date.now() || e.subtitle || e.status === 'hidden' || OWN_SOURCES.includes(e.source)) continue;
+      const find = (await findsOf(ctx, e._id)).find((f) => f.sourceId && f.fact);
+      const reader = find?.sourceId ? (await ctx.db.get(find.sourceId))?.reader : undefined;
+      const origin = eventFacts(e, { fact: find?.fact, edits: find?.edits, reader }).title.origin;
+      if (origin !== 'source' && origin !== 'ai') continue; // a person typed or confirmed it
+      // The find's fact may carry the model's split of this very title; else the heuristic.
+      const parts = find?.fact && find.fact.title.trim().slice(0, 120) === e.title ? partsOf(find.fact) : partsOf({ title: e.title });
+      if (parts.title === e.title && !parts.subtitle) continue;
+      changes.push({ _id: e._id, source: e.source, from: e.title, title: parts.title, subtitle: parts.subtitle ?? null });
+      if (!dryRun) await ctx.db.patch(e._id, { title: parts.title, subtitle: parts.subtitle });
+    }
+    if (!dryRun && !page.isDone) await ctx.scheduler.runAfter(0, internal.finds.splitTitles, { dryRun: false, cursor: page.continueCursor, limit });
+    return { dryRun, seen: page.page.length, changes, cursor: page.isDone ? null : page.continueCursor };
   },
 });
 

@@ -6,7 +6,7 @@ import { ShareMenu } from '@/components/share-menu';
 import { useToast } from '@/components/toast';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
-import { shareStory, storyAvailable, type StoryOf } from '@/utils/share';
+import { shareStory, storyAvailable, storyReady, type StoryOf } from '@/utils/share';
 
 /**
  * "Teilen" on event and place pages: the system share sheet. Where there is none (web without the Share API) the link
@@ -46,5 +46,9 @@ export function useStoryShare(path: string, story: StoryOf | undefined) {
     };
   }, [wanted]);
   if (!story || !ok) return null;
-  return () => void shareStory(path, story).then((done) => done || toast.show(t('action.storyFailed')));
+  return () => {
+    // The server draws the pictures on the first tap, which takes a few seconds: say so at once (owner, 2026-12-09).
+    if (!storyReady(story)) toast.show(t('action.storyPreparing'));
+    void shareStory(path, story).then((done) => done || toast.show(t('action.storyFailed')));
+  };
 }

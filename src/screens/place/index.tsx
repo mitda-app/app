@@ -8,11 +8,11 @@ import { api } from '@convex/_generated/api';
 import { fitsAge } from '@convex/lib/age';
 import { AboutText } from '@/components/about-text';
 import { Button } from '@/components/button';
-import { SectionHeader } from '@/components/card';
 import { DealBox, useDealClaim } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
-import { AwarenessCard, FactChips, FactTiles, tagKeys } from '@/components/facts';
-import { DecisionLine, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
+import { FactChips, tagKeys } from '@/components/facts';
+import { DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
+import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
 import { hoursLabel, useHoursRows } from '@/components/hours';
@@ -24,7 +24,7 @@ import { PageTitle } from '@/components/page';
 import { StaggerIn } from '@/components/stagger-in';
 import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
-import { categoryColor, space, unfitOpacity, useBrand } from '@/constants/theme';
+import { categoryColor, colors, unfitOpacity, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useHomeStop } from '@/hooks/use-home';
 import { useNearText } from '@/hooks/use-near';
@@ -45,6 +45,7 @@ import { entranceName, useRoute } from '@/utils/place-route';
 import { useInPlan } from '@/utils/plan-tray';
 import { placeLd } from '@/utils/structured-data';
 import { learn } from '@/utils/tips';
+import { pickActions } from '@/utils/detail-actions';
 import { openInMaps, showOnMap } from '@/utils/share';
 
 /** One way into a big site: its name, how far it is (once a position is known), and the maps app at that point. */
@@ -54,7 +55,7 @@ function EntranceRow({ place, name, at }: { place: string; name: string; at: { l
 }
 
 /**
- * "Wann und wo": the address with the route, the hours as one row that unfolds the week (`useHoursRows`). A component of
+ * "Hinkommen": the address with the route, the hours as one row that unfolds the week (`useHoursRows`). A component of
  * its own because the hours' rows come from a hook, and the page has no place before it loads.
  */
 function WhereSection({ place, onRoute }: { place: Parameters<typeof useHoursRows>[0] & { address: string }; onRoute: () => void }) {
@@ -67,8 +68,12 @@ function WhereSection({ place, onRoute }: { place: Parameters<typeof useHoursRow
   );
 }
 
+/** How many of a place's events show before "Alle … Termine" opens the rest. */
+const EVENTS_SHOWN = 3;
+
 export function PlaceDetail({ id }: { id: string }) {
   const router = useRouter();
+  const [allEvents, setAllEvents] = useState(false);
   // Fixed per mount so the subscription isn't recreated every render.
   const [now] = useState(() => queryClock());
   const place = useQuery(api.places.get, { id, now });
@@ -118,7 +123,13 @@ export function PlaceDetail({ id }: { id: string }) {
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.
   const proof = busyLabel(place) ?? (place.proof ? t(`proof.${place.proof}`) : null);
 
-  const follow = <FollowButton placeId={place._id} gateName={place.name} style={{ alignSelf: 'flex-start' }} />;
+  const share = () => void shareLink(`/p/${place._id}`, place.name);
+  // The quick actions under the title, in their fixed places: Route · Folgen · Website · Teilen, as on an event page.
+  const acts = pickActions(['route', 'follow', place.website && 'website', 'share']);
+  const tour = place.categories.includes('bar');
+  // A long programme (a cinema's fortnight) folds like the opening hours: the next few, and one row that opens the rest.
+  const folded = place.events.length > EVENTS_SHOWN + 1 && !allEvents;
+  const events = folded ? place.events.slice(0, EVENTS_SHOWN) : place.events;
 
   // Same `Swap` as the skeleton's above, so the skeleton fades out as the page fades in.
   return (
@@ -136,43 +147,49 @@ export function PlaceDetail({ id }: { id: string }) {
           }}
           bar={
             <>
-              {/* The one filled button of the page: the deal while it can be claimed (owner, 2026-12-01), else the way
-                  there (the address row keeps the route). */}
+              {/* The one filled button of the page: the deal while it can be claimed (owner, 2026-12-01), else the plan,
+                  as on an event page (a place can be an option of a plan, docs/tech/SHARING.md "Places in a plan"). The
+                  route is a quick action under the title. Under the deal the plan keeps its icon. */}
               {dealClaim?.action ? (
-                <Button icon="deal" label={dealClaim.action.label} style={{ flex: 1 }} onPress={dealClaim.action.onPress} busy={!dealClaim.action.onPress} />
+                <>
+                  <Button icon="deal" label={dealClaim.action.label} style={{ flex: 1 }} onPress={dealClaim.action.onPress} busy={!dealClaim.action.onPress} />
+                  <IconButton
+                    icon={inPlan ? 'inPlan' : 'addToPlan'}
+                    label={inPlan ? t('plan.inPlan') : t('plan.add')}
+                    iconSize="body"
+                    color={inPlan ? brand.selected : undefined}
+                    accessibilityState={{ checked: inPlan }}
+                    onPress={() => addToPlan(place._id, 'place')}
+                  />
+                </>
               ) : (
-                <Button icon="directions" label={t('action.route')} style={{ flex: 1 }} onPress={route.open} />
+                <Button
+                  icon={inPlan ? 'inPlan' : 'addToPlan'}
+                  label={inPlan ? t('plan.inPlan') : t('plan.add')}
+                  accessibilityState={{ checked: inPlan }}
+                  style={{ flex: 1 }}
+                  onPress={() => addToPlan(place._id, 'place')}
+                />
               )}
-              {/* A place can be an option of a plan, like an event (docs/tech/SHARING.md "Places in a plan"). */}
-              <IconButton
-                icon={inPlan ? 'inPlan' : 'addToPlan'}
-                // As the event page's button says it: the state, with `checked`.
-                label={inPlan ? t('plan.inPlan') : t('plan.add')}
-                iconSize="body"
-                color={inPlan ? brand.selected : undefined}
-                accessibilityState={{ checked: inPlan }}
-                onPress={() => addToPlan(place._id, 'place')}
-              />
               <SaveButton kind="place" id={place._id} name={place.name} />
             </>
           }
           // The title block wears the category's soft colour; the picture fades into it.
           tint={tint}
           menu={[
-            // In the menu, not the bar: the bar holds one filled button and two icons (Zum Plan, merken).
-            { title: t('action.share'), icon: 'share', onPress: () => void shareLink(`/p/${place._id}`, place.name) },
             { title: t('action.showOnMap'), icon: 'map', onPress: () => showOnMap(place) },
+            // Kneipentour stays subtle (PRODUCT §7): a menu item on bar pages, no own entry anywhere else.
+            ...(tour ? [{ title: t('surprise.makeTour'), icon: 'drop' as const, onPress: () => router.push(`/surprise?tour=1&start=${place._id}` as Href) }] : []),
             { title: t('less.mine'), icon: 'minus', onPress: () => openWhy({ item: { categories: place.categories, place } }) },
             reportItem('place', place._id, place.name),
           ]}
           head={
             <PageTitle
+              fit
               title={place.name}
               eyebrow={<DetailEyebrow badge={place.noImage ? proof : null} words={[...categoryWords(place.categories), t(`setting.${place.setting}`)]} />}>
               {/* The line that decides: open now (or what is on next), where (a town around the city), how far, how dear. */}
               <DecisionLine parts={[lead, place.town, near, formatPriceLevel(place.priceLevel)]} />
-              {/* "Is this for me?" before the first scroll: the strongest facts, each opens what it means. */}
-              <FactChips tags={tags} awareness={awareness} />
               {/* There with the page it is just there; arriving after it, it fades in and the title block grows on a spring. */}
               <LayoutAnimationConfig skipEntering>
                 {signals.places[place._id]?.length ? (
@@ -183,22 +200,39 @@ export function PlaceDetail({ id }: { id: string }) {
               </LayoutAnimationConfig>
             </PageTitle>
           }>
-          {/* The page in four chapters, each named by the question it answers (owner, 2026-12-01). */}
-          {dealClaim || place.description || place.events.length ? <DetailChapter title={t('facts.chapter.about')} /> : null}
+          {/* The page in the order a person decides (owner, 2026-12-09): what to do with it, the deal, what is on, the
+              place itself, the way there and home, then what others wrote. A chapter with nothing in it is left out. */}
+          <DetailActions>
+            {acts.map((act) =>
+              act === 'route' ? (
+                <DetailAction key={act} link icon="directions" label={t('action.route')} onPress={route.open} />
+              ) : act === 'follow' ? (
+                // One push per new event and deal here (docs/tech/SOCIAL.md).
+                <FollowButton
+                  key={act}
+                  placeId={place._id}
+                  gateName={place.name}
+                  render={(following, onPress) => (
+                    <DetailAction icon={following ? 'following' : 'follow'} label={t(following ? 'social.crew.followed' : 'social.crew.follow')} checked={following} onPress={onPress} />
+                  )}
+                />
+              ) : act === 'website' ? (
+                <DetailAction key={act} link icon="link" label={t('action.website')} onPress={() => openLink({ url: place.website!, platform: 'web' })} />
+              ) : (
+                <DetailAction key={act} icon="share" label={t('action.share')} onPress={share} />
+              ),
+            )}
+          </DetailActions>
 
+          {/* The deal: the page's one coloured block, before any chapter. */}
           {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
-          {/* The venue's own words: what kind of place this is. */}
-          <AboutText text={place.description} alt={place.descriptionAlt} />
-
-          {/* What is on here: it is why most people open a place. Follow sits under it, because that is what
-              it follows: one push per new event and deal here (docs/tech/SOCIAL.md). The block glides when one above it
-              comes, goes or grows. Nothing on: one quiet line with Follow under "Mehr" (below), not a header over a void. */}
+          {/* What is on here: it is why most people open a place. Nothing on: no chapter, never a header over a void. */}
+          {place.events.length ? <DetailChapter title={t('facts.chapter.on')} /> : null}
           {place.events.length ? (
-            <Animated.View layout={slide} style={{ gap: space.sm }}>
-              <SectionHeader level="editorial" title={t('place.upcoming')} />
+            <Animated.View layout={slide}>
               <Section>
-                {place.events.map((e, i) => {
+                {events.map((e, i) => {
                   const fits = fitsAge(e, age);
                   const price = formatPrice(e);
                   // Simply on (over several days): "bis So" instead of a time, as on the cards.
@@ -235,18 +269,33 @@ export function PlaceDetail({ id }: { id: string }) {
                     </StaggerIn>
                   );
                 })}
+                {/* The same row opens and closes the list, like the hours' week. */}
+                {place.events.length > EVENTS_SHOWN + 1 ? (
+                  <ListRow
+                    key="all"
+                    icon="calendar"
+                    title={folded ? t('place.allEvents', { count: place.events.length }) : t('place.fewerEvents')}
+                    expanded={!folded}
+                    accessory={null}
+                    trailing={
+                      <View style={{ transform: [{ rotate: folded ? '0deg' : '180deg' }] }}>
+                        <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
+                      </View>
+                    }
+                    onPress={() => setAllEvents(folded)}
+                  />
+                ) : null}
               </Section>
-              {follow}
             </Animated.View>
           ) : null}
 
-          {tags.length || awareness.length ? <DetailChapter title={t('facts.chapter.fit')} /> : null}
+          {place.description || tags.length || awareness.length ? <DetailChapter title={t('facts.chapter.place')} /> : null}
 
-          {/* The facts as tiles and awareness as one block; what each means is in the sheet a tap opens. */}
-          <FactTiles tags={tags} tint={tint} />
-          <AwarenessCard signals={awareness} />
+          {/* The venue's own words, then the facts once, as chips that open what they mean. */}
+          <AboutText text={place.description} alt={place.descriptionAlt} />
+          <FactChips tags={tags} awareness={awareness} />
 
-          <DetailChapter title={t('facts.chapter.where')} />
+          <DetailChapter title={t('facts.chapter.way')} />
 
           {/* The facts with an action each. The distance is in the deciding line, not repeated here. */}
           <WhereSection place={place} onRoute={route.open} />
@@ -261,62 +310,37 @@ export function PlaceDetail({ id }: { id: string }) {
           ) : null}
 
           {/* Leaving now: the last connection home, as one row (docs/tech/TRANSIT.md). Event and plan pages carry the rest. */}
-          <WayHome from={place} after={now} title={place.name} target={`/p/${place._id}`} compact footerCredit={false} />
-
-          <DetailChapter title={t('facts.chapter.more')} />
-
-          {place.events.length ? null : (
-            <Animated.View layout={slide} style={{ gap: space.sm }}>
-              <ThemedText variant="subhead" tone="secondaryLabel">
-                {t('place.noEventsQuiet')}
-              </ThemedText>
-              {follow}
-            </Animated.View>
-          )}
-
-          {place.website || place.categories.includes('bar') ? (
-            <Section>
-              {place.website ? (
-                <ListRow accessibilityRole="link" icon="link" title={new URL(place.website).host.replace(/^www./, '')} accessory="external" onPress={() => openLink({ url: place.website!, platform: 'web' })} />
-              ) : null}
-              {/* Kneipentour stays subtle (PRODUCT §7): a plain row on bar pages, no own entry anywhere else. */}
-              {place.categories.includes('bar') ? (
-                <ListRow icon="drop" title={t('surprise.makeTour')} href={`/surprise?tour=1&start=${place._id}` as Href} />
-              ) : null}
-            </Section>
-          ) : null}
+          <WayHome chapter from={place} after={now} title={place.name} target={`/p/${place._id}`} compact footerCredit={false} />
 
           <LinkRail placeId={place._id} />
 
-          <DetailFooter
-            rows={[
-              // Way into the venue dashboard for the owner. Kept quiet: most visitors are guests.
-              claim === 'pending' ? (
-                <ListRow key="claim" icon="store" title={t('manage.requests.claimPending')} />
-              ) : claim === 'claimable' || claim === 'mine' ? (
-                <ListRow
-                  key="claim"
-                  accessibilityRole="link"
-                  icon="store"
-                  title={t(claim === 'mine' ? 'manage.requests.claimManage' : 'manage.requests.claimLink')}
-                  onPress={() => router.push((claim === 'mine' ? '/manage' : `/manage/claim/${place._id}`) as Href)}
-                />
-              ) : null,
-            ]}
-            notes={
-              <>
-                <ThemedText variant="caption" tone="secondaryLabel">
-                  {t('event.verified', { date: formatDate(place.verifiedAt) })}
-                </ThemedText>
-                {place.credit && !place.noImage ? <PhotoCredit credit={place.credit} /> : null}
-                {home ? (
-                  <ThemedText variant="caption" tone="secondaryLabel">
-                    {t('home.credit')}
-                  </ThemedText>
-                ) : null}
-              </>
-            }
-          />
+          <DetailFooter>
+            <ThemedText variant="caption" tone="secondaryLabel">
+              {t('event.verified', { date: formatDate(place.verifiedAt) })}
+            </ThemedText>
+            {place.credit && !place.noImage ? <PhotoCredit credit={place.credit} /> : null}
+            {home ? (
+              <ThemedText variant="caption" tone="secondaryLabel">
+                {t('home.credit')}
+              </ThemedText>
+            ) : null}
+            {/* Way into the venue dashboard for the owner. Small print: most visitors are guests. */}
+            {claim === 'pending' ? (
+              <ThemedText variant="caption" tone="secondaryLabel">
+                {t('manage.requests.claimPending')}
+              </ThemedText>
+            ) : claim === 'claimable' || claim === 'mine' ? (
+              <Button
+                variant="plain"
+                tone="secondaryLabel"
+                accessibilityRole="link"
+                label={t(claim === 'mine' ? 'manage.requests.claimManage' : 'manage.requests.claimLink')}
+                onPress={() => router.push((claim === 'mine' ? '/manage' : `/manage/claim/${place._id}`) as Href)}
+                // Plain has no capsule, so no capsule padding: it lines up with the lines above.
+                style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
+              />
+            ) : null}
+          </DetailFooter>
         </DetailPage>
       </Swap>
       {/* Beside `Swap`, which takes one child (docs/tech/SEO.md). */}

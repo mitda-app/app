@@ -82,7 +82,6 @@ export const de = {
   },
   surprise: {
     title: 'Überrasch mich',
-    heroTour: 'Eine Runde durch die Bars.',
     group: 'Wir sind',
     people: { one: 'solo', other: '%{count} Leute' },
     budget: 'Pro Kopf',
@@ -99,7 +98,8 @@ export const de = {
     startNow: 'Jetzt',
     startAt: 'ab %{time}',
     keep: 'Stopp %{n} beim Mischen behalten',
-    evening: 'Euer Abend.',
+    // The page's bar title (a label, no full stop).
+    evening: 'Euer Abend',
     stopFrom: 'Stopp %{n} · ab %{time}',
     stopAt: 'Stopp %{n} · um %{time}',
     why: { deal: 'Deal läuft bis %{time}', followed: 'Folge ich', hype: 'Gerade gefragt', near: 'Gleich um die Ecke' },
@@ -237,10 +237,13 @@ export const de = {
     shareLink: 'Link teilen',
     shareStory: 'In deine Story',
     shareStoryHint: 'Link wird kopiert',
+    // While the story's pictures are drawn and loaded, right after the tap.
+    storyPreparing: 'Story wird vorbereitet …',
     storyFailed: 'Die Story hat nicht geklappt. Versuch’s gleich noch mal.',
     maps: 'In Karten öffnen',
     showOnMap: 'Auf Karte zeigen',
     route: 'Route',
+    website: 'Website',
     view: 'Ansehen',
   },
   common: {
@@ -298,12 +301,13 @@ export const de = {
     original: 'Original · Übersetzung zeigen',
   },
   place: {
-    upcoming: 'Demnächst hier',
+    // The row that opens the rest of a long programme, and closes it again.
+    allEvents: 'Alle %{count} Termine',
+    fewerEvents: 'Weniger zeigen',
     entrances: 'Eingänge',
     // An entrance without a name, by its number.
     entrance: 'Eingang %{n}',
     next: 'Als Nächstes %{when}',
-    noEventsQuiet: 'Die nächsten zwei Wochen ist hier nichts geplant. Folg dem Place, dann sagen wir Bescheid.',
     features: 'Was du wissen solltest',
     priceLevel: 'Preisniveau',
     // Link preview of a place without a text of its own; `count`: its events in the next two weeks.
@@ -391,6 +395,15 @@ export const de = {
     voted: { one: '1 Person hat abgestimmt', other: '%{count} Personen haben abgestimmt' },
     fix: 'Festmachen',
     fixConfirm: '„%{title}“ steht dann fest, die Abstimmung ist zu.',
+    // Festmachen on a tie of two: a coin decides (src/screens/plans/coin.tsx). Its faces are the two options' pictures.
+    tie: {
+      title: 'Gleichstand.',
+      decided: 'Entschieden.',
+      body: '„%{a}“ und „%{b}“ haben gleich viele Stimmen. Lass die Münze entscheiden.',
+      result: 'Die Münze sagt „%{title}“. Nicht überzeugt? Tipp sie noch mal an.',
+      toss: 'Münze werfen',
+      again: 'Noch mal werfen',
+    },
     delete: 'Plan löschen',
     deleteConfirm: 'Der Link geht dann nicht mehr, und alle Stimmen sind weg.',
     deleted: 'Plan gelöscht.',
@@ -543,6 +556,8 @@ export const de = {
     credits: 'Danke',
     contact: 'Kontakt',
     version: 'Version %{version}',
+    // Under the drawing of the city at the foot of the page (src/screens/account/sign-off.tsx).
+    madeIn: 'Gemacht in Chemnitz.',
   },
   auth: {
     apple: 'Mit Apple anmelden',

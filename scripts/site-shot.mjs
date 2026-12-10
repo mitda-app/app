@@ -4,6 +4,7 @@
 //   The path has no leading slash: Git Bash would turn "/hallo" into a Windows path.
 //   --y     scroll the page's scroller to this offset first (sticky and scroll-linked motion show their real state)
 //   --ua    pose as that phone (pages that read the visitor's platform: /hallo/testflight)
+//   --click press the first button or link with this text before the shot (a later step of a flow)
 //   --full  one tall picture of the whole page (the viewport grows to the page; sticky things sit where they start)
 // One run at a time (a lock in the temp folder): two Chromes at once make Metro answer "Requiring unknown module".
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -55,6 +56,12 @@ try {
     await sleep(1000);
   }
   await sleep(wait);
+  // A later state of a flow: click the first button or link that carries this text, then let the step settle.
+  const click = rest.includes('--click') ? rest[rest.indexOf('--click') + 1] : '';
+  if (click) {
+    await send('Runtime.evaluate', { expression: `[...document.querySelectorAll('[data-m=site] [role=button], [data-m=site] a')].find((e) => e.textContent.includes(${JSON.stringify(click)}))?.click()` });
+    await sleep(2500);
+  }
   // The page scrolls inside React Native's ScrollView, not the window: the tallest scrollable element is it. A site
   // page has the feed mounted underneath (the tabs), so look inside the site page when there is one.
   const scroller = `[...document.querySelectorAll(document.querySelector('[data-m=site]') ? '[data-m=site] *' : '*')].filter(e=>e.scrollHeight>e.clientHeight+40&&/auto|scroll/.test(getComputedStyle(e).overflowY)).sort((a,b)=>b.scrollHeight-a.scrollHeight)[0]`;

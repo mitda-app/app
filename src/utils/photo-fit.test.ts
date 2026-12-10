@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { fitsWhole, placement, showsWhole } from './photo-fit.ts';
+import { fitsWhole, imageQuality, placement, showsWhole } from './photo-fit.ts';
 
 test('photos near the frame shape are cropped to fill it', () => {
   assert.equal(showsWhole(4 / 3, 2), false);
@@ -43,4 +43,13 @@ test('the focus moves into view but never past an edge', () => {
   // Zoom 2, focus at 75 % across: that point lands in the middle.
   assert.deepEqual(placement(2, 2, { x: 0.75, y: 0.5, zoom: 2 }), { left: '-100%', top: '-50%', width: '200%', height: '200%' });
   assert.equal(placement(0, 2, { x: 0.5, y: 0.5, zoom: 1 }), null);
+});
+
+test('small uploads get a note, tiny ones are refused, by the short side', () => {
+  assert.equal(imageQuality(1920, 1080), 'ok');
+  assert.equal(imageQuality(720, 1280), 'ok');
+  assert.equal(imageQuality(1200, 719), 'low');
+  assert.equal(imageQuality(400, 400), 'low');
+  assert.equal(imageQuality(4000, 399), 'bad');
+  for (const n of [0, NaN]) assert.equal(imageQuality(n, 500), 'ok');
 });

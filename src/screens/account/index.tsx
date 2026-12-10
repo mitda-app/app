@@ -274,14 +274,7 @@ export function Account() {
               // Signed out: the brand poster as a card, sign-in one tap away (BRAND.md "Full-screen brand moments").
               <>
                 <StaggerIn index={0}>
-                  <PosterCard>
-                    <WavingHand size={markSize.xl} wave={1} />
-                    <ThemedText variant="display" accessibilityRole="header" aria-level={2} style={{ color: poster.fg }}>
-                      {t('welcome.title')}
-                    </ThemedText>
-                    <ThemedText style={{ color: poster.muted }}>{t('account.intro')}</ThemedText>
-                    <SignIn />
-                  </PosterCard>
+                  <SignIn intro={t('account.intro')} />
                 </StaggerIn>
                 <StaggerIn index={1}>
                   <Section>

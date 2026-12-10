@@ -5,6 +5,7 @@ import { changeOf } from './changes.ts';
 import type { Fact } from './extract.ts';
 import { nameMatches } from './osmHours.ts';
 import { fold } from './search.ts';
+import { partsOf, titleIs } from './subtitle.ts';
 import { MIN, sameNight } from './time.ts';
 
 export type Verdict = 'same' | 'maybe' | null;
@@ -78,6 +79,7 @@ export function placeByName<P extends { name: string }>(venue: string, places: P
 
 type Shown = {
   title: string;
+  subtitle?: string;
   startsAt: number;
   endsAt?: number;
   isFree: boolean;
@@ -95,7 +97,7 @@ export type Field = (typeof FIELDS)[number];
 export function differs(e: Shown, f: Fact): Field[] {
   const price = f.isFree !== undefined && (f.isFree !== e.isFree || (!f.isFree && (f.priceMin !== e.priceMin || f.priceMax !== e.priceMax)));
   const is: Record<Field, boolean> = {
-    title: f.title.trim() !== e.title,
+    title: !titleIs(e, f), // whole or split, the source's title is the source's title
     startsAt: !f.noTime && Math.abs(f.startsAt - e.startsAt) >= MIN,
     endsAt: f.endsAt !== undefined && f.endsAt !== e.endsAt,
     price,
@@ -110,7 +112,7 @@ export function differs(e: Shown, f: Fact): Field[] {
 export function applied(e: Shown, f: Fact, fields: Field[]) {
   const has = (k: Field) => fields.includes(k);
   return {
-    ...(has('title') && { title: f.title.trim().slice(0, 120) }),
+    ...(has('title') && { title: partsOf(f).title, subtitle: partsOf(f).subtitle }), // a new title comes split
     ...(has('startsAt') && { startsAt: f.startsAt, ...(f.endsAt === undefined && e.endsAt !== undefined && { endsAt: e.endsAt + (f.startsAt - e.startsAt) }) }),
     ...(has('endsAt') && { endsAt: f.endsAt }),
     ...(has('price') && { isFree: f.isFree!, priceMin: f.isFree ? undefined : f.priceMin, priceMax: f.isFree ? undefined : f.priceMax }),

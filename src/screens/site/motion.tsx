@@ -37,7 +37,8 @@ function setPhase(day: number, dusk: number, night: number, timeZone: string) {
   } catch {}
 }
 const phaseArgs = [sitePhase.day, sitePhase.dusk, sitePhase.night, CITY_TZ] as const;
-const vars = (p: (typeof sitePoster)[keyof typeof sitePoster]) => `--site-bg:${p.bg};--site-glow:${p.glow};--site-fg:${p.fg};--site-muted:${p.muted};--site-fill:${p.fill};--site-card:${p.card}`;
+/** A poster phase as the CSS variables `onPoster` reads: on `:root` by the clock, or on a block that wears another phase (the hero's base). */
+export const posterVars = (p: (typeof sitePoster)[keyof typeof sitePoster]) => `--site-bg:${p.bg};--site-glow:${p.glow};--site-fg:${p.fg};--site-muted:${p.muted};--site-fill:${p.fill};--site-card:${p.card}`;
 
 const steps = [0, 1, 2, 3, 4, 5, 6, 7];
 // Parallax depths (`para`, `sink`): `d` × `sm.depth` px, negative for what moves against the scroll.
@@ -48,9 +49,9 @@ const range = (from: number, to: number, fromPx: number, toPx: number) => `anima
 // Twice the setup's tilt: on the big hero they need to look thrown, not placed.
 const tiltOf = (i: number) => `${parseFloat(stickerTilt[i % stickerTilt.length]) * 2}deg`;
 const CSS = `
-:root{${vars(sitePoster.day)}}
-:root[data-phase=dusk]{${vars(sitePoster.dusk)}}
-:root[data-phase=night]{${vars(sitePoster.night)}}
+:root{${posterVars(sitePoster.day)}}
+:root[data-phase=dusk]{${posterVars(sitePoster.dusk)}}
+:root[data-phase=night]{${posterVars(sitePoster.night)}}
 [data-m=night]{display:none!important}
 :root[data-phase=night] [data-m=day]{display:none!important}
 :root[data-phase=night] [data-m=night]{display:flex!important}

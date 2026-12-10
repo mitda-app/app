@@ -5,6 +5,7 @@ import type { Doc, Id } from '../_generated/dataModel';
 import type { MutationCtx } from '../_generated/server';
 import type { Hours } from './hours';
 import type { Gap } from './placeGaps';
+import { titleIs } from './subtitle.ts';
 
 /** Every guest-visible fact, in the order the tile shows them. */
 export const PLACE_FACTS = ['name', 'address', 'pin', 'categories', 'tags', 'hours', 'picture', 'description', 'website', 'booking', 'phone', 'awareness', 'setting', 'priceLevel'] as const;
@@ -89,6 +90,8 @@ export type EventCard = ImageForm & {
   reader: string | null;
   seriesId: Id<'eventSeries'> | null;
   title: string;
+  /** The second line under the title; part of the `title` fact. */
+  subtitle: string | null;
   startsAt: number;
   endsAt: number | null;
   placeId: Id<'places'> | null;
@@ -149,7 +152,7 @@ const PLACE_FIELDS: Record<PlaceFact, string[]> = {
   ...{ description: ['description'], website: ['website'], booking: ['bookingUrl'], phone: ['phone'], awareness: ['awareness'], setting: ['setting'], priceLevel: ['priceLevel'] },
 };
 const EVENT_FIELDS: Record<EventFact, string[]> = {
-  ...{ title: ['title'], startsAt: ['startsAt'], endsAt: ['endsAt'], place: ['placeId'], categories: ['categories'], price: ['isFree', 'priceMin', 'priceMax'] },
+  ...{ title: ['title', 'subtitle'], startsAt: ['startsAt'], endsAt: ['endsAt'], place: ['placeId'], categories: ['categories'], price: ['isFree', 'priceMin', 'priceMax'] },
   ...{ age: ['ageMin', 'ageMax'], ticketUrl: ['ticketUrl'], picture: PICTURE, description: ['description'], program: ['program'], awareness: ['awareness'] },
 };
 
@@ -267,6 +270,7 @@ export function placeFacts(p: PlaceRow, o: { spot?: SpotSaid | null; person?: 'v
 export type EventRow = Pictured & {
   source: string;
   title: string;
+  subtitle?: string;
   startsAt: number;
   endsAt?: number;
   placeId?: unknown;
@@ -308,7 +312,7 @@ export function eventFacts(e: EventRow, o: { fact?: FactSaid | null; edits?: str
   const said = <T>(x: T | undefined, same: (x: T) => boolean) => (x === undefined ? undefined : same(x));
   const sameCategories = (list: string[]) => canon([...list].sort()) === canon([...e.categories].sort());
   return {
-    title: cell(true, s('title'), of('title', f?.title.trim().slice(0, 120) === e.title.trim())),
+    title: cell(true, s('title'), of('title', f ? titleIs(e, f) : undefined)), // whole or split (lib/subtitle.ts)
     // A source that names only the day gave no time: 00:00 is our stand-in.
     startsAt: cell(true, s('startsAt'), of('time', f?.noTime ? undefined : Math.abs((f?.startsAt ?? 0) - e.startsAt) < MIN, 'default')),
     endsAt: cell(e.endsAt !== undefined, s('endsAt'), of('end', f?.endsAt === e.endsAt), { optional: true }),

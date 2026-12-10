@@ -29,3 +29,14 @@ export function placement(photo: number, frame: number, { x, y, zoom }: Crop) {
   const pct = (n: number) => `${n * 100}%` as const;
   return { left: pct(left), top: pct(top / height), width: pct(w), height: pct(h / height) };
 }
+
+/** Short side in pixels: below MIN an upload is refused, below GOOD it is taken with a note (a 16:9 hero on a 3x phone is ~720 px tall). */
+export const MIN_IMAGE_SIDE = 400;
+export const GOOD_IMAGE_SIDE = 720;
+
+/** How sharp an upload will look. An unknown size (0, NaN) is 'ok': the picker could not tell, so nothing is held back. */
+export function imageQuality(width: number, height: number): 'ok' | 'low' | 'bad' {
+  const side = Math.min(width, height);
+  if (!(side > 0)) return 'ok';
+  return side < MIN_IMAGE_SIDE ? 'bad' : side < GOOD_IMAGE_SIDE ? 'low' : 'ok';
+}

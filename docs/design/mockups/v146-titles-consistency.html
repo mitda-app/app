@@ -1,0 +1,129 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>1.46: long titles, and one skeleton for event and place pages</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-09: long titles need one elegant rule; event and place pages must be consistent (Folgen sat in two places with two looks). */
+  .m { --bg:#140810; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.66); --sep:#3A2532; --ink:#2A0A1E; --l2ink:rgba(42,10,30,.66);
+       --pink:#F9C6E0; --peach:#FFD3B8; --lilac:#D9C8FF; --blue:#3A67FF; --flamingo:#FFB8D9;
+       background:var(--bg); padding:16px; border-radius:var(--radius,12px);
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1}
+  h2.sh{font:700 18px var(--font-sans,system-ui);margin:30px 0 4px} p.sn{margin:0 0 14px;opacity:.78;font-size:14px;line-height:1.5}
+  .rowx{display:flex;gap:14px;flex-wrap:wrap;align-items:flex-start}
+  .col{width:326px;flex:none} .col.w{width:326px}
+  .cap{font:600 12.5px system-ui;margin:0 0 6px;opacity:.8;min-height:32px}
+  .head{border-radius:22px;padding:14px 14px 16px;color:var(--ink);background:var(--pink);overflow:hidden}
+  .head.p{background:var(--peach)} .head.l{background:var(--lilac)}
+  .eb{font-size:12.5px;color:var(--l2ink)}
+  .kick{font-size:12.5px;font-weight:700;letter-spacing:.02em;margin-top:6px}
+  .d{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;margin:4px 0 4px;overflow-wrap:break-word;hyphens:auto}
+  .d1{font-size:32px;line-height:1.12} .d2{font-size:27px;line-height:1.14} .d3{font-size:22px;line-height:1.16}
+  .sub{font-size:15px;font-weight:600;margin:0 0 4px}
+  .dec{font-size:15.5px;font-weight:500}
+  .clamp2{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+  .fc{background:var(--sf);border-radius:20px;overflow:hidden}
+  .fc .pic{height:86px;background:linear-gradient(135deg,#4d2a6b,#c0456f 50%,#f09a5a)}
+  .fc .t{padding:10px 12px 12px} .fc b{display:block;font-size:16px;line-height:1.25} .fc small{color:var(--l2);font-size:12.5px}
+  .rule{background:var(--sf);border-radius:18px;padding:12px 14px;font-size:13.5px;line-height:1.5} .rule b{color:var(--flamingo)}
+  /* skeleton */
+  .sk{background:var(--bg);border:1px solid var(--sep);border-radius:26px;padding:10px;display:flex;flex-direction:column;gap:8px}
+  .slot{border-radius:14px;padding:9px 11px;background:var(--sf);font-size:13px;font-weight:600;display:flex;justify-content:space-between;gap:8px;align-items:center}
+  .slot small{font-weight:400;color:var(--l2);font-size:12px;text-align:right}
+  .slot.hd{background:var(--pink);color:var(--ink)} .slot.hd small{color:var(--l2ink)}
+  .slot.deal{background:#A5467C} .slot.deal small{color:rgba(255,255,255,.8)}
+  .slot.bar{background:var(--blue)} .slot.bar small{color:rgba(255,255,255,.85)}
+  .slot.only{outline:1.5px dashed var(--flamingo);outline-offset:-1.5px}
+  .acts{display:flex;gap:6px}
+  .a{flex:1;background:var(--sf);border-radius:14px;padding:9px 2px 7px;text-align:center;font-size:11px;font-weight:600;display:flex;flex-direction:column;gap:3px;align-items:center;min-width:0}
+  .a.on{background:var(--label);color:var(--ink)}
+  .a.x{background:transparent;border:1.5px dashed var(--sep);color:var(--l2)}
+  .case{display:grid;grid-template-columns:150px 1fr;gap:6px 12px;align-items:center;margin-bottom:8px}
+  .case .n{font-size:13px;line-height:1.35} .case .n small{display:block;color:var(--l2);font-size:12px}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+</style>
+
+<div class="m" lang="de">
+<h2 class="sh">1 · Long titles: split, then step down, clamp only on cards</h2>
+<p class="sn">Venues write titles like "Good Feeling - Die 2010er Party Dez 26". Shrinking alone makes every page a different size; truncating alone loses the name. Most long titles are two things glued together, so the rule takes them apart first.</p>
+
+<div class="rowx">
+  <div class="col"><p class="cap">Today: one size, three lines of display type</p>
+    <div class="head"><div class="eb">Party · Drinnen · ab 16</div><div class="d d1">Good Feeling - Die 2010er Party Dez 26</div><div class="dec">Fr., 23:00 · 8–10 €</div></div></div>
+  <div class="col"><p class="cap">A · Shrink to fit only: small, and still a sentence</p>
+    <div class="head"><div class="eb">Party · Drinnen · ab 16</div><div class="d d3">Good Feeling - Die 2010er Party Dez 26</div><div class="dec">Fr., 23:00 · 8–10 €</div></div></div>
+  <div class="col"><p class="cap">B · Truncate only: the page hides its own name</p>
+    <div class="head"><div class="eb">Party · Drinnen · ab 16</div><div class="d d1 clamp2">Good Feeling - Die 2010er Party Dez 26</div><div class="dec">Fr., 23:00 · 8–10 €</div></div></div>
+  <div class="col"><p class="cap">C · Split (recommended): the name big, the rest as its line</p>
+    <div class="head"><div class="eb">Party · Drinnen · ab 16</div><div class="d d1">Good Feeling</div><div class="sub">Die 2010er Party Dez 26</div><div class="dec">Fr., 23:00 · 8–10 €</div></div></div>
+</div>
+
+<p class="sn" style="margin-top:18px">The same rule on other real titles from the database:</p>
+<div class="rowx">
+  <div class="col"><p class="cap">"Familienkino: Wildwood" → a colon makes a kicker above</p>
+    <div class="head l"><div class="eb">Kino · Drinnen</div><div class="kick">Familienkino</div><div class="d d1">Wildwood</div><div class="dec">Sa., 15:00 · 6 €</div></div></div>
+  <div class="col"><p class="cap">"LIVE: ZARTMANN" → same; capitals stay as the venue wrote them</p>
+    <div class="head"><div class="eb">Konzert · Drinnen</div><div class="kick">LIVE</div><div class="d d1">ZARTMANN</div><div class="dec">Fr., 20:00 · 35 €</div></div></div>
+  <div class="col"><p class="cap">Nothing to split, too long → one step smaller (three steps, not continuous)</p>
+    <div class="head p"><div class="eb">Markt · Draußen</div><div class="d d2">Weihnachts&shy;markt-Eröffnung mit Posaunenchor</div><div class="dec">So., 16:00 · frei</div></div></div>
+  <div class="col"><p class="cap">A place: names rarely split; one long word hyphenates before it shrinks further</p>
+    <div class="head p"><div class="eb">Restaurant · Drinnen</div><div class="d d2">Griechisches Restaurant Athen</div><div class="dec">Offen bis 23 Uhr · €€</div></div></div>
+</div>
+
+<p class="sn" style="margin-top:18px">On cards the name is what you scan for, so cards show the name only, two lines at most:</p>
+<div class="rowx">
+  <div class="col"><p class="cap">Feed card today</p><div class="fc"><div class="pic"></div><div class="t"><small>Fr., 23:00 · Transit</small><b>Good Feeling - Die 2010er Party Dez 26</b></div></div></div>
+  <div class="col"><p class="cap">Feed card, proposed</p><div class="fc"><div class="pic"></div><div class="t"><small>Fr., 23:00 · Transit</small><b>Good Feeling</b><small>Die 2010er Party Dez 26</small></div></div></div>
+  <div class="col"><p class="cap">Kicker on a card: joins the meta line</p><div class="fc"><div class="pic" style="background:linear-gradient(135deg,#243b55,#7b4397)"></div><div class="t"><small>Sa., 15:00 · Familienkino</small><b>Wildwood</b></div></div></div>
+  <div class="col"><p class="cap">Still too long: two lines, then "…" (the page has it whole)</p><div class="fc"><div class="pic" style="background:linear-gradient(135deg,#8DB3B5,#C86F4E)"></div><div class="t"><small>So., 16:00 · Markt</small><b class="clamp2">Weihnachtsmarkt-Eröffnung mit Posaunenchor und Glühweinverkostung</b></div></div></div>
+</div>
+
+<div class="rowx" style="margin-top:14px">
+  <div class="col w rule"><b>1 · Split.</b> At the first ": " the part before becomes a small kicker above. At the first " - ", " – " or " | " the part after becomes one line below. Only when both parts have at least 3 letters and the name keeps at least 2 words or 6 letters; otherwise nothing is split ("A-ha", "20:15 Uhr", "Rock - Pop" stay whole).</div>
+  <div class="col w rule"><b>2 · Step down.</b> Three fixed display sizes. The largest at which the name fits in two lines wins; a single word wider than the line hyphenates. Fixed steps keep pages looking alike; continuous shrinking would give every page its own size.</div>
+  <div class="col w rule"><b>3 · Clamp on cards only.</b> Cards: name in two lines, then "…". Pages never cut a title. The stored title is untouched: sharing, search, screen readers and the browser tab keep the full text.</div>
+</div>
+
+<h2 class="sh">2 · One skeleton for event and place pages</h2>
+<p class="sn">Same slots, same order, same look. A slot that only one kind has is dashed. Folgen lives in exactly one place on both: the second quick action. It is never a button further down the page.</p>
+<div class="rowx">
+  <div class="col w"><p class="cap">Event</p><div class="sk">
+    <div class="slot hd">Picture · kicker · name · line<small>when · price</small></div>
+    <div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">confirmation_number</span>Tickets</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div>
+    <div class="slot deal">Deal<small>if there is one</small></div>
+    <div class="slot">Der Abend<small>text · fact chips</small></div>
+    <div class="slot only">Programm · Runden<small>event only</small></div>
+    <div class="slot">Hinkommen<small>place row · way home</small></div>
+    <div class="slot">Presse &amp; Posts</div>
+    <div class="slot">Small print<small>source · checked on</small></div>
+    <div class="slot bar">Deal sichern / Zum Plan<small>+ merken</small></div></div></div>
+  <div class="col w"><p class="cap">Place</p><div class="sk">
+    <div class="slot hd">Picture · name · line<small>open · distance · €€</small></div>
+    <div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">link</span>Website</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div>
+    <div class="slot deal">Deal<small>if there is one</small></div>
+    <div class="slot only">Was läuft<small>place only</small></div>
+    <div class="slot">Der Place<small>text · fact chips</small></div>
+    <div class="slot">Hinkommen<small>address · hours · way home</small></div>
+    <div class="slot">Presse &amp; Posts</div>
+    <div class="slot">Small print<small>checked on · Dein Place?</small></div>
+    <div class="slot bar">Deal sichern / Zum Plan<small>+ merken</small></div></div></div>
+</div>
+
+<h2 class="sh">The quick actions in every case</h2>
+<p class="sn">Four fixed positions: Route · Folgen · one for the kind · Teilen. A missing one closes up; the order never changes.</p>
+<div style="max-width:706px">
+  <div class="case"><div class="n">Event with tickets<small>calendar moves into the ⋯ menu</small></div><div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">confirmation_number</span>Tickets</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">Event without tickets<small>the third slot is the calendar</small></div><div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">event</span>Kalender</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">…on the web<small>no calendar there: three wider tiles</small></div><div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">Place with website</div><div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">link</span>Website</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">Place without website</div><div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">Already following<small>same on both: filled bell, ink tile</small></div><div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a on"><span class="ic">notifications_active</span>Folge ich</div><div class="a"><span class="ic">link</span>Website</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">Event with place and organizer<small>the same tile opens "Wem folgen?"; on when either is followed</small></div><div class="acts"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">confirmation_number</span>Tickets</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">Event without a place<small>no Route; follows the organizer</small></div><div class="acts"><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">event</span>Kalender</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+  <div class="case"><div class="n">Event with no place, no organizer<small>two left: no row. Teilen in the bar, Kalender in the ⋯ menu</small></div><div class="acts"><div class="a x">no row</div></div></div>
+  <div class="case"><div class="n">Cancelled or past event<small>no row; the bar keeps only Teilen</small></div><div class="acts"><div class="a x">no row</div></div></div>
+  <div class="case"><div class="n">Largest text sizes<small>two by two, so no label is cut</small></div><div class="grid2"><div class="a"><span class="ic">directions</span>Route</div><div class="a"><span class="ic">notification_add</span>Folgen</div><div class="a"><span class="ic">confirmation_number</span>Tickets</div><div class="a"><span class="ic">ios_share</span>Teilen</div></div></div>
+</div>
+</div>

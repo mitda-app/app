@@ -78,3 +78,18 @@ test('wouldNotify: cancellations and real moves of a public event', () => {
   assert.equal(wouldNotify(shown, fact({ title: 'Karaoke Night', isFree: true })), false);
   assert.equal(wouldNotify({ ...shown, status: 'draft' }, fact({ startsAt: T + HOUR })), false);
 });
+
+test('a split title is still the title of the source: no difference, and a new title comes split', () => {
+  const shown = { title: 'Good Feeling', subtitle: 'Die 2010er Party Dez 26', startsAt: 0, isFree: false, status: 'published' };
+  const f = { key: 'k', title: 'Good Feeling - Die 2010er Party Dez 26', startsAt: 0 };
+  assert.deepEqual(differs(shown, f), []);
+  assert.deepEqual(differs({ ...shown, title: f.title, subtitle: undefined }, f), []); // an older event, whole
+  assert.deepEqual(differs(shown, { ...f, name: f.title }), []); // the model now reads it as one name: still no change
+  const next = { ...f, title: 'Good Feeling - Die 2000er Party' };
+  assert.deepEqual(differs(shown, next), ['title']);
+  assert.deepEqual(applied(shown, next, ['title']), { title: 'Good Feeling', subtitle: 'Die 2000er Party' });
+  assert.deepEqual(applied(shown, { ...next, name: 'Die 2000er Party', subtitle: 'Good Feeling' }, ['title']), { title: 'Die 2000er Party', subtitle: 'Good Feeling' }); // the model's parts first
+  // The short title still matches the whole one another source lists.
+  assert.ok(titleAlike('Good Feeling', f.title));
+  assert.equal(eventMatch({ title: 'Good Feeling', startsAt: 0, placeId: 'p' }, { title: f.title, startsAt: 0, placeId: 'p' }, 'Europe/Berlin'), 'same');
+});

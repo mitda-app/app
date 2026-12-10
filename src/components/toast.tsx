@@ -11,11 +11,12 @@ import { Button } from '@/components/button';
 import { fadeOut, rise } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
-import { colors, duration, iconSize, liquidGlass, MaxContentWidth, radius, shadow, space, touchTarget } from '@/constants/theme';
+import { BlobFigure } from '@/components/blob';
+import { blob, colors, duration, iconSize, liquidGlass, MaxContentWidth, radius, shadow, space, touchTarget } from '@/constants/theme';
 import { t } from '@/i18n';
 
-type ToastApi = { show(text: string, opts?: { undo?: () => void; /** The brand hand waves in front (friendly moments only, never errors). */ hand?: boolean }): void };
-type Shown = { id: number; text: string; undo?: () => void; hand?: boolean };
+type ToastApi = { show(text: string, opts?: { undo?: () => void; /** The brand hand waves in front (friendly moments only, never errors). */ hand?: boolean; /** The blob yawns and dozes off in front (BRAND.md "The blob"; "Bin daheim" only). */ sleepy?: boolean }): void };
+type Shown = { id: number; text: string; undo?: () => void; hand?: boolean; sleepy?: boolean };
 
 const ToastContext = createContext<ToastApi>({ show: () => {} });
 const ClearanceContext = createContext<(height: number) => void>(() => {});
@@ -73,7 +74,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           return;
         }
         clearTimeout(timer.current);
-        setToast({ id: Date.now(), text, undo: opts?.undo, hand: opts?.hand });
+        setToast({ id: Date.now(), text, undo: opts?.undo, hand: opts?.hand, sleepy: opts?.sleepy });
         // Web reads its live region below; iOS has none.
         if (process.env.EXPO_OS === 'ios') AccessibilityInfo.announceForAccessibility(text);
         timer.current = setTimeout(() => setToast(undefined), opts?.undo ? duration.toastUndo : duration.toast);
@@ -97,6 +98,8 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const body = toast ? (
     <>
       {toast.hand ? <WavingHand size={iconSize.body} wave={toast.id} /> : null}
+      {/* Keyed by the toast: each "Bin daheim" yawns afresh. Inert: the toast is not a button. */}
+      {toast.sleepy ? <BlobFigure key={toast.id} size={blob.size.toast} mood="tired" inert /> : null}
       <ThemedText variant="subhead" style={{ flexShrink: 1 }}>
         {toast.text}
       </ThemedText>

@@ -76,6 +76,7 @@ function eventOut(e: Doc<'events'>, placeNames: Map<Id<'places'>, string>) {
   return {
     _id: e._id,
     title: e.title,
+    subtitle: e.subtitle ?? null,
     placeId: e.placeId ?? null,
     placeName: (e.placeId && placeNames.get(e.placeId)) ?? null,
     startsAt: e.startsAt,
@@ -401,6 +402,7 @@ export async function patchPlace(ctx: MutationCtx, access: Access, p: Doc<'place
 
 const eventFields = {
   title: v.string(),
+  subtitle: v.optional(v.string()), // the line under the title; unset = leave it alone (older builds), '' clears
   placeId: v.optional(v.string()),
   startsAt: v.number(),
   endsAt: v.optional(v.number()),

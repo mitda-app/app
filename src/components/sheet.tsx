@@ -9,7 +9,7 @@ import { Swap } from '@/components/motion';
 import { SheetModal } from '@/components/sheet-modal';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { colors, glassSheet, glassSheetTint, MaxContentWidth, radius, sheetFrame, space } from '@/constants/theme';
+import { colors, glassSheet, MaxContentWidth, radius, sheetFrame, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 const os = process.env.EXPO_OS;
@@ -41,7 +41,9 @@ function useKeyboardHeight(on: boolean) {
  * Slots, always in this order: hero → title + one line → the one main thing (children) → status → actions → fine print.
  * `ask` (default): we need something from you. Left-aligned, no hero.
  * `moment`: something just happened. Centred, hero on top.
- * No Cancel button: swiping down is cancel. Web has no swipe, so it gets the close button.
+ * No Cancel button: swiping down is cancel. Web has no swipe, so it gets the close button. `closable`: the close button
+ * on iOS and Android too, for the one sheet that stays open over a live page (the map's Place preview), where nothing
+ * else on screen says how it goes away.
  * iOS: no ScrollView, it would collapse the measured height of a fit-to-content sheet. Android and web routes: the sheet
  * draws its own frame (M3 handle, system bar insets; web: scrim and card), never grows past the screen and the keyboard,
  * and scrolls everything above the actions, so the main button stays in reach at any text size.
@@ -59,12 +61,14 @@ export function Sheet({
   actions,
   footnote,
   onClose,
+  closable,
 }: {
   kind?: 'ask' | 'moment';
   /** `moment` only: the hand, the logo, a sticker. */
   hero?: ReactNode;
   title: string;
-  body?: string;
+  /** The one line under the title. A node (text with highlighted parts) sits in the same place but doesn't cross-fade: it animates itself. */
+  body?: string | ReactNode;
   children?: ReactNode;
   /** How the action went. Its line is always reserved, so the sheet never jumps. Omit on sheets with nothing to report. */
   status?: { text?: string; error?: boolean };
@@ -73,6 +77,8 @@ export function Sheet({
   footnote?: string;
   /** Inside a BottomSheet (not a route): what the web close button does. Routes close themselves. */
   onClose?: () => void;
+  /** The close button on iOS and Android as well: only for a sheet that stays open over a live page. */
+  closable?: boolean;
 }) {
   const back = useGoBack();
   const close = onClose ?? back;
@@ -84,24 +90,26 @@ export function Sheet({
   const keyboard = useKeyboardHeight(framed && os === 'android');
 
   const closeButton =
-    os === 'web' ? <IconButton icon="close" label={t('common.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
+    os === 'web' || closable ? <IconButton icon="close" label={t('common.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
   const top = (
     <>
       {centred && hero ? <View style={{ alignItems: 'center' }}>{hero}</View> : null}
-      <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && os === 'web' ? space.xxxl : 0 }}>
+      <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && closeButton ? space.xxxl : 0 }}>
         {/* A sheet that moves on a step (asked → done) cross-fades its words in place. */}
         <Swap id={title}>
           <ThemedText variant={centred ? 'displaySmall' : 'display'} accessibilityRole="header" aria-level={2} style={{ textAlign: centred ? 'center' : 'left' }}>
             {title}
           </ThemedText>
         </Swap>
-        {body ? (
+        {typeof body === 'string' && body ? (
           <Swap id={body}>
             <ThemedText tone="secondaryLabel" style={{ textAlign: centred ? 'center' : 'left' }}>
               {body}
             </ThemedText>
           </Swap>
-        ) : null}
+        ) : (
+          body || null
+        )}
       </View>
       {children}
     </>
@@ -135,11 +143,7 @@ export function Sheet({
           // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
           backgroundColor: glassSheet ? undefined : colors.background,
         }}>
-        {/* A thin layer of the canvas, so the page under the glass never reads through. It runs on past this view:
-            the sheet is taller than its content by the home indicator's inset, and a tint that stops short shows as a band. */}
-        {glassSheet ? (
-          <View pointerEvents="none" style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: -sheetFrame.gap, backgroundColor: glassSheetTint }} />
-        ) : null}
+        {/* Nothing of ours behind the content on a glass sheet (owner, 2026-12-09): the system's Liquid Glass is the surface. */}
         {closeButton}
         {top}
         {bottom}
@@ -160,11 +164,8 @@ export function Sheet({
           // Clear of the navigation bar; with the keyboard up the sheet sits on the keyboard instead.
           paddingBottom: space.xl + (keyboard ? 0 : insets.bottom),
         }}>
-        {os === 'android' ? (
-          <View style={{ alignSelf: 'center', ...sheetFrame.handle, borderRadius: radius.full, backgroundColor: colors.secondaryLabel }} />
-        ) : (
-          closeButton
-        )}
+        {os === 'android' ? <View style={{ alignSelf: 'center', ...sheetFrame.handle, borderRadius: radius.full, backgroundColor: colors.secondaryLabel }} /> : null}
+        {closeButton}
         <ScrollView
           style={{ flexGrow: 0 }}
           contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.xl }}

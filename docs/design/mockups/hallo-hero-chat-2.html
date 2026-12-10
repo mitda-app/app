@@ -1,0 +1,164 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>/hallo hero: the chat, reworked</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-10, on the built chat hero: no clear reading flow, the motion distracts, on a desktop the chat
+     stands beside the content, and "Doch." does not fit every message. Three reworks, from light to full. In all of
+     them: one column read top to bottom, "Doch." only ever answers an objection, and the motion plays once in under
+     two seconds and then stands still. Images load from this checkout. */
+  .mk{font:14px/1.5 var(--font-sans,system-ui);color:var(--foreground)} .mk *{box-sizing:border-box}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{font:600 14px var(--font-sans,system-ui);padding:8px 14px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--foreground);cursor:pointer}
+  .tabs button[aria-pressed=true]{background:var(--foreground);color:var(--background)} .tabs .sp{flex:1}
+  .mk section[hidden]{display:none} .mk h2{font:700 18px/1.3 var(--font-sans,system-ui);margin:0 0 2px} .mk .feel{margin:0 0 12px;opacity:.75}
+  .vp{container-type:inline-size;overflow:hidden;position:relative}
+  .vp.d{width:1280px;height:720px;zoom:.556;border-radius:24px}
+  .vp.p{width:390px;height:780px;zoom:.8;border-radius:40px;flex:none}
+  .row{display:flex;gap:20px;margin-top:14px;align-items:flex-start}
+  .notes{margin:0;font-size:13.5px} .notes dt{font-weight:700} .notes dd{margin:0 0 10px;opacity:.82}
+
+  .h{--bg:#FAC7E1;--fg:#2A0A1E;--mut:rgba(42,10,30,.72);--card:rgba(255,255,255,.6);--pop:cubic-bezier(.34,1.56,.64,1);
+     height:100%;background:radial-gradient(130% 100% at 100% 100%,#EBA9CF 0%,rgba(250,199,225,0) 60%),var(--bg);color:var(--fg);font:400 17px/25px 'DM Sans',system-ui;padding:28px 24px 0;display:flex;flex-direction:column}
+  .u{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.035em}
+  .nav{display:flex;align-items:center;justify-content:space-between;flex:none} .nav img{height:26px} .nav span{font-weight:700;font-size:15px;margin-left:22px}
+  .lead{margin:0;max-width:560px}
+  .wl{display:flex;background:var(--card);border-radius:99px;padding:4px;height:56px;box-shadow:0 6px 18px rgba(42,10,30,.12);max-width:480px;width:100%}
+  .wl i{flex:1;font-style:normal;align-self:center;padding-left:20px;color:var(--mut);font-size:16px}
+  .wl b{background:#004AFD;color:#fff;border-radius:99px;padding:0 20px;display:flex;align-items:center;font-size:15px;white-space:nowrap}
+  .fine{font-size:13px;line-height:18px;color:var(--mut);margin:8px 0 0}
+  /* chat pieces */
+  .r{display:flex;gap:8px;align-items:flex-end;margin-top:4px} .r.first{margin-top:12px}
+  .av{width:34px;height:34px;border-radius:50%;flex:none;display:grid;place-items:center;background:#fff;box-shadow:0 0 0 2px rgba(255,255,255,.7)} .av img{width:86%;display:block}
+  .av.no{visibility:hidden;height:0}
+  small.n,.who{display:block;font-size:12.5px;line-height:16px;font-weight:700;color:var(--mut);margin:0 0 2px 14px}
+  .bb{background:var(--card);border-radius:20px 20px 20px 6px;padding:7px 15px 9px;width:fit-content;transform-origin:0 100%}
+  .me{align-self:flex-end;transform-origin:100% 100%;background:var(--fg);color:var(--bg);border-radius:20px 20px 6px 20px;padding:7px 15px 9px;width:fit-content;max-width:86%;margin-top:4px}
+  .who{align-self:flex-end;display:flex;align-items:center;gap:6px;margin:12px 10px 4px 0} .who img{height:18px}
+  .doch{align-self:flex-end;transform-origin:100% 100%;background:var(--fg);color:var(--bg);line-height:1.1;text-align:center;width:fit-content}
+  .dots{display:flex;gap:4px;height:25px;align-items:center} .dots b{width:7px;height:7px;border-radius:50%;background:currentColor;opacity:.55;animation:dot 1s infinite}
+  .dots b:nth-child(2){animation-delay:.15s} .dots b:nth-child(3){animation-delay:.3s}
+  @keyframes dot{0%,60%,100%{transform:none}30%{transform:translateY(-5px)}}
+  /* the one arrival: each piece pops in on its beat, then everything stands */
+  @keyframes pop{from{opacity:0;transform:scale(.5)}}
+  .play .s{animation:pop .42s var(--pop) both;animation-delay:calc(var(--i)*150ms + 150ms)}
+  @container (min-width:700px){ .h{padding:36px 96px 0;font-size:20px;line-height:30px} .nav img{height:30px} .nav span{font-size:16px;margin-left:32px} }
+
+  /* A · Ein Thread: the chat we have, in one column, played once */
+  .va .col{display:flex;flex-direction:column;margin-top:18px}
+  .va .doch{font-size:88px;border-radius:44px 44px 10px 44px;padding:.12em .22em .18em;align-self:stretch}
+  .va .lead{margin-top:22px} .va .wl{margin-top:16px}
+  @container (min-width:700px){
+    .va .col{width:600px;margin:0 auto} .va .r{font-size:22px;line-height:30px} .va .bb{padding:10px 20px 12px;border-radius:26px 26px 26px 8px} .va .av{width:44px;height:44px}
+    .va .doch{font-size:116px;border-radius:64px 64px 14px 64px;align-self:flex-end;padding:.1em .26em .16em} .va .lead{margin-top:20px}
+  }
+
+  /* B · Zwei Sprechblasen: the headline is a dialogue of two bubbles */
+  .vb .col{display:flex;flex-direction:column;margin-top:44px}
+  .vb .q{transition:opacity .2s,transform .2s} .vb .q.out{opacity:0;transform:translateY(6px)}
+  .vb .q .bb{font-size:23px;line-height:30px;font-weight:500;padding:10px 18px 12px;border-radius:24px 24px 24px 8px}
+  .vb .bw{position:relative;align-self:stretch;display:flex;flex-direction:column}
+  .vb .doch{font-size:88px;border-radius:44px 44px 10px 44px;padding:.12em .22em .18em;align-self:stretch}
+  .vb .ty{position:absolute;right:0;bottom:0;opacity:0;margin:0} .play .vb .ty,.vb.play .ty{animation:ty .9s both .5s}
+  @keyframes ty{0%{opacity:0;transform:scale(.5)}15%,82%{opacity:1;transform:none}100%{opacity:0;transform:scale(.8)}}
+  .vb .foot{display:flex;flex-direction:column;gap:16px;margin-top:24px}
+  @container (min-width:700px){
+    .vb .col{margin-top:40px} .vb .q .av{width:52px;height:52px} .vb .q small.n{font-size:15px;margin-left:24px}
+    .vb .q .bb{font-size:36px;line-height:46px;padding:14px 30px 18px;border-radius:36px 36px 36px 10px}
+    .vb .bw{margin-top:-6px} .vb .who{font-size:15px;margin-right:24px} .vb .who img{height:22px}
+    .vb .doch{font-size:212px;border-radius:96px 96px 18px 96px;align-self:flex-end;padding:.08em .24em .14em}
+    .vb .foot{flex-direction:row;align-items:flex-end;justify-content:space-between;gap:56px;margin-top:30px} .vb .foot>div{width:480px;flex:none}
+  }
+
+  /* C · Schreib zurück: everything is the chat, and the form is where you answer */
+  .vc .col{display:flex;flex-direction:column;margin-top:14px;flex:1;padding-bottom:20px}
+  .vc .doch{font-size:54px;border-radius:30px 30px 8px 30px;padding:.16em .34em .22em}
+  .vc .bar{margin-top:auto;padding-top:20px} .vc .wl{max-width:none}
+  @container (min-width:700px){
+    .vc .col{width:560px;margin:8px auto 0;padding-bottom:36px} .vc .doch{font-size:76px;border-radius:40px 40px 10px 40px} .vc .av{width:40px;height:40px}
+  }
+</style>
+
+<div hidden><img id="av-lena" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt=""><img id="av-anton" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><img id="av-jonas" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt=""><img id="wm" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt=""><img id="sym" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg" alt=""></div>
+
+<template id="t-a"><div class="h va">
+  <div class="nav"><img data-src="wm" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="col">
+    <div class="r first"><span class="av s" style="--i:0"><img data-src="av-lena" alt=""></span><div><small class="n">Lena</small><div class="bb s" style="--i:0">Was machen wir heute?</div></div></div>
+    <div class="r first"><span class="av s" style="--i:1"><img data-src="av-jonas" alt=""></span><div><small class="n">Jonas</small><div class="bb s" style="--i:1">keine Ahnung</div></div></div>
+    <div class="r"><span class="av no"></span><div class="bb s" style="--i:2">hier ist eh nix los</div></div>
+    <span class="who"><img data-src="sym" alt="">mitda</span>
+    <div class="doch u s" style="--i:5">Doch.</div>
+    <p class="lead">mitda zeigt dir, was heute in Chemnitz geht. Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p>
+    <div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p>
+  </div>
+</div></template>
+
+<template id="t-b"><div class="h vb">
+  <div class="nav"><img data-src="wm" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="col">
+    <div class="r q"><span class="av s" style="--i:0"><img data-src="av-jonas" alt=""></span><div><small class="n">Jonas</small><div class="bb s" style="--i:0">hier ist eh nix los</div></div></div>
+    <div class="bw"><span class="who"><img data-src="sym" alt="">mitda</span><div class="doch u s" style="--i:8">Doch.</div><div class="me ty"><i class="dots"><b></b><b></b><b></b></i></div></div>
+    <div class="foot"><p class="lead">mitda zeigt dir, was heute in Chemnitz geht. Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p>
+      <div><div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p></div></div>
+  </div>
+</div></template>
+
+<template id="t-c"><div class="h vc">
+  <div class="nav"><img data-src="wm" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div>
+  <div class="col">
+    <div class="r first"><span class="av s" style="--i:0"><img data-src="av-lena" alt=""></span><div><small class="n">Lena</small><div class="bb s" style="--i:0">Was machen wir heute?</div></div></div>
+    <div class="r first"><span class="av s" style="--i:1"><img data-src="av-jonas" alt=""></span><div><small class="n">Jonas</small><div class="bb s" style="--i:1">keine Ahnung</div></div></div>
+    <div class="r"><span class="av no"></span><div class="bb s" style="--i:2">hier ist eh nix los</div></div>
+    <span class="who"><img data-src="sym" alt="">mitda</span>
+    <div class="doch u s" style="--i:5">Doch.</div>
+    <div class="me s" style="--i:7">Wir zeigen dir, was heute in Chemnitz geht.</div>
+    <div class="me s" style="--i:9">Die App kommt bald und ist kostenlos. Schreib uns deine Mail, dann melden wir uns zum Start.</div>
+    <div class="bar"><div class="wl"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine">Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p></div>
+  </div>
+</div></template>
+
+<div class="mk" lang="de">
+  <div class="tabs"></div>
+  <section data-t="a"><h2>A · Ein Thread</h2><p class="feel">Light rework. The chat we have, but one column, one objection, and it plays once.</p></section>
+  <section data-t="b"><h2>B · Zwei Sprechblasen</h2><p class="feel">Medium rework. The headline itself is a dialogue: one friend's objection, mitda's answer.</p></section>
+  <section data-t="c"><h2>C · Schreib zurück</h2><p class="feel">Full rework. Everything is the chat, and the form is where you would type your reply.</p></section>
+</div>
+<script>
+  const NOTES = {
+    a: [['Reading order', 'Top to bottom, like any chat: the question, the excuse, "Doch.", what mitda is, the form. On a desktop it is one centred column; nothing stands beside anything.'],
+        ['"Doch." fits', 'It only ever answers "hier ist eh nix los". The other objections move to "Ja, aber …" further down the page, where they already are.'],
+        ['Motion', 'The three messages and "Doch." arrive in about a second. Then nothing moves again.'],
+        ['Risk', 'On a desktop a narrow column in a wide poster. "Doch." is smaller than today.']],
+    b: [['Reading order', 'Two things to read before the lead: the objection, top left, then "Doch.", as big as the page allows. On a desktop the eye goes left, right, then along the foot.'],
+        ['"Doch." fits', 'There is only one message above it, and it is always an objection. Here it changes every few seconds (nix los, kein Geld, nachts heim) with a quiet fade; "Doch." stands still. It can also be one fixed objection.'],
+        ['Motion', 'The objection pops in, mitda types for a moment, "Doch." lands. Once.'],
+        ['Risk', 'Less of a group chat: one friend at a time, no back and forth. Closest to the old "Hier ist nix los? Doch." headline.']],
+    c: [['Reading order', 'A chat ends at the field you type in, so the eye ends on the form by itself. mitda\'s messages are the lead text.'],
+        ['"Doch." fits', 'It answers the one objection, then mitda explains itself in two more messages.'],
+        ['Motion', 'The messages arrive in order in under two seconds. The field stands from the first paint.'],
+        ['Risk', 'No loud headline: "Doch." is one bubble among others, so the page is quieter than the brand usually is. The form looks like a chat field but is a sign-up; the button keeps its words so that stays clear.']],
+  };
+  const ASKS = [['jonas', 'Jonas', 'hier ist eh nix los'], ['anton', 'Anton', 'ohne Geld geht eh nix'], ['lena', 'Lena', 'nachts kommt man eh nicht heim']];
+  const mk = document.querySelector('.mk'), tabs = mk.querySelector('.tabs'), secs = [...mk.querySelectorAll('section')];
+  for (const s of secs) {
+    const t = s.dataset.t, hero = () => document.getElementById('t-' + t).content.cloneNode(true);
+    s.insertAdjacentHTML('beforeend', `<div class="vp d"></div><div class="row"><div class="vp p"></div><dl class="notes">${NOTES[t].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`);
+    s.querySelectorAll('.vp').forEach((vp) => vp.append(hero()));
+  }
+  document.querySelectorAll('img[data-src]').forEach((i) => (i.src = document.getElementById(i.dataset.src).src));
+  const play = () => document.querySelectorAll('.vp').forEach((vp) => { vp.classList.remove('play'); vp.offsetHeight; vp.classList.add('play'); });
+  const show = (n) => { secs.forEach((s, i) => { s.hidden = i !== n; tabs.children[i].setAttribute('aria-pressed', i === n); }); play(); };
+  secs.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.querySelector('h2').textContent; b.onclick = () => show(i); tabs.append(b); });
+  tabs.insertAdjacentHTML('beforeend', '<span class="sp"></span><button id="again">Noch mal abspielen</button>');
+  document.getElementById('again').onclick = play;
+  // B: the objection changes, "Doch." stays.
+  let ask = 0;
+  setInterval(() => {
+    const qs = document.querySelectorAll('.vb .q'); ask = (ask + 1) % ASKS.length;
+    qs.forEach((q) => q.classList.add('out'));
+    setTimeout(() => qs.forEach((q) => { const [k, name, text] = ASKS[ask]; q.querySelector('img').src = document.getElementById('av-' + k).src; q.querySelector('.n').textContent = name; q.querySelector('.bb').textContent = text; q.classList.remove('out'); }), 220);
+  }, 4500);
+  show(+new URLSearchParams(location.search).get('t') || 0);
+</script>

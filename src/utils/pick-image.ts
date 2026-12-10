@@ -40,10 +40,14 @@ export async function pickImage() {
       input.click();
     });
     if (!file) return null;
+    // A file the browser can't decode has no size: the type check turns it away.
+    const px = await createImageBitmap(file).catch(() => ({ width: 0, height: 0 }));
     return {
       uri: URL.createObjectURL(file), // never revoked: one small handle per pick, gone with the page
       type: file.type,
       size: file.size,
+      width: px.width,
+      height: px.height,
       upload: async (url: string) => {
         const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
         return storageId(res.status, await res.text());
@@ -60,6 +64,8 @@ export async function pickImage() {
     uri: asset.uri,
     type,
     size: asset.fileSize ?? file.size,
+    width: asset.width,
+    height: asset.height,
     upload: (url: string) => uploadUri(url, asset.uri, type),
   };
 }

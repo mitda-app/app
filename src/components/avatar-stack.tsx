@@ -1,5 +1,5 @@
 import { Image } from 'expo-image';
-import { View } from 'react-native';
+import { View, type ColorValue } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { Appear } from '@/components/motion';
@@ -26,8 +26,9 @@ const pictureFor = (name: string) => pictures[hashString(name.trim()) % pictures
  * @use A group of people beside text that names them: crew members, who is in a round, who voted for an option.
  * @not The friend-signal sentence (`CrewSignal`, which brings its stack). People shown without any text: screen readers skip the stack. Initials or photos in bubbles built in a screen: extend this instead.
  * @limit Always next to text that names or counts the people in words. The picture is picked from the display name, so two people of one name share it.
+ * `on`: the bubble's fill and ring on a surface that does not follow light and dark (a site poster).
  */
-export function AvatarStack({ names, size = 'md', max = 4 }: { names: string[]; size?: keyof typeof avatar.size; max?: number }) {
+export function AvatarStack({ names, size = 'md', max = 4, on }: { names: string[]; size?: keyof typeof avatar.size; max?: number; on?: { fill: ColorValue; ring: ColorValue } }) {
   const brand = useBrand();
   const d = avatar.size[size];
   const shown = names.length > max ? names.slice(0, max - 1) : names;
@@ -52,10 +53,10 @@ export function AvatarStack({ names, size = 'md', max = 4 }: { names: string[]; 
                   borderRadius: d / 2,
                   alignItems: 'center',
                   justifyContent: 'center',
-                  backgroundColor: brand.accentContainer,
+                  backgroundColor: on?.fill ?? brand.accentContainer,
                   // The ring separates neighbours on any surface.
                   borderWidth: avatar.ring,
-                  borderColor: colors.surface,
+                  borderColor: on?.ring ?? colors.surface,
                   overflow: 'hidden',
                 }}>
                 {picture ? (

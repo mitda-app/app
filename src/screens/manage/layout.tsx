@@ -3,6 +3,7 @@ import { Stack, usePathname, useRouter, type ErrorBoundaryProps, type Href } fro
 import { View } from 'react-native';
 
 import { Button } from '@/components/button';
+import { BarLeading } from '@/components/bar-leading';
 import { IconButton } from '@/components/icon-button';
 import { Message } from '@/components/screen-state';
 import { SignIn } from '@/components/sign-in';
@@ -34,9 +35,18 @@ export function ManageLayout() {
         // The first screen of this stack has no back entry of its own (the page that opened it is in the root stack),
         // so it gets the back button: to where the dashboard was opened from, or to Konto when a link opened it.
         <Stack
+          // iOS: the bar's own round button (`BarLeading`), set from inside the page; the list page sets its own
+          // (screens/manage/index.tsx). A JS button in `headerLeft` is stretched into a wide glass capsule there.
+          screenLayout={({ children, route, navigation }) => (
+            <>
+              {process.env.EXPO_OS === 'ios' && route.name !== 'index' && navigation.getState().routes[0]?.key === route.key ? (
+                <BarLeading icon="back" label={t('common.goBack')} onPress={() => router.dismissTo('/account' as Href)} />
+              ) : null}
+              {children}
+            </>
+          )}
           screenOptions={({ route, navigation }) =>
-            // iOS: the list page sets the bar's own round button itself (`BarLeading` in screens/manage/index.tsx).
-            navigation.getState().routes[0]?.key === route.key && !(process.env.EXPO_OS === 'ios' && route.name === 'index')
+            navigation.getState().routes[0]?.key === route.key && process.env.EXPO_OS !== 'ios'
               ? {
                   ...stackScreenOptions,
                   headerLeft: () => (

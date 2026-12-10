@@ -105,6 +105,7 @@ export async function eventRow(
   return {
     _id: event._id,
     title: event.title,
+    subtitle: event.subtitle ?? null,
     startsAt: time.startsAt,
     runsUntil: time.runsUntil,
     longUntil: time.longUntil ?? null,

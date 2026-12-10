@@ -1,12 +1,12 @@
 // What a place or an event is like, on its page (src/components/facts.tsx): the chapters of the page, the facts as
 // chips and tiles, and the sheet a tap opens. Keys of `tag`: the place tags we have words for (convex/schema.ts `tags`).
 export const de = {
-  // The page in four parts, each named by the question it answers (owner, 2026-12-01).
+  // The chapters of an event or place page, in the order a person decides (owner, 2026-12-09). One or two words each.
   chapter: {
-    about: 'Worum geht’s?',
-    fit: 'Passt das zu mir?',
-    where: 'Wann und wo',
-    more: 'Mehr',
+    on: 'Was läuft',
+    place: 'Der Place',
+    evening: 'Der Abend',
+    way: 'Hinkommen',
   },
   // On the awareness block: it opens the sheet with what each signal means.
   more: 'Was heißt das?',
@@ -22,10 +22,10 @@ export const de = {
 
 export const en: typeof de = {
   chapter: {
-    about: 'What’s it about?',
-    fit: 'Is it for me?',
-    where: 'When and where',
-    more: 'More',
+    on: 'What’s on',
+    place: 'The place',
+    evening: 'The night',
+    way: 'Getting there',
   },
   more: 'What does that mean?',
   awarenessTeam: 'Awareness team',

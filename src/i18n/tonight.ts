@@ -4,8 +4,8 @@ export const de = {
   // The card's one label and the sticker on the page. Only the free seats of a round are a number.
   busy: 'Heute was los',
   round: 'Runde sucht noch %{count}',
-  // Instead of "Offen bis 23" in the last hour; `time` as in hours.ts ("23", "23:30").
-  closes: 'Schließt um %{time}',
+  // Instead of "Offen bis 23 Uhr" in the last hour; `time` as in hours.ts ("23", "23:30").
+  closes: 'Schließt um %{time} Uhr',
   // An event, where its day stands ("Gleich los · Weltecho").
   soon: 'Gleich los',
   running: 'Läuft gerade',

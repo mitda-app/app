@@ -1,6 +1,6 @@
 // Crew, friend signals and "Folgen" (docs/tech/SOCIAL.md). The pieces other screens mount, plus the crew screen at /crew.
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
-import { Stack, useRouter, type Href } from 'expo-router';
+import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import Animated from 'react-native-reanimated';
 
@@ -10,14 +10,14 @@ import type { Names } from '@/components/crew-signal';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { ListRow, Section, SwitchRow } from '@/components/form';
-import { Page, PageTitle } from '@/components/page';
+import { Page } from '@/components/page';
 import { Appear, skeletonOut } from '@/components/motion';
 import { Message, VisibleCenter } from '@/components/screen-state';
 import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { useToast } from '@/components/toast';
-import { noBarTitle, space, touchTarget } from '@/constants/theme';
+import { space, touchTarget } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
@@ -114,9 +114,7 @@ export function CrewScreen() {
   }, [error, toast]);
 
   return (
-    <Page>
-      <Stack.Screen options={{ title: t('social.crew.title'), headerTitle: noBarTitle }} />
-      <PageTitle title={t('social.crew.hero')} subtitle={t('social.crew.intro')} />
+    <Page title={t('social.crew.strip')} subtitle={t('social.crew.intro')}>
 
       {isLoading || (isAuthenticated && (!list || (hasCrew && (!crewNow.out || !crewNow.upcoming)))) ? (
         <Animated.View exiting={skeletonOut} style={{ gap: space.md }}>

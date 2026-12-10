@@ -12,7 +12,7 @@ import { openAt } from './lib/hours';
 import { imageFor } from './lib/images';
 import { publishedItem } from './lib/items';
 import { pushTo } from './lib/notify';
-import { checkName, checkToken, dealNews, duringEvent, isOver, leading, MAX_VOTE_ROWS, MAX_VOTERS, isPlanCode, newManageLink, newPlanCode, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, spendManageKey, tally, type Viewer } from './lib/plan';
+import { checkName, checkToken, dealNews, duringEvent, isOver, leading, MAX_VOTE_ROWS, MAX_VOTERS, isPlanCode, newManageLink, newPlanCode, newShareToken, optionOf, owns, PLAN_KEEP_MS, saneAt, spendManageKey, tally, tied, type Viewer } from './lib/plan';
 import { caller, countersOf, saltedHash, tryHit, tryHits } from './lib/rateLimit';
 import { firstName, isAdult } from './lib/social';
 import { CITY_TZ, DAY, HOUR, MIN, wallClock } from './lib/time';
@@ -381,18 +381,21 @@ export const mine = query({
 
 /**
  * "Festmachen": the planner closes the vote, the option in front wins (`leading`). Needs a vote, so there is a winner.
+ * On a tie the app tosses a coin and sends its pick (`winnerId`, 1.46); a pick that is not one of the tied options, or
+ * none (older builds), leaves it to `leading`: the one that starts first.
  * It can't be reopened. Everyone signed in who voted hears it once (the sign-up prompt promises that), bar who fixed it.
  */
 export const lock = mutation({
-  args: { token: v.string(), guestToken: v.optional(v.string()) },
-  handler: async (ctx, { token, guestToken }) => {
+  args: { token: v.string(), guestToken: v.optional(v.string()), winnerId: v.optional(v.string()) },
+  handler: async (ctx, { token, guestToken, winnerId }) => {
     const userId = await authUserId(ctx);
     const plan = await byToken(ctx, token);
     if (!plan || !owns(plan, { userId, guestToken })) throw new ConvexError('unknown plan');
     if (plan.status === 'locked') return;
     const [votes, city] = await Promise.all([votesOf(ctx, plan._id), ctx.db.get(plan.cityId)]);
     // An option taken down since never leads (`cancelled`, or gone from the view altogether).
-    const winner = leading((await view(ctx, plan, { userId, guestToken }, { votes, city: Promise.resolve(city) })).options.filter((o) => o.votes > 0));
+    const voted = (await view(ctx, plan, { userId, guestToken }, { votes, city: Promise.resolve(city) })).options.filter((o) => o.votes > 0);
+    const winner = tied(voted).find((o) => o._id === winnerId) ?? leading(voted);
     if (!winner) throw new ConvexError('no votes');
     await ctx.db.patch(plan._id, { status: 'locked', ...(winner.kind === 'place' ? { winnerPlaceId: winner._id } : { winnerId: winner._id }) });
 

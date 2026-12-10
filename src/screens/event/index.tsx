@@ -10,11 +10,10 @@ import { dealFor } from '@convex/lib/age';
 import { endOf } from '@convex/lib/time';
 import { AboutText, descriptionFor } from '@/components/about-text';
 import { useAddToCalendar } from '@/components/add-to-calendar';
-import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
 import { DealBox, useDealClaim } from '@/components/deal-box';
-import { AwarenessCard, FactChips, FactTiles, type TagKey } from '@/components/facts';
-import { CancelledLine, DecisionLine, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
+import { FactChips, type TagKey } from '@/components/facts';
+import { CancelledLine, DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
 import { JsonLd } from '@/components/json-ld';
@@ -24,6 +23,7 @@ import { PhotoCredit } from '@/components/media';
 import { Appear, Swap } from '@/components/motion';
 import { PageTitle } from '@/components/page';
 import { ShareButton, useStoryShare } from '@/components/share-button';
+import { ShareMenu } from '@/components/share-menu';
 import { ThemedText } from '@/components/themed-text';
 import { categoryColor, useBrand } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
@@ -42,6 +42,7 @@ import { useRoute } from '@/utils/place-route';
 import { useInPlan } from '@/utils/plan-tray';
 import { eventLd } from '@/utils/structured-data';
 import { bump, learn } from '@/utils/tips';
+import { pickActions } from '@/utils/detail-actions';
 import { showOnMap } from '@/utils/share';
 import { sourceOf } from '@/utils/source';
 import { CrewSignal, EventFollowButton, useSignals } from '@/screens/crew';
@@ -112,7 +113,6 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
     description: descriptionFor(event.description, event.descriptionAlt),
   });
 
-  const price = formatPrice(event);
   // Never the stored value itself ("manual"): a role, the source's name, or nothing (src/utils/source.ts).
   const from = sourceOf(event.source, event.sourceUrl);
   const source = !from ? null : 'name' in from ? from.name : t(from.kind === 'sample' ? 'event.sourceSample' : 'social.crew.organizer');
@@ -128,17 +128,20 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
   // Social proof is a sticker on the picture; a page without one keeps it in the eyebrow.
   // One label: "Heute was los" (while it is true, docs/tech/HYPE.md "Live signals") before the lasting one.
   const proof = busyLabel(event) ?? (event.proof ? t(`proof.${event.proof}`) : null);
-  // The age limits decide whether you can go: plain badges after the fact chips. Categories, the setting and the social
-  // proof are in the eyebrow.
-  const badges = [
-    event.ageMin != null ? t('feed.age', { age: event.ageMin }) : null,
-    event.ageMax != null ? t('feed.ageMax', { age: event.ageMax }) : null,
-  ].filter((b): b is string => !!b);
+  // The age limits decide whether you can go: they close the eyebrow ("Party · Drinnen · ab 18").
+  const ages = [event.ageMin != null ? t('feed.age', { age: event.ageMin }) : null, event.ageMax != null ? t('feed.ageMax', { age: event.ageMax }) : null].filter((b): b is string => !!b);
 
   // An event's one tag: good to go to alone, as a place's tag 'solo'.
   const tags: TagKey[] = event.solo ? ['solo'] : [];
   const awareness = event.awareness ?? [];
   const tint = categoryColor(event.categories).soft;
+  const share = () => void shareLink(`/e/${event._id}`, event.title);
+  // The quick actions under the title, in their fixed places (owner, 2026-12-09): Route · Folgen · Tickets, else
+  // Kalender · Teilen. The same order as a place page; one that is missing closes up. With tickets the calendar is in
+  // the menu. Only Teilen left (no place, nobody to follow): no row, the bar keeps it.
+  const acts = live ? pickActions([place && 'route', (place || event.organizer) && 'follow', event.ticketUrl ? 'tickets' : toCalendar && 'calendar', 'share']) : [];
+  const where = place || event.organizer;
+  const about = event.description || tags.length || awareness.length || (live && event.program.length > 0);
 
   return (
     <DetailPage
@@ -178,7 +181,8 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
               />
             )}
             <SaveButton kind="event" id={event._id} name={event.title} />
-            {dealClaim?.action ? null : <ShareButton compact path={`/e/${event._id}`} title={event.title} story={{ kind: 'e', id: event._id }} />}
+            {/* Sharing is a quick action; without that row it stays here (or in the menu under a deal). */}
+            {dealClaim?.action || acts.length ? null : <ShareButton compact path={`/e/${event._id}`} title={event.title} story={{ kind: 'e', id: event._id }} />}
           </>
         ) : (
           <ShareButton path={`/e/${event._id}`} title={event.title} />
@@ -187,26 +191,27 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
       // The title block wears the category's soft colour; the picture fades into it.
       tint={tint}
       menu={[
-        ...(dealClaim?.action ? [{ title: t('action.share'), icon: 'share' as const, onPress: () => void shareLink(`/e/${event._id}`, event.title) }] : []),
-        ...(dealClaim?.action && toStory ? [{ title: t('action.shareStory'), icon: 'story' as const, onPress: toStory }] : []),
+        ...(dealClaim?.action && !acts.length ? [{ title: t('action.share'), icon: 'share' as const, onPress: share }] : []),
+        ...(dealClaim?.action && !acts.length && toStory ? [{ title: t('action.shareStory'), icon: 'story' as const, onPress: toStory }] : []),
+        ...(live && toCalendar && !acts.includes('calendar') ? [{ title: t('calendar.add'), icon: 'calendar' as const, onPress: toCalendar }] : []),
         ...(place ? [{ title: t('action.showOnMap'), icon: 'map' as const, onPress: () => showOnMap(place) }] : []),
         { title: t('less.mine'), icon: 'minus', onPress: () => openWhy({ item: event }) },
         reportItem('event', event._id, event.title),
       ]}
       head={
         <PageTitle
+          fit
           title={event.title}
+          subtitle={event.subtitle ?? undefined}
           titleStyle={event.cancelled ? { textDecorationLine: 'line-through' } : undefined}
           eyebrow={
             <>
-              <DetailEyebrow badge={event.noImage && live ? proof : null} words={[...categoryWords(event.categories), t(`setting.${event.setting}`)]} />
+              <DetailEyebrow badge={event.noImage && live ? proof : null} words={[...categoryWords(event.categories), t(`setting.${event.setting}`), ...ages]} />
               {event.cancelled ? <CancelledLine reason={event.cancelReason} /> : null}
             </>
           }>
           {/* The line that decides: when (the whole range over several days), and what it costs. */}
-          <DecisionLine parts={[live && phaseLabel(event), days ?`${formatShort(event.startsAt)} – ${formatShort(event.endsAt!)}` : formatShort(event.startsAt), formatPrice(event, true)]} />
-          {/* "Is this for me?" before the first scroll: the strongest facts, each opens what it means; the age limits after them. */}
-          <FactChips tags={tags} awareness={awareness} extra={badges.length ? badges.map((b) => <Badge key={b} label={b} />) : undefined} />
+          <DecisionLine parts={[live && phaseLabel(event), days ? `${formatShort(event.startsAt)} – ${formatShort(event.endsAt!)}` : event.endsAt && live ? `${formatShort(event.startsAt)} – ${formatTime(event.endsAt)}` : formatShort(event.startsAt), formatPrice(event, true)]} />
           {/* There with the page it is just there; arriving after it, it fades in and the title block grows on a spring. */}
           <LayoutAnimationConfig skipEntering>
             {signals.events[event._id]?.length ? (
@@ -217,111 +222,103 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
           </LayoutAnimationConfig>
         </PageTitle>
       }>
-      {/* The page in four chapters, each named by the question it answers (owner, 2026-12-01). An event's when and where
-          decide before its vibe, so "Wann und wo" comes second here (third on a place page). */}
-      {dealClaim || event.description || (live && event.program.length > 0) ? <DetailChapter title={t('facts.chapter.about')} /> : null}
+      {/* The page in the order a person decides (owner, 2026-12-09): what to do with it, the deal, the evening itself,
+          the way there and home, then what others wrote. A chapter with nothing in it is left out with its title. */}
+      <DetailActions>
+        {acts.map((act) =>
+          act === 'calendar' ? (
+            <DetailAction key={act} icon="calendar" label={t('calendar.short')} onPress={toCalendar!} />
+          ) : act === 'route' ? (
+            <DetailAction key={act} link icon="directions" label={t('action.route')} onPress={route.open} />
+          ) : act === 'tickets' ? (
+            <DetailAction key={act} link icon="tickets" label={t('event.tickets')} onPress={() => openBrowserAsync(event.ticketUrl!)} />
+          ) : act === 'follow' ? (
+            // The page's one "Folgen": the place, the organizer, or a sheet with both (docs/tech/SOCIAL.md "Folgen").
+            <EventFollowButton
+              key={act}
+              eventId={event._id}
+              place={place}
+              organizer={event.organizer}
+              render={(following, onPress) => (
+                <DetailAction icon={following ? 'following' : 'follow'} label={t(following ? 'social.crew.followed' : 'social.crew.follow')} checked={following} onPress={onPress} />
+              )}
+            />
+          ) : toStory ? (
+            // Instagram can take a story: the tile opens the platform's menu, the link or the story (owner, 2026-12-09).
+            <ShareMenu key={act} stretch onLink={share} onStory={toStory} trigger={(onPress) => <DetailAction icon="share" label={t('action.share')} onPress={onPress} />} />
+          ) : (
+            <DetailAction key={act} icon="share" label={t('action.share')} onPress={share} />
+          ),
+        )}
+      </DetailActions>
 
-      {/* The deal is the reason to go as a group: it comes first. */}
+      {/* The deal is the reason to go as a group: the page's one coloured block, before any chapter. */}
       {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
-      {/* The venue's own words: after the reason to go together, before the line-up. */}
+      {about ? <DetailChapter title={t('facts.chapter.evening')} /> : null}
+
+      {/* The venue's own words, then the facts once, as chips that open what they mean. */}
       <AboutText text={event.description} alt={event.descriptionAlt} />
+      <FactChips tags={tags} awareness={awareness} />
 
       {live && event.program.length > 0 ? <Program slots={event.program} /> : null}
-
-      <DetailChapter title={t('facts.chapter.where')} />
-
-      {/* Each fact carries one action: into the calendar (the date itself is in the deciding line), the place's page, the
-          route there, the tickets. */}
-      <Section>
-        {live && toCalendar ? (
-          <ListRow
-            icon="calendar"
-            title={t('calendar.add')}
-            // Over several days the two times alone would read as one evening; the deciding line has the range.
-            subtitle={event.endsAt && !days ? `${formatTime(event.startsAt)} – ${formatTime(event.endsAt)}` : undefined}
-            accessory="add"
-            onPress={toCalendar}
-          />
-        ) : null}
-        {place ? (
-          <ListRow
-            accessibilityRole="link"
-            icon="place"
-            title={[place.name, place.town].filter(Boolean).join(' · ')}
-            subtitle={place.address}
-            onPress={() => router.push({ pathname: '/p/[id]', params: { id: place._id } })}
-          />
-        ) : null}
-        {place && live ? (
-          <ListRow
-            accessibilityRole="link"
-            icon="directions"
-            title={t('action.route')}
-            // "Eingang Nord · 4 Min. zu Fuß": which way in the distance is to.
-            subtitle={[route.gate, near].filter(Boolean).join(' · ') || undefined}
-            accessory="external"
-            onPress={route.open}
-          />
-        ) : null}
-        {event.ticketUrl && live ? (
-          <ListRow
-            accessibilityRole="link"
-            icon="tickets"
-            title={t('event.tickets')}
-            subtitle={price ?? undefined}
-            accessory="external"
-            onPress={() => openBrowserAsync(event.ticketUrl!)}
-          />
-        ) : null}
-        {/* Who puts it on, when that is not simply the place: the one a "Folgen" below may stand for. */}
-        {event.organizer ? <ListRow icon="crew" title={event.organizer.name} subtitle={t('social.crew.organizer')} /> : null}
-      </Section>
-
-      {/* The page's one "Folgen": the place, the organizer, or a sheet with both (docs/tech/SOCIAL.md "Folgen"). */}
-      {live ? <EventFollowButton eventId={event._id} place={place} organizer={event.organizer} style={{ alignSelf: 'flex-start' }} /> : null}
-
-      {/* After the event: the last connection home (docs/tech/TRANSIT.md). Events without an end count as 3 h. */}
-      {live && place ? <WayHome from={place} after={endOf(event)} end={event.endsAt ?? undefined} title={event.title} target={`/e/${event._id}`} footerCredit={false} /> : null}
-
-      {tags.length || awareness.length || live ? <DetailChapter title={t('facts.chapter.fit')} /> : null}
-
-      {/* The facts as tiles and awareness as one block; what each means is in the sheet a tap opens. */}
-      <FactTiles tags={tags} tint={tint} />
-      <AwarenessCard signals={awareness} />
 
       {/* Going alone or short of people for the deal: groups that take people in (docs/tech/SOCIAL.md). */}
       {live ? <RoundSection eventId={event._id} startsAt={event.startsAt} deal={tier ? { minGroupSize: tier.minGroupSize, perk: tier.perk } : null} /> : null}
 
-      <DetailChapter title={t('facts.chapter.more')} />
+      {where ? <DetailChapter title={t('facts.chapter.way')} /> : null}
+
+      {/* Where it is and who puts it on. Route, tickets and the calendar are quick actions above. */}
+      {where ? (
+        <Section>
+          {place ? (
+            <ListRow
+              accessibilityRole="link"
+              icon="place"
+              title={[place.name, place.town].filter(Boolean).join(' · ')}
+              // "Moritzstraße 20 · Eingang Nord · 4 Min. zu Fuß": where, which way in, how far.
+              subtitle={[place.address, live && route.gate, live && near].filter(Boolean).join(' · ')}
+              onPress={() => router.push({ pathname: '/p/[id]', params: { id: place._id } })}
+            />
+          ) : null}
+          {/* Who puts it on, when that is not simply the place: the one a "Folgen" may stand for. */}
+          {event.organizer ? <ListRow icon="crew" title={event.organizer.name} subtitle={t('social.crew.organizer')} /> : null}
+        </Section>
+      ) : null}
+
+      {/* After the event: the last connection home (docs/tech/TRANSIT.md). Events without an end count as 3 h. */}
+      {live && place ? <WayHome chapter from={place} after={endOf(event)} end={event.endsAt ?? undefined} title={event.title} target={`/e/${event._id}`} footerCredit={false} /> : null}
 
       <LinkRail eventId={event._id} />
 
-      <DetailFooter
-        rows={[
-          event.sourceUrl && source ? (
-            <ListRow key="source" accessibilityRole="link" icon="link" title={t('event.source', { source })} accessory="external" href={event.sourceUrl as Href} onPress={() => openBrowserAsync(event.sourceUrl!)} />
-          ) : null,
-        ]}
-        notes={
-          <>
-            {event.sourceUrl || !source ? null : (
-              <ThemedText variant="caption" tone="secondaryLabel">
-                {t('event.source', { source })}
-              </ThemedText>
-            )}
-            <ThemedText variant="caption" tone="secondaryLabel">
-              {t('event.verified', { date: formatDate(event.verifiedAt) })}
-            </ThemedText>
-            {event.credit && !event.noImage ? <PhotoCredit credit={event.credit} /> : null}
-            {live && place && home ? (
-              <ThemedText variant="caption" tone="secondaryLabel">
-                {t('home.credit')}
-              </ThemedText>
-            ) : null}
-          </>
-        }
-      />
+      <DetailFooter>
+        {/* The source is small print (owner, 2026-12-09): a quiet text link when it has a page, else a line. */}
+        {event.sourceUrl && source ? (
+          <Button
+            variant="plain"
+            tone="secondaryLabel"
+            accessibilityRole="link"
+            label={t('event.source', { source })}
+            href={event.sourceUrl as Href}
+            onPress={() => openBrowserAsync(event.sourceUrl!)}
+            // Plain has no capsule, so no capsule padding: it lines up with the lines below.
+            style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }}
+          />
+        ) : source ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {t('event.source', { source })}
+          </ThemedText>
+        ) : null}
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {t('event.verified', { date: formatDate(event.verifiedAt) })}
+        </ThemedText>
+        {event.credit && !event.noImage ? <PhotoCredit credit={event.credit} /> : null}
+        {live && place && home ? (
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {t('home.credit')}
+          </ThemedText>
+        ) : null}
+      </DetailFooter>
     </DetailPage>
   );
 }

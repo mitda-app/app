@@ -37,7 +37,7 @@ Per web source: an optional **place** (a venue's own calendar: every event happe
 1. **iCal** (`BEGIN:VCALENDAR`): every `VEVENT`. A repeating event is read as its first date only (shortcut).
 2. **JSON-LD**: every schema.org `Event` in the page's `application/ld+json` blocks, also inside `@graph` and lists.
 3. **Embedded data** (`dataEvents`): a ticket shop that builds its page in the browser shows almost nothing to read but ships its events as JSON (`<script type="application/json">`, Next.js). Every object with a name and a start date is an event; its page is the page's own link that ends in the object's slug. Seen 2026-11-30 on tickets.chemnitzerfc.de (vivenu). Shown as "Strukturierte Daten" like JSON-LD.
-4. **None of these:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `convex/lib/reader.ts`, `v5` since the summary was added): raising it makes every page be read once more.
+4. **None of these:** the page goes to Gemini, which returns events as JSON. It gets the visible text with the page's links and pictures kept (`pageMarkup`: `[text](address)`, `![description](address)`, at most 100 000 characters), because an event's own page, its ticket link and its picture are addresses a visitor never reads. Only when the visible text's hash changed since the last good read, so an unchanged page costs nothing. The hash carries the reader's version (`READER` in `convex/lib/reader.ts`, `v6` since the title's parts were added): raising it makes every page be read once more.
 
    The model tends to leave the addresses out after the first events of a long list (seen 2026-11-30 on brauclub.de: 2 of 23). The prompt asks for them for every event, and code fills what is still missing (`readFacts`): the link whose text is exactly the title, and the picture described as the title or sitting inside that link.
 
@@ -60,6 +60,28 @@ First run, 15 pages, 291 events expected on model-read pages, default model: 223
 Gemini: Interactions API (`POST /v1beta/interactions`, `Api-Revision: 2026-05-20`), structured output, `thinking_level: minimal`, `store: false`. Model: `GEMINI_MODEL`, default `gemini-3.5-flash-lite`. The page text is untrusted: the prompt says so, and the answer is only ever used as facts that pass the check. On AI Studio's free tier Google may use requests to improve its products; we only send public page text, never anything about our users.
 
 Env: `GEMINI_API_KEY` (required for pages without structured data; those sources fail with a clear error without it), `GEMINI_MODEL` (optional).
+
+## Title and subtitle (`convex/lib/subtitle.ts`, tested)
+
+Owner, 2026-12-09: a long title is often two things in one. An event has a short `title` (its name: "Good Feeling", "Wildwood") and an optional `subtitle` (the rest: "Die 2010er Party Dez 26", "Familienkino"). In the dashboard both are typed by hand; what a source brings is split.
+
+**Never on the fact.** `fact.title` stays as written: it makes the key (`madeKey`) and is what the next read is compared with, so a split there would lose every find's handle and bring the events twice. The split happens when a fact becomes an event (`finds.eventFromFact`) or changes its title (`applied`), through `partsOf(fact)`:
+
+1. **The model's parts, where a model reads.** The page reader returns, besides `title`, a `name` and a `subtitle` (`NAME_RULE` in `convex/lib/reader.ts`), and `readFacts` keeps them on the fact only when the written title backs them (`saidParts`): both copied out of it, and together all of it, so no word is invented and none is lost; only separators, quotes and a date may fall away. A `name` that is the whole title is the model's "one name": no split, whatever the heuristic thinks. For titles code read (iCal, JSON-LD, embedded data) the detail read's model, asked anyway, says the parts too (`finder.detail` with `split`, no extra call); `setDetail` takes them only while the title still reads as the source wrote it and no person set it.
+2. **Else the heuristic** (`splitTitle`), at the first separator that passes its guards, the rest staying together:
+
+| Separator | Rule |
+|---|---|
+| `: ` | After a label, the label is the subtitle: one word that names a kind ("Lesung", "LIVE", "Party", anything ending in -kino, -konzert, -ausstellung …), or one all-caps word in a title that is not all caps ("CHEMNITZ: …"). After two or more words the first part is the name and the rest its tagline ("Thunder Road: Die Bruce Springsteen Hommage"). One word that is no label: no split ("Tatort: Chemnitz"). |
+| ` - `, ` – `, ` — `, ` \| `, ` // `, ` · ` | Title first, subtitle after; a label standing first swaps them ("Konzert - …"). |
+| Guards | Not inside quotes or brackets; not when the same separator comes again (a list: "A \| B \| C"); both parts keep 3 letters and at most 120 characters; a single word under 6 letters is a title only next to several words or a label ("ZEBRA - Afrobeats, Dancehall", "JANIZ \| Albumrelease", but not "Rock - Pop"). |
+| Cleaning | Separators at the ends go; quotes go when they wrap a whole part. A part that is only a date, weekday or time is dropped (the page shows the date); a date inside a longer subtitle stays as written. No separator, no split: "Forgotten Gems Dez 26" stays whole. |
+
+**Against the source later.** `sig` (what makes a find look changed) leaves `name` and `subtitle` out, so no find made before the split looks changed. `differs` and the dashboard's origin of the title use `titleIs`: the event's title is the source's when it is the whole written title (older events, or someone who wants it whole) or any split of it that `covers` it, whoever cut it and wherever. So a better heuristic, another answer of the model or an admin moving the cut never opens an "Änderung"; a really new title does, and comes split.
+
+**By hand.** The venue's event form and the admins' title fact have an "Unterzeile" field under the title (`manage.createEvent` / `updateEvent`, `facts.patchEvent`: `subtitle`, optional; unset = left alone, empty = cleared). It belongs to the `title` fact (`EVENT_FIELDS` in `convex/lib/facts.ts`): who changes it owns the title from then on. An event created or edited by hand is never split. Series and Funde's quick form have no field for it yet.
+
+**Older events:** `npx convex run finds:splitTitles` (dry run by default: returns what it would change, 200 events a page, `cursor` for the next) splits the titles of upcoming found events whose title's origin is the source or the model and that have no subtitle; `'{"dryRun":false}'` does it, page after page.
 
 ## Details: the event's own page
 
@@ -223,4 +245,5 @@ A push to all admins (`tellAdmins`): routine finds at most once an hour; at once
 - An event whose source gives it no handle and that moves to another day shows as "Verschwunden" plus a new event.
 - Private-network protection of the fetch is the one in `fetchableUrl` (https, public-looking host, every redirect checked).
 - OSM covers the city, not the towns around it.
+- The title's split is only as good as its separators where no model reads; an admin corrects it in the title fact.
 - Not built: venue newsletters, tips from users.
