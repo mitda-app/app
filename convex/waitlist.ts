@@ -42,7 +42,7 @@ export const join = mutation({
       const id = await ctx.db.insert('waitlist', { email, token });
       await ctx.scheduler.runAfter(PENDING_TTL_MS, internal.waitlist.expire, { id });
     }
-    const link = `${env.SITE_URL}/warteliste?t=${token}`;
+    const link = `${env.SITE_URL}/waitlist?t=${token}`;
     // In the language of the page the address was typed on; German when it doesn't say (lib/mail.ts).
     const { subject, mail } = waitlistMail(link, env.SITE_URL, langOf(args.lang));
     await mailTo(ctx, email, subject, mail);

@@ -125,6 +125,7 @@ export async function eventRow(
     solo: isSolo(event, place),
     awareness: hasSignal(event, place), // one badge, no list: the detail page names the signals
     isSample: event.source === 'sample',
+    tip: event.tip ?? null, // the editorial tip line (GUIDES.md): a pick of the editorial tier shows it as its reason
     ...(await imageFor(ctx, event, place)),
     place: place ? { _id: place._id, name: place.name, ...siteOf(place), town: await townName(ctx, place) } : null,
     organizerId: event.organizerId ?? null, // for "an event of an organizer you follow" (convex/lib/rank.ts); the id only
@@ -163,6 +164,7 @@ export async function placeRow(ctx: QueryCtx, place: Doc<'places'>, deal: Doc<'d
     solo: isSolo(null, place),
     awareness: hasSignal(place),
     hours: place.hours ?? null, // the client words it with its own clock (src/components/hours.tsx)
+    tip: place.tip ?? null,
     ...(await imageFor(ctx, place)),
     deal: deal ? dealTeaser(deal) : null,
     weather,

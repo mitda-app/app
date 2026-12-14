@@ -1,0 +1,339 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Plan-Tray und Crew: verständlicher</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Same family as plaene-rework.html: the .m token block (light, .dark), the icon font, the phone, the Dark control.
+     Values are the app's own (src/constants/palette.ts, theme.ts, iOS type scale). A phone is drawn at 402 pt and zoomed. */
+  .m { --bg:#FFFCFD; --sf:#F7F1F4; --raised:#FFFFFF; --fill:#EEE6EA; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --l3:rgba(42,10,30,.32); --sep:#E0D6DB;
+       --blue:#004AFD; --plum:#A5467C; --cont:#FAC7E1; --onCont:#2A0A1E; --sel:#2A0A1E; --onSel:#FAC7E1; --red:#D7263D;
+       --poster:#FAC7E1; --glow:radial-gradient(140% 110% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,#FAC7E1 80%); --pFg:#2A0A1E; --pMu:rgba(42,10,30,.72);
+       --glass:rgba(255,255,255,.72); --scrim:rgba(0,0,0,.3); }
+  .m.dark { --bg:#0D090B; --sf:#1C1619; --raised:#2A2227; --fill:#382F34; --label:#FFF5FA; --l2:rgba(255,245,250,.64); --l3:rgba(255,245,250,.32); --sep:#3A3035;
+       --blue:#3A67FF; --cont:#3A1430; --onCont:#FAC7E1; --sel:#FAC7E1; --onSel:#2A0A1E; --red:#FF6B7A;
+       --poster:#2A0A1E; --glow:radial-gradient(120% 90% at 100% 100%,#A5467C 0%,#5A1D42 40%,#2A0A1E 75%); --pFg:#FAC7E1; --pMu:rgba(255,240,248,.92);
+       --glass:rgba(58,46,53,.7); --scrim:rgba(0,0,0,.55); }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;flex:none;user-select:none}
+  .ic.s{font-size:16px} .ic.b{font-size:24px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui;cursor:pointer}
+  .ctl button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff)}
+  .grp{font:600 16px/1.4 system-ui;color:var(--foreground,inherit);margin:0 0 4px 2px}
+  .lead{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:0 2px 14px;max-width:62ch}
+  .grid{display:flex;flex-wrap:wrap;gap:24px 16px;margin:0 0 40px}
+  .cell{width:342px;max-width:100%}
+  .fit{width:342px;height:743px}
+  .cap{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:10px 2px 0} .cap b{color:var(--foreground,#111)}
+
+  .ph{width:402px;height:874px;zoom:.85;background:var(--bg);color:var(--label);border-radius:54px;overflow:hidden;position:relative;border:1px solid var(--sep);
+      font:17px/22px -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  .sb{position:absolute;top:0;left:0;right:0;height:84px;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;padding:22px 32px 0 46px;font-weight:600;background:linear-gradient(var(--bg) 56px,transparent);pointer-events:none}
+  .sb .r{display:flex;gap:6px;align-items:center} .sb .ic{font-size:18px}
+  .bat{width:25px;height:12px;border-radius:4px;background:currentColor}
+  .home{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:9px;background:var(--label);z-index:9}
+  .pg{padding:66px 16px 130px;display:flex;flex-direction:column;gap:20px}
+
+  .disp{font:800 34px/41px Unbounded,system-ui;letter-spacing:-.5px;margin:0}
+  .ttl{font-size:22px;line-height:28px;font-weight:700}
+  .hl{font-size:17px;line-height:22px;font-weight:600}
+  .sh{font-size:15px;line-height:20px}
+  .lb{font-size:15px;line-height:20px;font-weight:600}
+  .cp{font-size:12px;line-height:16px}
+  .l2{color:var(--l2)}
+  .clip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .btn{min-height:44px;padding:0 20px;display:inline-flex;gap:8px;align-items:center;justify-content:center;border-radius:99px;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;cursor:pointer;color:var(--label);flex:none}
+  .btn.f{background:var(--blue);color:#fff} .btn.t{background:var(--fill)} .btn.p{color:var(--blue)} .btn.off{background:var(--fill);color:var(--l3)} .btn.w{width:100%}
+  .ib{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--l2);cursor:pointer} .ib .ic{font-size:24px}
+  .card{background:var(--sf);border-radius:20px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 8px 10px 12px;min-height:44px;position:relative}
+  .row.pad{padding:12px 16px}
+  .row+.row::before{content:"";position:absolute;top:0;left:80px;right:0;height:1px;background:var(--sep)}
+  .row.i+.row.i::before{left:52px}
+  .row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .acc{color:var(--l3)}
+  .sw{width:51px;height:31px;border-radius:99px;background:var(--plum);position:relative;flex:none} .sw::after{content:"";position:absolute;top:2px;right:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2)}
+
+  /* Brand art for media without a photo. */
+  .art{position:relative;overflow:hidden;background:var(--a1);display:grid;place-items:center;color:#2A0A1E;flex:none}
+  .art::before{content:"";position:absolute;width:84%;aspect-ratio:1;border-radius:50%;background:var(--a2);right:-14%;top:30%}
+  .art::after{content:"";position:absolute;width:13%;aspect-ratio:1;border-radius:50%;background:#2A0A1E;left:11%;top:36%}
+  .art>.ic{position:relative;z-index:1;font-size:26px}
+  .art.th{width:56px;height:56px;border-radius:12px} .art.th>.ic{font-size:22px}
+  .c-quiz{--a1:#FFE9A3;--a2:#D99A00} .c-musik{--a1:#C9D8FF;--a2:#004AFD} .c-party{--a1:#FAC7E1;--a2:#A5467C} .c-bar{--a1:#FFD3B8;--a2:#E8591C} .c-spiel{--a1:#C6F0D6;--a2:#1F8F5F} .c-kultur{--a1:#DDD0FF;--a2:#6B3FE0}
+
+  /* Entdecken, reduced to what matters here: day strip and rows with the +. */
+  .days{display:flex;gap:8px} .days span{padding:8px 14px;border-radius:99px;background:var(--fill);font-size:15px;font-weight:600} .days .on{background:var(--sel);color:var(--onSel)}
+  .ev{display:flex;align-items:center;gap:12px;padding:10px;background:var(--sf);border-radius:20px}
+  .ev .art{width:76px;height:76px;border-radius:14px}
+  .ev .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .deal{align-self:flex-start;margin-top:2px;border-radius:8px;padding:2px 8px;background:var(--cont);color:var(--onCont);font-size:12px;line-height:16px;font-weight:600}
+  .plus{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--label);flex:none;cursor:pointer;transition:background .2s,color .2s,transform .2s}
+  .plus.on{background:var(--sel);color:var(--onSel)} .plus:active{transform:scale(.9)}
+  .list{display:flex;flex-direction:column;gap:10px}
+
+  /* Tab bar (iOS 26: glass capsule, search apart). */
+  .tabs{position:absolute;left:22px;right:22px;bottom:26px;z-index:6;display:flex;gap:10px}
+  .tabs>div{background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 4px 16px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(255,255,255,.35);border-radius:99px}
+  .tabs .caps{flex:1;display:flex;padding:4px} .tabs .srch{width:62px;height:62px;display:grid;place-items:center} .tabs .srch .ic{font-size:26px}
+  .tab{flex:1;height:54px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:12px;font-weight:500;position:relative}
+  .tab .ic{font-size:25px} .tab.on{background:var(--fill);color:var(--sel);font-weight:600}
+  .tab .n{position:absolute;top:4px;left:50%;margin-left:6px;min-width:18px;height:18px;padding:0 5px;border-radius:99px;background:var(--red);color:#fff;font-size:11px;line-height:18px;font-weight:700;text-align:center}
+
+  /* ---- New ------------------------------------------------------------------------------------------------------ */
+  /* Today's pill, for comparison. */
+  .old{position:absolute;left:50%;transform:translateX(-50%);bottom:100px;z-index:6;display:flex;align-items:center;gap:4px;padding:4px 20px 4px 4px;border-radius:99px;background:var(--raised);box-shadow:0 8px 24px rgba(0,0,0,.18);white-space:nowrap}
+  .old.rdy{padding-right:4px}
+
+  /* The tray: what you picked, as pictures; an empty slot says "one more". */
+  .tray{position:absolute;left:16px;right:16px;bottom:100px;z-index:6;display:flex;align-items:center;gap:10px;padding:6px 6px 6px 8px;min-height:60px;border-radius:99px;background:var(--raised);box-shadow:0 8px 24px rgba(0,0,0,.18),inset 0 0 0 1px var(--sep);cursor:pointer}
+  .tray.in{animation:rise .45s cubic-bezier(.2,1.2,.3,1)}
+  .slots{display:flex;flex:none;padding-left:2px}
+  .slot{width:44px;height:44px;border-radius:14px;box-shadow:0 0 0 2.5px var(--raised)} .slot+.slot{margin-left:-14px}
+  .slot.art>.ic{font-size:20px}
+  .slot.e{background:var(--bg);box-shadow:none;border:2px dashed var(--l3);display:grid;place-items:center;color:var(--l3);margin-left:6px}
+  .slot.new{animation:pop .4s cubic-bezier(.2,1.4,.3,1)}
+  .tray .tx{flex:1;min-width:0;display:flex;flex-direction:column}
+  .tray .up{color:var(--l3);margin-right:10px}
+  @keyframes rise{from{transform:translateY(30px);opacity:0}}
+  @keyframes pop{from{transform:scale(.4);opacity:0}}
+  .ghost{position:absolute;z-index:20;pointer-events:none;border-radius:14px}
+
+  /* The first-time tip (the system's own tip on the device; drawn here as ink). */
+  .tip{position:absolute;left:16px;right:16px;bottom:172px;z-index:6;background:var(--sel);color:var(--onSel);border-radius:20px;padding:14px 16px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .tip::after{content:"";position:absolute;left:40px;bottom:-7px;width:16px;height:16px;background:var(--sel);transform:rotate(45deg);border-radius:3px}
+  .tip .tx{flex:1;display:flex;flex-direction:column;gap:2px} .tip .sh{opacity:.85}
+
+  /* Variant C: no tray, a real toast and a count on the tab. */
+  .toast{position:absolute;left:50%;transform:translateX(-50%);bottom:100px;z-index:6;display:flex;align-items:center;gap:8px;padding:12px 8px 12px 16px;border-radius:99px;background:var(--sel);color:var(--onSel);white-space:nowrap;box-shadow:0 8px 24px rgba(0,0,0,.18)}
+  .toast u{text-decoration:none;font-weight:600;padding:0 10px}
+
+  /* The sheet: "Dein Plan". */
+  .scrim{position:absolute;inset:0;background:var(--scrim);z-index:7}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:8;background:var(--bg);border-radius:38px 38px 0 0;padding:8px 16px 30px;display:flex;flex-direction:column;gap:16px;animation:rise .4s cubic-bezier(.2,1,.3,1)}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);align-self:center}
+  .shd{display:flex;align-items:center;gap:8px;margin:-4px 0 -8px} .shd .ttl{flex:1;padding-left:4px}
+  /* The way to the evening, three takes. Track: a head start (the first point is done), the reward named at the end. */
+  .trk{padding:0 4px;display:flex;flex-direction:column;gap:6px}
+  .trk .ln{position:relative;height:26px;display:flex;align-items:center;justify-content:space-between}
+  .trk .ln::before{content:"";position:absolute;left:13px;right:13px;top:11px;height:4px;border-radius:4px;background:var(--fill)}
+  .trk .ln b{position:absolute;left:13px;top:11px;height:4px;border-radius:4px;background:var(--sel);width:calc((100% - 26px) * var(--p))}
+  .trk .ln i{position:relative;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--l3);font-style:normal}
+  .trk .ln i.done{background:var(--sel);color:var(--onSel)} .trk .ln i.on{background:var(--bg);box-shadow:inset 0 0 0 4px var(--sel)}
+  .trk .ln i.win{background:var(--cont);color:var(--onCont)}
+  .trk .lbs{display:flex;justify-content:space-between;font-size:13px;line-height:18px;font-weight:600;color:var(--l2)} .trk .lbs .on{color:var(--label)}
+  .trk .goal{font-size:13px;line-height:18px;color:var(--l2);margin-top:2px} .trk .goal b{color:var(--label);font-weight:600}
+  .one{display:flex;align-items:center;gap:10px;padding:0 4px} .one .n{flex:none;padding:3px 10px;border-radius:99px;background:var(--sel);color:var(--onSel);font-size:12px;line-height:16px;font-weight:700}
+  .nxt{display:flex;flex-direction:column;gap:10px;padding:0 4px} .nxt>div{display:flex;gap:10px;align-items:flex-start} .nxt .way{width:26px;height:26px;font-size:12px;font-weight:700;background:var(--fill);color:var(--l2)} .nxt .cur .way{background:var(--sel);color:var(--onSel)}
+  .nxt .sh{color:var(--l2)} .nxt .cur .sh{color:var(--label);font-weight:600}
+  /* Pläne: the open vote, same track. */
+  .vt{padding:16px;display:flex;flex-direction:column;gap:14px}
+  .op{display:flex;align-items:center;gap:12px} .op .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+  .bar6{height:6px;border-radius:9px;background:var(--fill);overflow:hidden} .bar6 i{display:block;height:100%;border-radius:9px;background:var(--l3)} .bar6.lead i{background:var(--sel)}
+  .sug{display:flex;gap:10px} .sug>div{flex:1;min-width:0;display:flex;align-items:center;gap:10px;padding:8px;border-radius:16px;box-shadow:inset 0 0 0 1px var(--sep)}
+  .sug .art{width:40px;height:40px;border-radius:10px} .sug .art>.ic{font-size:18px} .sug .tx{flex:1;min-width:0}
+  .sug .plus{width:32px;height:32px}
+  .fine{text-align:center;color:var(--l2);padding:0 12px;margin-top:-6px}
+
+  /* Crew page. */
+  .start{border-radius:24px;padding:22px 20px;background:var(--poster);background-image:var(--glow);color:var(--pFg);display:flex;flex-direction:column;gap:10px}
+  .start .mu{color:var(--pMu)} .start .acts{display:flex;gap:8px;margin-top:6px;flex-wrap:wrap}
+  .start .btn.ink{background:#2A0A1E;color:#FAC7E1} .m.dark .start .btn.ink{background:#FAC7E1;color:#2A0A1E}
+  .start .btn.gh{box-shadow:inset 0 0 0 1.5px currentColor;color:var(--pFg)}
+  .way{width:32px;height:32px;border-radius:50%;background:var(--cont);color:var(--onCont);display:grid;place-items:center;flex:none}
+  .msg{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:36px 24px}
+  .msg>.ic{font-size:44px;color:var(--l3)}
+  .secT{font-size:13px;line-height:18px;font-weight:600;color:var(--l2);padding:0 16px;margin-bottom:-12px;text-transform:uppercase;letter-spacing:.4px}
+</style>
+
+<div class="ctl">
+  <button id="dark" aria-pressed="false">Dark</button>
+</div>
+
+<p class="grp">Zum Ausprobieren</p>
+<p class="lead">Tipp auf ein + in der Liste: das Bild fliegt in die Leiste. Tipp auf die Leiste: der Plan geht als Sheet auf.</p>
+<div class="ctl"><button id="reset">Leeren</button></div>
+<div class="grid"><div class="cell"><div class="fit" id="live"></div></div>
+  <div class="cell" style="align-self:center"><p class="cap"><b>Was sich ändert.</b><br>1. Die Leiste zeigt Bilder statt nur Text: man sieht, dass hier etwas gesammelt wird.<br>2. Der leere Platz sagt „da fehlt noch was“, ohne Satz.<br>3. Kein X mehr, das alles löscht. Leeren und Entfernen liegen im Sheet.<br>4. Die Leiste lässt sich antippen.<br>5. Eine Sache reicht: Sie fragt „Wer kommt mit?“, ab zwei wird abgestimmt.</p></div>
+</div>
+
+<p class="grp">1 · Die Leiste</p>
+<p class="lead">Heute, dann neu: eine Sache, drei Sachen, und der Tipp beim ersten Mal.</p>
+<div class="grid" id="g1"></div>
+
+<p class="grp">2 · Antippen: „Dein Plan“ als Sheet</p>
+<p class="lead">Die Schritte in drei Fassungen. Alle drei zeigen den Stand „schon unterwegs“ statt „Schritt 1 von 3“.</p>
+<div class="grid" id="g2"></div>
+
+<p class="grp">3 · Die Strecke geht auf Pläne weiter</p>
+<div class="grid" id="g3"></div>
+
+<p class="grp">4 · Crew</p>
+<p class="lead">Eine Crew wird nicht angelegt, sie entsteht. Die Seite sagt das heute in einem Satz über den Mechanismus. Neu: erst wozu, dann eine klare Aktion, dann die drei Wege.</p>
+<div class="grid" id="g4"></div>
+
+<script>
+const ic = (n, c = '') => `<span class="ic ${c}">${n}</span>`;
+const EV = [
+  { id: 'quiz', c: 'c-quiz', i: 'quiz', t: 'Kneipenquiz', m: '20:00 · Lienau’s Pub', d: 'ab 4: Runde Shots' },
+  { id: 'jazz', c: 'c-musik', i: 'music_note', t: 'Jazz Session', m: '21:00 · Weltecho' },
+  { id: 'kick', c: 'c-spiel', i: 'sports_soccer', t: 'Tischkicker-Turnier', m: '19:30 · Aaltra', d: 'ab 3: Pizza 2 für 1' },
+  { id: 'indie', c: 'c-party', i: 'nightlife', t: 'Indie Disko', m: '23:00 · Atomino' },
+  { id: 'lesung', c: 'c-kultur', i: 'menu_book', t: 'Lesebühne', m: '19:00 · Lokomov' },
+  { id: 'bar', c: 'c-bar', i: 'local_bar', t: 'Cocktailabend', m: '18:00 · Emmas Onkel', d: 'ab 4: 1 Cocktail frei' },
+];
+const by = Object.fromEntries(EV.map((e) => [e.id, e]));
+const art = (e, cls) => `<div class="art ${cls} ${e.c}" data-art="${e.id}">${ic(e.i)}</div>`;
+
+const head = `<div class="sb"><span>9:41</span><span class="r">${ic('signal_cellular_alt')}${ic('wifi')}<span class="bat"></span></span></div>`;
+const tabs = (on, n) => `<div class="tabs"><div class="caps">${[['auto_awesome', 'Entdecken'], ['map', 'Karte'], ['waving_hand', 'Pläne'], ['account_circle', 'Konto']]
+  .map(([i, l], k) => `<span class="tab ${k === on ? 'on' : ''}">${ic(i)}${l}${n && k === 2 ? `<span class="n">${n}</span>` : ''}</span>`).join('')}</div><div class="srch">${ic('search')}</div></div><div class="home"></div>`;
+
+// What the action says: one thing asks yes or no (B), two and more are a vote.
+const askLabel = (n) => (n === 1 ? 'Wer kommt mit?' : 'Wer ist mitda?');
+
+function tray(s) {
+  const n = s.picks.length, ready = n >= s.min;
+  if (!n || s.variant === 'tab') return s.variant === 'tab' && n ? `<div class="toast"><span class="lb">Im Plan</span><u>Ansehen</u></div>` : '';
+  if (s.variant === 'old')
+    return `<div class="old ${ready ? 'rdy' : ''}"><span class="ib">${ic('close')}</span><span class="sh l2">${ready ? `${n} im Plan` : 'Noch was dazu, dann abstimmen'}</span>${ready ? `<span class="btn f" style="margin-left:8px">${ic('ios_share')}Wer ist mitda?</span>` : ''}</div>`;
+  const slots = s.picks.map((id, k) => art(by[id], `slot ${s.fresh === id ? 'new' : ''}`)).join('') + (n < 2 ? `<div class="slot e">${ic('add')}</div>` : '');
+  const text = n >= 5 ? '' : n === 1
+    ? `<div class="tx"><span class="lb clip">Dein Plan</span><span class="cp l2 clip">${s.min === 1 ? 'Noch was dazu?' : 'Noch eine Sache dazu'}</span></div>`
+    : `<div class="tx"><span class="lb clip">${n} zur Wahl</span></div>`;
+  const act = ready ? `<span class="btn f" data-act="ask" style="padding:0 16px">${askLabel(n)}</span>` : ic('keyboard_arrow_up', 'b up');
+  return `${s.tip ? `<div class="tip">${ic('group', 'b')}<div class="tx"><span class="lb">Das ist dein Plan.</span><span class="sh">Sammel, was zur Wahl steht. Deine Leute stimmen per Link ab, ohne App.</span></div></div>` : ''}
+    <div class="tray ${s.fresh && n === 1 ? 'in' : ''}" data-act="open">${n >= 5 && !ready ? '' : `<div class="slots">${slots}</div>`}${n >= 5 ? '<span style="flex:1"></span>' : text}${act}</div>`;
+}
+
+// p: how far the line is filled (0..1). Labels: [done, current, last]; the last point is the reward when there is a deal.
+const track = (p, lbs, goal, on = 1) => `<div class="trk"><div class="ln" style="--p:${p}"><b></b>${[0, 1, 2].map((k) => `<i class="${k < on ? 'done' : k === on ? 'on' : goal ? 'win' : ''}">${k < on ? ic('check', 's') : k === 2 && goal ? ic('redeem', 's') : ''}</i>`).join('')}</div>
+  <div class="lbs">${lbs.map((l, k) => `<span class="${k === on ? 'on' : ''}">${l}</span>`).join('')}</div>${goal ? `<div class="goal">${goal}</div>` : ''}</div>`;
+
+function steps(s) {
+  const deal = s.picks.map((id) => by[id].d).find(Boolean);
+  if (s.steps === 'line') return `<div class="one"><span class="n">2 von 3</span><span class="sh">Gesammelt. Jetzt deine Leute fragen.</span></div>`;
+  if (s.steps === 'rows') return '';
+  return track(0.36, ['Gesammelt', 'Leute fragen', 'Steht'], deal ? `Noch zwei Schritte bis: <b>${deal.replace(/^ab (\d): (.*)$/, '$2 ab $1')}</b>` : 'Noch zwei Schritte, dann steht der Abend.');
+}
+const rows = `<div class="nxt"><div class="cur"><span class="way">1</span><span class="sh">Du schickst den Link in die Gruppe.</span></div><div><span class="way">2</span><span class="sh">Deine Leute tippen an, was passt. Ohne App.</span></div><div><span class="way">3</span><span class="sh">Du machst fest, alle kriegen Bescheid.</span></div></div>`;
+
+function sheet(s) {
+  const n = s.picks.length, ready = n >= s.min;
+  const sug = EV.filter((e) => !s.picks.includes(e.id)).slice(0, 2);
+  return `<div class="scrim" data-act="close"></div><div class="sheet">
+    <div class="grab"></div>
+    <div class="shd"><span class="ttl">Dein Plan</span><span class="ib" data-act="close">${ic('close')}</span></div>
+    ${steps(s)}
+    <div class="card">${s.picks.map((id) => `<div class="row">${art(by[id], 'th')}<div class="tx"><span class="hl clip">${by[id].t}</span><span class="sh l2 clip">Heute · ${by[id].m}</span></div><span class="ib" data-rm="${id}">${ic('close')}</span></div>`).join('')}</div>
+    ${n < 5 ? `<div class="lb" style="padding:0 4px;margin-bottom:-6px">${n === 1 ? 'Noch was zur Wahl?' : 'Passt auch dazu'}</div>
+    <div class="sug">${sug.map((e) => `<div>${art(e, '')}<div class="tx"><div class="lb clip">${e.t}</div><div class="cp l2 clip">${e.m}</div></div><span class="plus" data-add="${e.id}">${ic('add')}</span></div>`).join('')}</div>` : ''}
+    <span class="btn w ${ready ? 'f' : 'off'}" ${ready ? 'data-act="ask"' : ''}>${ic('ios_share')}${ready ? askLabel(n) : 'Wer ist mitda?'}</span>
+    ${s.steps === 'rows' ? rows : ''}<div class="cp fine" ${s.steps === 'rows' ? 'hidden' : ''}>${!ready ? 'Noch eine Sache dazu, dann könnt ihr abstimmen.' : n === 1 ? 'Deine Leute sagen Ja oder Nein, per Link und ohne App. Mit mehr Sachen wird abgestimmt.' : 'Deine Leute stimmen per Link ab, ohne App. Wer mit Konto abstimmt, ist danach in deiner Crew.'}</div>
+    <span class="btn p" data-act="clear" style="margin:-8px 0 -6px;color:var(--red)">Plan leeren</span>
+  </div>`;
+}
+
+function feed(s) {
+  return `<div class="m ph ${dark ? 'dark' : ''}">${head}<div class="pg">
+    <h1 class="disp">Heute Abend.</h1>
+    <div class="days"><span class="on">Heute</span><span>Morgen</span><span>Wochenende</span></div>
+    <div class="list">${EV.map((e) => { const on = s.picks.includes(e.id); return `<div class="ev">${art(e, '')}<div class="tx"><span class="hl clip">${e.t}</span><span class="sh l2 clip">${e.m}</span>${e.d ? `<span class="deal">${e.d}</span>` : ''}</div><span class="plus ${on ? 'on' : ''}" data-add="${e.id}">${ic(on ? 'check' : 'add', 'b')}</span></div>`; }).join('')}</div>
+  </div>${tray(s)}${tabs(0, s.variant === 'tab' ? s.picks.length : 0)}${s.sheet ? sheet(s) : ''}</div>`;
+}
+
+// ---- Crew ----
+const crewOld = () => `<div class="m ph ${dark ? 'dark' : ''}">${head}<div class="pg">
+  <div><h1 class="disp">Deine Crew</h1><p class="sh l2" style="margin:8px 0 0">Wer mit Konto bei deinen Plänen abstimmt oder deinen Crew-Link annimmt, ist drin.</p></div>
+  <div class="card"><div class="row pad i">${ic('qr_code_2', 'b')}<div class="tx"><span class="hl">Jemanden dazuholen</span><span class="sh l2">Per QR-Code oder Link</span></div>${ic('chevron_right', 'acc')}</div></div>
+  <div class="msg">${ic('weekend')}<span class="ttl">Noch keine Crew.</span><span class="sh l2">Zeig deinen Crew-Code, oder mach einen Plan und schick den Link rum.</span><span class="btn t" style="margin-top:8px">Was geht heute?</span></div>
+  <div class="card"><div class="row pad i">${ic('group', 'b')}<div class="tx"><span class="hl">Crew sieht, was ich merke</span></div><span class="sw"></span></div></div>
+</div>${tabs(2)}</div>`;
+
+const crewNew = () => `<div class="m ph ${dark ? 'dark' : ''}">${head}<div class="pg">
+  <div><h1 class="disp">Deine Crew</h1><p class="sh l2" style="margin:8px 0 0">Die Leute, mit denen du losziehst.</p></div>
+  <div class="start"><span class="ttl">Hol deine Leute dazu.</span><span class="sh mu">Dann seht ihr, wer heute unterwegs ist und was die anderen vorhaben.</span>
+    <div class="acts"><span class="btn ink">${ic('ios_share')}Crew-Link schicken</span><span class="btn gh">${ic('qr_code_2')}QR-Code</span></div></div>
+  <div class="secT">So kommt jemand rein</div>
+  <div class="card">
+    <div class="row pad i"><span class="way">${ic('link', 's')}</span><div class="tx"><span class="hl">Dein Link oder QR-Code</span><span class="sh l2">Annehmen, fertig.</span></div></div>
+    <div class="row pad i"><span class="way">${ic('how_to_vote', 's')}</span><div class="tx"><span class="hl">Bei deinem Plan abstimmen</span><span class="sh l2">Wer mit Konto abstimmt, ist drin.</span></div></div>
+    <div class="row pad i"><span class="way">${ic('favorite', 's')}</span><div class="tx"><span class="hl">„Gerne wieder“</span><span class="sh l2">Nach einer Runde, wenn beide Ja sagen.</span></div></div>
+  </div>
+  <p class="cp l2" style="margin:-10px 16px 0">Niemand landet ohne sein Ja in deiner Crew, und du kannst jeden wieder rausnehmen.</p>
+  <div class="card"><div class="row pad i">${ic('group', 'b')}<div class="tx"><span class="hl">Crew sieht, was ich merke</span></div><span class="sw"></span></div></div>
+</div>${tabs(2)}</div>`;
+
+const plaene = () => `<div class="m ph ${dark ? 'dark' : ''}">${head}<div class="pg">
+  <h1 class="disp">Es wird abgestimmt.</h1>
+  <div class="card vt">
+    <div><div class="hl">Heute. Wer ist mitda?</div><div class="sh l2">3 von 5 haben geantwortet</div></div>
+    ${track(0.8, ['Gesammelt', 'Gefragt', 'Festmachen'], 'Noch einer, dann gibt’s: <b>Runde Shots ab 4</b>', 2)}
+    ${[['quiz', 100, 'Lena, Max und du', 1], ['kick', 66, 'Max und du'], ['indie', 33, 'Lena']].map(([id, w, who, lead]) => `<div class="op">${art(by[id], 'th')}<div class="tx"><span class="hl clip">${by[id].t}</span><div class="bar6 ${lead ? 'lead' : ''}"><i style="width:${w}%"></i></div><span class="cp l2">${who}</span></div></div>`).join('')}
+    <span class="btn f w">Kneipenquiz festmachen</span>
+  </div>
+</div>${tabs(2)}</div>`;
+
+// ---- Page ----
+let dark = false;
+const live = { picks: [], min: 1, sheet: false, variant: 'tray' };
+const cell = (html, cap) => `<div class="cell"><div class="fit">${html}</div><p class="cap">${cap}</p></div>`;
+const st = (o) => ({ picks: [], min: 1, variant: 'tray', ...o });
+
+function draw() {
+  document.getElementById('live').innerHTML = feed(live);
+  live.fresh = null;
+  g1.innerHTML =
+    cell(feed(st({ variant: 'old', min: 2, picks: ['quiz'] })), '<b>Heute.</b> Sieht aus wie eine Meldung, bleibt aber stehen. Das X löscht den ganzen Plan. Antippen geht nicht.') +
+    cell(feed(st({ picks: ['quiz'] })), '<b>Eine Sache.</b> Schon fertig zum Fragen: „Wer kommt mit?“ Der leere Platz lädt zu einer zweiten ein.') +
+    cell(feed(st({ picks: ['quiz', 'kick', 'indie'] })), '<b>Drei Sachen.</b> Die Bilder, die Zahl, die eine blaue Aktion. Aus der Frage wird eine Abstimmung.') +
+    cell(feed(st({ picks: ['quiz'], tip: true })), '<b>Einmal, beim ersten +.</b> Der Tipp kommt, wenn die Leiste zum ersten Mal auftaucht. Auf dem Gerät ist das der Tipp des Systems.');
+  g2.innerHTML =
+    cell(feed(st({ picks: ['quiz', 'kick', 'indie'], sheet: true })), '<b>1 · Die Strecke (mein Vorschlag).</b> Der erste Punkt ist schon geschafft, die Linie läuft Richtung zweiten, am Ende steht der Deal als Ziel.') +
+    cell(feed(st({ picks: ['quiz', 'kick', 'indie'], sheet: true, steps: 'line' })), '<b>2 · Nur der nächste Schritt.</b> Am wenigsten zu lesen. Sagt aber nicht, wohin das Ganze führt.') +
+    cell(feed(st({ picks: ['quiz', 'kick', 'indie'], sheet: true, steps: 'rows' })), '<b>3 · Was dann passiert.</b> Nimmt die Unsicherheit vor dem Teilen am besten, braucht aber den meisten Platz. Gut fürs erste Mal.') +
+    cell(feed(st({ picks: ['quiz'], sheet: true })), '<b>Die Strecke bei einer Sache.</b> Gleiches Bild, die Vorschläge holen eine zweite dazu.');
+  g3.innerHTML =
+    cell(plaene(), '<b>Nach dem Teilen, auf Pläne.</b> Dieselbe Strecke geht weiter: Die Linie wächst mit jeder Antwort, und der Satz sagt, wie nah der Deal ist.');
+  g4.innerHTML =
+    cell(crewOld(), '<b>Heute.</b> Erklärt, wie man reinkommt, aber nicht wozu. Der einzige Knopf führt weg von der Crew.') +
+    cell(crewNew(), '<b>Neu.</b> Erst der Nutzen, dann eine klare Aktion, darunter die drei Wege.');
+}
+
+// The pick flies from the card into its slot.
+function fly(id, from) {
+  const ph = document.querySelector('#live .ph'), z = 0.85, pr = ph.getBoundingClientRect();
+  const to = ph.querySelector(`.tray [data-art="${id}"]`);
+  if (!to || !from) return;
+  const a = from, b = to.getBoundingClientRect();
+  const g = to.cloneNode(true);
+  g.className = `art ghost ${by[id].c}`;
+  Object.assign(g.style, { left: (a.left - pr.left) / z + 'px', top: (a.top - pr.top) / z + 'px', width: a.width / z + 'px', height: a.height / z + 'px' });
+  ph.appendChild(g);
+  to.style.visibility = 'hidden';
+  g.animate([{ transform: 'none' }, { transform: `translate(${(b.left - a.left) / z}px,${(b.top - a.top) / z}px) scale(${b.width / a.width})` }],
+    { duration: matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 420, easing: 'cubic-bezier(.3,.9,.3,1)', fill: 'forwards' }).onfinish = () => { g.remove(); to.style.visibility = ''; };
+  g.style.transformOrigin = '0 0';
+}
+
+document.getElementById('live').addEventListener('click', (e) => {
+  const add = e.target.closest('[data-add]'), rm = e.target.closest('[data-rm]'), act = e.target.closest('[data-act]');
+  if (add) {
+    const id = add.dataset.add, i = live.picks.indexOf(id);
+    const from = add.parentElement.querySelector('.art')?.getBoundingClientRect();
+    if (i >= 0) live.picks.splice(i, 1); else if (live.picks.length < 5) { live.picks.push(id); live.fresh = id; }
+    const flew = live.fresh === id && !live.sheet;
+    draw();
+    if (flew) fly(id, from);
+  } else if (rm) { live.picks = live.picks.filter((p) => p !== rm.dataset.rm); if (!live.picks.length) live.sheet = false; draw(); }
+  else if (act) {
+    const a = act.dataset.act;
+    if (a === 'open') live.sheet = true; else if (a === 'close') live.sheet = false; else if (a === 'clear') { live.picks = []; live.sheet = false; } else return;
+    draw();
+  }
+});
+document.getElementById('reset').addEventListener('click', () => { live.picks = []; live.sheet = false; draw(); });
+document.getElementById('dark').addEventListener('click', (e) => { dark = !dark; e.target.setAttribute('aria-pressed', dark); draw(); });
+draw();
+</script>

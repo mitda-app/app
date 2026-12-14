@@ -14,7 +14,7 @@ import { errorCode } from '@/utils/manage-error';
 import { clearPlan, planKinds } from '@/utils/plan-tray';
 
 /** Turns the plan tray into a vote link and opens its share sheet. One place, so the plan bar and the Pläne tab do the same. */
-export function useSharePlan() {
+export function useSharePlan({ onMade }: { /** The plan sheet: it shows the sharing itself, as its next step, so no second sheet opens. */ onMade?: (token: string) => void } = {}) {
   const router = useRouter();
   const createPlan = useMutation(api.plans.create);
   const { age } = useAge();
@@ -46,7 +46,8 @@ export function useSharePlan() {
       rememberPlan(token);
       if (!offer) clearPlan();
       haptic.success();
-      router.push({ pathname: '/share/[token]', params: { token } });
+      if (onMade) onMade(token);
+      else router.push({ pathname: '/share/[token]', params: { token } });
       return true;
     } catch (e) {
       haptic.error();

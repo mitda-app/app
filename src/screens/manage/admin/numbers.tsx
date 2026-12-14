@@ -323,6 +323,37 @@ export function AdminNumbers() {
                       <ListRow key={u.step} title={t(`manage.admin.pulse.use.${u.step}`)} trailing={<Spans week={u.week} month={u.month} />} />
                     ))}
                   </Section>
+                  {/* The sign-in sheet per reason: shown, a way in tapped, an account out of it. Then the first start's poster. */}
+                  <Section title={t('manage.admin.pulse.asks')} footer={t('manage.admin.pulse.asksHint')}>
+                    {pulse.asks.map((a) => (
+                      <ListRow
+                        key={a.trigger}
+                        title={t(`manage.admin.pulse.ask.${a.trigger}`)}
+                        trailing={
+                          <Figures
+                            label={t('manage.admin.pulse.askFigures', { shown: a.shown, go: a.go, account: a.account })}
+                            items={[
+                              { value: count(a.shown), caption: t('manage.admin.pulse.askShown') },
+                              { value: count(a.go), caption: t('manage.admin.pulse.askGo') },
+                              { value: count(a.account), caption: t('manage.admin.pulse.askAccount') },
+                            ]}
+                          />
+                        }
+                      />
+                    ))}
+                    <ListRow
+                      title={t('manage.admin.pulse.first')}
+                      trailing={
+                        <Figures
+                          label={t('manage.admin.pulse.firstFigures', { shown: pulse.first.shown, picked: pulse.first.picked })}
+                          items={[
+                            { value: count(pulse.first.shown), caption: t('manage.admin.pulse.askShown') },
+                            { value: count(pulse.first.picked), caption: t('manage.admin.pulse.firstPicked') },
+                          ]}
+                        />
+                      }
+                    />
+                  </Section>
                 </Block>
               </>
             }

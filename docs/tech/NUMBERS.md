@@ -65,9 +65,11 @@ A new step: add it to `USE_STEPS`, call `trackUse`, add its label (`manage.admin
 
 A plan sent to the group is not a `use_` step: `planLink` and `planImage` (`SHARE_STEPS`) count every send, through the same `POST /funnel` ([SHARING.md](SHARING.md#measuring)).
 
+The sign-in sheet is counted per reason, and the first start's poster (`ASK_STEPS`; [AUTH.md](AUTH.md#counting-the-ask)): the page shows them under "Nach dem Konto gefragt" (`asks`, `first` of `pulse.adminStats`, 30 days).
+
 ## The off switch
 
-Einstellungen → "Nutzung mitzählen" (1.45) is the objection under Art. 21 GDPR, with no reason asked and no account needed. It lives on the device (`mitda.counting`, `src/utils/counting.ts`).
+Konto → App → "Nutzung mitzählen" (1.45) is the objection under Art. 21 GDPR, with no reason asked and no account needed. It lives on the device (`mitda.counting`, `src/utils/counting.ts`).
 
 - **Off, the device sends no counting call at all.** The three ways out all ask `countingOn()`: the beat (`pulse` in `src/utils/pulse.ts`), every `POST /funnel` count (`track` in `src/utils/funnel.ts`: the `use_` steps, the picks, the vote page's steps, experiment exposures and goals) and the open counter (`useSeen` → `hype.seen`). A new way to count must ask it too.
 - **The server deletes the install's row:** switching off posts `POST /pulse` with `off: true` (`pulse.forget`). Until the server has answered once (offline, say), the state is `leaving` and each would-be beat tries again; then it is `off` and nothing is sent.

@@ -131,7 +131,7 @@ Never `ease-in` on UI. Exits are faster than entries (they fade on `spring.effec
 
 ## 5. Haptics
 
-Always through `haptic` in `src/utils/haptics.ts`: Einstellungen → Haptik off silences it (native controls follow the system setting instead). Native `@expo/ui` controls, sheets, menus and pull-to-refresh already fire system haptics; don't double them.
+Always through `haptic` in `src/utils/haptics.ts`: Konto → App → Haptik off silences it (native controls follow the system setting instead). Native `@expo/ui` controls, sheets, menus and pull-to-refresh already fire system haptics; don't double them.
 
 Actions that can't be taken back (redeeming a deal, deleting the account) use `HoldToConfirm` (`src/components/hold-to-confirm.tsx`): hold until the bar fills; screen reader, Reduce Motion and web get a button with a confirm dialog.
 
@@ -181,6 +181,7 @@ The **only** places that get expressive springs + success haptic + symbol effect
 5. **Onboarding first run** (Erstiwoche kit), ending in setup done ("Lena ist mitda.": the hand waves, `haptic.wave()`).
 6. **Dashboard** (owner, 2026-11-26; a work tool, so only these three): the **first event published**, a **submission approved**, and **each new redemption while the redemptions list is open** (owner, 2026-12-07: staff want to see each one land; before, only a deal's first). Same `Pop` and success haptic, nothing longer.
 7. **"Ganze Bande"** (1.46): in the claim sheet, the step that takes the group onto the top tier of a deal with more than one. A soft white light sweeps once across the plum row (`glint`, `ease.inOut`), the "8+" mark dips and settles (`Pop`), and `haptic.crowd` adds two beats to the step's own tick. Again each time the group steps up onto it. Reduce Motion: the row brightens and fades in place, nothing travels.
+8. **Collect** (1.47, owner 2026-12-13: "everything animated, and everything it moves"): a + tapped on a card sends its picture into the plan tray. It starts at the finger at `collect.from` of its size and lands in its place, sideways on `spring.default` and downwards on `spring.slow`, so it travels on a curve; in the same frame the other pictures close up, the free place goes, the words and the action's label swap (`Slot` in `screens/feed/plan-bar.tsx`). No second haptic: the tap's own is the one. A pick without a tap (a swipe, a menu) fades in. Reduce Motion: it fades, nothing travels.
 8. **The coin toss** (1.46): Festmachen on a tie of two ([SHARING.md](../tech/SHARING.md#fixing-a-plan-146-2026-12-09)). The coin flies up `coin.lift` and grows to `coin.grow`, turns over at least `coin.turns` half turns (`ease.out`) so it lands on the winner, falls back, and squashes to `pop.from` and bounces back on `spring.expressiveFast` (brand art). Its faces swap edge-on. The landing is the one haptic (`haptic.select`). Reduce Motion: no flight and no spin, the coin fades to the side it landed on.
 
 Everything else uses the six moves of the [vocabulary](#motion-vocabulary) with the standard tokens. "Bounce everything" is an anti-pattern.

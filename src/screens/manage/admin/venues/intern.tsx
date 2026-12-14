@@ -8,16 +8,15 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
+import { ChoiceChips, ListRow, Section } from '@/components/form';
 import { Swap } from '@/components/motion';
 import { Message } from '@/components/screen-state';
 import { Sheet } from '@/components/sheet';
 import { space } from '@/constants/theme';
-import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 
-import { SheetHost, useRowAction } from '../actions';
+import { SheetHost, TextSheet, useRowAction } from '../actions';
 import { dots } from '../panes';
 
 type Venue = NonNullable<FunctionReturnType<typeof api.adminContent.venue>>;
@@ -58,28 +57,6 @@ function TrustSheet({ v, onClose }: { v: Venue; onClose: () => void }) {
         }>
         <Section>
           <ChoiceChips single options={LEVELS} value={[level]} onChange={([next]) => setLevel(next)} />
-        </Section>
-      </Sheet>
-    </SheetHost>
-  );
-}
-
-/** One stored text in its sheet: the field, and a save that sends only this one and closes. */
-function TextSheet({ field, stored, save, onClose }: { field: (typeof TEXTS)[TextKey]; stored: string; save: (text: string) => Promise<unknown>; onClose: () => void }) {
-  const [text, setText] = useState(stored);
-  const { busy, error, run } = useRun();
-  const submit = async () => {
-    if (await run(() => save(text), t('manage.admin.saved'))) onClose();
-  };
-  return (
-    <SheetHost onClose={onClose}>
-      <Sheet
-        title={field.label}
-        onClose={onClose}
-        status={{ text: error, error: true }}
-        actions={<Button label={busy ? t('manage.shell.saving') : t('common.save')} busy={busy} disabled={text.trim() === stored.trim()} onPress={submit} />}>
-        <Section>
-          <Field {...field} value={text} onChangeText={setText} />
         </Section>
       </Sheet>
     </SheetHost>

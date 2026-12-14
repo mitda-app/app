@@ -325,6 +325,8 @@ const TEXT = {
     kind: 'drop',
     text: (a, l) => ({ title: by(l, str(a.title), str(a.titleEn) ?? str(a.title)) ?? 'Wochenend-Drop', body: by(l, 'Deine Tipps fürs Wochenende sind da.', 'Your picks for the weekend are here.') }),
   },
+  // An announcement (convex/announcements.ts): the caller wrote both languages (lib/announce.ts `pushCopy`). To venues it goes as `default`.
+  'news.out': { kind: 'news', text: (a, l) => ({ title: by(l, str(a.title), str(a.titleEn) ?? str(a.title)) ?? 'mitda', body: by(l, str(a.body), str(a.bodyEn) ?? str(a.body)) ?? '' }) },
   // To admins, written by the caller in German (owner decision: admin alerts stay German).
   admin: { kind: 'default', text: (a) => ({ title: adminTitle(str(a.title) ?? 'mitda'), body: str(a.body) ?? '' }) },
 } satisfies Record<string, Text>;
@@ -371,7 +373,7 @@ const pushToUsers = makeFunctionReference<'action', PushJob>('notify:pushToUsers
  * while that kind is switched on (convex/notify.ts). `kind`: instead of the text's own (a saved event's change is
  * "Places und Events"). `mail: false`: not the stand-in mail for accounts no push reaches (only a plan's first vote is mailed).
  */
-export async function pushTo(ctx: MutationCtx, userIds: Id<'users'>[], key: PushKey, args: PushArgs, url: string, opts: { kind?: PushKind; mail?: boolean } = {}) {
+export async function pushTo(ctx: MutationCtx, userIds: Id<'users'>[], key: PushKey, args: PushArgs, url: string, opts: { kind?: SendKind; mail?: boolean } = {}) {
   if (userIds.length === 0) return;
   const clean = Object.fromEntries(Object.entries(args).filter((e): e is [string, string | number] => e[1] !== undefined));
   await ctx.scheduler.runAfter(0, pushToUsers, { userIds, key, args: clean, url, ...opts });

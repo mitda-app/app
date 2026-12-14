@@ -13,6 +13,7 @@
 | [MOTION.md](MOTION.md) | Animation decisions, spring/easing tokens per platform, transitions, haptics, reduced motion |
 | [SYSTEM_INTEGRATION.md](SYSTEM_INTEGRATION.md) | OS features (share, calendar, maps, notifications, widgets, Live Activities, …), MVP vs later |
 | [AUDIT.md](AUDIT.md) | Open migration work towards COMPONENTS.md (temporary; deleted when empty) |
+| [PSYCHOLOGY.md](PSYCHOLOGY.md) | Where the app works against how people decide, wait and remember: 56 findings from a code read, 2026-12-10 (temporary; deleted when empty) |
 | [CONSISTENCY.md](CONSISTENCY.md) | Where screens solve the same thing differently: 423 findings from a code read, 2026-12-07 (temporary; deleted when empty) |
 
 ## Owner decisions (2026-11-25)
@@ -44,7 +45,7 @@ More colour, more brand. Detail: [BRAND.md](BRAND.md#colour). Where these differ
 2. **Category colours:** six families on brand art, category chips, interest stickers and map pins.
 3. **Picked is ink, blue is only the action** (`selected` / `onSelected`).
 4. **One mould for every tab root.** The display title is content and scrolls away; only controls stay pinned, as floating glass capsules on iOS. Entdecken pins the filter and the days (date, weather and count are off for now), Karte has no title and pins the same row plus the locate button, Pläne and Konto pin nothing, Suche gets a display title too and its native bar keeps only the field. See [COMPONENTS.md](COMPONENTS.md) "Tab root".
-5. **Posters stay rare:** one more, "Als Nächstes" on Pläne. **No decorative background shapes.**
+5. **Posters stay rare:** none inside a tab since the Pläne rework of 2026-12-10 ([BRAND.md](BRAND.md)). **No decorative background shapes.**
 
 ## Owner decisions (2026-12-07)
 

@@ -16,6 +16,7 @@ import { track } from '@/utils/funnel';
 import { Board } from './board';
 import { CityPhoto } from './city';
 import { Features } from './features';
+import { ListsBand } from './guides';
 import { Hero } from './hero';
 import { PhoneStory } from './phone';
 import { Picks } from './picks';
@@ -31,7 +32,7 @@ const CITY = DEFAULT_CITY;
 const open = launched || process.env.EXPO_OS !== 'web';
 
 /**
- * The start page (/hallo, docs/tech/SITE.md): what a browser that has never been in the feed gets at mitda.de/.
+ * The start page (/hello, docs/tech/SITE.md): what a browser that has never been in the feed gets at mitda.de/.
  * One job: answer "what is this?" and get the visitor into the feed. Its proof is the feed itself: every objection in
  * the hero, every row of the board and every card is a real event, because there are no user numbers to show and we
  * never invent any. One query (the week from now, in time order) feeds all of it.
@@ -43,6 +44,8 @@ export function Start() {
   const { age } = useAge();
   const [now] = useState(() => queryClock());
   const week = useQuery(api.feed.list, launched ? { citySlug: CITY, range: 'week', now } : 'skip');
+  // The curated lists' band: live data too, so only once launched. It is left out while there is no list.
+  const lists = useQuery(api.guides.list, launched ? { citySlug: CITY, now } : 'skip');
   useEffect(() => track('start'), []);
   const go = () => {
     track('startGo');
@@ -57,6 +60,7 @@ export function Start() {
       {launched ? (
         <>
           <Board week={week} now={now} />
+          <ListsBand lists={lists} />
           <Picks week={week} age={age} />
         </>
       ) : (

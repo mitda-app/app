@@ -28,16 +28,17 @@ export function jumpTo(id: string) {
 
 /**
  * `top` / `bottom`: the `nativeID`s of the hero's and the closing's action. Default: the waitlist, and the pill jumps to
- * the closing form. `/for-places` passes its own words and action (the join form).
+ * the closing form. `/for-places` passes its own words and action (the join form). Without `top` the pill is there from
+ * the start, until `bottom` comes into view (a list's page: its action sits at the end on a phone).
  */
-export function JoinBar({ top, bottom, text, cta, onPress }: { top: string; bottom: string; text?: string; cta?: string; onPress?: () => void }) {
+export function JoinBar({ top, bottom, text, cta, onPress }: { top?: string; bottom: string; text?: string; cta?: string; onPress?: () => void }) {
   const [on, setOn] = useState(false);
   useEffect(() => {
     if (!web) return;
-    const a = document.getElementById(top);
+    const a = top ? document.getElementById(top) : null;
     const b = document.getElementById(bottom);
-    if (!a || !b) return;
-    let past = false;
+    if ((top && !a) || !b) return;
+    let past = !a;
     let near = false;
     const io = new IntersectionObserver((entries) => {
       for (const e of entries) {
@@ -46,7 +47,7 @@ export function JoinBar({ top, bottom, text, cta, onPress }: { top: string; bott
       }
       setOn(past && !near);
     });
-    io.observe(a);
+    if (a) io.observe(a);
     io.observe(b);
     return () => io.disconnect();
   }, [top, bottom]);

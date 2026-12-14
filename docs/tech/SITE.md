@@ -14,20 +14,21 @@ Most visitors never see the start page: vote links, share cards and event pages 
 
 | Path | Screen | Job | The one action |
 |---|---|---|---|
-| `/hallo` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`); before launch the waitlist |
+| `/hello` | `Start` (`src/screens/site/index.tsx`) | What mitda is, proven by tonight's real events | "Was geht heute?" → the feed (`/`); before launch the waitlist |
 | `/about` | `About` (`about.tsx`) | Why, mission, who (Felix and Leon), how we earn money, what we never do | "Was geht heute?" → the feed; before launch the waitlist |
 | `/for-places` | `Venues` (`venues.tsx`) | The pitch to venues, in "Sie", facts only | "Wie heißt Ihr Place?" → `/for-places/start` (`venue-search.tsx`, `venue-start.tsx`, no account; see "The lead flow" below) |
 | `/get` | `Get` (`get.tsx`) | The one link to hand out for the app: a phone goes on to its store | After launch QR code (desktop) and the stores, plus "Im Browser weiter" (to `/`, only after launch); before launch the app in a phone and the waitlist |
+| `/lists`, `/lists/<slug>`, `/by/<slug>` | `guides.tsx` | Curated lists and their authors ([GUIDES.md](GUIDES.md#web-sitemd-seomd)) | "Abstimmung starten" with the list's entries; before launch the waitlist |
 | `/legal/*` | `src/screens/legal` | Linked from every footer. On the web they render inside `SitePage` | |
 | any unknown path | `Lost` (`lost.tsx`, `src/app/+not-found.tsx`) | **Error pages**: the 404 (one-way sign, "Hier geht's nicht weiter.") and, from the root `ErrorBoundary` in `_layout.tsx`, the crash page (traffic cone, retry). Need no backend; native gets a plain `ScreenMessage` | "Zur Startseite" / "Noch mal versuchen" |
-| `/hallo/creator` | `Creator` (`creator.tsx`) | The video guide for creators and local pages we pay to post about mitda: process, ideas, rules (ad label, music, consent, alcohol). Linked from nowhere, not in the sitemap, `noindex`, like `/hallo/testflight` | "Noch Fragen?" → mail |
-| `/warteliste` | `src/app/warteliste.tsx` | The waitlist mail's confirm and leave link | |
+| `/hello/creator` | `Creator` (`creator.tsx`) | The video guide for creators and local pages we pay to post about mitda: process, ideas, rules (ad label, music, consent, alcohol). Linked from nowhere, not in the sitemap, `noindex`, like `/hello/testflight` | "Noch Fragen?" → mail |
+| `/waitlist` | `src/app/waitlist.tsx` | The waitlist mail's confirm and leave link | |
 
 ### In the app
 
 The same routes open in the native apps as pushed pages (`process.env.EXPO_OS !== 'web'`). There the visitor is already in the app, so the pages drop what only a browser needs; the web is unchanged:
 
-- **The app's bar is the navigation**: no `SiteNav`, and the footer keeps only the fine print and the legal links. The first band's colour (`SitePage` `top`, poster unless said otherwise; ink on `/for-places`, which also turns the status bar light) runs up under the transparent bar and into the pull-down. The content fills at least the screen, so the short `/warteliste` page's poster (`Band` `grow`) reaches the footer.
+- **The app's bar is the navigation**: no `SiteNav`, and the footer keeps only the fine print and the legal links. The first band's colour (`SitePage` `top`, poster unless said otherwise; ink on `/for-places`, which also turns the status bar light) runs up under the transparent bar and into the pull-down. The content fills at least the screen, so the short `/waitlist` page's poster (`Band` `grow`) reaches the footer.
 - **Posters follow light and dark**: the day poster in light, the night poster in dark (`onPoster`), with the wordmark and the hand to match.
 - **The app counts as launched**: the start page and `/about` offer "Was geht heute?" (to the feed) instead of the waitlist, without the "Bald als App" pill, the phone picture, the sticky pill and "Wann kommt die App?". `/get` sends the app straight to the feed.
 - The TestFlight intro hides the bar while it is up and keeps clear of the status bar and the home indicator. Display type tracks less tightly (native letter spacing narrows the word space too), the main button takes the whole column, cards use the app's `radius.xxl`.
@@ -50,8 +51,8 @@ Before launch:
 
 `src/screens/site/waitlist.tsx` → `convex/waitlist.ts` (table `waitlist`). Double opt-in:
 
-1. `waitlist.join` checks the address (`isEmail`, not disposable). It rate-limits 5 an hour per caller and 2 confirmation mails a day per address. It mails a link to `/warteliste?t=<token>` through Resend, or sends nothing without `RESEND_API_KEY`. The answer is always `sent`, so nobody can test whether an address is already on the list.
-2. `/warteliste` (`src/app/warteliste.tsx`, noindex) calls `waitlist.confirm`, which sets `confirmedAt`. `&stop=1`, or "Adresse löschen" on that page, deletes the row.
+1. `waitlist.join` checks the address (`isEmail`, not disposable). It rate-limits 5 an hour per caller and 2 confirmation mails a day per address. It mails a link to `/waitlist?t=<token>` through Resend, or sends nothing without `RESEND_API_KEY`. The answer is always `sent`, so nobody can test whether an address is already on the list.
+2. `/waitlist` (`src/app/waitlist.tsx`, noindex) calls `waitlist.confirm`, which sets `confirmedAt`. `&stop=1`, or "Adresse löschen" on that page, deletes the row.
 3. A row without `confirmedAt` is deleted 48 hours after it was created (`waitlist.expire`).
 
 The privacy text (§11 E-Mails) says that consent is the legal basis: one mail at launch, then the address is deleted. **Open at launch:** the launch mail itself isn't built yet. It needs an admin action that mails every confirmed row once, with the leave link, and then deletes the rows. Have the lawyer check the waitlist paragraph and the missing age check (DSGVO Art. 8: consent only from 16).
@@ -60,10 +61,10 @@ The privacy text (§11 E-Mails) says that consent is the legal basis: one mail a
 
 **The start page to a browser that has never been in the feed, the feed to everyone else** (owner, 2026-11-27).
 
-- `src/app/+middleware.ts` runs on the server for `GET /`. Without the cookie `mitda_seen=1` it answers `302 → /hallo` (never cached, `Vary: Cookie`). Rule and cookie name: `src/utils/start.ts` (tested in `start.test.ts`).
+- `src/app/+middleware.ts` runs on the server for `GET /`. Without the cookie `mitda_seen=1` it answers `302 → /hello` (never cached, `Vary: Cookie`). Rule and cookie name: `src/utils/start.ts` (tested in `start.test.ts`).
 - Only the bare `/` is redirected. `/?…`, `/e/…`, `/v/…` and every other path go where they point: a link into the product is never interrupted.
 - The cookie is set when the feed is on screen (`src/app/(tabs)/(feed)/index.tsx`, by pathname, because the tabs also mount underneath a deep link). It holds no identifier and lives for a year. So one tap on "Was geht heute?" makes `/` the feed from then on.
-- Crawlers carry no cookie: they are sent to `/hallo`, which is the page search engines should index. `/hallo` itself never redirects, so a returning visitor can still open it (footer links, the wordmark on the site pages).
+- Crawlers carry no cookie: they are sent to `/hello`, which is the page search engines should index. `/hello` itself never redirects, so a returning visitor can still open it (footer links, the wordmark on the site pages).
 - Moving inside the web app (`router.push('/')`) never hits the server, so nobody is thrown back to the start page mid-session.
 
 ## The start page, top to bottom
@@ -72,12 +73,15 @@ Rebuilt 2026-11-28 (owner: "as premium, branded and alive as possible"; mobile f
 
 1. **Hero** (poster by the clock, see below): the dialogue on its base ("The hero"): the pitch, the blue button, "App holen", the fine print.
 2. **Board** (ink): tonight as a split-flap departures board (`board.tsx`, rows in `board-rows.ts`, tested). It shows tonight when there is something, otherwise "Diese Woche." with the day in each row. Five rows a page, paging every 6 s, a live Chemnitz clock (mounted only, never in the server's HTML). Rows link to `/e/[id]`. Below it: "Kein Beispiel. Das läuft wirklich." It also carries the count line.
+   Under it, once launched and when there are lists: **"Frag die, die jeden Abend da sind."** (`ListsBand` in `guides.tsx`), up to three list cards with the author's face, and "Alle Listen".
 3. **Picks** ("Worauf hast du Lust?"): category stickers you can tap or throw (Gesture Handler, `spring.expressive`) to filter a `Rail` of `PickCard`s (`picks.tsx`, `picks-filter.ts`, tested). It has the page's "Alles ansehen" link.
 4. **So geht's**: one phone stays pinned while the three steps scroll by, and its screen changes with the step in front (`phone.tsx`; screens in `screens.tsx`, which are drawings with `aria-hidden` and are built from tonight's events). On a phone the steps stack under it like cards; from 900 px they stand on the left. On native the plain step tiles are shown.
 5. **Ja, aber …**: four objections, with the answers dropping in as display type. This is the FAQ.
 6. **Venue band** (ink): "Ihr Dienstag ist leer." beside the empty-Tuesday chart (`week.tsx`), with a link to `/for-places`.
 7. **Chemnitz ist nicht tot.** (soft): the line on the photo card (`city.tsx`: the empty Markt with the Neues Rathaus, [Maximilian Scheffler on Unsplash](https://unsplash.com/de/fotos/ein-grosses-gebaude-mit-einem-uhrturm-darauf-XphC-wuuV0o), credited in the corner, file `assets/images/site-chemnitz.jpg`), two sentences of why under it, and a link to `/about`. It sits between the two dark bands so the ink band never runs into the closing poster at night.
 8. **Closing poster**: the hand leans toward the pointer and waves back, "Bist du mitda?", the same button.
+
+**Routes are English** (owner, 2026-12-14). Renamed that day: `/hallo` → `/hello` (with `/creator`, `/testflight`), `/listen` → `/lists`, `/von/<slug>` → `/by/<slug>`, `/warteliste` → `/waitlist`, `/revier` → `/turf`. The old paths are `redirects` of the router plugin in `app.json`: `301` with the query kept on the web, the new page in the apps. `/listen` and `/von/` stay in the app-link lists (`app.json`, `scripts/well-known.mjs`), so a link already out there still opens the app. A new route gets an English name.
 
 `/about` and `/for-places` use the same blocks (renamed from `/ueber` and `/fuer-laeden` on 2026-11-28; the old paths answer `301` in `src/app/+middleware.ts`, so printed and mailed links keep working). `/about` has the Chemnitz photo card as its hero, the why as two numbered chapters (one big statement; then three goals with an icon each and the name's meaning as a poster card), and the "nevers" as a `TileCard` ("Versprochen"). The blob crew belongs to the start page's card only (owner, 2026-11-28): the other `TileCard`s pass `art`, Kitbitz objects of their own (a stop sign on `/about`, a table with two chairs on `/for-places`), and "Wer wir sind" shows a sofa for two until there is a photo of the founders. `/for-places` has an ink hero with the empty Tuesday, a `TileCard` of what a Place gets (each tile is what the dashboard does today), a `PhoneStory` of venue screens (`venue-screens.tsx`, each tagged "Beispiel"), "Was es kostet" (below), the facts as a `Faq` accordion (cost and commitment link to `/legal/partners`), and the sticky pill (`JoinBar` with "Place eintragen" → `/manage/join`) between the hero's button and the closing poster.
 
@@ -113,7 +117,7 @@ The poster bands follow the time in Chemnitz:
 
 - `day` from 06:00, `dusk` from 17:00, `night` from 21:00 (`sitePhase`, `sitePoster` in the theme).
 - An inline script in the server's HTML sets `<html data-phase>` before the first paint, so nothing flashes. The colours are CSS variables (`onPoster` for text, via `OnSoft = 'poster'`).
-- `?phase=day|dusk|night` pins a phase, for screenshots: `node scripts/site-shot.mjs "hallo?phase=night" out.png [--w 1440] [--y 1200]`.
+- `?phase=day|dusk|night` pins a phase, for screenshots: `node scripts/site-shot.mjs "hello?phase=night" out.png [--w 1440] [--y 1200]`.
 
 Two brand-filled controls on the page (the hero button and the closing button), as FOUNDATIONS allows.
 

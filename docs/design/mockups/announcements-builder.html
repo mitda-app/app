@@ -1,0 +1,334 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Announcements: the builder, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts), same base as story-and-home.html. */
+  .m { --bg:#FFFCFD; --grp:#F6F0F3; --sf:#FFFFFF; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --sep:#E6DBE1; --blue:#004AFD;
+       /* poster (posterPalette.light) */
+       --p-bg:#FAC7E1; --p-grad:radial-gradient(140% 110% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,#FAC7E1 80%); --p-fg:#2A0A1E; --p-muted:rgba(42,10,30,.72);
+       --p-card:rgba(255,255,255,.55); --p-on:#2A0A1E; --p-onfg:#FAC7E1;
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --grp:#1F0F19; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --sep:#3A2532;
+       --p-bg:#2A0A1E; --p-grad:radial-gradient(120% 90% at 100% 100%,#A5467C 0%,#5A1D42 40%,#2A0A1E 75%); --p-fg:#FAC7E1; --p-muted:rgba(255,240,248,.92);
+       --p-card:rgba(255,240,248,.14); --p-on:#FAC7E1; --p-onfg:#2A0A1E; }
+  .m *{box-sizing:border-box} .m :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+  .tab{font-variant-numeric:tabular-nums}
+  svg.i{width:1em;height:1em;fill:currentColor;flex:none}
+  .bar{display:flex;gap:8px;margin:0 0 4px} .bar button{padding:7px 12px;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start} .grid>div{min-width:0}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  h3.s{grid-column:1/-1;margin:22px 0 0;color:var(--foreground,#111);font:600 15px/1.3 var(--font-sans,system-ui)}
+  p.s{grid-column:1/-1;margin:-8px 0 0;color:var(--muted-foreground,#666);font:13px/1.5 var(--font-sans,system-ui)}
+  .cap{font:600 12px/1.4 system-ui;color:var(--muted-foreground,#666);margin:8px 4px 0}
+
+  /* phone */
+  .ph{background:var(--bg);border-radius:34px;overflow:hidden;border:1px solid var(--sep);display:flex;flex-direction:column}
+  .sb{height:40px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 14px system-ui}
+  .pins{display:flex;gap:8px;padding:4px 16px 0;overflow:hidden}
+  .chip{flex:none;min-height:38px;padding:0 14px;border-radius:99px;background:var(--fill);display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;white-space:nowrap}
+  .chip.on{background:var(--label);color:var(--bg)}
+  .big{font-size:30px;padding:18px 16px 14px}
+  .pad{padding:0 16px}
+  .sec{margin:22px 16px 10px;font-weight:700;font-size:17px}
+  .rail{display:flex;gap:10px;padding:0 16px 18px;overflow:hidden}
+  .ev{flex:none;width:150px} .ev i{display:block;height:104px;border-radius:18px;background:radial-gradient(120% 70% at 70% 20%,#e0794f 0,#8a2f5a 45%,#2b1030 80%)}
+  .ev:nth-child(2) i{background:radial-gradient(110% 80% at 30% 15%,#5f7fd6 0,#3a2f7a 50%,#160d2c 85%)}
+  .ev:nth-child(3) i{background:radial-gradient(110% 80% at 60% 20%,#e7c35a 0,#a4572c 50%,#2c1510 85%)}
+  .ev b{display:block;margin-top:8px;font-size:14px} .ev span{font-size:13px;color:var(--l2)}
+  .rows{margin:14px 16px 18px;background:var(--grp);border-radius:18px}
+  .row{display:flex;gap:12px;align-items:center;padding:13px 14px;font-size:15px} .row+.row{border-top:1px solid var(--sep)}
+  .row svg{color:var(--l2);font-size:18px} .row span{color:var(--l2);margin-left:auto;font-size:14px;text-align:right}
+  .canvas{background:var(--bg);border-radius:26px;border:1px solid var(--sep);padding:14px}
+
+  /* the poster card (PosterCard / StoryCard: padding xl, gap lg, radius xxl) */
+  .pc{position:relative;border-radius:28px;padding:20px;display:flex;flex-direction:column;gap:16px;background:var(--p-bg);background-image:var(--p-grad);color:var(--p-fg);overflow:hidden}
+  .band{position:relative;min-height:96px;margin-bottom:-10px}
+  .crew{display:flex;align-items:flex-start;margin-left:-6px}
+  .crew img{display:block;object-fit:contain;margin:0 -8px}
+  .crew .l{width:104px;height:104px} .crew .f{width:76px;height:76px;margin-top:18px}
+  .crew .o{width:88px;height:88px;margin:4px 0 0 4px}
+  .x{position:absolute;top:0;right:0;width:32px;height:32px;border-radius:99px;background:var(--p-card);display:grid;place-items:center;font-size:15px}
+  .tx{display:flex;flex-direction:column;gap:6px}
+  .t{font-size:24px}
+  .tx p{margin:0;color:var(--p-muted);font-size:15px;line-height:1.4}
+  .pb{align-self:flex-start;min-height:48px;padding:0 20px;border-radius:99px;background:var(--p-on);color:var(--p-onfg) !important;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+  /* countdown A: the number is the headline */
+  .cd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .cd .n{font-size:58px;line-height:1;letter-spacing:-.04em} .cd .u{font-size:24px}
+  .digit{display:inline-block;animation:roll .42s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes roll{from{transform:translateY(-38%);opacity:0}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){.digit{animation:none}}
+  /* countdown B: a sticker in the band */
+  .stick{position:absolute;right:6px;bottom:14px;transform:rotate(-4deg);background:var(--p-on);color:var(--p-onfg);border-radius:14px;padding:9px 13px;font-size:14px;white-space:nowrap}
+  .stick small{display:block;font:700 11px "DM Sans",system-ui;letter-spacing:0;opacity:.8;margin-bottom:2px}
+
+  /* editor (admin, a modal page) */
+  .top{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;flex:none;font-weight:600}
+  .top .cl{width:36px;height:36px;border-radius:99px;background:var(--fill);display:grid;place-items:center;font-size:15px}
+  .top b{flex:1;text-align:center;margin-right:36px;font-size:16px}
+  .lab{margin:18px 16px 8px;font-weight:700;font-size:15px}
+  .form{margin:0 16px;background:var(--grp);border-radius:18px}
+  .f{display:flex;gap:12px;align-items:center;padding:12px 14px;font-size:15px;min-height:48px} .f+.f{border-top:1px solid var(--sep)}
+  .f svg{color:var(--l2);font-size:18px} .f em{font-style:normal;color:var(--l2);flex:none;width:76px;font-size:14px} .f span{margin-left:auto;color:var(--l2);font-size:14px;text-align:right}
+  .f small{display:block;color:var(--l2);font-size:12.5px;margin-top:2px}
+  .sw{margin-left:auto;flex:none;width:50px;height:30px;border-radius:99px;background:var(--fill);position:relative}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:99px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .sw.on{background:#34C759} .sw.on::after{left:23px}
+  .pics{display:flex;gap:10px;padding:0 16px;overflow:hidden}
+  .pic{flex:none;width:84px;height:84px;border-radius:20px;background:var(--p-bg);background-image:var(--p-grad);display:grid;place-items:center}
+  .pic img{width:62px;height:62px;object-fit:contain} .pic.on{outline:3px solid var(--label);outline-offset:2px}
+  .pic.none{background:var(--grp);color:var(--l2);font-size:13px;font-weight:600}
+  .seg{display:flex;margin:0 16px;background:var(--fill);border-radius:12px;padding:3px} .seg b{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-size:14px;font-weight:600;color:var(--l2)}
+  .seg b.on{background:var(--sf);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .save{margin:18px 16px 20px;min-height:52px;border-radius:99px;background:var(--blue);color:#fff !important;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;width:calc(100% - 32px)}
+  .noti{margin:10px 16px 0;border-radius:20px;background:var(--grp);padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+  .appic{width:36px;height:36px;border-radius:10px;background:#FAC7E1;color:#004AFD;display:grid;place-items:center;flex:none;font-size:18px}
+  .noti b{display:block;font-size:14.5px} .noti span{font-size:14px;color:var(--l2)}
+
+  /* builder */
+  .pen{position:absolute;width:26px;height:26px;border-radius:99px;background:var(--label);color:var(--bg);display:grid;place-items:center;font-size:13px;box-shadow:0 2px 6px rgba(0,0,0,.25)}
+  .scrub{display:flex;gap:6px;padding:0 16px 10px} .scrub .chip{min-height:32px;font-size:13px;padding:0 12px}
+  .sum{margin:14px 16px 0;background:var(--grp);border-radius:18px}
+  .sum .f{align-items:flex-start} .sum .f svg{margin-top:2px} .sum .f b{display:block;font-weight:600;font-size:15px} .sum .f small{font-size:13px}
+  .sum .f .go{margin-left:auto;color:var(--l2);font-size:15px;align-self:center}
+  .two{display:flex;gap:10px;margin:16px 16px 20px} .two .save{margin:0;flex:1.4;width:auto} .two .tonal{flex:1;min-height:52px;border-radius:99px;background:var(--fill);font-weight:700;font-size:15px;display:flex;align-items:center;justify-content:center;gap:6px}
+  .dimmed{position:relative} .dimmed::after{content:"";position:absolute;inset:0;background:rgba(20,8,16,.28)}
+  .sheet{position:relative;margin-top:-26px;background:var(--bg);border-radius:28px 28px 0 0;padding:10px 0 18px;box-shadow:0 -10px 40px -12px rgba(0,0,0,.35);z-index:2}
+  .sheet::before{content:"";display:block;width:38px;height:5px;border-radius:9px;background:var(--sep);margin:0 auto 12px}
+  .sheet h4{margin:0 16px 4px;font-family:Unbounded,system-ui;font-weight:800;font-size:20px;letter-spacing:-.02em}
+  .sheet .sub{margin:0 16px 12px;color:var(--l2);font-size:14px}
+  .pr{display:flex;gap:12px;align-items:center;padding:10px 14px;min-height:60px} .pr+.pr{border-top:1px solid var(--sep)}
+  .pr .ic{width:44px;height:44px;border-radius:14px;background:var(--fill);display:grid;place-items:center;font-size:20px;flex:none}
+  .pr .ic.p{background:var(--p-bg);background-image:var(--p-grad)} .pr .ic img{width:34px;height:34px;object-fit:contain}
+  .pr .ic.ph1{background:radial-gradient(120% 70% at 70% 20%,#e0794f 0,#8a2f5a 45%,#2b1030 80%)} .pr .ic.ph2{background:radial-gradient(110% 80% at 30% 15%,#5f7fd6 0,#3a2f7a 50%,#160d2c 85%)} .pr .ic.ph3{background:radial-gradient(110% 80% at 60% 20%,#e7c35a 0,#a4572c 50%,#2c1510 85%)}
+  .pr b{display:block;font-weight:600;font-size:15px} .pr small{color:var(--l2);font-size:13px} .pr .go{margin-left:auto;color:var(--l2)}
+  .pr .ok{margin-left:auto;width:26px;height:26px;border-radius:99px;background:var(--label);color:var(--bg);display:grid;place-items:center;font-size:14px}
+  .search{margin:0 16px 8px;min-height:44px;border-radius:14px;background:var(--fill);display:flex;align-items:center;gap:8px;padding:0 12px;color:var(--l2);font-size:15px}
+  .offer{margin:12px 16px 0;border-radius:18px;background:var(--label);color:var(--bg);padding:12px 14px;display:flex;gap:12px;align-items:center;font-size:14px}
+  .offer b{display:block;font-size:15px} .offer button{margin-left:auto;min-height:38px;padding:0 14px;border-radius:99px;background:var(--bg);color:var(--label) !important;font-weight:700;font-size:14px;flex:none}
+  .grp{margin:0 16px;background:var(--grp);border-radius:18px}
+  .chips2{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
+  .mini{margin:0 16px;border-radius:22px;padding:14px 16px;background:var(--p-bg);background-image:var(--p-grad);color:var(--p-fg);display:flex;gap:12px;align-items:center}
+  .mini img{width:52px;height:52px;object-fit:contain} .mini .U{font-size:17px} .mini small{display:block;color:var(--p-muted);font-size:13px;margin-top:2px}
+  .warn{margin:10px 16px 0;font-size:13px;color:var(--l2);display:flex;gap:8px;align-items:flex-start}
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M13.2 5.3 11.8 6.7l4.3 4.3H4v2h12.1l-4.3 4.3 1.4 1.4L20 12z"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v4.6l3.3 3.3-1.4 1.4L11 12.4V7z"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M12 2a6 6 0 0 0-6 6v4.6L4 16v1h16v-1l-2-3.4V8a6 6 0 0 0-6-6zm-2.5 16.5a2.5 2.5 0 0 0 5 0z"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0zM8.5 18.4a3.5 3.5 0 0 1-2.5-6l2.6-2.6 1.4 1.4-2.6 2.6a1.5 1.5 0 0 0 2.1 2.1l2.6-2.6 1.4 1.4-2.6 2.6a3.5 3.5 0 0 1-2.4 1.1zm6.9-4.2L14 12.8l2.6-2.6a1.5 1.5 0 1 0-2.1-2.1L11.9 10.7 10.5 9.3l2.6-2.6a3.5 3.5 0 1 1 5 5z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zm-2 7v10h14V9z"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><path d="M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 19c0-3 3-5 6.5-5s6.5 2 6.5 5v1H2zm15 1v-1c0-1.6-.6-3-1.7-4 .4-.1.8-.1 1.2-.1 3 0 5.5 1.7 5.5 4.1v1z"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M9 3.5a1.5 1.5 0 0 1 3 0V11h1V5a1.5 1.5 0 0 1 3 0v6h1V7.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.7-2.3L3.3 15a1.6 1.6 0 0 1 2.4-2L8 15V6h1z"/></symbol>
+  <symbol id="swipe" viewBox="0 0 24 24"><path d="M4 11h12.2l-3.6-3.6L14 6l6 6-6 6-1.4-1.4 3.6-3.6H4z"/></symbol>
+<symbol id="pen" viewBox="0 0 24 24"><path d="M16.9 3.6a2 2 0 0 1 2.8 0l.7.7a2 2 0 0 1 0 2.8L9 18.5 4 20l1.5-5z"/></symbol>
+</svg>
+
+<div class="m" id="m">
+<div class="bar"><button onclick="document.getElementById('m').classList.toggle('dark')">Hell / Dunkel</button></div>
+<div class="grid">
+
+  <h3 class="s">1 · The builder is the card</h3>
+  <p class="s">No long form. The card is on top as people get it, and you tap the part you want to change: the drawing, the count, the words, the button. Each opens one small sheet. Under the card, everything that is not on the card, one row each, in plain words. The chips above the card show it at other moments.</p>
+
+  <div>
+    <div class="ph">
+      <div class="sb"><span>14:30</span><span>●●●</span></div>
+      <div class="top"><span class="cl"><svg class="i"><use href="#x"/></svg></span><b>Ankündigung</b></div>
+      <div class="scrub"><span class="chip on">Heute</span><span class="chip">Letzte Stunde</span><span class="chip">Bei null</span><span class="chip">EN</span></div>
+      <div class="pad"><div class="pc">
+          <div class="band"><div class="crew"><img class="o" src="../../../assets/images/illustrations/clock.png" alt=""></div><span class="pen" style="left:72px;top:0"><svg class="i"><use href="#pen"/></svg></span><button class="x" aria-label="Schließen"><svg class="i"><use href="#x"/></svg></button></div>
+          <div class="tx" style="position:relative"><div class="cd"><span class="U n tab">18</span><span class="U u">Tage</span></div><span class="pen" style="left:176px;top:14px"><svg class="i"><use href="#pen"/></svg></span><div class="U t">bis Silvester.</div><p>Schon einen Plan? Die Partys der Stadt.</p><span class="pen" style="right:0;top:62px"><svg class="i"><use href="#pen"/></svg></span></div>
+          <div style="position:relative;align-self:flex-start"><button class="pb">Zur Party <svg class="i"><use href="#arrow"/></svg></button><span class="pen" style="right:-34px;top:11px"><svg class="i"><use href="#pen"/></svg></span></div>
+        </div></div>
+      <div class="sum">
+        <div class="f"><svg class="i"><use href="#people"/></svg><div><b>Gäste in Chemnitz</b><small>Alle Versionen</small></div><span class="go">›</span></div>
+        <div class="f"><svg class="i"><use href="#cal"/></svg><div><b>Ab heute, 18 Uhr</b><small>Bis einen Tag nach dem Countdown</small></div><span class="go">›</span></div>
+        <div class="f"><svg class="i"><use href="#bell"/></svg><div><b>Mit Push zum Start</b><small>Geht an 412 Konten</small></div><span class="go">›</span></div>
+      </div>
+      <div class="two"><button class="tonal"><svg class="i"><use href="#bell"/></svg> An mich</button><button class="save">Veröffentlichen</button></div>
+    </div>
+    <div class="cap">The builder. The pencils mark what a tap changes.</div>
+  </div>
+
+  <div>
+    <div class="ph">
+      <div class="sb"><span>14:31</span><span>●●●</span></div>
+      <div class="dimmed">
+        <div class="top"><span class="cl"><svg class="i"><use href="#x"/></svg></span><b>Ankündigung</b></div>
+        <div class="pad" style="padding-bottom:40px"><div class="pc">
+          <div class="band"><div class="crew"><img class="o" src="../../../assets/images/illustrations/clock.png" alt=""></div><button class="x" aria-label="Schließen"><svg class="i"><use href="#x"/></svg></button></div>
+          <div class="tx" style="position:relative"><div class="cd"><span class="U n tab">18</span><span class="U u">Tage</span></div><div class="U t">bis Silvester.</div><p>Schon einen Plan? Die Partys der Stadt.</p></div>
+          <div style="position:relative;align-self:flex-start"><button class="pb">Zur Party <svg class="i"><use href="#arrow"/></svg></button></div>
+        </div></div>
+      </div>
+      <div class="sheet">
+        <h4>Text</h4>
+        <div class="form">
+          <div class="f"><em>Groß</em>bis Silvester.</div>
+          <div class="f"><em>Klein</em>Schon einen Plan? Die Partys der Stadt.</div>
+        </div>
+        <div class="lab">Englisch</div>
+        <div class="form">
+          <div class="f"><em>Groß</em>until New Year’s Eve.</div>
+          <div class="f"><em>Klein</em>Got a plan yet? The city’s parties.</div>
+        </div>
+        <div class="warn"><svg class="i"><use href="#clock"/></svg><span>Übersetzt von selbst. Tipp rein, wenn es nicht stimmt.</span></div>
+      </div>
+    </div>
+    <div class="cap">Tapped the words. The card above changes as you type; the English sits with its German.</div>
+  </div>
+
+  <h3 class="s">2 · It starts with what you want to say</h3>
+  <p class="s">"Neue Ankündigung" asks one thing. Each answer sets the drawing, the audience, the countdown and whether it can be closed, so most cards need two taps and a sentence. "Wie letztes Mal" copies an old one for the next year.</p>
+
+  <div>
+    <div class="ph">
+      <div class="sheet" style="margin-top:0;border-radius:34px 34px 0 0;box-shadow:none">
+        <h4>Was willst du sagen?</h4>
+        <div class="grp">
+          <div class="pr"><span class="ic p"><img src="../../../assets/images/illustrations/clock.png" alt=""></span><div><b>Ein Fest oder großer Abend</b><small>Mit Countdown, an Gäste</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic p"><img src="../../../assets/images/illustrations/mushroom-buddy.png" alt=""></span><div><b>Neues in der App</b><small>Nur für Versionen, die es haben</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic p"><img src="../../../assets/images/illustrations/stop-sign.png" alt=""></span><div><b>Ein Hinweis</b><small>Ohne ×, bleibt bis zum Ende</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic p"><img src="../../../assets/images/illustrations/brick-shop.png" alt=""></span><div><b>Etwas für Places</b><small>Steht bei ihnen auf „Heute“</small></div><span class="go">›</span></div>
+        </div>
+        <div class="lab">Wie letztes Mal</div>
+        <div class="grp">
+          <div class="pr"><span class="ic p"><img src="../../../assets/images/illustrations/clock.png" alt=""></span><div><b>bis Silvester.</b><small>Lief bis 1. Jan. 2026</small></div><span class="go">›</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">The first step of a new one</div>
+  </div>
+
+  <div>
+    <div class="ph">
+      <div class="sheet" style="margin-top:0;border-radius:34px 34px 0 0;box-shadow:none">
+        <h4>Bild</h4>
+        <div class="pics" style="flex-wrap:wrap">
+          <div class="pic on"><img src="../../../assets/images/illustrations/clock.png" alt=""></div><div class="pic"><img src="../../../assets/images/illustrations/mushroom-buddy.png" alt=""></div><div class="pic"><img src="../../../assets/images/illustrations/brick-shop.png" alt=""></div>
+          <div class="pic"><img src="../../../assets/images/illustrations/stop-sign.png" alt=""></div><div class="pic"><img src="../../../assets/images/illustrations/bus-stop.png" alt=""></div><div class="pic"><img src="../../../assets/images/illustrations/book-stack.png" alt=""></div>
+        </div>
+        <div class="lab">Countdown</div>
+        <div class="chips2"><span class="chip on">Zahl groß</span><span class="chip">Sticker</span><span class="chip">Ohne</span></div>
+        <div class="form" style="margin-top:10px"><div class="f"><em>Bis</em>Do., 31. Dez., 24 Uhr</div></div>
+      </div>
+    </div>
+    <div class="cap">Tapped the drawing or the count: pictures as tiles, the look as three chips</div>
+  </div>
+
+  <h3 class="s">3 · The button: pick where it leads</h3>
+  <p class="s">One sheet, two steps. First what kind of thing, then the thing itself from a list you can search. The address is never typed, except under "Eigener Link". The builder then shows the target by its name and picture, and warns when it ends before the card does.</p>
+
+  <div>
+    <div class="ph">
+      <div class="sheet" style="margin-top:0;border-radius:34px 34px 0 0;box-shadow:none">
+        <h4>Wohin führt der Knopf?</h4>
+        <div class="grp">
+          <div class="pr"><span class="ic"><svg class="i"><use href="#cal"/></svg></span><div><b>Ein Event</b><small>Seine Seite in der App</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic"><svg class="i"><use href="#people"/></svg></span><div><b>Ein Place</b><small>Seine Seite in der App</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic"><svg class="i"><use href="#link"/></svg></span><div><b>Eine Liste</b><small>Zum Beispiel alle Silvesterpartys</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic"><svg class="i"><use href="#hand"/></svg></span><div><b>Eine Seite der App</b><small>Entdecken, Karte, Wochenend-Drop …</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic"><svg class="i"><use href="#arrow"/></svg></span><div><b>Eigener Link</b><small>Eine Adresse im Netz oder ein Weg in der App</small></div><span class="go">›</span></div>
+          <div class="pr"><span class="ic"><svg class="i"><use href="#x"/></svg></span><div><b>Kein Knopf</b><small>Die Karte sagt alles</small></div><span class="go">›</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="cap">Step 1</div>
+  </div>
+
+  <div>
+    <div class="ph">
+      <div class="sheet" style="margin-top:0;border-radius:34px 34px 0 0;box-shadow:none">
+        <h4>Ein Event</h4>
+        <div class="search"><svg class="i"><use href="#link"/></svg> Silvester</div>
+        <div class="grp">
+          <div class="pr"><span class="ic ph1"></span><div><b>Silvester im Atomino</b><small>Do., 31. Dez., 22 Uhr · Atomino</small></div><span class="ok"><svg class="i"><use href="#arrow"/></svg></span></div>
+          <div class="pr"><span class="ic ph2"></span><div><b>Silvester-Quiz</b><small>Do., 31. Dez., 19 Uhr · Weltecho</small></div></div>
+          <div class="pr"><span class="ic ph3"></span><div><b>Neujahrsbrunch</b><small>Fr., 1. Jan., 11 Uhr · Emmas Onkel</small></div></div>
+        </div>
+        <div class="offer"><div><b>Countdown bis zum Start?</b>Do., 31. Dez., 22 Uhr</div><button>Übernehmen</button></div>
+      </div>
+    </div>
+    <div class="cap">Step 2. Picking an event offers its start as the countdown, in one tap.</div>
+  </div>
+
+  <div>
+    <div class="canvas" style="padding:14px 0">
+      <div class="lab" style="margin-top:0">Eine Seite der App</div>
+      <div class="chips2"><span class="chip on">Entdecken</span><span class="chip">Karte</span><span class="chip">Pläne</span><span class="chip">Wochenend-Drop</span><span class="chip">Listen</span><span class="chip">Überrasch mich</span><span class="chip">Mitteilungen</span></div>
+      <div class="lab">Für Places</div>
+      <div class="chips2"><span class="chip">Heute</span><span class="chip">Was kostet mitda?</span><span class="chip">Nachrichten an uns</span></div>
+    </div>
+    <div class="cap">Pages are a fixed set, per audience</div>
+  </div>
+  <div>
+    <div class="canvas" style="padding:14px 0">
+      <div class="lab" style="margin-top:0">Eigener Link</div>
+      <div class="form"><div class="f">https://www.kosmonaut-festival.de/tickets</div></div>
+      <div class="warn"><svg class="i"><use href="#link"/></svg><span>Öffnet sich im Browser der App. Eine Adresse von mitda.de öffnet die Seite in der App.</span></div>
+    </div>
+    <div class="cap">The only place an address is typed or pasted</div>
+  </div>
+
+  <h3 class="s">4 · Time in words, and a look before it goes out</h3>
+  <p class="s">Start and end are chips, with a date only when none fits. Before publishing, one sheet says what will happen. "An mich" sends the push to your own phone first.</p>
+
+  <div>
+    <div class="ph">
+      <div class="sheet" style="margin-top:0;border-radius:34px 34px 0 0;box-shadow:none">
+        <h4>Wann läuft sie?</h4>
+        <div class="lab" style="margin-top:6px">Start</div>
+        <div class="chips2"><span class="chip">Sofort</span><span class="chip on">Heute, 18 Uhr</span><span class="chip">Morgen früh</span><span class="chip">Datum</span></div>
+        <div class="lab">Ende</div>
+        <div class="chips2"><span class="chip">Mit dem Countdown</span><span class="chip on">Einen Tag danach</span><span class="chip">Nach einer Woche</span><span class="chip">Datum</span></div>
+        <div class="lab">Für wen</div>
+        <div class="seg"><b class="on">Gäste</b><b>Places</b></div>
+        <div class="chips2" style="margin-top:10px"><span class="chip on">Chemnitz</span><span class="chip">Alle Regionen</span></div>
+      </div>
+    </div>
+    <div class="cap">Tapped a row under the card</div>
+  </div>
+
+  <div>
+    <div class="ph">
+      <div class="sheet" style="margin-top:0;border-radius:34px 34px 0 0;box-shadow:none">
+        <h4>Das passiert</h4>
+        <div class="mini"><img src="../../../assets/images/illustrations/clock.png" alt=""><div><div class="U">18 Tage bis Silvester.</div><small>Öffnet: Silvester im Atomino</small></div></div>
+        <div class="sum" style="margin-top:12px">
+          <div class="f"><svg class="i"><use href="#people"/></svg><div><b>Heute ab 18 Uhr bei Gästen in Chemnitz</b><small>Oben in Entdecken, bis Fr., 1. Jan.</small></div></div>
+          <div class="f"><svg class="i"><use href="#bell"/></svg><div><b>Um 18 Uhr geht ein Push an 412 Konten</b><small>Der lässt sich nicht zurückholen</small></div></div>
+          <div class="f"><svg class="i"><use href="#clock"/></svg><div><b>Bei null: „Frohes Neues.“</b><small>Mit dem Knopf „Heimweg“</small></div></div>
+        </div>
+        <div class="noti"><div class="appic"><svg class="i"><use href="#hand"/></svg></div><div><b>18 Tage bis Silvester.</b><span>Schon einen Plan? Die Partys der Stadt.</span></div></div>
+        <button class="save">Veröffentlichen</button>
+      </div>
+    </div>
+    <div class="cap">The last step, instead of a yes/no question</div>
+  </div>
+
+  <h3 class="s">5 · The list</h3>
+  <p class="s">What is on now is on top as its card, then what is planned, then the past ones to copy.</p>
+  <div>
+    <div class="ph">
+      <div class="sb"><span>14:28</span><span>●●●</span></div>
+      <div class="U big" style="font-size:26px">Ankündigungen</div>
+      <div class="lab" style="margin-top:0">Läuft gerade</div>
+      <div class="mini"><img src="../../../assets/images/illustrations/stop-sign.png" alt=""><div><div class="U">Heute Nacht fährt keine Bahn.</div><small>Gäste · bis Mo., 4 Uhr</small></div></div>
+      <div class="lab">Geplant</div>
+      <div class="mini"><img src="../../../assets/images/illustrations/clock.png" alt=""><div><div class="U">bis Silvester.</div><small>Gäste · ab heute, 18 Uhr · mit Push</small></div></div>
+      <div class="lab">Vorbei</div>
+      <div class="grp" style="margin-bottom:18px">
+        <div class="pr"><span class="ic p"><img src="../../../assets/images/illustrations/bus-stop.png" alt=""></span><div><b>Der Heimweg kennt jetzt deinen Moment.</b><small>Lief bis 30. Nov.</small></div><span class="go">›</span></div>
+      </div>
+    </div>
+    <div class="cap">Admin → Mehr → Ankündigungen</div>
+  </div>
+
+</div>
+</div>

@@ -6,7 +6,7 @@ import { StyleSheet, View } from 'react-native';
 import { Icon } from '@/components/icon';
 import { Pop } from '@/components/motion';
 import { ThemedText } from '@/components/themed-text';
-import { brandArt, brandArtFor, colors, duration, type icons, photoBackdrop, radius, shadow, space, stickerTilt } from '@/constants/theme';
+import { brandArt, brandArtFor, colors, duration, type icons, type iconSize, photoBackdrop, radius, shadow, space, stickerTilt } from '@/constants/theme';
 import { t } from '@/i18n';
 import type { Strings } from '@/i18n/de';
 import { hashString } from '@/utils/hash';
@@ -54,6 +54,7 @@ export function Media({
   creditTop,
   dot = true,
   popMark,
+  mark: markSize = 'art',
   alt,
   children,
 }: {
@@ -78,6 +79,8 @@ export function Media({
   dot?: boolean;
   /** The category mark pops once on arrival (detail pages): brand art is the one thing that may overshoot. */
   popMark?: boolean;
+  /** The category mark's size on the brand art: smaller on a picture too small for the full one (a list's fan). */
+  mark?: keyof typeof iconSize;
   children?: ReactNode;
 }) {
   const n = hashString(seed);
@@ -113,7 +116,7 @@ export function Media({
             />
           ) : null}
           <Pop play={!!popMark} art>
-            <Icon name={mark} size="art" color={art.icon} />
+            <Icon name={mark} size={markSize} color={art.icon} />
           </Pop>
         </View>
       )}

@@ -1,10 +1,11 @@
 // Screenshot a page of the running dev server at a real phone width (headless Chrome alone never goes below ~500 px).
-// Run: node scripts/site-shot.mjs hallo out.png [--w 390] [--h 844] [--scale 2] [--y 1200] [--full] [--dark] [--reduce] [--wait 5000] [--ua iphone|android]
+// Run: node scripts/site-shot.mjs hello out.png [--w 390] [--h 844] [--scale 2] [--y 1200] [--full] [--dark] [--reduce] [--wait 5000] [--ua iphone|android]
 //   --scale device pixels per CSS pixel (393 × 852 at 3 is an iPhone's 1179 × 2556 screenshot)
-//   The path has no leading slash: Git Bash would turn "/hallo" into a Windows path.
+//   The path has no leading slash: Git Bash would turn "/hello" into a Windows path.
 //   --y     scroll the page's scroller to this offset first (sticky and scroll-linked motion show their real state)
-//   --ua    pose as that phone (pages that read the visitor's platform: /hallo/testflight)
+//   --ua    pose as that phone (pages that read the visitor's platform: /hello/testflight)
 //   --click press the first button or link with this text before the shot (a later step of a flow)
+//   --press press the nth..th controls with this accessible name, one after the other: --press "Zum Plan:0,2;Dein Plan" (an app flow; `;` between names)
 //   --full  one tall picture of the whole page (the viewport grows to the page; sticky things sit where they start)
 // One run at a time (a lock in the temp folder): two Chromes at once make Metro answer "Requiring unknown module".
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -14,7 +15,7 @@ import { setTimeout as sleep } from 'node:timers/promises';
 
 import { connect, launchChrome } from './lib/chrome.mjs';
 
-const [path = 'hallo', out = 'shot.png', ...rest] = process.argv.slice(2);
+const [path = 'hello', out = 'shot.png', ...rest] = process.argv.slice(2);
 const flag = (name) => rest.includes(`--${name}`);
 const num = (name, fallback) => (rest.includes(`--${name}`) ? Number(rest[rest.indexOf(`--${name}`) + 1]) : fallback);
 const [w, h, y, wait, scale] = [num('w', 390), num('h', 844), num('y', 0), num('wait', 5000), num('scale', 2)];
@@ -61,6 +62,22 @@ try {
   if (click) {
     await send('Runtime.evaluate', { expression: `[...document.querySelectorAll('[data-m=site] [role=button], [data-m=site] a')].find((e) => e.textContent.includes(${JSON.stringify(click)}))?.click()` });
     await sleep(2500);
+  }
+  // An app flow: press controls by their accessible name, in order, each with time to settle.
+  const press = rest.includes('--press') ? rest[rest.indexOf('--press') + 1] : '';
+  if (press) {
+    // --settle: how long each press gets (short, to catch a motion on its way).
+    const settle = rest.includes('--settle') ? Number(rest[rest.indexOf('--settle') + 1]) : 1300;
+    for (const step of press.split(';')) {
+      const [name, picks = '0'] = step.split(':');
+      for (const n of picks.split(',')) {
+        // A real pointer press at the control's middle (not `click()`): the app reads where it was tapped.
+        const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = [...document.querySelectorAll('[aria-label]')].filter((e) => e.getAttribute('aria-label').includes(${JSON.stringify(name)}))[${Number(n)}]; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()` });
+        if (result.value) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...result.value, button: 'left', clickCount: 1 });
+        await sleep(settle);
+      }
+    }
+    await sleep(settle);
   }
   // The page scrolls inside React Native's ScrollView, not the window: the tallest scrollable element is it. A site
   // page has the feed mounted underneath (the tabs), so look inside the site page when there is one.

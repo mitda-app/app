@@ -115,10 +115,13 @@ export function FollowButton({ name, gateName = name, style, render, ...target }
     const key = reachable && !!me && wants(me, 'places') ? 'followToast' : 'followToastQuiet';
     toast.show(name ? t(`social.crew.${key}Named`, { name }) : t(`social.crew.${key}`), { hand: true });
   });
-  const onPress = () => {
-    if (!gate('follow', gateName)) return;
+  const follow = () => {
     haptic.select();
     toggle();
+  };
+  // A guest's tap is kept: it follows once they are signed in.
+  const onPress = () => {
+    if (gate('follow', gateName, following ? undefined : follow)) follow();
   };
   return <FollowRow following={following} onPress={onPress} name={name} style={style} render={render} {...target} />;
 }
@@ -143,7 +146,8 @@ function FollowEither({ eventId, placeId, organizerId, name, style, render }: { 
     <FollowRow
       following={place || organizer}
       onPress={() => {
-        if (gate('follow', name)) router.push(`/follow?id=${eventId}` as Href);
+        const open = () => router.push(`/follow?id=${eventId}` as Href);
+        if (gate('follow', name, open)) open();
       }}
       style={style}
       render={render}

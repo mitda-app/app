@@ -31,9 +31,10 @@ const FONT_CSS = FONTS.map((f) => `@font-face{font-family:'${f.family}';src:url(
  * The page's language, before any script runs (W21): the visitor's choice (Einstellungen, `mitda.language` in
  * localStorage), else English for an English browser, else German. The server always renders German, so for any other
  * language the app renders fresh instead of hydrating German markup (which would fail and re-render all the same).
+ * A crawler stays German: Googlebot's browser says en-US, and search showed the English titles and copy.
  * src/i18n reads `<html lang>` back.
  */
-const PAGE_LANGUAGE = `try{var s=localStorage.getItem('mitda.language'),n=((navigator.languages&&navigator.languages[0])||navigator.language||'').slice(0,2).toLowerCase(),l=s==='de'||s==='en'?s:n==='en'?'en':'de';document.documentElement.lang=l;if(l!=='de')Object.defineProperty(globalThis,'__EXPO_ROUTER_HYDRATE__',{get:function(){return false},set:function(){}})}catch(e){}`;
+const PAGE_LANGUAGE = `try{var s=localStorage.getItem('mitda.language'),n=((navigator.languages&&navigator.languages[0])||navigator.language||'').slice(0,2).toLowerCase(),l=s==='de'||s==='en'?s:n==='en'&&!/bot|crawl|spider|google|lighthouse/i.test(navigator.userAgent)?'en':'de';document.documentElement.lang=l;if(l!=='de')Object.defineProperty(globalThis,'__EXPO_ROUTER_HYDRATE__',{get:function(){return false},set:function(){}})}catch(e){}`;
 
 /** Does the route's metadata include this tag? (`<meta name="robots">`, `<title>`.) */
 const has = (nodes: unknown, test: (node: ReactElement<{ name?: string }>) => boolean) =>

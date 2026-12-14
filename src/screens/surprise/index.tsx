@@ -441,7 +441,7 @@ export function Surprise() {
           ) : shown === undefined ? null : shown === null ? (
             <Animated.View style={fade}>
               <Message
-                icon="sleepy-blob"
+                icon="sleepy-bed"
                 title={tonight ? t('surprise.emptyTitle') : t('evening.emptyOn', { day: dayName(day, 'long') })}
                 body={tonight ? t('surprise.emptyBody') : undefined}
                 action={

@@ -1,30 +1,42 @@
 import { useQuery } from 'convex/react';
-import { reloadAppAsync } from 'expo';
 import * as Application from 'expo-application';
 import * as Linking from 'expo-linking';
-import { type Href } from 'expo-router';
+import { Redirect, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
+import { View } from 'react-native';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
+import { Button } from '@/components/button';
+import { Card } from '@/components/card';
 import { ListRow, Section, SwitchRow } from '@/components/form';
+import { Icon } from '@/components/icon';
 import { Appear } from '@/components/motion';
-import { ThemedText } from '@/components/themed-text';
-import { useToast } from '@/components/toast';
 import { Page } from '@/components/page';
 import { Segmented } from '@/components/segmented';
-import { useMe } from '@/hooks/use-me';
+import { ThemedText } from '@/components/themed-text';
+import { useToast } from '@/components/toast';
+import { colors, space } from '@/constants/theme';
+import { useAge } from '@/hooks/use-age';
+import { hasListings, useCity } from '@/hooks/use-city';
+import { useHomeStop } from '@/hooks/use-home';
+import { useInterests } from '@/hooks/use-interests';
+import { interestsOf, useMe } from '@/hooks/use-me';
 import { useGate } from '@/hooks/use-nudge';
 import { usePushSettings } from '@/hooks/use-push-settings';
 import { t } from '@/i18n';
+import { languageName } from '@/screens/account/edit';
+import { SignInWays } from '@/screens/account/sign-ins';
+import { InterestWall } from '@/screens/account/stickers';
 import { CrewVisibleSwitch, Following } from '@/screens/crew';
-import { SignOff } from '@/screens/account/sign-off';
+import { LessList } from '@/screens/feed/why-sheet';
 import { MyLists } from '@/screens/list';
 import { CONTACT } from '@/screens/site/shell';
 import { countingOn, saveCounting } from '@/utils/counting';
+import { formatBirth } from '@/utils/format';
 import { haptic, setHapticsEnabled } from '@/utils/haptics';
+import { hapticsOn, saveAppearance, savedAppearance, savedLanguage, saveHaptics, type Appearance } from '@/utils/prefs';
 import { resetTips } from '@/utils/tips';
-import { hapticsOn, saveAppearance, savedAppearance, savedLanguage, saveHaptics, saveLanguage, type Appearance, type Language } from '@/utils/prefs';
 
 export const FollowingScreen = () => (
   <Page title={t('social.crew.following')}>
@@ -38,8 +50,17 @@ export const SavedScreen = () => (
   </Page>
 );
 
-// The sender address from docs/tech/AUTH.md; the legal pages name it too (src/screens/legal).
 const native = process.env.EXPO_OS !== 'web';
+
+/** A row's value at its end, one line, as in the system's settings: every row of a group then has the same height. */
+export const value = (text?: string) =>
+  text ? (
+    <ThemedText tone="secondaryLabel" numberOfLines={1} style={{ flexShrink: 1, maxWidth: '50%' }}>
+      {text}
+    </ThemedText>
+  ) : null;
+
+export const appearanceName = (appearance: Appearance) => t(`settings.${appearance}`);
 
 /** The phone's notification settings for mitda: on Android its own page (app info is two taps further), else the app's settings. */
 const openNotificationSettings = () =>
@@ -47,157 +68,213 @@ const openNotificationSettings = () =>
     ? Linking.sendIntent('android.settings.APP_NOTIFICATION_SETTINGS', [{ key: 'android.provider.extra.APP_PACKAGE', value: Application.applicationId ?? '' }]).catch(() => Linking.openSettings())
     : Linking.openSettings();
 
-const PUSH_ICON = { drop: 'drop', plans: 'plans', places: 'place', morning: 'morning' } as const;
-const phoneSettings = <ListRow key="phone" icon="bell" title={t('settings.systemNotifications')} subtitle={t('settings.systemNotificationsHint')} accessory="external" onPress={openNotificationSettings} />;
+const PUSH_ICON = { drop: 'drop', plans: 'plans', places: 'place', morning: 'morning', news: 'bell' } as const;
 
 /**
- * Einstellungen: what this phone shows and does (appearance, language, haptics; kept on the device), what reaches you
- * (the four kinds of push, the system's notification settings), what your crew sees, then the legal pages and a way to reach us.
+ * Konto → "Für dich" (/for-you): everything that decides what the person is shown. Their interests and what they
+ * turned down (an account's), then age, home and region (the device's, so guests have them too), then what the crew
+ * sees of them.
  */
-export function SettingsScreen() {
+export function ForYouScreen() {
   const me = useMe();
-  const gate = useGate();
-  const toast = useToast();
   const crew = useQuery(api.crew.list, me ? {} : 'skip');
-  const push = usePushSettings(me);
-  const [appearance, setAppearance] = useState(savedAppearance);
-  const [haptics, setHaptics] = useState(hapticsOn);
-  const [counting, setCounting] = useState(countingOn);
-  // Texts and date formats are read once at startup, so a new language means a quick restart.
-  const setLanguage = (value: Language) => {
-    saveLanguage(value);
-    if (native) reloadAppAsync().catch(() => {});
-    else window.location.reload();
-  };
-
+  const { birth } = useAge();
+  const { home } = useHomeStop();
+  const { slug, city, cities } = useCity();
+  // Only once there is a second region to switch to. Counted like the region sheet lists them (`RegionSheet`).
+  const regions = (cities ?? []).filter((c) => c.slug === slug || hasListings(c)).length;
+  const guest = useInterests().picked;
   return (
-    <Page title={t('account.settings')}>
-      {/* What is there on opening is simply there; only the crew switch, which loads a moment later, fades in. */}
+    <Page title={t('konto.you')} subtitle={me ? t('konto.youNote') : undefined}>
+      {/* What is there on opening is simply there; only what loads a moment later fades in. */}
       <LayoutAnimationConfig skipEntering>
-        {native ? (
-          <Section bare title={t('settings.appearance')}>
-            <Segmented<Appearance>
-              options={[
-                { value: 'system', label: t('settings.system') },
-                { value: 'light', label: t('settings.light') },
-                { value: 'dark', label: t('settings.dark') },
-              ]}
-              value={appearance}
-              onChange={(value) => {
-                setAppearance(value);
-                saveAppearance(value);
-              }}
-            />
-          </Section>
-        ) : null}
-
-        <Section bare title={t('settings.language')} footer={t('settings.languageHint')}>
-          <Segmented<Language>
-            options={[
-              { value: 'system', label: t('settings.system') },
-              // Each language in its own name, so it can be found from the other one.
-              { value: 'de', label: 'Deutsch' },
-              { value: 'en', label: 'English' },
-            ]}
-            value={savedLanguage()}
-            onChange={setLanguage}
-          />
+        {/* A guest's picks live on this phone; the interest poster changes them (it never opens by itself). */}
+        {me ? <InterestWall interests={interestsOf(me)} /> : me === null ? <InterestWall interests={guest} href={'/start' as Href} /> : null}
+        {/* "Weniger davon": what they turned down on a pick, each to take back. Nothing without any. */}
+        {me ? <LessList /> : null}
+        <Section footer={t('konto.homeNote')}>
+          {/* Changing and removing both happen in the sheets. */}
+          <ListRow icon="calendar" title={t('account.age')} trailing={value(birth ? formatBirth(birth) : t('account.ageUnset'))} href={'/age' as Href} />
+          <ListRow icon="home" title={t('account.home')} trailing={value(home?.name ?? t('account.ageUnset'))} href={'/home' as Href} />
+          {regions >= 2 ? <ListRow icon="where" title={t('account.region')} trailing={value(city?.name)} href={'/region' as Href} /> : null}
         </Section>
-
-        {/* Push only: the web has none, so nothing to switch there. */}
-        {native ? (
-          <Section title={t('settings.notifications')}>
-            {/* The phone doesn't allow notifications: the reason and the way out lead, the switches keep their state but can't be moved. */}
-            {push.off ? <ListRow key="off" above={<ThemedText>{t('common.pushOff')}</ThemedText>} /> : null}
-            {push.off ? phoneSettings : null}
-            {push.kinds.map((kind) =>
-              // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
-              me === null ? (
-                <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('push')} />
-              ) : (
-                <SwitchRow
-                  key={kind}
-                  icon={PUSH_ICON[kind]}
-                  label={t(`notifications.${kind}.label`)}
-                  hint={t(`notifications.${kind}.hint`)}
-                  value={push.on(kind)}
-                  disabled={push.off || push.loading}
-                  onValueChange={(on) => push.set(kind, on).catch(() => toast.show(t('common.error')))}
-                />
-              ),
-            )}
-            {push.off ? null : phoneSettings}
-          </Section>
-        ) : null}
-
-        {native ? (
-          <Section>
-            <SwitchRow
-              icon="haptics"
-              label={t('settings.haptics')}
-              hint={t('settings.hapticsHint')}
-              value={haptics}
-              onValueChange={(on) => {
-                setHaptics(on);
-                saveHaptics(on);
-                setHapticsEnabled(on);
-              }}
-            />
-          </Section>
-        ) : null}
-        {/* Web too: the welcome card is there as well. */}
-        <Section>
-          <ListRow
-            icon="repeat"
-            title={t('settings.tipsReset')}
-            subtitle={t('settings.tipsResetHint')}
-            accessory={null}
-            onPress={() => {
-              resetTips();
-              haptic.success();
-              toast.show(t('settings.tipsResetDone'));
-            }}
-          />
-        </Section>
-
-        {/* The objection to being counted (Art. 21 GDPR, docs/tech/NUMBERS.md): on the device, so guests have it too. */}
-        <Section>
-          <SwitchRow
-            icon="chart"
-            label={t('privacy.counting.label')}
-            hint={t('privacy.counting.hint')}
-            value={counting}
-            onValueChange={(on) => {
-              setCounting(on);
-              saveCounting(on);
-            }}
-          />
-        </Section>
-
         {crew ? (
           <Appear>
-            <Section title={t('social.crew.title')}>
+            <Section>
               <CrewVisibleSwitch visible={crew.visible} />
             </Section>
           </Appear>
         ) : null}
-
-        {/* Slides down to make room for it. */}
-        <Appear>
-          <Section title={t('settings.legal')}>
-            <ListRow icon="idCard" title={t('settings.imprint')} href={'/legal/imprint' as Href} />
-            <ListRow icon="shield" title={t('settings.privacy')} href={'/legal/privacy' as Href} />
-            <ListRow icon="terms" title={t('settings.terms')} href={'/legal/terms' as Href} />
-            <ListRow icon="partnerTerms" title={t('settings.partners')} href={'/legal/partners' as Href} />
-            <ListRow icon="thanks" title={t('settings.credits')} href={'/legal/credits' as Href} />
-            <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} accessory="external" href={`mailto:${CONTACT}`} />
-          </Section>
-        </Appear>
-        {/* The very end: the city it is made in, and the version. */}
-        <Appear>
-          <SignOff />
-        </Appear>
       </LayoutAnimationConfig>
+    </Page>
+  );
+}
+
+/**
+ * Konto → "Mitteilungen" (/notifications): the five kinds of push. When the phone doesn't allow notifications, the
+ * reason and the way out lead as one box with one button, and the switches keep their state but can't be moved.
+ * Push only: the web has none.
+ */
+export function NotificationsScreen() {
+  const me = useMe();
+  const gate = useGate();
+  const toast = useToast();
+  const push = usePushSettings(me);
+  if (!native) return <Redirect href={'/account' as Href} />;
+  return (
+    <Page title={t('konto.push')}>
+      <LayoutAnimationConfig skipEntering>
+        {push.off ? (
+          <Appear>
+            <Card style={{ flexDirection: 'row' }}>
+              <Icon name="warning" size="button" color={colors.destructive} />
+              <View style={{ flex: 1, gap: space.md, alignItems: 'flex-start' }}>
+                <View style={{ gap: space.xxs }}>
+                  <ThemedText variant="headline">{t('konto.pushOffTitle')}</ThemedText>
+                  <ThemedText tone="secondaryLabel">{t('konto.pushOffBody')}</ThemedText>
+                </View>
+                <Button variant="tonal" icon="external" label={t('konto.pushAllow')} onPress={openNotificationSettings} />
+              </View>
+            </Card>
+          </Appear>
+        ) : null}
+        <Section>
+          {push.kinds.map((kind) =>
+            // Pushes go to accounts: guests get the sign-in sheet instead of a switch that can't be saved.
+            me === null ? (
+              <ListRow key={kind} icon={PUSH_ICON[kind]} title={t(`notifications.${kind}.label`)} subtitle={t(`notifications.${kind}.hint`)} onPress={() => gate('push')} />
+            ) : (
+              <SwitchRow
+                key={kind}
+                icon={PUSH_ICON[kind]}
+                label={t(`notifications.${kind}.label`)}
+                hint={t(`notifications.${kind}.hint`)}
+                value={push.on(kind)}
+                disabled={push.off || push.loading}
+                onValueChange={(on) => push.set(kind, on).catch(() => toast.show(t('common.error')))}
+              />
+            ),
+          )}
+        </Section>
+        {push.off ? null : (
+          <Section>
+            <ListRow icon="bell" title={t('settings.systemNotifications')} subtitle={t('settings.systemNotificationsHint')} accessory="external" onPress={openNotificationSettings} />
+          </Section>
+        )}
+      </LayoutAnimationConfig>
+    </Page>
+  );
+}
+
+/**
+ * Konto → "App" (/app-settings): what this phone shows and does, kept on the device, so guests have it too: appearance,
+ * language (its sheet asks before the restart), haptics, the hints, and the objection to being counted (Art. 21 GDPR,
+ * docs/tech/NUMBERS.md).
+ */
+export function AppScreen() {
+  const toast = useToast();
+  const [appearance, setAppearance] = useState(savedAppearance);
+  const [haptics, setHaptics] = useState(hapticsOn);
+  const [counting, setCounting] = useState(countingOn);
+  return (
+    <Page title={t('konto.app')}>
+      {native ? (
+        <Section bare title={t('settings.appearance')}>
+          <Segmented<Appearance>
+            options={[
+              { value: 'system', label: t('settings.system') },
+              { value: 'light', label: t('settings.light') },
+              { value: 'dark', label: t('settings.dark') },
+            ]}
+            value={appearance}
+            onChange={(next) => {
+              setAppearance(next);
+              saveAppearance(next);
+            }}
+          />
+        </Section>
+      ) : null}
+      <Section>
+        <ListRow icon="language" title={t('settings.language')} trailing={value(languageName(savedLanguage()))} href={'/language' as Href} />
+        {native ? (
+          <SwitchRow
+            icon="haptics"
+            label={t('settings.haptics')}
+            hint={t('settings.hapticsHint')}
+            value={haptics}
+            onValueChange={(on) => {
+              setHaptics(on);
+              saveHaptics(on);
+              setHapticsEnabled(on);
+            }}
+          />
+        ) : null}
+        {/* Web too: the welcome card is there as well. */}
+        <ListRow
+          icon="repeat"
+          title={t('settings.tipsReset')}
+          subtitle={t('settings.tipsResetHint')}
+          accessory={null}
+          onPress={() => {
+            resetTips();
+            haptic.success();
+            toast.show(t('settings.tipsResetDone'));
+          }}
+        />
+      </Section>
+      <Section>
+        <SwitchRow
+          icon="chart"
+          label={t('privacy.counting.label')}
+          hint={t('privacy.counting.hint')}
+          value={counting}
+          onValueChange={(on) => {
+            setCounting(on);
+            saveCounting(on);
+          }}
+        />
+      </Section>
+    </Page>
+  );
+}
+
+/**
+ * Konto → "Konto & Daten" (/account-data): how you get into this account and adding another way in, the account's data
+ * as a file, then the two ways out, together and last: Abmelden, and Konto löschen as the page's red closing line.
+ * Signed out (after "Abmelden" here, or opened by its address): back to Konto.
+ */
+export function AccountDataScreen() {
+  const me = useMe();
+  const router = useRouter();
+  if (me === null) return <Redirect href={'/account' as Href} />;
+  return (
+    <Page title={t('konto.data')}>
+      <LayoutAnimationConfig skipEntering>
+        <SignInWays />
+        <Section>
+          <ListRow icon="file" title={t('privacy.data.row')} subtitle={t('privacy.data.rowHint')} href={'/my-data' as Href} />
+        </Section>
+        <Section>
+          <ListRow icon="signOut" title={t('account.signOut')} href={'/sign-out' as Href} />
+        </Section>
+        <Button variant="plain" tone="destructive" icon="trash" label={t('account.delete')} onPress={() => router.push('/delete-account' as Href)} />
+      </LayoutAnimationConfig>
+    </Page>
+  );
+}
+
+/** Konto → "Rechtliches & Kontakt" (/legal): the legal pages and the address to reach us. */
+export function LegalScreen() {
+  return (
+    <Page title={t('settings.legal')}>
+      <Section>
+        <ListRow icon="idCard" title={t('settings.imprint')} href={'/legal/imprint' as Href} />
+        <ListRow icon="shield" title={t('settings.privacy')} href={'/legal/privacy' as Href} />
+        <ListRow icon="terms" title={t('settings.terms')} href={'/legal/terms' as Href} />
+        <ListRow icon="partnerTerms" title={t('settings.partners')} href={'/legal/partners' as Href} />
+        <ListRow icon="thanks" title={t('settings.credits')} href={'/legal/credits' as Href} />
+        <ListRow icon="mail" title={t('settings.contact')} subtitle={CONTACT} accessory="external" href={`mailto:${CONTACT}`} />
+      </Section>
     </Page>
   );
 }

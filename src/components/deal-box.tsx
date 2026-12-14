@@ -20,7 +20,7 @@ import { brandSurface, colors, control, ease, glint, radius, selectFade, space, 
 import { useAge } from '@/hooks/use-age';
 import { useKept } from '@/hooks/use-kept';
 import { useNow } from '@/hooks/use-now';
-import { useGate, useNudge } from '@/hooks/use-nudge';
+import { useGate } from '@/hooks/use-nudge';
 import { dealState } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { dealTerms, setOffer } from '@/screens/redeem/offer';
@@ -34,7 +34,6 @@ import { perkText } from '@convex/lib/perk';
 type Deal = NonNullable<NonNullable<FunctionReturnType<typeof api.places.get>>['deal']>;
 export type Tier = { minGroupSize: number; perk: string; condition?: string | null; price?: number | null; regularPrice?: number | null };
 
-const NUDGE_DELAY = 1500;
 const web = process.env.EXPO_OS === 'web';
 // `again` is a night ('2026-12-01'): read as UTC so the date never shifts.
 
@@ -46,7 +45,6 @@ const web = process.env.EXPO_OS === 'web';
  * sign-in first, then the group-size sheet.
  */
 export function useDealClaim(deal: Deal | null | undefined) {
-  const nudge = useNudge();
   const gate = useGate();
   const router = useRouter();
   const pathname = usePathname();
@@ -59,12 +57,6 @@ export function useDealClaim(deal: Deal | null | undefined) {
   const locked = age === undefined && deal?.ageMin != null;
   const open = !!deal && !!shown && !locked;
   const standing = useKept(useQuery(api.redemptions.forDeal, open ? { dealId: deal._id, now: queryClock(now) } : 'skip'), `${deal?._id}${isAuthenticated}`);
-  // A moment after the deal is on screen, so it's seen before the sheet asks.
-  useEffect(() => {
-    if (!open) return;
-    const timer = setTimeout(() => nudge('deal'), NUDGE_DELAY);
-    return () => clearTimeout(timer);
-  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps -- once per deal shown
   if (!deal || !shown) return null;
 
   const tiers = shown.deal.tiers;
@@ -73,7 +65,10 @@ export function useDealClaim(deal: Deal | null | undefined) {
   const wait = redeemable ? null : startsInMin(deal, now);
   const days = formatWeekdays(deal.validWeekdays);
   const claim = () => {
-    if (!gate('deal')) return;
+    // A guest gets the sign-in sheet with the deal on it, and the group-size sheet once signed in.
+    if (gate('deal', { title: shown.deal.title }, toSheet)) toSheet();
+  };
+  const toSheet = () => {
     learn('deal');
     setOffer({ dealId: deal._id, title: shown.deal.title, tiers, terms, finePrint: deal.finePrint });
     // The page goes along: opened again without the deal (a reload), the sheet leads back to it.
@@ -286,7 +281,7 @@ export function DealMark({ minGroupSize, onDeal }: { minGroupSize: number; onDea
  * regular one small and struck under it. In the claim sheet they are the picker (owner, 2026-12-01): `picked` is the
  * tier the group gets (it turns plum), the tiers above `reach` are dimmed, and tapping one sets the group to its size.
  * `cheer`: a new number above 0 plays "Ganze Bande" on the picked row (a light sweeps it, its mark dips and settles).
- * @use The tiers of a deal: on a page (`DealBox`, `DealPreview`) and in the claim sheet (with `picked`, `reach`, `onPick`, `cheer`).
+ * @use The tiers of a deal: on a page (`DealBox`, `DealPreview`), in the claim sheet (with `picked`, `reach`, `onPick`, `cheer`) and, the first tier alone, in the map's preview.
  * @not Other rows (`Section` + `ListRow`). A deal's first tier on a card (`DealHem`, `DealLine`).
  * @limit `onPick` fires no haptic: the caller gives the tap its one selection haptic, as the stepper beside it does, and plays `haptic.crowd` with `cheer`.
  */

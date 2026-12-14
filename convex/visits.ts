@@ -11,6 +11,7 @@ import {
   type MutationCtx,
   type QueryCtx,
 } from "./_generated/server";
+import { townName } from "./cities";
 import { noteMates, openMates } from "./crew";
 import { authUserId, requireUser } from "./lib/access";
 import { imageFor } from "./lib/images";
@@ -38,6 +39,7 @@ import {
   PUSH_HOUR,
   pushes,
   ratingV,
+  revierOf,
   stronger,
   sure,
   thingKey,
@@ -245,6 +247,50 @@ export const pending = query({
       sure: sure(c.hint),
       mates: mates[i],
     }));
+  },
+});
+
+/**
+ * "Dein Revier" in Konto (since 1.47): the places the account was at, the last one first, each with the last event it
+ * was at there (`lastTitle`, null after only a deal or when that event is gone) and its night (`lastDay`), plus how
+ * many nights out and group deals in all. Read from the `visits` rows, which are kept three years: a row counts when
+ * it was answered with anything but "War nicht da", or its sign was sure (`wasThere`). A place that is no longer
+ * published is left out of the list. Null signed out. Pictures as on a feed card (`imageFor`).
+ */
+export const revier = query({
+  args: {},
+  handler: async (ctx) => {
+    const userId = await authUserId(ctx);
+    if (!userId) return null;
+    // shortcut: the newest 500 rows (years of going out); page it when somebody gets there.
+    const rows = await ctx.db
+      .query("visits")
+      .withIndex("by_user_day", (q) => q.eq("userId", userId))
+      .order("desc")
+      .take(500);
+    const { places, nights, deals } = revierOf(rows);
+    const listed = await Promise.all(
+      places.slice(0, 60).map(async (p) => {
+        const place = await ctx.db.get(p.placeId as Id<"places">);
+        if (place?.status !== "published") return null;
+        const event = p.lastEvent?.eventId
+          ? await ctx.db.get(p.lastEvent.eventId)
+          : null;
+        return {
+          ...(await imageFor(ctx, place)),
+          placeId: place._id,
+          cityId: place.cityId,
+          name: place.name,
+          town: await townName(ctx, place),
+          categories: place.categories,
+          nights: p.nights,
+          loved: p.loved,
+          lastDay: event ? p.lastEvent!.day : p.lastDay,
+          lastTitle: event?.title ?? null,
+        };
+      }),
+    );
+    return { places: listed.filter((p) => p !== null), nights, deals };
   },
 });
 

@@ -44,7 +44,9 @@ function useKeyboardHeight(on: boolean) {
  * No Cancel button: swiping down is cancel. Web has no swipe, so it gets the close button. `closable`: the close button
  * on iOS and Android too, for the one sheet that stays open over a live page (the map's Place preview), where nothing
  * else on screen says how it goes away.
- * iOS: no ScrollView, it would collapse the measured height of a fit-to-content sheet. Android and web routes: the sheet
+ * iOS: no ScrollView while the sheet fits, it would collapse the measured height of a fit-to-content sheet. A sheet
+ * that grows past the screen (many options, large text) takes the screen's height instead and scrolls everything above
+ * its actions, which stay pinned: nothing is ever cut off out of reach. Android and web routes: the sheet
  * draws its own frame (M3 handle, system bar insets; web: scrim and card), never grows past the screen and the keyboard,
  * and scrolls everything above the actions, so the main button stays in reach at any text size.
  * @use The whole body of a sheet route (its screen uses `sheetScreenOptions`), or of a `SheetHost` in the dashboard. One per sheet.
@@ -88,6 +90,10 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight(framed && os === 'android');
+  // Unframed (iOS, a BottomSheet): taller than the screen can show. Stays once true, so the sheet doesn't flip back and
+  // forth around the limit; the content mounts again once when it turns (it moves into the scroller).
+  const room = height - insets.top - sheetFrame.gap;
+  const [tall, setTall] = useState(false);
 
   const closeButton =
     os === 'web' || closable ? <IconButton icon="close" label={t('common.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
@@ -134,6 +140,7 @@ export function Sheet({
   if (!framed) {
     return (
       <View
+        onLayout={tall ? undefined : (e) => e.nativeEvent.layout.height > room && setTall(true)}
         style={{
           ...column,
           padding: space.xl,
@@ -142,10 +149,18 @@ export function Sheet({
           paddingBottom: glassSheet ? space.lg : space.xl,
           // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
           backgroundColor: glassSheet ? undefined : colors.background,
+          // A set height, not a limit: the scroller inside takes what is left of it and cannot collapse.
+          ...(tall && { height: room }),
         }}>
         {/* Nothing of ours behind the content on a glass sheet (owner, 2026-12-09): the system's Liquid Glass is the surface. */}
         {closeButton}
-        {top}
+        {tall ? (
+          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+            {top}
+          </ScrollView>
+        ) : (
+          top
+        )}
         {bottom}
       </View>
     );

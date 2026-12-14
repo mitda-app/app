@@ -2,10 +2,12 @@
  * When the sign-in nudge may show (docs/tech/AUTH.md "Nudge"). Pure, so it's testable; storage lives in guest.ts.
  * At most once per app session; "Später" snoozes that trigger for 7 days; two dismissals in a row pause all for 30.
  */
+import { ASK_TRIGGERS, type AskTrigger } from '../../convex/lib/pulse.ts';
 import { DAY } from '../../convex/lib/time.ts';
 
-export type NudgeTrigger = 'vote' | 'deal' | 'plan' | 'round' | 'save' | 'follow' | 'less' | 'visit' | 'push';
-export const NUDGE_TRIGGERS: NudgeTrigger[] = ['vote', 'deal', 'plan', 'round', 'save', 'follow', 'less', 'visit', 'push'];
+// One list with the backend, which counts the sheet per trigger (convex/lib/pulse.ts `ASK_STEPS`).
+export type NudgeTrigger = AskTrigger;
+export const NUDGE_TRIGGERS: readonly NudgeTrigger[] = ASK_TRIGGERS;
 export type NudgeState = { snooze?: Partial<Record<NudgeTrigger, number>>; streak?: number; pausedUntil?: number };
 
 export const canNudge = (s: NudgeState, trigger: NudgeTrigger, now: number) =>

@@ -20,6 +20,7 @@ import { EventTile } from '../../facts/event';
 import { Actions, NotFound, PageSkeleton } from '../../page';
 import { DiscardSheet, ReasonSheet, useRowAction } from '../actions';
 import { AdminScreen, DetailTitle, dots, type PaneProps } from '../panes';
+import { TipSection } from '../tip';
 
 type Extra = NonNullable<FunctionReturnType<typeof api.program.event>>;
 
@@ -143,6 +144,7 @@ export function EventPane({ id, done }: PaneProps) {
           onPress={go(`/manage/admin/event-rank/${e._id}`)}
         />
       </Section>
+      <TipSection kind="event" id={e._id} />
       <Section title={p('links')}>
         {e.placeId ? <ListRow icon="place" title={p('place')} onPress={go(`/manage/admin/place/${e.placeId}`)} /> : null}
         {e.organizerId ? <ListRow icon="store" title={t('manage.admin.openVenue')} onPress={go(`/manage/admin/organizer/${e.organizerId}`)} /> : null}

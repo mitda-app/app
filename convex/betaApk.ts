@@ -1,4 +1,4 @@
-// The Android beta APK on /hallo/testflight lives in file storage (EXPO_PUBLIC_ANDROID_APK_URL). Admin key only, from the
+// The Android beta APK on /hello/testflight lives in file storage (EXPO_PUBLIC_ANDROID_APK_URL). Admin key only, from the
 // CLI: `npx convex run betaApk:uploadUrl`, POST the file there with Content-Type application/vnd.android.package-archive,
 // then `npx convex run betaApk:url '{"storageId":"…"}'` gives the public URL.
 import { v } from 'convex/values';

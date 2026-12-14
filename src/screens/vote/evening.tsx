@@ -49,7 +49,7 @@ export function StopRow({ stop, n }: { stop: Stop; n: number }) {
       style={{ minHeight: touchTarget, flexDirection: 'row', alignItems: 'center', gap: space.md }}>
       <View style={{ width: planCard.thumb, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
         {/* As the options' thumbs: a stock photo's credit is unreadable this small, so those get the brand art. */}
-        <Media image={stop.noImage || stop.credit ? null : stop.image} crop={stop.crop} kind={stop.kind} seed={stop._id} categories={stop.categories} aspect={1} />
+        <Media image={stop.noImage || stop.credit?.license ? null : stop.image} crop={stop.crop} kind={stop.kind} seed={stop._id} categories={stop.categories} aspect={1} />
       </View>
       <View style={{ flex: 1, gap: space.xs }}>
         <ThemedText variant="subhead" tone="secondaryLabel" style={[body, { fontVariant: ['tabular-nums'] }]}>

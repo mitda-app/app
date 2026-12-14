@@ -106,19 +106,24 @@ export function useSave({ kind, id, name }: Item) {
   const toggle = useToggle();
   const saved = !!lists?.some((l) => l.has);
 
+  const open = () => router.push(`/save?kind=${kind}&id=${id}` as Href);
   const pick = () => {
-    if (gate('save', name)) router.push(`/save?kind=${kind}&id=${id}` as Href);
+    if (gate('save', name, open)) open();
   };
-  const press = () => {
-    if (!gate('save', name) || !lists) return;
-    // Saved on another list only: the default-list toggle would add it a second time instead of taking it out.
-    if (saved && !lists[0].has) return pick();
+  const save = () => {
     haptic.select();
     // A refusal (a full list) rolls the icon back; the toast names the reason.
     toggle({ kind, id }).catch((e) => {
       haptic.error();
       toast.show(errorText(e));
     });
+  };
+  const press = () => {
+    // A guest's tap is kept: it is saved to the default list once they are signed in.
+    if (!gate('save', name, save) || !lists) return;
+    // Saved on another list only: the default-list toggle would add it a second time instead of taking it out.
+    if (saved && !lists[0].has) return pick();
+    save();
   };
   return { saved, press, pick };
 }

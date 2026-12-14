@@ -84,9 +84,21 @@ export function takePendingInvite() {
   return Number(until) > Date.now() ? path : undefined;
 }
 
+// The crew link a signed-out visitor last opened: Konto's stage names whose it is ("Lena ist schon mitda.").
+export const invitedBy = () => store.get('mitda.invitedBy') || undefined;
+export const saveInvitedBy = (token: string) => store.set('mitda.invitedBy', token);
+
 // Sign-in nudge snoozes (src/utils/nudge.ts).
 export const nudgeState = () => store.json('mitda.nudge', {});
 export const saveNudgeState = (state: object) => store.set('mitda.nudge', JSON.stringify(state));
+
+// What a guest picked on the interest poster (src/screens/start), before any account: category keys. `undefined`:
+// never asked. Not reactive: components read it through src/hooks/use-interests.ts.
+export function savedInterests(): string[] | undefined {
+  const list = store.json<string[] | null>('mitda.interests', null);
+  return Array.isArray(list) ? list.filter((c) => typeof c === 'string') : undefined;
+}
+export const saveInterests = (interests: string[]) => store.set('mitda.interests', JSON.stringify(interests));
 
 // Plans this device made or opened, newest first, so the Pläne tab works without an account (convex/plans.ts `mine`).
 export const rememberedPlans = () => store.json<string[]>('mitda.plans', []);

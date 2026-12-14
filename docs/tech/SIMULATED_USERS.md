@@ -40,7 +40,7 @@ It talks to the backend in `.env.local` (the test backend), so personas make rea
 | `tim` | 21, can't decide | Let the app plan the whole evening |
 | `sandra` | 45, runs a bar | Get her weekly Kneipenquiz into the app |
 
-Start the personas at `?from=link`: a browser that has never seen the feed is sent from `/` to the start page `/hallo` ([SITE.md](SITE.md)). For a voter, make a plan first and give the agent `/v/<token>`.
+Start the personas at `?from=link`: a browser that has never seen the feed is sent from `/` to the start page `/hello` ([SITE.md](SITE.md)). For a voter, make a plan first and give the agent `/v/<token>`.
 
 **Brief for each agent:** who they are and the goal (above), the driver commands, "act like this person: impatient, no insider knowledge, read only what is on screen; look at the screenshots (Read the png)", a budget of about 40 commands, and the report: for every problem, how bad (blocker / confusing / polish), the screen (url), what they did, what they expected, what happened, and the screenshot path. Plus one line on whether they would keep the app. End with `close`.
 

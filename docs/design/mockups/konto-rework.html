@@ -1,0 +1,264 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Konto neu: Dein Revier und vier Türen</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Same family as plaene-rework.html: the .m token block (light, .dark), the icon font, the phone, the Hell/Dunkel control.
+     Values are the app's own (src/constants/palette.ts, theme.ts, iOS type scale). A phone is drawn at 402 pt and scaled. */
+  .m { --bg:#FFFCFD; --sf:#F7F1F4; --raised:#FFFFFF; --fill:#EEE6EA; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --l3:rgba(42,10,30,.32); --sep:#E0D6DB;
+       --blue:#004AFD; --plum:#A5467C; --cont:#FAC7E1; --onCont:#2A0A1E; --sel:#2A0A1E; --onSel:#FAC7E1; --red:#D70015; --warn:#B25000;
+       --poster:#FAC7E1; --glow:radial-gradient(140% 110% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,#FAC7E1 80%); --pFg:#2A0A1E; --pMu:rgba(42,10,30,.72);
+       --glass:rgba(255,255,255,.72); --sheet:rgba(255,252,253,.95); --scrim:rgba(0,0,0,.3); --sky:#FAC7E1; --lit:#D99A00; }
+  .m.dark { --bg:#0D090B; --sf:#1C1619; --raised:#2A2227; --fill:#382F34; --label:#FFF5FA; --l2:rgba(255,245,250,.64); --l3:rgba(255,245,250,.32); --sep:#3A3035;
+       --blue:#3A67FF; --cont:#3A1430; --onCont:#FAC7E1; --sel:#FAC7E1; --onSel:#2A0A1E; --red:#FF6961; --warn:#FFB340;
+       --poster:#2A0A1E; --glow:radial-gradient(120% 90% at 100% 100%,#A5467C 0%,#5A1D42 40%,#2A0A1E 75%); --pFg:#FAC7E1; --pMu:rgba(255,240,248,.92);
+       --glass:rgba(58,46,53,.7); --sheet:rgba(28,22,25,.95); --scrim:rgba(0,0,0,.55); --sky:#3A1430; --lit:#FFE9A3; }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;flex:none;user-select:none}
+  .ic.s{font-size:16px} .ic.b{font-size:24px}
+  .ctl{display:flex;gap:8px;margin:0 0 12px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui;cursor:pointer}
+  .grp{font:600 15px/1.4 system-ui;color:var(--foreground,inherit);margin:0 0 4px 2px}
+  .why{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:0 2px 12px;max-width:680px}
+  .grid{display:flex;flex-wrap:wrap;gap:24px 16px;margin:0 0 34px}
+  .cell{width:342px;max-width:100%}
+  .fit{width:342px;height:743px;overflow:hidden;border-radius:46px}
+  .fit.low{height:520px;border-radius:0 0 46px 46px} .fit.low .ph{margin-top:-262px}
+  .cap{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:10px 2px 0}
+
+  .ph{width:402px;height:874px;transform:scale(.85);transform-origin:0 0;background:var(--bg);color:var(--label);border-radius:54px;overflow:hidden;position:relative;border:1px solid var(--sep);
+      font:17px/22px -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  .sb{position:absolute;top:0;left:0;right:0;height:84px;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;padding:22px 32px 0 46px;font-weight:600;background:linear-gradient(var(--bg) 56px,transparent);pointer-events:none}
+  .sb .r{display:flex;gap:6px;align-items:center} .sb .ic{font-size:18px}
+  .bat{width:25px;height:12px;border-radius:4px;background:currentColor;position:relative;margin-left:2px}
+  .home{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:9px;background:var(--label);z-index:9}
+  .scroll{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none} .scroll::-webkit-scrollbar{display:none}
+  .pg{padding:66px 16px 130px;display:flex;flex-direction:column;gap:28px}
+  .pg.sub{padding-top:112px;gap:24px}
+  /* A pushed page's native bar: the bar's own back button, the title next to it (decision 1 of 2026-12-08). */
+  .nb{position:absolute;top:54px;left:16px;right:16px;z-index:6;display:flex;align-items:center;gap:12px;font-weight:600}
+  .gl{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(14px);box-shadow:0 2px 10px rgba(0,0,0,.12);color:var(--label);flex:none}
+
+  .disp{font:800 34px/41px Unbounded,system-ui;letter-spacing:-.5px;margin:0}
+  .dsm{font:800 24px/28px Unbounded,system-ui;letter-spacing:-.3px}
+  .ttl{font-size:22px;line-height:28px;font-weight:700}
+  .hl{font-size:17px;line-height:22px;font-weight:600}
+  .sh{font-size:15px;line-height:20px}
+  .lb{font-size:15px;line-height:20px;font-weight:600}
+  .cp{font-size:12px;line-height:16px} .cps{font-size:12px;line-height:16px;font-weight:600}
+  .l2{color:var(--l2)} .num{font-variant-numeric:tabular-nums} .cut{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+  .card{background:var(--sf);border-radius:20px;overflow:hidden}
+  .btn{min-height:50px;padding:0 24px;display:flex;gap:8px;align-items:center;justify-content:center;border-radius:99px;font-size:17px;line-height:22px;font-weight:600;white-space:nowrap;cursor:pointer;color:var(--label)}
+  .btn.f{background:var(--blue);color:#fff} .btn.t{background:var(--fill)} .btn.p{color:var(--blue);min-height:44px} .btn.d{background:var(--red);color:#fff} .btn.pd{color:var(--red);min-height:44px}
+  .btn.sm{min-height:36px;padding:0 16px;font-size:15px;display:inline-flex}
+  .row{display:flex;align-items:center;gap:12px;padding:12px 16px;min-height:52px;position:relative;cursor:pointer}
+  .row+.row::before{content:"";position:absolute;top:0;left:52px;right:0;height:1px;background:var(--sep)}
+  .row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .row>.ic{font-size:24px} .acc{color:var(--l3)} .val{color:var(--l2);max-width:50%}
+  .foot{padding:0 16px;color:var(--l2);font-size:13px;line-height:18px;margin-top:-16px}
+  .gh{padding:0 4px;margin-bottom:-16px}
+  .avs{display:flex;flex:none} .av{width:28px;height:28px;border-radius:50%;border:2px solid var(--sf);display:grid;place-items:center;font-size:12px;font-weight:700;color:#2A0A1E}
+  .av+.av{margin-left:-8px}
+  .sw{width:51px;height:31px;border-radius:99px;background:var(--fill);position:relative;flex:none;transition:background .2s;cursor:pointer}
+  .sw::after{content:"";position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 2px 5px rgba(0,0,0,.2);transition:transform .25s cubic-bezier(.3,1.4,.5,1)}
+  .sw.on{background:#34C759} .sw.on::after{transform:translateX(20px)} .sw.dis{opacity:.4}
+  .seg{display:flex;background:var(--fill);border-radius:99px;padding:3px} .seg span{flex:1;text-align:center;padding:9px 0;border-radius:99px;font-size:15px;font-weight:600} .seg .on{background:var(--raised);box-shadow:0 1px 4px rgba(0,0,0,.14)}
+
+  /* Category brand art: the app's own picture when an entry has none. */
+  .art{position:relative;overflow:hidden;background:var(--a1);display:grid;place-items:center;color:#2A0A1E}
+  .art::before{content:"";position:absolute;width:84%;aspect-ratio:1;border-radius:50%;background:var(--a2);right:-14%;top:30%}
+  .art::after{content:"";position:absolute;width:13%;aspect-ratio:1;border-radius:50%;background:#2A0A1E;left:11%;top:36%}
+  .art>.ic{position:relative;z-index:1;font-size:34px}
+  .c-quiz{--a1:#FFE9A3;--a2:#D99A00} .c-musik{--a1:#C9D8FF;--a2:#004AFD} .c-party{--a1:#FAC7E1;--a2:#A5467C} .c-bar{--a1:#FFD3B8;--a2:#E8591C} .c-spiel{--a1:#C6F0D6;--a2:#1F8F5F} .c-kultur{--a1:#DDD0FF;--a2:#6B3FE0}
+  .st{min-width:52px;padding:4px 8px;border-radius:12px;background:var(--a1);color:#2A0A1E;display:flex;flex-direction:column;align-items:center;flex:none}
+  .st .big{font:800 20px/24px Unbounded,system-ui;letter-spacing:-.3px}
+
+  .tabs{position:absolute;left:22px;right:22px;bottom:26px;z-index:6;display:flex;gap:10px}
+  .tabs>div{background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 4px 16px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(255,255,255,.35);border-radius:99px}
+  .tabs .caps{flex:1;display:flex;padding:4px} .tabs .srch{width:62px;height:62px;display:grid;place-items:center} .tabs .srch .ic{font-size:26px}
+  .tab{flex:1;height:54px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:12px;font-weight:500}
+  .tab .ic{font-size:25px} .tab.on{background:var(--fill);color:var(--sel);font-weight:600}
+
+  /* ---- Konto rework (new) ------------------------------------------------------------------------------------------ */
+  /* You: on the canvas, no poster (no posters inside a tab). The hand waves on tap. */
+  .me{display:flex;align-items:center;gap:14px;cursor:pointer}
+  .me img{width:60px;height:60px;transform-origin:70% 80%} .me:active img,.me.wave img{animation:wave .7s cubic-bezier(.3,1.5,.5,1)}
+  @keyframes wave{0%,100%{transform:rotate(0)}25%{transform:rotate(-16deg)}55%{transform:rotate(12deg)}80%{transform:rotate(-5deg)}}
+  .me .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .stks{display:flex;gap:8px;margin:0 -16px;padding:4px 16px;overflow-x:auto;scrollbar-width:none}
+  .stks.wrap{flex-wrap:wrap;margin:0;padding:4px 0;gap:10px;overflow:visible}
+  .stk{display:inline-flex;align-items:center;gap:4px;padding:5px 12px;border-radius:99px;background:var(--a1);color:#2A0A1E;border:2px solid #2A0A1E;font-size:15px;font-weight:600;white-space:nowrap;flex:none;cursor:pointer;transition:transform .3s cubic-bezier(.3,1.5,.5,1),opacity .2s,background .2s}
+  .stk:nth-child(3n+1){transform:rotate(-3deg)} .stk:nth-child(3n+2){transform:rotate(2deg)} .stk:nth-child(3n){transform:rotate(-1deg)}
+  .stk.add{background:none;border-style:dashed;border-color:var(--l3);color:var(--l2)}
+  .stk.big{padding:9px 16px;font-size:17px}
+  .stk.off{background:none;border-color:var(--l3);color:var(--l2)} .stk.on{transform:rotate(0) scale(1.05)}
+  /* Dein Chemnitz: places you liked, as a rail of the app's 1:1 tiles. */
+  .sec{display:flex;flex-direction:column;gap:12px}
+  .rail{display:flex;gap:12px;margin:0 -16px;padding:0 16px;overflow-x:auto;scrollbar-width:none}
+  .pt{width:124px;flex:none;display:flex;flex-direction:column;gap:6px;cursor:pointer} .pt .art{aspect-ratio:1;border-radius:16px}
+  .pt .hrt{position:absolute;z-index:2;top:8px;right:8px;width:26px;height:26px;border-radius:50%;background:#2A0A1E;color:#FAC7E1;display:grid;place-items:center} .pt .hrt .ic{font-size:15px}
+  .night{display:flex;align-items:center;gap:12px;padding:12px 16px;position:relative;cursor:pointer}
+  .art.th{width:56px;height:56px;border-radius:12px;flex:none} .art.th>.ic{font-size:22px}
+  .night+.night::before,.night+.row::before{content:"";position:absolute;top:0;left:84px;right:0;height:1px;background:var(--sep)}
+  .night .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .mark{color:var(--plum)} .m.dark .mark{color:#E58BBF}
+  /* One ask at a time, as in Pläne ("Braucht dich"). */
+  .ask{display:flex;align-items:center;gap:12px;padding:14px 12px 14px 16px;background:var(--cont);color:var(--onCont);border-radius:20px}
+  .ask .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px} .ask .sh{opacity:.78}
+  .ask .btn{background:rgba(255,255,255,.14);color:var(--onCont)} .m:not(.dark) .ask .btn{background:rgba(42,10,30,.09)}
+  .warn{display:flex;gap:12px;padding:14px 16px;border-radius:20px;background:var(--sf);box-shadow:inset 0 0 0 1.5px var(--warn)} .warn>.ic{color:var(--warn);font-size:24px}
+  .warn .tx{flex:1;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+  .dot{width:8px;height:8px;border-radius:50%;background:var(--warn);flex:none}
+  .skyline{display:flex;flex-direction:column;align-items:center;gap:8px;padding-top:8px} .skyline svg{width:100%;max-width:360px;height:auto}
+  .win{fill:var(--sky);filter:brightness(1.5)} .m:not(.dark) .win{filter:brightness(.9)} .win.lit{fill:var(--lit);filter:none}
+  .empty{padding:20px 16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+  /* The shared sign-in poster (SignIn), unchanged but for its reason line. */
+  .post{border-radius:24px;padding:24px;background:var(--poster);background-image:var(--glow);color:var(--pFg);display:flex;flex-direction:column;gap:12px}
+  .post img{width:56px;height:56px} .post .mu{color:var(--pMu)} .post .btn{background:#fff;color:#111} .post .btn.g{background:#131314;color:#fff}
+  /* Sheets: glass, a grabber, the display title, actions at the foot. */
+  .scrim{position:absolute;inset:0;background:var(--scrim);z-index:7}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:8;border-radius:38px 38px 54px 54px;background:var(--sheet);backdrop-filter:blur(24px);padding:14px 24px 34px;display:flex;flex-direction:column;gap:16px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);align-self:center;margin-bottom:6px}
+  .fld{background:var(--fill);border-radius:14px;padding:14px 16px;font:inherit;color:var(--label);border:0;width:100%;outline:none}
+  textarea.fld{min-height:96px;resize:none}
+  .gone{display:flex;flex-direction:column;gap:12px} .gone div{display:flex;align-items:center;gap:12px} .gone .ic{font-size:22px;color:var(--l2)}
+  .hold{position:relative;overflow:hidden} .hold::before{content:"";position:absolute;inset:0;background:rgba(0,0,0,.28);transform:scaleX(0);transform-origin:0 50%;transition:transform .25s} .hold:active::before{transform:scaleX(1);transition:transform 1.6s linear} .hold span{position:relative}
+  .note{font-size:13px;line-height:18px;color:var(--l2);text-align:center}
+</style>
+
+<div class="ctl"><button onclick="this.textContent=document.getElementById('root').classList.toggle('dark')?'Hell':'Dunkel'">Hell</button></div>
+
+<div class="m dark" id="root">
+  <p class="grp">1 · Konto, wenn du schon unterwegs warst</p>
+  <p class="why">Oben du, ohne Poster. Darunter „Dein Revier“: die Orte, an denen du warst, mit dem Letzten, was du dort gemacht hast. Dann vier Türen mit ihrem Stand. Abmelden und Löschen sind von der Hauptseite weg.</p>
+  <div class="grid" id="g1"></div>
+  <p class="grp">2 · Neu dabei, und ohne Konto</p>
+  <p class="why">Keine Nullen. Was fehlt, steht als eine Frage oben und verschwindet, wenn es erledigt ist. Gäste sehen, was schon auf ihrem Handy liegt.</p>
+  <div class="grid" id="g2"></div>
+  <p class="grp">3 · Die vier Türen</p>
+  <p class="why">Einstellungen gibt es nicht mehr. Jede Seite ist kurz und hat ein Thema.</p>
+  <div class="grid" id="g3"></div>
+  <p class="grp">4 · Sheets</p>
+  <p class="why">Die Sticker lassen sich antippen, der Name tippt mit, die Schalter schalten.</p>
+  <div class="grid" id="g4"></div>
+</div>
+
+<script>
+const HAND = 'data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiB3aWR0aD0iNTEyIiBoZWlnaHQ9IjUxMiIgcm9sZT0iaW1nIiBhcmlhLWxhYmVsbGVkYnk9InRpdGxlIj48dGl0bGUgaWQ9InRpdGxlIj5taXRkYSBzeW1ib2w8L3RpdGxlPjxwYXRoIGZpbGw9IiMzQTY3RkYiIGQ9Ik0zMDEuOTcgNDIwLjMxQzE5OC44OCA0MzQuOCAxMjMuOTUgMzYwLjAxIDEwNC43NiAyMjMuNUMxMDIuMDkgMjA0LjUxIDk1LjQ0IDE4Ni4yOSA4NS4yNCAxNzAuMDVDNzUuMzkgMTU0LjM2IDgxLjE3IDEzNC44OSA5OSAxMjMuNjlDMTE2LjgzIDExMi41IDEzNi44OCAxMTUuNzUgMTQ2LjczIDEzMS40NEMxNjIuMzcgMTU2LjM1IDE3Mi41NiAxODQuMjcgMTc2LjY2IDIxMy4zOUMxNzcuMzUgMjE4LjM1IDE4MS42MSAyMjEuNjggMTg2LjU5IDIyMS4xNUMxOTEuNTggMjIwLjYzIDE5NC45OCAyMTUuODcgMTk0LjYzIDIxMC44NkMxOTIuNTkgMTgxLjY0IDE4NC45IDE1My4wOCAxNzIgMTI2Ljc4QzE2My44NCAxMTAuMTQgMTcxLjYyIDkxLjM4IDE5MC41MiA4Mi4xMUMyMDkuNDMgNzIuODQgMjI5LjAyIDc4LjE3IDIzNy4xOCA5NC44QzI1NC4yMSAxMjkuNTMgMjY0LjM2IDE2Ny4yMiAyNjcuMDYgMjA1LjhDMjY3LjQxIDIxMC44IDI3MS40MiAyMTQuNDEgMjc2LjQzIDIxNC4yNEMyODEuNDQgMjE0LjA2IDI4NS4xNiAyMDkuNTUgMjg1LjE2IDIwNC41M0MyODUuMTYgMTc4Ljk4IDI4Mi4wOCAxNTMuNTMgMjc1Ljk4IDEyOC43MUMyNzEuNTYgMTEwLjcyIDI4My4xNiA5NC4wNSAzMDMuNjEgODkuMDNDMzI0LjA1IDg0IDM0Mi4wNiA5My4zOSAzNDYuNDkgMTExLjM4QzM1OS42NiAxNjQuOTcgMzYxLjMyIDIyMC43NCAzNTEuMzUgMjc1LjAyQzM0NC45NyAzMDEuMTkgMzU4LjE1IDMxNC4yOCAzODQuMjkgMzA3Ljc2QzQwMi42NCAzMDMuMTkgNDA1LjIxIDI5Mi4xOCA0MjguNzQgMjY3LjgxQzQ0MS4yOSAyNTQuODEgNDYxLjA3IDI1NS43MyA0NzUuODQgMjY5Ljk5QzQ5MC42IDI4NC4yNSA0OTIuMjEgMzAzLjk5IDQ3OS42NiAzMTYuOThDNDYwLjI2IDMzNy4wOCA0NjQuMDcgMzk3LjUzIDMwMS45NyA0MjAuMzFaIi8+PHBhdGggZmlsbD0iIzNBNjdGRiIgZD0iTTcxLjM1IDI5MS43QzcyLjcxIDMzMC43IDg2LjczIDM2OC4xOSAxMTEuMjkgMzk4LjUyQzExNi4wMiA0MDQuMzYgMTI0LjU5IDQwNS4yNiAxMzAuNDMgNDAwLjUzQzEzNi4yOCAzOTUuOCAxMzcuMTggMzg3LjIzIDEzMi40NCAzODEuMzhDMTExLjYxIDM1NS42NSA5OS43MiAzMjMuODQgOTguNTYgMjkwLjc1Qzk4LjMgMjgzLjI0IDkxLjk5IDI3Ny4zNiA4NC40OCAyNzcuNjJDNzYuOTcgMjc3Ljg5IDcxLjA5IDI4NC4xOSA3MS4zNSAyOTEuN1pNMjcuNSAzMjQuODNDMzIuNTUgMzUzLjUyIDQzLjA5IDM4MC45NiA1OC41MiA0MDUuNjZDNjIuNTEgNDEyLjA0IDcwLjkxIDQxMy45OCA3Ny4yOCA0MDkuOTlDODMuNjYgNDA2LjAxIDg1LjYgMzk3LjYxIDgxLjYxIDM5MS4yNEM2OC4wMyAzNjkuNSA1OC43NiAzNDUuMzUgNTQuMzEgMzIwLjFDNTMgMzEyLjcgNDUuOTQgMzA3Ljc2IDM4LjU0IDMwOS4wNkMzMS4xMyAzMTAuMzcgMjYuMTkgMzE3LjQzIDI3LjUgMzI0LjgzWiIvPjwvc3ZnPg==';
+const ic = (n, c = '') => `<span class="ic ${c}">${n}</span>`;
+const status = `<div class="sb"><span>17:52</span><span class="r">${ic('signal_cellular_alt')}${ic('wifi')}<i class="bat"></i></span></div>`;
+const tabs = `<div class="tabs"><div class="caps">${[['auto_awesome', 'Entdecken'], ['map', 'Karte'], ['waving_hand', 'Pläne'], ['account_circle', 'Konto', 1]].map(([i, l, on]) => `<span class="tab ${on ? 'on' : ''}">${ic(i)}${l}</span>`).join('')}</div><div class="srch">${ic('search')}</div></div>`;
+const phone = (inner, o = {}) => `<div class="fit ${o.sheet ? 'low' : ''}"><div class="ph">${status}${o.bar ? `<div class="nb"><span class="gl">${ic('arrow_back_ios_new')}</span><span class="hl">${o.bar}</span></div>` : ''}<div class="scroll"><div class="pg ${o.bar ? 'sub' : ''}">${inner}</div></div>${tabs}${o.sheet ? `<div class="scrim"></div><div class="sheet"><i class="grab"></i>${o.sheet}</div>` : ''}<i class="home"></i></div></div>`;
+const cell = (ph, cap) => `<div class="cell">${ph}<p class="cap">${cap}</p></div>`;
+const row = (icon, title, sub, end = ic('chevron_right', 'acc')) => `<div class="row">${ic(icon)}<span class="tx"><span class="hl">${title}</span>${sub ? `<span class="sh l2">${sub}</span>` : ''}</span>${end}</div>`;
+const vrow = (icon, title, value) => `<div class="row">${ic(icon)}<span class="tx"><span class="hl">${title}</span></span><span class="val cut">${value}</span>${ic('chevron_right', 'acc')}</div>`;
+const sw = (icon, title, sub, on, dis) => `<div class="row">${ic(icon)}<span class="tx"><span class="hl">${title}</span>${sub ? `<span class="sh l2">${sub}</span>` : ''}</span><i class="sw ${on ? 'on' : ''} ${dis ? 'dis' : ''}" ${dis ? '' : `onclick="this.classList.toggle('on')"`}></i></div>`;
+const card = (...rows) => `<div class="card">${rows.join('')}</div>`;
+const CAT = { Quiz: ['quiz', 'quiz'], Musik: ['musik', 'music_note'], Bar: ['bar', 'local_bar'], Kino: ['kultur', 'movie'], Spiele: ['spiel', 'casino'], Party: ['party', 'celebration'], Kultur: ['kultur', 'theater_comedy'], Comedy: ['quiz', 'mic'], Sport: ['spiel', 'sports_soccer'], Essen: ['bar', 'restaurant'], Markt: ['spiel', 'storefront'], Club: ['party', 'nightlife'], Café: ['quiz', 'local_cafe'], Biergarten: ['spiel', 'sports_bar'], Aktivität: ['musik', 'hiking'] };
+const stk = (n, cls = '') => `<span class="stk c-${CAT[n][0]} ${cls}">${ic(CAT[n][1], 's')}${n}</span>`;
+const av = (n, c) => `<span class="av" style="background:${c}">${n}</span>`;
+const crew = `<span class="avs">${av('L', '#FFE9A3')}${av('M', '#C6F0D6')}${av('J', '#FFD3B8')}</span>`;
+
+// ---- Pieces -----------------------------------------------------------------------------------------------------------------
+const title = `<h1 class="disp">Dein Konto.</h1>`;
+const me = (name, since) => `<div class="sec"><div class="me" onclick="this.classList.remove('wave');void this.offsetWidth;this.classList.add('wave')"><img src="${HAND}" alt=""><span class="tx"><span class="dsm">${name}</span><span class="sh l2">${since}</span></span>${ic('chevron_right', 'acc')}</div>`;
+const stickers = (names) => `<div class="stks">${names.map((n) => stk(n)).join('')}<span class="stk add">${ic('add', 's')}Ändern</span></div></div>`;
+const place = (name, cat, icon, sub, loved) => `<div class="pt"><span class="art c-${cat}">${ic(icon)}${loved ? `<span class="hrt">${ic('favorite')}</span>` : ''}</span><span class="tx"><span class="lb cut" style="display:block">${name}</span><span class="cp l2">${sub}</span></span></div>`;
+const night = (d, n, cat, what, where, how) => `<div class="night"><span class="st c-${cat}"><span class="cps">${d}</span><span class="big num">${n}</span></span><span class="tx"><span class="hl cut">${what}</span><span class="sh l2 cut">${where}</span></span>${how ? ic(how, 'b mark') : ''}</div>`;
+const doors = (o = {}) => card(
+  row('auto_awesome', 'Für dich', o.you ?? '21 · Zuhause in Bernsdorf'),
+  row('notifications', 'Mitteilungen', o.push ?? '3 von 4 an', o.pushWarn ? `<i class="dot"></i>${ic('chevron_right', 'acc')}` : undefined),
+  row('phone_iphone', 'App', 'Dunkel · Deutsch'),
+  o.guest ? '' : row('badge', 'Konto & Daten', 'lena@posteo.de'));
+const about = (place) => card(
+  row('star', 'mitda bewerten', 'Ein paar Sterne helfen uns mehr, als du denkst.', ic('open_in_new', 'acc')),
+  row('chat_bubble', 'Feedback an uns', 'Was fehlt, was nervt, was du feierst.'),
+  row('gavel', 'Rechtliches & Kontakt'),
+  place ? '' : row('storefront', 'Deinen Place eintragen', 'Für Bars, Clubs und alle, die Events machen.'));
+// The skyline of 1.46 moves to the foot of Konto. Idea: one window of the hotel lights up per place you have been to.
+const wins = (lit) => Array.from({ length: 30 }, (_, i) => `<rect class="win ${lit.includes(i) ? 'lit' : ''}" x="${273 + (i % 5) * 9.4}" y="${34 + Math.floor(i / 5) * 10.5}" width="5" height="5.5" rx="1"/>`).join('');
+const skyline = (lit, line) => `<div class="skyline"><svg viewBox="0 0 360 104"><g fill="var(--sky)"><rect x="4" y="74" width="40" height="26" rx="4"/><rect x="148" y="66" width="62" height="34" rx="4"/><path d="M128 100V64q0-2 1-3l12-18q2-3 4 0l12 18q1 1 1 3v36z"/><path d="M170 100V44q0-3 3-3h1l5-34q1-3 2 0l5 34h1q3 0 3 3v56z"/><path d="M215 12a6 6 0 0 1 10-4 6 6 0 0 1 10-1 5 5 0 0 1 3 9h-19a4 4 0 0 1-4-4z"/><rect x="252" y="12" width="22" height="88" rx="4"/><rect x="266" y="26" width="56" height="74" rx="4"/><rect x="316" y="56" width="40" height="44" rx="4"/><rect x="0" y="97" width="360" height="6" rx="3"/></g>${wins(lit)}<rect x="228" y="20" width="10" height="24" rx="2" fill="#D99A00"/><rect x="228" y="42" width="10" height="16" fill="#6B3FE0"/><rect x="228" y="58" width="10" height="14" fill="#E8591C"/><rect x="228" y="72" width="10" height="13" fill="#004AFD"/><rect x="228" y="85" width="10" height="13" fill="#1F8F5F"/><g fill="#A5467C"><rect x="18" y="44" width="30" height="56" rx="3"/><rect x="14" y="40" width="38" height="7" rx="3.5"/><path d="M18 42c0-11 7-17 15-17s15 6 15 17z"/><rect x="29" y="16" width="8" height="12" rx="2"/><circle cx="33" cy="7" r="2.5"/></g><g transform="translate(95 98) scale(0.86) translate(-89 -98)"><g fill="#A5467C"><rect x="58" y="80" width="62" height="18" rx="3"/><path d="M66 80c-6-6-8-14-6-22-4-8-3-20 3-27 6-8 15-12 26-12s20 4 26 12c6 7 7 19 3 27 2 8 0 16-6 22z"/></g><path fill="var(--sky)" d="M72 39c0-7 8-11 17-11s17 4 17 11v13c0 3-2 5-5 5-5-3-19-3-24 0-3 0-5-2-5-5z"/><g fill="#A5467C"><circle cx="82" cy="46" r="2.2"/><circle cx="96" cy="46" r="2.2"/><path d="M87.5 47h3l.8 5h-4.6z"/></g><path fill="none" stroke="#A5467C" stroke-width="2.4" stroke-linecap="round" d="M77 40l8 1.8M93 41.8l8-1.8"/></g></svg><span class="sh l2">${line}</span><span class="cp l2 num">Gemacht in Chemnitz · Version 1.47.0</span></div>`;
+
+// ---- 1 · Lived in -----------------------------------------------------------------------------------------------------------
+// A place you were at: the app's 1:1 tile small, its name (with the town when it is not the city itself), and the last
+// thing you were at there. The heart is "War super".
+const spot = (name, cat, icon, last, loved) => `<div class="night"><span class="art th c-${cat}">${ic(icon)}</span><span class="tx"><span class="hl cut">${name}</span><span class="sh l2 cut">${last}</span></span>${loved ? ic('favorite', 'b mark') : ''}${ic('chevron_right', 'acc')}</div>`;
+const crewRow = card(`<div class="row">${crew}<span class="tx"><span class="hl">Deine Crew</span><span class="sh l2 cut">Lina, Max und Jule</span></span>${ic('chevron_right', 'acc')}</div>`);
+const revier = (sum, ...rows) => `<div class="sec"><div><div class="ttl">Dein Revier</div><div class="sh l2">${sum}</div></div>${card(...rows)}${crewRow}</div>`;
+
+const A = title + me('Lena ist mitda.', 'Seit November dabei') + stickers(['Quiz', 'Musik', 'Bar', 'Kino', 'Spiele']) +
+  revier('5 Orte, 7 Abende, 3 Gruppendeals.',
+    spot('Weltecho', 'kultur', 'theater_comedy', 'Zuletzt: Kneipenquiz, Sa.', 1),
+    spot('Atomino', 'party', 'nightlife', 'Zuletzt: Atomino tanzt, Fr. 28. Nov.', 1),
+    spot('Alte Baumwolle · Flöha', 'musik', 'music_note', 'Zuletzt: Open Stage, 22. Nov.', 1),
+    row('location_city', 'Alle 5 Orte')) +
+  doors() + about() + skyline([3, 11, 12, 20, 27], '5 von 212 Orten. Da geht noch was.');
+
+const B = title +
+  `<div class="ask" style="background:var(--sf);color:var(--label)">${ic('storefront', 'b')}<span class="tx"><span class="hl">Mein Place</span><span class="sh">Weltecho · 2 Deals laufen</span></span>${ic('chevron_right', 'acc')}</div>` +
+  me('Lena ist mitda.', 'Seit November dabei') + stickers(['Quiz', 'Musik', 'Bar', 'Kino', 'Spiele']) +
+  revier('2 Orte, 2 Abende.',
+    spot('Aaltra', 'bar', 'local_bar', 'Zuletzt am Do., 20. Nov.'),
+    spot('Weltecho', 'kultur', 'theater_comedy', 'Zuletzt: Kneipenquiz, 15. Nov.', 1)) +
+  doors({ push: 'Am Handy ausgeschaltet', pushWarn: 1 }) + about(1) + skyline([11, 20], '2 von 212 Orten. Da geht noch was.');
+
+document.getElementById('g1').innerHTML =
+  cell(phone(A), '<b>Dein Revier.</b> Orte als Zeilen, darunter das Letzte, wo du dort warst. Das Herz heißt „War super“. Ein Ort außerhalb der Stadt nennt seinen Ort (Flöha). Drei Zeilen, der Rest hinter „Alle 5 Orte“. Die Hand winkt beim Antippen; am Fuß (runterscrollen) leuchtet pro Ort ein Fenster.') +
+  cell(phone(B), '<b>Zustände.</b> Erst zwei Orte: keine „Alle“-Zeile. Ein Ort ohne Event (nur ein Deal eingelöst) zeigt das Datum. „Mein Place“ ganz oben für alle mit einem Place, und der Punkt an Mitteilungen, wenn das Handy sie blockt.');
+
+// ---- 2 · New, and guest -----------------------------------------------------------------------------------------------------
+const fresh = title + me('Jonas ist mitda.', 'Seit heute dabei') + stickers(['Musik', 'Sport']) +
+  `<div class="ask">${ic('home', 'b')}<span class="tx"><span class="hl">Wo ist Zuhause?</span><span class="sh">Dann steht bei jedem Event deine letzte Bahn.</span></span><span class="btn sm">Eintragen</span></div>` +
+  `<div class="sec"><div class="ttl">Dein Revier</div>${card(`<div class="empty"><span>Hier landet jeder Ort, an dem du warst, mit dem, was dort los war.</span><span class="btn t sm">${ic('auto_awesome')}Was geht heute?</span></div>`)}</div>` +
+  doors({ you: 'Alter und Zuhause fehlen noch', push: 'Alle an' }) + about() + skyline([], 'Noch alles dunkel. 212 Orte warten.');
+
+const guest = title +
+  `<div class="post"><img src="${HAND}" alt=""><span class="dsm">Bist du mitda?</span><span class="mu">Auf diesem Handy liegen 2 Pläne und 4 gemerkte Sachen. Mit Konto gehen sie mit, und du bekommst Bescheid, wenn abgestimmt ist.</span><span class="btn g">Mit Google anmelden</span><span class="btn">Mit Apple anmelden</span><span class="lb" style="text-align:center;padding:6px 0">Lieber per Anmeldelink</span></div>` +
+  doors({ you: 'Alter 21 · bleibt auf diesem Handy', push: 'Gibt es mit Konto', guest: 1 }) + about() + skyline([], 'Gemacht für Abende in Chemnitz.');
+
+document.getElementById('g2').innerHTML =
+  cell(phone(fresh), '<b>Erster Tag.</b> Eine Frage oben (immer nur eine: erst Zuhause, später Alter), statt leerer Zeilen mit „Nicht angegeben“. „Dein Revier“ sagt, was hier entsteht, und führt nach Entdecken.') +
+  cell(phone(guest), '<b>Ohne Konto.</b> Die Anmeldekarte bleibt die eine aus dem System. Ihr Grund ist jetzt der eigene Stand auf dem Handy. Die Türen funktionieren auch so; Mitteilungen sagt ehrlich, dass sie ein Konto brauchen.');
+
+// ---- 3 · The four doors -----------------------------------------------------------------------------------------------------
+const you = `<div class="sec"><div class="stks wrap">${['Quiz', 'Musik', 'Bar', 'Kino', 'Spiele'].map((n) => stk(n)).join('')}<span class="stk add">${ic('edit', 's')}Ändern</span></div></div>` +
+  card(row('thumb_down', 'Weniger davon', 'Comedy · Brauclub')) + `<p class="foot">Daraus wird dein „Für dich“ in Entdecken.</p>` +
+  card(vrow('cake', 'Alter', '21'), vrow('home', 'Zuhause', 'Bernsdorf'), vrow('location_on', 'Region', 'Chemnitz')) + `<p class="foot">Alter und Zuhause bleiben auf diesem Handy.</p>` +
+  card(sw('groups', 'Crew sieht, was ich vorhabe', '„Lena hat’s auf dem Schirm“ bei Lina, Max und Jule.', 1));
+
+const push = `<div class="warn">${ic('notifications_off')}<span class="tx"><span><b>Dein Handy lässt mitda nichts schicken.</b> Die Schalter bleiben, wie sie sind.</span><span class="btn t sm">${ic('open_in_new')}Am Handy erlauben</span></span></div>` +
+  card(sw('how_to_vote', 'Deine Pläne', 'Neue Stimme, Ergebnis, Änderung am Event.', 1, 1), sw('wb_twilight', 'Wochenend-Drop', 'Donnerstag, 17 Uhr: fünf Sachen fürs Wochenende.', 1, 1), sw('location_on', 'Places, denen du folgst', 'Neues Event, neuer Deal.', 1, 1), sw('light_mode', 'Wie war’s?', 'Am Morgen danach, einmal.', 0, 1)) +
+  card(row('tune', 'Töne, Banner, Sperrbildschirm', 'In den Handy-Einstellungen', ic('open_in_new', 'acc')));
+
+const app = `<div class="sec"><div class="gh hl" style="margin-bottom:0">Darstellung</div><div class="seg"><span>System</span><span>Hell</span><span class="on">Dunkel</span></div></div>` +
+  card(vrow('language', 'Sprache', 'Deutsch'), sw('vibration', 'Haptik', 'Kurzes Vibrieren, wenn du etwas tust.', 1), row('replay', 'Hinweise wieder zeigen', 'Die Willkommenskarte und die kleinen Hinweise.', '')) +
+  `<p class="foot">Für eine andere Sprache startet mitda kurz neu. Wir fragen vorher.</p>`;
+
+const data = `<div class="gh hl">So kommst du rein</div>` + card(`<div class="row">${ic('account_circle')}<span class="tx"><span class="hl">Google</span><span class="sh l2">lena@posteo.de</span></span></div>`, row('add_circle', 'Apple dazunehmen', 'Dann kommst du auf beiden Wegen in dieses Konto.')) +
+  card(row('download', 'Meine Daten', 'Alles, was wir zu dir haben, als Datei.'), sw('bar_chart', 'Nutzung mitzählen', 'Ohne Namen. Aus: dieses Gerät zählt nicht mehr.', 1)) +
+  card(row('logout', 'Abmelden', '', ''), `<div class="row" style="color:var(--red)">${ic('delete')}<span class="tx"><span class="hl">Konto löschen</span></span></div>`);
+
+document.getElementById('g3').innerHTML =
+  cell(phone(you, { bar: 'Für dich' }), '<b>Für dich.</b> Alles, was bestimmt, was du siehst. „Weniger davon“ kommt aus dem Interessen-Sheet nach oben, „Was die Crew sieht“ aus den Einstellungen.') +
+  cell(phone(push, { bar: 'Mitteilungen' }), '<b>Mitteilungen, wenn das Handy sie blockt.</b> Grund und Ausweg zuerst, als ein Kasten mit einem Knopf. Sonst nur die vier Schalter.') +
+  cell(phone(app, { bar: 'App' }), '<b>App.</b> Was nur dieses Handy betrifft, in einer Karte statt in drei einzelnen. Sprache fragt nach, bevor neu gestartet wird.') +
+  cell(phone(data, { bar: 'Konto & Daten' }), '<b>Konto & Daten.</b> Die Anmeldung steht direkt da, kein Sheet mehr. Abmelden und Löschen zusammen am Ende, weit weg vom Daumen.');
+
+// ---- 4 · Sheets -------------------------------------------------------------------------------------------------------------
+const pick = ['Quiz', 'Musik', 'Bar', 'Kino', 'Spiele'];
+const sInterests = `<span class="dsm">Worauf hast du Bock?</span><div class="stks wrap">${Object.keys(CAT).map((n) => stk(n, 'big ' + (pick.includes(n) ? 'on' : 'off'))).join('')}</div><span class="btn f">Speichern</span><span class="btn p" style="margin-top:-8px">Einfach alles zeigen</span>`;
+const sName = `<span class="dsm" id="hi">Lena ist mitda.</span><span class="l2">So sehen dich deine Crew und alle, mit denen du abstimmst.</span><input class="fld" value="Lena" maxlength="30" oninput="document.getElementById('hi').textContent=(this.value.trim()||'Du')+(this.value.trim()?' ist':' bist')+' mitda.'"><span class="btn f">Speichern</span>`;
+const sOut = `<span class="dsm">Abmelden?</span><span class="l2">Du bist als <b style="color:var(--label)">lena@posteo.de</b> angemeldet. Pläne, Crew und alles Gemerkte bleiben und sind wieder da, sobald du dich anmeldest.</span><span class="btn t">Abmelden</span>`;
+const sDel = `<span class="dsm">Konto löschen?</span><span class="l2">Das geht sofort und nicht zurück. Weg sind:</span><div class="gone"><div>${ic('groups')}<span>Deine Crew: Lina, Max und Jule</span></div><div>${ic('confirmation_number')}<span>2 Deal-Codes, die noch gelten</span></div><div>${ic('how_to_vote')}<span>Deine Pläne und Stimmen</span></div><div>${ic('location_city')}<span>Dein Revier: 5 Orte, 7 Abende</span></div></div><span class="btn d hold"><span>Gedrückt halten zum Löschen</span></span><span class="note">Vorher deine Daten sichern? <b style="color:var(--blue)">Meine Daten</b></span>`;
+const sFb = `<span class="dsm">Sag’s uns.</span><div class="stks wrap" style="gap:8px">${[['Fehlt was', 0], ['Nervt was', 1], ['Feier ich', 0], ['Stimmt was nicht', 0]].map(([l, on]) => `<span class="btn sm ${on ? '' : 't'}" style="${on ? 'background:var(--sel);color:var(--onSel)' : ''}">${l}</span>`).join('')}</div><textarea class="fld" placeholder="Was genau?">Die Karte springt zurück, wenn ich einen Filter setze.</textarea><span class="btn f">Abschicken</span><span class="note">Kommt direkt bei uns beiden an. Version und Handy schicken wir mit.</span>`;
+
+document.getElementById('g4').innerHTML =
+  cell(phone(A, { sheet: sInterests }), '<b>Interessen.</b> Dieselben Sticker wie beim Einrichten und auf der Seite, statt grauer Chips und eines Schalters. Gewählt steht gerade und in Farbe.') +
+  cell(phone(A, { sheet: sName }), '<b>Name.</b> Die Zeile von der Seite ist der Titel und tippt mit.') +
+  cell(phone(data, { bar: 'Konto & Daten', sheet: sDel }), '<b>Konto löschen.</b> Was weg ist, als Liste mit den echten Zahlen, und der Weg zu „Meine Daten“ davor.') +
+  cell(phone(A, { sheet: sFb }), '<b>Feedback.</b> In der App statt als Mail-Link. Eine Art, ein Feld, fertig.') +
+  cell(phone(data, { bar: 'Konto & Daten', sheet: sOut }), '<b>Abmelden.</b> Sagt, welches Konto, und kein blauer Knopf für etwas, das man selten will.');
+
+document.querySelectorAll('.stk.big').forEach((s) => s.addEventListener('click', () => { s.classList.toggle('on'); s.classList.toggle('off'); }));
+</script>

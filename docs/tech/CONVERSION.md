@@ -95,7 +95,7 @@ Known limits: the emailed link only works in the browser that asked (the library
 | `linkfail` | an emailed link is opened in another browser than the one that asked |
 | `account` | someone who was offered the sign-in on the vote page comes back signed in |
 | `store` | `/get` sends someone to a store, or a store button there is tapped |
-| `start` | the start page (`/hallo`) is shown ([SITE.md](SITE.md)) |
+| `start` | the start page (`/hello`) is shown ([SITE.md](SITE.md)) |
 | `startGo` | its button "Was geht heute?" is tapped (hero or closing) |
 | `venueJoin` | "Laden eintragen" is tapped on `/for-places` |
 | `appBanner` | the web app's app strip shows ("App banner" above) |

@@ -1,7 +1,7 @@
-// Which page mitda.de/ shows (docs/tech/SITE.md): the start page (/hallo) to a browser that has never been in the
+// Which page mitda.de/ shows (docs/tech/SITE.md): the start page (/hello) to a browser that has never been in the
 // feed, the feed to everyone else. One cookie, no identifier in it; the server reads it in src/app/+middleware.ts.
 const SEEN_COOKIE = 'mitda_seen';
-export const START_PATH = '/hallo';
+export const START_PATH = '/hello';
 
 /** Has this browser been in the feed before? `cookie`: the request's Cookie header. */
 export const seenBefore = (cookie: string | null | undefined) => !!cookie && cookie.split(/;\s*/).includes(`${SEEN_COOKIE}=1`);

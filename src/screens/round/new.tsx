@@ -54,8 +54,11 @@ export function NewRoundSheet() {
     );
   }
 
-  const submit = async () => {
-    if (!gate('round')) return;
+  // A guest's round is kept: it opens once they are signed in.
+  const submit = () => {
+    if (gate('round', undefined, send)) void send();
+  };
+  const send = async () => {
     let id: string | undefined;
     const ok = await run(async () => {
       id = await open({ eventId: event as Id<'events'>, groupSize, spots, tags, crewOnly: hasCrew && who === 'crew' });

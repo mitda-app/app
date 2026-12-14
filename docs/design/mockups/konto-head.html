@@ -1,0 +1,149 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Konto: the head as something special, signed in and signed out</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-11: "Felix ist mitda." / "Bist du mitda?" is "just there", reads as a settings element, and goes
+     under for guests. Three ways to make it the special thing of the page. The login buttons stay as they are. */
+  .m{--bg:#140810;--sf:#241320;--fill:#35212D;--label:#FFF0F8;--l2:rgba(255,240,248,.68);--l3:rgba(255,240,248,.4);--sep:#3A2532;
+     --blue:#3A67FF;--link:#8FA8FF;--plum:#A5467C;--flamingo:#FFB8D9;--ink:#2A0A1E;--green:#7BE0A0;
+     color:var(--label);font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:1400px;background:#0c0509;border-radius:var(--radius,12px)}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal}
+  h1{font:800 22px/1.15 Unbounded,system-ui;margin:0 0 6px} .lead{margin:0 0 8px;color:var(--l2);max-width:760px}
+  h2{font:700 19px system-ui;margin:36px 0 4px} .sn{margin:0 0 16px;color:var(--l2);font-size:14px;line-height:1.5;max-width:820px}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .col{width:300px;flex:none} .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--l2)} .cap b{color:var(--label)}
+  .ph{height:620px;background:var(--bg);border-radius:34px;overflow:hidden;position:relative;border:1px solid var(--sep)}
+  .scr{padding:54px 14px 0} .tabt{font:800 26px Unbounded,system-ui;margin:0 0 14px}
+  .tabs{position:absolute;left:12px;right:12px;bottom:14px;height:58px;border-radius:99px;background:rgba(60,40,52,.9);display:flex;justify-content:space-around;align-items:center;color:var(--l2)} .tabs .on{color:var(--flamingo)}
+  .card{background:var(--sf);border-radius:22px;overflow:hidden;margin-top:14px}
+  .r{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:54px;position:relative}
+  .r+.r::before{content:"";position:absolute;top:0;left:46px;right:0;height:1px;background:var(--sep)}
+  .r>.ic{color:var(--l2)} .r .tx{flex:1;font-weight:600;font-size:15px;padding:8px 0} .r .tx small{display:block;font-weight:400;font-size:13px;color:var(--l2)}
+  .r .acc{color:var(--l3)}
+  .hand{font-size:44px;line-height:1}
+  .stk{display:flex;gap:6px;flex-wrap:wrap} .stk span{height:30px;padding:0 11px;border-radius:99px;font-size:13px;font-weight:700;display:flex;align-items:center;color:var(--ink);border:2px solid var(--ink)}
+  .stk span:nth-child(1){background:#FAC7E1;transform:rotate(-2deg)} .stk span:nth-child(2){background:#F6E3A1;transform:rotate(1.5deg)} .stk span:nth-child(3){background:#BFE8CF;transform:rotate(-1deg)}
+  .stk span.ed{background:none;border:2px dashed rgba(255,240,248,.35);color:var(--l2);transform:none}
+  /* the login buttons, as they are today */
+  .mk{width:19px;height:19px;flex:none;object-fit:contain} .mk.k{filter:brightness(0)}
+  .b{height:50px;border-radius:99px;display:flex;align-items:center;padding:0 20px;font-weight:600;font-size:15.5px}
+  .b span{flex:1;text-align:center;margin-right:19px}
+  .b.ap{background:#fff;color:#000} .b.go{background:#131314;color:#fff;border:1px solid #8e918f;margin-top:8px}
+  .lnk{text-align:center;color:var(--link);font-weight:600;font-size:15px;padding:13px 0 2px}
+
+  /* A: the pass */
+  .pass{position:relative;border-radius:26px;padding:18px 16px 16px;background:radial-gradient(130% 90% at 100% 0%,rgba(165,70,124,.7),transparent 62%),var(--ink);color:var(--flamingo)}
+  .pass::before,.pass::after{content:"";position:absolute;top:var(--cut);width:20px;height:20px;border-radius:99px;background:var(--bg)}
+  .pass::before{left:-10px} .pass::after{right:-10px}
+  .pass .top{display:flex;justify-content:space-between;align-items:flex-start}
+  .pass .no{font:800 10px Unbounded,system-ui;letter-spacing:.08em;color:rgba(255,184,217,.7);text-align:right;line-height:1.5}
+  .pass .nm{font:800 25px/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:12px 0 4px}
+  .pass .since{font-size:13px;color:rgba(255,184,217,.78)}
+  .pass .slot{height:34px;border-bottom:2px dashed rgba(255,184,217,.5);margin:12px 0 6px;font-size:13px;color:rgba(255,184,217,.7);display:flex;align-items:flex-end;padding-bottom:5px}
+  .pass hr{border:0;border-top:2px dashed rgba(255,184,217,.3);margin:16px -4px 14px}
+  .pass .stk span.ed{border-color:rgba(255,184,217,.4);color:rgba(255,184,217,.8)}
+  .pass .lnk{color:var(--flamingo)}
+
+  /* B: the name tag */
+  .tagwrap{padding:6px 10px 0;display:flex;flex-direction:column;align-items:center}
+  .tag{width:236px;border-radius:20px;overflow:hidden;transform:rotate(-3deg);box-shadow:0 10px 24px rgba(0,0,0,.45);background:#FFF7FB;color:var(--ink)}
+  .tag .hd{background:var(--blue);color:#fff;font:800 12px/1.2 Unbounded,system-ui;letter-spacing:.06em;padding:11px 14px 9px;text-align:center}
+  .tag .hd small{display:block;font:600 11.5px system-ui;letter-spacing:0;opacity:.9;margin-top:2px}
+  .tag .bd{height:92px;display:grid;place-items:center;font:800 40px Unbounded,system-ui;letter-spacing:-.02em}
+  .tag .bd.q{color:rgba(42,10,30,.28)}
+  .tag .ft{background:var(--blue);height:12px}
+  .undertag{text-align:center;margin:18px 0 12px} .undertag b{display:block;font:800 19px Unbounded,system-ui} .undertag small{font-size:13px;color:var(--l2)}
+
+  /* C: the stage */
+  .stage{margin:-54px -14px 0;padding:54px 16px 20px;border-radius:0 0 30px 30px;background:radial-gradient(120% 80% at 90% 0%,rgba(165,70,124,.8),transparent 60%),linear-gradient(#2A0A1E,#3a1230);color:var(--flamingo)}
+  .stage .tabt{color:rgba(255,184,217,.75);font-size:15px;margin-bottom:18px}
+  .stage .hand{font-size:64px}
+  .stage .nm{font:800 31px/1.05 Unbounded,system-ui;letter-spacing:-.02em;margin:12px 0 6px}
+  .stage .since{font-size:14px;color:rgba(255,184,217,.8);margin-bottom:16px}
+  .stage .stk span.ed{border-color:rgba(255,184,217,.4);color:rgba(255,184,217,.8)}
+  .stage .lnk{color:var(--flamingo)}
+</style>
+
+<div class="m">
+  <h1>Konto: the head as something special.</h1>
+  <p class="lead">Today it is a hand and a line on the canvas, the same weight as the rows under it. Three ways to make it the one thing on the page that is not a setting. Each is shown signed in and signed out, with the login buttons as they are today.</p>
+
+  <h2>A · Der Ausweis</h2>
+  <p class="sn">A pass, like a ticket stub: it is yours, it has a number, your stickers are on it. Signed out it is the same pass, not yet filled in, and the ways in are its lower half.</p>
+  <div class="rowx">
+    <div class="col"><p class="cap"><b>Signed in</b></p>
+      <div class="ph"><div class="scr"><p class="tabt">Konto</p>
+        <div class="pass" style="--cut:118px">
+          <div class="top"><div class="hand">👋</div><div class="no">MITDA<br>Nº 0412</div></div>
+          <div class="nm">Felix ist mitda.</div><div class="since">Seit Dezember 2026</div>
+          <hr>
+          <div class="stk"><span>Konzerte</span><span>Quiz</span><span>Draußen</span><span class="ed">Ändern</span></div>
+        </div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>27, Zuhause: Kaßberg</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">notifications</span><div class="tx">Mitteilungen<small>Alle an</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">smartphone</span><div class="tx">App<small>Dunkel · Deutsch</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div></div>
+    <div class="col"><p class="cap"><b>Signed out</b></p>
+      <div class="ph"><div class="scr"><p class="tabt">Konto</p>
+        <div class="pass" style="--cut:118px">
+          <div class="top"><div class="hand">👋</div><div class="no">MITDA<br>Nº ····</div></div>
+          <div class="nm">Bist du mitda?</div><div class="slot">Hier steht gleich dein Name</div>
+          <hr>
+          <div class="b ap"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt=""><span>Mit Apple anmelden</span></div>
+          <div class="b go"><img class="mk" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0VBNDMzNSIgZD0iTTI0IDkuNWMzLjU0IDAgNi43MSAxLjIyIDkuMjEgMy42bDYuODUtNi44NUMzNS45IDIuMzggMzAuNDcgMCAyNCAwIDE0LjYyIDAgNi41MSA1LjM4IDIuNTYgMTMuMjJsNy45OCA2LjE5QzEyLjQzIDEzLjcyIDE3Ljc0IDkuNSAyNCA5LjV6Ii8+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTQ2Ljk4IDI0LjU1YzAtMS41Ny0uMTUtMy4wOS0uMzgtNC41NUgyNHY5LjAyaDEyLjk0Yy0uNTggMi45Ni0yLjI2IDUuNDgtNC43OCA3LjE4bDcuNzMgNmM0LjUxLTQuMTggNy4wOS0xMC4zNiA3LjA5LTE3LjY1eiIvPjxwYXRoIGZpbGw9IiNGQkJDMDUiIGQ9Ik0xMC41MyAyOC41OWMtLjQ4LTEuNDUtLjc2LTIuOTktLjc2LTQuNTlzLjI3LTMuMTQuNzYtNC41OWwtNy45OC02LjE5Qy45MiAxNi40NiAwIDIwLjEyIDAgMjRjMCAzLjg4LjkyIDcuNTQgMi41NiAxMC43OGw3Ljk3LTYuMTl6Ii8+PHBhdGggZmlsbD0iIzM0QTg1MyIgZD0iTTI0IDQ4YzYuNDggMCAxMS45My0yLjEzIDE1Ljg5LTUuODFsLTcuNzMtNmMtMi4xNSAxLjQ1LTQuOTIgMi4zLTguMTYgMi4zLTYuMjYgMC0xMS41Ny00LjIyLTEzLjQ3LTkuOTFsLTcuOTggNi4xOUM2LjUxIDQyLjYyIDE0LjYyIDQ4IDI0IDQ4eiIvPjwvc3ZnPgo=" alt=""><span>Mit Google anmelden</span></div>
+          <div class="lnk">Lieber per Anmeldelink</div>
+        </div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>Interessen, Alter, Zuhause</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">smartphone</span><div class="tx">App<small>Dunkel · Deutsch</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div></div>
+  </div>
+
+  <h2>B · Das Namensschild</h2>
+  <p class="sn">The sticker everybody knows from a first evening somewhere: "Hallo, ich bin". Tilted, with a shadow, so it lies on the page instead of being part of it. Signed out the name is missing, and that is the whole argument.</p>
+  <div class="rowx">
+    <div class="col"><p class="cap"><b>Signed in</b></p>
+      <div class="ph"><div class="scr"><p class="tabt">Konto</p>
+        <div class="tagwrap"><div class="tag"><div class="hd">HALLO<small>ich bin</small></div><div class="bd">Felix</div><div class="ft"></div></div></div>
+        <div class="undertag"><b>Felix ist mitda.</b><small>Seit Dezember 2026</small></div>
+        <div class="stk" style="justify-content:center"><span>Konzerte</span><span>Quiz</span><span>Draußen</span><span class="ed">Ändern</span></div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>27, Zuhause: Kaßberg</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">notifications</span><div class="tx">Mitteilungen<small>Alle an</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div></div>
+    <div class="col"><p class="cap"><b>Signed out</b></p>
+      <div class="ph"><div class="scr"><p class="tabt">Konto</p>
+        <div class="tagwrap"><div class="tag"><div class="hd">HALLO<small>ich bin</small></div><div class="bd q">?</div><div class="ft"></div></div></div>
+        <div class="undertag"><b>Bist du mitda?</b></div>
+        <div class="b ap"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt=""><span>Mit Apple anmelden</span></div>
+        <div class="b go"><img class="mk" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0VBNDMzNSIgZD0iTTI0IDkuNWMzLjU0IDAgNi43MSAxLjIyIDkuMjEgMy42bDYuODUtNi44NUMzNS45IDIuMzggMzAuNDcgMCAyNCAwIDE0LjYyIDAgNi41MSA1LjM4IDIuNTYgMTMuMjJsNy45OCA2LjE5QzEyLjQzIDEzLjcyIDE3Ljc0IDkuNSAyNCA5LjV6Ii8+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTQ2Ljk4IDI0LjU1YzAtMS41Ny0uMTUtMy4wOS0uMzgtNC41NUgyNHY5LjAyaDEyLjk0Yy0uNTggMi45Ni0yLjI2IDUuNDgtNC43OCA3LjE4bDcuNzMgNmM0LjUxLTQuMTggNy4wOS0xMC4zNiA3LjA5LTE3LjY1eiIvPjxwYXRoIGZpbGw9IiNGQkJDMDUiIGQ9Ik0xMC41MyAyOC41OWMtLjQ4LTEuNDUtLjc2LTIuOTktLjc2LTQuNTlzLjI3LTMuMTQuNzYtNC41OWwtNy45OC02LjE5Qy45MiAxNi40NiAwIDIwLjEyIDAgMjRjMCAzLjg4LjkyIDcuNTQgMi41NiAxMC43OGw3Ljk3LTYuMTl6Ii8+PHBhdGggZmlsbD0iIzM0QTg1MyIgZD0iTTI0IDQ4YzYuNDggMCAxMS45My0yLjEzIDE1Ljg5LTUuODFsLTcuNzMtNmMtMi4xNSAxLjQ1LTQuOTIgMi4zLTguMTYgMi4zLTYuMjYgMC0xMS41Ny00LjIyLTEzLjQ3LTkuOTFsLTcuOTggNi4xOUM2LjUxIDQyLjYyIDE0LjYyIDQ4IDI0IDQ4eiIvPjwvc3ZnPgo=" alt=""><span>Mit Google anmelden</span></div>
+        <div class="lnk">Lieber per Anmeldelink</div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>Interessen, Alter, Zuhause</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div></div>
+  </div>
+
+  <h2>C · Die Bühne</h2>
+  <p class="sn">No object, a place: the top of the tab becomes a band of the brand's night, edge to edge, and the settings start under it. The biggest change to the page, the least new shapes.</p>
+  <div class="rowx">
+    <div class="col"><p class="cap"><b>Signed in</b></p>
+      <div class="ph"><div class="scr">
+        <div class="stage"><p class="tabt">Konto</p><div class="hand">👋</div>
+          <div class="nm">Felix ist mitda.</div><div class="since">Seit Dezember 2026</div>
+          <div class="stk"><span>Konzerte</span><span>Quiz</span><span>Draußen</span><span class="ed">Ändern</span></div></div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>27, Zuhause: Kaßberg</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">notifications</span><div class="tx">Mitteilungen<small>Alle an</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">smartphone</span><div class="tx">App<small>Dunkel · Deutsch</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div></div>
+    <div class="col"><p class="cap"><b>Signed out</b></p>
+      <div class="ph"><div class="scr">
+        <div class="stage"><p class="tabt">Konto</p><div class="hand">👋</div>
+          <div class="nm">Bist du mitda?</div><div class="since">Hier steht gleich dein Name.</div>
+          <div class="b ap"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt=""><span>Mit Apple anmelden</span></div>
+          <div class="b go"><img class="mk" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0VBNDMzNSIgZD0iTTI0IDkuNWMzLjU0IDAgNi43MSAxLjIyIDkuMjEgMy42bDYuODUtNi44NUMzNS45IDIuMzggMzAuNDcgMCAyNCAwIDE0LjYyIDAgNi41MSA1LjM4IDIuNTYgMTMuMjJsNy45OCA2LjE5QzEyLjQzIDEzLjcyIDE3Ljc0IDkuNSAyNCA5LjV6Ii8+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTQ2Ljk4IDI0LjU1YzAtMS41Ny0uMTUtMy4wOS0uMzgtNC41NUgyNHY5LjAyaDEyLjk0Yy0uNTggMi45Ni0yLjI2IDUuNDgtNC43OCA3LjE4bDcuNzMgNmM0LjUxLTQuMTggNy4wOS0xMC4zNiA3LjA5LTE3LjY1eiIvPjxwYXRoIGZpbGw9IiNGQkJDMDUiIGQ9Ik0xMC41MyAyOC41OWMtLjQ4LTEuNDUtLjc2LTIuOTktLjc2LTQuNTlzLjI3LTMuMTQuNzYtNC41OWwtNy45OC02LjE5Qy45MiAxNi40NiAwIDIwLjEyIDAgMjRjMCAzLjg4LjkyIDcuNTQgMi41NiAxMC43OGw3Ljk3LTYuMTl6Ii8+PHBhdGggZmlsbD0iIzM0QTg1MyIgZD0iTTI0IDQ4YzYuNDggMCAxMS45My0yLjEzIDE1Ljg5LTUuODFsLTcuNzMtNmMtMi4xNSAxLjQ1LTQuOTIgMi4zLTguMTYgMi4zLTYuMjYgMC0xMS41Ny00LjIyLTEzLjQ3LTkuOTFsLTcuOTggNi4xOUM2LjUxIDQyLjYyIDE0LjYyIDQ4IDI0IDQ4eiIvPjwvc3ZnPgo=" alt=""><span>Mit Google anmelden</span></div>
+          <div class="lnk">Lieber per Anmeldelink</div></div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>Interessen, Alter, Zuhause</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">smartphone</span><div class="tx">App<small>Dunkel · Deutsch</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div></div>
+  </div>
+</div>

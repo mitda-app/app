@@ -409,7 +409,8 @@ export const rowIndent = space.lg + iconSize.button + space.md;
  * The one list row of the app (COMPONENTS.md "Rows"); pressable with a chevron when `onPress` is set.
  * `leading`: anything in front instead of an icon (avatar, thumbnail, time stub, check mark).
  * `meta`: a quiet line above the title (time · place). `badges`: several tags in a row. `trailing` sits before the
- * chevron (a switch, a button, a price). `selected`: the row of a list-detail layout that is open.
+ * chevron (a switch, a short control, a price); `below` sits under the words, for a button with a label, so the title and
+ * line keep the row's width. `selected`: the row of a list-detail layout that is open.
  * `accessory`: the glyph at the end of a pressable row that does something other than open a page (add, external);
  * `null` for a row that acts in place (a reset, a toggle): the chevron promises a page.
  * `longPress`: a second, rarer action (the way home in Google Maps on iOS); screen readers get it as a named action.
@@ -434,10 +435,14 @@ export function ListRow({
   accessibilityRole = href ? 'link' : 'button',
   accessibilityLabel,
   above,
+  below,
   longPress,
+  titleLines,
 }: {
   /** Leave out only when `above` says it all (the way home's walk). */
   title?: string;
+  /** Clamp the title, as a card does: a list of events in a sheet, which must not outgrow the screen. A page's own rows never cut. */
+  titleLines?: number;
   subtitle?: string;
   meta?: string;
   badge?: BadgeSpec;
@@ -456,6 +461,8 @@ export function ListRow({
   accessibilityLabel?: string;
   /** A block on its own line over the title, e.g. the way home's departure tile. */
   above?: ReactNode;
+  /** A block under the words: a labelled button ("Bin dabei") that would squeeze them as `trailing`. */
+  below?: ReactNode;
   longPress?: { label: string; onPress: () => void };
 }) {
   const tags = badges ?? (badge ? [badge] : []);
@@ -480,7 +487,9 @@ export function ListRow({
         ) : null}
         {title ? (
           <Swap id={title}>
-            <ThemedText variant="headline">{title}</ThemedText>
+            <ThemedText variant="headline" numberOfLines={titleLines}>
+              {title}
+            </ThemedText>
           </Swap>
         ) : null}
         {subtitle ? (
@@ -498,6 +507,7 @@ export function ListRow({
             ))}
           </Swap>
         ) : null}
+        {below ? <View style={{ flexDirection: 'row', marginTop: space.xs }}>{below}</View> : null}
       </View>
       {trailing}
       {(onPress || href) && accessory ? <Icon name={accessory} size="inline" color={colors.tertiaryLabel} /> : null}

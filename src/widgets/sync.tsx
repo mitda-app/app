@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { AppState } from 'react-native';
 
 import { useAge } from '@/hooks/use-age';
+import { useInterests } from '@/hooks/use-interests';
 import { useMe } from '@/hooks/use-me';
 
 import { syncWidgets, type WidgetViewer } from './index';
@@ -13,11 +14,12 @@ import { syncWidgets, type WidgetViewer } from './index';
 export function WidgetSync() {
   const me = useMe();
   const { age } = useAge();
+  const interests = useInterests().ranked;
   const viewer = useRef<WidgetViewer | undefined>(undefined);
   const loaded = me !== undefined;
   const userId = me?._id;
   useEffect(() => {
-    viewer.current = loaded ? { authed: !!me, age, interests: me && !me.allInterests && me.interests?.length ? me.interests : undefined, less: me?.less } : undefined;
+    viewer.current = loaded ? { authed: !!me, age, interests, less: me?.less } : undefined;
   });
   useEffect(() => {
     if (!loaded) return;

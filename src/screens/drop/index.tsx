@@ -97,11 +97,12 @@ function DropSoon({ onFeed }: { onFeed: () => void }) {
   const gate = useGate();
   const { setDrop } = useDropOptIn();
   const { busy, error, run } = useRun((e) => (e === DENIED ? t('common.pushOff') : errorText(e)));
+  const turnOn = () =>
+    run(async () => {
+      if (!(await setDrop(true))) throw DENIED;
+    }, t('drop.notifyDone'));
   const notify = () => {
-    if (gate('follow'))
-      run(async () => {
-        if (!(await setDrop(true))) throw DENIED;
-      }, t('drop.notifyDone'));
+    if (gate('follow', undefined, turnOn)) turnOn();
   };
   const state = me === undefined ? 'loading' : me?.dropOptIn ? 'on' : 'off';
   return (

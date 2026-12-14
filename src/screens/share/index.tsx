@@ -5,7 +5,7 @@ import { File, Paths } from 'expo-file-system';
 import * as Notifications from 'expo-notifications';
 import { useRouter } from 'expo-router';
 import * as Sharing from 'expo-sharing';
-import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState, type ComponentProps } from 'react';
 import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
@@ -16,14 +16,15 @@ import { CITY_TZ as TZ, wallClock } from '@convex/lib/time';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
 import { DayStrip } from '@/components/day-strip';
-import { DateTimeField, Field, Section } from '@/components/form';
+import { DateTimeField, Field, ListRow, Section } from '@/components/form';
 import { Appear, slide } from '@/components/motion';
 import { Sheet } from '@/components/sheet';
-import { duration, markSize, space } from '@/constants/theme';
+import { control, duration, markSize, space } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
 import { useNudge } from '@/hooks/use-nudge';
 import { t } from '@/i18n';
 import { CrewNotifyButton } from '@/screens/crew';
+import { PlanThumb } from '@/screens/plans/items';
 import { eveningDay, optionPrice } from '@/screens/vote/options';
 import { formatDay, formatShort, formatTime } from '@/utils/format';
 import { track } from '@/utils/funnel';
@@ -147,12 +148,17 @@ function When({ plan, onPick }: { plan: Plan & { at: number }; onPick: (at: numb
   );
 }
 
-/** Share sheet after composing (SHARING.md): A = vote link, primary; B = image & text, muted but always there. */
-export function ShareSheet({ token }: { token: string }) {
+/**
+ * What the share sheet shows (SHARING.md): A = vote link, primary; B = image & text, muted but always there. As the
+ * props of one `Sheet`, so the plan sheet (`/plan`) shows it as its own next step instead of opening a second sheet.
+ * Without a token (the plan is not made yet) it asks for nothing and its content is not shown.
+ */
+export function useShareBody(made: string | undefined): ComponentProps<typeof Sheet> {
+  const token = made ?? '';
   const router = useRouter();
   const [device] = useState(guestToken);
   // With the device's token, so a planner without an account is known as the planner (`mine`).
-  const plan = useQuery(api.plans.get, { token, guestToken: device });
+  const plan = useQuery(api.plans.get, made ? { token, guestToken: device } : 'skip');
   const setPlanName = useMutation(api.plans.setName);
   const { isAuthenticated } = useConvexAuth();
   const [note, setNote] = useState<{ text: string; error?: boolean }>();
@@ -196,13 +202,14 @@ export function ShareSheet({ token }: { token: string }) {
   useEffect(() => {
     if (loaded) align();
   }, [loaded]);
-  // What the plan holds, in the sheet's one line: the group votes on these. Events with their time; places get "Wann?".
+  // What the plan holds, as the plan sheet showed it (owner, 2026-12-13: a list of text was not it): one row each with
+  // its picture. Events with their time and place; places get "Wann?" below. One evening: its stops in order, each with
+  // its time, under the day word of the vote page's headline ("Heute", "Morgen", else the weekday).
   // Fixed per mount, like "Wann?": the day word doesn't change under the thumb.
   const [opened] = useState(Date.now);
-  const holds = plan?.evening
-    ? // The sheet is read now: the day word of the vote page's headline ("Heute", "Morgen", else the weekday).
-      eveningLines(plan.evening.stops, eveningDay(plan.evening.stops[0].at, opened)).join('\n')
-    : plan?.options.map((o) => (o.kind === 'event' ? `${o.title} · ${formatShort(o.startsAt)}` : o.title)).join('\n');
+  const rows = plan?.evening
+    ? plan.evening.stops.flatMap((s) => (s.title ? [{ ...s, meta: formatTime(s.at) }] : []))
+    : (plan?.options ?? []).map((o) => ({ ...o, meta: o.kind === 'event' ? [formatShort(o.startsAt), o.placeName].filter(Boolean).join(' · ') : undefined }));
   const path = `/v/${token}`;
   const { age } = useAge();
   const latestNudge = useNudge();
@@ -211,7 +218,11 @@ export function ShareSheet({ token }: { token: string }) {
     nudge.current = latestNudge;
   });
   // The plan is saved: once this sheet is closed, offer an account (not on top of the share sheet).
-  useEffect(() => () => void setTimeout(() => nudge.current('plan'), duration.small), []);
+  const shared = useRef(false);
+  useEffect(() => {
+    shared.current = !!made;
+  });
+  useEffect(() => () => void (shared.current && setTimeout(() => nudge.current('plan'), duration.small)), []);
 
   // Copied instead (desktop web): the note says so, like option B's. Busy while the share sheet or the copy runs, and a
   // failed copy says so: the button never stays silently idle (W18).
@@ -242,17 +253,16 @@ export function ShareSheet({ token }: { token: string }) {
     }
   };
 
-  return (
-    // The rare brand moment: the plan exists.
-    <Sheet
-      kind="moment"
-      hero={<BrandMark kind="symbol" size={markSize.sm} />}
+  // The rare brand moment: the plan exists.
+  return {
+    kind: 'moment',
+    hero: <BrandMark kind="symbol" size={markSize.sm} />,
       // One evening asks one thing: "Frag deine Leute.", the link first, picture & text as the one quiet alternative.
-      title={t(plan?.evening ? 'ask.sheetTitle' : 'share.headline')}
-      body={holds}
+    title: t(plan?.evening ? 'ask.sheetTitle' : 'share.headline'),
+    body: plan?.evening ? eveningDay(plan.evening.stops[0].at, opened) : undefined,
       // A note, not a toast: the sheet stays open and would cover one.
-      status={note ?? {}}
-      actions={
+    status: note ?? {},
+    actions: (
         <>
           {/* The link is the one filled action (PRODUCT §3 P2); the rest sits below as the quiet alternatives. */}
           <Button icon="share" label={t('share.a')} busy={sharing} onPress={shareA} />
@@ -270,7 +280,27 @@ export function ShareSheet({ token }: { token: string }) {
             <Button variant="plain" icon="image" label={t('share.b')} onPress={shareB} />
           </Animated.View>
         </>
-      }>
+    ),
+    children: (
+      <>
+      {rows.length > 0 ? (
+        // The plan loads a moment after the sheet: the rows fade in, what is under them glides.
+        <Appear>
+          <Section>
+            {rows.map((o) => (
+              <ListRow
+                key={o._id}
+                // No stock photo in a thumbnail (see `usePlanItems`); a picture from the venue's own page shows.
+                leading={<PlanThumb item={{ id: o._id, kind: o.kind, image: o.noImage || o.credit?.license ? null : o.image, categories: o.categories, crop: o.crop }} size={control.md} />}
+                meta={o.meta}
+                title={o.title ?? ''}
+                titleLines={2}
+                accessory={null}
+              />
+            ))}
+          </Section>
+        </Appear>
+      ) : null}
       {/* Only a plan with a place, only its planner, and only until the first answer: a vote is a yes to that time. */}
       {plan?.mine && plan.at !== null && plan.status === 'open' && plan.answered === 0 ? (
         <Appear>
@@ -285,6 +315,12 @@ export function ShareSheet({ token }: { token: string }) {
           </Section>
         </Appear>
       ) : null}
-    </Sheet>
-  );
+      </>
+    ),
+  };
+}
+
+/** `/share/<token>`: sharing a plan that already exists (an open vote on Pläne, "Noch mal?"). */
+export function ShareSheet({ token }: { token: string }) {
+  return <Sheet {...useShareBody(token)} />;
 }

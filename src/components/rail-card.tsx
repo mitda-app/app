@@ -33,6 +33,7 @@ export function RailCard({
   noImage,
   categories,
   line,
+  quote,
   reason,
   tier,
   signal,
@@ -52,6 +53,8 @@ export function RailCard({
   noImage: boolean;
   categories: string[];
   line: string;
+  /** The house's tip on the entry, under the title on two lines at most (a pick whose reason is "Tipp der Redaktion"). */
+  quote?: string;
   reason?: ReactNode;
   tier?: { minGroupSize: number; perk: string } | null;
   signal?: string[];
@@ -81,10 +84,17 @@ export function RailCard({
               <ThemedText variant="headline" numberOfLines={2}>
                 {title}
               </ThemedText>
-              {/* Large text: the line wraps once instead of losing its end. */}
-              <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
-                {line}
-              </ThemedText>
+              {quote ? (
+                <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={2}>
+                  {quote}
+                </ThemedText>
+              ) : null}
+              {/* Large text: the line wraps once instead of losing its end. A place's tip says it instead: no line. */}
+              {line ? (
+                <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
+                  {line}
+                </ThemedText>
+              ) : null}
               <CrewSignal names={signal} compact />
             </View>
             {tier ? (

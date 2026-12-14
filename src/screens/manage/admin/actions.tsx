@@ -1,5 +1,5 @@
 import { useMutation } from 'convex/react';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ComponentProps } from 'react';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
@@ -8,6 +8,7 @@ import { Button } from '@/components/button';
 import { ChoiceChips, Field, Section } from '@/components/form';
 import { Sheet, SheetHost } from '@/components/sheet';
 import { useToast } from '@/components/toast';
+import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
 import { errorText } from '@/utils/manage-error';
@@ -40,6 +41,31 @@ export function useRowAction() {
 }
 
 export { SheetHost };
+
+/**
+ * One stored text in its sheet: the field, and a save that sends only this one and closes. `field`: the `Field`'s label
+ * and limits. A venue's note and contact (venues/intern.tsx), the tip line of a place or event (tip.tsx).
+ */
+export function TextSheet({ field, stored, save, onClose }: { field: Omit<ComponentProps<typeof Field>, 'value' | 'onChangeText'>; stored: string; save: (text: string) => Promise<unknown>; onClose: () => void }) {
+  const [text, setText] = useState(stored);
+  const { busy, error, run } = useRun();
+  const submit = async () => {
+    if (await run(() => save(text), t('manage.admin.saved'))) onClose();
+  };
+  return (
+    <SheetHost onClose={onClose}>
+      <Sheet
+        title={field.label}
+        onClose={onClose}
+        status={{ text: error, error: true }}
+        actions={<Button label={busy ? t('manage.shell.saving') : t('common.save')} busy={busy} disabled={text.trim() === stored.trim()} onPress={submit} />}>
+        <Section>
+          <Field {...field} value={text} onChangeText={setText} />
+        </Section>
+      </Sheet>
+    </SheetHost>
+  );
+}
 
 type ReasonProps = {
   title: string;

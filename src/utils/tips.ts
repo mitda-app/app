@@ -7,7 +7,8 @@ import { store } from './guest';
  * Teach at the point of use (docs/design/COMPONENTS.md "Tips"). A tip shows until its thing is done once or it is
  * dismissed, then never again on this device. `seen(tip)` counts showings for the ones that go after a few.
  */
-const TIPS = ['intro', 'vote', 'deal', 'swipe', 'doubleTap', 'peek'] as const;
+// `askHome`: Konto's "Wo ist Zuhause?" card, closed with its X. `ask`: the plan sheet's "what happens next" lines, until the first plan has gone out.
+const TIPS = ['intro', 'vote', 'deal', 'swipe', 'doubleTap', 'peek', 'askHome', 'ask'] as const;
 export type Tip = (typeof TIPS)[number];
 
 // Read once per tip, written through: every card asks on each render.

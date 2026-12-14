@@ -466,9 +466,9 @@ export function DetailAction({ icon, label, onPress, checked, link }: { icon: ke
  * A chapter of an event or place page: a plain bold title over its blocks (owner, 2026-12-09: one header style, more
  * room between chapters than inside them; the quiet labels with a hairline of 2026-12-01 are gone). A chapter with
  * nothing to show is left out with its title.
- * @use The start of each part of a `DetailPage`'s content, before its blocks; only when one of them has something to show.
+ * @use The start of each part of a `DetailPage`'s content, before its blocks; only when one of them has something to show. The chapters of the Pläne tab, the same way (v1.47).
  * @not A header over grouped rows elsewhere (`SectionHeader`, `Section` `title`). The page's title (`PageTitle`). A divider between rows (`Section` draws its hairlines).
- * @limit Event and place pages only. A few words, never a sentence. It is the page's only header level: no `editorial` or `group` header beside it (the way home and the rounds use it too). `accessory`: one small control for the chapter (the way home's moment).
+ * @limit Event and place pages and the Pläne tab. A few words, never a sentence. It is the page's only header level: no `editorial` or `group` header beside it (the way home and the rounds use it too). `accessory`: one small control for the chapter (the way home's moment).
  */
 export function DetailChapter({ title, accessory }: { title: string; accessory?: ReactNode }) {
   return (
@@ -486,7 +486,7 @@ export function DetailChapter({ title, accessory }: { title: string; accessory?:
 /**
  * The end of an event or place page: the small print close together, never spread over the page: checked on, the
  * source, photo and data credits, the owner's way in. Links in it are quiet text (`Button` plain), not rows.
- * @use The last block of an event or place page.
+ * @use The last block of an event or place page, and of the Pläne tab (the vote link, what an account adds).
  * @not The page's main action (`DetailPage` `bar`). Fact rows (`Section` + `ListRow` further up). Credits or a "checked on" line placed elsewhere on the page.
  * @limit One per page, last. No rows.
  */

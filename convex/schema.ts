@@ -185,6 +185,7 @@ export default defineSchema({
     ...imageFields,
     organizerId: v.optional(v.id('organizers')), // unset = curated by admins, claimable
     ...descriptionFields,
+    tip: v.optional(v.string()), // "Der Tipp": one insider line an admin wrote (docs/tech/GUIDES.md). German only.
     // Name/address edits by venues always wait for an admin (impersonation guard); so does an untrusted venue's description.
     pendingChange: v.optional(v.object({ name: v.string(), address: v.string(), description: v.optional(v.string()) })),
     reviewNote: v.optional(v.string()), // why the last name/address change was rejected
@@ -246,6 +247,7 @@ export default defineSchema({
     occurrence: v.optional(v.string()), // 'YYYY-MM-DD' city-local date within the series; makes materialising idempotent
     detached: v.optional(v.boolean()), // edited on its own: series edits no longer touch it
     ...descriptionFields,
+    tip: v.optional(v.string()), // "Der Tipp": one insider line an admin wrote (docs/tech/GUIDES.md). German only.
     solo: v.optional(v.boolean()), // "Auch solo": good to go to alone (docs/tech/SOCIAL.md); places use the tag 'solo'
     program: v.optional(v.array(slot)), // the line-up, by start; unset when empty (convex/lib/program.ts)
     ...awarenessFields, // shown together with its place's
@@ -672,6 +674,45 @@ export default defineSchema({
     .index('by_activated', ['activatedAt']) // fraud alerts (convex/alerts.ts): activations in a time window
     .index('by_organizer_show', ['organizerId', 'showUntil']), // staff's live list: activations still on a guest's screen
 
+  // Announcements (docs/tech/ANNOUNCEMENTS.md): the poster card at the top of Entdecken (guests) and of "Heute" (venues).
+  // On show while published and between startsAt and endsAt; the push goes out once, at startsAt (convex/announcements.ts).
+  announcements: defineTable({
+    audience: v.union(v.literal('guests'), v.literal('venues')),
+    cityId: v.optional(v.id('cities')), // unset = every region
+    minVersion: v.optional(v.string()), // only builds from this version on (news about a feature older ones lack)
+    belowVersion: v.optional(v.string()), // only builds older than this version ("Zeit für ein Update")
+    account: v.optional(v.union(v.literal('yes'), v.literal('no'))), // guests only: who has an account, or who has none; unset = everyone
+    art: v.string(), // lib/announce.ts ART
+    title: v.string(),
+    body: v.optional(v.string()),
+    button: v.optional(v.string()),
+    url: v.optional(v.string()), // a path inside the app or an https page; comes with `button`
+    // `to`: what it counts down to. `after`: the texts from zero until endsAt.
+    countdown: v.optional(
+      v.object({
+        to: v.number(),
+        style: v.union(v.literal('number'), v.literal('sticker')),
+        after: v.optional(v.object({ title: v.string(), body: v.optional(v.string()), button: v.optional(v.string()), url: v.optional(v.string()) })),
+      }),
+    ),
+    // The model's English (lib/announce.ts `checkEn`). `of`: the German it was made from; it shows only while that still matches.
+    en: v.optional(
+      v.object({
+        title: v.string(),
+        body: v.optional(v.string()),
+        button: v.optional(v.string()),
+        after: v.optional(v.object({ title: v.string(), body: v.optional(v.string()), button: v.optional(v.string()) })),
+        of: v.string(),
+      }),
+    ),
+    startsAt: v.number(),
+    endsAt: v.number(),
+    closable: v.boolean(), // false: a notice, no × on the card
+    push: v.boolean(),
+    pushedAt: v.optional(v.number()), // the push went out: never again
+    status: v.union(v.literal('draft'), v.literal('published')),
+  }).index('by_status', ['status', 'endsAt']),
+
   // Wochenend-Drop: a weekly curated list (PRODUCT.md P4). Published by a cron at publishAt.
   drops: defineTable({
     cityId: v.id('cities'),
@@ -686,6 +727,36 @@ export default defineSchema({
     publishAt: v.number(),
     status: v.union(v.literal('draft'), v.literal('scheduled'), v.literal('published')),
   }).index('by_city_status', ['cityId', 'status', 'publishAt']),
+
+  // --- Curated lists (docs/tech/GUIDES.md) ---
+
+  // Who writes a list: the house ("mitda Redaktion", `house`) or a local with a face and a public profile (/by/<slug>).
+  authors: defineTable({
+    cityId: v.id('cities'),
+    slug: v.string(),
+    name: v.string(),
+    role: v.string(), // "Barkeeperin auf dem Brühl"
+    bio: v.optional(v.string()),
+    imageId: v.optional(v.id('_storage')),
+    link: v.optional(v.string()), // one link of their own (Instagram, a site)
+    house: v.optional(v.boolean()),
+  })
+    .index('by_slug', ['slug'])
+    .index('by_city', ['cityId']),
+  // A list ("Bei Regen"): places and events in the author's order, each with the one sentence why. Public at /lists/<slug>.
+  guides: defineTable({
+    cityId: v.id('cities'),
+    slug: v.string(),
+    title: v.string(),
+    intro: v.optional(v.string()),
+    authorId: v.id('authors'),
+    items: v.array(v.object({ kind: v.union(v.literal('event'), v.literal('place')), id: v.string(), why: v.optional(v.string()) })),
+    status: v.union(v.literal('draft'), v.literal('published')),
+    checkedAt: v.number(), // "Zuletzt geprüft": set on publish and by the editor's "Geprüft"
+  })
+    .index('by_slug', ['slug'])
+    .index('by_city_status', ['cityId', 'status'])
+    .index('by_author', ['authorId']),
 
   // Hourly forecast per city from Bright Sky / DWD (convex/weather.ts, docs/tech/WEATHER.md). Replaced whole every hour.
   weatherForecast: defineTable({

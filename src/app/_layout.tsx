@@ -25,6 +25,7 @@ import { colors, navigationTheme, noBarTitle, sheetScreenOptions, useStackScreen
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { t } from '@/i18n';
 import { ResumeInvite } from '@/components/resume-invite';
+import { ResumeAsk } from '@/hooks/use-nudge';
 import { RootError } from '@/components/root-error';
 import { convex } from '@/utils/convex';
 import { Flags } from '@/utils/flags';
@@ -98,6 +99,7 @@ function RootLayout() {
       <Pulse />
       <ResumeInvite />
       <SetupGate />
+      <ResumeAsk />
       <TermsAsk />
       <InstallReferrer />
       <TonightHint />
@@ -131,6 +133,8 @@ function RootLayout() {
           <Stack.Screen name="auth/app" options={{ title: t('account.title'), headerShown: false, animation: 'none' }} />
           {/* Sign-in and setup: the full-screen brand poster (BRAND.md), and the nudge as a native sheet. */}
           <Stack.Screen name="welcome" options={{ title: t('account.title'), headerShown: false, presentation: 'fullScreenModal' }} />
+          {/* A guest's interest poster, opened from Konto (docs/tech/AUTH.md "Guest interests"). */}
+          <Stack.Screen name="start" options={{ title: t('setup.interestsTitle'), headerShown: false, presentation: 'fullScreenModal' }} />
           <Stack.Screen name="setup" options={{ title: t('account.title'), headerShown: false, presentation: 'fullScreenModal', gestureEnabled: false }} />
           <Stack.Screen
             name="nudge"
@@ -154,6 +158,8 @@ function RootLayout() {
           <Stack.Screen name="coin" options={sheetScreenOptions} />
           {/* The admin chat's Antwort-Knöpfe and saved replies (src/screens/manage/admin/chat-sheet). */}
           <Stack.Screen name="chat-sheet" options={sheetScreenOptions} />
+          {/* The announcement builder's sheets (src/screens/manage/admin/announcements): picture, text, link, who, when, publish. */}
+          <Stack.Screen name="announce-sheet" options={sheetScreenOptions} />
           {/* Team (Mein Place): invite a person (role, then QR code and link) and one member's role. */}
           <Stack.Screen name="team-invite" options={{ title: t('manage.team.invite'), ...sheetScreenOptions }} />
           <Stack.Screen name="team-member" options={{ title: t('manage.team.title'), ...sheetScreenOptions }} />
@@ -165,6 +171,8 @@ function RootLayout() {
           <Stack.Screen name="home" options={{ title: t('account.home'), ...sheetScreenOptions }} />
           {/* "Link einfügen" on the Pläne tab: a vote made in the browser comes into the app (docs/tech/CONVERSION.md). */}
           <Stack.Screen name="plan-link" options={{ title: t('planTab.link'), ...sheetScreenOptions }} />
+          {/* The plan tray opened: a tap on Entdecken's plan bar. */}
+          <Stack.Screen name="plan" options={{ title: t('plan.yours'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title: five groups, and a sheet cannot scroll, so a modal page; the dialog on web. */}
           <Stack.Screen name="filter" options={{ title: t('filter.open'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Where: the pin next to the filter button (a town, a distance, or a search for another city). */}
@@ -204,7 +212,19 @@ function RootLayout() {
           <Stack.Screen name="c/[token]" options={{ title: t('social.crew.title'), ...linkPage }} />
           <Stack.Screen name="following" options={{ title: t('social.crew.following') }} />
           <Stack.Screen name="saved" options={{ title: t('social.lists.mine') }} />
-          <Stack.Screen name="settings" options={{ title: t('account.settings') }} />
+          {/* Konto's four doors and "Dein Revier" (src/screens/account), then its sheets. */}
+          <Stack.Screen name="for-you" options={{ title: t('konto.you') }} />
+          <Stack.Screen name="notifications" options={{ title: t('konto.push') }} />
+          <Stack.Screen name="app-settings" options={{ title: t('konto.app') }} />
+          <Stack.Screen name="account-data" options={{ title: t('konto.data') }} />
+          <Stack.Screen name="turf" options={{ title: t('konto.revier.title') }} />
+          <Stack.Screen name="legal/index" options={{ title: t('settings.legal') }} />
+          <Stack.Screen name="profile-name" options={{ title: t('account.name'), ...sheetScreenOptions }} />
+          <Stack.Screen name="profile-interests" options={{ title: t('account.interests'), ...sheetScreenOptions }} />
+          <Stack.Screen name="sign-out" options={{ title: t('account.signOut'), ...sheetScreenOptions }} />
+          <Stack.Screen name="delete-account" options={{ title: t('account.delete'), ...sheetScreenOptions }} />
+          <Stack.Screen name="feedback" options={{ title: t('account.feedback'), ...sheetScreenOptions }} />
+          <Stack.Screen name="language" options={{ title: t('settings.language'), ...sheetScreenOptions }} />
           {/* Public, signed in or not; on the web these are the mitda.de legal pages. */}
           <Stack.Screen name="legal/imprint" options={{ title: t('settings.imprint'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/privacy" options={{ title: t('settings.privacy'), headerShown: process.env.EXPO_OS !== 'web' }} />
@@ -212,16 +232,22 @@ function RootLayout() {
           <Stack.Screen name="legal/credits" options={{ title: t('settings.credits'), headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="legal/partners" options={{ title: t('settings.partners'), headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The public site (docs/tech/SITE.md): on the web its own nav, no bar; in the app a normal pushed page. */}
-          <Stack.Screen name="hallo" options={{ title: t('site.meta.startTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="hallo/creator" options={{ title: t('site.creator.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="hallo/testflight" options={{ title: t('site.beta.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="hello" options={{ title: t('site.meta.startTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="hello/creator" options={{ title: t('site.creator.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="hello/testflight" options={{ title: t('site.beta.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="about" options={{ title: t('site.nav.about'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places" options={{ title: t('site.nav.venues'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="for-places/start" options={{ title: t('site.venues.start.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="get" options={{ title: t('get.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
-          <Stack.Screen name="warteliste" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="waitlist" options={{ title: t('site.wait.pageTitle'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="+not-found" options={{ title: t('site.lost.missing.title'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           <Stack.Screen name="l/[token]" options={{ title: t('social.lists.label'), ...linkPage }} />
+          {/* Curated lists (docs/tech/GUIDES.md): "Alle Listen", one list (a shared link too), and who wrote it as a sheet. */}
+          {/* On the web the first two are pages of the public site (its own nav, no bar), and so is the author's profile everywhere. */}
+          <Stack.Screen name="lists/index" options={{ title: t('guides.title'), headerShown: process.env.EXPO_OS !== 'web' }} />
+          <Stack.Screen name="lists/[slug]" options={{ title: t('guides.label'), ...linkPage }} />
+          <Stack.Screen name="author" options={{ title: t('guides.author.title'), ...sheetScreenOptions }} />
+          <Stack.Screen name="by/[slug]" options={{ title: t('site.lists.writes'), headerTitle: noBarTitle, headerShown: process.env.EXPO_OS !== 'web' }} />
           {/* The address on a Place's printed sign: it only passes through to the Place's page (or the 404). */}
           <Stack.Screen name="s/[code]" options={{ title: 'mitda', ...linkPage }} />
           <Stack.Screen name="v/[token]" options={{ title: t('vote.title'), ...linkPage }} />

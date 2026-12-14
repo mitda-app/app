@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { askable, asks, dedupe, duringEvent, sure, wasAway, isYesterday, jobNight, nightBounds, pick, planGoers, pushes, stronger, wasNear, wentAlong, HINTS, MAX_CARDS } from './visits.ts';
+import { askable, asks, dedupe, duringEvent, revierOf, sure, wasThere, wasAway, isYesterday, jobNight, nightBounds, pick, planGoers, pushes, stronger, wasNear, wentAlong, HINTS, MAX_CARDS } from './visits.ts';
 
 const TZ = 'Europe/Berlin';
 const at = (iso: string) => Date.parse(iso);
@@ -126,4 +126,27 @@ test('away: clearly elsewhere in the first half of the event', () => {
   assert.equal(wasAway({ startsAt: event.startsAt }, site, far, event.startsAt + HOUR), true); // no end: 2 h, so 1 h
   assert.equal(wasAway({ startsAt: event.startsAt }, site, far, event.startsAt + HOUR + 1), false);
   assert.equal(wasAway(event, { ...site, radiusM: 1000 }, far, event.startsAt + HOUR), false); // a big site's edge is closer
+});
+
+test('Dein Revier: only nights someone was at, newest place first, the last event per place', () => {
+  // Answered counts unless it is "War nicht da"; unanswered only on a sure sign.
+  assert.equal(wasThere({ hint: 'saved', rating: 'okay' }), true);
+  assert.equal(wasThere({ hint: 'redeem', rating: 'absent' }), false);
+  assert.equal(wasThere({ hint: 'near' }), true);
+  assert.equal(wasThere({ hint: 'plan' }), false);
+  const r = revierOf([
+    { placeId: 'a', eventId: 'quiz', day: '2026-11-15', hint: 'plan', rating: 'super' },
+    { placeId: 'a', day: '2026-12-06', hint: 'redeem' },
+    { placeId: 'a', eventId: 'later', day: '2026-12-01', hint: 'round', rating: 'okay' },
+    { placeId: 'b', eventId: 'x', day: '2026-12-06', hint: 'near', rating: 'no' },
+    { placeId: 'c', eventId: 'y', day: '2026-12-08', hint: 'saved' }, // only interest: not there
+    { placeId: 'd', eventId: 'z', day: '2026-12-09', hint: 'near', rating: 'absent' },
+    { eventId: 'gone', day: '2026-12-09', hint: 'near' }, // no place: nothing to list
+  ]);
+  assert.deepEqual(r.places.map((p) => p.placeId), ['a', 'b']);
+  assert.deepEqual({ ...r.places[0], lastEvent: r.places[0].lastEvent?.eventId }, { placeId: 'a', lastDay: '2026-12-06', lastEvent: 'later', loved: true, nights: 3 });
+  assert.equal(r.places[1].loved, false);
+  assert.equal(r.nights, 3); // 15 Nov, 1 Dec, 6 Dec
+  assert.equal(r.deals, 1);
+  assert.deepEqual(revierOf([]), { places: [], nights: 0, deals: 0 });
 });

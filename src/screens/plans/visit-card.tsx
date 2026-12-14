@@ -3,7 +3,7 @@ import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { StyleSheet, View, type ViewStyle } from "react-native";
+import { StyleSheet, View } from "react-native";
 import Animated, {
   LayoutAnimationConfig,
   useAnimatedStyle,
@@ -15,11 +15,10 @@ import Animated, {
 import { api } from "@convex/_generated/api";
 import { HOUR } from "@convex/lib/time";
 import { byEvidence, type Rating } from "@convex/lib/visits";
-import { LiveBlob, type BlobAct } from "@/components/blob";
 import { Button } from "@/components/button";
-import { cardSurface, SectionHeader } from "@/components/card";
+import { cardSurface } from "@/components/card";
+import { DetailChapter } from "@/components/detail";
 import { RoundChoice } from "@/components/icon-button";
-import { Media } from "@/components/media";
 import {
   fadeIn,
   fadeOut,
@@ -32,7 +31,7 @@ import {
 import { pageContent } from "@/components/page";
 import { ThemedText } from "@/components/themed-text";
 import { useToast } from "@/components/toast";
-import { blob, cardStack, colors, space, spring, visitCard } from "@/constants/theme";
+import { cardStack, colors, space, spring } from "@/constants/theme";
 import { useKept } from "@/hooks/use-kept";
 import { useGate } from "@/hooks/use-nudge";
 import { useRun } from "@/hooks/use-run";
@@ -43,6 +42,7 @@ import { guestToken, rememberedPlans, store } from "@/utils/guest";
 import { askReview, noteReview } from "@/utils/store-review";
 
 import { MatesAgain } from "./mates";
+import { Night } from "./night";
 
 const thisHour = () => queryClock(Date.now(), HOUR);
 // On the `Resize` around the top card: its edge glides to the next height and cuts the content there.
@@ -113,58 +113,6 @@ const REACTIONS = [
   ["okay", "thumbUp"],
   ["no", "thumbDown"],
 ] as const;
-// How the blob in the picture's corner takes each answer.
-const TAKES: Record<Answer, BlobAct> = { super: "cheer", okay: "shrug", no: "droop", absent: "peek", notHeld: "peek" };
-
-/**
- * The night's picture (the photo, or the category's brand art) with the day, the place and the title on it, white on
- * an ink fade. At least `visitCard.picture` high; large text makes it taller, so the picture is measured to fill it.
- */
-function Night({ visit, meta, take }: { visit: Visit; meta: string; take?: BlobAct }) {
-  const [aspect, setAspect] = useState<number>(visitCard.aspect);
-  return (
-    <View
-      onLayout={({ nativeEvent: { layout } }) =>
-        layout.height > 0 && setAspect(layout.width / layout.height)
-      }
-      style={{ minHeight: visitCard.picture, justifyContent: "flex-end" }}
-    >
-      <View style={StyleSheet.absoluteFill}>
-        <Media
-          image={visit.noImage ? null : visit.image}
-          credit={visit.credit}
-          creditTop
-          crop={visit.crop}
-          kind={visit.kind}
-          seed={visit.eventId ?? visit.placeId ?? visit.key}
-          categories={visit.categories}
-          aspect={aspect}
-        />
-      </View>
-      <View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundImage: visitCard.scrim } as ViewStyle,
-        ]}
-      />
-      {/* The blob sits in the corner, his hands over the picture's foot, and takes the answer (BRAND.md "The blob"). */}
-      <View pointerEvents="box-none" style={{ position: "absolute", right: space.xs, bottom: -space.lg }}>
-        <LiveBlob size={blob.size.visit} act={take} />
-      </View>
-      <View style={{ padding: space.lg, paddingRight: blob.size.visit, gap: space.xxs }}>
-        {meta ? (
-          <ThemedText variant="subhead" style={{ color: visitCard.meta }}>
-            {meta}
-          </ThemedText>
-        ) : null}
-        <ThemedText variant="displaySmall" style={{ color: visitCard.title }}>
-          {visit.title}
-        </ThemedText>
-      </View>
-    </View>
-  );
-}
 
 // A guest's tap waits on the device for the sign-in (the web reloads on the way) and is sent right after it. Good for an hour.
 const KEY = "mitda.visit";
@@ -243,17 +191,6 @@ export function VisitCards({
   };
   // Said "Ja" to "Warst du dabei?": on the device until the rating is sent.
   const [went, setWent] = useState<string[]>([]);
-  // The answer the blob is taking: the card waits for his reaction, then the answer goes (and the card with it).
-  const [taking, setTaking] = useState<{ key: string; take: BlobAct }>();
-  const answerWith = (visit: Visit, rating: Answer) => {
-    if (taking?.key === visit.key) return;
-    setTaking({ key: visit.key, take: TAKES[rating] });
-    setTimeout(() => {
-      setTaking(undefined);
-      void send(visit, rating);
-    }, reduce ? 0 : blob.react);
-  };
-
   const send = async (visit: Visit, rating: Answer) => {
     if (!isAuthenticated) {
       keep(visit, rating);
@@ -304,12 +241,10 @@ export function VisitCards({
   const allYesterday = cards.every((c) => c.yesterday);
 
   return (
-    <Fold gap={pageContent.gap} style={{ gap: space.sm }}>
+    <Fold gap={pageContent.gap} style={{ gap: pageContent.gap }}>
       {cards.length === 0 ? null : (
         <>
-      <SectionHeader
-        title={t(allYesterday ? "visits.title" : "visits.titleOlder")}
-      />
+      <DetailChapter title={t(allYesterday ? "visits.title" : "visits.titleOlder")} />
       <View>
         {/* Nothing on the first frame: the stack is simply there. */}
         <LayoutAnimationConfig skipEntering>
@@ -343,7 +278,7 @@ export function VisitCards({
             exiting={reduce ? fadeOut : leaveUp}
             style={cardSurface}
           >
-              <Night visit={visit} meta={meta} take={taking?.key === visit.key ? taking.take : undefined} />
+              <Night picture={{ image: visit.noImage ? null : visit.image, credit: visit.credit, crop: visit.crop, kind: visit.kind, seed: visit.eventId ?? visit.placeId ?? visit.key, categories: visit.categories }} eyebrow={meta} title={visit.title} />
               <View style={{ padding: space.lg }}>
               <Swap
                 id={
@@ -379,7 +314,7 @@ export function VisitCards({
                         icon="close"
                         label={t("visits.no")}
                         accessibilityLabel={`${t("visits.confirm")} ${t("visits.no")}, ${visit.title}`}
-                        onPress={() => answerWith(visit, "absent")}
+                        onPress={() => send(visit, "absent")}
                       />
                     </View>
                     <Button
@@ -387,7 +322,7 @@ export function VisitCards({
                       tone="secondaryLabel"
                       label={t("visits.notHeld")}
                       accessibilityLabel={`${t("visits.notHeld")}, ${visit.title}`}
-                      onPress={() => answerWith(visit, "notHeld")}
+                      onPress={() => send(visit, "notHeld")}
                       style={{ alignSelf: "center" }}
                     />
                   </View>
@@ -401,7 +336,7 @@ export function VisitCards({
                           brand={rating === "super"}
                           label={t(`visits.short.${rating}`)}
                           accessibilityLabel={`${t(`visits.answer.${rating}`)}, ${visit.title}`}
-                          onPress={() => answerWith(visit, rating)}
+                          onPress={() => send(visit, rating)}
                         />
                       ))}
                     </View>
@@ -428,7 +363,7 @@ export function VisitCards({
                               tone="secondaryLabel"
                               label={label}
                               accessibilityLabel={`${label}, ${visit.title}`}
-                              onPress={() => answerWith(visit, rating)}
+                              onPress={() => send(visit, rating)}
                             />
                           );
                         })}

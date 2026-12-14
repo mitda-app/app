@@ -236,6 +236,8 @@ export const render = internalAction({
 
 /** The site pages' cards, by path. Fixed copy: a request can never put its own words on our card. */
 const PAGES: Record<string, { kicker: string; title: string; line: string }> = {
+  '/hello': { kicker: 'Chemnitz', title: 'Was geht heute?', line: 'Events, Places und Gruppen-Deals, kostenlos und ohne Abo.' },
+  // Renamed to /hello on 2026-12-14: pages already shared or cached still ask for this card.
   '/hallo': { kicker: 'Chemnitz', title: 'Was geht heute?', line: 'Events, Places und Gruppen-Deals, kostenlos und ohne Abo.' },
   '/about': { kicker: 'Über uns', title: 'Chemnitz ist nicht tot.', line: 'Man kriegt es nur nicht mit.' },
   '/for-places': { kicker: 'Für Places', title: 'Ihr Dienstag ist leer.', line: 'mitda bringt Gruppen an den Abenden, an denen Platz ist.' },

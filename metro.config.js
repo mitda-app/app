@@ -23,4 +23,15 @@ for (const store of config.cacheStores) {
   };
 }
 
+// A server-rendered page in dev evaluates the whole app bundle again with its source map, and Node (22.19) never
+// lets go of a parsed map, about 215 MB a page: the dev server ran out of memory after ten pages. Expo names the
+// map (a temp file, require-utils-<pid>-...) in the bundle's last line, so that line is cut before Node compiles it.
+// The price: a server-render stack trace points into the bundle.
+const { Module } = require('node:module');
+const compile = Module.prototype._compile;
+Module.prototype._compile = function (code, ...rest) {
+  const at = code.lastIndexOf('\n//# sourceMappingURL=');
+  return compile.call(this, at > 0 && code.includes('require-utils-', at) ? code.slice(0, at) : code, ...rest);
+};
+
 module.exports = config;

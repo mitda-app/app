@@ -6,12 +6,12 @@ import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { cancelAnimation, Easing, interpolate, useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
-import { LiveBlob } from '@/components/blob';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
 import { PosterCard } from '@/components/poster';
 import { ThemedText } from '@/components/themed-text';
-import { control, float, icons, radius, space, spring, swipeAway, usePoster } from '@/constants/theme';
+import { Touchable } from '@/components/touchable';
+import { control, float, icons, iconSize, radius, space, spring, swipeAway, usePoster } from '@/constants/theme';
 import { haptic } from '@/utils/haptics';
 
 // `inset`: how far in from its box's left edge the drawing starts, as a share of the box (measured from each PNG's
@@ -27,8 +27,26 @@ const BLOBS = {
   shop: { source: require('@/assets/images/illustrations/brick-shop.png'), inset: 0.044 },
   neon: { source: require('@/assets/images/illustrations/cocktail-sign.png'), inset: 0.145 },
   books: { source: require('@/assets/images/illustrations/book-stack.png'), inset: 0 },
-  // The live blob, asleep (BRAND.md "The blob"): drawn, not a picture; his left hand starts a fifth in.
-  sleepy: { source: null, inset: 0.2 },
+  // Objects for announcements (src/components/announcement.tsx): a countdown, a notice, the way home.
+  clock: { source: require('@/assets/images/illustrations/clock.png'), inset: 0.091 },
+  stop: { source: require('@/assets/images/illustrations/stop-sign.png'), inset: 0.336 },
+  bus: { source: require('@/assets/images/illustrations/bus-stop.png'), inset: 0.002 },
+  bottle: { source: require('@/assets/images/illustrations/message-bottle.png'), inset: 0.257 },
+  map: { source: require('@/assets/images/illustrations/treasure-map.png'), inset: 0 },
+  cone: { source: require('@/assets/images/illustrations/traffic-cone.png'), inset: 0.15 },
+  speaker: { source: require('@/assets/images/illustrations/audio-speaker.png'), inset: 0.258 },
+  cake: { source: require('@/assets/images/illustrations/flower-cake.png'), inset: 0.051 },
+  // The seasons (owner, 2026-12-14): Kitbitz' winter, Halloween, nature and summer kits.
+  tree: { source: require('@/assets/images/illustrations/christmas-tree.png'), inset: 0.234 },
+  snowman: { source: require('@/assets/images/illustrations/snowman.png'), inset: 0.107 },
+  cane: { source: require('@/assets/images/illustrations/candy-cane.png'), inset: 0.238 },
+  wreath: { source: require('@/assets/images/illustrations/holiday-wreath.png'), inset: 0.028 },
+  flower: { source: require('@/assets/images/illustrations/simple-flower.png'), inset: 0.141 },
+  rose: { source: require('@/assets/images/illustrations/rose-vase.png'), inset: 0.289 },
+  parasol: { source: require('@/assets/images/illustrations/beach-parasol.png'), inset: 0.146 },
+  palm: { source: require('@/assets/images/illustrations/palm-tree.png'), inset: 0.307 },
+  pumpkin: { source: require('@/assets/images/illustrations/smiling-pumpkin.png'), inset: 0.018 },
+  lollipop: { source: require('@/assets/images/illustrations/spiral-lollipop.png'), inset: 0.204 },
 } as const;
 export type BlobName = keyof typeof BLOBS;
 
@@ -38,23 +56,15 @@ const SIZE = { lead: 116, friend: 84, solo: 104 } as const;
 const overlap = space.xl;
 const sizeOf = (crew: readonly BlobName[], i: number) => (crew.length === 1 ? SIZE.solo : i === Math.floor(crew.length / 2) ? SIZE.lead : SIZE.friend);
 
-function Blob({ name, size, drop, phase, clock, still }: { name: BlobName; size: number; drop: number; phase: number; clock: SharedValue<number>; still?: boolean }) {
+function Blob({ name, size, drop, phase, clock }: { name: BlobName; size: number; drop: number; phase: number; clock: SharedValue<number> }) {
   // A point on a circle, a phase apart per blob: up/down and a little sideways, never a turn that stops.
   const drift = useAnimatedStyle(() => {
     const a = 2 * Math.PI * (clock.get() + phase);
     return { transform: [{ translateY: Math.sin(a) * float.rise }, { translateX: Math.cos(a) * float.sway }, { rotate: `${Math.sin(a + 1) * float.tilt}deg` }] };
   });
-  const { source } = BLOBS[name];
-  // He floats and breathes by himself.
-  if (!source)
-    return (
-      <View style={{ marginTop: drop, marginHorizontal: -overlap / 2 }}>
-        <LiveBlob size={size} mood="asleep" still={still} />
-      </View>
-    );
   return (
     <Animated.View style={[{ marginTop: drop, marginHorizontal: -overlap / 2 }, drift]}>
-      <Image source={source} style={{ width: size, height: size }} contentFit="contain" />
+      <Image source={BLOBS[name].source} style={{ width: size, height: size }} contentFit="contain" />
     </Animated.View>
   );
 }
@@ -91,9 +101,28 @@ export function BlobCrew({ crew, align = 'center', still }: { crew: readonly Blo
           drop={i === lead ? 0 : space.lg}
           phase={i / crew.length}
           clock={clock}
-          still={still}
         />
       ))}
+    </View>
+  );
+}
+
+/**
+ * One of the brand's drawings, still, at any size: a picture to pick from, a small picture in a row.
+ * @use A drawing as a thumbnail: the picture choices of an announcement, its row in the admin list.
+ * @not The floating characters of a card (`BlobCrew`, mounted by `StoryCard`). An icon (`Icon`).
+ * @limit Decorative: the control around it carries the label.
+ */
+export function BlobPicture({ name, size }: { name: BlobName; size: number }) {
+  return <Image source={BLOBS[name].source} style={{ width: size, height: size }} contentFit="contain" accessible={false} />;
+}
+
+/** Marks a part of the card as changeable (the announcement builder): a small ink dot with a pencil at the part's corner. */
+function Pencil({ inside }: { inside?: boolean }) {
+  const p = usePoster();
+  return (
+    <View style={{ position: 'absolute', top: inside ? -iconSize.hero / 2 : -space.xs, right: inside ? 0 : -(iconSize.hero + space.xs), width: iconSize.hero, height: iconSize.hero, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', backgroundColor: p.on }}>
+      <Icon name="edit" size="inline" color={p.onFg} />
     </View>
   );
 }
@@ -104,8 +133,10 @@ export type StoryRow = { icon: keyof typeof icons; text: string };
  * A brand story card (owner, 2026-11-27: "the card is great, more cards like it"): the poster surface with the blob
  * crew in its own band and the × in its own corner, then a quiet eyebrow, the display title, rows with an icon each
  * or a line of body, and the card's actions (`children`). For moments that explain or invite; never for content
- * lists. `titleMaxScale`: cap Dynamic Type where a long word would otherwise break mid-word.
- * @use A moment that explains or invites: Entdecken's welcome card, the age question, the sign-up invitation on a shared list, the empty Pläne tab, the dashboard's status and guide cards.
+ * lists. `titleMaxScale`: cap Dynamic Type where a long word would otherwise break mid-word. `above`: a line over the
+ * title that belongs to it (an announcement's count); `badge`: a sticker in the band's lower corner, beside the crew.
+ * `edit`: the builder's card, where a tap on the drawing or on the words opens what changes them (each wears a pencil).
+ * @use A moment that explains or invites: Entdecken's welcome card, the age question, the sign-up invitation on a shared list, the empty Pläne tab, the dashboard's status and guide cards, an announcement (`AnnouncementCard`).
  * @not Content such as events, places and lists (`LeadCard`, `PickCard`, `FeedRow`). A plain info box or prompt (`Card`). How one control works (`TipSpot`). A full-screen brand moment (`Poster`).
  * @limit A poster surface, and posters stay rare. The sideways swipe that closes it is native only.
  */
@@ -113,20 +144,28 @@ export function StoryCard({
   crew,
   align,
   eyebrow,
+  above,
+  badge,
   title,
+  titleVariant = 'display',
   titleMaxScale,
   body,
   rows,
   onClose,
   closeLabel,
   still,
+  edit,
   children,
 }: {
   crew: readonly BlobName[];
   /** Where the crew stands: centred (a group), or at the start (one friend, next to the text's edge). */
   align?: 'center' | 'start';
   eyebrow?: string;
+  above?: ReactNode;
+  badge?: ReactNode;
   title: string;
+  /** A step down for a title that is a whole sentence (an announcement): it would run to four lines at full size. */
+  titleVariant?: 'display' | 'displayMedium';
   titleMaxScale?: number;
   body?: string;
   rows?: readonly StoryRow[];
@@ -134,6 +173,7 @@ export function StoryCard({
   closeLabel?: string;
   /** The crew stops floating (the card is scrolled out of sight). */
   still?: boolean;
+  edit?: { art: () => void; artLabel: string; text: () => void; textLabel: string };
   children?: ReactNode;
 }) {
   const p = usePoster();
@@ -143,7 +183,14 @@ export function StoryCard({
       <View style={{ marginBottom: -space.md }}>
         {/* At the start, the first drawing's left edge sits on the text's edge: its box (and overlap) pushed out by that. */}
         <View style={align === 'start' ? { marginLeft: overlap / 2 - BLOBS[crew[0]].inset * sizeOf(crew, 0) } : undefined}>
-          <BlobCrew crew={crew} align={align} still={still} />
+          {edit ? (
+            <Touchable onPress={edit.art} accessibilityRole="button" accessibilityLabel={edit.artLabel} style={{ alignSelf: 'flex-start' }}>
+              <BlobCrew crew={crew} align={align} still={still} />
+              <Pencil />
+            </Touchable>
+          ) : (
+            <BlobCrew crew={crew} align={align} still={still} />
+          )}
         </View>
         {onClose ? (
           // Its own corner: nothing of the crew reaches it.
@@ -151,18 +198,38 @@ export function StoryCard({
             <IconButton icon="close" size="sm" label={closeLabel ?? ''} color={p.fg} background={p.card} onPress={close} />
           </View>
         ) : null}
+        {/* Under the ×, over the words: the crew stands at the start, so the corner is free. */}
+        {badge ? <View style={{ position: 'absolute', right: 0, bottom: space.lg }}>{badge}</View> : null}
       </View>
-      <View style={{ gap: space.xs }}>
+      {(() => {
+        const words = (
+          <>
         {eyebrow ? (
           <ThemedText variant="label" style={{ color: p.muted }}>
             {eyebrow}
           </ThemedText>
         ) : null}
-        <ThemedText variant="display" accessibilityRole="header" aria-level={3} maxFontSizeMultiplier={titleMaxScale} style={{ color: p.fg }}>
+        {edit ? null : above}
+        <ThemedText variant={titleVariant} accessibilityRole="header" aria-level={3} maxFontSizeMultiplier={titleMaxScale} style={{ color: p.fg }}>
           {title}
         </ThemedText>
         {body ? <ThemedText style={{ color: p.muted }}>{body}</ThemedText> : null}
-      </View>
+          </>
+        );
+        return edit ? (
+          // The line over the title is its own part there (an announcement's count opens the countdown, not the words).
+          <View style={{ gap: space.xs }}>
+            {above}
+            <Touchable onPress={edit.text} accessibilityRole="button" accessibilityLabel={edit.textLabel} style={{ gap: space.xs, alignSelf: 'flex-start', maxWidth: '100%' }}>
+              {words}
+              {/* On the block's own corner: the words may fill the card's width, and beside them would be outside it. */}
+              <Pencil inside />
+            </Touchable>
+          </View>
+        ) : (
+          <View style={{ gap: space.xs }}>{words}</View>
+        );
+      })()}
       {rows?.length ? (
         <View style={{ gap: space.md }}>
           {rows.map((row) => (

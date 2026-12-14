@@ -64,3 +64,7 @@ To turn it on (DNS, at launch; checklist in [LAUNCH.md](../LAUNCH.md)):
 2. DMARC at enforcement: `_dmarc.mitda.de TXT "v=DMARC1; p=quarantine; pct=100; rua=mailto:hallo@mitda.de"` (start with `p=none` for two weeks and read the reports first).
 3. `default._bimi.mitda.de TXT "v=BIMI1; l=https://mitda.de/bimi.svg;"` (add `a=<certificate URL>` once there is a CMC or VMC).
 4. Check with a BIMI validator, e.g. bimigroup.org.
+
+## Feedback from the app (1.47)
+
+Konto → "Feedback an uns" sends a plain letter to our own address (`convex/feedback.ts`): the kind as the subject, the text, then version, platform and the account's id. An account's address is the reply-to; a guest's feedback has none. Nothing is stored. It counts toward the day's mails, so it is limited to 5 a day per sender and 20 a day in all; past that the sheet names the address instead.

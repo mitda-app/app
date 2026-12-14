@@ -61,6 +61,8 @@ export function AdminMore() {
           <>
             <Section title={t('manage.frame.more.out')}>
               <ListRow icon="drop" title={t('manage.frame.more.drop')} subtitle={dropLine} href={to('drop')} />
+              <ListRow icon="bell" title={t('manage.announce.title')} subtitle={t('manage.announce.hint')} href={to('announcements')} />
+              <ListRow icon="list" title={t('manage.frame.more.guides')} subtitle={t('manage.frame.more.guidesHint')} href={to('guides')} />
               <ListRow icon="link" title={t('manage.frame.more.links')} subtitle={links?.length ? t('manage.frame.more.linksCount', { count: links.length }) : t('manage.frame.more.linksHint')} href={to('links')} />
             </Section>
             <Section title={t('manage.frame.more.in')}>

@@ -29,7 +29,7 @@ const FAQ = ['cost', 'account', 'web', 'full', 'updates', 'feedback', 'language'
 const DROID_FAQ = ['safe', 'updates', 'full', 'stop'] as const;
 
 /**
- * /hallo/testflight: how to get the beta, for testers we send the link to. iPhone: through TestFlight; Android: our APK.
+ * /hello/testflight: how to get the beta, for testers we send the link to. iPhone: through TestFlight; Android: our APK.
  * Linked from nowhere and never indexed.
  */
 export function TestFlight() {
@@ -58,7 +58,7 @@ export function TestFlight() {
         </P>
         {platform === 'desktop' ? (
           <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.lg, alignSelf: 'flex-start', padding: space.lg, borderRadius: radius.xxl, backgroundColor: onPoster.card, boxShadow: shadow.floating }}>
-            <QrCode value={publicUrl('/hallo/testflight')} label={t('site.beta.qr')} />
+            <QrCode value={publicUrl('/hello/testflight')} label={t('site.beta.qr')} />
             <ThemedText style={[brandBodyBold, { color: onPoster.label, maxWidth: site.rail }]}>{t('site.beta.scan')}</ThemedText>
           </Appear>
         ) : null}

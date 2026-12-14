@@ -51,7 +51,7 @@ export function Poster({ children }: { children: ReactNode }) {
 
 /**
  * The same poster as a card: brand content inside a native screen (the signed-out account tab).
- * @use The poster as a card inside a native screen: the account tab's card, the age question, the Drop. `StoryCard` is built on it.
+ * @use The poster as a card inside a native screen: the age question, the Drop. `StoryCard` is built on it.
  * @not A card that explains or invites (`StoryCard`). An info box, a prompt or a result (`Card`). Content (`PickCard`, `EventCard`, `PlaceCard`).
  * @limit Posters stay rare: no new one without the owner. Text on it takes its colours from `usePoster()`, not the canvas label.
  */

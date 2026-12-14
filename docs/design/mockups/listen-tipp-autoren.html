@@ -1,0 +1,315 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Listen, der Tipp, Autor:innen</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;500;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-13: curated content = A lists by the house, B one tip line per place or event, C lists by locals
+     with an author profile. C is quiet in the app and loud on the web and its start page. Mock-ups before the build.
+     Same family as plan-tray-crew.html (the .m token block, the phone at 402 pt). Place names are made up. */
+  .m { --bg:#FFFCFD; --sf:#F7F1F4; --raised:#FFFFFF; --fill:#EEE6EA; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --l3:rgba(42,10,30,.32); --sep:#E0D6DB;
+       --blue:#004AFD; --plum:#A5467C; --cont:#FAC7E1; --onCont:#2A0A1E; --sel:#2A0A1E; --onSel:#FAC7E1;
+       --glass:rgba(255,255,255,.72); --scrim:rgba(0,0,0,.3); }
+  .m.dark { --bg:#0D090B; --sf:#1C1619; --raised:#2A2227; --fill:#382F34; --label:#FFF5FA; --l2:rgba(255,245,250,.64); --l3:rgba(255,245,250,.32); --sep:#3A3035;
+       --blue:#3A67FF; --cont:#3A1430; --onCont:#FAC7E1; --sel:#FAC7E1; --onSel:#2A0A1E;
+       --glass:rgba(58,46,53,.7); --scrim:rgba(0,0,0,.55); }
+  .m{color:var(--label)} .m *,.w *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;flex:none;user-select:none}
+  .ic.s{font-size:16px}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui;cursor:pointer}
+  .ctl button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff)}
+  .grp{font:600 16px/1.4 system-ui;color:var(--foreground,inherit);margin:0 0 4px 2px}
+  .lead{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:0 2px 14px;max-width:62ch}
+  .grid{display:flex;flex-wrap:wrap;gap:24px 16px;margin:0 0 40px}
+  .cell{width:342px;max-width:100%} .cell.wide{width:712px}
+  .cap{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:10px 2px 0} .cap b{color:var(--foreground,#111)}
+
+  .ph{width:402px;height:874px;zoom:.85;background:var(--bg);color:var(--label);border-radius:54px;overflow:hidden;position:relative;border:1px solid var(--sep);
+      font:17px/22px -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  .sb{position:absolute;top:0;left:0;right:0;height:84px;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;padding:22px 32px 0 46px;font-weight:600;background:linear-gradient(var(--bg) 56px,transparent);pointer-events:none}
+  .sb.clear{background:none;color:#2A0A1E}
+  .sb .r{display:flex;gap:6px;align-items:center} .sb .ic{font-size:18px}
+  .bat{width:25px;height:12px;border-radius:4px;background:currentColor}
+  .home{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:9px;background:var(--label);z-index:9}
+  .pg{padding:66px 16px 130px;display:flex;flex-direction:column;gap:20px}
+  .pg.sub{padding-top:112px}
+
+  .disp{font:800 34px/41px Unbounded,system-ui;letter-spacing:-.5px;margin:0}
+  .ed{font:800 20px/26px Unbounded,system-ui;letter-spacing:-.3px;margin:0}
+  .ttl{font-size:22px;line-height:28px;font-weight:700}
+  .hl{font-size:17px;line-height:22px;font-weight:600}
+  .sh{font-size:15px;line-height:20px}
+  .lb{font-size:15px;line-height:20px;font-weight:600}
+  .cp{font-size:12px;line-height:16px}
+  .l2{color:var(--l2)}
+  .clip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .two{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+
+  .btn{min-height:44px;padding:0 20px;display:inline-flex;gap:8px;align-items:center;justify-content:center;border-radius:99px;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;color:var(--label);flex:none}
+  .btn.t{background:var(--fill)}
+  .card{background:var(--sf);border-radius:20px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 8px 10px 12px;min-height:44px;position:relative}
+  .row+.row::before{content:"";position:absolute;top:0;left:80px;right:0;height:1px;background:var(--sep)}
+  .row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .acc{color:var(--l3)}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .hd{display:flex;align-items:baseline;justify-content:space-between;margin-bottom:-8px} .hd .lb{color:var(--blue)}
+
+  /* Brand art for media without a photo. */
+  .art{position:relative;overflow:hidden;background:var(--a1);display:grid;place-items:center;color:#2A0A1E;flex:none}
+  .art::before{content:"";position:absolute;width:84%;aspect-ratio:1;border-radius:50%;background:var(--a2);right:-14%;top:30%}
+  .art::after{content:"";position:absolute;width:13%;aspect-ratio:1;border-radius:50%;background:#2A0A1E;left:11%;top:36%}
+  .art>.ic{position:relative;z-index:1;font-size:26px}
+  .art.th{width:56px;height:56px;border-radius:12px} .art.th>.ic{font-size:22px}
+  .c-quiz{--a1:#FFE9A3;--a2:#D99A00} .c-musik{--a1:#C9D8FF;--a2:#004AFD} .c-party{--a1:#FAC7E1;--a2:#A5467C} .c-bar{--a1:#FFD3B8;--a2:#E8591C} .c-spiel{--a1:#C6F0D6;--a2:#1F8F5F} .c-kultur{--a1:#DDD0FF;--a2:#6B3FE0}
+
+  .ev{display:flex;align-items:center;gap:12px;padding:10px;background:var(--sf);border-radius:20px}
+  .ev .art{width:76px;height:76px;border-radius:14px}
+  .ev .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .plus{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--label);flex:none}
+
+  .tabs{position:absolute;left:22px;right:22px;bottom:26px;z-index:6;display:flex;gap:10px}
+  .tabs>div{background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 4px 16px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(255,255,255,.35);border-radius:99px}
+  .tabs .caps{flex:1;display:flex;padding:4px} .tabs .srch{width:62px;height:62px;display:grid;place-items:center} .tabs .srch .ic{font-size:26px}
+  .tab{flex:1;height:54px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:12px;font-weight:500}
+  .tab .ic{font-size:25px} .tab.on{background:var(--fill);color:var(--sel);font-weight:600}
+
+  /* The native bar of a pushed page: glass discs, a title only on utility pages. */
+  .bar{position:absolute;top:54px;left:16px;right:16px;z-index:6;display:flex;align-items:center;gap:8px}
+  .bar .sp{flex:1;text-align:center;font-weight:600}
+  .gl{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--glass);backdrop-filter:blur(18px);box-shadow:0 2px 10px rgba(0,0,0,.1),inset 0 0 0 .5px rgba(255,255,255,.35);color:var(--label)}
+  .gl.two{width:auto;padding:0 14px;border-radius:99px;display:flex;gap:16px}
+
+  /* ---- New ---- */
+  /* A person: picture, name, what they do. The house wears the symbol on flamingo. */
+  .av{border-radius:50%;flex:none;display:grid;place-items:center;overflow:hidden;background:var(--avbg,#C6F0D6);width:var(--avs,28px);height:var(--avs,28px)} .av img{width:86%;display:block}
+  .av.hs{background:#FAC7E1} .av.hs img{width:58%}
+  .by{display:flex;align-items:center;gap:8px;align-self:flex-start;min-height:44px;margin:-10px 0}
+  /* A list as a card: its first three entries lie fanned, like the "Wie war's?" stack. */
+  .rail{display:flex;gap:10px;margin:0 -16px;padding:0 16px;overflow:hidden}
+  .lc{width:172px;flex:none;background:var(--sf);border-radius:20px;padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px}
+  .fan{position:relative;height:98px;margin-bottom:4px}
+  .fan .art{position:absolute;width:70px;height:70px;border-radius:14px;top:14px;box-shadow:0 0 0 3px var(--sf)}
+  .fan .art:nth-child(1){left:4px;transform:rotate(-8deg)} .fan .art:nth-child(2){left:44px;top:8px;transform:rotate(3deg);z-index:1} .fan .art:nth-child(3){left:86px;transform:rotate(9deg)}
+  .fan.sm{height:56px;width:76px;margin:0;flex:none} .fan.sm .art{width:40px;height:40px;border-radius:10px;top:8px;box-shadow:0 0 0 2px var(--sf)} .fan.sm .art>.ic{font-size:16px}
+  .fan.sm .art:nth-child(1){left:0} .fan.sm .art:nth-child(2){left:18px;top:5px} .fan.sm .art:nth-child(3){left:36px}
+  .row.l::before{left:100px!important}
+  /* An entry of a list: the place, and the one sentence why it is on it. */
+  .en{display:flex;gap:12px;align-items:flex-start;padding:10px;background:var(--sf);border-radius:20px}
+  .en .art{width:76px;height:76px;border-radius:14px} .en .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px} .en .plus{align-self:center}
+  .why{font-size:15px;line-height:20px;margin-top:2px}
+  /* The tip: a sticker and one line, on the deal-free brand surface. */
+  .tipc{position:relative;background:var(--cont);color:var(--onCont);border-radius:20px;padding:20px 16px 14px;display:flex;flex-direction:column;gap:4px;margin-top:6px}
+  .stk{position:absolute;top:-10px;left:14px;transform:rotate(-5deg);background:var(--sel);color:var(--onSel);font:800 11px/1 Unbounded,system-ui;letter-spacing:.02em;padding:6px 10px 7px;border-radius:8px}
+  .tipc .cp{opacity:.72}
+  .hero{height:250px;margin:-66px -16px 0} .hero>.ic{font-size:64px}
+  .qa{display:flex;gap:8px} .qa div{flex:1;background:var(--fill);border-radius:16px;padding:10px 0 8px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;line-height:16px;font-weight:600}
+  .ch{font-size:20px;line-height:25px;font-weight:700;margin-bottom:-10px}
+  .pick{width:230px;background:var(--sf);border-radius:20px;overflow:hidden} .pick .art{height:140px;width:100%} .pick .art>.ic{font-size:44px} .pick .tx{padding:10px 12px 12px;display:flex;flex-direction:column;gap:2px}
+  .scrim{position:absolute;inset:0;background:var(--scrim);z-index:7}
+  .sheet{position:absolute;left:0;right:0;bottom:0;z-index:8;background:var(--bg);border-radius:38px 38px 0 0;padding:8px 16px 34px;display:flex;flex-direction:column;gap:16px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);align-self:center}
+  .who{display:flex;gap:14px;align-items:center;padding:0 4px}
+  .fine{color:var(--l2);padding:0 4px}
+
+  /* ---- Web: the site's own look (flamingo, ink, Unbounded, DM Sans). ---- */
+  .vp{overflow:hidden;position:relative;background:#FFFBFD;border:1px solid var(--border,#ddd)}
+  .vp.d{width:1280px;zoom:.556;border-radius:24px} .vp.p{width:390px;height:844px;zoom:.877;border-radius:40px}
+  .w{--fg:#2A0A1E;--mut:rgba(42,10,30,.68);--pink:#FAC7E1;--soft:#FBEFF5;color:var(--fg);font:400 17px/26px 'DM Sans',system-ui;-webkit-font-smoothing:antialiased}
+  .w .u{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.035em;margin:0}
+  .nav{display:flex;align-items:center;justify-content:space-between;padding:22px 24px} .nav img{height:24px;display:block} .nav span{font-weight:700;font-size:15px;margin-left:22px}
+  .w .mut{color:var(--mut)} .w a{color:inherit;text-decoration:underline;text-underline-offset:3px;text-decoration-thickness:1.5px}
+  .kick{font-size:13px;line-height:18px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mut)}
+  .wby{display:flex;align-items:center;gap:12px} .wby b{display:block;line-height:22px} .wby small{display:block;font-size:14px;line-height:20px;color:var(--mut)}
+  .wen{display:flex;gap:16px;align-items:flex-start;padding:18px 0;border-top:1.5px solid rgba(42,10,30,.1)}
+  .wen .n{font:800 22px/30px Unbounded;width:34px;flex:none} .wen .art{width:92px;height:92px;border-radius:18px} .wen .art>.ic{font-size:30px}
+  .wen h2{margin:0;font-size:19px;line-height:26px;font-weight:700} .wen p{margin:2px 0 0} .wen small{font-size:14px;line-height:20px;color:var(--mut)}
+  .abox{background:var(--soft);border-radius:28px;padding:24px;display:flex;gap:18px;align-items:flex-start} .abox p{margin:4px 0 10px}
+  .w a.cta{display:inline-flex;align-items:center;gap:8px;height:52px;padding:0 24px;border-radius:99px;background:#004AFD;color:#fff;font-weight:700;font-size:16px;text-decoration:none!important;white-space:nowrap}
+  .wl{background:#fff;border-radius:28px;padding:18px 20px 20px;display:flex;flex-direction:column;gap:6px;box-shadow:0 6px 24px rgba(42,10,30,.07)}
+  .wl .fan{height:128px} .wl .fan .art{width:92px;height:92px;border-radius:18px;box-shadow:0 0 0 4px #fff} .wl .fan .art:nth-child(2){left:66px} .wl .fan .art:nth-child(3){left:130px} .wl .fan .art>.ic{font-size:32px}
+  .wl h2{margin:0;font-size:21px;line-height:27px;font-weight:700} .wl .wby{margin-top:10px}
+  .facts{display:flex;flex-wrap:wrap;gap:8px} .facts span{background:var(--soft);border-radius:99px;padding:6px 14px;font-size:14px;line-height:20px;font-weight:500}
+  .w.d{font-size:19px;line-height:30px} .w.d .nav{padding:30px 96px} .w.d .nav img{height:30px} .w.d .nav span{font-size:16px;margin-left:32px}
+</style>
+
+<div hidden><img id="a1" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png"><img id="a2" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png"><img id="a3" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png"><img id="wm" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg"><img id="sym" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/symbol.svg"></div>
+
+<template id="sbar"><div class="sb"><span>9:41</span><span class="r"><span class="ic">signal_cellular_alt</span><span class="ic">wifi</span><span class="bat"></span></span></div></template>
+<template id="tabbar"><div class="tabs"><div class="caps"><div class="tab on"><span class="ic">explore</span>Entdecken</div><div class="tab"><span class="ic">map</span>Karte</div><div class="tab"><span class="ic">event</span>Pläne</div><div class="tab"><span class="ic">person</span>Konto</div></div><div class="srch"><span class="ic">search</span></div></div><div class="home"></div></template>
+<template id="fan-regen"><div class="art c-bar"><span class="ic">local_bar</span></div><div class="art c-spiel"><span class="ic">stadia_controller</span></div><div class="art c-kultur"><span class="ic">theater_comedy</span></div></template>
+<template id="fan-date"><div class="art c-party"><span class="ic">wine_bar</span></div><div class="art c-quiz"><span class="ic">icecream</span></div><div class="art c-musik"><span class="ic">music_note</span></div></template>
+<template id="fan-neu"><div class="art c-spiel"><span class="ic">park</span></div><div class="art c-bar"><span class="ic">sports_bar</span></div><div class="art c-party"><span class="ic">nightlife</span></div></template>
+<template id="fan-bruehl"><div class="art c-bar"><span class="ic">sports_bar</span></div><div class="art c-party"><span class="ic">local_bar</span></div><div class="art c-quiz"><span class="ic">wine_bar</span></div></template>
+<template id="fan-laut"><div class="art c-musik"><span class="ic">music_note</span></div><div class="art c-kultur"><span class="ic">mic</span></div><div class="art c-party"><span class="ic">nightlife</span></div></template>
+<template id="wnav"><div class="nav"><img data-src="wm" alt="mitda"><div><span>Listen</span><span>Für Places</span><span>Über uns</span></div></div></template>
+
+<div class="ctl"><button id="dark" aria-pressed="false">Dunkel</button><button data-v="a" aria-pressed="true">Entdecken: Karten</button><button data-v="b" aria-pressed="false">Entdecken: Reihen</button></div>
+
+<p class="grp">In der App</p>
+<p class="lead">Listen der Redaktion stehen unter dem Tag in Entdecken. Listen von Leuten aus der Stadt haben dort keinen eigenen Platz: man findet sie über „Alle Listen“, auf der Seite eines Places und über einen geteilten Link.</p>
+<div class="grid">
+  <div class="cell"><div class="m"><div class="ph"><i data-t="sbar"></i>
+    <div class="pg" style="padding-top:74px">
+      <div class="list">
+        <div class="ev"><div class="art c-quiz"><span class="ic">quiz</span></div><div class="tx"><span class="hl clip">Kneipenquiz</span><span class="sh l2 clip">20:00 · Zur Laterne</span></div><div class="plus"><span class="ic">add</span></div></div>
+        <div class="ev"><div class="art c-musik"><span class="ic">music_note</span></div><div class="tx"><span class="hl clip">Offene Bühne</span><span class="sh l2 clip">21:00 · Fuchsbau</span></div><div class="plus"><span class="ic">add</span></div></div>
+      </div>
+      <div class="hd"><h2 class="ed">Von der Redaktion</h2><span class="lb">Alle Listen</span></div>
+      <div data-show="a" class="rail">
+        <div class="lc"><div class="fan" data-t="fan-regen"></div><span class="hl two">Bei Regen</span><span class="sh l2">7 Places</span></div>
+        <div class="lc"><div class="fan" data-t="fan-date"></div><span class="hl two">Erstes Date</span><span class="sh l2">5 Places</span></div>
+        <div class="lc"><div class="fan" data-t="fan-neu"></div><span class="hl two">Neu in der Stadt</span><span class="sh l2">9 Places</span></div>
+      </div>
+      <div data-show="b" class="card" hidden>
+        <div class="row l"><div class="fan sm" data-t="fan-regen"></div><div class="tx"><span class="hl clip">Bei Regen</span><span class="sh l2">7 Places</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-date"></div><div class="tx"><span class="hl clip">Erstes Date</span><span class="sh l2">5 Places</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-neu"></div><div class="tx"><span class="hl clip">Neu in der Stadt</span><span class="sh l2">9 Places</span></div><span class="ic acc">chevron_right</span></div>
+      </div>
+      <div class="hd"><h2 class="ed">Bald</h2></div>
+      <div class="rail"><div class="lc"><div class="art c-musik" style="height:84px;border-radius:12px;margin-bottom:6px"><span class="ic">music_note</span></div><span class="hl clip">Kellerkonzert</span><span class="sh l2 clip">Sa., 19.12. · 20:00</span></div><div class="lc"><div class="art c-kultur" style="height:84px;border-radius:12px;margin-bottom:6px"><span class="ic">theater_comedy</span></div><span class="hl clip">Poetry Slam</span><span class="sh l2 clip">So., 20.12. · 19:00</span></div><div class="lc"></div></div>
+    </div><i data-t="tabbar"></i></div></div>
+    <p class="cap"><b>1 · Entdecken.</b> Unter dem Tag, über „Bald“. Die ersten drei Einträge liegen gefächert, wie der „Wie war’s?“-Stapel. Kein Autor auf der Karte, hier ist alles von der Redaktion.</p></div>
+
+  <div class="cell"><div class="m"><div class="ph"><i data-t="sbar"></i>
+    <div class="bar"><div class="gl"><span class="ic">arrow_back_ios_new</span></div><div class="sp"></div><div class="gl two"><span class="ic">bookmark</span><span class="ic">ios_share</span></div></div>
+    <div class="pg sub">
+      <h1 class="disp">Bei Regen.</h1>
+      <div class="by"><span class="av hs"><img data-src="sym" alt=""></span><span class="lb">mitda Redaktion</span><span class="ic s acc">chevron_right</span></div>
+      <p class="sh l2" style="margin:0">Draußen schüttet’s, die Gruppe will trotzdem raus. Sieben Türen, hinter denen man gern nass ankommt.</p>
+      <div class="list">
+        <div class="en"><div class="art c-bar"><span class="ic">local_bar</span></div><div class="tx"><span class="hl clip">Zur Laterne</span><span class="sh l2 clip">Bar · Kaßberg · Offen bis 1 Uhr</span><span class="why">Sofas, Kerzen, und keiner schaut auf die Uhr.</span></div><div class="plus"><span class="ic">add</span></div></div>
+        <div class="en"><div class="art c-spiel"><span class="ic">stadia_controller</span></div><div class="tx"><span class="hl clip">Zug um Zug</span><span class="sh l2 clip">Spielecafé · Zentrum · Offen bis 23 Uhr</span><span class="why">300 Brettspiele, und wer verliert, holt Kuchen.</span></div><div class="plus"><span class="ic">add</span></div></div>
+        <div class="en"><div class="art c-kultur"><span class="ic">theater_comedy</span></div><div class="tx"><span class="hl clip">Kino im Hof</span><span class="sh l2 clip">Kino · Sonnenberg · Heute 20 Uhr</span><span class="why">Ein Saal, 40 Sessel, Bier darf mit rein.</span></div><div class="plus"><span class="ic">add</span></div></div>
+        <div class="en"><div class="art c-musik"><span class="ic">album</span></div><div class="tx"><span class="hl clip">Plattenladen Café</span><span class="sh l2 clip">Café · Brühl · Schließt um 19 Uhr</span></div><div class="plus"><span class="ic">add</span></div></div>
+      </div>
+    </div><div class="home"></div></div></div>
+    <p class="cap"><b>2 · Eine Liste.</b> Titel, wer sie geschrieben hat, zwei Sätze, dann die Einträge mit dem einen Satz „warum“. Das + legt den Place in den Plan, wie überall. Oben: merken und teilen.</p></div>
+
+  <div class="cell"><div class="m"><div class="ph"><i data-t="sbar"></i>
+    <div class="bar"><div class="gl"><span class="ic">arrow_back_ios_new</span></div><div class="sp"></div></div>
+    <div class="pg sub">
+      <h1 class="disp">Maras Brühl.</h1>
+      <div class="by"><span class="av" style="--avbg:#C6F0D6"><img data-src="a1" alt=""></span><span class="lb">Mara · Barkeeperin</span></div>
+      <p class="sh l2" style="margin:0">Fünf Bars, eine Straße.</p>
+      <div class="list"><div class="en"><div class="art c-bar"><span class="ic">sports_bar</span></div><div class="tx"><span class="hl">Kiosk 23</span><span class="sh l2">Bar · Brühl</span></div></div></div>
+    </div>
+    <div class="scrim"></div>
+    <div class="sheet"><div class="grab"></div>
+      <div class="who"><span class="av" style="--avs:72px;--avbg:#C6F0D6"><img data-src="a1" alt=""></span><div><div class="ttl">Mara Lindner</div><div class="sh l2">Barkeeperin auf dem Brühl</div></div></div>
+      <p class="sh" style="margin:0;padding:0 4px">Steht seit 2019 hinter dem Tresen und kennt jede Bar der Straße von beiden Seiten. Schreibt über Bars und alles, was nach Mitternacht noch offen hat.</p>
+      <div class="card">
+        <div class="row l"><div class="fan sm" data-t="fan-bruehl"></div><div class="tx"><span class="hl clip">Maras Brühl</span><span class="sh l2">5 Places</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-laut"></div><div class="tx"><span class="hl clip">Nach Mitternacht</span><span class="sh l2">6 Places</span></div><span class="ic acc">chevron_right</span></div>
+      </div>
+      <div class="card"><div class="row" style="padding-left:16px"><span class="ic">link</span><div class="tx"><span class="hl">Instagram</span></div><span class="ic acc">open_in_new</span></div></div>
+      <p class="cp fine" style="margin:-4px 0 0">Mara schreibt für mitda. Kein Place bezahlt für einen Platz auf einer Liste.</p>
+    </div><div class="home"></div></div></div>
+    <p class="cap"><b>3 · Wer schreibt.</b> Ein Tipp auf die Zeile unter dem Titel öffnet das Blatt: Bild, Name, was die Person macht, ihre Listen, ein Link. Kein eigener Platz in der App, kein Folgen.</p></div>
+
+  <div class="cell"><div class="m"><div class="ph"><div class="sb clear"><span>9:41</span><span class="r"><span class="ic">signal_cellular_alt</span><span class="ic">wifi</span><span class="bat"></span></span></div>
+    <div class="bar"><div class="gl"><span class="ic">arrow_back_ios_new</span></div><div class="sp"></div><div class="gl"><span class="ic">more_horiz</span></div></div>
+    <div class="pg" style="gap:18px">
+      <div class="art c-bar hero"><span class="ic">local_bar</span></div>
+      <div><h1 class="disp" style="font-size:28px;line-height:34px">Zur Laterne</h1><div class="sh l2" style="margin-top:4px">Bar · Kaßberg · Offen bis 1 Uhr</div></div>
+      <div class="qa"><div><span class="ic">directions</span>Route</div><div><span class="ic">notifications</span>Folgen</div><div><span class="ic">language</span>Website</div><div><span class="ic">ios_share</span>Teilen</div></div>
+      <div class="tipc"><span class="stk">TIPP</span><span class="hl">Hinten im Hof sitzen. Die Pommes teilen, die Portion reicht für drei.</span><span class="cp">mitda Redaktion</span></div>
+      <div class="ch">Steht auf</div>
+      <div class="card">
+        <div class="row l"><div class="fan sm" data-t="fan-regen"></div><div class="tx"><span class="hl clip">Bei Regen</span><span class="sh l2 clip">mitda Redaktion</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-bruehl"></div><div class="tx"><span class="hl clip">Nach Mitternacht</span><span class="sh l2 clip">Mara · Barkeeperin</span></div><span class="ic acc">chevron_right</span></div>
+      </div>
+    </div><div class="home"></div></div></div>
+    <p class="cap"><b>4 · Der Tipp und „Steht auf“.</b> Der Tipp sitzt direkt unter den Schnellaktionen: ein Aufkleber, ein Satz. „Steht auf“ kommt weiter unten, vor dem Kleingedruckten; hier tauchen auch die Listen der Leute auf.</p></div>
+
+  <div class="cell"><div class="m"><div class="ph"><i data-t="sbar"></i>
+    <div class="bar"><div class="gl"><span class="ic">arrow_back_ios_new</span></div><div class="sp">Listen</div><div style="width:44px"></div></div>
+    <div class="pg sub" style="gap:16px">
+      <div class="hd" style="margin-bottom:-4px"><h2 class="ed">Von der Redaktion</h2></div>
+      <div class="card">
+        <div class="row l"><div class="fan sm" data-t="fan-regen"></div><div class="tx"><span class="hl clip">Bei Regen</span><span class="sh l2">7 Places</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-date"></div><div class="tx"><span class="hl clip">Erstes Date</span><span class="sh l2">5 Places</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-neu"></div><div class="tx"><span class="hl clip">Neu in der Stadt</span><span class="sh l2">9 Places</span></div><span class="ic acc">chevron_right</span></div>
+      </div>
+      <div class="hd" style="margin:8px 0 -4px"><h2 class="ed">Von Leuten aus der Stadt</h2></div>
+      <div class="card">
+        <div class="row l"><div class="fan sm" data-t="fan-bruehl"></div><div class="tx"><span class="hl clip">Maras Brühl</span><span class="sh l2 clip">Mara · Barkeeperin</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-laut"></div><div class="tx"><span class="hl clip">Laut und klein</span><span class="sh l2 clip">Jonas · bucht Konzerte</span></div><span class="ic acc">chevron_right</span></div>
+        <div class="row l"><div class="fan sm" data-t="fan-date"></div><div class="tx"><span class="hl clip">Sonntag mit Kater</span><span class="sh l2 clip">Anh · Fachschaft Informatik</span></div><span class="ic acc">chevron_right</span></div>
+      </div>
+    </div><div class="home"></div></div></div>
+    <p class="cap"><b>5 · Alle Listen.</b> Hinter „Alle Listen“ in Entdecken. Erst die Redaktion, dann die Leute, jede Zeile mit dem Namen statt der Anzahl.</p></div>
+
+  <div class="cell"><div class="m" style="padding:8px 0"><div class="pick"><div class="art c-bar"><span class="ic">local_bar</span></div><div class="tx"><span class="cp" style="font-weight:600;color:var(--plum)">Tipp der Redaktion</span><span class="hl clip">Zur Laterne</span><span class="sh l2 two">„Hinten im Hof sitzen.“</span></div></div></div>
+    <p class="cap"><b>6 · Der Tipp auf einer Karte.</b> In „Für dich“ steht unter „Tipp der Redaktion“ ab jetzt der Satz selbst, auf zwei Zeilen gekürzt.</p></div>
+</div>
+
+<p class="grp">Im Web</p>
+<p class="lead">Hier sind die Leute vorn: jede Liste ist eine eigene Seite mit Autor:in, jede Person hat eine Profilseite, und die Startseite zeigt drei Listen mit Gesicht.</p>
+<div class="grid">
+  <div class="cell wide"><div class="vp d"><div class="w d" style="background:var(--soft);padding:72px 96px 80px">
+    <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:48px;margin-bottom:40px">
+      <div><h2 class="u" style="font-size:54px;line-height:1.1;max-width:780px">Frag die, die jeden Abend da sind.</h2><p class="mut" style="margin:16px 0 0;max-width:640px">Leute aus der Stadt schreiben auf, wohin sie selbst gehen. Kein Place bezahlt für einen Platz.</p></div>
+      <a style="font-weight:700;white-space:nowrap">Alle Listen</a></div>
+    <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:24px">
+      <div class="wl"><div class="fan" data-t="fan-bruehl"></div><h2>Fünf Bars auf dem Brühl, die sich lohnen</h2><div class="wby"><span class="av" style="--avs:44px;--avbg:#C6F0D6"><img data-src="a1" alt=""></span><div><b>Mara Lindner</b><small>Barkeeperin auf dem Brühl</small></div></div></div>
+      <div class="wl"><div class="fan" data-t="fan-laut"></div><h2>Laut und klein: Konzerte unter 100 Leuten</h2><div class="wby"><span class="av" style="--avs:44px;--avbg:#FFD3B8"><img data-src="a2" alt=""></span><div><b>Jonas Reuter</b><small>Bucht Konzerte</small></div></div></div>
+      <div class="wl"><div class="fan" data-t="fan-regen"></div><h2>Wohin, wenn es regnet</h2><div class="wby"><span class="av hs" style="--avs:44px"><img data-src="sym" alt=""></span><div><b>mitda Redaktion</b><small>Sieben Places</small></div></div></div>
+    </div></div></div>
+    <p class="cap"><b>7 · Startseite, neues Band.</b> Unter dem Wochenbrett. Zwei Listen von Leuten, eine der Redaktion, jede mit Gesicht und dem, was die Person macht.</p></div>
+
+  <div class="cell wide"><div class="vp d"><div class="w d"><i data-t="wnav"></i>
+    <div style="display:grid;grid-template-columns:1fr 360px;gap:72px;padding:24px 96px 72px;align-items:start">
+      <div>
+        <div class="kick">Listen › Bars › Chemnitz</div>
+        <h1 class="u" style="font-size:58px;line-height:1.1;margin:14px 0 26px">Fünf Bars auf dem Brühl, die sich lohnen</h1>
+        <div class="wby"><span class="av" style="--avs:56px;--avbg:#C6F0D6"><img data-src="a1" alt=""></span><div><b>Von <a>Mara Lindner</a></b><small>Barkeeperin auf dem Brühl · Zuletzt geprüft am 10.12.2026</small></div></div>
+        <p style="margin:26px 0 20px;font-size:21px;line-height:32px">Der Brühl hat mehr Bars als Laternen. Ich stehe seit 2019 hinter einem dieser Tresen und gehe nach Feierabend in die anderen. Das sind die fünf, in die ich Freunde mitnehme.</p>
+        <div class="wen"><span class="n">1</span><div class="art c-bar"><span class="ic">sports_bar</span></div><div><h2>Kiosk 23</h2><small>Bar · Brühl 23 · Heute offen bis 2 Uhr</small><p>Zwölf Hocker, ein Zapfhahn, und der Wirt merkt sich, was du beim letzten Mal hattest.</p></div></div>
+        <div class="wen"><span class="n">2</span><div class="art c-party"><span class="ic">local_bar</span></div><div><h2>Fuchsbau</h2><small>Bar · Brühl 41 · Mit Gruppen-Deal</small><p>Der Keller ist lauter, als die Tür vermuten lässt. Donnerstag ist offene Bühne.</p></div></div>
+        <div class="wen"><span class="n">3</span><div class="art c-quiz"><span class="ic">wine_bar</span></div><div><h2>Zur Laterne</h2><small>Weinbar · Brühl 8 · Heute offen bis 1 Uhr</small><p>Für den Abend, an dem man reden will. Hinten im Hof sitzen.</p></div></div>
+        <div class="abox" style="margin-top:28px"><span class="av" style="--avs:84px;--avbg:#C6F0D6"><img data-src="a1" alt=""></span><div><div class="kick">Wer schreibt hier</div><h2 style="margin:4px 0 0;font-size:24px;line-height:30px">Mara Lindner</h2><p>Steht seit 2019 hinter dem Tresen und kennt jede Bar der Straße von beiden Seiten. Schreibt über Bars und alles, was nach Mitternacht noch offen hat.</p><a style="font-weight:700">Alle Listen von Mara</a></div></div>
+      </div>
+      <div style="background:var(--pink);border-radius:32px;padding:28px;display:flex;flex-direction:column;gap:14px;align-items:flex-start">
+        <h2 class="u" style="font-size:26px;line-height:1.15">Und wohin geht ihr?</h2>
+        <p style="margin:0;font-size:17px;line-height:25px">Schick die fünf in eure Gruppe und lasst abstimmen. Ohne Konto, ohne App.</p>
+        <a class="cta">Abstimmung starten</a>
+        <a style="font-weight:700;font-size:16px">Liste in der App öffnen</a>
+      </div>
+    </div></div></div>
+    <p class="cap"><b>8 · Eine Liste im Web.</b> Überschrift, wie man sie sucht; darunter sofort, wer schreibt und wann zuletzt geprüft wurde. Jeder Eintrag zeigt, was heute gilt (offen bis, Deal). Am Ende der Kasten zur Person. Rechts bleibt die Abstimmung stehen.</p></div>
+
+  <div class="cell"><div class="vp p"><div class="w"><i data-t="wnav"></i>
+    <div style="padding:8px 24px 40px">
+      <div class="kick">Listen › Bars › Chemnitz</div>
+      <h1 class="u" style="font-size:31px;line-height:1.15;margin:10px 0 18px">Fünf Bars auf dem Brühl, die sich lohnen</h1>
+      <div class="wby"><span class="av" style="--avs:44px;--avbg:#C6F0D6"><img data-src="a1" alt=""></span><div><b>Von <a>Mara Lindner</a></b><small>Barkeeperin · Geprüft am 10.12.2026</small></div></div>
+      <p style="margin:18px 0 14px">Der Brühl hat mehr Bars als Laternen. Das sind die fünf, in die ich Freunde mitnehme.</p>
+      <div class="wen"><span class="n">1</span><div class="art c-bar" style="width:72px;height:72px"><span class="ic">sports_bar</span></div><div><h2>Kiosk 23</h2><small>Bar · Heute offen bis 2 Uhr</small><p>Zwölf Hocker, ein Zapfhahn, und der Wirt merkt sich, was du hattest.</p></div></div>
+      <div class="wen"><span class="n">2</span><div class="art c-party" style="width:72px;height:72px"><span class="ic">local_bar</span></div><div><h2>Fuchsbau</h2><small>Bar · Mit Gruppen-Deal</small><p>Der Keller ist lauter, als die Tür vermuten lässt.</p></div></div>
+    </div>
+    <div style="position:absolute;left:16px;right:16px;bottom:16px;display:flex"><a class="cta" style="flex:1;justify-content:center;box-shadow:0 8px 24px rgba(42,10,30,.2)">Abstimmung starten</a></div>
+  </div></div>
+    <p class="cap"><b>9 · Dieselbe Seite am Handy.</b> Die Abstimmung hängt unten, wie die Leiste der Startseite.</p></div>
+
+  <div class="cell"><div class="vp p"><div class="w"><i data-t="wnav"></i>
+    <div style="padding:12px 24px 40px;display:flex;flex-direction:column;gap:16px">
+      <span class="av" style="--avs:84px;--avbg:#C6F0D6"><img data-src="a1" alt=""></span>
+      <div><div class="kick">Schreibt für mitda</div><h1 class="u" style="font-size:34px;line-height:1.15;margin-top:6px">Mara Lindner</h1><p class="mut" style="margin:6px 0 0;font-weight:500">Barkeeperin auf dem Brühl</p></div>
+      <p style="margin:0">Steht seit 2019 hinter dem Tresen und kennt jede Bar der Straße von beiden Seiten. Schreibt über Bars und alles, was nach Mitternacht noch offen hat.</p>
+      <div class="facts"><span>Bars</span><span>Nachtleben</span><span><a>Instagram</a></span></div>
+      <h2 style="margin:10px 0 -4px;font-size:21px;line-height:27px">Listen von Mara</h2>
+      <div class="wl" style="background:var(--soft);box-shadow:none"><div class="fan" data-t="fan-bruehl" style="height:104px"></div><h2 style="font-size:19px;line-height:25px">Fünf Bars auf dem Brühl, die sich lohnen</h2><small class="mut" style="font-size:14px">Geprüft am 10.12.2026</small></div>
+      <p class="mut" style="margin:0;font-size:14px;line-height:20px">Mara schreibt, was sie selbst empfiehlt. Kein Place bezahlt für einen Platz auf einer Liste.</p>
+    </div></div></div>
+    <p class="cap"><b>10 · Profilseite.</b> Eine eigene Adresse je Person: Bild, was sie macht, worüber sie schreibt, ihre Listen, und der Satz, dass niemand für einen Platz bezahlt.</p></div>
+</div>
+
+<script>
+  document.querySelectorAll('[data-t]').forEach((el) => { const t = document.getElementById(el.dataset.t).content.cloneNode(true); el.tagName === 'I' ? el.replaceWith(t) : el.append(t); });
+  document.querySelectorAll('[data-src]').forEach((el) => { el.src = document.getElementById(el.dataset.src).src; });
+  document.querySelectorAll('.wl .fan').forEach((f) => f.style.setProperty('--sf', '#fff'));
+  const dark = document.getElementById('dark');
+  dark.onclick = () => { const on = dark.getAttribute('aria-pressed') !== 'true'; dark.setAttribute('aria-pressed', on); document.querySelectorAll('.m').forEach((m) => m.classList.toggle('dark', on)); };
+  document.querySelectorAll('[data-v]').forEach((b) => (b.onclick = () => { document.querySelectorAll('[data-v]').forEach((x) => x.setAttribute('aria-pressed', x === b)); document.querySelectorAll('[data-show]').forEach((x) => (x.hidden = x.dataset.show !== b.dataset.v)); }));
+</script>

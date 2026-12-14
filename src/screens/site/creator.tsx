@@ -14,7 +14,7 @@ const RULES = ['ad', 'music', 'claims', 'people', 'alcohol', 'phone', 'link', 'r
 
 const steps = (keys: readonly string[], base: string) => keys.map((k, i) => ({ title: t(`${base}.${k}.title`), body: t(`${base}.${k}.body`), family: FAMILIES[i % FAMILIES.length] }));
 
-/** /hallo/creator: the video guide we send to creators and local pages before they post about mitda. Linked from nowhere and never indexed. */
+/** /hello/creator: the video guide we send to creators and local pages before they post about mitda. Linked from nowhere and never indexed. */
 export function Creator() {
   return (
     <SitePage>

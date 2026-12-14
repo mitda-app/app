@@ -257,13 +257,13 @@ appId: de.mitda.app
 - runFlow:
     file: shot.yaml
     env:
-      LINK: "mitda://hallo"
-      NAME: 44-hallo
+      LINK: "mitda://hello"
+      NAME: 44-hello
 - runFlow:
     file: shot.yaml
     env:
-      LINK: "mitda://hallo/testflight"
-      NAME: 45-hallo-testflight
+      LINK: "mitda://hello/testflight"
+      NAME: 45-hello-testflight
 - runFlow:
     file: shot.yaml
     env:
@@ -277,8 +277,8 @@ appId: de.mitda.app
 - runFlow:
     file: shot.yaml
     env:
-      LINK: "mitda://warteliste"
-      NAME: 48-warteliste
+      LINK: "mitda://waitlist"
+      NAME: 48-waitlist
 - runFlow:
     file: shot.yaml
     env:

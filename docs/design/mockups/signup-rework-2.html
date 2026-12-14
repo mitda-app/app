@@ -1,0 +1,174 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Sign-up rework, round 2: Konto signed out, Pläne, the three ways in</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-11, on round 1: "Liegt nur auf diesem Handy" is a weak argument, the signed-out Konto card is not
+     liked, and neither is one button on top with two pills under it. Sections 1, 2 and 4 of round 1 stand. */
+  .m{--bg:#140810;--sf:#241320;--fill:#35212D;--label:#FFF0F8;--l2:rgba(255,240,248,.66);--l3:rgba(255,240,248,.4);--sep:#3A2532;
+     --blue:#3A67FF;--plum:#A5467C;--flamingo:#FFB8D9;--ink:#2A0A1E;--green:#7BE0A0;--lit:#FFD98A;
+     color:var(--label);font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;padding:16px;max-width:1400px;background:#0c0509;border-radius:var(--radius,12px)}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal}
+  h1{font:800 22px/1.15 Unbounded,system-ui;margin:0 0 6px} .lead{margin:0 0 8px;color:var(--l2);max-width:760px}
+  h2{font:700 19px system-ui;margin:36px 0 4px} .sn{margin:0 0 16px;color:var(--l2);font-size:14px;line-height:1.5;max-width:820px}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start}
+  .col{width:300px;flex:none} .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--l2)} .cap b{color:var(--label)}
+  .cap.ref b{color:var(--flamingo)} .cap.new b{color:var(--green)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--l2)} .fx b{color:var(--flamingo);font-weight:600}
+  .ph{height:600px;background:var(--bg);border-radius:34px;overflow:hidden;position:relative;border:1px solid var(--sep)}
+  .scr{padding:54px 14px 0} .tabt{font:800 26px Unbounded,system-ui;margin:0 0 16px}
+  .tabs{position:absolute;left:12px;right:12px;bottom:14px;height:58px;border-radius:99px;background:rgba(60,40,52,.86);display:flex;justify-content:space-around;align-items:center;color:var(--l2)} .tabs .on{color:var(--flamingo)}
+  .card{background:var(--sf);border-radius:22px;overflow:hidden;margin-bottom:12px}
+  .r{display:flex;align-items:center;gap:12px;padding:0 14px;min-height:54px;position:relative}
+  .r+.r::before{content:"";position:absolute;top:0;left:46px;right:0;height:1px;background:var(--sep)}
+  .r>.ic{color:var(--l2)} .r .tx{flex:1;font-weight:600;font-size:15px;padding:8px 0} .r .tx small{display:block;font-weight:400;font-size:13px;color:var(--l2)}
+  .r .acc{color:var(--l3)} .r.ask>.ic,.r.ask .tx{color:#8FA8FF}
+
+  /* Konto header: the same slot signed in and out */
+  .me{display:flex;gap:12px;align-items:center;margin-bottom:10px} .me .hand{font-size:40px;line-height:1} .me .hand.off{filter:grayscale(1);opacity:.45}
+  .me b{display:block;font:800 19px/1.15 Unbounded,system-ui} .me small{font-size:13px;color:var(--l2)}
+  .strip{display:flex;gap:6px;margin-bottom:14px} .strip span{height:32px;padding:0 11px;border-radius:99px;font-size:13px;font-weight:700;display:flex;align-items:center;color:var(--ink)}
+  .strip span:nth-child(1){background:#FAC7E1;transform:rotate(-2deg)} .strip span:nth-child(2){background:#F6E3A1;transform:rotate(1.5deg)} .strip span:nth-child(3){background:#BFE8CF;transform:rotate(-1deg)}
+  /* Revier: the city at the foot, a window lit per place */
+  .sky{background:linear-gradient(#1b0d1a,#2a1326);border-radius:22px;padding:14px 14px 0;margin-bottom:12px;overflow:hidden}
+  .sky b{display:block;font-size:16px} .sky small{font-size:13px;color:var(--l2);display:block;line-height:1.4}
+  .city{display:flex;align-items:flex-end;gap:4px;height:74px;margin-top:12px}
+  .city i{flex:1;background:#0f0610;border-radius:4px 4px 0 0;display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:6px 5px;align-content:start}
+  .city i u{height:6px;border-radius:1.5px;background:#2b1a2a} .city i u.on{background:var(--lit)}
+
+  /* the three ways in */
+  .sh{background:var(--sf);border-radius:28px;padding:16px 16px 18px;border:1px solid var(--sep)}
+  .thing{display:flex;gap:12px;align-items:center;background:var(--fill);border-radius:18px;padding:9px;margin-bottom:12px}
+  .thing .pic{width:48px;height:48px;border-radius:12px;flex:none;background:linear-gradient(135deg,#4d2a6b,#c0456f 45%,#f09a5a 80%,#2b3d6e)}
+  .thing b{display:block;font-size:15px} .thing small{font-size:13px;color:var(--l2)}
+  .sh h3{font:800 18px/1.15 Unbounded,system-ui;margin:0 0 14px;letter-spacing:-.02em}
+  .mk{width:20px;height:20px;flex:none;object-fit:contain} .mk.k{filter:brightness(0)} .mk.w{filter:brightness(0) invert(1)}
+  .b{height:52px;border-radius:99px;display:flex;align-items:center;justify-content:center;gap:9px;font-weight:600;font-size:16px;background:var(--fill);color:var(--label)}
+  .b.white{background:#fff;color:#000} .b .ic{font-size:21px}
+  .stack{display:flex;flex-direction:column;gap:8px} .stack .b{justify-content:flex-start;padding:0 20px} .stack .b .lb{flex:1;text-align:center;margin-right:29px}
+  .tiles{display:flex;gap:8px} .tiles .b{flex:1;height:76px;border-radius:20px;flex-direction:column;gap:7px;font-size:14px}
+  .tiles .b .mk{width:24px;height:24px} .tiles .b .ic{font-size:25px}
+  .one{display:flex;gap:6px} .one .b{white-space:nowrap} .one .b:first-child{flex:1;font-size:15px;gap:7px;min-width:0} .one .b.rd{width:50px;flex:none}
+  .or{text-align:center;font-size:15px;color:var(--l2);margin-top:14px} .or a{color:var(--label);font-weight:600;text-decoration:underline;text-decoration-color:var(--l3);text-underline-offset:4px}
+  .foot{display:flex;justify-content:space-between;align-items:center;margin-top:14px;font-size:13px;color:var(--l2)} .foot b{font-weight:600}
+  .vn{font:800 13px Unbounded,system-ui;color:var(--flamingo);margin:0 0 8px}
+</style>
+
+<div class="m">
+  <h1>Round 2: Konto, Pläne, the three ways in.</h1>
+  <p class="lead">The loss argument and the flamingo card are gone. Konto signed out is now the signed-in page with its answer missing.</p>
+
+  <h2>3a. Konto: signed in, and two ways to show it signed out</h2>
+  <p class="sn">Signed in is today’s page, unchanged, as the reference. Signed out keeps the same header slot and the same order, so signing in visibly completes the page instead of replacing a card. No card around the buttons: they sit on the canvas.</p>
+  <div class="rowx">
+    <div class="col">
+      <p class="cap ref"><b>Signed in</b> · as it is today</p>
+      <div class="ph"><div class="scr">
+        <p class="tabt">Konto</p>
+        <div class="me"><div class="hand">👋</div><div><b>Lena ist mitda.</b><small>Seit Dezember 2026</small></div></div>
+        <div class="strip"><span>Konzerte</span><span>Quiz</span><span>Draußen</span></div>
+        <div class="sky"><b>Dein Revier</b><small>3 Läden, mit Max und Jo</small>
+          <div class="city"><i style="height:44px"><u></u><u class="on"></u><u></u><u></u></i><i style="height:66px"><u></u><u></u><u></u><u class="on"></u><u></u><u></u></i><i style="height:36px"><u></u><u></u></i><i style="height:58px"><u class="on"></u><u></u><u></u><u></u></i><i style="height:48px"><u></u><u></u><u></u><u></u></i><i style="height:70px"><u></u><u></u><u></u><u></u><u></u><u></u></i></div></div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>3 Interessen, Zuhause: Kaßberg</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">notifications</span><div class="tx">Mitteilungen<small>Drop, Crew, Places</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">smartphone</span><div class="tx">App<small>Dunkel · Deutsch</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div>
+    </div>
+
+    <div class="col">
+      <p class="cap new"><b>A · the open question</b></p>
+      <div class="ph"><div class="scr">
+        <p class="tabt">Konto</p>
+        <div class="me"><div class="hand off">👋</div><div><b>Bist du mitda?</b><small>Hier steht gleich dein Name.</small></div></div>
+        <div class="strip"><span>Konzerte</span><span>Quiz</span><span>Draußen</span></div>
+        <div class="one" style="margin-bottom:8px"><div class="b white"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt="">Mit Apple weiter</div></div>
+        <div class="or" style="margin:12px 0 18px">oder mit <a>Google</a> · <a>per Mail</a></div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>3 Interessen</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">notifications</span><div class="tx">Mitteilungen<small>Gehen an dein Konto</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">smartphone</span><div class="tx">App<small>Dunkel · Deutsch</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div>
+      <p class="fx"><b>Question and answer in one place:</b> "Bist du mitda?" turns into "Lena ist mitda." in the same line, the grey hand waves. <b>Endowment:</b> the interests picked at first start are already there.</p>
+    </div>
+
+    <div class="col">
+      <p class="cap new"><b>B · the dark Revier</b></p>
+      <div class="ph"><div class="scr">
+        <p class="tabt">Konto</p>
+        <div class="me"><div class="hand off">👋</div><div><b>Bist du mitda?</b><small>Hier steht gleich dein Name.</small></div></div>
+        <div class="sky"><b>Dein Revier ist noch dunkel.</b><small>Für jeden Laden, in dem du warst, geht ein Fenster an.</small>
+          <div class="city"><i style="height:44px"><u></u><u></u><u></u><u></u></i><i style="height:66px"><u></u><u></u><u></u><u></u><u></u><u></u></i><i style="height:36px"><u></u><u></u></i><i style="height:58px"><u></u><u></u><u></u><u></u></i><i style="height:48px"><u></u><u></u><u></u><u></u></i><i style="height:70px"><u></u><u></u><u></u><u></u><u></u><u></u></i></div></div>
+        <div class="one"><div class="b white"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt="">Mit Apple weiter</div></div>
+        <div class="or" style="margin:12px 0 18px">oder mit <a>Google</a> · <a>per Mail</a></div>
+        <div class="card"><div class="r"><span class="ic">person</span><div class="tx">Für dich<small>3 Interessen</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">notifications</span><div class="tx">Mitteilungen<small>Gehen an dein Konto</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic">calendar_month</span><span class="ic on">person</span></div></div>
+      <p class="fx"><b>A gain you can see</b> instead of a loss: something of ours that only an account has. <b>Curiosity:</b> an empty thing that wants filling. Costs more room; the doors move down.</p>
+    </div>
+  </div>
+
+  <h2>3b. Pläne: no card, one row on the plan</h2>
+  <p class="sn">The strip is dropped. Signed in, an open plan tells you by push when it is fixed. Signed out, the same plan carries that offer as its last row, and the row opens the ask sheet from section 1.</p>
+  <div class="rowx">
+    <div class="col">
+      <p class="cap new"><b>Signed out</b></p>
+      <div class="ph"><div class="scr">
+        <p class="tabt">Es wird abgestimmt.</p>
+        <div class="card"><div class="r"><span class="ic">how_to_vote</span><div class="tx">Freitag?<small>Lena, Max und Jo haben abgestimmt</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">trophy</span><div class="tx">Gerade vorn: Kneipenquiz</div></div>
+          <div class="r ask"><span class="ic">notifications</span><div class="tx">Sag mir, wenn’s feststeht</div></div></div>
+        <div class="card"><div class="r"><span class="ic">bookmark</span><div class="tx">Gemerkt<small>5 Sachen</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">group</span><div class="tx">Deine Crew</div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic on">calendar_month</span><span class="ic">person</span></div></div>
+      <p class="fx"><b>An action, not a banner:</b> the person asks for the account themselves. Only on a plan that is still open.</p>
+    </div>
+    <div class="col">
+      <p class="cap ref"><b>Signed in</b></p>
+      <div class="ph"><div class="scr">
+        <p class="tabt">Es wird abgestimmt.</p>
+        <div class="card"><div class="r"><span class="ic">how_to_vote</span><div class="tx">Freitag?<small>Lena, Max und Jo haben abgestimmt</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">trophy</span><div class="tx">Gerade vorn: Kneipenquiz</div></div>
+          <div class="r"><span class="ic" style="color:var(--green)">notifications_active</span><div class="tx" style="font-weight:400;color:var(--l2)">Wir sagen dir, wenn’s feststeht.</div></div></div>
+        <div class="card"><div class="r"><span class="ic">bookmark</span><div class="tx">Gemerkt<small>5 Sachen</small></div><span class="ic acc">chevron_right</span></div>
+          <div class="r"><span class="ic">group</span><div class="tx">Deine Crew<small>Max, Jo</small></div><span class="ic acc">chevron_right</span></div></div>
+      </div><div class="tabs"><span class="ic">explore</span><span class="ic">map</span><span class="ic on">calendar_month</span><span class="ic">person</span></div></div>
+      <p class="fx">The same row, answered. The page does not change shape at sign-in.</p>
+    </div>
+  </div>
+
+  <h2>The three ways in: four layouts</h2>
+  <p class="sn">Shown on the "merken" sheet, iPhone. Android has no Apple button, so every layout must also read with two (Google, Mail).</p>
+  <div class="rowx">
+    <div class="col"><p class="vn">1 · Three equal rows</p>
+      <div class="sh"><div class="thing"><div class="pic"></div><div><b>Kneipenquiz</b><small>Weltecho · Do., 20:00</small></div></div><h3>Noch ein Tap, dann bleibt’s.</h3>
+        <div class="stack"><div class="b white"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt=""><span class="lb">Mit Apple weiter</span></div>
+          <div class="b"><img class="mk" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0VBNDMzNSIgZD0iTTI0IDkuNWMzLjU0IDAgNi43MSAxLjIyIDkuMjEgMy42bDYuODUtNi44NUMzNS45IDIuMzggMzAuNDcgMCAyNCAwIDE0LjYyIDAgNi41MSA1LjM4IDIuNTYgMTMuMjJsNy45OCA2LjE5QzEyLjQzIDEzLjcyIDE3Ljc0IDkuNSAyNCA5LjV6Ii8+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTQ2Ljk4IDI0LjU1YzAtMS41Ny0uMTUtMy4wOS0uMzgtNC41NUgyNHY5LjAyaDEyLjk0Yy0uNTggMi45Ni0yLjI2IDUuNDgtNC43OCA3LjE4bDcuNzMgNmM0LjUxLTQuMTggNy4wOS0xMC4zNiA3LjA5LTE3LjY1eiIvPjxwYXRoIGZpbGw9IiNGQkJDMDUiIGQ9Ik0xMC41MyAyOC41OWMtLjQ4LTEuNDUtLjc2LTIuOTktLjc2LTQuNTlzLjI3LTMuMTQuNzYtNC41OWwtNy45OC02LjE5Qy45MiAxNi40NiAwIDIwLjEyIDAgMjRjMCAzLjg4LjkyIDcuNTQgMi41NiAxMC43OGw3Ljk3LTYuMTl6Ii8+PHBhdGggZmlsbD0iIzM0QTg1MyIgZD0iTTI0IDQ4YzYuNDggMCAxMS45My0yLjEzIDE1Ljg5LTUuODFsLTcuNzMtNmMtMi4xNSAxLjQ1LTQuOTIgMi4zLTguMTYgMi4zLTYuMjYgMC0xMS41Ny00LjIyLTEzLjQ3LTkuOTFsLTcuOTggNi4xOUM2LjUxIDQyLjYyIDE0LjYyIDQ4IDI0IDQ4eiIvPjwvc3ZnPgo=" alt=""><span class="lb">Mit Google weiter</span></div>
+          <div class="b"><span class="ic">mail</span><span class="lb">Mit Mail weiter</span></div></div>
+        <div class="foot"><span>Kostenlos, kein Abo.</span><b>Später</b></div></div>
+      <p class="fx">One shape, one size, marks in a column. Only the fill says which is first. Calm, but the tallest.</p></div>
+
+    <div class="col"><p class="vn">2 · Three tiles</p>
+      <div class="sh"><div class="thing"><div class="pic"></div><div><b>Kneipenquiz</b><small>Weltecho · Do., 20:00</small></div></div><h3>Noch ein Tap, dann bleibt’s.</h3>
+        <div class="tiles"><div class="b white"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt="">Apple</div>
+          <div class="b"><img class="mk" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0VBNDMzNSIgZD0iTTI0IDkuNWMzLjU0IDAgNi43MSAxLjIyIDkuMjEgMy42bDYuODUtNi44NUMzNS45IDIuMzggMzAuNDcgMCAyNCAwIDE0LjYyIDAgNi41MSA1LjM4IDIuNTYgMTMuMjJsNy45OCA2LjE5QzEyLjQzIDEzLjcyIDE3Ljc0IDkuNSAyNCA5LjV6Ii8+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTQ2Ljk4IDI0LjU1YzAtMS41Ny0uMTUtMy4wOS0uMzgtNC41NUgyNHY5LjAyaDEyLjk0Yy0uNTggMi45Ni0yLjI2IDUuNDgtNC43OCA3LjE4bDcuNzMgNmM0LjUxLTQuMTggNy4wOS0xMC4zNiA3LjA5LTE3LjY1eiIvPjxwYXRoIGZpbGw9IiNGQkJDMDUiIGQ9Ik0xMC41MyAyOC41OWMtLjQ4LTEuNDUtLjc2LTIuOTktLjc2LTQuNTlzLjI3LTMuMTQuNzYtNC41OWwtNy45OC02LjE5Qy45MiAxNi40NiAwIDIwLjEyIDAgMjRjMCAzLjg4LjkyIDcuNTQgMi41NiAxMC43OGw3Ljk3LTYuMTl6Ii8+PHBhdGggZmlsbD0iIzM0QTg1MyIgZD0iTTI0IDQ4YzYuNDggMCAxMS45My0yLjEzIDE1Ljg5LTUuODFsLTcuNzMtNmMtMi4xNSAxLjQ1LTQuOTIgMi4zLTguMTYgMi4zLTYuMjYgMC0xMS41Ny00LjIyLTEzLjQ3LTkuOTFsLTcuOTggNi4xOUM2LjUxIDQyLjYyIDE0LjYyIDQ4IDI0IDQ4eiIvPjwvc3ZnPgo=" alt="">Google</div>
+          <div class="b"><span class="ic">mail</span>Mail</div></div>
+        <div class="foot"><span>Kostenlos, kein Abo.</span><b>Später</b></div></div>
+      <p class="fx">Equal and short. Reads by logo, no sentence. With two on Android the tiles get wide.</p></div>
+
+    <div class="col"><p class="vn">3 · One row: a button and two marks</p>
+      <div class="sh"><div class="thing"><div class="pic"></div><div><b>Kneipenquiz</b><small>Weltecho · Do., 20:00</small></div></div><h3>Noch ein Tap, dann bleibt’s.</h3>
+        <div class="one"><div class="b white"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt="">Mit Apple weiter</div>
+          <div class="b rd"><img class="mk" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0OCA0OCI+PHBhdGggZmlsbD0iI0VBNDMzNSIgZD0iTTI0IDkuNWMzLjU0IDAgNi43MSAxLjIyIDkuMjEgMy42bDYuODUtNi44NUMzNS45IDIuMzggMzAuNDcgMCAyNCAwIDE0LjYyIDAgNi41MSA1LjM4IDIuNTYgMTMuMjJsNy45OCA2LjE5QzEyLjQzIDEzLjcyIDE3Ljc0IDkuNSAyNCA5LjV6Ii8+PHBhdGggZmlsbD0iIzQyODVGNCIgZD0iTTQ2Ljk4IDI0LjU1YzAtMS41Ny0uMTUtMy4wOS0uMzgtNC41NUgyNHY5LjAyaDEyLjk0Yy0uNTggMi45Ni0yLjI2IDUuNDgtNC43OCA3LjE4bDcuNzMgNmM0LjUxLTQuMTggNy4wOS0xMC4zNiA3LjA5LTE3LjY1eiIvPjxwYXRoIGZpbGw9IiNGQkJDMDUiIGQ9Ik0xMC41MyAyOC41OWMtLjQ4LTEuNDUtLjc2LTIuOTktLjc2LTQuNTlzLjI3LTMuMTQuNzYtNC41OWwtNy45OC02LjE5Qy45MiAxNi40NiAwIDIwLjEyIDAgMjRjMCAzLjg4LjkyIDcuNTQgMi41NiAxMC43OGw3Ljk3LTYuMTl6Ii8+PHBhdGggZmlsbD0iIzM0QTg1MyIgZD0iTTI0IDQ4YzYuNDggMCAxMS45My0yLjEzIDE1Ljg5LTUuODFsLTcuNzMtNmMtMi4xNSAxLjQ1LTQuOTIgMi4zLTguMTYgMi4zLTYuMjYgMC0xMS41Ny00LjIyLTEzLjQ3LTkuOTFsLTcuOTggNi4xOUM2LjUxIDQyLjYyIDE0LjYyIDQ4IDI0IDQ4eiIvPjwvc3ZnPgo=" alt=""></div>
+          <div class="b rd"><span class="ic">mail</span></div></div>
+        <div class="foot"><span>Kostenlos, kein Abo.</span><b>Später</b></div></div>
+      <p class="fx">The shortest. One clear default, the others one tap away at the same height. The mail icon carries no word.</p></div>
+
+    <div class="col"><p class="vn">4 · One button and a line</p>
+      <div class="sh"><div class="thing"><div class="pic"></div><div><b>Kneipenquiz</b><small>Weltecho · Do., 20:00</small></div></div><h3>Noch ein Tap, dann bleibt’s.</h3>
+        <div class="one"><div class="b white"><img class="mk k" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAADwAAAA8CAYAAAA6/NlyAAADRklEQVR4nOXZ73GbSACG8XcrMKkguILjKgiuwHIFwRVEV8GhCmJVEFyBcQUnVxBUwaEKQirIPTtrzcUO/1bCwzJ5Zn7jbxq9QkgIG4VbLOkTkmfvcHYGoWXHfUaql03yXCd5kAmzQ9d43QGxJsgghCL8gwRtPSHVBBnMXYS+sba/cIezC2HwF2Tq709UOLu5B6dyR7evJ6SaKIM5s2NT9XeFnSbKYK5WeEBfW6wxWXMOLiR9RFd7pJIaTNacg78hQltvMtY25+AfaOsRmd5grG2uwbGkf/FzB6xR4s0ymKMIJWw7/e/Nm3Jwggsc26PBqX1AggjHdnLvhFonZnBOH7F61laD8tkj+opwjdWzvmq5x9yilkenDrZDc0mxxlfLPcl7VDh2HJnptO6wQYPBDHyK8AUrnFODCgkinFst6QYVevMZHMtdGSUIsQZXqNCZwZgifEWssGtwhQqtGYzJjk2whDbI1ZHBULmkv7GEblGoJ4O+Yv16RRRqtyg0kEFfd/iE0LtFoREZdBXBHl37N+QescKo+gZnct+5Ifcdsdyn86gMuipxjZDbIJdHBl19Q4SQu0QtjwzaskPt4JDbI4FXXYNTuTuKIbfFGl4tefAGuTwzaMu+cp8Rchvk8sygrVzhX05ukMszg7Zy/WaDU4V/Dj8hlWcGbaUKf3CDd/Cqa3CCrwi9G5QYXddg2w+E3j0yeWTQVYU/EHpX2GlkBl0VcrdjQ88emCs0GMygq0zh/zw8VsjdBBjMoKtY7gbAUio0YrRBXxWWcB4fs8/XfnLX6mhocK7wr7he1+AOWzR40dDgWMt6W//cDUq8yGCondy/LpfUAbFaMhgq03I+rY9tkKslgzHVkt5jKV2iVksGY8q0nKN8j0wdGYyt1jKO8iVqdWQwthUeEHIb5OrJwKcS1wixAxI06MzAp1juauYCodX6vfs6A99WeEBIbbHGYKcMthUK56fjHqkG3srHTh0cYaf5f1h8Ryp3mo3q1MG2CBXeY65uUGJ05wy2JSjhM3qPCrVcERJ8gE+3KOSZwblFKNH3hA8o5NRqL8IKa/SdKvaxVqjgncFUrZDJnVMXOGAn92JYPiXI5P7Gch9ItdzjFDqj/wDhdqQ9b6y/VQAAAABJRU5ErkJggg==" alt="">Mit Apple weiter</div></div>
+        <div class="or">oder mit <a>Google</a> · <a>per Mail</a></div>
+        <div class="foot"><span>Kostenlos, kein Abo.</span><b>Später</b></div></div>
+      <p class="fx">One button, then a sentence. Nothing competes; the other two are plain text and smaller targets.</p></div>
+  </div>
+</div>

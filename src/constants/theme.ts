@@ -321,7 +321,7 @@ export const type = {
 const fluid = (min: number, vw: number, max: number, native: number) =>
   (process.env.EXPO_OS === 'web' ? `clamp(${min}px, ${vw}vw, ${max}px)` : native) as number;
 /**
- * The public site's type (/hallo, /about, /for-places; docs/tech/SITE.md), passed as `style` on a display variant.
+ * The public site's type (/hello, /about, /for-places; docs/tech/SITE.md), passed as `style` on a display variant.
  * `shout`: the one-word answer ("Doch."). `pitch`: a page's or a band's headline, short lines only.
  */
 export const siteType = {
@@ -556,7 +556,7 @@ export const pressFeedback = { scale: 0.97, dim: 0.7, retention: 16 } as const;
  */
 export const pressedCorner = { xs: radius.sm, sm: radius.sm, md: radius.md, lg: radius.lg, xl: radius.lg } as const;
 /** Picture bubbles for people (src/components/avatar-stack.tsx). `overlap` is the share of the diameter a bubble covers of its neighbour. */
-export const avatar = { size: { sm: 24, md: 32, lg: 44 }, overlap: 0.28, ring: 2 } as const;
+export const avatar = { size: { sm: 24, md: 32, lg: 44, xl: 72 }, overlap: 0.28, ring: 2 } as const;
 /**
  * A conversation (screens/manage/thread): a bubble's widest (share of the column, and pt at the desk), a photo's width
  * and shape (width / height) in it, a letter card's widest, and the bar's field before it scrolls (about five lines).
@@ -568,6 +568,20 @@ export const railCard = 232;
 export const leadCard = { aspect: 1.25 } as const;
 /** A row of Entdecken's timeline: least width of the time column (so thumbnails line up) and the square thumbnail's side. */
 export const timelineRow = { time: 60, thumb: 52 } as const;
+/**
+ * A curated list (src/components/guide.tsx): its first three pictures lie fanned, `lg` on the rail card and `sm` leading
+ * a row. `side` and `radius`: one picture; `step`: how far the next lies along; `lift`: how much higher the middle one
+ * lies; `pad`: the room above and below for the lean; `ring`: its edge in the surface's colour. `tilt`: how each leans.
+ * `card`: the rail card's width (two and a bit on a phone). `mark`: the brand symbol's share of the house's avatar.
+ */
+export const guideArt = {
+  tilt: ['-8deg', '3deg', '9deg'],
+  fan: { lg: { side: 68, radius: radius.md, step: 38, lift: 6, pad: space.md, ring: 3, mark: 'button' }, sm: { side: 40, radius: radius.sm, step: 18, lift: 3, pad: space.sm, ring: 2, mark: 'inline' } },
+  card: 172,
+  mark: 0.58,
+} as const;
+/** A curated list's web page (src/screens/site/guides.tsx): `art` = the side of an entry's picture beside its number. */
+export const siteGuide = { art: 72 } as const;
 /** Dynamic Type cap of a card's display-font time ("20:00"): it scales, but never pushes the title off the card. */
 export const stubMaxScale = 1.4;
 /** Dynamic Type cap of poster-size numbers and headings (the live screen, the stepper): big already, they must still fit the screen. */
@@ -594,8 +608,8 @@ export const detailArt = 2;
 export const detailScrim = 'linear-gradient(rgba(0,0,0,0.4), rgba(0,0,0,0))';
 /** iOS: side margin of the floating action bar of `DetailPage`, so it is as wide as the system's floating tab bar. */
 export const actionBarInset = 21;
-/** Pläne tab cards (src/screens/plans): picture shapes as width / height, and the height of a vote card's share bar. */
-export const planCard = { hero: 1.8, poster: 1.6, strip: 3.2, bar: 6, thumb: 56 } as const;
+/** Pläne tab cards (src/screens/plans): picture shapes as width / height, the hero's least picture height (`heroMin`, its text sits on it), and the height of a vote card's share bar. */
+export const planCard = { hero: 1.8, heroMin: 220, poster: 1.6, strip: 3.2, bar: 6, thumb: 56 } as const;
 /**
  * "Wie war's?" (src/screens/plans/visit-card.tsx): the night's picture is at least `picture` pt high (`aspect` until it is
  * measured), under an ink fade that keeps the white `title` and `meta` above 7:1 on the lightest brand art. `disc`: the
@@ -725,6 +739,9 @@ export const shift = { text: 8, title: 24 } as const;
 /** Arrival pop (`Pop`): text and cards grow from `from` to 1 and never past it; brand art (hand, stickers) may overshoot to `art`. */
 export const pop = { from: 0.92, art: 1.06 } as const;
 
+/** Collect (MOTION.md "Delight moments"): a pick leaves the finger at `from` of its size and grows to 1 as it lands in the plan tray. */
+export const collect = { from: 0.4 } as const;
+
 /** Pinned title bar of a tab root (`TitledScreen`). `gap`: room between the bar and the first content. */
 export const titleBar = { gap: space.md } as const;
 
@@ -780,7 +797,11 @@ export const float = { ms: 4800, rise: 5, sway: 2, tilt: 2.5 } as const;
  * given; the component scales the box to its `size`. Brand art: these colours are the drawing's own and the same in
  * light and dark. `loop`: the always-on idle in ms per turn (breath, float, the shines' drift), lengths chosen not to
  * line up; `sleep` slows the breath. `act`: the random idle acts, each `[min, max]` ms apart. The timelines are the
- * ones designed in Rive (docs/design/art/blob/scene.rml), in ms. `size`: the blob's width per place.
+ * ones designed in Rive (docs/design/art/blob/scene.rml), in ms. `size`: the blob's width per place. `floor`: the
+ * shadow he stands on (a circle flattened by `flat`; it shrinks and fades the higher he is, over `lift`). `bubble`: the
+ * snore bubble at the corner of his mouth, from the face. `z`: the z's rising from his head while he sleeps (start,
+ * how far they rise and drift). `enter`: how he arrives, falling in from above or hopping up from below, in box units
+ * and ms; `fade` brings him up while he moves.
  */
 export const blob = {
   box: { w: 416, h: 406 },
@@ -795,6 +816,11 @@ export const blob = {
     shine: '#F1FBFD',
     shineGlow: '0 0 12px 3px rgba(255, 255, 255, 0.55)',
     face: '#8CC8F8',
+    // A circle's default gradient reaches its corners: 71 % is the edge, as for the halo.
+    ground: 'radial-gradient(circle, rgba(40, 70, 140, 0.3) 0%, rgba(40, 70, 140, 0.16) 40%, rgba(40, 70, 140, 0) 70%)',
+    groundDark: 'radial-gradient(circle, rgba(0, 0, 0, 0.5) 0%, rgba(0, 0, 0, 0.25) 40%, rgba(0, 0, 0, 0) 70%)',
+    // Clear soap, lit from the upper left, its rim a little bluer.
+    bubble: 'radial-gradient(circle at 35% 30%, rgba(255, 255, 255, 0.95) 0%, rgba(225, 243, 255, 0.55) 22%, rgba(170, 212, 250, 0.4) 50%, rgba(120, 175, 240, 0.7) 70%)',
   },
   // Centre of the rig (the body's foot) in the box; everything on the body is placed from there.
   rig: { x: 208, y: 311 },
@@ -806,8 +832,15 @@ export const blob = {
   mouth: { y: -85, w: 36, h: 22, top: 3, bottom: 18 },
   shine: { small: { x: 43, y: -216, d: 30 }, big: { x: 90, y: -156, d: 64 } },
   dx: -4,
-  loop: { breath: 3600, sleep: 5600, float: 4400, drift: 5000, rise: 4, breathe: 0.025, glow: 0.2, shine: 1.5 },
-  act: { blink: [1800, 5200], glance: [4000, 9000], wave: [9000, 20000], doze: 6000 },
+  floor: { y: 322, d: 230, flat: 0.16, lift: 160 },
+  bubble: { x: 15, y: -72, d: 36 },
+  // The jolt when the big snore pops.
+  twitch: { hop: -6, up: 90, down: 300 },
+  z: { x: 300, y: 120, rise: 110, drift: 40 },
+  enter: { fall: { from: -420, ms: 460 }, hop: { from: 240, peak: -90, up: 330, down: 260 }, fade: 140 },
+  // `z`: one z's way up; every `snore`-th breath blows the bubble up until it pops.
+  loop: { breath: 3600, sleep: 5600, float: 4400, drift: 5000, z: 3300, snore: 3, rise: 4, breathe: 0.025, glow: 0.2, shine: 1.5 },
+  act: { blink: [1800, 5200], glance: [4000, 9000], wave: [9000, 20000], stir: [7000, 15000], doze: 6000 },
   curve: {
     io: [0.45, 0, 0.55, 1],
     in: [0.55, 0, 1, 0.45],
@@ -815,8 +848,8 @@ export const blob = {
     back: [0.3, 0, 0.35, 1.25],
     dart: [0.3, 0, 0.15, 1],
   },
-  // How long a reaction holds the stage before what caused it moves on (the "Wie war's?" card leaving).
-  react: 900,
+  // How long he stays after a reaction in the middle of the screen (`BlobMomentProvider`) before he leaves.
+  moment: 500,
   /**
    * Each act: per moving part, keys `[to, ms, curve]` played one after the other from wherever the part is. A hold is
    * a key to the same value. Parts: `armL`/`armR` (radians, about the shoulder; up is + for the left, − for the right),
@@ -905,10 +938,28 @@ export const blob = {
       armR: [[-0.5, 500], [-0.5, 700], [0, 400]],
       sleepy: [[0, 1100], [1, 1400]],
     },
+    // Startled awake: a jump, the eyes wide, a look around ("hm? wer?"), then a little wave.
     wake: {
-      sleepy: [[0, 300, 'out']],
-      sqy: [[1.06, 300], [1, 300]],
-      armR: [[0, 450], [-0.95, 600, 'back'], [-0.7, 450], [-1, 400], [0.05, 850], [0, 300]],
+      sleepy: [[0, 200, 'out']],
+      hop: [[-30, 170, 'out'], [0, 240, 'in']],
+      sqy: [[1.12, 170], [0.9, 120, 'in'], [1, 220]],
+      sqx: [[0.92, 170], [1.08, 120, 'in'], [1, 220]],
+      eyeY: [[1.3, 170], [1.3, 600], [1, 300]],
+      lookX: [[0, 500], [-7, 250, 'dart'], [-7, 350], [7, 350], [7, 350], [0, 400]],
+      armR: [[0, 2000], [-0.95, 600, 'back'], [-0.7, 450], [-1, 400], [0.05, 850], [0, 300]],
+    },
+    // In his sleep: rolls a little and smacks his lips.
+    stir: {
+      lean: [[-0.05, 600], [-0.05, 500], [0, 800]],
+      mouthX: [[1.35, 200], [0.8, 200], [1.35, 200], [0.9, 200], [1, 300]],
+      sqx: [[1.03, 400], [1, 700]],
+    },
+    // Touching down after he falls or hops in.
+    land: {
+      sqy: [[0.78, 90, 'out'], [1.08, 170], [0.97, 140], [1, 160]],
+      sqx: [[1.2, 90, 'out'], [0.95, 170], [1.02, 140], [1, 160]],
+      armL: [[-0.35, 90, 'out'], [0.2, 200], [0, 260]],
+      armR: [[0.35, 90, 'out'], [-0.2, 200], [0, 260]],
     },
   },
   size: { illustration: 168, card: 120, visit: 104, toast: 56 },
@@ -1053,6 +1104,7 @@ export const icons = {
   trophy: icon('trophy.fill', 'emoji_events'),
   undo: icon('arrow.uturn.backward.circle.fill', 'undo'),
   haptics: icon('iphone.radiowaves.left.and.right', 'vibration'),
+  language: icon('globe', 'language'),
   list: icon('list.bullet', 'list'),
   /** "Heute": something of yours is on today (iOS: pulses, MOTION.md "Symbol effects"). */
   live: icon('dot.radiowaves.left.and.right', 'sensors'),

@@ -66,7 +66,7 @@ test('mail texts: German is the source, English on request', () => {
   assert.equal(en.subject, '123456 is your code for mitda');
   assert.equal(en.mail.lang, 'en');
   assert.equal(en.mail.code, '123456');
-  assert.equal(waitlistMail('https://mitda.de/warteliste?t=a', 'https://mitda.de', 'en').mail.title, 'One more click.');
+  assert.equal(waitlistMail('https://mitda.de/waitlist?t=a', 'https://mitda.de', 'en').mail.title, 'One more click.');
   const plain = conversationMail({ body: 'Hi', summary: 'Hi', photos: 0, replyByMail: true, contact: true, venue: false, plain: true, writer: 'Felix' }, 'en');
   assert.equal(plain.signature, 'Best regards\nFelix from mitda');
   assert.deepEqual(plain.after, []);

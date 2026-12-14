@@ -1,6 +1,6 @@
 import { useIsFocused } from 'expo-router';
-import { useEffect, useRef } from 'react';
-import { View, type ViewStyle } from 'react-native';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { StyleSheet, View, type ViewStyle } from 'react-native';
 import { GestureDetector, useTapGesture } from 'react-native-gesture-handler';
 import Animated, {
   Easing,
@@ -14,6 +14,8 @@ import Animated, {
 } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 
+import { leaveUp } from '@/components/motion';
+import { ThemedText } from '@/components/themed-text';
 import { blob } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
 import { haptic } from '@/utils/haptics';
@@ -22,6 +24,8 @@ import { haptic } from '@/utils/haptics';
 export type BlobAct = 'hello' | 'cheer' | 'shrug' | 'droop' | 'peek';
 /** `tired`: he yawns and falls asleep once he is on screen. */
 export type BlobMood = 'awake' | 'asleep' | 'tired';
+/** How he arrives once he is on screen: falls in from above, hops up from below, or is just there. */
+export type BlobEnter = 'fall' | 'hop' | 'none';
 
 type ActName = keyof typeof blob.acts;
 type Part = 'armL' | 'armR' | 'reachL' | 'reachR' | 'lean' | 'hop' | 'sqx' | 'sqy' | 'happy' | 'mouthX' | 'mouthY' | 'lookX' | 'lookY' | 'eyeX' | 'eyeY' | 'sleepy';
@@ -40,11 +44,16 @@ const dot = (x: number, y: number, d: number): ViewStyle => ({ ...abs(x, y, d, d
 // A point the parts below hang from: rotating or scaling it turns them about it.
 const pin = (x: number, y: number): ViewStyle => ({ position: 'absolute', left: x, top: y, width: 0, height: 0 });
 
+/** How far below his box's foot the line he stands on is, at `size`: set `bottom: -blobFoot(size)` to stand him on an edge. */
+export const blobFoot = (size: number) => ((box.h - blob.floor.y) * size) / box.w;
+
 /**
- * The blob, drawn in views and alive (BRAND.md "The blob"): he breathes, floats and his shines drift all the time, and
- * now and then he blinks, glances about or waves, at random. A tap makes him giggle (or wave); asleep, it wakes him
- * for a moment. `act` plays one reaction whenever `act` or `actKey` changes; `mood` puts him to sleep. Runs only while
- * `running`; Reduce Motion keeps him still in his pose (asleep: eyes shut), and a reaction only changes his face.
+ * The blob, drawn in views and alive (BRAND.md "The blob"): he falls or hops in, lands on his shadow, then breathes,
+ * floats and his shines drift all the time, and now and then he blinks, glances about or waves, at random. Asleep he
+ * snores: a bubble at his mouth swells with each breath and every few breaths pops, z's rise, and now and then he
+ * stirs. A tap makes him giggle (or wave); asleep, it startles him awake for a moment. `act` plays one reaction
+ * whenever `act` or `actKey` changes; `mood` puts him to sleep. Runs only while `running`; Reduce Motion: no entrance,
+ * he is still in his pose (asleep: eyes shut), and a reaction only changes his face.
  * Decorative: what he reacts to is said in words beside him.
  * @use Inside a component that has no screen of its own (the toast). Screens take `LiveBlob`, which pauses him off screen.
  * @not In a screen (`LiveBlob`). The crew of a story card (`BlobCrew`). The logo's hand (`WavingHand`). An error.
@@ -58,6 +67,8 @@ export function BlobFigure({
   running = true,
   inert,
   scheme,
+  enter = 'fall',
+  halo: glow = true,
 }: {
   /** His box's width in points; the height follows the drawing. */
   size: number;
@@ -69,20 +80,29 @@ export function BlobFigure({
   inert?: boolean;
   /** Pins the glow on a surface that is the same in light and dark (the flamingo poster: `light`). */
   scheme?: 'light' | 'dark';
+  enter?: BlobEnter;
+  /** The glow around him; off on a photo, where it reads as a smudge. */
+  halo?: boolean;
 }) {
   const system = useColorScheme();
   const dark = (scheme ?? system) === 'dark';
   const reduce = useReducedMotion();
   const run = running && !reduce;
   const asleep = mood !== 'awake';
+  // Arriving, he comes in awake and falls asleep after he lands.
+  const [entered, setEntered] = useState(reduce || enter === 'none');
 
   const v = {} as Record<Part, SharedValue<number>>;
   // Fixed set of parts, called in the same order every render.
   // eslint-disable-next-line react-hooks/rules-of-hooks
-  for (const p of PARTS) v[p] = useSharedValue(p === 'sleepy' && mood === 'asleep' ? 1 : REST[p]);
+  for (const p of PARTS) v[p] = useSharedValue(p === 'sleepy' && mood === 'asleep' && entered ? 1 : REST[p]);
   const breath = useSharedValue(0);
   const drift = useSharedValue(0);
   const rise = useSharedValue(0);
+  const zz = useSharedValue(0);
+  const breaths = useSharedValue(0);
+  const drop = useSharedValue(0);
+  const shown = useSharedValue(entered ? 1 : 0);
 
   // Until when an act has the stage: idle acts wait for it (blinks don't).
   const busy = useRef(0);
@@ -101,17 +121,53 @@ export function BlobFigure({
     'worklet';
     if (dt == null) return;
     const s = v.sleepy.get();
-    breath.set((breath.get() + dt / (blob.loop.breath + (blob.loop.sleep - blob.loop.breath) * s)) % 1);
+    const was = breath.get();
+    const now = (was + dt / (blob.loop.breath + (blob.loop.sleep - blob.loop.breath) * s)) % 1;
+    if (now < was) breaths.set(breaths.get() + 1);
+    // The big snore's bubble pops at the top of the breath, and he twitches.
+    if (s > 0.9 && breaths.get() % blob.loop.snore === blob.loop.snore - 1 && was < 0.5 && now >= 0.5) {
+      const t = blob.twitch;
+      v.hop.set(withSequence(withTiming(t.hop, { duration: t.up, easing: curves.out }), withTiming(0, { duration: t.down, easing: curves.io })));
+    }
+    breath.set(now);
     rise.set((rise.get() + dt / blob.loop.float) % 1);
     drift.set((drift.get() + dt / blob.loop.drift) % 1);
+    zz.set((zz.get() + dt / blob.loop.z) % 1);
   }, false);
   useEffect(() => {
     frame.setActive(run);
   }, [run, frame]);
 
-  // The random acts of the idle, each on its own clock. Asleep: only the breath.
+  // The arrival, once he is on screen: in from above or below, a squash on landing, and awake a little wave.
+  const greet = useRef(!act && mood === 'awake');
+  greet.current = !act && mood === 'awake';
   useEffect(() => {
-    if (!run || asleep) return;
+    if (entered || !run || enter === 'none') return;
+    const e = blob.enter;
+    shown.set(withTiming(1, { duration: e.fade }));
+    let air: number;
+    if (enter === 'fall') {
+      air = e.fall.ms;
+      drop.set(e.fall.from);
+      drop.set(withTiming(0, { duration: air, easing: curves.in }));
+    } else {
+      air = e.hop.up + e.hop.down;
+      drop.set(e.hop.from);
+      drop.set(withSequence(withTiming(e.hop.peak, { duration: e.hop.up, easing: curves.out }), withTiming(0, { duration: e.hop.down, easing: curves.in })));
+    }
+    const timers = [
+      setTimeout(() => play('land'), air),
+      setTimeout(() => {
+        setEntered(true);
+        if (greet.current) play('wave');
+      }, air + lengthOf('land')),
+    ];
+    return () => timers.forEach(clearTimeout);
+  }, [run, entered]); // eslint-disable-line react-hooks/exhaustive-deps -- `play` only writes shared values
+
+  // The random acts of the idle, each on its own clock. Asleep: now and then he stirs.
+  useEffect(() => {
+    if (!run || !entered) return;
     const timers: ReturnType<typeof setTimeout>[] = [];
     const every = (gap: readonly [number, number], fire: () => void) => {
       const next = () => {
@@ -125,29 +181,36 @@ export function BlobFigure({
       next();
     };
     const free = () => Date.now() > busy.current;
+    if (asleep) {
+      every(blob.act.stir, () => free() && v.sleepy.get() > 0.9 && play('stir'));
+      return () => timers.forEach(clearTimeout);
+    }
     every(blob.act.blink, () => play(Math.random() < 0.25 ? 'doubleBlink' : 'blink'));
     every(blob.act.glance, () => free() && play(Math.random() < 0.5 ? 'glanceLeft' : 'glanceUp'));
     every(blob.act.wave, () => free() && play(Math.random() < 0.66 ? 'wave' : 'hello'));
     return () => timers.forEach(clearTimeout);
-  }, [run, asleep]); // eslint-disable-line react-hooks/exhaustive-deps -- `play` only writes shared values
+  }, [run, asleep, entered]); // eslint-disable-line react-hooks/exhaustive-deps -- `play` only writes shared values
 
-  // Falling asleep plays the yawn; waking up stretches. Reduce Motion: the timings jump to their end.
-  const was = useRef(mood);
+  // Falling asleep plays the yawn; waking up stretches. Both wait for the landing. Reduce Motion: the timings jump to
+  // their end.
+  const was = useRef<BlobMood>(entered ? mood : 'awake');
   useEffect(() => {
+    if (!entered) return;
     const before = was.current;
     was.current = mood;
     if (mood === 'tired' || (mood === 'asleep' && before === 'awake')) play('yawn');
     else if (mood === 'awake' && before !== 'awake') play('wake');
-  }, [mood]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mood, entered]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
-    if (act) play(act);
-  }, [act, actKey]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (act && entered) play(act);
+  }, [act, actKey, entered]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Asleep, a tap wakes him for a while; he waves, then nods off again.
   const doze = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(doze.current), []);
   const tap = () => {
+    if (!entered) return;
     haptic.select();
     if (asleep && v.sleepy.get() > 0.5) {
       play('wake');
@@ -167,12 +230,19 @@ export function BlobFigure({
     'worklet';
     return (1 - Math.cos(2 * Math.PI * phase)) / 2;
   };
+  const stage = useAnimatedStyle(() => ({ opacity: shown.get() }));
   const halo = useAnimatedStyle(() => ({ opacity: 1 - blob.loop.glow * wave(rise.get()) }));
+  // The higher he is, the smaller and fainter his shadow.
+  const ground = useAnimatedStyle(() => {
+    const up = Math.max(0, -(v.hop.get() + drop.get()) + blob.loop.rise * wave(rise.get()));
+    const k = 1 / (1 + up / blob.floor.lift);
+    return { opacity: k, transform: [{ scaleX: k }, { scaleY: blob.floor.flat * k }] };
+  });
   const body = useAnimatedStyle(() => {
     const b = wave(breath.get()) * (1 + v.sleepy.get());
     return {
       transform: [
-        { translateY: v.hop.get() - blob.loop.rise * wave(rise.get()) },
+        { translateY: v.hop.get() + drop.get() - blob.loop.rise * wave(rise.get()) },
         { rotate: `${v.lean.get() - 0.04 * v.sleepy.get()}rad` },
         { scaleX: v.sqx.get() * (1 - (blob.loop.breathe / 2.5) * b) },
         { scaleY: v.sqy.get() * (1 + blob.loop.breathe * b) },
@@ -196,8 +266,36 @@ export function BlobFigure({
   });
   const mouth = useAnimatedStyle(() => {
     const s = v.sleepy.get();
-    return { transform: [{ scaleX: v.mouthX.get() * (1 - 0.4 * s) }, { scaleY: v.mouthY.get() * (1 - 0.6 * s) }] };
+    // Asleep, it opens a little with each breath out: the snore.
+    const snore = 1 + 0.9 * s * wave(breath.get());
+    return { transform: [{ scaleX: v.mouthX.get() * (1 - 0.4 * s) }, { scaleY: v.mouthY.get() * (1 - 0.6 * s) * snore }] };
   });
+  // Swells with the breath; the big one every few breaths pops at its fullest, and it bursts as soon as he stirs awake.
+  const bubble = useAnimatedStyle(() => {
+    const on = Math.min(1, Math.max(0, (v.sleepy.get() - 0.8) / 0.2));
+    const p = breath.get();
+    const big = breaths.get() % blob.loop.snore === blob.loop.snore - 1;
+    const pop = big && p >= 0.5 ? Math.min(1, (p - 0.5) / 0.04) : 0;
+    const grow = 0.2 + 0.8 * wave(p) * (big ? 1.7 : 1);
+    return { opacity: on * (1 - pop), transform: [{ scale: grow * (1 + 0.3 * pop) * (1 + 0.5 * (1 - on)) }] };
+  });
+  // Three z's, a third of a way apart, rising and drifting off his head while he sleeps. Drawn at the
+  // figure's own scale, a headline z at the empty-state size.
+  const k = size / box.w;
+  const zee = (i: number) =>
+    // eslint-disable-next-line react-hooks/rules-of-hooks
+    useAnimatedStyle(() => {
+      const p = (zz.get() + i / 3) % 1;
+      return {
+        opacity: Math.max(0, (v.sleepy.get() - 0.5) * 2) * Math.sin(Math.PI * p),
+        transform: [
+          { translateX: (blob.z.x + blob.z.drift * p + 6 * Math.sin(2 * Math.PI * p)) * k },
+          { translateY: (blob.z.y - blob.z.rise * p) * k },
+          { scale: (0.9 + 0.9 * p) * (size / blob.size.illustration) },
+        ],
+      };
+    });
+  const zees = [zee(0), zee(1), zee(2)];
   const shineBig = useAnimatedStyle(() => ({ transform: [{ translateY: -2 * blob.loop.shine * wave(drift.get()) }, { translateX: blob.loop.shine * wave(drift.get() * 2) }] }));
   const shineSmall = useAnimatedStyle(() => ({ transform: [{ translateY: -2.3 * blob.loop.shine * wave(drift.get() + 0.3) }, { translateX: blob.loop.shine * wave(drift.get() + 0.6) }] }));
 
@@ -209,8 +307,9 @@ export function BlobFigure({
       accessible={false}
       importantForAccessibility="no-hide-descendants"
       style={{ width: size, height: (size * box.h) / box.w }}>
-      <View style={{ width: box.w, height: box.h, transformOrigin: 'top left', transform: [{ scale: size / box.w }] }}>
-        <Animated.View style={[abs(blob.halo.x, blob.halo.y, blob.halo.d, blob.halo.d), { backgroundImage: dark ? color.haloDark : color.halo } as ViewStyle, halo]} />
+      <Animated.View style={[{ width: box.w, height: box.h, transformOrigin: 'top left', transform: [{ scale: k }] }, stage]}>
+        {glow ? <Animated.View style={[abs(blob.halo.x, blob.halo.y, blob.halo.d, blob.halo.d), { backgroundImage: dark ? color.haloDark : color.halo } as ViewStyle, halo]} /> : null}
+        <Animated.View style={[dot(rig.x, blob.floor.y, blob.floor.d), { backgroundImage: dark ? color.groundDark : color.ground } as ViewStyle, ground]} />
         <Animated.View style={[pin(rig.x, rig.y), body]}>
           <View style={[dot(0, blob.body.y, blob.body.d), { backgroundImage: color.body, transform: [{ scaleX: blob.body.sx }, { scaleY: blob.body.sy }] } as ViewStyle]} />
           <Animated.View style={[pin(-a.x, a.y), armL]}>
@@ -248,11 +347,23 @@ export function BlobFigure({
                 mouth,
               ]}
             />
+            <Animated.View style={[pin(blob.bubble.x, blob.bubble.y), bubble]}>
+              <View style={[dot(blob.bubble.d * 0.42, blob.bubble.d * 0.12, blob.bubble.d), { backgroundImage: color.bubble } as ViewStyle]} />
+            </Animated.View>
           </Animated.View>
           <Animated.View style={[dot(shine.big.x, shine.big.y, shine.big.d), { backgroundColor: color.shine, boxShadow: color.shineGlow }, shineBig]} />
           <Animated.View style={[dot(shine.small.x, shine.small.y, shine.small.d), { backgroundColor: color.shine, boxShadow: color.shineGlow }, shineSmall]} />
         </Animated.View>
-      </View>
+      </Animated.View>
+      {asleep
+        ? zees.map((style, i) => (
+            <Animated.View key={i} style={[{ position: 'absolute', left: 0, top: 0 }, style]}>
+              <ThemedText variant="headline" maxFontSizeMultiplier={1} style={{ color: color.face }}>
+                z
+              </ThemedText>
+            </Animated.View>
+          ))
+        : null}
     </View>
   );
   return inert ? figure : <GestureDetector gesture={gesture}>{figure}</GestureDetector>;
@@ -268,4 +379,40 @@ export function BlobFigure({
 export function LiveBlob({ still, ...props }: Omit<Parameters<typeof BlobFigure>[0], 'running'> & { still?: boolean }) {
   const focused = useIsFocused();
   return <BlobFigure {...props} running={focused && !still} />;
+}
+
+const MomentContext = createContext<(act: BlobAct) => void>(() => {});
+
+/** Shows the blob in the middle of the screen for one reaction (`BlobMomentProvider`). */
+export const useBlobMoment = () => useContext(MomentContext);
+
+/**
+ * Mounted once in the root layout. `useBlobMoment()(act)`: the blob falls into the middle of the screen, lands, plays
+ * the reaction and leaves upwards. Above everything and not in the way: touches go through him. A new moment replaces
+ * the one on screen.
+ * @use Once in the root layout. To show him, call `useBlobMoment()` where something was answered ("Wie war's?").
+ * @not Anywhere but the root layout. A blob that belongs to a place on the screen (`LiveBlob`). Errors.
+ * @limit One at a time. Only right after the person did something; never on its own.
+ */
+export function BlobMomentProvider({ children }: { children: ReactNode }) {
+  const [moment, setMoment] = useState<{ id: number; act: BlobAct }>();
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
+  const show = useCallback((act: BlobAct) => {
+    clearTimeout(timer.current);
+    setMoment({ id: Date.now(), act });
+    timer.current = setTimeout(() => setMoment(undefined), blob.enter.fall.ms + lengthOf('land') + lengthOf(act) + blob.moment);
+  }, []);
+  return (
+    <MomentContext.Provider value={show}>
+      {children}
+      <View pointerEvents="none" style={[StyleSheet.absoluteFill, { alignItems: 'center', justifyContent: 'center' }]}>
+        {moment ? (
+          <Animated.View key={moment.id} exiting={leaveUp}>
+            <BlobFigure size={blob.size.illustration} act={moment.act} inert />
+          </Animated.View>
+        ) : null}
+      </View>
+    </MomentContext.Provider>
+  );
 }

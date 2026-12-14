@@ -33,6 +33,7 @@ import { Fact, Facts } from '../tile';
 import { SheetHost, useRowAction } from './actions';
 import { AdminScreen, DetailTitle, dots, Submit, VenueFilter, type PaneProps } from './panes';
 import { EntrancesSection, PinField, type Entrance } from './pin';
+import { TipSection } from './tip';
 
 type Place = NonNullable<FunctionReturnType<typeof api.adminContent.place>>;
 
@@ -240,6 +241,7 @@ function PlacePage({ place }: { place: Place }) {
   return (
     <>
       <PlaceTile placeId={place._id}>{({ dirty }) => <Ours place={place} dirty={dirty} />}</PlaceTile>
+      <TipSection kind="place" id={place._id} />
       <LinksSection placeId={place._id} />
       <Section>
         {org ? <ListRow icon="add" title={t('manage.admin.eventHere')} onPress={go(`/manage/${org}/event/new?place=${place._id}`)} /> : null}

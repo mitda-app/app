@@ -18,7 +18,7 @@ const pictures = [
 ];
 
 // shortcut: keyed on the display name (all callers have only names), so a rename or two same-named people share a bush; store a pick per user if that matters.
-const pictureFor = (name: string) => pictures[hashString(name.trim()) % pictures.length];
+export const pictureFor = (name: string) => pictures[hashString(name.trim()) % pictures.length];
 
 /**
  * Overlapping bush pictures: the one motif for people (crew, rounds, friend signals; docs/tech/SOCIAL.md).

@@ -53,7 +53,8 @@ export const create = mutation({
     const ids = [...new Set(eventIds)];
     const placeIds = [...new Set(args.placeIds)];
     const count = ids.length + placeIds.length;
-    if (count < 2 || count > 5) throw new ConvexError('2–5 options');
+    // One option is a yes or no ("Wer kommt mit?", 1.47); builds before it never send fewer than two. The code keeps its old name.
+    if (count < 1 || count > 5) throw new ConvexError('2–5 options');
     const events = await Promise.all(ids.map((id) => ctx.db.get(id)));
     if (events.some((e) => !e || e.status !== 'published')) throw new ConvexError('unknown event');
     const places = await Promise.all(placeIds.map((id) => ctx.db.get(id)));

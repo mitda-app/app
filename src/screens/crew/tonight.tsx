@@ -11,7 +11,8 @@ import type { Id } from '@convex/_generated/dataModel';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
 import { ListRow, Section, SwitchRow } from '@/components/form';
-import { Appear } from '@/components/motion';
+import { Chip } from '@/components/chip';
+import { Appear, Swap } from '@/components/motion';
 import { useToast } from '@/components/toast';
 import { avatar, space } from '@/constants/theme';
 import { useKept } from '@/hooks/use-kept';
@@ -99,31 +100,34 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
           />
         ) : null}
         {homeRow ? (
-          // Its title and line cross-fade from "unterwegs" to "daheim"; the button keeps its size, only its icon turns.
+          // Its title and line cross-fade from "unterwegs" to "daheim"; once said, the button turns into the same news for WhatsApp.
           <ListRow
             key="home"
             leading={<AvatarStack names={[myName || t('social.rounds.me')]} />}
             title={t(home ? 'social.home.youHome' : 'social.home.youOut')}
             subtitle={home ? told : out.with.length ? t('social.home.youOutWith', { who: people(out.with) }) : hint}
-            trailing={
-              <Button
-                variant="tonal"
-                icon={home ? 'check' : 'home'}
-                label={t('social.home.say')}
-                accessibilityState={{ checked: home !== null }}
-                onPress={() => {
-                  if (home) return;
-                  haptic.success();
-                  sayHome().catch(fail);
-                }}
-              />
+            below={
+              <Swap id={home ? 'told' : 'say'}>
+                {home ? (
+                  <Button variant="tonal" icon="share" label={t('social.home.whatsapp')} onPress={() => void shareHome()} />
+                ) : (
+                  <Button
+                    variant="tonal"
+                    icon="home"
+                    label={t('social.home.say')}
+                    onPress={() => {
+                      haptic.success();
+                      sayHome().catch(fail);
+                    }}
+                  />
+                )}
+              </Swap>
             }
           />
         ) : (
           // The native switch owns its haptic.
           <SwitchRow key="out" label={t('social.crew.out')} hint={hint} value={!!mine} onValueChange={(on) => setOut({ on, eventId: on ? tonight?._id : undefined }).catch(fail)} />
         )}
-        {home !== null ? <ListRow key="whatsapp" icon="share" title={t('social.home.whatsapp')} accessibilityRole="button" onPress={() => void shareHome()} /> : null}
         {out.others.map((o) => {
           const line = o.event ? [o.event.title, o.event.placeName].filter(Boolean).join(' · ') : null;
           // Home: only the people who were with them see the row, so there is nothing left to join.
@@ -138,20 +142,8 @@ export function CrewTonight({ out, upcoming, tonight, max, titled }: { out: Out;
               title={t('social.crew.isOut', { name: o.name })}
               subtitle={[line, joined(o.joined)].filter(Boolean).join(' · ') || undefined}
               onPress={o.event ? () => router.push(`/e/${o.event!._id}` as Href) : undefined}
-              trailing={
-                <Button
-                  variant="tonal"
-                  // Same size either way, so the label never moves.
-                  icon={o.iJoined ? 'check' : 'add'}
-                  label={t('social.crew.join')}
-                  accessibilityLabel={t('social.crew.joinLabel', { name: o.name })}
-                  accessibilityState={{ checked: o.iJoined }}
-                  onPress={() => {
-                    haptic.toggle(!o.iJoined);
-                    join({ userId: o.userId, on: !o.iJoined }).catch(fail);
-                  }}
-                />
-              }
+              // A toggle, so a chip: picked is ink, and it owns its haptic.
+              below={<Chip label={t('social.crew.join')} selected={o.iJoined} onPress={() => join({ userId: o.userId, on: !o.iJoined }).catch(fail)} />}
             />
           );
         })}

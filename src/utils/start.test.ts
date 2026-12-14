@@ -6,8 +6,8 @@ import { test } from 'node:test';
 import { seenBefore, startRedirect } from './start.ts';
 
 test('a new visitor to / gets the start page', () => {
-  assert.equal(startRedirect('https://mitda.de/', null), '/hallo');
-  assert.equal(startRedirect('https://mitda.de/', 'other=1; mitda_seen=0'), '/hallo');
+  assert.equal(startRedirect('https://mitda.de/', null), '/hello');
+  assert.equal(startRedirect('https://mitda.de/', 'other=1; mitda_seen=0'), '/hello');
 });
 
 test('a returning visitor keeps the feed', () => {
@@ -19,5 +19,5 @@ test('a returning visitor keeps the feed', () => {
 test('only the bare / is redirected', () => {
   assert.equal(startRedirect('https://mitda.de/?day=weekend', null), null);
   assert.equal(startRedirect('https://mitda.de/e/abc', null), null);
-  assert.equal(startRedirect('https://mitda.de/hallo', null), null);
+  assert.equal(startRedirect('https://mitda.de/hello', null), null);
 });

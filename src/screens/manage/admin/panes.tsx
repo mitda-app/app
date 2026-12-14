@@ -60,6 +60,8 @@ const HOME = {
   more: 'more',
   users: 'more',
   drop: 'more',
+  announcements: 'more',
+  guides: 'more',
   links: 'more',
   replies: 'more',
   log: 'more',

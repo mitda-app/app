@@ -92,9 +92,12 @@ export function TitledScreen({
   below,
   scrollY,
   pinAt,
+  bleed,
   children,
 }: {
   title?: string;
+  /** The content starts with a surface of its own up to the screen's top (Konto's stage): Android's solid status bar only comes in once that scrolls under it. */
+  bleed?: boolean;
   titleFrom?: number;
   below?: ReactNode;
   /** The content's scroll offset, 0 at rest (`useTitleScroll`). */
@@ -173,17 +176,21 @@ export function TitledScreen({
         ) : null}
         {os === 'android' ? (
           // The status bar stays solid: content never shows through it.
-          <View
-            style={{
-              position: 'absolute',
-              top: 0,
-              left: 0,
-              right: 0,
-              height: insets.top,
-              backgroundColor: colors.background,
-            }}>
+          <Animated.View
+            pointerEvents="none"
+            style={[
+              {
+                position: 'absolute',
+                top: 0,
+                left: 0,
+                right: 0,
+                height: insets.top,
+                backgroundColor: colors.background,
+              },
+              bleed && scrolledUnder,
+            ]}>
             {tone}
-          </View>
+          </Animated.View>
         ) : null}
         {below ? (
           <Animated.View

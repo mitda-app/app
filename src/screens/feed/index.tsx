@@ -10,10 +10,12 @@ import { openRank } from '@convex/lib/hours';
 import { pickRail, rank, type Ranked, type Reason, type Viewer } from '@convex/lib/rank';
 import { CITY_TZ, feedWindow, wallClock } from '@convex/lib/time';
 import { dayWindow, FORECAST_MS } from '@convex/lib/weather';
+import { Announcement, useAnnouncement } from '@/components/announcement';
 import { useLargeText } from '@/components/card-frame';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
 import { ListRow, Section } from '@/components/form';
+import { GuideRail, type GuideCardData } from '@/components/guide';
 import { Icon } from '@/components/icon';
 import { LinkCard, type LinkCardData } from '@/components/link-card';
 import { Appear, slide, Swap, useFadeThrough } from '@/components/motion';
@@ -27,6 +29,7 @@ import { ThemedText } from '@/components/themed-text';
 import { WavingHand } from '@/components/waving-hand';
 import { colors, iconSize, radius, railCard, shift, space, stagger, timelineRow } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useInterests } from '@/hooks/use-interests';
 import { useCity } from '@/hooks/use-city';
 import { useKept } from '@/hooks/use-kept';
 import { firstName, useMe } from '@/hooks/use-me';
@@ -73,6 +76,8 @@ type Row =
   | { type: 'soon'; items: FeedItem[] }
   /** "Bald": beyond the day strip (`feed.soon`). */
   | { type: 'later'; items: FeedItem[] }
+  /** "Von der Redaktion": the house's curated lists (docs/tech/GUIDES.md), under the day and above "Bald". */
+  | { type: 'guides'; items: GuideCardData[] }
   | { type: 'surprise' }
   /** "Aus Chemnitz": press and posts admins put in the feed (docs/tech/LINKS.md). */
   | { type: 'links'; items: LinkCardData[] }
@@ -110,7 +115,7 @@ const INITIAL_ROWS = 8;
 const WINDOW = 7;
 
 // The blocks that arrive (MOTION.md §3). By type, not only by index, so a timeline row never remounts when a block above it goes.
-const HEAD = new Set<Row['type']>(['context', 'lead', 'picks', 'age', 'deals', 'free', 'note', 'soon', 'later', 'surprise', 'links', 'empty']);
+const HEAD = new Set<Row['type']>(['context', 'lead', 'picks', 'age', 'deals', 'free', 'note', 'soon', 'later', 'guides', 'surprise', 'links', 'empty']);
 /** Room above a row: blocks stand apart, the rows of the timeline sit close under their group. */
 const ABOVE: Record<Row['type'], number> = {
   context: 0,
@@ -122,6 +127,7 @@ const ABOVE: Record<Row['type'], number> = {
   note: space.md,
   soon: space.lg,
   later: space.xxl,
+  guides: space.xxl,
   surprise: space.xl,
   links: space.xl,
   header: space.xxl,
@@ -151,10 +157,12 @@ export function Feed() {
   // Not while the account is still loading: its answer may be on the way. Not beside the welcome card either: one
   // poster at a time, so the first screen keeps room for the page; it arrives once the welcome card is gone.
   const welcome = useTip('intro');
-  const askAge = me !== undefined && age === undefined && !ageCardGone && !welcome;
+  // An announcement (docs/tech/ANNOUNCEMENTS.md) takes the poster's place once the welcome card is gone; the age question waits for both.
+  const news = useAnnouncement('guests');
+  const askAge = me !== undefined && age === undefined && !ageCardGone && !welcome && !news;
   // This week's Wochenend-Drop leads the page when there is one. Waited for, so the lead doesn't swap after the page is up.
   const drop = useDrop();
-  const loading = feedLoading || drop === undefined;
+  const loading = feedLoading || drop === undefined || news === undefined;
   const region = useCity();
   const { slug, city } = region;
   const cityName = city?.name ?? DEFAULT_CITY_NAME;
@@ -211,7 +219,7 @@ export function Feed() {
   };
 
   // What we know about the viewer (docs/tech/RANKING.md). "Everything" as interest says nothing, like a guest.
-  const interests = me && !me.allInterests && me.interests?.length ? me.interests : undefined;
+  const interests = useInterests().ranked;
   const personal = age !== undefined || interests !== undefined;
   // What they do (docs/tech/RANKING.md): learned taste, followed places, and what they already saved or planned.
   const mine = useQuery(api.taste.mine, me ? {} : 'skip');
@@ -224,6 +232,8 @@ export function Feed() {
     useQuery(api.feed.soon, kind === 'places' || dealsOnly || me === undefined || (me && !mine) ? 'skip' : { ...args, now, follows: mine?.follows.length ? true : undefined }),
     key,
   );
+  // The house's lists: they arrive when they are there, like the links; their rail sits below the day.
+  const guides = useKept(useQuery(api.guides.list, { citySlug: slug, now }), slug)?.house;
   const less = me?.less;
   const scores = useMemo(() => {
     const viewer: Viewer = {
@@ -295,6 +305,7 @@ export function Feed() {
     // An exhibition only in its last two weeks ("Nur noch bis …"), as on every rail.
     const bald = (later ?? []).filter((x) => inRail(x, now));
     const laterRail: Row[] = bald.length >= RAIL_MIN ? [{ type: 'later', items: bald }] : [];
+    const guideRail: Row[] = guides?.length ? [{ type: 'guides', items: guides.slice(0, RAIL_MAX) }] : [];
 
     const list: Row[] = [{ type: 'context' }, ...dropLead];
     if (e.length === 0 && kind !== 'places') {
@@ -304,7 +315,7 @@ export function Feed() {
       const dealRail = placeDeals.length >= RAIL_MIN;
       // Nothing twice: a place on the deal rail is not a row again.
       const rest = dealRail ? p.filter((x) => !placeDeals.includes(x)) : p;
-      list.push({ type: 'note' }, ...laterRail);
+      list.push({ type: 'note' }, ...laterRail, ...guideRail);
       if (dealRail) list.push({ type: 'deals', items: placeDeals });
       if (rest.length > 0) list.push({ type: 'header', title: placesTitle, places: true });
       for (const place of rest.slice(0, PLACES_LIST)) list.push({ type: 'row', item: place });
@@ -350,7 +361,7 @@ export function Feed() {
         list.push({ type: 'row', item: event });
       }
     }
-    list.push(...laterRail);
+    list.push(...guideRail, ...laterRail);
     // A place on the deal rail is not on the places' rail again.
     const rest = p.filter((x) => !rails.deals.includes(x));
     if (p.length > 0 && kind === 'places') {
@@ -359,7 +370,7 @@ export function Feed() {
       for (const place of p) list.push({ type: 'row', item: place });
     } else if (rest.length > 0) list.push({ type: 'places', items: rest.slice(0, RAIL_MAX) });
     return list;
-  }, [knowsTaste, loading, events, places, next, later, kind, range, today, age, askAge, hasDrop, rainPlan, placesTitle, dealsOnly, freeOnly, scores, from, links, evening, now, tz]);
+  }, [knowsTaste, loading, events, places, next, later, kind, range, today, age, askAge, hasDrop, rainPlan, placesTitle, dealsOnly, freeOnly, scores, from, links, guides, evening, now, tz]);
   // Another day or filter is a fade-through (MOTION.md §3 "Reload"): the last page fades out with the keys it had (so
   // its rows don't remount and arrive again on their way out), the next one arrives once it is there. No skeleton when
   // the answer is fast.
@@ -439,6 +450,7 @@ export function Feed() {
           <View style={{ gap: space.sm }}>
             {/* What the app is for, until the first + (`addToPlan`) or its ×. */}
             <WelcomeCard scrollY={scrollY} />
+            {news && !welcome ? <Announcement a={news} /> : null}
             {eager ? (
               <Appear>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }} accessibilityLiveRegion="polite">
@@ -530,11 +542,18 @@ export function Feed() {
         return shelf(t('feed.freeTitle'), row.items);
       case 'later':
         return shelf(t('feed.laterTitle'), row.items, true);
+      case 'guides':
+        return (
+          <Appear style={{ gap: space.sm }}>
+            <SectionHeader level="editorial" title={t('guides.rail')} accessory={<Button variant="plain" label={t('guides.all')} href={'/lists' as Href} />} />
+            <GuideRail guides={row.items} play={tabFocused} />
+          </Appear>
+        );
       case 'note':
         // No events, but places are open: the same art as the empty feed, a bit smaller, since the places follow below.
         return (
           <View style={{ alignItems: 'center', paddingVertical: space.lg, paddingHorizontal: space.xl }}>
-            <Illustration name={range === 'tonight' ? 'sleepy-blob' : 'bus-stop'} scale={0.8} />
+            <Illustration name={range === 'tonight' ? 'sleepy-bed' : 'bus-stop'} scale={0.8} />
             <ThemedText tone="secondaryLabel" style={{ textAlign: 'center' }}>
               {t(range === 'tonight' ? 'feed.noEventsTonight' : 'feed.noEvents')}
             </ThemedText>
@@ -633,7 +652,7 @@ export function Feed() {
       case 'empty':
         return (
           <Message
-            icon={filtered ? 'kitten-lamp' : range === 'tonight' ? 'sleepy-blob' : 'bus-stop'}
+            icon={filtered ? 'kitten-lamp' : range === 'tonight' ? 'sleepy-bed' : 'bus-stop'}
             title={t('feed.emptyTitle')}
             body={filtered ? t('feed.emptyFiltered') : range === 'tonight' ? t('feed.emptyTonight', { city: cityName }) : range === 'weekend' ? t('feed.empty') : t('feed.emptyOther')}
             action={

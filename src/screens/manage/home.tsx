@@ -8,6 +8,7 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { GAP_TOTAL } from '@convex/lib/placeGaps';
 import { CITY_TZ, nightOf } from '@convex/lib/time';
+import { Announcement, useAnnouncement } from '@/components/announcement';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { ListRow, reviewBadge, Section, SwitchRow } from '@/components/form';
@@ -260,6 +261,8 @@ export function ManageHome({ org }: { org: string }) {
   const red = useRedemptions(org);
   // The scans of the printed signs (door-sign.tsx), one more number tile once there are any.
   const scans = useQuery(api.scans.total, mine && !staff ? { organizerId: org, now } : 'skip');
+  // An announcement to venues (docs/tech/ANNOUNCEMENTS.md), with the page too: it sits on top and must not push the rest down.
+  const news = useAnnouncement('venues', !!mine && !staff);
   const { data } = red;
 
   if (membership && staff) {
@@ -277,8 +280,8 @@ export function ManageHome({ org }: { org: string }) {
       </Page>
     );
   }
-  if (!home || !check || !data || recap === undefined || scans === undefined) return <HomeSkeleton />;
-  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} recap={recap} scans={scans} />;
+  if (!home || !check || !data || recap === undefined || scans === undefined || news === undefined) return <HomeSkeleton />;
+  return <Today org={org} now={now} home={home} check={check} red={{ ...red, data }} recap={recap} scans={scans} news={news} />;
 }
 
 /**
@@ -287,7 +290,7 @@ export function ManageHome({ org }: { org: string }) {
  * Running: the sign of the night, the numbers, tonight's events, the deal switches, redemptions as they come in, the month.
  * Mounted once the page has loaded, so it can remember what it opened with.
  */
-function Today({ org, now, home, check, red, recap, scans }: { org: string; now: number; home: Home; check: Check; red: Redemptions; recap: RecapData | null; scans: number }) {
+function Today({ org, now, home, check, red, recap, scans, news }: { org: string; now: number; home: Home; check: Check; red: Redemptions; recap: RecapData | null; scans: number; news: ReturnType<typeof useAnnouncement> }) {
   const router = useRouter();
   const toast = useToast();
   const wide = useWide();
@@ -584,6 +587,7 @@ function Today({ org, now, home, check, red, recap, scans }: { org: string; now:
           onPress={() => router.push(`/manage/${org}/activity` as Href)}
         />
       </Hero>
+      {news ? <Announcement a={news} org={org} /> : null}
       {wide ? (
         <Columns
           left={

@@ -191,7 +191,7 @@ function ProviderButton({ provider, scheme, onPress }: { provider: 'apple' | 'go
  * Web: both, since iPhones open the vote page too.
  * @use The Apple and Google buttons where the surface has its own layout around them: the welcome poster, the sign-in nudge sheet (`reserve`), the web vote page's offer card.
  * @not A plain "sign in here" block on a page (`SignIn`, which adds the email link). An Apple or Google button built in a screen: order and prominence are a store rule.
- * @limit It brings its own error line, haptic and legal note: callers add none. `scheme` on a surface that stays light or dark. `link` only in Konto's "Anmeldung" sheet.
+ * @limit It brings its own error line, haptic and legal note: callers add none. `scheme` on a surface that stays light or dark. `link` only on Konto's "Konto & Daten" page.
  */
 export function ProviderButtons({
   onStart,
@@ -208,7 +208,7 @@ export function ProviderButtons({
   /** A further way in (the email link), under the buttons and above the legal note: the fine print comes last. */
   more?: ReactNode;
   /**
-   * Konto → "Anmeldung": these providers are added to the signed-in account instead of signing in (docs/tech/AUTH.md
+   * Konto → "Konto & Daten": these providers are added to the signed-in account instead of signing in (docs/tech/AUTH.md
    * "Linking"). Only the ones named show, and no legal note: the account agreed when it was made.
    */
   link?: readonly Provider[];
@@ -487,8 +487,8 @@ function PosterSignIn() {
 /**
  * The sign-in as the brand poster card, the same on every page (owner, 2026-12-08): the hand, a title, the line that
  * says what the account gets you, Apple + Google, the email link.
- * @use The sign-in block on a page that needs an account to go on: Konto signed out, an invite, the crew link, a round page, /crew and /following, the dashboard signed out. `intro` says what signing in gets you ("Melde dich an, um …").
- * @not An action that needs an account (`useGate`). The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see. A sign-in card hand-built from `PosterCard`.
+ * @use The sign-in block on a page that needs an account to go on: an invite, the crew link, a round page, /crew and /following, the dashboard signed out. `intro` says what signing in gets you ("Melde dich an, um …").
+ * @not Konto signed out (its own head, `Guest` in `screens/account`). An action that needs an account (`useGate`). The welcome poster or the nudge sheet (`ProviderButtons`). A soft invitation to guests on a public page (`SignUpPrompt`). A wall in front of content guests may see. A sign-in card hand-built from `PosterCard`.
  * @limit One per screen. It brings its own surface, error line, haptics and legal note. After sign-in `SetupGate` moves on: the screen does not navigate.
  */
 export function SignIn({ title = t('welcome.title'), intro }: { title?: string; intro?: string }) {

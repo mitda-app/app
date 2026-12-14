@@ -5,6 +5,7 @@ import { de as calendar } from './calendar';
 import { de as changes } from './changes';
 import { de as evening } from './evening';
 import { de as facts } from './facts';
+import { de as guides } from './guides';
 import { de as hours } from './hours';
 import { de as less } from './less';
 import { de as links } from './links';
@@ -16,6 +17,7 @@ import { de as planPlace } from './plan-place';
 import { de as planTab } from './plan-tab';
 import { de as privacy } from './privacy';
 import { de as report } from './report';
+import { de as konto } from './konto';
 import { de as signIns } from './sign-ins';
 import { de as site } from './site';
 import { de as social } from './social';
@@ -340,15 +342,36 @@ export const de = {
     // Per-guest limit; a "day" is the night, to 06:00.
     limit: { day: '%{count}× pro Tag', week: '%{count}× pro Woche', month: '%{count}× pro Monat', ever: '%{count}× insgesamt' },
   },
-  // The plan tray: pick 2–5 events with +, then let the group vote (PRODUCT §3 P2).
+  // The plan tray: pick 1–5 events and places with +, then ask the group (PRODUCT §3 P2). The action always reads
+  // "Wer ist mitda?" (owner, 2026-12-13: a label that changes with the count only raises a question).
   plan: {
     add: 'Zum Plan',
     remove: 'Aus dem Plan entfernen',
     inPlan: 'Im Plan',
     count: { one: '1 im Plan', other: '%{count} im Plan' },
-    needMore: 'Noch was dazu, dann abstimmen',
     ask: 'Wer ist mitda?',
+    // The plan bar and the plan sheet (`/plan`).
+    yours: 'Dein Plan',
+    roomForMore: 'Noch was?',
+    choice: { one: '1 zur Wahl', other: '%{count} zur Wahl' },
+    // The way to the evening (the sheet's track): done, the next thing, the goal.
+    step: { done: 'Gesammelt', ask: 'Leute fragen', set: 'Steht' },
+    goal: 'Noch zwei Schritte, dann steht der Abend.',
+    goalDeal: 'Noch zwei Schritte bis zum Deal: %{perk} ab %{count}.',
+    more: 'Passt auch dazu',
+    moreOne: 'Noch was zur Wahl?',
+    // What happens next, until the first plan has gone out.
+    next: {
+      send: 'Du schickst den Link in die Gruppe.',
+      answer: 'Deine Leute tippen an, was passt. Ohne App.',
+      answerOne: 'Deine Leute sagen Ja oder Nein. Ohne App.',
+      fix: 'Du machst fest, alle kriegen Bescheid.',
+    },
+    fine: 'Deine Leute stimmen per Link ab, ohne App.',
+    fineOne: 'Deine Leute sagen Ja oder Nein, per Link und ohne App.',
+    fineCrew: 'Wer mit Konto antwortet, ist danach in deiner Crew.',
     clear: 'Plan leeren',
+    cleared: 'Plan geleert.',
     error: 'Link konnte nicht erstellt werden. Versuch’s noch mal.',
     tooMany: 'Ganz schön viele Pläne gerade. Warte kurz und versuch’s noch mal.',
     max: 'Maximal 5 im Plan.',
@@ -387,8 +410,11 @@ export const de = {
     needs: 'Braucht dich',
     draft: { one: '1 Sache gesammelt', other: '%{count} Sachen gesammelt' },
     draftReady: 'Schick sie deinen Leuten zur Abstimmung.',
-    draftMore: 'Noch eine dazu, dann könnt ihr abstimmen.',
+    draftOne: 'Frag deine Leute, wer mitkommt. Mit mehr Sachen wird abgestimmt.',
     running: 'Läuft',
+    // Under the votes I answered: the account hears the result; a guest gets it as an offer (the sign-in sheet).
+    tellMe: 'Sag mir, wenn’s feststeht',
+    willTell: 'Wir sagen dir, wenn’s feststeht.',
     voting: 'Abstimmung',
     yourTurn: 'Du bist dran',
     noVotes: 'Noch keine Stimmen',
@@ -422,6 +448,12 @@ export const de = {
     following: 'Folge ich',
     followingHint: 'Places, von denen du hörst',
     past: 'Vorbei (%{count})',
+    // The chapters of Pläne (v1.47): what is coming, by day, and the things kept here.
+    week: 'Demnächst',
+    weekAll: 'Alle %{count} Termine',
+    weekFewer: 'Weniger zeigen',
+    mine: 'Deins',
+    codes: { one: 'Deal-Code', other: 'Deal-Codes' },
     emptyTitle: 'Worauf hast du Lust?',
     empty: 'Merk dir was, sammel zwei Sachen für eine Abstimmung oder lass den Zufall ran.',
     tonight: 'Heute Abend',
@@ -491,7 +523,6 @@ export const de = {
   },
   account: {
     title: 'Konto',
-    hero: 'Dein Konto.',
     intro: 'Mit Konto bekommst du Ergebnisse und Erinnerungen zu deinen Plänen.',
     name: 'Name',
     nameMissing: 'Trag einen Namen ein.',
@@ -515,8 +546,6 @@ export const de = {
     region: 'Region',
     regionTitle: 'Wo bist du unterwegs?',
     regionBody: 'Entdecken, Karte und Suche zeigen, was in dieser Region los ist.',
-    movedTitle: 'Du suchst deine Crew?',
-    movedHint: 'Crew, Gemerktes und deine Deals sind jetzt bei Pläne.',
     rate: 'mitda bewerten',
     rateHint: 'Ein paar Sterne helfen uns mehr, als du denkst.',
     feedback: 'Feedback an uns',
@@ -598,13 +627,14 @@ export const de = {
     saveName: 'Merk dir %{name}: Mit Konto bleibt deine Liste, auf jedem Handy.',
   },
   nudge: {
-    round: { title: 'Komm mit. Dafür brauchst du ein Konto.', body: 'Dann weiß die Runde, wer kommt, und du erfährst sofort, ob’s klappt.' },
-    save: { title: 'Merk’s dir. Auf jedem Handy.', body: 'Mit Konto bleibt deine Liste, und du kannst sie mit einem Link teilen.' },
-    follow: { title: 'Verpass nichts von deinen Places.', body: 'Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.', bodyWeb: 'Mit Konto bleibt, wem du folgst. In der App sagen wir dir Bescheid, wenn dort was Neues ansteht.' },
+    round: { title: 'Komm mit.', body: 'Mit Konto weiß die Runde, wer kommt, und du erfährst sofort, ob’s klappt.', almost: 'Fast dabei' },
+    // `almost`: the thing in the sheet, as started ("Fast gemerkt"). `body` promises that the tap is kept; the web cannot keep it (`bodyWeb`).
+    save: { title: 'Noch ein Tap, dann bleibt’s.', body: 'Wir merken’s dir, sobald du drin bist. Auf jedem Handy.', bodyWeb: 'Mit Konto bleibt deine Liste, und du kannst sie mit einem Link teilen.', almost: 'Fast gemerkt' },
+    follow: { title: 'Verpass nichts von deinen Places.', body: 'Mit Konto sagen wir dir Bescheid, wenn dort was Neues ansteht.', bodyWeb: 'Mit Konto bleibt, wem du folgst. In der App sagen wir dir Bescheid, wenn dort was Neues ansteht.', almost: 'Fast gefolgt' },
     vote: { title: 'Willst du wissen, wie’s ausgeht?', body: 'Mit Konto erfährst du, wofür sich alle entschieden haben.' },
     // A Mitteilungen row in the settings, tapped without an account.
     push: { title: 'Mitteilungen gehen an dein Konto.', body: 'Mit Konto sagen wir dir Bescheid, wenn jemand abstimmt, wenn bei deinen Places was ansteht und was am Wochenende geht.' },
-    deal: { title: 'Den Deal willst du nicht verlieren.', body: 'Mit Konto hast du Deals und Pläne immer dabei, auf jedem Handy.' },
+    deal: { title: 'Der Deal gehört gleich dir.', body: 'Einlösen geht mit Konto, damit jeder Deal nur einmal weggeht.', almost: 'Fast deins' },
     plan: {
       title: 'Dein Plan ist raus. Wer stimmt ab?',
       body: 'Mit Konto kriegst du eine Mitteilung, sobald jemand abstimmt, und siehst deine Pläne auf jedem Handy.',
@@ -745,8 +775,7 @@ export const de = {
     nameHint: 'So sehen dich deine Leute, wenn ihr abstimmt.',
     interestsTitle: 'Worauf hast du Bock?',
     interestsHint: 'Tipp an, was dich rausholt. Kannst du jederzeit ändern.',
-    dropTitle: 'Der Wochenend-Drop.',
-    dropBody: 'Jeden Donnerstag um 17:00: 5 Tipps fürs Wochenende, mit Deals. Mehr schicken wir nicht.',
+    dropAsk: 'Eins noch: der Wochenend-Drop. Jeden Donnerstag um 17:00, 5 Tipps mit Deals. Mehr schicken wir nicht.',
     dropPreviewTitle: '%{name}, dein Wochenende ist da.',
     dropPreviewTitleAnon: 'Dein Wochenende ist da.',
     dropPreviewBody: '5 Tipps, 2 Deals. Schau rein, bevor’s voll wird.',
@@ -754,6 +783,11 @@ export const de = {
     dropYes: 'Ja, schick mir den Drop',
     doneBody: 'Heute geht was. Wir zeigen dir, wo.',
     go: 'Los geht’s',
+    // What was tapped before signing in: the quiet button of the last screen leads back to it.
+    backTo: 'Zurück zu %{name}',
+    // A guest's interest poster (src/screens/start): the same stickers, before any account.
+    firstHint: 'Tipp an, was dich rausholt. Das zeigen wir dir dann zuerst.',
+    firstGo: 'Zeig mir, was geht',
     error: 'Speichern hat nicht geklappt. Versuch’s noch mal.',
   },
   // Redeeming a deal on your own phone in front of the staff (docs/tech/MANAGE.md "Redemption").
@@ -892,6 +926,8 @@ export const de = {
   tonight,
   // Konto → "Anmeldung": ./sign-ins.ts
   signIns,
+  // The Konto tab since 1.47: ./konto.ts
+  konto,
   // Social features: one file per area in ./social (docs/tech/SOCIAL.md).
   social,
   // Changes to events: ./changes.ts
@@ -917,6 +953,8 @@ export const de = {
   ask,
   // "Presse & Posts": ./links.ts
   links,
+  // Curated lists, their authors and the tip: ./guides.ts
+  guides,
   // After the vote, the app's smart link and "Was ist mitda?" (docs/tech/CONVERSION.md).
   next: {
     resultTitle: 'Wir sagen dir, wenn’s feststeht.',

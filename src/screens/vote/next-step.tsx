@@ -7,7 +7,6 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import { AddToCalendar } from '@/components/add-to-calendar';
-import { LiveBlob } from '@/components/blob';
 import { Button } from '@/components/button';
 import { Card } from '@/components/card';
 import { Field } from '@/components/form';
@@ -18,7 +17,7 @@ import { CodeEntry, ProviderButtons } from '@/components/sign-in';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
-import { blob, space } from '@/constants/theme';
+import { space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { hasStore, visitorPlatform } from '@/utils/app-links';
 import { track } from '@/utils/funnel';
@@ -36,19 +35,6 @@ import { perkText } from '@convex/lib/perk';
 export const ASKED = 'mitda.next.asked';
 
 type Props = { plan: PlanView; vote: ReturnType<typeof useVote> };
-
-/**
- * The blob on top of the card, answering the answer (BRAND.md "The blob"): he cheers for a yes and for the fixed plan,
- * and droops for "can't come". The card sits on the flamingo poster: always the light halo.
- */
-function Hero({ plan, vote }: Props) {
-  const take = plan.winnerId ? 'fixed' : vote.out ? 'out' : 'in';
-  return (
-    <View style={{ alignItems: 'center' }}>
-      <LiveBlob size={blob.size.card} act={take === 'out' ? 'droop' : 'cheer'} actKey={take} scheme="light" />
-    </View>
-  );
-}
 
 /**
  * The sign-in offer itself: what this plan gives you with an account (its deal first, else the result), where the vote
@@ -227,7 +213,6 @@ export function NextStep({ plan, vote }: Props) {
       // It arrives with the answer: it fades in instead of popping.
       <Appear>
         <Card>
-          <Hero plan={plan} vote={vote} />
           <Offer plan={plan} vote={vote} />
           {calendar}
         </Card>
@@ -243,7 +228,6 @@ export function NextStep({ plan, vote }: Props) {
   return (
     <Appear>
       <Card>
-        <Hero plan={plan} vote={vote} />
         <ThemedText variant="headline" accessibilityRole="header" aria-level={2} style={bold}>
           {t('next.appTitle')}
         </ThemedText>

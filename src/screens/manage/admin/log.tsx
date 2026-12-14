@@ -38,6 +38,7 @@ function targetPath({ action, target, organizerId }: LogRow) {
   if (kind === 'place' || kind === 'placeChange') return `/manage/admin/place/${target}`;
   if (kind === 'organizer' || kind === 'house' || kind === 'trust') return `/manage/admin/organizer/${target}`;
   if (kind === 'drop') return `/manage/admin/drop/${target}`;
+  if (kind === 'announcement') return `/manage/admin/announcements/${target}`;
   if (kind === 'user') return `/manage/admin/users?user=${target}`;
   if (kind === 'deal' || kind === 'series') return organizerId ? `/manage/${organizerId}/${kind}/${target}` : undefined;
   return undefined;

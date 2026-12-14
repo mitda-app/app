@@ -113,3 +113,30 @@ export const awayWindow = (event: Timed, now: number) => now >= event.startsAt &
 
 /** The other location hint: the phone is clearly elsewhere in the first half of the event. Decided on the device too. */
 export const wasAway = (event: Timed, site: Site, pos: LatLng, now: number) => awayWindow(event, now) && metersTo(pos, site) > AWAY_M;
+
+/** A row that says the person was there: they answered (anything but "War nicht da"), or the sign was sure and nobody said otherwise. */
+export const wasThere = (row: { hint: Hint; rating?: Rating }) => (row.rating ? row.rating !== 'absent' : sure(row.hint));
+
+type Been = { placeId?: string | null; eventId?: string | null; day: string; hint: Hint; rating?: Rating };
+
+/**
+ * "Dein Revier" in Konto: the places someone was at, the one they were at last first. Per place: on how many nights,
+ * the last night, the last event they were at there (`lastEvent`, none after only a deal or a plan to the place
+ * itself), and whether any night there was "War super". `nights`: nights out in all; `deals`: group deals activated.
+ */
+export function revierOf<R extends Been>(rows: readonly R[]) {
+  const there = rows.filter((r) => wasThere(r) && r.placeId).sort((a, b) => (a.day < b.day ? 1 : a.day > b.day ? -1 : 0));
+  const places = new Map<string, { placeId: string; days: Set<string>; lastDay: string; lastEvent: R | null; loved: boolean }>();
+  for (const row of there) {
+    const p = places.get(row.placeId!) ?? { placeId: row.placeId!, days: new Set<string>(), lastDay: row.day, lastEvent: null, loved: false };
+    p.days.add(row.day);
+    p.lastEvent ??= row.eventId ? row : null;
+    p.loved ||= row.rating === 'super';
+    places.set(p.placeId, p);
+  }
+  return {
+    places: [...places.values()].map(({ days, ...p }) => ({ ...p, nights: days.size })),
+    nights: new Set(there.map((r) => r.day)).size,
+    deals: there.filter((r) => r.hint === 'redeem').length,
+  };
+}

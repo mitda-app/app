@@ -1,23 +1,35 @@
 import { useAuthActions } from '@convex-dev/auth/react';
-import { useMutation } from 'convex/react';
+import { useMutation, useQuery } from 'convex/react';
+import { reloadAppAsync } from 'expo';
+import Constants from 'expo-constants';
 import { useState, type ReactNode } from 'react';
+import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
+import { FEEDBACK_KINDS, FEEDBACK_MAX, type FeedbackKind } from '@convex/lib/feedback';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, Section, SwitchRow } from '@/components/form';
+import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
 import { HoldToConfirm } from '@/components/hold-to-confirm';
-import { Appear } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
-import { interestsOf, useMe } from '@/hooks/use-me';
+import { ThemedText } from '@/components/themed-text';
+import { useToast } from '@/components/toast';
+import { space } from '@/constants/theme';
+import { firstName, interestsOf, useMe } from '@/hooks/use-me';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
+import { revierSummary, useRevier } from '@/screens/account/revier';
+import { signInSummary } from '@/screens/account/sign-ins';
+import { Sticker } from '@/screens/setup';
+import { CONTACT } from '@/screens/site/shell';
 import { CATEGORIES, type Category } from '@/utils/categories';
-import { LessList } from '@/screens/feed/why-sheet';
-import { nameRefused } from '@/utils/names';
+import { guestToken } from '@/utils/guest';
 import { errorCode } from '@/utils/manage-error';
+import { nameRefused } from '@/utils/names';
+import { people } from '@/utils/people';
+import { savedLanguage, saveLanguage, type Language } from '@/utils/prefs';
 import { forgetPushToken } from '@/utils/push';
 
-/** Saves a profile change and closes the sheet. */
+/** Saves a profile change and closes the sheet: the page under it shows the result. */
 function useSave() {
   const close = useGoBack();
   const update = useMutation(api.users.updateProfile);
@@ -30,74 +42,91 @@ function useSave() {
   return { save, busy, error, fail };
 }
 
-/** The profile sheets' frame: the same sheet as the age question, with the error and one save button. */
-function EditSheet({ title, busy, error, onSubmit, children }: { title: string; busy: boolean; error?: string; onSubmit: () => void; children: ReactNode }) {
+/** The profile sheets' frame: the error line and one save button, with a quiet second action under it when there is one. */
+function EditSheet({ title, busy, error, onSubmit, more, children }: { title: string; busy: boolean; error?: string; onSubmit: () => void; more?: ReactNode; children: ReactNode }) {
   return (
-    <Sheet title={title} status={{ text: error, error: true }} actions={<Button label={t('common.save')} busy={busy} onPress={onSubmit} />}>
+    <Sheet
+      title={title}
+      status={{ text: error, error: true }}
+      actions={
+        <>
+          <Button label={t('common.save')} busy={busy} onPress={onSubmit} />
+          {more}
+        </>
+      }>
       {children}
     </Sheet>
   );
 }
 
-/** Change your name (account tab → Name): a sheet like the age question, not the setup poster. */
+/**
+ * Change your name (/profile-name). The line from Konto ("Lena ist mitda.") stands over the field and follows the
+ * typing: one line that shrinks to fit, so the sheet never changes height while someone types.
+ */
 export function EditName() {
   const me = useMe();
   const { save, busy, error, fail } = useSave();
   const [typed, setTyped] = useState<string>();
   const name = typed ?? me?.name ?? '';
+  const first = firstName(name);
+  const submit = () => (name.trim() ? (nameRefused(name, true) ? fail(nameRefused(name, true)!) : save({ name })) : fail(t('account.nameMissing')));
   return (
-    <EditSheet title={t('account.name')} busy={busy} error={error} onSubmit={() => (name.trim() ? (nameRefused(name, true) ? fail(nameRefused(name, true)!) : save({ name })) : fail(t('account.nameMissing')))}>
-      <Section>
+    <EditSheet title={t('setup.nameAsk')} busy={busy} error={error} onSubmit={submit}>
+      <View style={{ gap: space.md }}>
+        <ThemedText variant="displaySmall" tone="secondaryLabel" numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.6} accessibilityLiveRegion="polite">
+          {first ? t('setup.isIn', { name: first }) : t('setup.youAreIn')}
+        </ThemedText>
+        {/* The title names the field (Android keeps its outlined label). */}
         <Field
-          label={t('setup.nameAsk')}
+          label={t('account.name')}
+          hideLabel
+          flush
           value={name}
           onChangeText={setTyped}
           placeholder={t('setup.namePlaceholder')}
           autoCapitalize="words"
           maxLength={30}
-          hint={t('setup.nameHint')}
+          hint={t('konto.nameBody')}
+          onSubmit={submit}
         />
-      </Section>
+      </View>
     </EditSheet>
   );
 }
 
-/** Change your interests (account tab → Interessen): "everything" as a switch, otherwise the categories as chips. */
+/**
+ * Change your interests (/profile-interests): the stickers of the setup and of Konto's own line, picked by tapping.
+ * "Einfach alles zeigen" saves "everything", which also covers categories that come later; so does picking every one.
+ */
 export function EditInterests() {
   const me = useMe();
   const { save, busy, error } = useSave();
-  const [switched, setSwitched] = useState<boolean>();
   const [picked, setPicked] = useState<Category[]>();
-  const all = switched ?? me?.allInterests ?? false;
   const interests = picked ?? (me ? interestsOf(me) : []);
+  const toggle = (c: Category) => setPicked(interests.includes(c) ? interests.filter((x) => x !== c) : [...interests, c]);
+  const all = interests.length === CATEGORIES.length;
   return (
     <EditSheet
-      title={t('account.interests')}
+      title={t('konto.interestsTitle')}
       busy={busy}
       error={error}
-      // Every chip picked means "everything" too, like in setup.
-      onSubmit={() => save({ interests: all ? [] : interests, allInterests: all || interests.length === CATEGORIES.length })}>
-      <Section footer={t('account.allHint')}>
-        <SwitchRow label={t('setup.everything')} value={all} onValueChange={setSwitched} />
-      </Section>
-      {all ? null : (
-        <Appear>
-          <Section>
-            <ChoiceChips options={CATEGORIES.map((c) => ({ value: c, label: t(`category.${c}`) }))} value={interests} onChange={setPicked} />
-          </Section>
-        </Appear>
-      )}
-      {/* "Weniger davon": what they turned down on a pick, each to take back. */}
-      <LessList />
+      onSubmit={() => save({ interests: all ? [] : interests, allInterests: all })}
+      // Gone once everything is picked: there is nothing left for it to do.
+      more={all ? null : <Button variant="plain" label={t('konto.interestsAll')} disabled={busy} onPress={() => save({ interests: [], allInterests: true })} />}>
+      <View accessibilityRole="list" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm }}>
+        {CATEGORIES.map((c, i) => (
+          <Sticker key={c} canvas category={c} index={i} on={interests.includes(c)} onPress={() => toggle(c)} />
+        ))}
+      </View>
     </EditSheet>
   );
 }
 
-/** Delete the account (App Store / GDPR): the same sheet as name and interests, the notice, then a hold like redeeming a deal. */
-/** "Abmelden?": a plain button, not a hold, because signing out loses nothing and you can sign in again. */
+/** "Abmelden?" (/sign-out): says which account, then a plain button, not a hold: signing out loses nothing. */
 export function SignOut() {
   const close = useGoBack();
   const { signOut } = useAuthActions();
+  const ways = useQuery(api.users.signIns, {});
   const { run, busy, error, setError } = useRun();
   const confirm = async () => {
     const done = await run(async () => {
@@ -108,21 +137,29 @@ export function SignOut() {
     if (done) close();
     else setError(t('setup.error'));
   };
+  const account = signInSummary(ways);
   return (
     <Sheet
       title={t('account.signOutTitle')}
-      body={t('account.signOutConfirm')}
+      // Fast data, and the line is two lines long either way: the sheet keeps its height when the account's name arrives.
+      body={account ? t('konto.signOutAs', { email: account }) : t('account.signOutConfirm')}
       status={{ text: error, error: true }}
-      actions={<Button label={t('account.signOut')} busy={busy} onPress={confirm} />}
+      actions={<Button variant="tonal" label={t('account.signOut')} busy={busy} onPress={confirm} />}
     />
   );
 }
 
+/**
+ * Delete the account (/delete-account; App Store, GDPR): what is gone as a list in the person's own terms (their crew
+ * by name, their plans, what they saved, their Revier), then the hold. A Place's last owner can't go before someone
+ * else owns it: that reason is said, not the general line.
+ */
 export function DeleteAccount() {
   const close = useGoBack();
   const deleteAccount = useMutation(api.users.deleteAccount);
   const { signOut } = useAuthActions();
-  // A Place's last owner can't go before someone else owns it: that reason is said, not the general line.
+  const crew = useQuery(api.crew.list, {});
+  const revier = useRevier();
   const { run, busy, error } = useRun((e) => (errorCode(e) === 'last owner' ? t('manage.error.lastOwner') : t('setup.error')));
   const confirm = async () => {
     const done = await run(async () => {
@@ -133,10 +170,11 @@ export function DeleteAccount() {
     });
     if (done) close();
   };
+  const names = crew?.members.map((m) => m.name) ?? [];
   return (
     <Sheet
       title={t('account.deleteTitle')}
-      body={t('account.deleteConfirm')}
+      body={t('konto.gone.body')}
       status={{ text: error, error: true }}
       actions={
         <HoldToConfirm
@@ -147,7 +185,73 @@ export function DeleteAccount() {
           busy={busy}
           onConfirm={confirm}
         />
-      }
-    />
+      }>
+      <Section>
+        <ListRow icon="vote" title={t('konto.gone.plans')} />
+        <ListRow icon="saved" title={t('konto.gone.saved')} />
+        {/* The person's own rows arrive a moment later and slide in above the button. */}
+        {names.length ? <ListRow key="crew" icon="crew" title={t('konto.gone.crew', { names: people(names) })} /> : null}
+        {revier?.places.length ? <ListRow key="revier" icon="where" title={t('konto.gone.revier', { summary: revierSummary(revier) })} /> : null}
+      </Section>
+    </Sheet>
+  );
+}
+
+/**
+ * "Feedback an uns" (/feedback): what kind, a few lines, send. In the app, because a mail link is a dead end for
+ * everyone without a mail app set up. It reaches our inbox (convex/feedback.ts); past the day's limit the line names
+ * the address instead.
+ */
+export function FeedbackSheet() {
+  const close = useGoBack();
+  const toast = useToast();
+  const me = useMe();
+  const send = useMutation(api.feedback.send);
+  const [kind, setKind] = useState<FeedbackKind>('missing');
+  const [text, setText] = useState('');
+  const { run, busy, error, fail } = useRun((e) => (errorCode(e) === 'rate limited' ? t('konto.feedback.limit', { mail: CONTACT }) : t('common.error')));
+  const submit = async () => {
+    if (!text.trim()) return fail(t('konto.feedback.missing'));
+    const done = await run(() => send({ kind, text, version: Constants.expoConfig?.version ?? '', platform: process.env.EXPO_OS ?? '', guestToken: guestToken() }));
+    if (!done) return;
+    close();
+    toast.show(t('konto.feedback.done'));
+  };
+  return (
+    <Sheet
+      title={t('konto.feedback.title')}
+      status={{ text: error, error: true }}
+      actions={<Button icon="send" label={t('konto.feedback.send')} busy={busy} onPress={submit} />}
+      footnote={t(me ? 'konto.feedback.noteAccount' : 'konto.feedback.note')}>
+      <Section>
+        <ChoiceChips single options={FEEDBACK_KINDS.map((k) => ({ value: k, label: t(`konto.feedback.kind.${k}`) }))} value={[kind]} onChange={([next]) => next && setKind(next)} />
+        <Field label={t('konto.feedback.label')} value={text} onChangeText={setText} multiline maxLength={FEEDBACK_MAX} />
+      </Section>
+    </Sheet>
+  );
+}
+
+const LANGUAGES: readonly Language[] = ['system', 'de', 'en'];
+/** Each language in its own name, so it can be found from the other one. */
+export const languageName = (language: Language) => (language === 'de' ? 'Deutsch' : language === 'en' ? 'English' : t('settings.system'));
+
+/**
+ * "Welche Sprache?" (/language): pick, then confirm with the button, because the app restarts for it (texts and date
+ * formats are read once at startup). Before 1.47 a tap on the control restarted at once.
+ */
+export function LanguageSheet() {
+  const saved = savedLanguage();
+  const [picked, setPicked] = useState(saved);
+  const apply = () => {
+    saveLanguage(picked);
+    if (process.env.EXPO_OS === 'web') window.location.reload();
+    else reloadAppAsync().catch(() => {});
+  };
+  return (
+    <Sheet title={t('konto.language.title')} body={t('konto.language.body')} actions={<Button label={t('konto.language.apply')} disabled={picked === saved} onPress={apply} />}>
+      <Section>
+        <ChoiceChips single options={LANGUAGES.map((l) => ({ value: l, label: languageName(l) }))} value={[picked]} onChange={([next]) => next && setPicked(next)} />
+      </Section>
+    </Sheet>
   );
 }

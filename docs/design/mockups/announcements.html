@@ -1,0 +1,313 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Announcements: poster card, countdown, editor. Mock-ups, round 1</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@500;700&display=swap" rel="stylesheet">
+<style>
+  /* mitda palette (src/constants/palette.ts), same base as story-and-home.html. */
+  .m { --bg:#FFFCFD; --grp:#F6F0F3; --sf:#FFFFFF; --fill:#EDE4E9; --label:#2A0A1E; --l2:rgba(42,10,30,.62); --sep:#E6DBE1; --blue:#004AFD;
+       /* poster (posterPalette.light) */
+       --p-bg:#FAC7E1; --p-grad:radial-gradient(140% 110% at 100% 100%,#BE6D9A 0%,#D98BB5 40%,#FAC7E1 80%); --p-fg:#2A0A1E; --p-muted:rgba(42,10,30,.72);
+       --p-card:rgba(255,255,255,.55); --p-on:#2A0A1E; --p-onfg:#FAC7E1;
+       color:var(--label); font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif; }
+  .m.dark { --bg:#140810; --grp:#1F0F19; --sf:#241320; --fill:#35212D; --label:#FFF0F8; --l2:rgba(255,240,248,.64); --sep:#3A2532;
+       --p-bg:#2A0A1E; --p-grad:radial-gradient(120% 90% at 100% 100%,#A5467C 0%,#5A1D42 40%,#2A0A1E 75%); --p-fg:#FAC7E1; --p-muted:rgba(255,240,248,.92);
+       --p-card:rgba(255,240,248,.14); --p-on:#FAC7E1; --p-onfg:#2A0A1E; }
+  .m *{box-sizing:border-box} .m :where(button){font:inherit;color:inherit;cursor:pointer;border:0;background:none;padding:0}
+  .U{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+  .tab{font-variant-numeric:tabular-nums}
+  svg.i{width:1em;height:1em;fill:currentColor;flex:none}
+  .bar{display:flex;gap:8px;margin:0 0 4px} .bar button{padding:7px 12px;border-radius:99px;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:14px;align-items:start} .grid>div{min-width:0}
+  @media (max-width:560px){.grid{grid-template-columns:1fr}}
+  h3.s{grid-column:1/-1;margin:22px 0 0;color:var(--foreground,#111);font:600 15px/1.3 var(--font-sans,system-ui)}
+  p.s{grid-column:1/-1;margin:-8px 0 0;color:var(--muted-foreground,#666);font:13px/1.5 var(--font-sans,system-ui)}
+  .cap{font:600 12px/1.4 system-ui;color:var(--muted-foreground,#666);margin:8px 4px 0}
+
+  /* phone */
+  .ph{background:var(--bg);border-radius:34px;overflow:hidden;border:1px solid var(--sep);display:flex;flex-direction:column}
+  .sb{height:40px;flex:none;display:flex;justify-content:space-between;align-items:center;padding:0 26px;font:600 14px system-ui}
+  .pins{display:flex;gap:8px;padding:4px 16px 0;overflow:hidden}
+  .chip{flex:none;min-height:38px;padding:0 14px;border-radius:99px;background:var(--fill);display:flex;align-items:center;gap:6px;font-weight:600;font-size:14px;white-space:nowrap}
+  .chip.on{background:var(--label);color:var(--bg)}
+  .big{font-size:30px;padding:18px 16px 14px}
+  .pad{padding:0 16px}
+  .sec{margin:22px 16px 10px;font-weight:700;font-size:17px}
+  .rail{display:flex;gap:10px;padding:0 16px 18px;overflow:hidden}
+  .ev{flex:none;width:150px} .ev i{display:block;height:104px;border-radius:18px;background:radial-gradient(120% 70% at 70% 20%,#e0794f 0,#8a2f5a 45%,#2b1030 80%)}
+  .ev:nth-child(2) i{background:radial-gradient(110% 80% at 30% 15%,#5f7fd6 0,#3a2f7a 50%,#160d2c 85%)}
+  .ev:nth-child(3) i{background:radial-gradient(110% 80% at 60% 20%,#e7c35a 0,#a4572c 50%,#2c1510 85%)}
+  .ev b{display:block;margin-top:8px;font-size:14px} .ev span{font-size:13px;color:var(--l2)}
+  .rows{margin:14px 16px 18px;background:var(--grp);border-radius:18px}
+  .row{display:flex;gap:12px;align-items:center;padding:13px 14px;font-size:15px} .row+.row{border-top:1px solid var(--sep)}
+  .row svg{color:var(--l2);font-size:18px} .row span{color:var(--l2);margin-left:auto;font-size:14px;text-align:right}
+  .canvas{background:var(--bg);border-radius:26px;border:1px solid var(--sep);padding:14px}
+
+  /* the poster card (PosterCard / StoryCard: padding xl, gap lg, radius xxl) */
+  .pc{position:relative;border-radius:28px;padding:20px;display:flex;flex-direction:column;gap:16px;background:var(--p-bg);background-image:var(--p-grad);color:var(--p-fg);overflow:hidden}
+  .band{position:relative;min-height:96px;margin-bottom:-10px}
+  .crew{display:flex;align-items:flex-start;margin-left:-6px}
+  .crew img{display:block;object-fit:contain;margin:0 -8px}
+  .crew .l{width:104px;height:104px} .crew .f{width:76px;height:76px;margin-top:18px}
+  .crew .o{width:88px;height:88px;margin:4px 0 0 4px}
+  .x{position:absolute;top:0;right:0;width:32px;height:32px;border-radius:99px;background:var(--p-card);display:grid;place-items:center;font-size:15px}
+  .tx{display:flex;flex-direction:column;gap:6px}
+  .t{font-size:24px}
+  .tx p{margin:0;color:var(--p-muted);font-size:15px;line-height:1.4}
+  .pb{align-self:flex-start;min-height:48px;padding:0 20px;border-radius:99px;background:var(--p-on);color:var(--p-onfg) !important;font-weight:700;font-size:15px;display:flex;align-items:center;gap:8px}
+  /* countdown A: the number is the headline */
+  .cd{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
+  .cd .n{font-size:58px;line-height:1;letter-spacing:-.04em} .cd .u{font-size:24px}
+  .digit{display:inline-block;animation:roll .42s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes roll{from{transform:translateY(-38%);opacity:0}to{transform:none;opacity:1}}
+  @media (prefers-reduced-motion:reduce){.digit{animation:none}}
+  /* countdown B: a sticker in the band */
+  .stick{position:absolute;right:6px;bottom:14px;transform:rotate(-4deg);background:var(--p-on);color:var(--p-onfg);border-radius:14px;padding:9px 13px;font-size:14px;white-space:nowrap}
+  .stick small{display:block;font:700 11px "DM Sans",system-ui;letter-spacing:0;opacity:.8;margin-bottom:2px}
+
+  /* editor (admin, a modal page) */
+  .top{display:flex;align-items:center;gap:10px;height:48px;padding:0 14px;flex:none;font-weight:600}
+  .top .cl{width:36px;height:36px;border-radius:99px;background:var(--fill);display:grid;place-items:center;font-size:15px}
+  .top b{flex:1;text-align:center;margin-right:36px;font-size:16px}
+  .lab{margin:18px 16px 8px;font-weight:700;font-size:15px}
+  .form{margin:0 16px;background:var(--grp);border-radius:18px}
+  .f{display:flex;gap:12px;align-items:center;padding:12px 14px;font-size:15px;min-height:48px} .f+.f{border-top:1px solid var(--sep)}
+  .f svg{color:var(--l2);font-size:18px} .f em{font-style:normal;color:var(--l2);flex:none;width:76px;font-size:14px} .f span{margin-left:auto;color:var(--l2);font-size:14px;text-align:right}
+  .f small{display:block;color:var(--l2);font-size:12.5px;margin-top:2px}
+  .sw{margin-left:auto;flex:none;width:50px;height:30px;border-radius:99px;background:var(--fill);position:relative}
+  .sw::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:99px;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+  .sw.on{background:#34C759} .sw.on::after{left:23px}
+  .pics{display:flex;gap:10px;padding:0 16px;overflow:hidden}
+  .pic{flex:none;width:84px;height:84px;border-radius:20px;background:var(--p-bg);background-image:var(--p-grad);display:grid;place-items:center}
+  .pic img{width:62px;height:62px;object-fit:contain} .pic.on{outline:3px solid var(--label);outline-offset:2px}
+  .pic.none{background:var(--grp);color:var(--l2);font-size:13px;font-weight:600}
+  .seg{display:flex;margin:0 16px;background:var(--fill);border-radius:12px;padding:3px} .seg b{flex:1;text-align:center;padding:8px 0;border-radius:10px;font-size:14px;font-weight:600;color:var(--l2)}
+  .seg b.on{background:var(--sf);color:var(--label);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+  .save{margin:18px 16px 20px;min-height:52px;border-radius:99px;background:var(--blue);color:#fff !important;font-weight:700;font-size:16px;display:flex;align-items:center;justify-content:center;width:calc(100% - 32px)}
+  .noti{margin:10px 16px 0;border-radius:20px;background:var(--grp);padding:12px 14px;display:flex;gap:12px;align-items:flex-start}
+  .appic{width:36px;height:36px;border-radius:10px;background:#FAC7E1;color:#004AFD;display:grid;place-items:center;flex:none;font-size:18px}
+  .noti b{display:block;font-size:14.5px} .noti span{font-size:14px;color:var(--l2)}
+</style>
+
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M13.2 5.3 11.8 6.7l4.3 4.3H4v2h12.1l-4.3 4.3 1.4 1.4L20 12z"/></symbol>
+  <symbol id="x" viewBox="0 0 24 24"><path d="m6.4 5 5.6 5.6L17.6 5 19 6.4 13.4 12l5.6 5.6-1.4 1.4-5.6-5.6L6.4 19 5 17.6l5.6-5.6L5 6.4z"/></symbol>
+  <symbol id="clock" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v4.6l3.3 3.3-1.4 1.4L11 12.4V7z"/></symbol>
+  <symbol id="bell" viewBox="0 0 24 24"><path d="M12 2a6 6 0 0 0-6 6v4.6L4 16v1h16v-1l-2-3.4V8a6 6 0 0 0-6-6zm-2.5 16.5a2.5 2.5 0 0 0 5 0z"/></symbol>
+  <symbol id="link" viewBox="0 0 24 24"><path d="M10.6 13.4a1 1 0 0 1 0-1.4l3.5-3.5a1 1 0 1 1 1.4 1.4L12 13.4a1 1 0 0 1-1.4 0zM8.5 18.4a3.5 3.5 0 0 1-2.5-6l2.6-2.6 1.4 1.4-2.6 2.6a1.5 1.5 0 0 0 2.1 2.1l2.6-2.6 1.4 1.4-2.6 2.6a3.5 3.5 0 0 1-2.4 1.1zm6.9-4.2L14 12.8l2.6-2.6a1.5 1.5 0 1 0-2.1-2.1L11.9 10.7 10.5 9.3l2.6-2.6a3.5 3.5 0 1 1 5 5z"/></symbol>
+  <symbol id="cal" viewBox="0 0 24 24"><path d="M7 2h2v2h6V2h2v2h2a2 2 0 0 1 2 2v13a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2zm-2 7v10h14V9z"/></symbol>
+  <symbol id="people" viewBox="0 0 24 24"><path d="M8.5 11a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7zm8 0a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2 19c0-3 3-5 6.5-5s6.5 2 6.5 5v1H2zm15 1v-1c0-1.6-.6-3-1.7-4 .4-.1.8-.1 1.2-.1 3 0 5.5 1.7 5.5 4.1v1z"/></symbol>
+  <symbol id="hand" viewBox="0 0 24 24"><path d="M9 3.5a1.5 1.5 0 0 1 3 0V11h1V5a1.5 1.5 0 0 1 3 0v6h1V7.5a1.5 1.5 0 0 1 3 0V15a7 7 0 0 1-7 7h-1.5a6 6 0 0 1-4.7-2.3L3.3 15a1.6 1.6 0 0 1 2.4-2L8 15V6h1z"/></symbol>
+  <symbol id="swipe" viewBox="0 0 24 24"><path d="M4 11h12.2l-3.6-3.6L14 6l6 6-6 6-1.4-1.4 3.6-3.6H4z"/></symbol>
+</svg>
+
+<div class="m" id="m">
+<div class="bar"><button onclick="document.getElementById('m').classList.toggle('dark')">Hell / Dunkel</button></div>
+<div class="grid">
+
+  <h3 class="s">1 · Where it sits</h3>
+  <p class="s">The same poster card as the welcome card, at the top of Entdecken for guests and of "Heute" for venues. No name above it, no eyebrow: the card speaks for itself. One poster at a time: the welcome card first, then this, then the age question.</p>
+
+  <div>
+    <div class="ph">
+      <div class="sb"><span>21:04</span><span>●●●</span></div>
+      <div class="pins"><span class="chip on">Heute</span><span class="chip">Morgen</span><span class="chip">Sa.</span><span class="chip">So.</span><span class="chip">Mo.</span></div>
+      <div class="U big">Heute Abend.</div>
+      <div class="pad">
+        <div class="pc">
+          <div class="band">
+            <div class="crew"><img class="f" src="../../../assets/images/illustrations/mushroom-buddy.png" alt=""><img class="l" src="../../../assets/images/illustrations/smiling-blob.png" alt=""><img class="f" src="../../../assets/images/illustrations/bush-buddy.png" alt=""></div>
+            <button class="x" aria-label="Schließen"><svg class="i"><use href="#x"/></svg></button>
+          </div>
+          <div class="tx">
+            <div class="cd"><span class="U n tab">18</span><span class="U u">Tage</span></div>
+            <div class="U t">bis Silvester.</div>
+            <p>Schon einen Plan? Die Partys der Stadt, vier davon mit Gruppen-Deal.</p>
+          </div>
+          <button class="pb">Partys ansehen <svg class="i"><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="sec">Heute in der Nähe</div>
+      <div class="rail"><div class="ev"><i></i><b>Kneipenquiz</b><span>20 Uhr · Weltecho</span></div><div class="ev"><i></i><b>Techno im Keller</b><span>23 Uhr · Atomino</span></div><div class="ev"><i></i><b>Jam Session</b><span>21 Uhr</span></div></div>
+    </div>
+    <div class="cap">Guests · Entdecken</div>
+  </div>
+
+  <div>
+    <div class="ph">
+      <div class="sb"><span>10:12</span><span>●●●</span></div>
+      <div class="U big">Heute.</div>
+      <div class="pad">
+        <div class="pc">
+          <div class="band">
+            <div class="crew"><img class="o" src="../../../assets/images/illustrations/brick-shop.png" alt=""></div>
+            <div class="U stick"><small>Noch</small>78 Tage</div>
+          </div>
+          <div class="tx">
+            <div class="U t">Ab 1. März kosten Gruppen-Deals etwas.</div>
+            <p>Dein Place bleibt kostenlos. Für Deals entscheidest du, ob du weitermachst.</p>
+          </div>
+          <button class="pb">Was sich ändert <svg class="i"><use href="#arrow"/></svg></button>
+        </div>
+      </div>
+      <div class="rows">
+        <div class="row"><svg class="i"><use href="#people"/></svg>Gruppen heute<span>3 angemeldet</span></div>
+        <div class="row"><svg class="i"><use href="#cal"/></svg>Nächstes Event<span>Fr., 20 Uhr</span></div>
+      </div>
+    </div>
+    <div class="cap">Venues · "Heute" in the dashboard. This one cannot be closed.</div>
+  </div>
+
+  <h3 class="s">2 · Without a countdown</h3>
+  <p class="s">News opens a short text in our sheet, or a page that exists. A notice has no × and stays until its end.</p>
+
+  <div>
+    <div class="canvas"><div class="pc">
+      <div class="band">
+        <div class="crew"><img class="o" src="../../../assets/images/illustrations/bus-stop.png" alt=""></div>
+        <button class="x" aria-label="Schließen"><svg class="i"><use href="#x"/></svg></button>
+      </div>
+      <div class="tx"><div class="U t">Der Heimweg kennt jetzt deinen Moment.</div><p>Letzte Bahn, erste Bahn oder gleich los: Du sagst wann, wir rechnen.</p></div>
+      <button class="pb">Zeig mal <svg class="i"><use href="#arrow"/></svg></button>
+    </div></div>
+    <div class="cap">News. Shown only to app versions that have the feature.</div>
+  </div>
+  <div>
+    <div class="canvas"><div class="pc">
+      <div class="band"><div class="crew"><img class="o" src="../../../assets/images/illustrations/stop-sign.png" alt=""></div></div>
+      <div class="tx"><div class="U t">Heute Nacht fährt keine Bahn.</div><p>Streik bis Mo., 4 Uhr. Der Heimweg rechnet mit Bus und Fußweg.</p></div>
+    </div></div>
+    <div class="cap">Notice. No ×, no button needed.</div>
+  </div>
+
+  <h3 class="s">3 · The countdown: two ways</h3>
+  <p class="s">A: the number is the headline, you only type what it counts to ("Silvester"). B: a sticker in the band, the headline stays free. My pick is A for events and B when the message matters more than the date (the venue card above).</p>
+
+  <div>
+    <div class="canvas"><div class="pc">
+      <div class="band"><div class="crew"><img class="o" src="../../../assets/images/illustrations/clock.png" alt=""></div><button class="x" aria-label="Schließen"><svg class="i"><use href="#x"/></svg></button></div>
+      <div class="tx"><div class="cd"><span class="U n tab">18</span><span class="U u">Tage</span></div><div class="U t">bis Silvester.</div><p>Schon einen Plan?</p></div>
+      <button class="pb">Partys ansehen <svg class="i"><use href="#arrow"/></svg></button>
+    </div></div>
+    <div class="cap">A · number as headline</div>
+  </div>
+  <div>
+    <div class="canvas"><div class="pc">
+      <div class="band"><div class="crew"><img class="o" src="../../../assets/images/illustrations/clock.png" alt=""></div><button class="x" aria-label="Schließen"><svg class="i"><use href="#x"/></svg></button>
+        <div class="U stick" style="right:44px"><small>Noch</small>18 Tage</div></div>
+      <div class="tx"><div class="U t">Silvester. Schon einen Plan?</div><p>Die Partys der Stadt, vier davon mit Gruppen-Deal.</p></div>
+      <button class="pb">Partys ansehen <svg class="i"><use href="#arrow"/></svg></button>
+    </div></div>
+    <div class="cap">B · sticker</div>
+  </div>
+
+  <h3 class="s">4 · The countdown over time</h3>
+  <p class="s">Days, then hours from two days out, then minutes and seconds in the last hour (it ticks here). Each change rolls the digit. At zero the card says its own closing line and leaves at its end date.</p>
+
+  <div>
+    <div class="canvas"><div class="pc">
+      <div class="tx"><div class="cd"><span class="U n tab">31</span><span class="U u">Stunden</span></div><div class="U t">bis Silvester.</div></div>
+    </div></div>
+    <div class="cap">From 48 hours</div>
+  </div>
+  <div>
+    <div class="canvas"><div class="pc">
+      <div class="tx"><div class="cd"><span class="U n tab" id="live">42:07</span></div><div class="U t">bis Silvester.</div></div>
+    </div></div>
+    <div class="cap">Last hour, live</div>
+  </div>
+  <div>
+    <div class="canvas"><div class="pc">
+      <div class="tx"><div class="cd"><span class="U n">Jetzt.</span></div><div class="U t">Frohes Neues.</div><p>Kommt gut heim.</p></div>
+      <button class="pb">Heimweg <svg class="i"><use href="#arrow"/></svg></button>
+    </div></div>
+    <div class="cap">At zero: its own line and its own button, until the end date</div>
+  </div>
+  <div>
+    <div class="canvas">
+      <div class="noti" style="margin:0"><div class="appic"><svg class="i"><use href="#hand"/></svg></div><div><b>Noch 18 Tage bis Silvester</b><span>Schon einen Plan? Die Partys der Stadt.</span></div></div>
+    </div>
+    <div class="cap">The push, when switched on. Sent once, at the start. It opens what the button opens.</div>
+  </div>
+
+  <h3 class="s">5 · The editor (admin)</h3>
+  <p class="s">One modal page. The card on top is the real one and changes as you type. Push is a switch per announcement and shows who it reaches before you send.</p>
+
+  <div>
+    <div class="ph">
+      <div class="sb"><span>14:30</span><span>●●●</span></div>
+      <div class="top"><span class="cl"><svg class="i"><use href="#x"/></svg></span><b>Ankündigung</b></div>
+      <div class="pad"><div class="pc">
+        <div class="band"><div class="crew"><img class="o" src="../../../assets/images/illustrations/clock.png" alt=""></div></div>
+        <div class="tx"><div class="cd"><span class="U n tab">18</span><span class="U u">Tage</span></div><div class="U t">bis Silvester.</div><p>Schon einen Plan?</p></div>
+        <button class="pb">Partys ansehen <svg class="i"><use href="#arrow"/></svg></button>
+      </div></div>
+      <div class="lab">Für wen</div>
+      <div class="seg"><b class="on">Gäste</b><b>Places</b></div>
+      <div class="form" style="margin-top:10px">
+        <div class="f"><em>Stadt</em>Chemnitz</div>
+        <div class="f"><em>Ab Version</em>Alle</div>
+      </div>
+      <div class="lab">Bild</div>
+      <div class="pics">
+        <div class="pic on"><img src="../../../assets/images/illustrations/clock.png" alt=""></div>
+        <div class="pic"><img src="../../../assets/images/illustrations/mushroom-buddy.png" alt=""></div>
+        <div class="pic"><img src="../../../assets/images/illustrations/brick-shop.png" alt=""></div>
+        <div class="pic"><img src="../../../assets/images/illustrations/stop-sign.png" alt=""></div>
+      </div>
+      <div class="lab">Text</div>
+      <div class="form" style="margin-bottom:18px">
+        <div class="f"><em>Groß</em>Silvester</div>
+        <div class="f"><em>Klein</em>Schon einen Plan?</div>
+        <div class="f"><em>Knopf</em>Partys ansehen</div>
+        <div class="f"><svg class="i"><use href="#link"/></svg>Öffnet<span>Liste „Silvester“</span></div>
+      </div>
+    </div>
+    <div class="cap">Top of the page</div>
+  </div>
+
+  <div>
+    <div class="ph">
+      <div class="lab">Countdown</div>
+      <div class="form">
+        <div class="f"><svg class="i"><use href="#clock"/></svg>Zählt runter<i class="sw on"></i></div>
+        <div class="f"><em>Bis</em>Do., 31. Dez., 24 Uhr</div>
+        <div class="f"><em>Als</em>Zahl groß<span>oder Sticker</span></div>
+      </div>
+      <div class="lab">Bei null</div>
+      <div class="form">
+        <div class="f"><em>Groß</em>Frohes Neues.</div>
+        <div class="f"><em>Klein</em>Kommt gut heim.</div>
+        <div class="f"><em>Knopf</em>Heimweg</div>
+      </div>
+      <div class="lab">Läuft</div>
+      <div class="form">
+        <div class="f"><em>Von</em>So., 13. Dez., 18 Uhr</div>
+        <div class="f"><em>Bis</em>Fr., 1. Jan., 6 Uhr</div>
+        <div class="f"><svg class="i"><use href="#swipe"/></svg>Kann geschlossen werden<i class="sw on"></i></div>
+      </div>
+      <div class="lab">Mitteilung</div>
+      <div class="form">
+        <div class="f"><svg class="i"><use href="#bell"/></svg><div>Als Push senden<small>Einmal, zum Start. Erreicht 412 Leute.</small></div><i class="sw on"></i></div>
+      </div>
+      <div class="noti"><div class="appic"><svg class="i"><use href="#hand"/></svg></div><div><b>Noch 18 Tage bis Silvester</b><span>Schon einen Plan?</span></div></div>
+      <button class="save">Planen für 13. Dez.</button>
+    </div>
+    <div class="cap">Further down</div>
+  </div>
+
+</div>
+</div>
+
+<script>
+  // The last-hour example ticks, so the roll can be judged.
+  (function () {
+    var el = document.getElementById('live'), s = 42 * 60 + 7, last = '';
+    function draw() {
+      var txt = String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0'), html = '';
+      for (var i = 0; i < txt.length; i++) html += txt[i] === last[i] ? '<span style="display:inline-block">' + txt[i] + '</span>' : '<span class="digit">' + txt[i] + '</span>';
+      el.innerHTML = html; last = txt; s = s > 0 ? s - 1 : 59 * 60 + 59;
+    }
+    draw(); setInterval(draw, 1000);
+  })();
+</script>

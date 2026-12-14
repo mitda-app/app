@@ -30,6 +30,16 @@ export type UseStep = (typeof USE_STEPS)[number];
 export const SHARE_STEPS = ['planLink', 'planImage'] as const;
 export type ShareStep = (typeof SHARE_STEPS)[number];
 
+/** Why the app asked for an account (the sign-in sheet's triggers, src/utils/nudge.ts). */
+export const ASK_TRIGGERS = ['vote', 'deal', 'plan', 'round', 'save', 'follow', 'less', 'visit', 'push'] as const;
+export type AskTrigger = (typeof ASK_TRIGGERS)[number];
+/**
+ * The sign-in sheet per trigger (docs/tech/AUTH.md "Counting the ask"): `ask_` it showed, `askGo_` a way in was tapped,
+ * `askIn_` the person came out of it signed in. Then the first start's interest poster: shown, and left with a pick.
+ */
+export const ASK_STEPS = [...ASK_TRIGGERS.flatMap((t) => [`ask_${t}`, `askGo_${t}`, `askIn_${t}`] as const), 'firstShown', 'firstPicked'] as const;
+export type AskStep = (typeof ASK_STEPS)[number];
+
 /** The vote page's funnel as the numbers page reads it, in order (docs/tech/CONVERSION.md "Funnel"). */
 export const VOTE_FUNNEL = ['open', 'voted', 'offer', 'signin', 'account', 'store'] as const;
 
@@ -156,6 +166,9 @@ export function history(rows: readonly { day: string; step: string; count: numbe
       return { step, week: of(days[23]), month: of(days[0]) };
     }),
     shares: SHARE_STEPS.map(span),
+    // 30 days per trigger: the sheet showed, a way in was tapped, an account came out of it.
+    asks: ASK_TRIGGERS.map((trigger) => ({ trigger, shown: span(`ask_${trigger}`).month, go: span(`askGo_${trigger}`).month, account: span(`askIn_${trigger}`).month })),
+    first: { shown: span('firstShown').month, picked: span('firstPicked').month },
     funnel: VOTE_FUNNEL.map(span),
   };
 }

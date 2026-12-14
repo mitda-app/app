@@ -1,0 +1,421 @@
+// "Listen" in the admin area (docs/tech/GUIDES.md): the curated lists of a region, who writes them, and the editors of
+// both. Built like the Drop's (drop.tsx): a list of lists, each opening its editor beside it (desk) or as a page (phone).
+// An author's editor lives in the same route, under `author-<id|new>` (guides-model.ts `paneOf`).
+import { useMutation, useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
+import { useState } from 'react';
+import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
+
+import { api } from '@convex/_generated/api';
+import type { Id } from '@convex/_generated/dataModel';
+import { GUIDE_MAX_ITEMS, GUIDE_MIN_LIVE } from '@convex/lib/guides';
+import { DAY } from '@convex/lib/time';
+import { Button } from '@/components/button';
+import { ChoiceChips, Field, ListRow, Section, useLeaveGuard, type BadgeSpec } from '@/components/form';
+import { Photo } from '@/components/media';
+import { Appear, slide } from '@/components/motion';
+import { Message } from '@/components/screen-state';
+import { ThemedText } from '@/components/themed-text';
+import { useToast } from '@/components/toast';
+import { control, radius, space } from '@/constants/theme';
+import { useCity } from '@/hooks/use-city';
+import { useRun } from '@/hooks/use-run';
+import { t } from '@/i18n';
+import { confirm } from '@/utils/confirm';
+import { formatDate } from '@/utils/format';
+import { errorCode, errorKey, errorText } from '@/utils/manage-error';
+import { IMAGE_TYPES, MAX_IMAGE_BYTES, pickImage } from '@/utils/pick-image';
+import { copyLink, publicUrl } from '@/utils/share';
+
+import { Actions, DangerButton, NotFound } from '../page';
+import { useRowAction } from './actions';
+import { authorPath, isStale, moved, paneOf } from './guides-model';
+import { AdminScreen, dots, ItemRow, ListOrDetail, ListSkeleton, MoreRow, StaggerRow, Submit, ThumbIcon, useSelection, useShown, useWide, type PaneProps } from './panes';
+import { Candidates, keyOf, PickCount, pickOf, PickRow, PickSheet, type Picked } from './picks';
+
+type Lists = FunctionReturnType<typeof api.guides.adminList>;
+type Author = Lists['authors'][number];
+type Row = Lists['guides'][number];
+type Guide = NonNullable<FunctionReturnType<typeof api.guides.adminGet>>;
+type Entry = Picked & { why: string };
+type Status = Guide['status'];
+
+// Lists are mostly places; events are offered as far ahead as somebody would plan one in.
+const EVENTS_AHEAD = 60 * DAY;
+const path = (id: string) => `/manage/admin/guides/${id}`;
+const g = (key: string, options?: Record<string, unknown>) => t(`manage.more.guides.${key}`, options);
+/** The backend's codes in this page's words ('bad items' means something else for a Drop), else the dashboard's. */
+const errorOf = (e: unknown) => g(`error.${errorKey(errorCode(e))}`, { defaultValue: errorText(e) });
+
+const STATE_ICON = { draft: 'edit', published: 'check' } as const;
+const statusBadge = (status: Status): BadgeSpec => ({ label: g(`status.${status}`), tone: 'muted' });
+const grow = { flexGrow: 1 } as const;
+const padded = { padding: space.lg, gap: space.md } as const;
+
+/** An author's portrait at a row's leading size, the shape of `ThumbIcon` (which stands in when there is none). */
+function Portrait({ uri }: { uri: string | null }) {
+  if (!uri) return <ThumbIcon icon="person" />;
+  return (
+    <View style={{ width: control.lg, height: control.lg, borderRadius: radius.md, borderCurve: 'continuous', overflow: 'hidden' }}>
+      <Photo uri={uri} frame={1} />
+    </View>
+  );
+}
+
+// --- A list ---
+
+function GuideEditor({ guide, authors, swap, done }: { guide?: Guide; authors: Author[] } & Pick<PaneProps, 'swap' | 'done'>) {
+  const wide = useWide();
+  const toast = useToast();
+  const act = useRowAction();
+  const { busy, error, run } = useRun(errorOf);
+  const save = useMutation(api.guides.save);
+  const setStatus = useMutation(api.guides.setStatus);
+  const check = useMutation(api.guides.check);
+  const remove = useMutation(api.guides.remove);
+  // The lists shown are the admin's current region's (Account), so a list opened from them is saved into it.
+  const { slug: citySlug } = useCity();
+  const [now] = useState(() => Date.now());
+  // The house is the default; until its first list is saved it has no row, and no author sent means the house.
+  const house = authors.find((a) => a.house);
+  const stored = { title: guide?.title ?? '', intro: guide?.intro ?? '', authorId: (guide?.authorId ?? house?._id ?? '') as string, entries: (guide?.items ?? []) as Entry[] };
+  const [title, setTitle] = useState(stored.title);
+  const [intro, setIntro] = useState(stored.intro);
+  const [authorId, setAuthorId] = useState(stored.authorId);
+  const [entries, setEntries] = useState(stored.entries);
+  // The entry whose sheet is open.
+  const [openKey, setOpenKey] = useState<string>();
+  const openAt = entries.findIndex((e) => keyOf(e) === openKey);
+  const open = entries[openAt];
+
+  const sent = (list: Entry[]) => list.map(({ kind, id, why }) => ({ kind, id, why: why.trim() || undefined }));
+  const dirty = title !== stored.title || intro !== stored.intro || authorId !== stored.authorId || JSON.stringify(sent(entries)) !== JSON.stringify(sent(stored.entries));
+  const valid = title.trim().length >= 3 && entries.length > 0;
+  const allow = useLeaveGuard(dirty);
+  const status: Status = guide?.status ?? 'draft';
+  const published = status === 'published';
+  const stale = !!guide && isStale(guide, now);
+  const live = entries.filter((e) => !e.missing).length;
+  const by = [...(house ? [] : [{ value: '', label: g('house') }]), ...[...authors].sort((a, b) => Number(b.house) - Number(a.house)).map((a) => ({ value: a._id as string, label: a.name }))];
+
+  /** Every action saves first, so what is published is what is on screen. Then the toast, and back to the lists. */
+  const commit = async (after: ((guideId: Id<'guides'>) => Promise<unknown>) | undefined, doneText: string) => {
+    let saved: Id<'guides'> | undefined;
+    const ok = await run(async () => {
+      saved = await save({ guideId: guide?._id, citySlug: guide?.citySlug ?? citySlug, title, intro: intro.trim() || undefined, authorId: (authorId || undefined) as Id<'authors'> | undefined, items: sent(entries) });
+      await after?.(saved);
+    }, doneText);
+    // A new list that was stored is no longer new, also when the step after the save failed: a second save would make a second list.
+    if (!ok && (guide || !saved)) return;
+    // The desk stays on the editor, so its guard stays on for the next change.
+    if (!wide) allow();
+    if (!guide && saved && (wide || !ok)) swap(saved);
+    else done();
+  };
+  const patch = (why: string) => setEntries(entries.map((e, i) => (i === openAt ? { ...e, why } : e)));
+  const address = guide ? `/lists/${guide.slug}` : undefined;
+
+  return (
+    <>
+      {guide && address ? (
+        // What saves at once stands apart from the form below, which waits for its Save.
+        <Section footer={published ? undefined : g('draftAddress')}>
+          <ListRow
+            icon={stale ? 'warning' : STATE_ICON[status]}
+            title={g(`state.${status}`)}
+            subtitle={g(stale ? 'lastCheckedStale' : 'lastChecked', { date: formatDate(guide.checkedAt) })}
+            badge={stale ? { label: g('staleBadge'), tone: 'default' } : undefined}
+          />
+          {published ? <ListRow icon="shield" title={g('check')} subtitle={g('checkHint')} accessory={null} onPress={() => void act(() => check({ guideId: guide._id }), g('checkDone'))} /> : null}
+          <ListRow
+            icon="copy"
+            title={g('copy')}
+            subtitle={publicUrl(address)}
+            accessory={null}
+            onPress={async () => {
+              if (await copyLink(address)) toast.show(t('manage.shell.linkCopied'));
+            }}
+          />
+        </Section>
+      ) : (
+        <ThemedText variant="subhead" tone="secondaryLabel">
+          {g('state.new')}
+        </ThemedText>
+      )}
+      <Section>
+        <Field label={g('listTitle')} value={title} onChangeText={setTitle} maxLength={80} />
+        <Field label={g('intro')} value={intro} onChangeText={setIntro} multiline maxLength={400} />
+      </Section>
+      <Section title={g('by')}>
+        <ChoiceChips single options={by} value={[authorId]} onChange={([next]) => next !== undefined && setAuthorId(next)} />
+      </Section>
+
+      {/* The list in the order guests get it, to read: each entry's sentence is written on the entry's own sheet. */}
+      <Section title={g('entriesCount', { count: entries.length, max: GUIDE_MAX_ITEMS })} footer={entries.length > 0 && live < GUIDE_MIN_LIVE ? g('fewLive', { min: GUIDE_MIN_LIVE }) : undefined}>
+        {entries.length === 0 ? <Message icon="list" title={g('entriesEmpty')} /> : null}
+        {entries.map((e, i) => (
+          <PickRow key={keyOf(e)} pick={e} index={i} line={e.why.trim() || g('noWhy')} onPress={() => setOpenKey(keyOf(e))} />
+        ))}
+      </Section>
+      {open ? (
+        <PickSheet pick={open} onRemove={() => setEntries(entries.filter((_, i) => i !== openAt))} onClose={() => setOpenKey(undefined)}>
+          <Section>
+            <Field label={g('why')} hint={g('whyHint')} value={open.why} onChangeText={patch} maxLength={160} />
+          </Section>
+          {entries.length > 1 ? (
+            <Section title={g('position')}>
+              <ChoiceChips single options={entries.map((_, i) => ({ value: i, label: String(i + 1) }))} value={[openAt]} onChange={([to]) => to !== undefined && setEntries(moved(entries, openAt, to))} />
+            </Section>
+          ) : null}
+        </PickSheet>
+      ) : null}
+
+      <Candidates
+        citySlug={citySlug}
+        from={now}
+        to={now + EVENTS_AHEAD}
+        picks={entries}
+        max={GUIDE_MAX_ITEMS}
+        title={g('add')}
+        full={g('entriesFull', { max: GUIDE_MAX_ITEMS })}
+        empty={g('addEmpty')}
+        onAdd={(c) => setEntries([...entries, { ...pickOf(c), why: '' }])}
+      />
+
+      <Submit label={t(published ? 'common.save' : 'manage.admin.saveDraft')} busy={busy} disabled={!valid || !dirty} error={error} note={valid ? undefined : g('needs')} onPress={() => commit(undefined, t('manage.admin.saved'))} />
+      {/* Glides down when the save's error line appears above it. */}
+      <Animated.View layout={slide}>
+        <Actions>
+          {published && guide ? (
+            <Button variant="tonal" label={g('unpublish')} disabled={busy || !valid} style={grow} onPress={() => commit((guideId) => setStatus({ guideId, status: 'draft' }), g('unpublished'))} />
+          ) : (
+            <Button variant="tonal" icon="eye" label={g('publish')} disabled={busy || !valid} style={grow} onPress={() => commit((guideId) => setStatus({ guideId, status: 'published' }), g('publishedDone'))} />
+          )}
+          {guide ? (
+            <Button
+              variant="plain"
+              tone="destructive"
+              icon="trash"
+              label={g('delete')}
+              disabled={busy}
+              style={grow}
+              onPress={() =>
+                confirm({
+                  title: g('deleteConfirm', { name: guide.title }),
+                  body: g('deleteBody'),
+                  action: g('delete'),
+                  onConfirm: async () => {
+                    if (!(await run(() => remove({ guideId: guide._id }), g('deleted')))) return;
+                    allow();
+                    done(true);
+                  },
+                })
+              }
+            />
+          ) : null}
+        </Actions>
+      </Animated.View>
+    </>
+  );
+}
+
+// --- An author ---
+
+function AuthorEditor({ author, swap, done }: { author?: Author } & Pick<PaneProps, 'swap' | 'done'>) {
+  const wide = useWide();
+  const { busy, error, run } = useRun(errorOf);
+  const picture = useRun();
+  const saveAuthor = useMutation(api.guides.saveAuthor);
+  const removeAuthor = useMutation(api.guides.removeAuthor);
+  const uploadUrl = useMutation(api.guides.uploadUrl);
+  const { slug: citySlug } = useCity();
+  const house = !!author?.house;
+  const stored = { name: author?.name ?? '', role: author?.role ?? '', bio: author?.bio ?? '', link: author?.link ?? '' };
+  const [name, setName] = useState(stored.name);
+  const [role, setRole] = useState(stored.role);
+  const [bio, setBio] = useState(stored.bio);
+  const [link, setLink] = useState(stored.link);
+  // The portrait as it will be saved: undefined keeps the stored one, null takes it away, an id is a fresh upload.
+  const [imageId, setImageId] = useState<Id<'_storage'> | null>();
+  const [preview, setPreview] = useState(author?.image ?? null);
+  const [uploading, setUploading] = useState(false);
+
+  const dirty = name !== stored.name || role !== stored.role || bio !== stored.bio || link !== stored.link || imageId !== undefined;
+  // The house has its name and no role (convex/lib/guides.ts `checkAuthor`).
+  const valid = house || (name.trim().length >= 2 && !!role.trim());
+  const allow = useLeaveGuard(dirty);
+
+  const upload = async () => {
+    picture.setError(undefined);
+    // Picked outside `run`: closing the picker is not a success.
+    const file = await pickImage().catch((e) => void picture.fail(errorText(e)));
+    if (!file) return;
+    if (!IMAGE_TYPES.includes(file.type)) return picture.fail(t('manage.shell.image.badType'));
+    if (file.size > MAX_IMAGE_BYTES) return picture.fail(t('manage.shell.image.tooBig'));
+    setUploading(true);
+    await picture.run(async () => {
+      setImageId(await file.upload(await uploadUrl({})));
+      setPreview(file.uri);
+    });
+    setUploading(false);
+  };
+  const submit = async () => {
+    let saved: Id<'authors'> | undefined;
+    const ok = await run(async () => {
+      saved = await saveAuthor({ authorId: author?._id, citySlug, name: house ? stored.name : name, role: house ? undefined : role, bio, link, ...(imageId !== undefined && { imageId }) });
+    }, t('manage.admin.saved'));
+    if (!ok) return;
+    if (!wide) allow();
+    if (!author && saved && wide) swap(authorPath(saved));
+    else done();
+  };
+
+  return (
+    <>
+      <Section footer={house ? g('author.houseHint') : undefined}>
+        {house ? <ListRow icon="group" title={stored.name} subtitle={g('houseRole')} /> : <Field label={g('author.name')} value={name} onChangeText={setName} maxLength={60} />}
+        {house ? null : <Field label={g('author.role')} hint={g('author.roleHint')} value={role} onChangeText={setRole} maxLength={60} />}
+        <Field label={g('author.bio')} value={bio} onChangeText={setBio} multiline maxLength={400} />
+        <Field label={g('author.link')} hint={g('author.linkHint')} value={link} onChangeText={setLink} placeholder="https://" keyboardType="url" autoCapitalize="none" maxLength={300} />
+      </Section>
+      <Section title={g('author.portrait')}>
+        <View style={padded}>
+          {preview ? (
+            <Appear>
+              <Portrait uri={preview} />
+            </Appear>
+          ) : null}
+          <Submit variant="tonal" icon="image" label={t('manage.shell.image.upload')} busyLabel={t('manage.shell.image.uploading')} onPress={upload} busy={uploading} disabled={busy} error={picture.error}>
+            <ThemedText variant="caption" tone="secondaryLabel">
+              {t('manage.shell.image.uploadHint')}
+            </ThemedText>
+          </Submit>
+        </View>
+        {preview ? (
+          <DangerButton
+            label={t('manage.shell.image.remove')}
+            onPress={() => {
+              setImageId(null);
+              setPreview(null);
+            }}
+          />
+        ) : null}
+      </Section>
+      <Submit label={t('common.save')} busy={busy} disabled={!valid || !dirty || uploading} error={error} note={valid ? undefined : g('author.needs')} onPress={submit} />
+      {!author || house ? null : author.guideCount > 0 ? (
+        // Why there is no delete: the server refuses it too ('in use').
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {g('error.inUse')}
+        </ThemedText>
+      ) : (
+        <Animated.View layout={slide}>
+          <Actions>
+            <Button
+              variant="plain"
+              tone="destructive"
+              icon="trash"
+              label={g('author.delete')}
+              disabled={busy}
+              onPress={() =>
+                confirm({
+                  title: g('deleteConfirm', { name: author.name }),
+                  body: g('author.deleteBody'),
+                  action: g('author.delete'),
+                  onConfirm: async () => {
+                    if (!(await run(() => removeAuthor({ authorId: author._id }), g('author.deleted')))) return;
+                    allow();
+                    done(true);
+                  },
+                })
+              }
+            />
+          </Actions>
+        </Animated.View>
+      )}
+    </>
+  );
+}
+
+// --- The page ---
+
+function GuidesPane({ id, swap, done }: PaneProps) {
+  const [now] = useState(() => Date.now());
+  const pane = paneOf(id);
+  const isNew = pane.id === 'new';
+  const { slug } = useCity();
+  const lists = useQuery(api.guides.adminList, { citySlug: slug });
+  const guide = useQuery(api.guides.adminGet, pane.kind === 'guide' && !isNew ? { guideId: pane.id as Id<'guides'>, now } : 'skip');
+  const back = () => done(true);
+  if (!lists || (pane.kind === 'guide' && !isNew && guide === undefined)) return <ListSkeleton rows={4} thumb={false} />;
+  if (pane.kind === 'author') {
+    const author = lists.authors.find((a) => a._id === pane.id);
+    if (!isNew && !author) return <NotFound back={g('title')} onBack={back} />;
+    // Mounted once loaded, so the fields start from the stored values.
+    return <AuthorEditor key={author?._id ?? 'new'} author={author} swap={swap} done={done} />;
+  }
+  if (!isNew && !guide) return <NotFound back={g('title')} onBack={back} />;
+  // The status in the key resets the editor after publishing or taking back.
+  return <GuideEditor key={guide ? `${guide._id}:${guide.status}` : 'new'} guide={guide ?? undefined} authors={lists.authors} swap={swap} done={done} />;
+}
+
+function GuideRows({ guides, selected, open }: { guides: Row[]; selected?: string; open: (id: string) => void }) {
+  const [now] = useState(() => Date.now());
+  const { shown, rest, more } = useShown(guides);
+  return (
+    <Section title={g('title')}>
+      {shown.map((row, i) => {
+        const stale = isStale(row, now);
+        return (
+          <StaggerRow key={row._id} index={i}>
+            <ItemRow
+              thumb={<ThumbIcon icon={stale ? 'warning' : STATE_ICON[row.status]} />}
+              title={row.title}
+              subtitle={dots(row.authorName, g(stale ? 'stale' : 'checked', { date: formatDate(row.checkedAt) }))}
+              badges={[statusBadge(row.status), stale && { label: g('staleBadge'), tone: 'default' }]}
+              trailing={<PickCount count={row.itemCount} max={GUIDE_MAX_ITEMS} label={g('entries')} spoken={g('entriesOf', { count: row.itemCount, max: GUIDE_MAX_ITEMS })} />}
+              selected={row._id === selected}
+              onPress={() => open(row._id)}
+            />
+          </StaggerRow>
+        );
+      })}
+      {/* Only while rows wait: an empty child would still get the section's hairline. */}
+      {rest > 0 ? <MoreRow key="more" rest={rest} onPress={more} /> : null}
+    </Section>
+  );
+}
+
+function List({ initial }: { initial?: string }) {
+  const { selected, open, swap, done } = useSelection(initial, path);
+  const { slug } = useCity();
+  const lists = useQuery(api.guides.adminList, { citySlug: slug });
+  return (
+    <AdminScreen
+      title={g('title')}
+      section="guides"
+      add={{ label: g('new'), onPress: () => open('new') }}
+      detail={selected ? <GuidesPane key={selected} id={selected} swap={swap} done={done} /> : null}>
+      {!lists ? (
+        <ListSkeleton rows={4} />
+      ) : (
+        <>
+          {lists.guides.length === 0 ? <Message icon="list" title={g('empty')} body={g('emptyBody')} action={{ label: g('new'), onPress: () => open('new') }} /> : <GuideRows guides={lists.guides} selected={selected} open={open} />}
+          <Section title={g('authors')} footer={lists.authors.some((a) => a.house) ? undefined : g('houseLater')}>
+            {lists.authors.map((a) => (
+              <ListRow key={a._id} leading={<Portrait uri={a.image} />} title={a.name} subtitle={a.house ? g('houseRole') : a.role} selected={selected === authorPath(a._id)} onPress={() => open(authorPath(a._id))} />
+            ))}
+            <ListRow leading={<ThumbIcon icon="add" />} title={g('newAuthor')} accessory="add" onPress={() => open(authorPath('new'))} />
+          </Section>
+        </>
+      )}
+    </AdminScreen>
+  );
+}
+
+/** /manage/admin/guides (+ /manage/admin/guides/<id|new|author-<id|new>>): the curated lists, their authors and both editors. */
+export function AdminGuides({ selected }: { selected?: string }) {
+  const pane = selected ? paneOf(selected) : undefined;
+  const title = pane?.kind === 'author' ? g(pane.id === 'new' ? 'newAuthor' : 'editAuthor') : g(selected === 'new' ? 'new' : 'edit');
+  return <ListOrDetail selected={selected} path={path} section="guides" title={title} pane={GuidesPane} list={<List initial={selected} />} />;
+}

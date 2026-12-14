@@ -2,6 +2,7 @@
 import { useConvexAuth, useMutation, useQuery } from 'convex/react';
 import { useRouter, type Href } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
+import { View } from 'react-native';
 import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
@@ -13,6 +14,7 @@ import { ListRow, Section, SwitchRow } from '@/components/form';
 import { Page } from '@/components/page';
 import { Appear, skeletonOut } from '@/components/motion';
 import { Message, VisibleCenter } from '@/components/screen-state';
+import { StoryCard } from '@/components/story-card';
 import { SignIn } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
@@ -131,19 +133,26 @@ export function CrewScreen() {
       ) : (
         <>
           {crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={crewNow.upcoming} tonight={tonight} titled /> : null}
-          <Section>
-            <ListRow accessibilityRole="link" icon="qr" title={t('social.crew.link')} subtitle={t('social.crew.linkHint')} onPress={() => router.push('/crew-link' as Href)} />
-          </Section>
           {list.members.length === 0 ? (
-            <VisibleCenter tabBar={false}>
-              <Message
-                icon="lips-sofa"
-                title={t('social.crew.emptyTitle')}
-                body={t('social.crew.empty')}
-                action={{ label: t('common.toFeed'), onPress: () => router.navigate('/') }}
-              />
-            </VisibleCenter>
+            // Nobody yet. A crew is not set up, it comes about: first what it is good for and the one thing to do,
+            // then the three ways someone gets in (owner, 2026-12-13: a tester looked for "create a crew").
+            <>
+              <StoryCard crew={['smiling', 'cheering']} align="start" title={t('social.crew.emptyTitle')} body={t('social.crew.empty')}>
+                <View style={{ flexDirection: 'row' }}>
+                  <Button icon="qr" label={t('social.crew.link')} onPress={() => router.push('/crew-link' as Href)} />
+                </View>
+              </StoryCard>
+              <Section title={t('social.crew.ways')} footer={t('social.crew.waysNote')}>
+                <ListRow icon="link" title={t('social.crew.wayLink')} subtitle={t('social.crew.wayLinkHint')} />
+                <ListRow icon="vote" title={t('social.crew.wayVote')} subtitle={t('social.crew.wayVoteHint')} />
+                <ListRow icon="thanks" title={t('social.crew.wayAgain')} subtitle={t('social.crew.wayAgainHint')} />
+              </Section>
+            </>
           ) : (
+            <>
+            <Section>
+              <ListRow accessibilityRole="link" icon="qr" title={t('social.crew.link')} subtitle={t('social.crew.linkHint')} onPress={() => router.push('/crew-link' as Href)} />
+            </Section>
             <Section title={t('social.crew.members')}>
               {members.map((m, i) => (
                 // Taken out: the row fades, the ones below slide up.
@@ -175,6 +184,7 @@ export function CrewScreen() {
                 </Appear>
               ))}
             </Section>
+            </>
           )}
 
           <Section>

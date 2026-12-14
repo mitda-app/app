@@ -116,6 +116,87 @@
         ],
         "createdAt": "2026-12-03T17:47:05.205Z",
         "reason": "agent decided: native grouped-list rows in a mock-up, 16px side inset and 56px row height per platform lists; same exception as place-page.html"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/plaene-rework.html"
+        ],
+        "createdAt": "2026-12-10T17:39:13.394Z",
+        "reason": "agent decided: the radial gradients are colour stand-ins for event photos (.lava/.kino) and the app's poster --glow token in a mock-up, not decorative halos"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/listen-tipp-autoren.html"
+        ],
+        "createdAt": "2026-12-13T18:33:47.237Z",
+        "reason": "agent decided: icon-font glyphs centred in picture tiles and glass discs, the drawn device frame, and centred quick-action labels in a mock-up; no text sits against an edge"
+      },
+      {
+        "rule": "undersized-ui-text",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/listen-tipp-autoren.html"
+        ],
+        "createdAt": "2026-12-13T18:33:47.425Z",
+        "reason": "agent decided: the drawn iOS tab bar's labels at the system's own 10 pt, native chrome in a mock-up; same as the other phone mock-ups"
+      },
+      {
+        "rule": "tight-leading",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/listen-tipp-autoren.html"
+        ],
+        "createdAt": "2026-12-13T18:33:47.597Z",
+        "reason": "agent decided: 17/22 is the iOS headline role from the app's type scale, drawn as the app sets it"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/konto-head-3.html"
+        ],
+        "createdAt": "2026-12-13T21:32:56.435Z",
+        "reason": "Mock-up mirrors the shipped Konto stage; owner picked that stage (konto-head.html, C) and said 'Generally, I like the card' on 2026-12-13"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/konto-head-4.html"
+        ],
+        "createdAt": "2026-12-13T21:34:24.611Z",
+        "reason": "Mock-up mirrors the shipped Konto stage; owner picked that stage (konto-head.html, C) and said 'Generally, I like the card' on 2026-12-13"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/konto-head-5.html"
+        ],
+        "createdAt": "2026-12-13T21:41:17.973Z",
+        "reason": "Mock-up mirrors the shipped Konto stage; owner picked that stage (konto-head.html, C) and said 'Generally, I like the card' on 2026-12-13"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/signup-rework-3.html"
+        ],
+        "createdAt": "2026-12-14T13:46:46.537Z",
+        "reason": "Claude: icon glyphs centred in fixed-size tiles and pill chips, no text at an edge"
+      },
+      {
+        "rule": "radial-halo",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/signup-rework-3.html"
+        ],
+        "createdAt": "2026-12-14T13:46:46.695Z",
+        "reason": "Claude: the Konto stage gradient the owner approved in konto-head-5.html on 2026-12-13, reused"
       }
     ]
   }

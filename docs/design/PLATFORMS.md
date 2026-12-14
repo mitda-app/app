@@ -88,12 +88,12 @@ Web exists mainly for **shared links** (`/e/:id`, `/p/:id`, vote page) opened fr
 - Same tokens, hex fallbacks. System font stack, brand display font for hero titles.
 - No imitation of iOS glass or Material chrome. Bars are solid, no blur.
 - Sheets have no swipe on web, so `Sheet` shows a close button there; Escape and a click on the scrim close it. Body text on brand surfaces (vote page) is DM Sans, loaded on web only.
-- Mobile-first layout, max content width 720px centered on desktop. The public site (`/hallo`, `/about`, `/for-places`) is the exception: full-width bands, a column up to `WideBreakpoint`, type that grows with the window ([SITE.md](../tech/SITE.md)). On the web it has its own nav instead of the stack's bar.
+- Mobile-first layout, max content width 720px centered on desktop. The public site (`/hello`, `/about`, `/for-places`) is the exception: full-width bands, a column up to `WideBreakpoint`, type that grows with the window ([SITE.md](../tech/SITE.md)). On the web it has its own nav instead of the stack's bar.
 - Focus ring and hover layer: `src/global.css` "Focus and hover". Share: Web Share API on phones only, a desktop copies the link. One h1 per page, from the page content.
 - Every public page has a clear "In der App öffnen" (smart app banner / universal link) without blocking the content.
 - **A page opened from a shared link** (vote, list, evening, invite, crew link, round) hides the app bar and carries the wordmark as its eyebrow (`WebHomeMark`), which leads to the one home. Its loading and error states keep the banner and the wordmark.
 - **Asking for sign-in on the web** is the page `/welcome?from=…`, not the nudge sheet: it keeps the path that asked, so the person lands back there ([AUTH.md](../tech/AUTH.md)). The passive nudge does not exist on the web.
-- **No appearance switch on the web**, on purpose: the page follows the browser's scheme. Einstellungen shows "Darstellung" on iOS and Android only.
+- **No appearance switch on the web**, on purpose: the page follows the browser's scheme. Konto → App shows "Darstellung" on iOS and Android only.
 
 ## Navigation structure
 

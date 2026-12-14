@@ -523,7 +523,7 @@ export const upcoming = query({
         const event = await get(id);
         if (!event || event.status !== 'published' || event.startsAt < now || event.startsAt >= now + AHEAD) return null;
         const place = await get(event.placeId);
-        return { eventId: event._id, title: event.title, startsAt: event.startsAt, placeName: place?.status === 'published' ? place.name : null, names: [...names].sort() };
+        return { eventId: event._id, title: event.title, startsAt: event.startsAt, placeName: place?.status === 'published' ? place.name : null, names: [...names].sort(), categories: event.categories };
       }),
     );
     return rows

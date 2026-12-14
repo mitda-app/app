@@ -1,10 +1,8 @@
 // The cards of the "Pläne" tab: what is next (the hero), a running vote, and the small poster of the rails.
 import type { FunctionReturnType } from 'convex/server';
 import { Link, useRouter, type Href } from 'expo-router';
-// design-ok: SymbolView for a symbol effect, which Icon does not have; names still come from `icons`
-import { SymbolView } from 'expo-symbols';
-import { View, type ViewStyle } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { View } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import type { api } from '@convex/_generated/api';
 import { CITY_TZ, endOf } from '@convex/lib/time';
@@ -13,13 +11,13 @@ import { AddToCalendar } from '@/components/add-to-calendar';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Badge } from '@/components/badge';
 import { Button } from '@/components/button';
-import { LiveBlob } from '@/components/blob';
 import { cardSurface } from '@/components/card';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
+import { ShareButton } from '@/components/share-button';
 import { stubLine } from '@/components/card-frame';
 import { phaseLabel } from '@/hooks/use-tonight';
-import { Media, type Credit, type Kind } from '@/components/media';
+import type { Credit, Kind } from '@/components/media';
 import type { Crop } from '@/utils/photo-fit';
 import { Appear, Pop, slide, Swap } from '@/components/motion';
 import { RailCard } from '@/components/rail-card';
@@ -31,15 +29,16 @@ import { Touchable } from '@/components/touchable';
 import { useCity } from '@/hooks/use-city';
 import { useWayHome } from '@/hooks/use-home';
 import { useShareLink } from '@/hooks/use-share-link';
-import { blob, brandArt, colors, icons, iconSize, planCard, radius, space, stubMaxScale, usePoster } from '@/constants/theme';
+import { colors, planCard, space, visitCard } from '@/constants/theme';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { optionPath, optionWhere, useVote, VoteOptions } from '@/screens/vote/options';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
-import { formatDay, formatShort, formatTime } from '@/utils/format';
+import { formatShort, formatTime } from '@/utils/format';
 
 import { planEntry, type CalendarStop } from './calendar';
 import { EveningRows } from './evening-rows';
+import { Night } from './night';
 import { perkText } from '@convex/lib/perk';
 
 export type Plan = FunctionReturnType<typeof api.plans.mine>[number];
@@ -82,31 +81,6 @@ export type Fixed = Picture & {
  */
 export const fixedPath = (x: Fixed) => (x.my ? `/r/${x.key}` : x.stops ? `/v/${x.key}` : optionPath(x));
 
-/**
- * "Heute": the pill on the hero's picture while its evening is today. iOS: the symbol pulses (MOTION.md "Symbol
- * effects": ongoing activity). Android, web and Reduce Motion: the same symbol, still.
- */
-function TodayPill() {
-  const reduce = useReducedMotion();
-  const pill = brandArt.pill.event;
-  return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs, paddingHorizontal: space.md, paddingVertical: space.xs, borderRadius: radius.full, backgroundColor: pill.bg }}>
-      {/* Not `Icon`: it has no symbol effect. The name still comes from the one icon map. */}
-      <SymbolView
-        name={icons.live}
-        size={iconSize.inline}
-        tintColor={pill.fg}
-        animationSpec={reduce ? undefined : { effect: { type: 'pulse' }, repeating: true }}
-        accessibilityElementsHidden
-        importantForAccessibility="no-hide-descendants"
-      />
-      <ThemedText variant="captionStrong" style={{ color: pill.fg }}>
-        {t('plans.today')}
-      </ThemedText>
-    </View>
-  );
-}
-
 /** "in 3 Std", "in 40 Min", "Läuft gerade": rolls when it changes (by the minute in the last hour, by the hour before). */
 function StartsIn({ startsAt, now, color }: { startsAt: number; now: number; color: string }) {
   const min = minutesUntil(startsAt, now);
@@ -129,16 +103,14 @@ function useHomeHint(item: Fixed) {
 }
 
 /**
- * "Als Nächstes": the one thing that stands and starts first. The picture and text open the event, or the place that
- * won a plan (iOS: the picture zooms into its hero, long-press peeks); below them the quiet actions the app really has:
- * share and maps.
- * A fixed evening reads as one: its stops in order with their times instead of one title, and it opens the plan.
- * The card is a poster (owner, 2026-11-27): the brand surface under the text, so its texts take the poster's colours.
- * `celebrate`: the vote result just landed, so the card pops once (MOTION.md "Delight moments") and the blob cheers in the
- * picture's corner (BRAND.md "The blob"); Reduce Motion: it is just there.
+ * The hero of Pläne: the one thing that stands and starts first. On its picture (the shared `Night`) where, the title and
+ * when, white on the ink fade; the picture opens the event, or the place that won a plan (iOS: it zooms into its hero,
+ * long-press peeks). Under it who is in, the last way home and the deal as quiet lines, then one row of actions: Teilen as
+ * an icon and the one that fits the moment, the route on the day (the page's one filled button), else the calendar.
+ * A fixed evening reads as one: its stops in order with their times under the picture, and it opens the plan.
+ * `celebrate`: the vote result just landed, so the card pops once (MOTION.md "Delight moments"); Reduce Motion: it is just there.
  */
 export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; celebrate: boolean }) {
-  const poster = usePoster();
   const shareLink = useShareLink();
   const tonight = isTonight(item.startsAt, now, CITY_TZ);
   const who = item.names.length > 0 ? t('plans.in', { who: people(item.names, item.people), count: item.names.length }) : null;
@@ -151,88 +123,31 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
   // shortcut: plan payloads carry no town, so a place outside the city is searched with the region's city name (the pin,
   // where known, keeps it right); add `town` to them once plans span towns.
   const maps = where ? () => void openPlaceInMaps(where, null, start.lat != null && start.lng != null ? { lat: start.lat, lng: start.lng } : undefined) : undefined;
+  const meet = item.meetAt ? t('plans.meet', { time: formatTime(item.meetAt) }) : null;
 
   return (
     <Pop play={celebrate}>
-      {/* As `PosterCard` paints it; that one pads its content, and the picture here runs to the edge. */}
-      <View style={[cardSurface, { backgroundColor: poster.bg, backgroundImage: poster.gradient } as ViewStyle]}>
+      <View style={cardSurface}>
         <Link href={fixedPath(item) as Href} asChild>
           <Link.Trigger>
-            <Touchable
-              accessibilityRole="link"
-              accessibilityLabel={[tonight ? t('plans.today') : null, item.title, formatShort(item.startsAt), item.placeName, item.meetAt ? t('plans.meet', { time: formatTime(item.meetAt) }) : null, who, homeHint].filter(Boolean).join(', ')}>
+            <Touchable accessibilityRole="link" accessibilityLabel={[item.title, formatShort(item.startsAt), item.placeName, meet].filter(Boolean).join(', ')}>
               <Link.AppleZoom>
                 <View>
-                  <Media image={item.noImage ? null : item.image} credit={item.credit} crop={item.crop} kind={item.kind} seed={item._id} categories={item.categories} aspect={planCard.hero}>
-                    {tonight ? <TodayPill /> : null}
-                  </Media>
-                  {celebrate ? (
-                    // Inside the picture and inert: the whole card is a link, a tap on him opens the plan.
-                    <View pointerEvents="none" style={{ position: 'absolute', right: space.xs, bottom: 0 }}>
-                      <LiveBlob size={blob.size.visit} act="cheer" inert />
+                  <Night
+                    picture={{ image: item.noImage ? null : item.image, credit: item.credit, crop: item.crop, kind: item.kind, seed: item._id, categories: item.categories }}
+                    eyebrow={[item.placeName, meet].filter(Boolean).join(' · ')}
+                    title={item.title}
+                    minHeight={planCard.heroMin}>
+                    {/* When, in the words of the event page: the time tonight with how long until it starts, else the day. */}
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm }}>
+                      <ThemedText variant="title" style={{ color: visitCard.title, fontVariant: ['tabular-nums'] }}>
+                        {tonight ? formatTime(item.startsAt) : formatShort(item.startsAt)}
+                      </ThemedText>
+                      {tonight ? <StartsIn startsAt={item.startsAt} now={now} color={visitCard.meta} /> : null}
                     </View>
-                  ) : null}
+                  </Night>
                 </View>
               </Link.AppleZoom>
-              <View style={{ padding: space.lg, gap: space.xs }}>
-                {/* The time in the display font, as on the feed's cards: it is what people scan for. */}
-                <View style={{ flexDirection: 'row', alignItems: 'baseline', flexWrap: 'wrap', columnGap: space.sm }}>
-                  <ThemedText variant="displayStub" maxFontSizeMultiplier={stubMaxScale} style={{ color: poster.fg, fontVariant: ['tabular-nums'] }}>
-                    {formatTime(item.startsAt)}
-                  </ThemedText>
-                  <ThemedText variant="subhead" style={{ color: poster.muted, flexShrink: 1 }}>
-                    {[formatDay(item.startsAt), item.placeName, item.meetAt ? t('plans.meet', { time: formatTime(item.meetAt) }) : null].filter(Boolean).join(' · ')}
-                  </ThemedText>
-                </View>
-                {item.stops ? (
-                  <View style={{ gap: space.xxs }}>
-                    {item.stops.map((s, i) => (
-                      <View key={`${s._id}${i}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
-                        <ThemedText variant="label" style={{ color: poster.muted, fontVariant: ['tabular-nums'] }}>
-                          {formatTime(s.at)}
-                        </ThemedText>
-                        <ThemedText variant="headline" style={{ color: poster.fg, flex: 1 }}>
-                          {s.title ?? t('planPlace.gone')}
-                        </ThemedText>
-                      </View>
-                    ))}
-                  </View>
-                ) : (
-                  <ThemedText variant="title" style={{ color: poster.fg }}>
-                    {item.title}
-                  </ThemedText>
-                )}
-                {tonight ? <StartsIn startsAt={item.startsAt} now={now} color={poster.fg} /> : null}
-                {who ? (
-                  <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
-                    <AvatarStack names={item.names} size="sm" />
-                    {/* Live: someone else joins, the line cross-fades. */}
-                    <Swap id={who} style={{ flex: 1 }}>
-                      <ThemedText variant="subhead" style={{ color: poster.fg }}>
-                        {who}
-                      </ThemedText>
-                    </Swap>
-                  </Appear>
-                ) : null}
-                {homeHint ? (
-                  <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-                    <Icon name="transit" size="inline" color={poster.muted} />
-                    <ThemedText variant="label" style={{ color: poster.muted, flex: 1, fontVariant: ['tabular-nums'] }}>
-                      {homeHint}
-                    </ThemedText>
-                  </Appear>
-                ) : null}
-                {item.deal ? (
-                  // The way home above it comes late: this line and the actions below slide to their place.
-                  <Animated.View layout={slide} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-                    {/* Not plum: it is 3.8:1 on flamingo. The icon says "deal". */}
-                    <Icon name="deal" size="inline" color={poster.fg} />
-                    <ThemedText variant="label" style={{ color: poster.fg, flex: 1 }}>
-                      {t('feed.deal', { count: item.deal.minGroupSize, perk: perkText(item.deal.perk) })}
-                    </ThemedText>
-                  </Animated.View>
-                ) : null}
-              </View>
             </Touchable>
           </Link.Trigger>
           <Link.Preview />
@@ -241,12 +156,58 @@ export function NextCard({ item, now, celebrate }: { item: Fixed; now: number; c
             {maps ? <Link.MenuAction title={t('action.maps')} icon="map" onPress={maps} /> : null}
           </Link.Menu>
         </Link>
-        <Animated.View layout={slide} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space.sm, paddingHorizontal: space.lg, paddingBottom: space.lg }}>
-          <Button variant="tonal" icon="share" label={t('action.share')} onPress={share} style={{ flexGrow: 1 }} />
-          {maps ? <Button variant="tonal" icon="directions" label={t('action.route')} onPress={maps} style={{ flexGrow: 1 }} /> : null}
-          {/* It stands, so it can go into the calendar: a plan links back to itself, a round to its event. */}
-          {item.cancelled ? null : <AddToCalendar variant="tonal" {...planEntry(item.my ? null : item.key, item, item.stops, city?.name)} style={{ flexGrow: 1 }} />}
-        </Animated.View>
+        <View style={{ padding: space.lg, gap: space.md }}>
+          {item.stops ? (
+            <View style={{ gap: space.xxs }}>
+              {item.stops.map((s, i) => (
+                <View key={`${s._id}${i}`} style={{ flexDirection: 'row', alignItems: 'baseline', gap: space.sm }}>
+                  <ThemedText variant="label" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
+                    {formatTime(s.at)}
+                  </ThemedText>
+                  <ThemedText variant="headline" style={{ flex: 1 }}>
+                    {s.title ?? t('planPlace.gone')}
+                  </ThemedText>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {who ? (
+            <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+              <AvatarStack names={item.names} size="sm" />
+              {/* Live: someone else joins, the line cross-fades. */}
+              <Swap id={who} style={{ flex: 1 }}>
+                <ThemedText variant="subhead">{who}</ThemedText>
+              </Swap>
+            </Appear>
+          ) : null}
+          {homeHint ? (
+            <Appear style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+              <Icon name="transit" size="inline" color={colors.secondaryLabel} />
+              <ThemedText variant="label" tone="secondaryLabel" style={{ flex: 1, fontVariant: ['tabular-nums'] }}>
+                {homeHint}
+              </ThemedText>
+            </Appear>
+          ) : null}
+          {item.deal ? (
+            // The way home above it comes late: this line and the actions below slide to their place.
+            <Animated.View layout={slide} style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
+              <Icon name="deal" size="inline" />
+              <ThemedText variant="label" style={{ flex: 1 }}>
+                {t('feed.deal', { count: item.deal.minGroupSize, perk: perkText(item.deal.perk) })}
+              </ThemedText>
+            </Animated.View>
+          ) : null}
+          {/* Teilen, then the one action of the moment: the route on the day, the calendar before it (a plan links back to itself, a round to its event). */}
+          <Animated.View layout={slide} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            {/* The event pages' Teilen: the link, or with Instagram the menu with "In deine Story" (only an event the server can draw). */}
+            <ShareButton compact path={item.stops ? fixedPath(item) : optionPath(item)} title={item.title} story={!item.stops && item.kind === 'event' && !item.cancelled ? { kind: 'e', id: item._id } : undefined} />
+            {tonight && maps ? (
+              <Button icon="directions" label={t('action.route')} onPress={maps} style={{ flex: 1 }} />
+            ) : item.cancelled ? null : (
+              <AddToCalendar variant="tonal" {...planEntry(item.my ? null : item.key, item, item.stops, city?.name)} style={{ flex: 1 }} />
+            )}
+          </Animated.View>
+        </View>
       </View>
     </Pop>
   );

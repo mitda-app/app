@@ -7,7 +7,8 @@ import { join } from 'node:path';
 const APPLE_TEAM_ID = process.env.APPLE_TEAM_ID || 'BBXW459564';
 const ANDROID_CERT_SHA256 = process.env.ANDROID_CERT_SHA256;
 const ID = 'de.mitda.app';
-const PATHS = ['/v/*', '/a/*', '/e/*', '/p/*', '/auth/*', '/invite/*', '/l/*', '/r/*', '/c/*'];
+const PATHS = ['/v/*', '/a/*', '/e/*', '/p/*', '/auth/*', '/invite/*', '/l/*', '/r/*', '/c/*', '/lists', '/lists/*', '/by/*', '/listen', '/listen/*', '/von/*'];
+// /listen and /von: renamed 2026-12-14 (app.json "redirects"); links already out there still open the app.
 const dir = join(process.argv[2] ?? 'public', '.well-known');
 mkdirSync(dir, { recursive: true });
 

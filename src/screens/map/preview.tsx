@@ -8,10 +8,10 @@ import { api } from '@convex/_generated/api';
 import { dealFor, fitsAge } from '@convex/lib/age';
 import { Button } from '@/components/button';
 import { SectionHeader } from '@/components/card';
-import { DealLine } from '@/components/card-frame';
+import { DealTiers } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
 import { hoursLabel } from '@/components/hours';
-import { Appear } from '@/components/motion';
+import { Appear, Swap } from '@/components/motion';
 import { Sheet, useGoBack } from '@/components/sheet';
 import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
@@ -34,7 +34,7 @@ const web = process.env.EXPO_OS === 'web';
 
 /**
  * A Place's preview on the map (mock-up v145-suche-karte, "Karte"): its name, one meta line as on Place cards ("Offen
- * bis 2 · 6 Min. zu Fuß"), its deal for the picked day as a line of its own, up to two of that day's events as the
+ * bis 2 · 6 Min. zu Fuß"), its deal for the picked day as the tier row of the Place page and the claim sheet, up to two of that day's events as the
  * Place page lists them, and "Ansehen" beside "Route". Without an answer yet (or offline) it shows what the pin knows:
  * the name, the distance and both actions. `onClose`: on the web, where it is a card over the map with a close button.
  */
@@ -85,9 +85,16 @@ export function PlacePreview({ pin, onClose }: { pin: Pin; onClose?: () => void 
           </View>
         }>
         {tier ? (
-          // Right under the meta line, as one block with the title (the sheet spaces its children a step further apart).
-          <Appear style={{ marginTop: space.sm - space.lg }}>
-            <DealLine tier={tier} dealState={range === 'tonight' ? state : undefined} />
+          // The deal as its page and the claim sheet show it (owner, 2026-12-14): the first tier's row, its state under it.
+          <Appear style={{ gap: space.sm }}>
+            <DealTiers tiers={[tier]} />
+            {range === 'tonight' && state ? (
+              <Swap id={state}>
+                <ThemedText variant="label" tone="dealText">
+                  {state}
+                </ThemedText>
+              </Swap>
+            ) : null}
           </Appear>
         ) : null}
         {events.length ? (

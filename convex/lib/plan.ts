@@ -3,7 +3,7 @@ import { ConvexError } from 'convex/values';
 import { text } from './manage.ts';
 import { checkPublicName } from './names.ts';
 import { PICK_STEPS } from './picks.ts';
-import { SHARE_STEPS, USE_STEPS } from './pulse.ts';
+import { ASK_STEPS, SHARE_STEPS, USE_STEPS } from './pulse.ts';
 import { DAY, endOf, fromWallClock, HOUR, MIN, sameNight, wallClock } from './time.ts';
 import { isToken } from './token.ts';
 
@@ -22,6 +22,7 @@ export const FUNNEL_STEPS = [
   ...PICK_STEPS,
   ...USE_STEPS.map((s) => `use_${s}` as const),
   ...SHARE_STEPS,
+  ...ASK_STEPS,
 ] as const;
 
 // --- Options: events and places, mixed (docs/tech/SHARING.md "Places in a plan"). Everything below goes by option id. ---

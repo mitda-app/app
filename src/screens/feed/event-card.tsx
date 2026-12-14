@@ -30,11 +30,12 @@ import { ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
 import { colors, control, detailArt, icons, iconSize, leadCard, parallax, planCard, pop, radius, railCard, space, spring, stubMaxScale, timelineRow, type, unfitOpacity, useBrand } from '@/constants/theme';
 import { t } from '@/i18n';
-import { addToPlan } from '@/utils/add-to-plan';
+import { useToast } from '@/components/toast';
+import { addToPlan, tapOf } from '@/utils/add-to-plan';
 import { categoryWords } from '@/utils/categories';
 import { eventHref, openPlaceInMaps, placeHref } from '@/utils/entry';
 import { formatDayDate, formatDayMonth, formatPrice, formatPriceLevel, formatTime } from '@/utils/format';
-import { useInPlan } from '@/utils/plan-tray';
+import { useInPlan, type PlanFace } from '@/utils/plan-tray';
 import { count, learn, useTip } from '@/utils/tips';
 import { perkText } from '@convex/lib/perk';
 
@@ -146,12 +147,12 @@ const mapsTo = (place: { name: string; town: string | null; lat: number; lng: nu
 /** The long-press actions of an event: iOS's menu beside the peek (`linkMenu`), Android's on a long-press (`useCardMenu`). The web has neither: its cards carry the + and, on a pick, the reason line as the way to "Warum sehe ich das?". */
 const eventActions = (item: FeedItem, inPlan: boolean, share: Share, /** A pick: "Warum sehe ich das?" with "Weniger davon". */ onWhy?: () => void): CardAction[] => [
   ...(onWhy ? [{ title: t('less.title'), icon: 'questionmark.circle', onPress: onWhy } as const] : []),
-  { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id) },
+  { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id, undefined, faceOf(item)) },
   { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/e/${item._id}`, item.title) },
   ...(item.place ? [{ title: t('action.maps'), icon: 'map', onPress: () => mapsTo(item.place!) } as const] : []),
 ];
 const placeActions = (item: FeedPlace, inPlan: boolean, share: Share): CardAction[] => [
-  { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id, 'place') },
+  { title: inPlan ? t('plan.remove') : t('plan.add'), icon: inPlan ? 'minus.circle' : 'plus.circle', onPress: () => addToPlan(item._id, 'place', faceOf(item)) },
   { title: t('action.share'), icon: 'square.and.arrow.up', onPress: () => void share(`/p/${item._id}`, item.name) },
   { title: t('action.maps'), icon: 'map', onPress: () => mapsTo(item) },
 ];
@@ -161,7 +162,17 @@ const placeActions = (item: FeedPlace, inPlan: boolean, share: Share): CardActio
  * moves once (MOTION.md "Symbol effects"): iOS bounces the SF Symbol, Android and web scale it from `pop.from` to 1
  * with `spring.expressiveFast`. Purpose: feedback. Reduce Motion: only the swap. The haptic is `addToPlan`'s.
  */
-function PlanToggle({ id, kind }: { id: string; /** A place goes into a plan too (docs/tech/SHARING.md "Places in a plan"). */ kind?: 'place' }) {
+/** How a feed item looks in the plan tray: its picture as the row shows it (no stock photo in a thumbnail), its name, when and where. */
+export const faceOf = (item: FeedItem | FeedPlace): PlanFace =>
+  'title' in item
+    ? { title: item.title, image: item.noImage || item.credit?.license ? null : item.image, categories: item.categories, crop: item.crop, deal: item.deal, startsAt: item.startsAt, placeName: item.place?.name }
+    : { title: item.name, image: item.noImage || item.credit?.license ? null : item.image, categories: item.categories, crop: item.crop, deal: item.deal };
+
+function PlanToggle({ item }: { item: FeedItem | FeedPlace }) {
+  const id = item._id;
+  // A place goes into a plan too (docs/tech/SHARING.md "Places in a plan").
+  const kind = 'title' in item ? undefined : 'place';
+  const toast = useToast();
   const brand = useBrand();
   const inPlan = useInPlan(id);
   const reduce = useReducedMotion();
@@ -182,8 +193,10 @@ function PlanToggle({ id, kind }: { id: string; /** A place goes into a plan too
         // The card around it is a link (an <a> on web): the + must not also open the event.
         e?.preventDefault?.();
         e?.stopPropagation?.();
-        const result = addToPlan(id, kind);
-        if (result === 'full') return;
+        // Its picture flies from the tap into the tray (plan-bar.tsx).
+        const result = addToPlan(id, kind, faceOf(item), tapOf(e));
+        // The bar no longer says it in words: the reason is a toast.
+        if (result === 'full') return toast.show(t('plan.max'));
         if (ios) setPressed(true);
         else scale.set(withSequence(withTiming(pop.from, { duration: 0 }), withSpring(1, spring.expressiveFast)));
       }}
@@ -256,7 +269,7 @@ export const EventCard = memo(function EventCard({ item, age, signal, reason }: 
                   </View>
                 ) : null
               }
-              trailing={<PlanToggle id={item._id} />}
+              trailing={<PlanToggle item={item} />}
             />
           </Touchable>
         </Link.Trigger>
@@ -319,7 +332,7 @@ export const PlaceCard = memo(function PlaceCard({ item, age, signal, reason }: 
                   </View>
                 ) : null
               }
-              trailing={<PlanToggle id={item._id} kind="place" />}
+              trailing={<PlanToggle item={item} />}
             />
           </Touchable>
         </Link.Trigger>
@@ -372,7 +385,10 @@ export const PickCard = memo(function PickCard({
   const share = useShareLink();
   const fits = !event || fitsAge(event, age);
   const near = useNearText(event ? event.place : (item as FeedPlace));
-  const reason = useLiveLabel(item) ?? reasonText(why) ?? proofText(item.proof);
+  const live = useLiveLabel(item);
+  const reason = live ?? reasonText(why) ?? proofText(item.proof);
+  // "Tipp der Redaktion" is followed by the tip itself (docs/tech/GUIDES.md), unless a live label took the reason's line.
+  const quote = !live && why?.kind === 'tier' && item.tip ? t('guides.quote', { tip: item.tip }) : undefined;
   return (
     <RailCard
       grow
@@ -390,8 +406,12 @@ export const PickCard = memo(function PickCard({
           ? [everyDay(event) ? t('feed.lastDays', { date: formatDayMonth(event.longUntil!) }) : dated ? `${formatDayDate(event.startsAt)} · ${formatTime(event.startsAt)}` : stubLine(event), event.place?.name, event.place?.town]
               .filter(Boolean)
               .join(' · ')
-          : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
+          : quote
+            ? // A place's tip stands in for its facts line: the card stays as tall as its neighbours.
+              ''
+            : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town, near].filter(Boolean).join(' · ')
       }
+      quote={quote}
       reason={
         web && askWhy ? (
           <ReasonLine reason={reason ?? t('less.title')} lines={1} onWhy={askWhy} />
@@ -490,7 +510,7 @@ export const LeadCard = memo(function LeadCard({
                   <EventMeta time={stub.time} where={[stub.day, item.place?.name, item.place?.town, near].filter(Boolean).join(' · ')} />
                   <CrewSignal names={signal} compact />
                 </View>
-                <PlanToggle id={item._id} />
+                <PlanToggle item={item} />
               </View>
               {tier ? (
                 <View style={dim}>
@@ -520,6 +540,8 @@ export const FeedRow = memo(function FeedRow({
   tz,
   day,
   swipeTip,
+  why,
+  dated,
 }: {
   item: FeedItem | FeedPlace;
   age: number | undefined;
@@ -527,6 +549,10 @@ export const FeedRow = memo(function FeedRow({
   tz?: string;
   /** A place on Entdecken: where the picked day begins. Its deal is that day's, so "Läuft jetzt" shows only on today's page. Unset: the deal is now's. */
   day?: number;
+  /** An entry of a curated list: the author's one sentence on why it is on it, whole, under the row's facts. */
+  why?: string;
+  /** A list that is not one day's (a curated list): an event's row names its date before the place. */
+  dated?: boolean;
   /** The day's first event row: where the swipe is taught. */
   swipeTip?: boolean;
 }) {
@@ -580,7 +606,7 @@ export const FeedRow = memo(function FeedRow({
               // Concentric with the card: its radius (xl) minus the row's padding (md).
               <View style={{ width: timelineRow.thumb, borderRadius: radius.sm, borderCurve: 'continuous', overflow: 'hidden' }}>
                 {/* A stock photo needs its credit, which nobody can read at this size: those get the brand art here. */}
-                <Media image={item.noImage || item.credit ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
+                <Media image={item.noImage || item.credit?.license ? null : item.image} crop={item.crop} kind={event ? 'event' : 'place'} seed={item._id} categories={item.categories} aspect={1} />
               </View>
             )}
             <View style={{ flex: 1, gap: space.xxs }}>
@@ -589,7 +615,7 @@ export const FeedRow = memo(function FeedRow({
                 {event ? event.title : (item as FeedPlace).name}
               </ThemedText>
               <ThemedText variant="subhead" tone="secondaryLabel" numberOfLines={large ? 2 : 1}>
-                {event ? [event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
+                {event ? [dated && formatDayDate(event.startsAt), event.place?.name, event.place?.town].filter(Boolean).join(' · ') : [placeMeta(item as FeedPlace, tz, day), (item as FeedPlace).town].filter(Boolean).join(' · ')}
               </ThemedText>
               {fact ? (
                 // The walking distance arrives once the location is known: it cross-fades in, row by row in place.
@@ -599,10 +625,11 @@ export const FeedRow = memo(function FeedRow({
                   </ThemedText>
                 </Swap>
               ) : null}
+              {why ? <ThemedText variant="subhead">{why}</ThemedText> : null}
               {tier ? <DealLine compact tier={tier} dealState={dealState} /> : null}
             </View>
           </View>
-          <PlanToggle id={item._id} kind={event ? undefined : 'place'} />
+          <PlanToggle item={item} />
         </Touchable>
       </Link.Trigger>
       <Link.Preview />
@@ -619,7 +646,7 @@ export const FeedRow = memo(function FeedRow({
           label={t(inPlan ? 'common.remove' : 'plan.add')}
           onAction={() => {
             learn('swipe');
-            addToPlan(item._id, event ? undefined : 'place');
+            addToPlan(item._id, event ? undefined : 'place', faceOf(item));
           }}>
           {row}
         </SwipeAction>

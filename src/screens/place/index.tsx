@@ -11,6 +11,7 @@ import { Button } from '@/components/button';
 import { DealBox, useDealClaim } from '@/components/deal-box';
 import { ListRow, Section } from '@/components/form';
 import { FactChips, tagKeys } from '@/components/facts';
+import { GuidesOn, GuideTip } from '@/components/guide';
 import { DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
 import { Icon } from '@/components/icon';
 import { IconButton } from '@/components/icon-button';
@@ -224,6 +225,9 @@ export function PlaceDetail({ id }: { id: string }) {
             )}
           </DetailActions>
 
+          {/* The house's one line on the place, right where the page is decided (docs/tech/GUIDES.md). */}
+          {place.tip ? <GuideTip tip={place.tip} /> : null}
+
           {/* The deal: the page's one coloured block, before any chapter. */}
           {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
@@ -311,6 +315,9 @@ export function PlaceDetail({ id }: { id: string }) {
 
           {/* Leaving now: the last connection home, as one row (docs/tech/TRANSIT.md). Event and plan pages carry the rest. */}
           <WayHome chapter from={place} after={now} title={place.name} target={`/p/${place._id}`} compact footerCredit={false} />
+
+          {/* "Steht auf": the curated lists that hold it. */}
+          <GuidesOn kind="place" id={place._id} />
 
           <LinkRail placeId={place._id} />
 

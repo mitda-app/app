@@ -1,185 +1,321 @@
 import { useConvexAuth, useQuery } from 'convex/react';
 import * as Application from 'expo-application';
-import Constants from 'expo-constants';
 import * as Linking from 'expo-linking';
-import { useRouter, type Href } from 'expo-router';
-import { useState } from 'react';
-import { View } from 'react-native';
-import Animated, { useReducedMotion } from 'react-native-reanimated';
+import { useIsFocused, useNavigation, usePathname, useRouter, type Href } from 'expo-router';
+import { useEffect, useState, type ReactNode } from 'react';
+import { View, type ViewStyle } from 'react-native';
+import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
-import { Button } from '@/components/button';
+import { AvatarStack } from '@/components/avatar-stack';
+import { IconButton } from '@/components/icon-button';
 import { ListRow, Section } from '@/components/form';
 import { Icon } from '@/components/icon';
-import { categoryIcons } from '@/components/media';
 import { Appear, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
-import { PosterCard } from '@/components/poster';
-import { TitledScreen, useTitleScroll } from '@/components/screen-title';
-import { SignIn } from '@/components/sign-in';
+import { TitledScreen, useTitleScroll, type TitleInset } from '@/components/screen-title';
+import { ProviderButtons } from '@/components/sign-in';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
+import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
-import { categoryColor, categoryColors, markSize, marquee, radius, space, stickerTilt, usePoster } from '@/constants/theme';
+import { avatar, colors, control, markSize, radius, space, useBrand, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
-import { hasListings, useCity } from '@/hooks/use-city';
 import { useHomeStop } from '@/hooks/use-home';
 import { firstName, interestsOf, useMe } from '@/hooks/use-me';
+import { usePushSettings } from '@/hooks/use-push-settings';
 import { useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
-import type { Category } from '@/utils/categories';
-import { knownStoreUrl } from '@/utils/own-store';
-import { formatBirth } from '@/utils/format';
-import { trackUse } from '@/utils/funnel';
-import { writeReviewUrl } from '@/utils/review';
-
-import { useTermsDue } from '@/screens/legal/sheets';
+import { languageName } from '@/screens/account/edit';
+import { appearanceName } from '@/screens/account/mine';
+import { RevierBlock, useReach, useRevier } from '@/screens/account/revier';
+import { SignOff, WINDOWS } from '@/screens/account/sign-off';
 import { signInSummary } from '@/screens/account/sign-ins';
-import { CONTACT } from '@/screens/site/shell';
+import { InterestStrip } from '@/screens/account/stickers';
+import { useTermsDue } from '@/screens/legal/sheets';
+import { monthNames } from '@/utils/format';
+import { trackUse } from '@/utils/funnel';
+import { invitedBy, savePendingInvite } from '@/utils/guest';
+import { haptic } from '@/utils/haptics';
+import { knownStoreUrl } from '@/utils/own-store';
+import { savedAppearance, savedLanguage } from '@/utils/prefs';
+import { writeReviewUrl } from '@/utils/review';
+import { learn, useTip } from '@/utils/tips';
 
-/**
- * The person's interest stickers in one line. If they don't fit, they drift by as an endless marquee, edge to edge of
- * the card. Reduce Motion: they wrap onto more lines instead.
- */
-function InterestMarquee({ interests }: { interests: Category[] }) {
-  const reduce = useReducedMotion();
-  const [boxWidth, setBoxWidth] = useState(0);
-  const [setWidth, setSetWidth] = useState(0);
-  const moving = !reduce && boxWidth > 0 && setWidth > boxWidth - space.xl;
-  const stickers = (copy: boolean) => (
-    <View
-      // The copy only closes the loop: hidden from screen readers.
-      accessibilityElementsHidden={copy}
-      importantForAccessibility={copy ? 'no-hide-descendants' : 'auto'}
-      onLayout={copy ? undefined : (e) => setSetWidth(e.nativeEvent.layout.width)}
-      style={{
-        flexDirection: 'row',
-        flexWrap: reduce ? 'wrap' : 'nowrap',
-        flexShrink: reduce ? 1 : 0,
-        gap: space.sm,
-        paddingRight: space.sm,
-      }}>
-      {interests.map((c, i) => (
-        <View
-          key={c}
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            gap: space.xs,
-            paddingVertical: space.xs,
-            paddingHorizontal: space.md,
-            borderRadius: radius.full,
-            backgroundColor: categoryColor([c]).soft,
-            // The ink edge keeps it a shape on the flamingo card (every `soft` is ~1:1 against it).
-            borderWidth: 2,
-            borderColor: categoryColors.on,
-            transform: [{ rotate: stickerTilt[i % stickerTilt.length] }],
-          }}>
-          <Icon name={categoryIcons[c]} size="inline" color={categoryColors.on} />
-          <ThemedText variant="label" style={{ color: categoryColors.on }}>
-            {t(`category.${c}`)}
-          </ThemedText>
-        </View>
-      ))}
-    </View>
-  );
-  return (
-    <View
-      onLayout={(e) => setBoxWidth(e.nativeEvent.layout.width)}
-      // Bleeds to the card's edges (the card clips); vertical room for the tilted corners.
-      style={{
-        marginHorizontal: -space.xl,
-        paddingVertical: space.xs,
-        overflow: 'hidden',
-      }}>
-      <Animated.View
-        style={[
-          {
-            flexDirection: 'row',
-            paddingLeft: space.xl,
-            paddingRight: moving ? 0 : space.xl,
-          },
-          moving && {
-            animationName: {
-              from: { transform: [{ translateX: 0 }] },
-              to: { transform: [{ translateX: -setWidth }] },
-            },
-            animationDuration: (setWidth / marquee.speed) * 1000,
-            animationIterationCount: 'infinite',
-            animationTimingFunction: 'linear',
-          },
-        ]}>
-        {stickers(false)}
-        {moving ? stickers(true) : null}
-      </Animated.View>
-    </View>
-  );
-}
-
+const native = process.env.EXPO_OS !== 'web';
 const platform = process.env.EXPO_OS === 'ios' || process.env.EXPO_OS === 'android' ? process.env.EXPO_OS : undefined;
 // The store's review page: only in the app (docs/tech/REVIEWS.md). A build made without the store links still knows
 // Play by its package id; the App Store's link needs a number it doesn't have, so there the row waits for the link.
 const rateUrl = platform && writeReviewUrl(platform, knownStoreUrl(platform, Application.applicationId));
-// Native opens the link from `onPress` (Touchable), which counts it first; the web follows `href` by itself.
-const opener = (url: string, step: 'rateRow' | 'feedback') => () => {
-  trackUse(step);
-  void Linking.openURL(url).catch(() => {});
-};
 
-/** A row's value at its end, one line, as in the system's settings: every row of a group then has the same height. */
-const value = (text?: string) =>
-  text ? (
-    <ThemedText tone="secondaryLabel" numberOfLines={1} style={{ flexShrink: 1, maxWidth: '50%' }}>
-      {text}
-    </ThemedText>
-  ) : null;
+const DAY_MS = 86_400_000;
+/** "Seit November dabei": the month the account was made in, with its year once that is not this one. */
+function since(created: number, now: number) {
+  if (now - created < DAY_MS) return t('konto.sinceToday');
+  const made = new Date(created);
+  const month = monthNames[made.getMonth()];
+  return t('konto.since', { month: made.getFullYear() === new Date(now).getFullYear() ? month : `${month} ${made.getFullYear()}` });
+}
 
 /**
- * Account tab: who you are, settings and "Mein Place". Signed out: the sign-in poster card. Signed in: your poster card
- * (name, interests), then native grouped rows: profile and settings, sign-out, the venue door; deletion (App Store /
- * GDPR) stays quiet at the bottom and explains itself in its confirmation sheet. What you are in on (saved things,
- * crew, followed places, deal codes) lives on the Pläne tab; one row points there and lights them up.
+ * Konto's stage (mock-up docs/design/mockups/konto-head-2.html; owner, 2026-12-13): the poster surface as a band from
+ * the screen's top to rounded bottom corners, in the tab title's place. Who you are stands on it, or the question and
+ * the ways in. The one poster inside a tab (BRAND.md).
+ */
+function Stage({ inset, children }: { inset: TitleInset; children: ReactNode }) {
+  const p = usePoster();
+  // RN renders CSS gradients natively since 0.80; the type still lacks them.
+  const bg = { backgroundColor: p.bg, backgroundImage: p.gradient } as ViewStyle;
+  return (
+    <View
+      style={[
+        // Up under the status bar (iOS's scroll view has already left that room) and out to the page's edges.
+        { marginTop: inset.scrollTop - inset.top, marginHorizontal: -space.lg, paddingTop: inset.top, paddingHorizontal: space.lg, paddingBottom: space.xl, gap: space.md },
+        { borderBottomLeftRadius: radius.xxl, borderBottomRightRadius: radius.xxl, borderCurve: 'continuous', overflow: 'hidden' },
+        bg,
+      ]}>
+      {children}
+    </View>
+  );
+}
+
+/**
+ * You, on the stage: the hand, "Lena ist mitda." and since when, then your interests as stickers. The name opens its
+ * sheet, the stickers theirs. The hand waves when the tab is opened and when it is tapped.
+ */
+export function Me({ name, created, interests, now }: { name?: string; created: number; interests: ReturnType<typeof interestsOf>; now: number }) {
+  const p = usePoster();
+  const [wave, setWave] = useState(1);
+  const tab = useNavigation().getParent();
+  useEffect(() => tab?.addListener('focus', () => setWave((n) => n + 1)), [tab]);
+  return (
+    <View style={{ gap: space.md }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        {/* A small thing to find: tap the hand and it waves back. Nothing a screen reader needs. */}
+        <Touchable
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+          accessibilityElementsHidden
+          onPress={() => {
+            haptic.tap();
+            setWave((n) => n + 1);
+          }}>
+          <WavingHand size={markSize.sm} wave={wave} />
+        </Touchable>
+        <Touchable href={'/profile-name' as Href} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+          <View style={{ flex: 1, gap: space.xxs }}>
+            {/* Renamed in its sheet while the page shows above it: the line cross-fades in place. */}
+            <Swap id={name ?? ''}>
+              <ThemedText variant="displaySmall" accessibilityRole="header" style={{ color: p.fg }}>
+                {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
+              </ThemedText>
+            </Swap>
+            <ThemedText variant="subhead" style={{ color: p.muted }}>
+              {since(created, now)}
+            </ThemedText>
+          </View>
+          <Icon name="chevron" size="inline" color={p.muted} />
+        </Touchable>
+      </View>
+      <InterestStrip interests={interests} on={p.muted} />
+    </View>
+  );
+}
+
+/**
+ * Signed out, in `Me`'s place on the stage (konto-head-5.html, "B after"; owner, 2026-12-13): the same line as a
+ * question, "Bist du mitda?", with one line under it where `Me` says since when, then what an account gets you, and
+ * the ways in. A guest who opened someone's crew link reads whose instead ("Lena ist schon mitda."). Signing in
+ * answers the question in place: the page stays, the line turns into the name and the hand waves. A guest's interests
+ * are on "Für dich".
+ */
+const GAINS = [
+  ['calendar', 'konto.guestKeep'],
+  ['bell', 'konto.guestHear'],
+  ['deal', 'konto.guestDeals'],
+] as const;
+function Guest() {
+  const router = useRouter();
+  const pathname = usePathname();
+  const p = usePoster();
+  // Read after mount: the server's page knows no device.
+  const [token, setToken] = useState<string>();
+  useEffect(() => setToken(invitedBy()), []);
+  // Null for a link that is gone: then the plain line stays.
+  const by = useQuery(api.crew.invite, token ? { token } : 'skip')?.name;
+  const mail = () => {
+    haptic.tap();
+    // Web: the emailed link opens a fresh page; `ResumeInvite` leads back here.
+    if (process.env.EXPO_OS === 'web') savePendingInvite(pathname);
+    router.push('/welcome?email=1' as Href);
+  };
+  return (
+    <>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.md }}>
+        <WavingHand size={markSize.sm} wave={0} />
+        <View style={{ flex: 1, gap: space.xxs }}>
+          <ThemedText variant="displaySmall" accessibilityRole="header" style={{ color: p.fg }}>
+            {t('welcome.title')}
+          </ThemedText>
+          {/* As tall as the picture from the start, so the name arriving moves nothing. */}
+          <Swap id={by ?? ''} style={{ minHeight: avatar.size.sm, flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            {by ? <AvatarStack names={[by]} size="sm" on={{ fill: p.card, ring: p.bg }} /> : null}
+            <ThemedText variant={by ? 'label' : 'subhead'} style={{ flex: 1, color: by ? p.fg : p.muted }}>
+              {by ? t('konto.guestBy', { name: by }) : t('konto.guestSub')}
+            </ThemedText>
+          </Swap>
+        </View>
+      </View>
+      {/* Lighter than the rows below and the buttons: these are reasons, nothing to press. */}
+      <View style={{ gap: space.sm }}>
+        {GAINS.map(([icon, text]) => (
+          <View key={icon} style={{ flexDirection: 'row', alignItems: 'center', gap: space.sm }}>
+            <Icon name={icon} color={p.fg} />
+            <ThemedText variant="subhead" style={{ flex: 1, color: p.muted }}>
+              {t(text)}
+            </ThemedText>
+          </View>
+        ))}
+      </View>
+      <ProviderButtons
+        more={
+          // The third way in: the whole sentence is the target, the underlined words say where it goes.
+          <Touchable accessibilityRole="button" onPress={mail} style={{ minHeight: control.md, alignItems: 'center', justifyContent: 'center' }}>
+            <ThemedText variant="subhead" style={{ color: p.muted, textAlign: 'center' }}>
+              {t('konto.guestMailPre')}
+              {/* Full strength: grey on the poster reads as switched off (as on the welcome poster). */}
+              <ThemedText variant="label" style={{ color: p.fg, textDecorationLine: 'underline' }}>
+                {t('konto.guestMail')}
+              </ThemedText>
+              {t('konto.guestMailPost')}
+            </ThemedText>
+          </Touchable>
+        }
+      />
+    </>
+  );
+}
+
+/**
+ * The one question at a time (today: where home is), on the brand's soft container. It goes when it is answered or
+ * closed, and "Hinweise wieder zeigen" brings a closed one back. Never a row that says "Nicht angegeben".
+ */
+export function AskHome() {
+  const brand = useBrand();
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: radius.xl, borderCurve: 'continuous', overflow: 'hidden', backgroundColor: brand.accentContainer, paddingRight: space.xs }}>
+      <Touchable href={'/home' as Href} accessibilityRole="button" style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space.md, padding: space.lg }}>
+        <Icon name="home" size="button" color={brand.onAccentContainer} />
+        <View style={{ flex: 1, gap: space.xxs }}>
+          <ThemedText variant="headline" tone="onAccentContainer">
+            {t('konto.ask.home.title')}
+          </ThemedText>
+          <ThemedText variant="subhead" tone="onAccentContainer">
+            {t('konto.ask.home.body')}
+          </ThemedText>
+        </View>
+      </Touchable>
+      <IconButton
+        icon="close"
+        variant="plain"
+        color={brand.onAccentContainer}
+        label={t('konto.ask.close')}
+        onPress={() => {
+          haptic.select();
+          learn('askHome');
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Konto (mock-up docs/design/mockups/konto-rework.html): who you are and where you have been, then four doors with
+ * their state (Für dich, Mitteilungen, App, Konto & Daten), then us (rate, feedback, legal, the door for venues), and at
+ * the foot the city, with one window lit per place you have been to. Signing out and deleting live behind "Konto &
+ * Daten". Signed out: the same head as a question with the ways in (`Guest`), and the doors a device has without an account.
+ * The head stands on the stage (`Stage`), which takes the tab title's place: the name is the title.
  */
 export function Account() {
   useTabUse('tabAccount');
+  // Read again when a page pushed from here closes: what it changed on the device (appearance, home) shows in the doors.
+  useIsFocused();
   const { scrollY, onScroll } = useTitleScroll();
   const { isLoading, isAuthenticated } = useConvexAuth();
   const me = useMe();
-  const name = firstName(me?.name);
-  const poster = usePoster();
   const mine = useQuery(api.manage.myOrganizers, isAuthenticated ? {} : 'skip');
-  // How this account is signed in: with several addresses, the row tells which account holds your crew and codes.
   const ways = useQuery(api.users.signIns, isAuthenticated ? {} : 'skip');
-  const router = useRouter();
-  const interests = me ? interestsOf(me) : [];
-  const { birth } = useAge();
-  // Changing and removing both happen in the age sheet. The row is here for guests too: the answer lives on the device.
-  const ageRow = <ListRow icon="calendar" title={t('account.age')} trailing={value(birth ? formatBirth(birth) : t('account.ageUnset'))} href={'/age' as Href} />;
-  // The way home's start (TRANSIT.md): set from any "Wie komm ich heim?", changed here. On the device, like age.
+  const crew = useQuery(api.crew.list, isAuthenticated ? {} : 'skip');
+  const revier = useRevier();
+  const reach = useReach(revier);
+  const push = usePushSettings(me);
+  const { age } = useAge();
   const { home } = useHomeStop();
-  const homeRow = <ListRow icon="home" title={t('account.home')} trailing={value(home?.name ?? t('account.ageUnset'))} href={'/home' as Href} />;
-  // Device settings and the legal pages work signed out too.
-  const settingsRow = <ListRow icon="settings" title={t('account.settings')} href={'/settings' as Href} />;
-  // Changed Nutzungsbedingungen someone closed without agreeing (docs/tech/LEGAL.md): the way back to them.
   const termsDue = useTermsDue();
-  const feedbackUrl = `mailto:${CONTACT}?subject=${encodeURIComponent(t('account.feedbackSubject', { version: Constants.expoConfig?.version ?? '', platform: process.env.EXPO_OS ?? '' }))}`;
-  // Rating and feedback stay apart: the feedback row is never a step on the way to the store (no review gating).
-  const usRows = (
+  const askHome = useTip('askHome') && !home;
+  const [now] = useState(Date.now);
+  const name = firstName(me?.name);
+
+  // The doors. Each says its state in one line; the line of a state that still loads keeps its room.
+  const you = [age === undefined ? null : t('konto.youAge', { age }), home?.name].filter(Boolean).join(' · ') || t('konto.youHint');
+  const pushOn = push.kinds.filter((k) => push.on(k)).length;
+  const pushLine = me === null ? t('konto.pushGuest') : push.loading ? ' ' : push.off ? t('konto.pushOff') : pushOn === push.kinds.length ? t('konto.pushAll') : pushOn === 0 ? t('konto.pushNone') : t('konto.pushSome', { on: pushOn, all: push.kinds.length });
+  const doors = (
     <Section>
-      {rateUrl ? <ListRow icon="rate" title={t('account.rate')} subtitle={t('account.rateHint')} accessory="external" href={rateUrl as Href} onPress={opener(rateUrl, 'rateRow')} /> : null}
-      <ListRow icon="feedback" title={t('account.feedback')} subtitle={t('account.feedbackHint')} accessory="external" href={feedbackUrl as Href} onPress={opener(feedbackUrl, 'feedback')} />
+      <ListRow icon="person" title={t('konto.you')} subtitle={you} href={'/for-you' as Href} />
+      {/* Push only: the web has none. A phone that blocks them is the one state worth a mark on this page. */}
+      {native ? (
+        <ListRow icon="bell" title={t('konto.push')} subtitle={pushLine} trailing={me && push.off ? <Icon name="warning" color={colors.destructive} /> : null} href={'/notifications' as Href} />
+      ) : null}
+      <ListRow icon="phone" title={t('konto.app')} subtitle={(native ? [appearanceName(savedAppearance()), languageName(savedLanguage())] : [languageName(savedLanguage())]).join(' · ')} href={'/app-settings' as Href} />
+      {me ? <ListRow icon="idCard" title={t('konto.data')} subtitle={signInSummary(ways) ?? ' '} href={'/account-data' as Href} /> : null}
     </Section>
   );
-  const joinRow = <ListRow icon="store" title={t('manage.shell.accountJoin')} subtitle={t('manage.shell.accountJoinHint')} href={'/manage/join' as Href} />;
-  // Only once there is a second region to switch to: with Chemnitz alone the row isn't there. Lives on the device, like age.
-  const { slug, city, cities } = useCity();
-  // Counted like the region sheet lists them (`RegionSheet`): ones with listings, and the current one.
-  const regionRow =
-    (cities ?? []).filter((c) => c.slug === slug || hasListings(c)).length >= 2 ? <ListRow icon="location" title={t('account.region')} trailing={value(city?.name)} href={'/region' as Href} /> : null;
+  // Rating and feedback stay apart: the feedback row is never a step on the way to the store (no review gating).
+  const venue = !!mine && (mine.isAdmin || mine.organizers.length > 0);
+  const us = (
+    <Section>
+      {rateUrl ? (
+        <ListRow
+          icon="rate"
+          title={t('account.rate')}
+          subtitle={t('account.rateHint')}
+          accessory="external"
+          href={rateUrl as Href}
+          // Native opens the link from `onPress` (Touchable), which counts it first; the web follows `href` by itself.
+          onPress={() => {
+            trackUse('rateRow');
+            void Linking.openURL(rateUrl).catch(() => {});
+          }}
+        />
+      ) : null}
+      <ListRow icon="feedback" title={t('account.feedback')} subtitle={t('account.feedbackHint')} href={'/feedback' as Href} />
+      <ListRow icon="terms" title={t('settings.legal')} href={'/legal' as Href} />
+      {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). Venue people have their door at the top. */}
+      {venue ? null : <ListRow icon="store" title={t('manage.shell.accountJoin')} subtitle={t('manage.shell.accountJoinHint')} href={'/manage/join' as Href} />}
+    </Section>
+  );
+  const lit = Math.min(reach.here, WINDOWS);
+  const foot = (
+    <SignOff
+      lit={lit}
+      line={
+        !reach.total || !me
+          ? undefined
+          : reach.here === 0
+            ? t('konto.revier.reachNone', { total: reach.total })
+            : reach.here >= reach.total
+              ? t('konto.revier.reachAll', { total: reach.total })
+              : t('konto.revier.reach', { count: reach.here, total: reach.total })
+      }
+    />
+  );
 
+  // Everything the top of the page needs is asked for at once, so nothing arrives late and pushes the rest down.
+  const loading = isLoading || (isAuthenticated && (!me || !mine));
   return (
-    <TitledScreen title={t('account.hero')} scrollY={scrollY}>
+    <TitledScreen scrollY={scrollY} bleed>
       {(inset) => (
         <Animated.ScrollView
           onScroll={onScroll}
@@ -188,107 +324,61 @@ export function Account() {
           scrollEventThrottle={16}
           contentInsetAdjustmentBehavior="automatic"
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{
-            ...pageContent,
-            paddingTop: inset.scrollTop,
-          }}>
-          {/* Skeleton, your card or the sign-in card: each fades into the next (signing in or out too). */}
-          <Swap id={isLoading || (isAuthenticated && !me) ? 'loading' : isAuthenticated && me ? 'in' : 'out'} style={{ gap: pageContent.gap }}>
-            {isLoading || (isAuthenticated && !me) ? (
-              <View style={{ gap: space.lg }}>
+          contentContainerStyle={{ ...pageContent, paddingTop: 0 }}>
+          {/* Skeleton, your page or the sign-in card: each fades into the next (signing in or out too). */}
+          <Swap id={loading ? 'loading' : me ? 'in' : 'out'} style={{ gap: pageContent.gap }}>
+            {loading ? (
+              <View style={{ gap: pageContent.gap, paddingTop: inset.scrollTop }}>
+                <Skeleton height={markSize.sm + space.xxxl} />
                 <Skeleton height={220} />
-                <Skeleton height={160} />
+                <Skeleton height={220} />
               </View>
-            ) : isAuthenticated && me ? (
+            ) : me ? (
               <>
-                {/* Who you are to mitda: the poster card with your name and your stickers. */}
                 <StaggerIn index={0}>
-                  <PosterCard>
-                    <WavingHand size={markSize.lg} wave={1} />
-                    {/* Renamed or re-picked in their sheets while the card shows above them: both cross-fade in place. */}
-                    <Swap id={name ?? ''}>
-                      <ThemedText variant="display" accessibilityRole="header" aria-level={2} style={{ color: poster.fg }}>
-                        {name ? t('setup.isIn', { name }) : t('setup.youAreIn')}
-                      </ThemedText>
-                    </Swap>
-                    <Swap id={interests.join()}>
-                      {interests.length > 0 ? <InterestMarquee interests={interests} /> : <ThemedText style={{ color: poster.muted }}>{t('account.interestsEmpty')}</ThemedText>}
-                    </Swap>
-                  </PosterCard>
+                  <Stage inset={inset}>
+                    <Me name={name} created={me._creationTime} interests={interestsOf(me)} now={now} />
+                  </Stage>
                 </StaggerIn>
-
-                <StaggerIn index={1}>
+                {/* What needs you or is your work comes first under the stage: changed terms someone closed without
+                    agreeing (docs/tech/LEGAL.md), and a venue person's way into "Mein Place". */}
+                {termsDue || venue ? (
                   <Section>
-                    <ListRow icon="account" title={t('account.name')} trailing={value(me.name)} href={'/profile-name' as Href} />
-                    <ListRow
-                      icon="catActivity"
-                      title={t('account.interests')}
-                      trailing={value(
-                        me.allInterests
-                          ? t('setup.everything')
-                          : interests.length > 0
-                            ? t('account.interestsCount', {
-                                count: interests.length,
-                              })
-                            : t('account.interestsNone'),
-                      )}
-                      href={'/profile-interests' as Href}
-                    />
-                    {ageRow}
-                    {homeRow}
-                    {regionRow}
-                    <ListRow icon="idCard" title={t('signIns.row')} trailing={value(signInSummary(ways))} href={'/sign-in-methods' as Href} />
+                    {termsDue ? <ListRow key="terms" icon="terms" title={t('privacy.terms.row')} subtitle={t('privacy.terms.rowHint')} href={'/terms-update' as Href} /> : null}
+                    {venue ? (
+                      <ListRow
+                        key="place"
+                        icon="store"
+                        title={t('manage.shell.title')}
+                        subtitle={mine!.organizers.length ? t('konto.placeHint', { name: mine!.organizers[0].name, count: mine!.organizers.length }) : t('konto.placeAdmin')}
+                        href={'/manage' as Href}
+                      />
+                    ) : null}
                   </Section>
-                </StaggerIn>
-
-                {/* Crew, Gemerkt, Folge ich and the deal codes moved to Pläne (Pläne v2): one door for those who still look here. */}
-                <Section>
-                  <ListRow icon="crew" accessibilityRole="link" title={t('account.movedTitle')} subtitle={t('account.movedHint')} href={'/plans?focus=people' as Href} onPress={() => router.navigate('/plans?focus=people' as Href)} />
-                </Section>
-
-                {usRows}
-
-                <Section>
-                  {termsDue ? <ListRow icon="terms" title={t('privacy.terms.row')} subtitle={t('privacy.terms.rowHint')} href={'/terms-update' as Href} /> : null}
-                  {settingsRow}
-                  <ListRow icon="file" title={t('privacy.data.row')} subtitle={t('privacy.data.rowHint')} href={'/my-data' as Href} />
-                  <ListRow icon="signOut" title={t('account.signOut')} href={'/sign-out' as Href} />
-                </Section>
-                {/* Comes a moment after the rest: it fades in and the button below slides down. */}
-                {mine ? (
+                ) : null}
+                {askHome ? (
                   <Appear>
-                    <Section>
-                      {mine.isAdmin || mine.organizers.length > 0 ? (
-                        <ListRow icon="store" title={t('manage.shell.title')} href={'/manage' as Href} />
-                      ) : (
-                        joinRow
-                      )}
-                    </Section>
+                    <AskHome />
                   </Appear>
                 ) : null}
-                <Appear>
-                  <Button variant="plain" tone="destructive" icon="trash" label={t('account.delete')} onPress={() => router.push('/delete-account' as Href)} />
-                </Appear>
+                <StaggerIn index={1}>
+                  <RevierBlock revier={revier ?? undefined} crew={crew?.members.map((m) => m.name)} now={now} />
+                </StaggerIn>
+                <StaggerIn index={2}>{doors}</StaggerIn>
+                {us}
+                {foot}
               </>
             ) : (
-              // Signed out: the brand poster as a card, sign-in one tap away (BRAND.md "Full-screen brand moments").
+              // Signed out: the open question and the ways in, then what this phone has without an account.
               <>
                 <StaggerIn index={0}>
-                  <SignIn intro={t('account.intro')} />
+                  <Stage inset={inset}>
+                    <Guest />
+                  </Stage>
                 </StaggerIn>
-                <StaggerIn index={1}>
-                  <Section>
-                    {ageRow}
-                    {homeRow}
-                    {regionRow}
-                  </Section>
-                </StaggerIn>
-                {/* The venue pages bring their own sign-in (src/screens/manage/layout.tsx). */}
-                {usRows}
-                <Section>
-                  {settingsRow}
-                  {joinRow}
-                </Section>
+                <StaggerIn index={1}>{doors}</StaggerIn>
+                {us}
+                {foot}
               </>
             )}
           </Swap>

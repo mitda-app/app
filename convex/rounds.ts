@@ -913,6 +913,8 @@ export const around = query({
             _id: round._id,
             title: event.title,
             startsAt: event.startsAt,
+            // Pläne's week colours its date tile by the event's category.
+            categories: event.categories,
             placeName: place?.status === 'published' ? place.name : null,
             host: firstName(host.name),
             people: round.groupSize + accepted.length,

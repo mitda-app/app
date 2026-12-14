@@ -6,6 +6,7 @@ import { en as changes } from './changes';
 import type { Strings } from './de';
 import { en as evening } from './evening';
 import { en as facts } from './facts';
+import { en as guides } from './guides';
 import { en as hours } from './hours';
 import { en as less } from './less';
 import { en as links } from './links';
@@ -17,6 +18,7 @@ import { en as planPlace } from './plan-place';
 import { en as planTab } from './plan-tab';
 import { en as privacy } from './privacy';
 import { en as report } from './report';
+import { en as konto } from './konto';
 import { en as signIns } from './sign-ins';
 import { en as site } from './site';
 import { en as social } from './social';
@@ -321,9 +323,26 @@ export const en: Strings = {
     remove: 'Remove from plan',
     inPlan: 'In the plan',
     count: { one: '1 in the plan', other: '%{count} in the plan' },
-    needMore: 'Add one more, then vote',
     ask: 'Who’s in?',
+    yours: 'Your plan',
+    roomForMore: 'Add more?',
+    choice: { one: '1 to choose from', other: '%{count} to choose from' },
+    step: { done: 'Collected', ask: 'Ask your people', set: 'It’s on' },
+    goal: 'Two more steps and the evening is on.',
+    goalDeal: 'Two more steps to the deal: %{perk} from %{count} people.',
+    more: 'Would fit too',
+    moreOne: 'Something else to choose from?',
+    next: {
+      send: 'You send the link to the group.',
+      answer: 'Your people tap what suits them. No app needed.',
+      answerOne: 'Your people say yes or no. No app needed.',
+      fix: 'You fix it, and everyone is told.',
+    },
+    fine: 'Your people vote by link, no app needed.',
+    fineOne: 'Your people say yes or no, by link and with no app.',
+    fineCrew: 'Whoever answers with an account is in your crew afterwards.',
     clear: 'Clear plan',
+    cleared: 'Plan cleared.',
     error: "Couldn't create the link. Try again.",
     tooMany: 'That’s a lot of plans right now. Wait a moment and try again.',
     max: '5 in a plan max.',
@@ -359,8 +378,10 @@ export const en: Strings = {
     needs: 'Needs you',
     draft: { one: '1 thing collected', other: '%{count} things collected' },
     draftReady: 'Send them to your people for a vote.',
-    draftMore: 'One more and you can vote.',
+    draftOne: 'Ask your people who’s coming. With more things it becomes a vote.',
     running: 'Running',
+    tellMe: "Tell me when it's fixed",
+    willTell: "We'll tell you when it's fixed.",
     voting: 'Vote',
     yourTurn: 'Your turn',
     noVotes: 'No votes yet',
@@ -392,6 +413,11 @@ export const en: Strings = {
     following: 'Following',
     followingHint: 'Places you hear from',
     past: 'Over (%{count})',
+    week: 'Coming up',
+    weekAll: 'All %{count} dates',
+    weekFewer: 'Show fewer',
+    mine: 'Yours',
+    codes: { one: 'Deal code', other: 'Deal codes' },
     emptyTitle: 'What are you up for?',
     empty: 'Save something, collect two things for a vote, or leave it to chance.',
     tonight: 'Tonight',
@@ -453,7 +479,6 @@ export const en: Strings = {
     from: 'Who is the invite from?',
   },
   account: {
-    hero: 'Your account.',
     title: 'Account',
     intro: 'Sign in to get results and reminders for your plans.',
     name: 'Name',
@@ -478,8 +503,6 @@ export const en: Strings = {
     region: 'Region',
     regionTitle: 'Where are you going out?',
     regionBody: 'Discover, the map and search show what’s on in this region.',
-    movedTitle: 'Looking for your crew?',
-    movedHint: 'Crew, saved things and your deals now live in Plans.',
     rate: 'Rate mitda',
     rateHint: 'A few stars help us more than you think.',
     feedback: 'Send us feedback',
@@ -558,12 +581,12 @@ export const en: Strings = {
     saveName: 'Save %{name}: with an account your list stays, on every phone.',
   },
   nudge: {
-    round: { title: 'Come along. You need an account for that.', body: "Then the group knows who's coming, and you hear right away if it works out." },
-    save: { title: 'Save it. On every phone.', body: 'With an account your list stays, and you can share it with a link.' },
-    follow: { title: "Don't miss a thing from your places.", body: "With an account we'll tell you when something new is on there.", bodyWeb: 'With an account, who you follow is kept. In the app we tell you when something new is on there.' },
+    round: { title: 'Come along.', body: "With an account the group knows who's coming, and you hear right away if it works out.", almost: 'Almost in' },
+    save: { title: 'One more tap and it stays.', body: "We save it for you as soon as you're in. On every phone.", bodyWeb: 'With an account your list stays, and you can share it with a link.', almost: 'Almost saved' },
+    follow: { title: "Don't miss a thing from your places.", body: "With an account we'll tell you when something new is on there.", bodyWeb: 'With an account, who you follow is kept. In the app we tell you when something new is on there.', almost: 'Almost following' },
     vote: { title: "Want to know how it ends?", body: "With an account you'll find out what everyone picked." },
     push: { title: 'Notifications go to your account.', body: "With an account we'll tell you when someone votes, when something is on at your places and what's on at the weekend." },
-    deal: { title: "You don't want to lose this deal.", body: 'With an account your deals and plans are always with you, on any phone.' },
+    deal: { title: 'The deal is yours in a moment.', body: 'Claiming needs an account, so every deal goes out only once.', almost: 'Almost yours' },
     plan: {
       title: 'Your plan is out. Who votes?',
       body: 'With an account you get a notification as soon as someone votes, and see your plans on every phone.',
@@ -696,8 +719,7 @@ export const en: Strings = {
     nameHint: 'This is how your friends see you when you vote.',
     interestsTitle: 'What are you up for?',
     interestsHint: 'Tap what gets you out. You can change it any time.',
-    dropTitle: 'The Weekend Drop.',
-    dropBody: "Every Thursday at 17:00: 5 picks for the weekend, with deals. That's all we send.",
+    dropAsk: "One more thing: the Weekend Drop. Every Thursday at 17:00, 5 picks with deals. That's all we send.",
     dropPreviewTitle: '%{name}, your weekend is here.',
     dropPreviewTitleAnon: 'Your weekend is here.',
     dropPreviewBody: '5 picks, 2 deals. Have a look before it fills up.',
@@ -705,6 +727,9 @@ export const en: Strings = {
     dropYes: 'Yes, send me the Drop',
     doneBody: "Something's on today. We'll show you where.",
     go: "Let's go",
+    backTo: 'Back to %{name}',
+    firstHint: 'Tap what gets you out. We show you that first.',
+    firstGo: "Show me what's on",
     error: "Couldn't save. Try again.",
   },
   sign: { mint: 'Mint', yellow: 'Yellow', orange: 'Orange', sky: 'Sky blue', violet: 'Violet', red: 'Red', lime: 'Lime', white: 'White' },
@@ -829,6 +854,8 @@ export const en: Strings = {
   weather,
   tonight,
   signIns,
+  // The Konto tab since 1.47: ./konto.ts
+  konto,
   // Social features: one file per area in ./social (docs/tech/SOCIAL.md).
   social,
   changes,
@@ -845,6 +872,7 @@ export const en: Strings = {
   ask,
   // "Presse & Posts": ./links.ts
   links,
+  guides,
   next: {
     resultTitle: 'We’ll tell you when it’s settled.',
     resultBody: 'One email once it’s decided. Nothing else.',

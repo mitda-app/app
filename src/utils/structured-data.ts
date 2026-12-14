@@ -71,7 +71,7 @@ export function siteLd() {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'Organization', '@id': `${url}#org`, name: 'mitda', url, logo: siteUrl('/apple-touch-icon.png') },
-      { '@type': 'WebSite', name: 'mitda', url, inLanguage: 'de-DE', publisher: { '@id': `${url}#org` } },
+      { '@type': 'WebSite', name: 'mitda', alternateName: ['mit da', 'mitda.de'], url, inLanguage: 'de-DE', publisher: { '@id': `${url}#org` } },
     ],
   };
 }
@@ -88,5 +88,64 @@ export function placeLd(p: PlaceLike) {
     geo: geo(p),
     ...(p.image && { image: [p.image] }),
     ...(p.priceLevel && { priceRange: '€'.repeat(p.priceLevel) }),
+  };
+}
+
+type AuthorLike = { slug: string; name: string; house: boolean; role?: string; bio?: string | null; image?: string | null; link?: string | null };
+type GuideLike = {
+  slug: string;
+  title: string;
+  intro?: string | null;
+  checkedAt: number;
+  author: AuthorLike;
+  rows: ({ kind: 'place'; place: { _id: string; name: string } } | { kind: 'event'; event: { _id: string; title: string } })[];
+};
+
+/** Who writes a list: a `Person` with their profile page (/by/<slug>); the house is an `Organization`. */
+const writer = (a: AuthorLike) => ({
+  '@type': a.house ? 'Organization' : 'Person',
+  name: a.name,
+  url: siteUrl(`/by/${a.slug}`),
+  ...(!a.house && a.role && { jobTitle: a.role }),
+  ...(a.bio && { description: snippet(a.bio, 300) }),
+  ...(a.image && { image: a.image }),
+  ...(a.link && { sameAs: [a.link] }),
+});
+
+/**
+ * schema.org ItemList for a curated list (/lists/<slug>): its entries in the author's order, each pointing at the
+ * place's or event's own page, with who wrote it and when it was last checked. Also typed `CreativeWork`, which is
+ * where `author` and `dateModified` belong.
+ */
+export function guideLd(g: GuideLike) {
+  return {
+    '@context': 'https://schema.org',
+    '@type': ['ItemList', 'CreativeWork'],
+    name: g.title,
+    ...(g.intro && { description: snippet(g.intro, 300) }),
+    url: siteUrl(`/lists/${g.slug}`),
+    inLanguage: 'de-DE',
+    dateModified: new Date(g.checkedAt).toISOString(),
+    author: writer(g.author),
+    numberOfItems: g.rows.length,
+    itemListOrder: 'https://schema.org/ItemListOrderAscending',
+    itemListElement: g.rows.map((r, i) => ({
+      '@type': 'ListItem',
+      position: i + 1,
+      name: r.kind === 'place' ? r.place.name : r.event.title,
+      url: siteUrl(r.kind === 'place' ? `/p/${r.place._id}` : `/e/${r.event._id}`),
+    })),
+  };
+}
+
+/** schema.org ProfilePage for an author (/by/<slug>): the person (or the house) and when one of their lists was last checked. */
+export function authorLd(a: AuthorLike & { guides: { checkedAt: number }[] }) {
+  const checked = Math.max(0, ...a.guides.map((g) => g.checkedAt));
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'ProfilePage',
+    url: siteUrl(`/by/${a.slug}`),
+    ...(checked && { dateModified: new Date(checked).toISOString() }),
+    mainEntity: writer(a),
   };
 }

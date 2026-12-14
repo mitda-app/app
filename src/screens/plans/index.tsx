@@ -11,9 +11,12 @@ import { CLAIM_MS } from '@convex/lib/redeem';
 import { CITY_TZ, EVENING_H, HOUR, NIGHT_CUT_H, wallClock } from '@convex/lib/time';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
-import { cardSurface, SectionHeader } from '@/components/card';
+import { cardSurface } from '@/components/card';
+import { DetailChapter, DetailFooter } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
-import { Appear, skeletonOut, Spotlight, Swap } from '@/components/motion';
+import { GuideRail } from '@/components/guide';
+import { Icon } from '@/components/icon';
+import { Appear, skeletonOut, slide, Spotlight, Swap } from '@/components/motion';
 import { pageContent } from '@/components/page';
 import { Rail } from '@/components/rail';
 import { OfflineMessage, useOffline, VisibleCenter } from '@/components/screen-state';
@@ -21,11 +24,12 @@ import { TitledScreen, useTitleScroll } from '@/components/screen-title';
 import { Skeleton } from '@/components/skeleton';
 import { StaggerIn } from '@/components/stagger-in';
 import { StoryCard } from '@/components/story-card';
+import { StubTile } from '@/components/stub-tile';
 import { ThemedText } from '@/components/themed-text';
-import { colors, control, duration, planCard, space, type, usePoster } from '@/constants/theme';
+import { categoryColor, colors, control, duration, planCard, space, timelineRow, type, usePoster } from '@/constants/theme';
 import { useAge } from '@/hooks/use-age';
+import { useInterests } from '@/hooks/use-interests';
 import { useCity } from '@/hooks/use-city';
-import { useMe } from '@/hooks/use-me';
 import { useNow } from '@/hooks/use-now';
 import { useGate } from '@/hooks/use-nudge';
 import { useSharePlan } from '@/hooks/use-share-plan';
@@ -33,10 +37,11 @@ import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
 import { FeedRow } from '@/screens/feed/event-card';
+import { RAIL_MAX } from '@/screens/feed/use-feed';
 import { CrewTonight, tonightOf, useCrewTonight } from '@/screens/crew/tonight';
 import { queryClock } from '@/utils/clock';
 import { roundHref } from '@/utils/entry';
-import { formatDay, formatShort, formatTime } from '@/utils/format';
+import { formatDay, formatDayOfMonth, formatShort, formatTime, nightKey } from '@/utils/format';
 import { guestToken, rememberedEvenings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { usePlanCount } from '@/utils/plan-tray';
@@ -48,6 +53,7 @@ import { usePlanActions } from './actions';
 import { Again } from './again';
 import { landedOf, rememberOpen } from './fixed';
 import { EveningCard } from './evening-card';
+import { MineTiles, type MineTile } from './mine';
 import { TrayRows } from './tray';
 import { VisitCards } from './visit-card';
 import { perkText } from '@convex/lib/perk';
@@ -59,14 +65,18 @@ const CODES_SHOWN = 5;
 const SAVED_SHOWN = 8;
 const STARTER_SHOWN = 3;
 /** The groups that lived on Konto before Pläne v2; Konto's nudge sends people here (`?focus=people`). */
-const MOVED_FROM_ACCOUNT = ['saved', 'codes', 'crew', 'people'];
-// Crew plans on Pläne; /crew has them all.
-const CREW_PLANS_SHOWN = 3;
+const MOVED_FROM_ACCOUNT = ['mine'];
+// "Demnächst" folds after this many days.
+const WEEK_DAYS = 3;
 // On the `Appear` around a card that grows while it shows (a name, the way home): the card's edge slides with what is below it.
 const cardClip = { borderRadius: cardSurface.borderRadius, borderCurve: cardSurface.borderCurve, overflow: 'hidden' } as const;
 
 const voteHref = (token: string) => ({ pathname: '/v/[token]', params: { token } }) as const;
 const when = (startsAt: number, placeName: string | null) => [formatShort(startsAt), placeName].filter(Boolean).join(' · ');
+// In the week the date tile says the day: the row says the time.
+const at = (startsAt: number, placeName: string | null) => [formatTime(startsAt), placeName].filter(Boolean).join(' · ');
+/** A row of "Demnächst": when, its categories (the date tile's colour), and the row with the tile or its room in front. */
+type Dated = { key: string; startsAt: number; categories: readonly string[]; row: (leading: ReactNode) => ReactNode };
 
 /**
  * Same shape as the content (title, hero card, a group of rows), so loading → content doesn't jump. `starter`: nothing
@@ -81,7 +91,6 @@ function PlansSkeleton({ starter }: { starter: boolean }) {
   ) : (
     <Animated.View exiting={skeletonOut} style={{ gap: pageContent.gap }}>
       <View style={{ gap: space.sm }}>
-        <Skeleton width="40%" height={type.headline.lineHeight} />
         <View style={cardSurface}>
           <View style={{ aspectRatio: planCard.hero, backgroundColor: colors.fill }} />
           <View style={{ padding: space.lg, gap: space.sm }}>
@@ -114,7 +123,6 @@ export function PlansScreen() {
   useTabUse('tabPlans');
   const trayCount = usePlanCount();
   const draft = useSharePlan();
-  const me = useMe();
   const gate = useGate();
   const { age } = useAge();
 
@@ -149,10 +157,14 @@ export function PlansScreen() {
   // Rounds in town with a seat left, for anyone (guests learn only that there are some): hidden when there is none.
   const open = useKept(useQuery(api.rounds.around, { citySlug: slug, now: hour }));
   const follows = useQuery(api.follows.mine, account);
+  // The house's lists (docs/tech/GUIDES.md): ideas for the next plan. Not part of `ready`: they arrive under everything of mine.
+  const guides = useKept(useQuery(api.guides.list, { citySlug: slug, now: hour }), slug)?.house.slice(0, RAIL_MAX);
   const hasCrew = !!crew?.members.length;
   const crewNow = useCrewTonight(hour, hasCrew);
   const actions = usePlanActions();
   const [pastOpen, setPastOpen] = useState(false);
+  const [allWeek, setAllWeek] = useState(false);
+  const [codesOpen, setCodesOpen] = useState(false);
   // `?focus=people` (Konto's "Du suchst deine Crew?"): scroll to what moved here from Konto and light it up once.
   const { focus } = useLocalSearchParams<{ focus?: string }>();
   const scroll = useAnimatedRef<Animated.ScrollView>();
@@ -214,7 +226,7 @@ export function PlansScreen() {
   const starter = ready && fixed.length + asking.length + waiting.length + voting.length + trayCount + savedCount + (evenings?.length ?? 0) === 0;
   const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), starter);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
-  const interests = me && !me.allInterests && me.interests?.length ? me.interests : undefined;
+  const interests = useInterests().ranked;
   const best = (tonight ?? [])
     .map((e) => ({
       e,
@@ -259,11 +271,13 @@ export function PlansScreen() {
           ? t('plans.hero.draft')
           : t('plans.hero.none');
 
-  const fixedRow = (x: Fixed) => (
+  // A thing I am in on, as a row of the week: the date tile (or the room it takes) leads, the row says the time.
+  const fixedRow = (x: Fixed, leading: ReactNode) => (
     <ListRow
       key={x.key}
       accessibilityRole="link"
-      meta={when(x.startsAt, x.placeName)}
+      leading={leading}
+      meta={at(x.startsAt, x.placeName)}
       title={x.title}
       badge={
         x.cancelled
@@ -292,155 +306,252 @@ export function PlansScreen() {
     </Appear>
   );
 
-  // The groups in the order of a plan's life. Each is only there when it has something to show.
+  // A chapter of the tab: the same title as on an event or place page, more room above it than below.
+  const chapter = (title: string, body: ReactNode, accessory?: ReactNode) => (
+    <View style={{ gap: pageContent.gap }}>
+      <DetailChapter title={title} accessory={accessory} />
+      {body}
+    </View>
+  );
+
+  // Who of the crew is out tonight, with my own switch (or "Bin daheim" late at night). It belongs to the evening: under
+  // the hero when that is tonight, else at the head of the week. Only with a crew: alone it says nothing.
+  const crewBlock = hasCrew && crewNow.out && crewNow.upcoming ? <CrewTonight out={crewNow.out} upcoming={[]} tonight={tonightEvent} /> : null;
+  const crewWithHero = !!next && isTonight(next.startsAt, now, CITY_TZ);
+
+  // "Demnächst": everything dated that is not the hero, as one list by day (the place page's "Was läuft"): my other
+  // plans and rounds, the rounds that wait for the host, the crew's plans and the rounds in town with a seat left.
+  const mineIds = new Set(fixed.map((x) => x._id));
+  const openRounds = open && open.viewer !== 'guest' && open.viewer !== 'noAge' ? open.rounds : [];
+  const dated: Dated[] = [
+    ...later.map((x) => ({ key: `f${x.key}`, startsAt: x.startsAt, categories: x.categories, row: (leading: ReactNode) => fixedRow(x, leading) })),
+    ...waiting.map((r) => ({
+      key: `w${r._id}`,
+      startsAt: r.startsAt,
+      categories: r.categories,
+      row: (leading: ReactNode) => (
+        <ListRow
+          key={r._id}
+          accessibilityRole="link"
+          leading={leading}
+          meta={at(r.startsAt, r.placeName)}
+          title={r.title}
+          badge={{ label: t(r.cancelled ? 'event.cancelled' : 'social.rounds.pending'), tone: 'muted' }}
+          onPress={() => router.push(roundHref(r._id))}
+        />
+      ),
+    })),
+    // The crew's plans that are not mine already: there my own row says it.
+    ...(crewNow.upcoming ?? [])
+      .filter((p) => !mineIds.has(p.eventId))
+      .map((p) => ({
+        key: `c${p.eventId}`,
+        startsAt: p.startsAt,
+        // Older backends send no categories: the tile takes the brand's pink then.
+        categories: p.categories ?? [],
+        row: (leading: ReactNode) => (
+          <ListRow
+            key={p.eventId}
+            accessibilityRole="link"
+            leading={leading}
+            meta={at(p.startsAt, p.placeName)}
+            title={p.title}
+            subtitle={t('social.crew.going', { who: people(p.names), count: p.names.length })}
+            onPress={() => router.push(`/e/${p.eventId}` as Href)}
+          />
+        ),
+      })),
+    ...openRounds.map((r) => ({
+      key: `o${r._id}`,
+      startsAt: r.startsAt,
+      categories: r.categories ?? [],
+      row: (leading: ReactNode) => (
+        <ListRow
+          key={r._id}
+          accessibilityRole="link"
+          leading={leading}
+          meta={at(r.startsAt, r.placeName)}
+          title={r.title}
+          subtitle={[r.people > 1 ? t('social.rounds.title', { name: r.host, count: r.people - 1 }) : r.host, t('social.rounds.spots', { count: r.spotsLeft })].join(' · ')}
+          badge={r.crew ? { label: t('social.rounds.crewBadge'), tone: 'muted' } : undefined}
+          onPress={() => router.push(roundHref(r._id))}
+        />
+      ),
+    })),
+  ].sort((a, b) => a.startsAt - b.startsAt);
+  // One date tile per night (a club night after midnight is still that evening), in the colour of its first event.
+  const days: { key: string; items: Dated[] }[] = [];
+  for (const d of dated) {
+    const k = nightKey(d.startsAt);
+    const last = days[days.length - 1];
+    if (last?.key === k) last.items.push(d);
+    else days.push({ key: k, items: [d] });
+  }
+  // Long weeks fold after three days, with the same row that opens them again as a place page's events.
+  const weekFolded = days.length > WEEK_DAYS + 1 && !allWeek;
+  const shownDays = weekFolded ? days.slice(0, WEEK_DAYS) : days;
+  // A guest, or nobody's age yet, only learns that there are rounds: one row that asks first.
+  const openAsk =
+    open?.has && open.viewer === 'guest' ? (
+      <ListRow key="openAsk" icon="group" title={t('social.rounds.aroundHas')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} onPress={() => gate('round')} />
+    ) : open?.has && open.viewer === 'noAge' ? (
+      <ListRow key="openAsk" icon="group" title={t('social.rounds.aroundHas')} subtitle={t('social.rounds.ageHint')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} href={'/age?from=round' as Href} />
+    ) : null;
+
+  // Each code reopens its screen: a claim to activate, live while it counts down, a receipt after. A claim runs CLAIM_MS
+  // from `time` (the row has no `claimedUntil`); the query takes the hour, so claims that ran out since are dropped here.
+  const shownCodes = (codes ?? []).filter((r) => !r.claimed || r.time + CLAIM_MS > now).slice(0, CODES_SHOWN);
+  const claimed = shownCodes.find((r) => r.claimed);
+  const crewNames = (crew?.members ?? []).map((m) => m.name);
+  // "Deins": what is kept here, one tile each, only the ones with something in them. Signed out, Crew and Folge ich
+  // show too: their pages ask for the sign-in themselves.
+  const tiles: MineTile[] = [
+    ...(savedCount > 0 ? [{ key: 'saved', label: t('plans.saved'), icon: 'saved' as const, count: savedCount, line: saved[0]?.title, onPress: () => router.push('/saved' as Href) }] : []),
+    ...(shownCodes.length > 0
+      ? [
+          {
+            key: 'codes',
+            label: t('plans.codes', { count: shownCodes.length }),
+            icon: 'deal' as const,
+            count: shownCodes.length,
+            // A claim waiting to be activated is the one thing here that runs out: the tile is ink and says until when.
+            line: claimed ? t('redeem.mineClaimed', { time: formatTime(claimed.time + CLAIM_MS) }) : [perkText(shownCodes[0].perk), shownCodes[0].placeName].filter(Boolean).join(' · '),
+            on: !!claimed,
+            // One code opens; several fold out under the tiles.
+            onPress: () => (shownCodes.length === 1 ? router.push(`/redeem/${shownCodes[0]._id}` as Href) : setCodesOpen(!codesOpen)),
+          },
+        ]
+      : []),
+    ...(!isAuthenticated || crew
+      ? [{ key: 'crew', label: t('social.crew.strip'), icon: 'crew' as const, lead: hasCrew ? <AvatarStack names={crewNames} size="sm" max={3} /> : undefined, line: hasCrew ? people(crewNames) : t('plans.crewHint'), onPress: () => router.push('/crew' as Href) }]
+      : []),
+    ...(!isAuthenticated || follows
+      ? [{ key: 'following', label: t('plans.following'), icon: 'following' as const, count: follows?.length || undefined, line: follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint'), onPress: () => router.push('/following' as Href) }]
+      : []),
+  ];
+
+  // The chapters in the order someone asks them: what is next, what waits on me, what is collected, what runs, what is
+  // coming, then what I keep here and the small print. Each is only there when it has something to show.
   const groups: { key: string; node: ReactNode }[] = [];
   const group = (key: string, show: boolean, node: () => ReactNode) => show && groups.push({ key, node: node() });
 
-  group('next', fixed.length > 0, () => (
+  group('next', !!next, () => (
     <View style={{ gap: space.sm }}>
-      <SectionHeader title={t('plans.next')} />
-      {next ? (
-        // Keyed: when another thing becomes the next one, the cards cross-fade.
-        <Appear key={next.key} style={cardClip}>
-          <NextCard item={next} now={now} celebrate={landed.includes(next.key)} />
-        </Appear>
-      ) : null}
-      {later.length > 0 ? (
-        <Appear>
-          <Section>{later.map(fixedRow)}</Section>
-        </Appear>
-      ) : null}
-    </View>
-  ));
-
-  group('evenings', !!evenings?.length, () => (
-    <View style={{ gap: space.sm }}>
-      <SectionHeader title={t('eveningPage.mine')} />
-      <Rail>
-        {evenings!.map((e) => (
-          <EveningCard key={e.token} evening={e} />
-        ))}
-      </Rail>
-    </View>
-  ));
-
-  // Who of the crew is out tonight and what they have planned, with my own switch. Only with a crew: alone it says nothing.
-  group('crew', hasCrew && !!crewNow.out && !!crewNow.upcoming, () => (
-    <View style={{ gap: space.sm }}>
-      <SectionHeader title={t('plans.crew')} accessory={<Button variant="plain" label={t('plans.crewAll')} accessibilityLabel={t('social.crew.title')} onPress={() => router.push('/crew' as Href)} />} />
-      <CrewTonight out={crewNow.out!} upcoming={crewNow.upcoming!} tonight={tonightEvent} max={CREW_PLANS_SHOWN} />
+      {/* Keyed: when another thing becomes the next one, the cards cross-fade. */}
+      <Appear key={next!.key} style={cardClip}>
+        <NextCard item={next!} now={now} celebrate={landed.includes(next!.key)} />
+      </Appear>
+      {crewWithHero && crewBlock ? <Appear>{crewBlock}</Appear> : null}
     </View>
   ));
 
   // Everything that waits on me, and nothing else: my vote that is ready to fix, who wants into my rounds, a vote I
   // have not answered. No count and no "all done": answered, the group is simply gone on the next visit.
-  group('needs', toFix.length + asking.length + toAnswer.length > 0, () => (
-    <View style={{ gap: space.sm }}>
-      <SectionHeader title={t('plans.needs')} />
-      {toFix.map(voteCard)}
-      {asking.length > 0 ? (
-        <Appear>
-          <Section>
-            {asking.map((r) => (
-              <ListRow
-                key={r._id}
-                accessibilityRole="link"
-                meta={when(r.startsAt, r.placeName)}
-                title={r.title}
-                // Filled: someone is waiting for your answer.
-                badge={{
-                  label: t('social.rounds.requests', { count: r.requests }),
-                  tone: 'default',
-                }}
-                onPress={() => router.push(roundHref(r._id))}
-              />
-            ))}
-          </Section>
-        </Appear>
-      ) : null}
-      {toAnswer.map(voteCard)}
-    </View>
-  ));
+  group('needs', toFix.length + asking.length + toAnswer.length > 0, () =>
+    chapter(
+      t('plans.needs'),
+      <View style={{ gap: space.sm }}>
+        {toFix.map(voteCard)}
+        {asking.length > 0 ? (
+          <Appear>
+            <Section>
+              {asking.map((r) => (
+                <ListRow
+                  key={r._id}
+                  accessibilityRole="link"
+                  meta={when(r.startsAt, r.placeName)}
+                  title={r.title}
+                  // Filled: someone is waiting for your answer.
+                  badge={{
+                    label: t('social.rounds.requests', { count: r.requests }),
+                    tone: 'default',
+                  }}
+                  onPress={() => router.push(roundHref(r._id))}
+                />
+              ))}
+            </Section>
+          </Appear>
+        ) : null}
+        {toAnswer.map(voteCard)}
+      </View>,
+    ),
+  );
 
   // What is collected for the next vote, item by item (W17), with "Wer ist mitda?" under it.
-  group('tray', trayCount > 0, () => <TrayRows draft={draft} hour={hour} />);
+  group('tray', trayCount > 0, () => <TrayRows draft={draft} />);
 
-  group('running', answered.length + waiting.length > 0, () => (
-    <View style={{ gap: space.sm }}>
-      <SectionHeader title={t('plans.running')} />
-      {answered.map(voteCard)}
-      {waiting.length > 0 ? (
-        <Appear>
+  // Votes I have answered: they still run, live.
+  // Under them, what happens next: the account hears when it is fixed. A guest gets that as the row's offer (the
+  // sign-in sheet), so the page keeps its shape at sign-in (mock-up signup-rework-2.html, 3b).
+  group('running', answered.length > 0, () =>
+    chapter(
+      t('plans.running'),
+      <View style={{ gap: space.sm }}>
+        {answered.map(voteCard)}
+        {isAuthenticated ? (
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {t('plans.willTell')}
+          </ThemedText>
+        ) : (
           <Section>
-            {waiting.map((r) => (
-              <ListRow
-                key={r._id}
-                accessibilityRole="link"
-                meta={when(r.startsAt, r.placeName)}
-                title={r.title}
-                badge={{
-                  label: t(r.cancelled ? 'event.cancelled' : 'social.rounds.pending'),
-                  tone: 'muted',
-                }}
-                onPress={() => router.push(roundHref(r._id))}
-              />
-            ))}
+            <ListRow icon="bell" title={t('plans.tellMe')} accessory="chevron" onPress={() => gate('vote')} />
           </Section>
-        </Appear>
-      ) : null}
-    </View>
-  ));
+        )}
+      </View>,
+    ),
+  );
 
-  // Rounds that still take people: useful to someone with nothing planned and nobody to go with (PRODUCT §7.2).
-  group('open', !!open?.has, () => (
-    <Section title={t('social.rounds.heading')}>
-      {open!.viewer === 'guest' ? (
-        <ListRow icon="group" title={t('social.rounds.aroundHas')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} onPress={() => gate('round')} />
-      ) : open!.viewer === 'noAge' ? (
-        <ListRow icon="group" title={t('social.rounds.aroundHas')} subtitle={t('social.rounds.ageHint')} accessory="chevron" accessibilityLabel={`${t('social.rounds.aroundHas')} ${t('social.rounds.join')}`} href={'/age?from=round' as Href} />
-      ) : (
-        open!.rounds.map((r) => (
-          // Live: a round that fills up or closes fades, the ones below slide.
-          <Appear key={r._id}>
-            <ListRow
-              accessibilityRole="link"
-              leading={<AvatarStack names={[r.host]} />}
-              meta={when(r.startsAt, r.placeName)}
-              title={r.title}
-              subtitle={[r.people > 1 ? t('social.rounds.title', { name: r.host, count: r.people - 1 }) : r.host, t('social.rounds.spots', { count: r.spotsLeft })].join(' · ')}
-              badge={r.crew ? { label: t('social.rounds.crewBadge'), tone: 'muted' } : undefined}
-              onPress={() => router.push(roundHref(r._id))}
-            />
-          </Appear>
-        ))
-      )}
-    </Section>
-  ));
+  group('week', dated.length > 0 || !!openAsk || (!!crewBlock && !crewWithHero), () =>
+    chapter(
+      t('plans.week'),
+      <View style={{ gap: space.sm }}>
+        {!crewWithHero && crewBlock ? <Appear>{crewBlock}</Appear> : null}
+        {dated.length > 0 || openAsk ? (
+          <Animated.View layout={slide}>
+            <Section>
+              {shownDays.flatMap((d) =>
+                d.items.map((x, i) =>
+                  x.row(i === 0 ? <StubTile caption={formatDay(x.startsAt)} big={formatDayOfMonth(x.startsAt)} color={categoryColor(d.items[0].categories).soft} /> : <View style={{ width: timelineRow.thumb }} />),
+                ),
+              )}
+              {days.length > WEEK_DAYS + 1 ? (
+                <ListRow
+                  key="all"
+                  icon="calendar"
+                  title={weekFolded ? t('plans.weekAll', { count: dated.length }) : t('plans.weekFewer')}
+                  expanded={!weekFolded}
+                  accessory={null}
+                  trailing={
+                    <View style={{ transform: [{ rotate: weekFolded ? '0deg' : '180deg' }] }}>
+                      <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
+                    </View>
+                  }
+                  onPress={() => setAllWeek(weekFolded)}
+                />
+              ) : null}
+              {openAsk}
+            </Section>
+          </Animated.View>
+        ) : null}
+      </View>,
+    ),
+  );
 
-  group('saved', savedCount > 0, () => (
-    <View style={{ gap: space.sm }}>
-      {saved.length > 0 ? (
-        <>
-          <SectionHeader title={t('plans.saved')} accessory={<Button variant="plain" label={t('plans.savedAll')} accessibilityLabel={t('social.lists.mine')} onPress={() => router.push('/saved' as Href)} />} />
-          <Rail>
-            {saved.map((item) => (
-              <RailPoster key={item._id} item={item} />
-            ))}
-          </Rail>
-        </>
-      ) : (
-        // Saved things, but none to picture (all over or taken down): still one tap to the lists.
-        <Section title={t('plans.saved')}>
-          <ListRow icon="saved" title={t('plans.savedCount', { count: savedCount })} href={'/saved' as Href} />
-        </Section>
-      )}
-    </View>
-  ));
+  group('evenings', !!evenings?.length, () =>
+    chapter(
+      t('eveningPage.mine'),
+      <Rail>
+        {evenings!.map((e) => (
+          <EveningCard key={e.token} evening={e} />
+        ))}
+      </Rail>,
+    ),
+  );
 
   group('starter', starter, () => (
-    <View style={{ gap: space.lg }}>
+    <View style={{ gap: pageContent.gap }}>
       {/* Nothing planned yet: the crew asks, with the two ways in. */}
-      <StoryCard crew={['sleepy']} align="start" title={t('plans.emptyTitle')} body={t('plans.empty')}>
+      <StoryCard crew={['mushroom']} align="start" title={t('plans.emptyTitle')} body={t('plans.empty')}>
         <View
           style={{
             flexDirection: 'row',
@@ -454,69 +565,53 @@ export function PlansScreen() {
         </View>
       </StoryCard>
       {picks.length > 0 ? (
-        <Appear style={{ gap: space.sm }}>
+        <Appear>
           {/* After midnight the feed's word for what is left of the night. */}
-          <SectionHeader title={t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.range.lateNight' : 'plans.tonight')} />
-          {/* One pick alone: the feed's row, not a rail with nothing beside it. */}
-          {best.length === 1 ? (
-            <FeedRow item={best[0]} age={age} />
-          ) : (
-            <Rail>
-              {picks.map((item) => (
-                <RailPoster key={item._id} item={item} />
-              ))}
-            </Rail>
+          {chapter(
+            t(wallClock(now, CITY_TZ).h < NIGHT_CUT_H ? 'feed.range.lateNight' : 'plans.tonight'),
+            // One pick alone: the feed's row, not a rail with nothing beside it.
+            best.length === 1 ? (
+              <FeedRow item={best[0]} age={age} />
+            ) : (
+              <Rail>
+                {picks.map((item) => (
+                  <RailPoster key={item._id} item={item} />
+                ))}
+              </Rail>
+            ),
           )}
         </Appear>
       ) : null}
-      {/* Voted in the browser, then got the app: the link from the chat brings that vote here (CONVERSION.md "Link einfügen"). Last, so it is in nobody's way; not on the web, where the person is in the browser. */}
-      {process.env.EXPO_OS === 'web' ? null : (
-        <Section>
-          <ListRow accessibilityRole="button" icon="link" title={t('planTab.link')} subtitle={t('planTab.linkHint')} onPress={() => router.push('/plan-link' as Href)} />
-        </Section>
-      )}
     </View>
   ));
 
-  // Each row reopens its screen: a claim to activate, live while it counts down, a receipt after. A claim runs CLAIM_MS
-  // from `time` (the row has no `claimedUntil`); the query takes the hour, so claims that ran out since are dropped here.
-  const shownCodes = codes?.filter((r) => !r.claimed || r.time + CLAIM_MS > now);
-  group('codes', !!shownCodes?.length, () => (
-    <Section title={t('redeem.mine')}>
-      {shownCodes!.slice(0, CODES_SHOWN).map((r) => (
-        <ListRow
-          key={r._id}
-          icon="deal"
-          accessibilityRole="link"
-          title={perkText(r.perk)}
-          subtitle={[r.placeName, r.claimed ? t('redeem.mineClaimed', { time: formatTime(r.time + CLAIM_MS) }) : formatShort(r.time)].filter(Boolean).join(' · ')}
-          onPress={() => router.push(`/redeem/${r._id}` as Href)}
-        />
-      ))}
-    </Section>
-  ));
+  group('mine', tiles.length > 0, () =>
+    chapter(
+      t('plans.mine'),
+      <View style={{ gap: space.sm }}>
+        <MineTiles tiles={tiles} />
+        {codesOpen && shownCodes.length > 1 ? (
+          <Appear>
+            <Section>
+              {shownCodes.map((r) => (
+                <ListRow
+                  key={r._id}
+                  icon="deal"
+                  accessibilityRole="link"
+                  title={perkText(r.perk)}
+                  subtitle={[r.placeName, r.claimed ? t('redeem.mineClaimed', { time: formatTime(r.time + CLAIM_MS) }) : formatShort(r.time)].filter(Boolean).join(' · ')}
+                  onPress={() => router.push(`/redeem/${r._id}` as Href)}
+                />
+              ))}
+            </Section>
+          </Appear>
+        ) : null}
+      </View>,
+    ),
+  );
 
-  // Quiet doors at the bottom. Signed out they show too: the page opens and asks for the sign-in itself.
-  group('people', !isAuthenticated || (!!crew && !!follows), () => (
-    <Section>
-      {/* With a crew its group above has the way in ("Alle"). */}
-      {hasCrew ? null : (
-        <ListRow
-          accessibilityRole="link"
-          icon="crew"
-          title={t('social.crew.strip')}
-          subtitle={t('plans.crewHint')}
-          onPress={() => router.push('/crew' as Href)}
-        />
-      )}
-      <ListRow
-        accessibilityRole="link"
-        icon="following"
-        title={t('plans.following')}
-        subtitle={follows?.length ? people(follows.map((p) => p.name)) : t('plans.followingHint')}
-        onPress={() => router.push('/following' as Href)}
-      />
-    </Section>
+  group('guides', !!guides?.length, () => (
+    <Appear>{chapter(t('guides.rail'), <GuideRail guides={guides!} play={focused} />, <Button variant="plain" label={t('guides.all')} href={'/lists' as Href} />)}</Appear>
   ));
 
   group('past', past.length > 0, () => (
@@ -549,6 +644,28 @@ export function PlansScreen() {
         </Appear>
       ) : null}
     </View>
+  ));
+
+  // The small print, together at the end: the vote link from the chat (an empty tab only, and not on the web, where
+  // the person is in the browser) and, for a guest with plans, what an account adds.
+  const linkHere = starter && process.env.EXPO_OS !== 'web';
+  const signInHint = plans !== undefined && plans.length > 0 && !isAuthenticated;
+  group('footer', linkHere || signInHint, () => (
+    <DetailFooter>
+      {linkHere ? (
+        <>
+          <ThemedText variant="caption" tone="secondaryLabel">
+            {t('planTab.linkHint')}
+          </ThemedText>
+          <Button variant="plain" icon="link" label={t('planTab.link')} onPress={() => router.push('/plan-link' as Href)} style={{ alignSelf: 'flex-start', paddingHorizontal: 0 }} />
+        </>
+      ) : null}
+      {signInHint ? (
+        <ThemedText variant="caption" tone="secondaryLabel">
+          {t(process.env.EXPO_OS === 'web' ? 'plans.signInHintWeb' : 'plans.signInHint')}
+        </ThemedText>
+      ) : null}
+    </DetailFooter>
   ));
 
   const spotKeys = focus === 'people' ? groups.filter((g) => MOVED_FROM_ACCOUNT.includes(g.key)).map((g) => g.key) : [];
@@ -613,14 +730,6 @@ export function PlansScreen() {
             ))
           )}
 
-          {ready && plans.length > 0 && !isAuthenticated ? (
-            // Comes with the first plan and goes with the last: it fades, and slides with the groups above it.
-            <Appear>
-              <ThemedText variant="caption" tone="secondaryLabel">
-                {t(process.env.EXPO_OS === 'web' ? 'plans.signInHintWeb' : 'plans.signInHint')}
-              </ThemedText>
-            </Appear>
-          ) : null}
         </Animated.ScrollView>
       )}
     </TitledScreen>

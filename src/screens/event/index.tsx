@@ -13,6 +13,7 @@ import { useAddToCalendar } from '@/components/add-to-calendar';
 import { Button } from '@/components/button';
 import { DealBox, useDealClaim } from '@/components/deal-box';
 import { FactChips, type TagKey } from '@/components/facts';
+import { GuidesOn, GuideTip } from '@/components/guide';
 import { CancelledLine, DecisionLine, DetailAction, DetailActions, DetailChapter, DetailEyebrow, DetailFooter, DetailMissing, DetailPage, DetailSkeleton, detailStickers, heroOf } from '@/components/detail';
 import { ListRow, Section } from '@/components/form';
 import { IconButton } from '@/components/icon-button';
@@ -252,6 +253,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
         )}
       </DetailActions>
 
+      {/* The house's one line on the evening, right where the page is decided (docs/tech/GUIDES.md). */}
+      {live && event.tip ? <GuideTip tip={event.tip} /> : null}
+
       {/* The deal is the reason to go as a group: the page's one coloured block, before any chapter. */}
       {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
@@ -288,6 +292,9 @@ function Content({ event }: { event: NonNullable<FunctionReturnType<typeof api.e
 
       {/* After the event: the last connection home (docs/tech/TRANSIT.md). Events without an end count as 3 h. */}
       {live && place ? <WayHome chapter from={place} after={endOf(event)} end={event.endsAt ?? undefined} title={event.title} target={`/e/${event._id}`} footerCredit={false} /> : null}
+
+      {/* "Steht auf": the curated lists that hold it. */}
+      <GuidesOn kind="event" id={event._id} />
 
       <LinkRail eventId={event._id} />
 

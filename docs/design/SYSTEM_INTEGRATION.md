@@ -18,7 +18,7 @@ Expo Go is enough for the baseline. **Widgets and Live Activities require a deve
 | **In-app map** | Discover map view (PRODUCT §6) | `expo-maps` (Apple Maps on iOS, Google Maps on Android) | Native map, native annotations |
 | **Context menus + previews** | Every feed card, place/event links | `Link.Menu`, `Link.Preview` (Expo Router) | Actions: Teilen, Zum Plan, In Karten öffnen, Kalender |
 | **Haptics** | See [MOTION.md](MOTION.md#5-haptics) | `expo-haptics` | |
-| **Push notifications** | Four kinds, each with a switch in Einstellungen: Wochenend-Drop, Pläne und Runden, Places und Events, Der Morgen danach (see "Push kinds" below) | `expo-notifications` | Ask for permission **in context** (after the first plan is shared, a switch in Einstellungen, *Folgen*, or "Sag mir Bescheid" on `/drop` before the Drop is out), never on first launch. A foreground handler shows banners; the notification icon and colour come from the `expo-notifications` plugin in `app.json`. Rich notification with image for the Drop. |
+| **Push notifications** | Five kinds, each with a switch in Konto → Mitteilungen: Wochenend-Drop, Pläne und Runden, Places und Events, Der Morgen danach, Neues von mitda (see "Push kinds" below) | `expo-notifications` | Ask for permission **in context** (after the first plan is shared, a switch in Einstellungen, *Folgen*, or "Sag mir Bescheid" on `/drop` before the Drop is out), never on first launch. A foreground handler shows banners; the notification icon and colour come from the `expo-notifications` plugin in `app.json`. Rich notification with image for the Drop. |
 | **Deep / universal links** | `/e/:id`, `/p/:id`, vote links | Expo Router + iOS Associated Domains + Android App Links | Links open the app if installed, else the web page. Already route-based. |
 | **Predictive back** | Off (Android) | `android.predictiveBackGestureEnabled: false` | React Native 0.88 registers its back callback only on Android 16+, so with the flag on, back left the app on Android 13–15. Turn it on only after that is fixed. |
 | **Edge-to-edge** | Everywhere (Android) | Default in SDK 58 / target SDK 36 | No opt-out exists; pad with insets |
@@ -32,13 +32,14 @@ Expo Go is enough for the baseline. **Widgets and Live Activities require a deve
 
 Every push carries one kind (`SendKind` in `convex/lib/pushKinds.ts`; the text's entry in `convex/lib/notify.ts` names it), and the server checks it against the person's switches before sending (`wants`, in `notify.recipients`).
 
-| Kind | Switch in Einstellungen | What comes | Stored |
+| Kind | Switch in Konto → Mitteilungen | What comes | Stored |
 |---|---|---|---|
 | `drop` | Wochenend-Drop · "Donnerstags um 17:00: 5 Tipps fürs Wochenende." | The region's Drop | `users.dropOptIn`, opt-in as before (unset = off) |
 | `plans` | Pläne und Runden · "Stimmen, Zusagen, deine Crew und Änderungen an deinen Plänen." | Votes and results, round requests and answers, quick messages, crew pushes, changes to an event you planned, voted for or have a round at | `users.pushOff` without `plans` (unset = on) |
 | `places` | Places und Events · "Neues von dem, was du merkst und dem du folgst." | Folgen news, changes to an event you only saved | `users.pushOff` without `places` |
 | `morning` | Der Morgen danach · "Wie war's gestern?" | The 11:00 question ([VISITS.md](../tech/VISITS.md)) | `users.pushOff` without `morning` |
-| `default` | none | A venue's activity (Mein Place), admin alerts | — |
+| `news` | Neues von mitda · "Selten: große Abende, Feste und was neu ist." | An announcement to guests, when it has its push switched on ([ANNOUNCEMENTS.md](../tech/ANNOUNCEMENTS.md)) | `users.pushOff` without `news` |
+| `default` | none | A venue's activity (Mein Place), an announcement to venues, admin alerts | — |
 
 The Heimweg reminder is none of these: it has its own switch at the event and belongs to the device ([TRANSIT.md](../tech/TRANSIT.md)). No copy promises that anything "always" arrives. Deliberate (owner): round requests and answers and a cancelled or moved event you planned ride with "Pläne und Runden" and are silent, by push and by mail, while that switch is off; an open request stays visible in the Pläne tab's "Braucht dich".
 

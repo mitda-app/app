@@ -1,4 +1,4 @@
-// The public site: start page (/hallo), about (/about), venues (/for-places). docs/tech/SITE.md.
+// The public site: start page (/hello), about (/about), venues (/for-places). docs/tech/SITE.md.
 // Voice: .agents/product-marketing.md. Guests are "du", venues are "Sie". Every claim here is something the app does
 // today or the partner terms say (src/screens/legal): change the product or the terms, change the line.
 export const de = {
@@ -109,7 +109,33 @@ export const de = {
   },
   venueBand: { eyebrow: 'Für Bars, Cafés und andere Places', title: 'Ihr Dienstag ist leer.\nUnsere Gruppen haben Zeit.', link: 'So funktioniert’s für Sie', cta: 'Place eintragen' },
   closing: { title: 'Bist du mitda?', cta: 'Ja, zeig mal.' },
-  // Before launch: the start page's action and /warteliste (src/screens/site/waitlist.tsx, convex/waitlist.ts).
+  // Curated lists on the web (src/screens/site/guides.tsx; mock-up docs/design/mockups/listen-tipp-autoren.html, frames 7-10).
+  // The lists' own sentences come from the backend, in German. Words shared with the app: src/i18n/guides.ts.
+  lists: {
+    bandTitle: 'Frag die, die jeden Abend da sind.',
+    bandBody: 'Leute aus der Stadt schreiben auf, wohin sie selbst gehen. Kein Place bezahlt für einen Platz.',
+    indexTitle: 'Wohin in %{city}?',
+    by: 'Von %{name}',
+    checked: 'Zuletzt geprüft am %{date}',
+    checkedShort: 'Geprüft am %{date}',
+    who: 'Wer schreibt hier',
+    allBy: 'Alle Listen von %{name}',
+    writes: 'Schreibt für mitda',
+    listsBy: 'Listen von %{name}',
+    cta: {
+      title: 'Und wohin geht ihr?',
+      body: 'Schick die Liste in eure Gruppe und lasst abstimmen. Ohne Konto, ohne App.',
+      go: 'Abstimmung starten',
+      soon: 'Mit mitda schickst du so eine Liste in eure Gruppe und ihr stimmt ab. Bald im App Store und bei Google Play.',
+    },
+    meta: {
+      indexTitle: 'Listen für %{city} · mitda',
+      indexBody: 'Wohin in %{city}? Listen von Leuten aus der Stadt und von der Redaktion, jeder Eintrag mit einem Satz, warum.',
+      listBody: '%{title}: eine Liste von %{name}, jeder Eintrag mit einem Satz, warum.',
+      authorBody: '%{name} schreibt für mitda auf, wohin es sich in %{city} lohnt. Kein Place bezahlt für einen Platz auf einer Liste.',
+    },
+  },
+  // Before launch: the start page's action and /waitlist (src/screens/site/waitlist.tsx, convex/waitlist.ts).
   wait: {
     soon: 'Bald im App Store und bei Google Play.',
     label: 'Deine E-Mail-Adresse',
@@ -284,7 +310,7 @@ export const de = {
       },
     },
   },
-  // /hallo/creator (src/screens/site/creator.tsx): the video guide we send to creators and local pages, linked from nowhere.
+  // /hello/creator (src/screens/site/creator.tsx): the video guide we send to creators and local pages, linked from nowhere.
   creator: {
     pageTitle: 'Für Creator',
     title: 'Zeig Chemnitz, was los ist.',
@@ -321,7 +347,7 @@ export const de = {
     },
     closing: { title: 'Noch Fragen?', body: 'Schreib uns, wir antworten schnell.' },
   },
-  // /hallo/testflight (src/screens/site/testflight.tsx): the iPhone beta, for testers we send the link to.
+  // /hello/testflight (src/screens/site/testflight.tsx): the iPhone beta, for testers we send the link to.
   beta: {
     droid: {
       pageTitle: 'Android-Beta',
@@ -474,6 +500,30 @@ export const en: typeof de = {
   },
   venueBand: { eyebrow: 'For bars, cafés and cultural places', title: 'Your Tuesday is empty.\nOur groups have time.', link: 'How it works for you', cta: 'Add your Place' },
   closing: { title: 'Are you mitda?', cta: 'Yes, show me.' },
+  lists: {
+    bandTitle: 'Ask the ones who are there every night.',
+    bandBody: 'People from town write down where they go themselves. No Place pays for a spot.',
+    indexTitle: 'Where to in %{city}?',
+    by: 'By %{name}',
+    checked: 'Last checked on %{date}',
+    checkedShort: 'Checked on %{date}',
+    who: 'Who’s writing',
+    allBy: 'All lists by %{name}',
+    writes: 'Writes for mitda',
+    listsBy: 'Lists by %{name}',
+    cta: {
+      title: 'And where are you going?',
+      body: 'Send the list to your group and let them vote. No account, no app.',
+      go: 'Start a vote',
+      soon: 'With mitda you send a list like this to your group and vote. Soon on the App Store and Google Play.',
+    },
+    meta: {
+      indexTitle: 'Lists for %{city} · mitda',
+      indexBody: 'Where to in %{city}? Lists by people from town and by the editors, every entry with one sentence on why.',
+      listBody: '%{title}: a list by %{name}, every entry with one sentence on why.',
+      authorBody: '%{name} writes down for mitda where it is worth going in %{city}. No Place pays for a spot on a list.',
+    },
+  },
   wait: {
     soon: 'Coming soon to the App Store and Google Play.',
     label: 'Your email address',

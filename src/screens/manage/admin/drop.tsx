@@ -8,110 +8,35 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { DAY } from '@convex/lib/time';
 import { Button } from '@/components/button';
-import { DateTimeField, Field, ListRow, Section, type BadgeSpec } from '@/components/form';
+import { DateTimeField, Field, Section, type BadgeSpec } from '@/components/form';
 import { Icon } from '@/components/icon';
 import { slide } from '@/components/motion';
 import { Message } from '@/components/screen-state';
-import { Sheet, SheetHost } from '@/components/sheet';
 import { ThemedText } from '@/components/themed-text';
 import { colors, space } from '@/constants/theme';
 import { useCity } from '@/hooks/use-city';
-import { useKept } from '@/hooks/use-kept';
 import { useRun } from '@/hooks/use-run';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { enArg, englishShown, NO_EDITS, type EnEdits } from '@/utils/drop-english';
-import { formatLong, formatShort, formatStamp } from '@/utils/format';
+import { formatLong, formatStamp } from '@/utils/format';
 
 import { Actions, NotFound, SegmentedRow } from '../page';
-import { AdminScreen, dots, ItemRow, ListOrDetail, ListSkeleton, MoreRow, SearchField, StaggerRow, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
+import { AdminScreen, ItemRow, ListOrDetail, ListSkeleton, MoreRow, StaggerRow, Submit, ThumbIcon, useSelection, useShown, type PaneProps } from './panes';
+import { Candidates, keyOf, PickCount, pickOf, PickRow, PickSheet, type Picked } from './picks';
 
 type Drop = NonNullable<FunctionReturnType<typeof api.drop.adminGet>>;
-type DropPick = { kind: 'event' | 'place'; id: string; blurb: string; title: string | null; startsAt: number | null; placeName: string | null; missing: boolean };
-type Candidate = FunctionReturnType<typeof api.drop.candidates>[number];
+type DropPick = Picked & { blurb: string };
 type Status = Drop['status'];
 
 const MAX_PICKS = 7; // convex/lib/drop.ts
 const WEEK = 7 * DAY;
-const SHOWN_CANDIDATES = 12;
 
 const statusBadge = (status: Status): BadgeSpec => ({ label: t(`manage.admin.dropStatus.${status}`), tone: status === 'scheduled' ? 'default' : 'muted' });
-const when = (pick: { startsAt: number | null; placeName: string | null }) =>
-  [pick.startsAt != null && formatShort(pick.startsAt), pick.placeName].filter(Boolean).join(' · ') || undefined;
 
 /** A drop's state in a sentence: a draft and the day it is meant for, when it goes out, or when it went out. */
 const stateLine = (status: Status, publishAt: number) => t(`manage.more.drop.state.${status}`, { date: formatStamp(publishAt) });
 const STATE_ICON = { draft: 'edit', scheduled: 'time', published: 'check' } as const;
-
-const keyOf = (p: { kind: string; id: string }) => `${p.kind}:${p.id}`;
-
-/**
- * One pick on its own surface: the sentence guests read over it, its place in the order, and the way to take it out.
- * What is typed goes straight into the drop's draft, so swiping the sheet away loses nothing; the drop's own buttons save.
- */
-function PickSheet({ pick, index, count, en, onBlurb, onEn, onMove, onRemove, onClose }: { pick: DropPick; index: number; count: number; en: string; onBlurb: (text: string) => void; onEn: (text: string) => void; onMove: (to: number) => void; onRemove: () => void; onClose: () => void }) {
-  return (
-    <SheetHost onClose={onClose}>
-      <Sheet
-        title={pick.title ?? t('manage.admin.pickGone')}
-        body={pick.missing ? t('manage.admin.pickMissing') : when(pick)}
-        onClose={onClose}
-        actions={
-          <>
-            <Button label={t('common.done')} onPress={onClose} />
-            <Button variant="plain" tone="destructive" icon="trash" label={t('common.remove')} onPress={onRemove} />
-          </>
-        }>
-        <Section>
-          <Field label={t('manage.more.drop.blurbOf', { n: index + 1 })} value={pick.blurb} onChangeText={onBlurb} multiline maxLength={200} />
-          <Field label={t('manage.more.drop.blurbEn')} hint={t('manage.more.drop.enHint')} value={en} onChangeText={onEn} multiline maxLength={300} />
-        </Section>
-        {count > 1 ? (
-          <Section title={t('manage.more.drop.position')}>
-            <SegmentedRow options={Array.from({ length: count }, (_, i) => ({ value: String(i), label: String(i + 1) }))} value={String(index)} onChange={(to) => onMove(Number(to))} />
-          </Section>
-        ) : null}
-      </Sheet>
-    </SheetHost>
-  );
-}
-
-/**
- * What can still go into the drop: events of the week it is for and every published place, with its own search. Its
- * own component, so typing in the search (or in the drop's title) re-renders these rows only when they change.
- */
-function Candidates({ citySlug, from, picks, onAdd }: { citySlug: string; from: number; picks: DropPick[]; onAdd: (c: Candidate) => void }) {
-  const [search, setSearch] = useState('');
-  // Another search or week keeps the rows until the new ones are in.
-  const candidates = useKept(useQuery(api.drop.candidates, { citySlug, from, to: from + WEEK, search }));
-  const full = picks.length >= MAX_PICKS;
-  const taken = new Set(picks.map(keyOf));
-  const open = candidates?.filter((c) => !taken.has(keyOf(c))) ?? [];
-  return (
-    <Section title={t('manage.admin.addPicks')} footer={full ? t('manage.admin.picksFull', { max: MAX_PICKS }) : open.length > SHOWN_CANDIDATES ? t('manage.admin.candidatesMore') : undefined}>
-      <View style={{ padding: space.lg }}>
-        <SearchField label={t('manage.admin.search.candidates')} onSearch={setSearch} />
-      </View>
-      {!candidates ? (
-        <View style={{ padding: space.lg }}>
-          <ListSkeleton rows={3} />
-        </View>
-      ) : open.length === 0 ? (
-        <Message icon="search" title={t('manage.admin.candidatesEmpty')} />
-      ) : null}
-      {open.slice(0, SHOWN_CANDIDATES).map((c) => (
-        <ItemRow
-          key={keyOf(c)}
-          thumb={<ThumbIcon icon={c.kind === 'event' ? 'calendar' : 'place'} />}
-          title={c.title}
-          subtitle={when(c)}
-          badges={[{ label: t(`kind.${c.kind}`), tone: 'muted' }, c.hasDeal && { label: t('deal.heading'), tone: 'default' }]}
-          trailing={full ? undefined : <Button variant="tonal" icon="add" label={t('manage.admin.addPick')} onPress={() => onAdd(c)} />}
-        />
-      ))}
-    </Section>
-  );
-}
 
 function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick<PaneProps, 'swap' | 'done'>) {
   const { busy, error, run } = useRun();
@@ -191,33 +116,42 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
       <Section title={t('manage.admin.picks', { count: picks.length, max: MAX_PICKS })}>
         {picks.length === 0 ? <Message icon="drop" title={t('manage.admin.picksEmpty')} /> : null}
         {picks.map((p, i) => (
-          <ListRow
-            key={keyOf(p)}
-            leading={<ThumbIcon icon={p.missing ? 'warning' : p.kind === 'event' ? 'calendar' : 'place'} />}
-            meta={dots(String(i + 1), when(p))}
-            title={p.title ?? t('manage.admin.pickGone')}
-            subtitle={p.missing ? t('manage.admin.pickMissing') : p.blurb.trim() || t('manage.more.drop.noBlurb')}
-            accessory="edit"
-            onPress={() => setOpenKey(keyOf(p))}
-          />
+          <PickRow key={keyOf(p)} pick={p} index={i} line={p.blurb.trim() || t('manage.more.drop.noBlurb')} onPress={() => setOpenKey(keyOf(p))} />
         ))}
       </Section>
       {openAt < 0 ? null : (
-        <PickSheet
-          pick={picks[openAt]}
-          index={openAt}
-          count={picks.length}
-          en={en.blurbs[keyOf(picks[openAt])] ?? ''}
-          onBlurb={(blurb) => patch(openAt, blurb)}
-          onEn={(text) => editEn({ blurbs: { ...enEdits.blurbs, [keyOf(picks[openAt])]: text } })}
-          onMove={(to) => move(openAt, to)}
-          onRemove={() => setPicks(picks.filter((_, j) => j !== openAt))}
-          onClose={() => setOpenKey(undefined)}
-        />
+        <PickSheet pick={picks[openAt]} onRemove={() => setPicks(picks.filter((_, j) => j !== openAt))} onClose={() => setOpenKey(undefined)}>
+          <Section>
+            <Field label={t('manage.more.drop.blurbOf', { n: openAt + 1 })} value={picks[openAt].blurb} onChangeText={(blurb) => patch(openAt, blurb)} multiline maxLength={200} />
+            <Field
+              label={t('manage.more.drop.blurbEn')}
+              hint={t('manage.more.drop.enHint')}
+              value={en.blurbs[keyOf(picks[openAt])] ?? ''}
+              onChangeText={(text) => editEn({ blurbs: { ...enEdits.blurbs, [keyOf(picks[openAt])]: text } })}
+              multiline
+              maxLength={300}
+            />
+          </Section>
+          {picks.length > 1 ? (
+            <Section title={t('manage.more.drop.position')}>
+              <SegmentedRow options={picks.map((_, i) => ({ value: String(i), label: String(i + 1) }))} value={String(openAt)} onChange={(to) => move(openAt, Number(to))} />
+            </Section>
+          ) : null}
+        </PickSheet>
       )}
 
       {/* The week's events follow the day the drop goes out. */}
-      <Candidates citySlug={citySlug} from={publishAt} picks={picks} onAdd={(c) => setPicks([...picks, { kind: c.kind, id: c.id, title: c.title, startsAt: c.startsAt, placeName: c.placeName, blurb: '', missing: false }])} />
+      <Candidates
+        citySlug={citySlug}
+        from={publishAt}
+        to={publishAt + WEEK}
+        picks={picks}
+        max={MAX_PICKS}
+        title={t('manage.admin.addPicks')}
+        full={t('manage.admin.picksFull', { max: MAX_PICKS })}
+        empty={t('manage.admin.candidatesEmpty')}
+        onAdd={(c) => setPicks([...picks, { ...pickOf(c), blurb: '' }])}
+      />
 
       <Submit label={t(published ? 'common.save' : 'manage.admin.saveDraft')} busy={busy} error={error} onPress={() => act(undefined, () => t('manage.admin.saved'))} />
       {published ? null : (
@@ -284,20 +218,6 @@ function Editor({ drop, slot, swap, done }: { drop?: Drop; slot: number } & Pick
   );
 }
 
-/** How full a drop is: "5 / 7" over "Picks", so the column lines up down the list. */
-function PickCount({ count }: { count: number }) {
-  return (
-    <View accessible accessibilityLabel={t('manage.more.drop.picksOf', { count, max: MAX_PICKS })} style={{ alignItems: 'flex-end' }}>
-      <ThemedText variant="label" style={{ fontVariant: ['tabular-nums'] }}>
-        {`${count} / ${MAX_PICKS}`}
-      </ThemedText>
-      <ThemedText variant="caption" tone="secondaryLabel">
-        {t('manage.more.drop.picks')}
-      </ThemedText>
-    </View>
-  );
-}
-
 function DropPane({ id, swap, done }: PaneProps) {
   const [now] = useState(() => Date.now());
   const isNew = id === 'new';
@@ -335,7 +255,7 @@ function List({ initial }: { initial?: string }) {
                 title={d.title}
                 subtitle={stateLine(d.status, d.publishAt)}
                 badges={[statusBadge(d.status)]}
-                trailing={<PickCount count={d.itemCount} />}
+                trailing={<PickCount count={d.itemCount} max={MAX_PICKS} label={t('manage.more.drop.picks')} spoken={t('manage.more.drop.picksOf', { count: d.itemCount, max: MAX_PICKS })} />}
                 selected={wide && d._id === selected}
                 onPress={() => open(d._id)}
               />

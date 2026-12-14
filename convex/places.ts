@@ -4,6 +4,7 @@ import { query } from './_generated/server';
 import { siteOf } from './feed';
 import { townName } from './cities';
 import { signals } from './lib/awareness';
+import { cityBySlug } from './lib/city';
 import { dealOn, publicDeal } from './lib/deals';
 import { proofOf } from './lib/hype';
 import { imageFor } from './lib/images';
@@ -36,6 +37,7 @@ export const get = query({
       name: place.name,
       address: place.address,
       website: place.website ?? null,
+      tip: place.tip ?? null,
       description: place.description, // descriptionAlt: its translation, shown when its lang is the viewer's
       descriptionAlt: place.descriptionAlt,
       town: await townName(ctx, place),
@@ -53,5 +55,24 @@ export const get = query({
       deal: deal ? publicDeal(deal, place) : null,
       events: upcoming.map((e) => ({ _id: e._id, title: e.title, subtitle: e.subtitle ?? null, categories: e.categories, ...cardTime(e, now, Infinity, now), isFree: e.isFree, priceMin: e.priceMin ?? null, ageMin: e.ageMin ?? null, ageMax: e.ageMax ?? null })),
     };
+  },
+});
+
+/**
+ * How many Places a region lists, for Konto's "5 von 212 Orten" (since 1.47). The same for everyone in a region, so
+ * one cached answer serves them all. 0 for an unknown region.
+ */
+export const count = query({
+  args: { city: v.string() },
+  returns: v.number(),
+  handler: async (ctx, { city }) => {
+    const region = await cityBySlug(ctx, city);
+    if (!region) return 0;
+    // shortcut: reads every published place of the region to count them; keep a counter on the city past a few thousand.
+    const all = await ctx.db
+      .query('places')
+      .withIndex('by_city_status', (q) => q.eq('cityId', region._id).eq('status', 'published'))
+      .collect();
+    return all.length;
   },
 });

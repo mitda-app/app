@@ -2,7 +2,7 @@
   "expo": {
     "name": "mitda",
     "slug": "mitda",
-    "version": "1.46.0",
+    "version": "1.49.3",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "mitda",
@@ -117,6 +117,26 @@
               "scheme": "https",
               "host": "mitda.de",
               "pathPrefix": "/c/"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/listen"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/von/"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/lists"
+            },
+            {
+              "scheme": "https",
+              "host": "mitda.de",
+              "pathPrefix": "/by/"
             }
           ],
           "category": [
@@ -131,7 +151,21 @@
       "favicon": "./assets/images/favicon.png"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "redirects": [
+            { "source": "/listen", "destination": "/lists", "permanent": true },
+            { "source": "/listen/[slug]", "destination": "/lists/[slug]", "permanent": true },
+            { "source": "/von/[slug]", "destination": "/by/[slug]", "permanent": true },
+            { "source": "/hallo", "destination": "/hello", "permanent": true },
+            { "source": "/hallo/creator", "destination": "/hello/creator", "permanent": true },
+            { "source": "/hallo/testflight", "destination": "/hello/testflight", "permanent": true },
+            { "source": "/warteliste", "destination": "/waitlist", "permanent": true },
+            { "source": "/revier", "destination": "/turf", "permanent": true }
+          ]
+        }
+      ],
       [
         "expo-notifications",
         {

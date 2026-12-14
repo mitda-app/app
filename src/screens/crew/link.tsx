@@ -21,7 +21,7 @@ import { useRun } from '@/hooks/use-run';
 import { useShareLink } from '@/hooks/use-share-link';
 import { t } from '@/i18n';
 import { InviteSkeleton } from '@/screens/invite';
-import { savePendingInvite } from '@/utils/guest';
+import { saveInvitedBy, savePendingInvite } from '@/utils/guest';
 import { publicUrl } from '@/utils/share';
 
 const QR = iconSize.illustration * 1.5; // QrCode's own size: the skeleton keeps its room, so the sheet never changes height
@@ -75,7 +75,9 @@ export function CrewJoinPage({ token }: { token: string }) {
   const open = invite?.state === 'open';
 
   useEffect(() => {
-    if (open && !isLoading && !isAuthenticated) savePendingInvite(`/c/${token}`);
+    if (!open || isLoading || isAuthenticated) return;
+    savePendingInvite(`/c/${token}`);
+    saveInvitedBy(token);
   }, [open, isLoading, isAuthenticated, token]);
 
   const toCrew = { label: t('social.crew.toCrew'), onPress: () => router.replace('/crew' as Href) };

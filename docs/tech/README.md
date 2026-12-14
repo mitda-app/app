@@ -11,7 +11,7 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [SECURITY.md](SECURITY.md) | Fraud and abuse: devices, attestation, bans, fake-location checks, rate limits, admin alerts, server hardening | PRODUCT §9 |
 | [SHARING.md](SHARING.md) | Vote link (A), share card + text (B), guest voting, deep links | PRODUCT §3 P2 |
 | [MAIL.md](MAIL.md) | Every mail we send: one template, the logo in the mail and in the inbox (BIMI) | — |
-| [SITE.md](SITE.md) | The public site: start page (`/hallo`), `/about`, `/for-places`; what `mitda.de/` shows to whom | PRODUCT §5, §13 |
+| [SITE.md](SITE.md) | The public site: start page (`/hello`), `/about`, `/for-places`; what `mitda.de/` shows to whom | PRODUCT §5, §13 |
 | [SEO.md](SEO.md) | Search index rules, link previews and branded preview pictures, structured data, sitemap and robots.txt | PRODUCT §13 |
 | [CONVERSION.md](CONVERSION.md) | After the vote: account, then app; store links, `/get`, link preview, funnel counts | PRODUCT §3 P2 |
 | [TRANSIT.md](TRANSIT.md) | "Wie komm ich heim?": last connection home, automated | PRODUCT §3 P3 |
@@ -32,6 +32,8 @@ Status: design proposals, no code yet. When code exists and differs from a doc, 
 | [NUMBERS.md](NUMBERS.md) | How many use mitda, who is online, who comes back, what people make and use: one row per install, day counters, the admin page | PRODUCT §11 |
 | [REVIEWS.md](REVIEWS.md) | Asking for a store review: the points per moment, when the system sheet may show, the Konto rows, replying to reviews | PRODUCT §11 |
 | [LINKS.md](LINKS.md) | Presse & Posts: articles and Instagram/TikTok posts on pages and in Entdecken, previews read without an API key | PRODUCT §3 P4, §7 |
+| [GUIDES.md](GUIDES.md) | Listen (curated lists), their authors with a public profile, and the tip line on a place or event | PRODUCT §3 P4, §7 |
+| [ANNOUNCEMENTS.md](ANNOUNCEMENTS.md) | Announcements: the poster card on Entdecken and on a venue's "Heute", countdowns, who sees it, the push, the editor | PRODUCT §3 P4, §12.1 |
 | [DESCRIPTIONS.md](DESCRIPTIONS.md) | "Worum geht's?": free text on events, series and places; review, drafts by the model, translation | PRODUCT §7, §8 |
 | [FINDS.md](FINDS.md) | Funde: sources read every hour for new events, places and changes; duplicate matching and merging; the admin queue; publishing without review per source | PRODUCT §8 |
 | [SURPRISE_ME.md](SURPRISE_ME.md) | "Überrasch mich" evening builder + Kneipentour preset | PRODUCT §7 |

@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { clip, eventLd, eventLine, placeLd, siteLd, snippet } from './structured-data.ts';
+import { authorLd, clip, eventLd, eventLine, guideLd, placeLd, siteLd, snippet } from './structured-data.ts';
 
 const place = { name: 'Atomino', address: 'Zietenstraße 32', lat: 50.84, lng: 12.93, town: null };
 const event = {
@@ -76,4 +76,39 @@ test('the description: one line for search, clipped; none without one', () => {
   assert.ok(ld.description!.length <= 300 && ld.description!.endsWith('…'));
   assert.equal(eventLd(event).description, undefined);
   assert.equal(placeLd({ _id: 'p1', ...place, image: null, description: 'Kneipe\nmit Garten' }).description, 'Kneipe mit Garten');
+});
+
+const mara = { slug: 'mara-lindner', name: 'Mara Lindner', house: false, role: 'Barkeeperin', bio: 'Steht seit 2019 hinter dem Tresen.', image: null, link: 'https://instagram.com/mara' };
+const house = { slug: 'redaktion', name: 'mitda Redaktion', house: true, role: '', bio: null, image: null, link: null };
+const checkedAt = Date.UTC(2026, 11, 10, 9);
+
+test('list JSON-LD: the entries in order with their own pages, the author as a person, the last check', () => {
+  const ld = guideLd({
+    slug: 'bars-bruehl',
+    title: 'Fünf Bars auf dem Brühl',
+    intro: null,
+    checkedAt,
+    author: mara,
+    rows: [
+      { kind: 'place', place: { _id: 'p1', name: 'Kiosk 23' } },
+      { kind: 'event', event: { _id: 'e1', title: 'Kneipenquiz' } },
+    ],
+  });
+  assert.ok(ld['@type'].includes('ItemList'));
+  assert.equal(ld.description, undefined);
+  assert.equal(ld.dateModified, '2026-12-10T09:00:00.000Z');
+  assert.equal(ld.numberOfItems, 2);
+  assert.deepEqual(ld.itemListElement.map((x) => [x.position, x.name, x.url]), [[1, 'Kiosk 23', '/p/p1'], [2, 'Kneipenquiz', '/e/e1']]);
+  assert.deepEqual(ld.author, { '@type': 'Person', name: 'Mara Lindner', url: '/by/mara-lindner', jobTitle: 'Barkeeperin', description: 'Steht seit 2019 hinter dem Tresen.', sameAs: ['https://instagram.com/mara'] });
+});
+
+test('author JSON-LD: a profile page of a person; the house is an organization', () => {
+  const ld = authorLd({ ...mara, guides: [{ checkedAt: checkedAt - 1000 }, { checkedAt }] });
+  assert.equal(ld['@type'], 'ProfilePage');
+  assert.equal(ld.url, '/by/mara-lindner');
+  assert.equal(ld.dateModified, '2026-12-10T09:00:00.000Z');
+  assert.equal(ld.mainEntity['@type'], 'Person');
+  const ours = authorLd({ ...house, guides: [] });
+  assert.deepEqual(ours.mainEntity, { '@type': 'Organization', name: 'mitda Redaktion', url: '/by/redaktion' });
+  assert.equal(ours.dateModified, undefined);
 });

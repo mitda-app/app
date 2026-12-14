@@ -18,7 +18,7 @@ const read = () =>
     .catch((): Permission => 'ask');
 
 /**
- * Einstellungen → Mitteilungen: the four kinds of push and the phone's permission, read again whenever the app comes
+ * Einstellungen → Mitteilungen: the five kinds of push and the phone's permission, read again whenever the app comes
  * back to the front (the way to change it is the phone's settings). `on` is what reaches this account: a kind that is
  * switched on while the phone hasn't been asked yet reads as off, and turning any on asks. A refusal leaves it as it
  * was and sets `off`. `set` throws when saving fails. Accounts only: guests go through `useGate`.

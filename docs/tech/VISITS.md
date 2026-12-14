@@ -92,12 +92,22 @@ Deleted with the account (`removeUserVisits`) and after 3 years (`visits.cleanup
 - `VisitCards` takes `afterSuper(visit, done)`: what a card shows instead of the answers right after "War super" (for the "Noch mal?" offer). The card stays until `done()` is called.
 - "Noch mal?": `convex/lib/again.ts` (the ladder, pure, with tests: `again`, `placeAt`, `similar`), `convex/again.ts` (`offer`: loads the candidates, one read of the city's next 14 days plus the series' next dates), `src/screens/plans/again.tsx` (`Again`, passed as `afterSuper` in the Pläne tab), copy in `src/i18n/again.ts`.
 
+## Dein Revier (1.47)
+
+Konto shows where the account has been: `visits.revier` reads the account's `visits` rows (kept three years) and lists the places, the one visited last first, each with the last event the person was at there, the night, and a heart when any night there was "War super". Above the list: how many places, nights out and group deals.
+
+- A row counts when it was answered with anything but "War nicht da", or when its hint was sure (`redeem`, `near`) and nobody answered (`wasThere`, `revierOf` in `convex/lib/visits.ts`). A save or a plan nobody confirmed does not count.
+- A group deal is a row with the hint `redeem`. The `redemptions` rows lose their account after 90 days, the visit stays.
+- A place that is no longer published is left out. A deleted event leaves its place in the list with the night's date.
+- Konto shows three rows, `/turf` all of them (60 at most). The skyline at the foot of Konto lights one window per place of the current region (`places.count` gives the region's total for "5 von 212 Orten").
+- Private: only the account sees it, and deleting the account deletes the rows (`removeUserVisits`).
+
 ## Open
 
 - `visits.tonight` covers events only: a place that won a plan, a Heimweg reminder (it belongs to a device, not an account) and a place's redemption night are not checked against the position. It reads each source's newest rows (50 lists, 20 plans and votes, 10 rounds).
 - The position is read again only when the app comes back, so an app left open all evening checks once.
 - `round` and `home` are strong guesses but still ask "Warst du dabei?" and get no push. Move them to `sure` if the answers show they nearly always went.
-- The morning push has its own switch since 1.45: "Der Morgen danach" in Einstellungen (kind `morning`, on until switched off; [SYSTEM_INTEGRATION.md](../design/SYSTEM_INTEGRATION.md#push-kinds-owner-2026-12-07)). The card shows either way. The push is written in the account's language.
+- The morning push has its own switch since 1.45: "Der Morgen danach" in Konto → Mitteilungen (kind `morning`, on until switched off; [SYSTEM_INTEGRATION.md](../design/SYSTEM_INTEGRATION.md#push-kinds-owner-2026-12-07)). The card shows either way. The push is written in the account's language.
 - An answer can't be changed afterwards: the card is gone. `visits.answer` would take it.
 - A "super" for an event speaks for its place in the hype job, not for the next dates of its series.
 - The morning job reads each source up to 2000 rows per run and the plans without an index on the winner; fine for one city.

@@ -148,7 +148,7 @@ Root options live in `src/app/_layout.tsx` (line in brackets). "screen" = option
 | `r/[id]` [175] | push, `title` only | blank (`DetailPage`) | `PageTitle` in `head` | |
 | `e/[id]`, `p/[id]`, `v/[token]`, `a/[token]` | push, **not registered** in the layout | blank (screen) | `PageTitle` | `v`, `a`: header hidden on web |
 | `legal/*` [188-192] | push; header hidden on web | blank (`Page`) | `PageTitle`; web `SitePage` + `SiteNav` | |
-| `hallo`, `hallo/creator`, `hallo/testflight`, `about`, `for-places`, `get`, `warteliste`, `+not-found` [194-201] | push, `nBT`; header hidden on web | blank | `SitePage` hero; `+not-found` native: `ScreenMessage` | `get` redirects to `/` in the app |
+| `hello`, `hello/creator`, `hello/testflight`, `about`, `for-places`, `get`, `waitlist`, `+not-found` [194-201] | push, `nBT`; header hidden on web | blank | `SitePage` hero; `+not-found` native: `ScreenMessage` | `get` redirects to `/` in the app |
 | `manage` [205] + `manage/_layout.tsx` | nested Stack (`screens/manage/layout.tsx:36`); signed out: root header + manage `Page` | – | – | ErrorBoundary `ManageError` |
 | `manage/index` | push in manage stack | `''` | `Hero` "Mein Place" | leading: back arrow |
 | `manage/join/index`, `manage/join/messages`, `manage/claim/[place]` | push in manage stack | "Place eintragen" / chat title / "Das ist mein Place" | none | |
@@ -2544,7 +2544,7 @@ Read-only audit, 2026-12-07. All paths are relative to the repo root. Every find
 
 #### 50. The wordmark leads to two different homes on the web
 - **A:** In-app web pages: `/` (the feed): `src/components/web-home-mark.tsx:13`.
-- **B:** Site pages and legal pages: `START_PATH` = `/hallo`: `src/screens/site/shell.tsx:151-160`, `src/utils/start.ts:4`.
+- **B:** Site pages and legal pages: `START_PATH` = `/hello`: `src/screens/site/shell.tsx:151-160`, `src/utils/start.ts:4`.
 - **Rule:** SITE.md (unverified which is intended after launch).
 - **Suggest:** one target per launch state.
 - **Severity:** low

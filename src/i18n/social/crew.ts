@@ -1,7 +1,7 @@
 // Crew, friend signals, follow a place or an organizer (docs/tech/SOCIAL.md). Keys: t('social.crew.<key>').
 export const de = {
   title: 'Crew',
-  intro: 'Wer mit Konto bei deinen Plänen abstimmt oder deinen Crew-Link annimmt, ist drin.',
+  intro: 'Die Leute, mit denen du losziehst.',
   strip: 'Deine Crew',
 
   // People in one line: "Lena", "Lena und Max", "Lena, Max und 3 weitere".
@@ -29,8 +29,17 @@ export const de = {
   unfollowLabel: '%{name} entfolgen',
   unfollowed: 'Du folgst %{name} nicht mehr.',
 
-  emptyTitle: 'Noch keine Crew.',
-  empty: 'Zeig deinen Crew-Code, oder mach einen Plan und schick den Link rum.',
+  // Nobody yet: what a crew is good for, then the three ways in. A crew is not created, it comes about.
+  emptyTitle: 'Hol deine Leute dazu.',
+  empty: 'Dann seht ihr, wer heute unterwegs ist und was die anderen vorhaben.',
+  ways: 'So kommt jemand rein',
+  wayLink: 'Dein Link oder QR-Code',
+  wayLinkHint: 'Annehmen, fertig.',
+  wayVote: 'Bei deinem Plan abstimmen',
+  wayVoteHint: 'Wer mit Konto abstimmt, ist drin.',
+  wayAgain: '„Gerne wieder“',
+  wayAgainHint: 'Nach einer Runde, wenn ihr beide Ja sagt.',
+  waysNote: 'Niemand landet ohne sein Ja in deiner Crew, und du kannst jeden wieder rausnehmen.',
 
   // /crew signed out: the `SignIn` block's reason line, under the intro above.
   guest: 'Meld dich an, um zu sehen, was deine Crew vorhat.',
@@ -72,7 +81,6 @@ export const de = {
   joinedOut: { one: '%{who} ist dabei', other: '%{who} sind dabei' },
   isOut: '%{name} ist heute unterwegs',
   join: 'Bin dabei',
-  joinLabel: 'Bei %{name} mitgehen',
   going: { one: '%{who} geht hin', other: '%{who} gehen hin' },
 
   // The crew link (src/screens/crew/link.tsx): my QR code and link, and the page it opens (/c/<token>).
@@ -105,7 +113,7 @@ export const de = {
 
 export const en: typeof de = {
   title: 'Crew',
-  intro: 'Whoever votes on your plans with an account or accepts your crew link is in.',
+  intro: 'The people you go out with.',
   strip: 'Your crew',
 
   two: '%{a} and %{b}',
@@ -130,8 +138,16 @@ export const en: typeof de = {
   unfollowLabel: 'Unfollow %{name}',
   unfollowed: 'You no longer follow %{name}.',
 
-  emptyTitle: 'No crew yet.',
-  empty: 'Show your crew code, or make a plan and send the link round.',
+  emptyTitle: 'Bring your people in.',
+  empty: 'Then you all see who is out tonight and what the others are up to.',
+  ways: 'How someone gets in',
+  wayLink: 'Your link or QR code',
+  wayLinkHint: 'They accept, done.',
+  wayVote: 'Voting on your plan',
+  wayVoteHint: 'Whoever votes with an account is in.',
+  wayAgain: '“Again, gladly”',
+  wayAgainHint: 'After a round, when you both say yes.',
+  waysNote: 'Nobody ends up in your crew without their yes, and you can take anyone out again.',
 
   guest: 'Sign in to see what your crew is up to.',
 
@@ -165,7 +181,6 @@ export const en: typeof de = {
   joinedOut: { one: '%{who} is in', other: '%{who} are in' },
   isOut: '%{name} is out tonight',
   join: 'I’m in',
-  joinLabel: 'Join %{name}',
   going: { one: '%{who} is going', other: '%{who} are going' },
 
   link: 'Bring someone in',

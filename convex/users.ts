@@ -169,7 +169,7 @@ export const updateProfile = mutation({
     dropOptIn: v.optional(v.boolean()),
     crewVisible: v.optional(v.boolean()), // docs/tech/SOCIAL.md: off = the crew sees none of my saves and votes
     // Einstellungen → Mitteilungen: one of the kinds that are on until switched off (lib/notify.ts). The Drop stays `dropOptIn`.
-    push: v.optional(v.object({ kind: v.union(v.literal('plans'), v.literal('places'), v.literal('morning')), on: v.boolean() })),
+    push: v.optional(v.object({ kind: v.union(v.literal('plans'), v.literal('places'), v.literal('morning'), v.literal('news')), on: v.boolean() })),
     // What the app shows on this device, sent at sign-in and when it changes: pushes and mails follow the language, the Drop's push the region.
     lang: v.optional(v.union(v.literal('de'), v.literal('en'))),
     citySlug: v.optional(v.string()),
