@@ -173,6 +173,9 @@ function RootLayout() {
           <Stack.Screen name="plan-link" options={{ title: t('planTab.link'), ...sheetScreenOptions }} />
           {/* The plan tray opened: a tap on Entdecken's plan bar. */}
           <Stack.Screen name="plan" options={{ title: t('plan.yours'), ...sheetScreenOptions }} />
+          {/* Einladungen (docs/tech/INVITATIONS.md): the sheet one is made or changed in, and a guest's name. */}
+          <Stack.Screen name="gather" options={{ title: t('gather.yours'), ...sheetScreenOptions }} />
+          <Stack.Screen name="gather-name" options={{ title: t('gather.page.askName'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title: five groups, and a sheet cannot scroll, so a modal page; the dialog on web. */}
           <Stack.Screen name="filter" options={{ title: t('filter.open'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Where: the pin next to the filter button (a town, a distance, or a search for another city). */}
@@ -251,6 +254,7 @@ function RootLayout() {
           {/* The address on a Place's printed sign: it only passes through to the Place's page (or the 404). */}
           <Stack.Screen name="s/[code]" options={{ title: 'mitda', ...linkPage }} />
           <Stack.Screen name="v/[token]" options={{ title: t('vote.title'), ...linkPage }} />
+          <Stack.Screen name="g/[token]" options={{ title: t('gather.page.title'), ...linkPage }} />
           <Stack.Screen name="a/[token]" options={{ title: t('eveningPage.title'), ...linkPage }} />
           <Stack.Screen name="invite/[token]" options={{ title: t('manage.team.inviteTitle'), ...linkPage }} />
           {/* The nested stack in manage/_layout owns the header. */}

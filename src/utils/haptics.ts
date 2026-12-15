@@ -20,16 +20,16 @@ const all = {
     os === 'ios'
       ? Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)
       : os === 'android' && droid('tap'),
-  /** Signature of the one big moment ("Lena ist mitda."): three soft pulses timed to the waving hand (WavingHand). */
+  /** Signature of the one big moment ("Lena ist mitda."): three soft pulses timed to the waving hand (WavingHand, `handWave`): its two turns at the right and its landing. */
   wave: () => {
     if (os === 'ios') {
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft);
-      later(180, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft));
-      later(360, () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
+      later(400, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft));
+      later(900, () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Soft));
+      later(1350, () => Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success));
     } else if (os === 'android') {
-      droid('tick');
-      later(180, () => droid('tick'));
-      later(360, () => droid('success'));
+      later(400, () => droid('tick'));
+      later(900, () => droid('tick'));
+      later(1350, () => droid('success'));
     }
   },
   /**

@@ -93,7 +93,12 @@ export function Sheet({
   // Unframed (iOS, a BottomSheet): taller than the screen can show. Stays once true, so the sheet doesn't flip back and
   // forth around the limit; the content mounts again once when it turns (it moves into the scroller).
   const room = height - insets.top - sheetFrame.gap;
-  const [tall, setTall] = useState(false);
+  // Its height once it turned: the screen's room, or what the system gave the sheet when that is less.
+  const [tall, setTall] = useState<number>();
+  const [given, setGiven] = useState(0);
+  const padTop = space.xxl;
+  // iOS 26 floats the sheet with its own margin over the home indicator: less room under the last line.
+  const padBottom = glassSheet ? space.lg : space.xl;
 
   const closeButton =
     os === 'web' || closable ? <IconButton icon="close" label={t('common.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
@@ -140,17 +145,24 @@ export function Sheet({
   if (!framed) {
     return (
       <View
-        onLayout={tall ? undefined : (e) => e.nativeEvent.layout.height > room && setTall(true)}
+        onLayout={
+          tall
+            ? undefined
+            : (e) => {
+                const h = e.nativeEvent.layout.height;
+                if (h > room) setTall(room);
+                else setGiven(h);
+              }
+        }
         style={{
           ...column,
           padding: space.xl,
-          paddingTop: space.xxl,
-          // iOS 26 floats the sheet with its own margin over the home indicator: less room under the last line.
-          paddingBottom: glassSheet ? space.lg : space.xl,
+          paddingTop: padTop,
+          paddingBottom: padBottom,
           // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
           backgroundColor: glassSheet ? undefined : colors.background,
           // A set height, not a limit: the scroller inside takes what is left of it and cannot collapse.
-          ...(tall && { height: room }),
+          ...(tall && { height: tall }),
         }}>
         {/* Nothing of ours behind the content on a glass sheet (owner, 2026-12-09): the system's Liquid Glass is the surface. */}
         {closeButton}
@@ -159,9 +171,15 @@ export function Sheet({
             {top}
           </ScrollView>
         ) : (
-          top
+          // The system caps a sheet before `room` on some devices and the content then ran on under the actions
+          // (owner, 2026-12-15): this block never shrinks, so its height is what the content needs, and more than the
+          // sheet was given turns the sheet tall at that height.
+          <View style={{ gap: space.lg, flexShrink: 0 }} onLayout={(e) => given > 0 && e.nativeEvent.layout.height > given - padTop - padBottom + 1 && setTall(given)}>
+            {top}
+            {bottom}
+          </View>
         )}
-        {bottom}
+        {tall ? bottom : null}
       </View>
     );
   }

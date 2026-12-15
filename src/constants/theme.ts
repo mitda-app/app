@@ -222,7 +222,7 @@ export function brandArtFor(kind: 'event' | 'place', categories: readonly string
 }
 
 /** Rendered widths of the brand mark and the waving hand, by size step (pt). `wordmark`: the web pages' home link. */
-export const markSize = { xs: 40, sm: 56, md: 64, lg: 72, xl: 88, wordmark: 112, poster: 160 } as const;
+export const markSize = { xs: 40, sm: 56, md: 64, lg: 72, xl: 88, wordmarkNav: 89, wordmark: 112, poster: 160 } as const;
 
 /**
  * The public site's posters (hero, closing) follow the clock in Chemnitz (docs/tech/SITE.md "By the clock"): flamingo
@@ -370,6 +370,13 @@ export const siteMotion = {
   barFade: 200,
   out: 'cubic-bezier(0.23, 1, 0.32, 1)',
   pop: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+  /**
+   * The curtain over a page (src/screens/site/curtain.tsx). `splash`: a document's first page, the wordmark arriving,
+   * `mark` wide (bigger from `wide` and `wider` px of window on); then the poster fades and the wordmark flies onto
+   * the nav's in `lift` ms. It fades by itself after `giveUp` ms if the script never comes. `swap`: a later page of the
+   * visit, a hand `hand` wide waving for `hold` ms before the curtain lifts.
+   */
+  curtain: { mark: 260, wide: 700, wider: 1200, lift: 520, giveUp: 8000, hand: 96, hold: 420 },
 } as const;
 
 /**
@@ -769,8 +776,16 @@ export const shuffle = {
 /** "More this way" on a horizontal scroller: how wide the content fades out at an edge (`EdgeMask`), and over how many points of scrolling the chevron and that fade come in. `inset`: the chevron's distance from the edge it floats over. */
 export const scrollHint = { fade: 32, inset: space.sm } as const;
 
-/** The hand's wave (src/components/waving-hand.tsx); haptic.wave pulses on the same beat. */
+/** A friendly wiggle (`Button`'s `wiggle`), and the beat other brand moments count in (`glint`, `haptic.crowd`). */
 export const wave = { beat: 180, angles: [-14, 12, -8, 0] } as const;
+
+/**
+ * The hand's wave (src/components/waving-hand.tsx): the sheet of frames docs/design/logo/rive/sheet.py renders from the
+ * Rive scene. `bleed`: the room around the logo's box in every frame, as a share of the box, so the swing is not cut.
+ * `primed`: the opacity the frames rest at under the still logo, so they are painted before they are needed.
+ * `haptic.wave` pulses when the hand turns at the right (0.4 s, 0.9 s) and when it lands (1.35 s).
+ */
+export const handWave = { frames: 116, cols: 11, rows: 11, fps: 60, bleed: 0.125, primed: 0.01 } as const;
 
 /**
  * "Ganze Bande" (MOTION.md "Delight moments"): the group reaches a deal's top tier and a light sweeps once across its

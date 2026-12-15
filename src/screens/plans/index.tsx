@@ -36,13 +36,15 @@ import { useSharePlan } from '@/hooks/use-share-plan';
 import { useTabFocused, useTabUse } from '@/hooks/use-tab-focused';
 import { t } from '@/i18n';
 import { people } from '@/screens/crew';
+import { whereLine } from '@/screens/gather/page';
+import { GatherStart } from '@/screens/gather/start';
 import { FeedRow } from '@/screens/feed/event-card';
 import { RAIL_MAX } from '@/screens/feed/use-feed';
 import { CrewTonight, tonightOf, useCrewTonight } from '@/screens/crew/tonight';
 import { queryClock } from '@/utils/clock';
 import { roundHref } from '@/utils/entry';
 import { formatDay, formatDayOfMonth, formatShort, formatTime, nightKey } from '@/utils/format';
-import { guestToken, rememberedEvenings, rememberedPlans } from '@/utils/guest';
+import { guestToken, rememberedEvenings, rememberedGatherings, rememberedPlans } from '@/utils/guest';
 import { haptic } from '@/utils/haptics';
 import { usePlanCount } from '@/utils/plan-tray';
 import { holdNeeds, needOf, type Need } from '@/utils/plans-tab';
@@ -130,6 +132,8 @@ export function PlansScreen() {
   const [tokens, setTokens] = useState(rememberedPlans);
   // Saved and opened "Überrasch mich" evenings (src/screens/evening), kept the same way.
   const [eveningTokens, setEveningTokens] = useState(rememberedEvenings);
+  // Einladungen this device made or opened (src/screens/gather), kept the same way.
+  const [gatherTokens, setGatherTokens] = useState(rememberedGatherings);
   // "in 3 Std" counts down while the tab is on screen; back on it, the clock catches up at once.
   const now = useNow(60_000, focused);
   useFocusEffect(
@@ -138,6 +142,8 @@ export function PlansScreen() {
       setTokens((prev) => (prev.join() === next.join() ? prev : next));
       const nextEvenings = rememberedEvenings();
       setEveningTokens((prev) => (prev.join() === nextEvenings.join() ? prev : nextEvenings));
+      const nextGatherings = rememberedGatherings();
+      setGatherTokens((prev) => (prev.join() === nextGatherings.join() ? prev : nextGatherings));
     }, []),
   );
   // Queries take the hour, not the minute: they stay cached and don't resubscribe with every tick.
@@ -149,6 +155,8 @@ export function PlansScreen() {
   const plans = useKept(useQuery(api.plans.mine, { tokens, guestToken: device }));
   // Upcoming only; the hour, like the other queries. Evenings whose stops are all gone have nothing to show.
   const evenings = useKept(useQuery(api.evenings.mine, { tokens: eveningTokens, guestToken: device, now: hour }))?.filter((e) => e.titles.length > 0);
+  // Einladungen (docs/tech/INVITATIONS.md): mine and the ones I was invited to, until their evening is over.
+  const gatherings = useKept(useQuery(api.gatherings.mine, { tokens: gatherTokens, guestToken: device }))?.filter((g) => !isOverEvent(g, now));
   const rounds = useKept(useQuery(api.rounds.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
   const lists = useQuery(api.lists.mine, account);
   const codes = useKept(useQuery(api.redemptions.mine, isAuthenticated ? { now: hour } : 'skip'), isAuthenticated);
@@ -173,7 +181,7 @@ export function PlansScreen() {
   const [spot, setSpot] = useState(0);
   const { height } = useWindowDimensions();
 
-  const ready = plans !== undefined && evenings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
+  const ready = plans !== undefined && evenings !== undefined && gatherings !== undefined && open !== undefined && !isLoading && (!isAuthenticated || (rounds !== undefined && lists !== undefined && codes !== undefined && crew !== undefined && follows !== undefined && (!hasCrew || (crewNow.out !== undefined && crewNow.upcoming !== undefined))));
 
   // No connection and nothing to show for a while: the error with a retry instead of the skeleton (golden rule 12).
   const { offline, retry } = useOffline(!ready);
@@ -223,7 +231,7 @@ export function PlansScreen() {
   const saved: PosterItem[] = [...new Map((lists ?? []).flatMap((l) => l.preview).map((x) => [x._id, x])).values()].filter((x) => x.startsAt == null || !isOverEvent({ startsAt: x.startsAt, endsAt: x.endsAt }, now)).slice(0, SAVED_SHOWN);
 
   // Nothing planned, collected or saved: the tab offers a start instead (PRODUCT: useful to one person alone).
-  const starter = ready && fixed.length + asking.length + waiting.length + voting.length + trayCount + savedCount + (evenings?.length ?? 0) === 0;
+  const starter = ready && fixed.length + asking.length + waiting.length + voting.length + trayCount + savedCount + (evenings?.length ?? 0) + (gatherings?.length ?? 0) === 0;
   const tonight = useKept(useQuery(api.feed.list, starter ? { citySlug: slug, range: 'tonight', now: hour } : 'skip'), starter);
   // The feed's own ranking (docs/tech/RANKING.md): what fits this viewer best; outside their age (score 0) never.
   const interests = useInterests().ranked;
@@ -361,6 +369,24 @@ export function PlansScreen() {
           />
         ),
       })),
+    // Einladungen: my own with who is in, a received one with who asks; unanswered, it says so.
+    ...(gatherings ?? []).map((g) => ({
+      key: `g${g.token}`,
+      startsAt: g.startsAt,
+      categories: [g.category],
+      row: (leading: ReactNode) => (
+        <ListRow
+          key={g.token}
+          accessibilityRole="link"
+          leading={leading}
+          meta={at(g.startsAt, whereLine(g))}
+          title={g.title}
+          subtitle={g.mine ? (g.people?.yes.length ? t('gather.row.going', { who: people(g.people.yes), count: g.people.yes.length }) : t('gather.row.byYou')) : g.hostName ? t('gather.row.by', { name: g.hostName }) : undefined}
+          badge={g.status === 'cancelled' ? { label: t('gather.row.cancelled'), tone: 'muted' } : !g.mine && !g.my ? { label: t('gather.row.answer'), tone: 'default' } : undefined}
+          onPress={() => router.push(`/g/${g.token}` as Href)}
+        />
+      ),
+    })),
     ...openRounds.map((r) => ({
       key: `o${r._id}`,
       startsAt: r.startsAt,
@@ -694,6 +720,7 @@ export function PlansScreen() {
   }, [spot]);
 
   return (
+    <View style={{ flex: 1 }}>
     <TitledScreen title={title} scrollY={scrollY}>
       {(inset) => (
         <Animated.ScrollView
@@ -733,5 +760,8 @@ export function PlansScreen() {
         </Animated.ScrollView>
       )}
     </TitledScreen>
+    {/* "Selbst was starten": over the tab, so it stays while the title scrolls away. */}
+    <GatherStart shown={focused} />
+    </View>
   );
 }

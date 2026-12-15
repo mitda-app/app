@@ -1,0 +1,395 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Einladungen 2: Tipp, Kategorien, Plan-Sheet, Reservieren</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Same family as plan-tray-crew.html: the .m token block (light, .dark), the icon font, the phone, the Dark control.
+     Values are the app's own (src/constants/palette.ts, theme.ts, iOS type scale). A phone is drawn at 402 pt and zoomed. */
+  .m { --bg:#FFFCFD; --sf:#F7F1F4; --raised:#FFFFFF; --fill:#EEE6EA; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --l3:rgba(42,10,30,.32); --sep:#E0D6DB;
+       --blue:#004AFD; --plum:#A5467C; --cont:#FAC7E1; --onCont:#2A0A1E; --sel:#2A0A1E; --onSel:#FAC7E1; --red:#D7263D;
+       --glass:rgba(255,255,255,.72); --scrim:rgba(0,0,0,.3); }
+  .m.dark { --bg:#0D090B; --sf:#1C1619; --raised:#2A2227; --fill:#382F34; --label:#FFF5FA; --l2:rgba(255,245,250,.64); --l3:rgba(255,245,250,.32); --sep:#3A3035;
+       --blue:#3A67FF; --cont:#3A1430; --onCont:#FAC7E1; --sel:#FAC7E1; --onSel:#2A0A1E; --red:#FF6B7A;
+       --glass:rgba(58,46,53,.7); --scrim:rgba(0,0,0,.55); }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;flex:none;user-select:none}
+  .ic.s{font-size:16px} .ic.b{font-size:24px} .ic.o{font-variation-settings:'FILL' 0}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui;cursor:pointer}
+  .ctl button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff)}
+  .grp{font:600 16px/1.4 system-ui;color:var(--foreground,inherit);margin:0 0 4px 2px}
+  .lead{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:0 2px 14px;max-width:62ch}
+  .grid{display:flex;flex-wrap:wrap;gap:24px 16px;margin:0 0 40px}
+  .cell{width:342px;max-width:100%}
+  .fit{width:342px;height:743px}
+  .cap{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:10px 2px 0} .cap b{color:var(--foreground,#111)}
+
+  .ph{width:402px;height:874px;zoom:.85;background:var(--bg);color:var(--label);border-radius:54px;overflow:hidden;position:relative;border:1px solid var(--sep);
+      font:17px/22px -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  .sb{position:absolute;top:0;left:0;right:0;height:84px;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;padding:22px 32px 0 46px;font-weight:600;background:linear-gradient(var(--bg) 56px,transparent);pointer-events:none}
+  .pic .sb{background:none;color:#2A0A1E}
+  .sb .r{display:flex;gap:6px;align-items:center} .sb .ic{font-size:18px}
+  .bat{width:25px;height:12px;border-radius:4px;background:currentColor}
+  .home{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:9px;background:var(--label);z-index:9}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none} .scr::-webkit-scrollbar{display:none}
+  .pg{padding:66px 16px 130px;display:flex;flex-direction:column;gap:20px}
+  .pg.sub{padding-top:108px}
+
+  .disp{font:800 34px/41px Unbounded,system-ui;letter-spacing:-.5px;margin:0}
+  .disp.m2{font-size:28px;line-height:34px}
+  .ttl{font-size:22px;line-height:28px;font-weight:700}
+  .hl{font-size:17px;line-height:22px;font-weight:600}
+  .sh{font-size:15px;line-height:20px}
+  .lb{font-size:15px;line-height:20px;font-weight:600}
+  .cp{font-size:12px;line-height:16px}
+  .l2{color:var(--l2)}
+  .clip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ch{font-size:22px;line-height:28px;font-weight:700;margin:6px 0 -8px}
+
+  .btn{min-height:48px;padding:0 20px;display:inline-flex;gap:8px;align-items:center;justify-content:center;border-radius:99px;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;cursor:pointer;color:var(--label);flex:none}
+  .btn.f{background:var(--blue);color:#fff} .btn.t{background:var(--fill)} .btn.p{color:var(--blue);padding:0 12px} .btn.off{background:var(--fill);color:var(--l3)} .btn.w{flex:1}
+  .ib{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--l2);cursor:pointer} .ib .ic{font-size:24px}
+  .card{background:var(--sf);border-radius:20px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:56px;position:relative}
+  .row+.row::before{content:"";position:absolute;top:0;left:80px;right:0;height:1px;background:var(--sep)}
+  .row.i+.row.i::before{left:52px}
+  .row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .row>.ic:first-child{width:28px;text-align:center;font-size:22px;color:var(--l2)}
+  .acc{color:var(--l3)}
+  .badge{flex:none;border-radius:8px;padding:2px 8px;background:var(--fill);font-size:12px;line-height:16px;font-weight:600}
+  .badge.ink{background:var(--sel);color:var(--onSel)} .badge.plum{background:var(--cont);color:var(--onCont)}
+
+  /* Brand art for media without a photo. */
+  .art{position:relative;overflow:hidden;background:var(--a1);display:grid;place-items:center;color:#2A0A1E;flex:none}
+  .art::before{content:"";position:absolute;width:84%;aspect-ratio:1;border-radius:50%;background:var(--a2);right:-14%;top:30%}
+  .art::after{content:"";position:absolute;width:13%;aspect-ratio:1;border-radius:50%;background:#2A0A1E;left:11%;top:36%}
+  .art>.ic{position:relative;z-index:1;font-size:26px}
+  .art.th{width:56px;height:56px;border-radius:12px} .art.th>.ic{font-size:22px}
+  .art.sm{width:40px;height:40px;border-radius:10px} .art.sm>.ic{font-size:18px}
+  .art.hero{height:270px;margin:-66px -16px 0} .art.hero>.ic{font-size:84px}
+  .c-quiz{--a1:#FFE9A3;--a2:#D99A00} .c-musik{--a1:#C9D8FF;--a2:#004AFD} .c-party{--a1:#FAC7E1;--a2:#A5467C} .c-bar{--a1:#FFD3B8;--a2:#E8591C} .c-spiel{--a1:#C6F0D6;--a2:#1F8F5F} .c-kultur{--a1:#DDD0FF;--a2:#6B3FE0}
+
+  .days{display:flex;gap:8px;overflow:hidden} .days span{padding:8px 14px;border-radius:99px;background:var(--fill);font-size:15px;font-weight:600;flex:none} .days .on{background:var(--sel);color:var(--onSel)}
+  .ev{display:flex;align-items:center;gap:12px;padding:10px;background:var(--sf);border-radius:20px}
+  .ev .art{width:76px;height:76px;border-radius:14px}
+  .ev .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .deal{align-self:flex-start;margin-top:2px;border-radius:8px;padding:2px 8px;background:var(--cont);color:var(--onCont);font-size:12px;line-height:16px;font-weight:600}
+  .plus{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--label);flex:none}
+  .list{display:flex;flex-direction:column;gap:10px}
+
+  .tabs{position:absolute;left:22px;right:22px;bottom:26px;z-index:6;display:flex;gap:10px}
+  .tabs>div,.gb{background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 4px 16px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(255,255,255,.35);border-radius:99px}
+  .tabs .caps{flex:1;display:flex;padding:4px} .tabs .srch{width:62px;height:62px;display:grid;place-items:center} .tabs .srch .ic{font-size:26px}
+  .tab{flex:1;height:54px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:12px;font-weight:500;position:relative}
+  .tab .ic{font-size:25px} .tab.on{background:var(--fill);color:var(--sel);font-weight:600}
+
+  /* Native bar of a pushed page, and a bar button on a tab root. */
+  .nb{position:absolute;top:52px;left:16px;right:16px;z-index:6;display:flex;align-items:center;gap:8px;pointer-events:none}
+  .nb .hl{flex:1;text-align:center} .nb .sp{flex:1}
+  .gb{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--label);pointer-events:auto;cursor:pointer} .gb .ic{font-size:24px}
+  .hot{box-shadow:0 0 0 3px var(--blue),0 4px 16px rgba(0,0,0,.12)}
+
+  /* Pinned actions at the foot of a page. */
+  .foot{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:28px 16px 30px;background:linear-gradient(transparent,var(--bg) 34%);display:flex;gap:8px;align-items:center}
+
+  /* Sheet. */
+  .scrim{position:absolute;inset:0;background:var(--scrim);z-index:7}
+  .sheet{position:absolute;left:0;right:0;bottom:0;height:620px;z-index:8;background:var(--bg);border-radius:38px 38px 0 0;padding:8px 16px 30px;display:flex;flex-direction:column;gap:16px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);align-self:center;flex:none}
+  .shd{display:flex;align-items:center;min-height:44px;margin:-4px 0 -8px -8px} .shd .ttl{flex:1} .shd .ib{color:var(--label)} .shd .gap{width:16px}
+  .body{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+  .q{font-size:17px;line-height:22px;font-weight:600;margin:4px 4px 0}
+  .fld{background:var(--sf);border-radius:14px;padding:13px 16px;min-height:48px;display:flex;align-items:center;gap:10px} .fld .ph0{color:var(--l3)} .fld .caret{width:2px;height:22px;background:var(--blue);margin-left:-8px}
+  .hint{display:flex;gap:8px;align-items:flex-start;color:var(--l2);padding:0 4px} .hint .ic{font-size:16px;margin-top:2px}
+  .kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kind{display:flex;align-items:center;gap:10px;padding:8px;border-radius:16px;background:var(--sf);cursor:pointer;transition:background .2s,color .2s} .kind.on{background:var(--sel);color:var(--onSel)}
+  .opt{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:20px;background:var(--sf);cursor:pointer;transition:box-shadow .2s}
+  .opt .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px} .opt>.ic:last-child{font-size:24px;color:var(--l3)}
+  .opt.on{box-shadow:inset 0 0 0 2px var(--sel)} .opt.on>.ic:last-child{color:var(--sel)}
+  .opt.dis{opacity:.45;cursor:default}
+  .step{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:52px;position:relative} .step+.step::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+  .step .tx{flex:1} .pill{padding:6px 12px;border-radius:10px;background:var(--fill);font-weight:600;font-size:17px}
+  .stp{display:flex;align-items:center;gap:14px} .stp i{width:32px;height:32px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-style:normal}
+  .mini{display:flex;gap:12px;align-items:center;padding:12px;border-radius:20px;background:var(--sf)}
+
+  /* People. */
+  .av{width:36px;height:36px;border-radius:50%;background:var(--cont);color:var(--onCont);display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+  .av.s{width:24px;height:24px;font-size:11px} .av.b2{background:#C9D8FF;color:#2A0A1E} .av.b3{background:#C6F0D6;color:#2A0A1E} .av.b4{background:#FFE9A3;color:#2A0A1E}
+  .stack{display:flex} .stack .av{box-shadow:0 0 0 2px var(--sf)} .stack .av+.av{margin-left:-10px}
+  .host{display:flex;align-items:center;gap:8px;margin-top:-10px}
+  .ppl{display:flex;flex-wrap:wrap;gap:14px 10px;padding:14px 12px} .ppl>div{width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;line-height:16px} .ppl .av{width:44px;height:44px;font-size:16px}
+  .say{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--sel);color:var(--onSel)}
+  .on-art{position:relative} .on-art .av{position:absolute;right:-6px;bottom:-6px;box-shadow:0 0 0 2.5px var(--sf)}
+
+  /* Fact cells on the host's page: see at a glance, fix where it is. */
+  .cells{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fc{background:var(--sf);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px;position:relative;min-height:72px} .fc .ic.e{position:absolute;top:10px;right:10px;font-size:16px;color:var(--l3)}
+
+  /* Deal: the tier list, the group's tier in plum. */
+  .tier{display:flex;gap:12px;align-items:center;padding:12px 16px;position:relative} .tier+.tier::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+  .tier .n{width:44px;font-weight:700} .tier .tx{flex:1} .tier.on{background:var(--cont);color:var(--onCont)} .tier.on+.tier::before,.tier.on::before{display:none}
+  .hem{background:var(--plum);color:#fff;padding:10px 16px;display:flex;gap:8px;align-items:center;font-size:15px;font-weight:600}
+  /* ---- New in round 2 ------------------------------------------------------------------------------------------- */
+  .sheet{height:auto;max-height:800px}
+  /* The first-time tip (the system's own tip on the device; drawn here as ink). */
+  .tip{position:absolute;right:16px;top:108px;width:290px;z-index:6;background:var(--sel);color:var(--onSel);border-radius:20px;padding:14px 8px 14px 16px;display:flex;gap:12px;align-items:flex-start;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .tip::after{content:"";position:absolute;right:14px;top:-7px;width:16px;height:16px;background:var(--sel);transform:rotate(45deg);border-radius:3px}
+  .tip .tx{flex:1;display:flex;flex-direction:column;gap:2px} .tip .sh{opacity:.85} .tip>.ic:last-child{opacity:.6;padding:2px 6px}
+  /* The plan sheet's track (src/screens/plans/sheet.tsx `Track`): done, the next thing in bold, the goal. */
+  .trk{padding:0 4px;display:flex;flex-direction:column;gap:6px}
+  .trk .ln{position:relative;height:26px;display:flex;align-items:center;justify-content:space-between}
+  .trk .ln::before{content:"";position:absolute;left:13px;right:13px;top:11px;height:4px;border-radius:4px;background:var(--fill)}
+  .trk .ln b{position:absolute;left:13px;top:11px;height:4px;border-radius:4px;background:var(--sel);width:calc((100% - 26px) * .36)}
+  .trk .ln i{position:relative;width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--l3);font-style:normal}
+  .trk .ln i.done{background:var(--sel);color:var(--onSel)} .trk .ln i.on{background:var(--bg);box-shadow:inset 0 0 0 4px var(--sel)} .trk .ln i.win{background:var(--plum);color:#fff}
+  .trk .lbs{display:flex;font-size:12px;line-height:16px;color:var(--l2)} .trk .lbs span{flex:1} .trk .lbs .on{color:var(--label);font-weight:600;text-align:center} .trk .lbs span:last-child{text-align:right}
+  .trk .goal{font-size:15px;line-height:20px;color:var(--l2);margin-top:2px}
+  .nxt{display:flex;flex-direction:column;gap:8px;padding:0 4px} .nxt>div{display:flex;gap:12px;align-items:center}
+  .nxt i{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-size:12px;font-weight:700;background:var(--fill);color:var(--l2);flex:none} .nxt .cur i{background:var(--sel);color:var(--onSel)}
+  .nxt .sh{color:var(--l2)} .nxt .cur .sh{color:var(--label)}
+  .sec{font-size:15px;line-height:20px;font-weight:600;color:var(--l2);margin:4px 4px -6px}
+  .fine{font-size:12px;line-height:16px;color:var(--l2);text-align:center;padding:0 12px}
+  .red{color:var(--red)}
+  .addc{width:32px;height:32px;border-radius:50%;background:var(--fill);display:grid;place-items:center;flex:none}
+  .fld input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;color:inherit} .fld input::placeholder{color:var(--l3)}
+  .cats{display:flex;flex-direction:column;overflow-y:auto;max-height:340px;scrollbar-width:none}
+  .cats .row{cursor:pointer}
+  .mom{display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center;margin-top:6px} .mom .mark{width:56px;height:56px;border-radius:18px;background:var(--cont);color:var(--onCont);display:grid;place-items:center} .mom .mark .ic{font-size:30px}
+  .state{display:inline-flex;gap:4px;align-items:center;font-size:12px;line-height:16px;font-weight:600;color:var(--l2)} .state.ok{color:var(--plum)}
+  /* A mail, as the venue's mail app shows it. */
+  .mail{padding:100px 20px 40px;display:flex;flex-direction:column;gap:14px} .mail .from{display:flex;gap:10px;align-items:center} .mail hr{border:0;border-top:1px solid var(--sep);margin:0;width:100%}
+  .mail .bx{display:flex;gap:8px}
+</style>
+
+<div class="ctl"><button id="dark" aria-pressed="false">Dark</button></div>
+
+<p class="grp">Zum Ausprobieren</p>
+<p class="lead">Tipp aufs +. Im ersten Schritt lässt sich wirklich tippen („kick“, „grill“, „geburtstag“). Zeilen in „Deine Einladung“ führen zurück in ihre Frage.</p>
+<div class="grid"><div class="cell"><div class="fit" id="live"></div></div>
+  <div class="cell" style="align-self:center"><p class="cap"><b>Was sich seit Runde 1 ändert.</b><br>1. Das + bekommt beim ersten Mal den Tipp des Systems.<br>2. Statt sechs fester Arten: ein Suchfeld über unsere Kategorien. Was man tippt, wird der Name.<br>3. Das Sheet ist das Plan-Sheet: Strecke, Zeilen, eine Aktion, „So geht's weiter“ beim ersten Mal, danach das Teilen als Moment.<br>4. „Hierher einladen“ kann einen Tisch anfragen. Wie die Anfrage ankommt, stellt der Place ein.</p></div>
+</div>
+
+<p class="grp">1 · Das + und sein Tipp</p>
+<p class="lead">Der Tipp zeigt sich einmal, wenn Pläne offen ist, und nie wieder, sobald man ihn schließt oder das + benutzt hat. Auf dem Gerät ist es der Tipp des Systems (wie bei „Wer ist mitda?“).</p>
+<div class="grid" id="g1"></div>
+
+<p class="grp">2 · Das Sheet, nach dem Plan-Sheet gebaut</p>
+<p class="lead">Links das Plan-Sheet von heute zum Vergleich. Drei kurze Fragen füllen die Zeilen, dann steht „Deine Einladung“ da wie „Dein Plan“.</p>
+<div class="grid" id="g2"></div>
+
+<p class="grp">3 · Reservieren: für Gäste immer gleich</p>
+<p class="lead">Der Gast fragt im selben Sheet an und liest die Antwort auf seiner Einladung. Ob der Place in der App antwortet oder per Mail, merkt er nicht.</p>
+<div class="grid" id="g3"></div>
+
+<p class="grp">4 · Reservieren: was der Place einstellt und bekommt</p>
+<p class="lead">In Mein Place eine Tatsache mehr („Reservierungen“). Vier Wege; der dritte ist, was es heute schon gibt.</p>
+<div class="grid" id="g4"></div>
+
+<script>
+const ic = (n, c = '') => `<span class="ic ${c}">${n}</span>`;
+const art = (c, i, cls) => `<div class="art ${cls} ${c}">${ic(i)}</div>`;
+const av = (n, c = '') => `<span class="av ${c}">${n}</span>`;
+const sb = `<div class="sb"><span>9:41</span><span class="r">${ic('signal_cellular_alt')}${ic('wifi')}<span class="bat"></span></span></div>`;
+const tabBar = (list, on) => `<div class="tabs"><div class="caps">${list.map(([i, l], k) => `<span class="tab ${k === on ? 'on' : ''}">${ic(i)}${l}</span>`).join('')}</div>${list.length === 4 && list[0][1] === 'Entdecken' ? `<div class="srch">${ic('search')}</div>` : ''}</div><div class="home"></div>`;
+const tabs = (on) => tabBar([['auto_awesome', 'Entdecken'], ['map', 'Karte'], ['waving_hand', 'Pläne'], ['account_circle', 'Konto']], on);
+const vtabs = (on) => tabBar([['today', 'Heute'], ['event', 'Programm'], ['chat', 'Nachrichten'], ['storefront', 'Place']], on);
+const phone = (inner, cls = '') => `<div class="ph ${cls}">${sb}${inner}</div>`;
+const bar = (title, right = '') => `<div class="nb"><span class="gb">${ic('arrow_back_ios_new')}</span><span class="hl clip">${title}</span>${right || '<span style="width:44px"></span>'}</div>`;
+const chev = ic('chevron_right', 'acc');
+const row = (lead, t, s, end = chev, attr = '') => `<div class="row" ${attr}>${lead}<div class="tx"><span class="hl clip">${t}</span>${s ? `<span class="sh l2 clip">${s}</span>` : ''}</div>${end}</div>`;
+const irow = (i, t, s, end = '', attr = '') => `<div class="row i" ${attr}>${ic(i)}<div class="tx"><span class="hl">${t}</span>${s ? `<span class="sh l2">${s}</span>` : ''}</div>${end}</div>`;
+
+// Our categories (src/i18n/de.ts `category`), each with the words people would type for it.
+const CATS = [
+  { id: 'party', c: 'c-party', i: 'celebration', l: 'Party', w: 'WG-Party, Geburtstag, Einweihung' },
+  { id: 'games', c: 'c-quiz', i: 'casino', l: 'Spiele', w: 'Spieleabend, Karten, Konsole' },
+  { id: 'food', c: 'c-bar', i: 'restaurant', l: 'Essen', w: 'Kochen, Grillen, Brunch' },
+  { id: 'sport', c: 'c-spiel', i: 'sports_soccer', l: 'Sport', w: 'Kicken, Laufen, Bouldern' },
+  { id: 'music', c: 'c-musik', i: 'music_note', l: 'Musik', w: 'Jam, Karaoke, Konzert' },
+  { id: 'film', c: 'c-kultur', i: 'movie', l: 'Kino', w: 'Filmabend, Serienmarathon' },
+  { id: 'activity', c: 'c-spiel', i: 'hiking', l: 'Aktivität', w: 'Wandern, See, Ausflug' },
+  { id: 'quiz', c: 'c-quiz', i: 'quiz', l: 'Quiz', w: 'Quizabend, Pubquiz' },
+  { id: 'culture', c: 'c-kultur', i: 'palette', l: 'Kultur', w: 'Museum, Lesung, Basteln' },
+  { id: 'market', c: 'c-bar', i: 'storefront', l: 'Markt', w: 'Flohmarkt, Kleidertausch' },
+  { id: 'comedy', c: 'c-kultur', i: 'theater_comedy', l: 'Comedy', w: 'Open Mic, Impro' },
+];
+const cat = (id) => CATS.find((k) => k.id === id);
+const found = (q) => { const n = q.trim().toLowerCase(); const hit = CATS.filter((k) => !n || `${k.l} ${k.w}`.toLowerCase().includes(n)); return hit.length ? hit : CATS; };
+const catRows = (q) => found(q).map((k) => row(art(k.c, k.i, 'sm'), k.l, k.w, chev, `data-cat="${k.id}"`)).join('');
+
+/* ---- Pläne ---------------------------------------------------------------------------------------------------- */
+const tip = `<div class="tip">${ic('celebration', 'b')}<div class="tx"><span class="lb">Selbst was starten</span><span class="sh">WG-Party, Geburtstag, Kicken im Park: Lad deine Leute per Link ein, ohne App.</span></div>${ic('close', 's')}</div>`;
+const plaene = (withTip) => `<div class="nb"><span class="sp"></span><span class="gb" data-act="open">${ic('add')}</span></div>${withTip ? tip : ''}
+  <div class="scr"><div class="pg" style="padding-top:108px">
+  <h1 class="disp">Fr. steht.</h1>
+  <div class="ch">Als Nächstes</div>
+  <div class="card">${row(art('c-musik', 'music_note', 'th'), 'Jazz Session', 'Fr. 21 Uhr · Weltecho')}</div>
+  <div class="ch">Läuft</div>
+  <div class="card">${row(art('c-quiz', 'quiz', 'th'), 'Kneipenquiz oder Indie Disko', '3 haben abgestimmt')}</div>
+  <div class="card">${irow('bookmark', 'Gemerkt', '', `<span class="sh l2">7</span>${chev}`)}${irow('group', 'Crew', '', chev)}</div>
+  </div></div>${tabs(2)}`;
+
+/* ---- The sheet ------------------------------------------------------------------------------------------------ */
+const track = (a, b, c, goal, deal) => `<div class="trk"><div class="ln"><b></b><i class="done">${ic('check', 's')}</i><i class="on"></i><i class="${deal ? 'win' : ''}">${deal ? ic('sell', 's') : ''}</i></div>
+  <div class="lbs"><span>${a}</span><span class="on">${b}</span><span>${c}</span></div><div class="goal">${goal}</div></div>`;
+const next = (lines) => `<div class="nxt">${lines.map((l, i) => `<div class="${i ? '' : 'cur'}"><i>${i + 1}</i><span class="sh">${l}</span></div>`).join('')}</div>`;
+const frame = (title, body, foot, back) => `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div>
+  <div class="shd">${back ? `<span class="ib" data-act="main">${ic('arrow_back_ios_new')}</span>` : '<span class="gap"></span>'}<span class="ttl">${title}</span></div>${body}${foot}</div><div class="home"></div>`;
+const WHERE = { home: ['home', 'Reitbahnstr. 84', 'Sehen nur Leute mit Zusage', 'bei dir'], out: ['location_on', 'Schlossteichpark', 'An der Insel', 'Schlossteichpark'], place: ['local_bar', 'Aaltra', 'Brühl 20', 'Aaltra'] };
+const WHO = { link: ['link', 'Nur mit Link', 'Wer den Link hat, kann zusagen'], crew: ['group', 'Meine Crew', 'Steht bei deiner Crew in Pläne'], open: ['public', 'Offen für alle', 'Steht in Entdecken, nach unserem Blick drauf'] };
+const nameOf = (s) => s.name || cat(s.cat).w.split(',')[0];
+
+function sheet(s) {
+  const k = cat(s.cat);
+  if (s.step === 'old')
+    return frame('Dein Plan', `${track('Gesammelt', 'Leute fragen', 'Steht', 'Noch zwei Schritte bis zum Deal: Runde Shots ab 4.', true)}
+      <div class="card">${row(art('c-quiz', 'quiz', 'sm'), 'Kneipenquiz', 'Lienau’s Pub', ic('close', 'acc'))}${row(art('c-party', 'nightlife', 'sm'), 'Indie Disko', 'Atomino', ic('close', 'acc'))}</div>
+      <div class="sec">Passt auch dazu</div>
+      <div class="card">${row(art('c-musik', 'music_note', 'sm'), 'Jazz Session', 'Weltecho', `<span class="addc">${ic('add', 's')}</span>`)}</div>`,
+      `<div class="btn f">${ic('ios_share')}Wer ist mitda?</div>${next(['Du schickst den Link in die Gruppe.', 'Deine Leute tippen an, was passt. Ohne App.', 'Du machst fest, alle kriegen Bescheid.'])}<div class="btn p red">Plan leeren</div><div class="fine">Wer mit Konto antwortet, ist danach in deiner Crew.</div>`);
+  if (s.step === 'what')
+    return frame('Was hast du vor?', `<div class="fld">${ic('search')}${s.live ? `<input id="q" value="${s.q}" placeholder="Spieleabend, Grillen, Geburtstag …" autocomplete="off">` : s.q ? `<span>${s.q}</span><span class="caret"></span>` : `<span class="ph0">Spieleabend, Grillen, Geburtstag …</span>`}</div>
+      <div class="card cats" id="cats">${catRows(s.q)}</div>`,
+      `<div class="fine">${s.q ? `„${s.q[0].toUpperCase() + s.q.slice(1)}“ wird der Name. Die Kategorie gibt Bild und Farbe.` : 'Was du tippst, wird der Name. Die Kategorie gibt Bild und Farbe.'}</div>`, s.edit);
+  if (s.step === 'when')
+    return frame('Wann?', `<div class="days"><span>Heute</span><span>Morgen</span><span>Fr.</span><span class="on">Sa.</span><span>So.</span><span>${ic('calendar_month', 's')}</span></div>
+      <div class="card"><div class="step"><span class="tx hl">Los geht's</span><span class="pill">16:00</span></div><div class="step"><span class="tx hl">Ende</span><span class="sh l2">Offen</span>${chev}</div></div>`,
+      `<div class="btn f" data-act="${s.edit ? 'main' : 'where'}">${s.edit ? 'Fertig' : 'Weiter'}</div>`, s.edit);
+  if (s.step === 'where') {
+    const o = (id, c, i, t, d) => `<div class="row" data-where="${id}">${art(c, i, 'sm')}<div class="tx"><span class="hl">${t}</span><span class="sh l2">${d}</span></div>${ic(s.where === id ? 'check_circle' : 'radio_button_unchecked', s.where === id ? '' : 'o acc')}</div>`;
+    const more = { home: `<div class="fld">${ic('home')}<span>Reitbahnstr. 84</span></div><div class="hint sh">${ic('lock')}<span>Die Adresse sieht nur, wer zugesagt hat. Alle anderen lesen „Kaßberg“.</span></div>`,
+      place: `<div class="fld">${ic('search')}<span>Aaltra</span></div><div class="hint sh">${ic('sell')}<span>Mit Gruppendeal. Einen Tisch kannst du gleich mit anfragen.</span></div>`,
+      out: `<div class="fld">${ic('location_on')}<span>Schlossteichpark, an der Insel</span></div><div class="hint sh">${ic('map')}<span>Pin auf der Karte und ein Satz, wo genau.</span></div>` }[s.where];
+    return frame('Wo?', `<div class="card">${o('place', 'c-bar', 'local_bar', 'In einem Place', 'Bar, Café, Kegelbahn')}${o('out', 'c-spiel', 'park', 'Draußen', 'Park, Platz, See')}${o('home', 'c-party', 'home', 'Bei mir', 'Wohnung, WG, Garten')}</div>${more}`,
+      `<div class="btn f" data-act="main">${s.edit ? 'Fertig' : 'Weiter'}</div>`, s.edit);
+  }
+  if (s.step === 'who') {
+    const o = (id) => `<div class="row i" ${id === 'open' && s.where === 'home' ? 'style="opacity:.45"' : `data-who="${id}"`}>${ic(WHO[id][0])}<div class="tx"><span class="hl">${WHO[id][1]}</span><span class="sh l2">${id === 'open' && s.where === 'home' ? 'Geht nur an öffentlichen Orten' : WHO[id][2]}</span></div>${ic(s.who === id ? 'check_circle' : 'radio_button_unchecked', s.who === id ? '' : 'o acc')}</div>`;
+    return frame('Wer darf kommen?', `<div class="card">${o('link')}${o('crew')}${o('open')}</div>`, `<div class="btn f" data-act="main">Fertig</div>`, true);
+  }
+  if (s.step === 'table')
+    return frame('Tisch anfragen', `<div class="card">${row(art('c-bar', 'local_bar', 'sm'), 'Aaltra', 'Fr., 18. Dez. · 20 Uhr', '')}
+        <div class="step"><span class="tx"><span class="hl">Für wie viele?</span><br><span class="sh l2">6 haben schon zugesagt</span></span><div class="stp"><i>${ic('remove')}</i><span class="hl">8</span><i>${ic('add')}</i></div></div>
+        <div class="step"><span class="tx hl">Auf den Namen</span><span class="l2">Jule</span></div></div>
+      <div class="fld" style="align-items:flex-start;min-height:74px"><span>Geburtstag. Wenn's geht, am Fenster.</span></div>`,
+      `<div class="btn f" data-act="asked">${ic('send')}Anfrage schicken</div><div class="fine">Aaltra sagt zu oder ab, meist am selben Tag. Fest ist der Tisch erst mit der Zusage; du hörst von uns.</div>`, true);
+  if (s.step === 'share')
+    return frame('', `<div class="mom"><div class="mark">${ic('waving_hand')}</div><div class="ttl">Deine Einladung steht.</div></div>
+      <div class="card">${row(art(k.c, k.i, 'sm'), nameOf(s), `Sa. 16 Uhr · ${WHERE[s.where][3]}`, '')}</div>`,
+      `<div class="btn f">${ic('ios_share')}Link teilen</div><div class="btn t" data-act="close">${ic('celebration')}Zur Einladung</div><div class="btn t">${ic('campaign')}Crew Bescheid sagen</div><div class="btn p">${ic('image')}Als Bild & Text teilen</div>`);
+  // 'main': "Deine Einladung", built like "Dein Plan".
+  const deal = s.where === 'place';
+  const extra = s.first ? '' : `<div class="sec">Noch was dazu?</div><div class="card">${deal ? irow('table_restaurant', s.asked ? 'Tisch für 8' : 'Tisch anfragen', s.asked ? 'Angefragt. Aaltra meldet sich.' : 'Aaltra nimmt Anfragen über mitda', s.asked ? `<span class="state">${ic('schedule', 's')}Wartet</span>` : `<span class="addc">${ic('add', 's')}</span>`, 'data-act="table"') : irow('group', 'Plätze begrenzen', '', `<span class="addc">${ic('add', 's')}</span>`)}${irow('notes', 'Ein Satz dazu', '', `<span class="addc">${ic('add', 's')}</span>`)}</div>`;
+  return frame('Deine Einladung', `${track('Angelegt', 'Leute einladen', 'Steht', deal ? 'Noch zwei Schritte bis zum Deal: Tisch + Pitcher ab 8.' : 'Noch zwei Schritte, dann steht’s.', deal)}
+      <div class="card">${row(art(k.c, k.i, 'sm'), nameOf(s), k.l, chev, 'data-act="what"')}${irow('event', deal ? 'Fr., 18. Dez. · 20 Uhr' : 'Sa., 19. Dez. · 16 Uhr', '', chev, 'data-act="when"')}${irow(WHERE[s.where][0], WHERE[s.where][1], WHERE[s.where][2], chev, 'data-act="where"')}${irow(WHO[s.who][0], WHO[s.who][1], WHO[s.who][2], chev, 'data-act="who"')}</div>${extra}`,
+    `<div class="btn f" data-act="share">${ic('ios_share')}Leute einladen</div>${s.first ? next(['Du schickst den Link in die Gruppe.', 'Deine Leute sagen zu oder ab. Ohne App.', 'Wer zusagt, sieht die Adresse und wer kommt.']) : ''}<div class="btn p red" data-act="close">Verwerfen</div><div class="fine">Wer mit Konto antwortet, ist danach in deiner Crew.</div>`);
+}
+
+/* ---- Place page, host page, venue side ------------------------------------------------------------------------- */
+const placePage = `${bar('Aaltra', `<span class="gb">${ic('ios_share')}</span>`)}<div class="scr"><div class="pg sub">
+  <div style="display:flex;gap:8px">${[['directions', 'Route'], ['notifications', 'Folgen'], ['language', 'Website'], ['ios_share', 'Teilen']].map(([i, l]) => `<div class="card" style="flex:1;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600">${ic(i, 'b')}${l}</div>`).join('')}</div>
+  <div class="ch">Gruppendeal</div>
+  <div class="card"><div class="tier"><span class="n">ab 3</span><span class="tx">Pizza 2 für 1</span></div><div class="tier"><span class="n">ab 6</span><span class="tx">Eine Runde aufs Haus</span></div><div class="tier"><span class="n">ab 8</span><span class="tx">Tisch + Pitcher</span></div></div>
+  <div class="btn f" style="width:100%">${ic('sell')}Deal sichern</div>
+  <div class="card" style="box-shadow:0 0 0 3px var(--blue)">${irow('celebration', 'Hierher einladen', 'Geburtstag oder einfach so. Den Tisch fragst du gleich mit an.', chev)}</div>
+  <div class="ch">Was läuft</div>
+  <div class="ev">${art('c-spiel', 'sports_soccer', '')}<div class="tx"><span class="hl">Tischkicker-Turnier</span><span class="sh l2">Do. 19:30</span></div><span class="plus">${ic('add', 'o')}</span></div>
+  </div></div><div class="home"></div>`;
+
+const hostPage = phone(`${bar('', `<span class="gb">${ic('more_horiz')}</span>`)}<div class="scr"><div class="pg">
+  ${art('c-bar', 'cake', 'hero')}
+  <h1 class="disp m2">Jules 24. im Aaltra.</h1>
+  <div class="host">${av('J', 's b3')}<span class="sh l2">Deine Einladung · nur mit Link</span></div>
+  <div class="cells">
+    <div class="fc">${ic('edit', 'e')}<span class="sh l2">Wann</span><span class="hl">Fr. 20 Uhr</span></div>
+    <div class="fc">${ic('edit', 'e')}<span class="sh l2">Wo</span><span class="hl">Aaltra</span></div>
+    <div class="fc">${ic('edit', 'e')}<span class="sh l2">Wer darf</span><span class="hl">Nur mit Link</span></div>
+    <div class="fc"><span class="sh l2">Tisch</span><span class="hl">Für 8 zugesagt</span><span class="state ok">${ic('check_circle', 's')}Von Aaltra bestätigt</span></div>
+  </div>
+  <div class="say" style="background:var(--sf);color:var(--label)">${art('c-bar', 'local_bar', 'sm')}<span class="sh" style="flex:1"><b>Aaltra:</b> Passt, Tisch am Fenster. Bis Freitag!</span></div>
+  <div class="ch">Der Deal für euch</div>
+  <div class="card"><div class="tier on"><span class="n">ab 6</span><span class="tx hl">Eine Runde aufs Haus</span><span class="lb">Das seid ihr</span></div><div class="tier"><span class="n">ab 8</span><span class="tx">Tisch + Pitcher</span></div><div class="hem">${ic('group')}6 dabei · noch 2 bis Tisch + Pitcher</div></div>
+  </div></div><div class="foot"><span class="btn f w">${ic('ios_share')}Einladen</span><span class="btn t">${ic('campaign')}Bescheid sagen</span></div><div class="home"></div>`, 'pic');
+
+const vSet = phone(`<div class="scr"><div class="pg" style="padding-top:96px"><h1 class="disp">Place.</h1><div class="card" style="height:300px"></div></div></div>${vtabs(3)}` +
+  frame('Reservierungen', `<div class="card">
+      ${irow('inbox', 'Über mitda', 'Anfragen landen in „Heute“. Du sagst zu oder ab.', ic('radio_button_unchecked', 'o acc'))}
+      ${irow('mail', 'Per E-Mail', 'Wir schreiben dir jede Anfrage. Du antwortest auf die Mail.', ic('check_circle'))}
+      ${irow('link', 'Euer Link oder Telefon', 'Gäste buchen bei euch, wie bisher.', ic('radio_button_unchecked', 'o acc'))}
+      ${irow('block', 'Keine Reservierungen', '', ic('radio_button_unchecked', 'o acc'))}</div>
+    <div class="fld">${ic('mail')}<span>reservierung@aaltra.de</span></div>
+    <div class="card"><div class="step"><span class="tx hl">Ab wie vielen Leuten</span><div class="stp"><i>${ic('remove')}</i><span class="hl">4</span><i>${ic('add')}</i></div></div></div>`,
+    `<div class="btn f">Sichern</div><div class="fine">Reservieren kostet nichts, auch später nicht. Gäste sehen nur „Tisch anfragen“.</div>`));
+
+const vToday = phone(`<div class="scr"><div class="pg" style="padding-top:96px">
+  <h1 class="disp">Heute.</h1>
+  <div class="ch">Braucht dich</div>
+  <div class="card"><div class="row">${av('J', 'b3')}<div class="tx"><span class="hl">Tisch für 8 · Fr. 20 Uhr</span><span class="sh l2">Jule · Geburtstag</span></div></div>
+    <div style="padding:0 12px 4px;display:flex;flex-direction:column;gap:8px;align-items:flex-start" class="sh">„Wenn's geht, am Fenster.“<span class="badge plum">Dein Deal: ab 8 Tisch + Pitcher</span></div>
+    <div style="display:flex;gap:8px;padding:12px"><span class="btn f w">${ic('check')}Zusagen</span><span class="btn t w">Geht nicht</span></div></div>
+  <div class="ch">Heute Abend</div>
+  <div class="card">${irow('table_restaurant', 'Tisch für 5 · 19 Uhr', 'Tom · zugesagt')}${irow('sell', 'Gruppendeal läuft', '3 Gruppen bisher')}</div>
+  </div></div>${vtabs(0)}`);
+
+const vMail = phone(`<div class="nb"><span class="gb">${ic('arrow_back_ios_new')}</span><span class="sp"></span><span class="gb">${ic('reply')}</span></div><div class="scr"><div class="mail">
+  <div class="ttl">Tisch für 8 am Fr., 18. Dez., 20 Uhr?</div>
+  <div class="from">${av('m')}<div style="flex:1"><div class="hl">mitda</div><div class="sh l2">an reservierung@aaltra.de</div></div><span class="cp l2">14:02</span></div><hr>
+  <div>Hallo Aaltra,</div>
+  <div><b>Jule</b> möchte am <b>Freitag, 18. Dezember, um 20 Uhr</b> mit <b>8 Leuten</b> zu dir kommen. Anlass: Geburtstag.</div>
+  <div class="l2">„Wenn's geht, am Fenster.“</div>
+  <div>Für die Gruppe gilt dein Deal „Tisch + Pitcher ab 8“.</div>
+  <div class="bx"><span class="btn f w">Zusagen</span><span class="btn t w">Geht nicht</span></div>
+  <div class="sh l2">Oder antworte einfach auf diese Mail: Jule liest deine Antwort in der App. Jules Adresse geben wir nicht weiter.</div>
+  </div></div><div class="home"></div>`);
+
+/* ---- Mount ---------------------------------------------------------------------------------------------------- */
+const cell = (html, cap) => `<div class="cell"><div class="fit">${html}</div><p class="cap">${cap}</p></div>`;
+const base = { step: 'what', q: '', cat: 'sport', name: '', where: 'out', who: 'link', first: true };
+const withSheet = (s) => phone(plaene(false) + sheet({ ...base, ...s }));
+
+document.getElementById('g1').innerHTML =
+  cell(phone(plaene(true)), '<b>Pläne beim ersten Mal.</b> Ein Titel, eine Zeile, zeigt aufs +.') +
+  cell(phone(placePage), '<b>Seite eines Place.</b> Dieselbe Zeile wie in Runde 1; sie verspricht jetzt auch den Tisch, wenn der Place Anfragen nimmt.');
+document.getElementById('g2').innerHTML =
+  cell(withSheet({ step: 'old' }), '<b>Zum Vergleich: „Dein Plan“ heute.</b> Strecke, Zeilen, eine Aktion, drei Zeilen fürs erste Mal, die rote Zeile, das Kleingedruckte.') +
+  cell(withSheet({ step: 'what' }), '<b>Was hast du vor?</b> Alle unsere Kategorien als Zeilen mit Bild; die Liste scrollt.') +
+  cell(withSheet({ step: 'what', q: 'kick' }), '<b>Getippt.</b> Gefunden wird über den Namen und die Wörter darunter. Ein Tipp auf die Zeile geht weiter.') +
+  cell(withSheet({ step: 'when' }), '<b>Wann?</b>') +
+  cell(withSheet({ step: 'where' }), '<b>Wo?</b> Die drei Arten als Zeilen einer Gruppe, wie die Zeilen im Plan.') +
+  cell(withSheet({ step: 'main', name: 'Kicken' }), '<b>Deine Einladung, beim ersten Mal.</b> Gebaut wie „Dein Plan“. Jede Zeile führt zurück in ihre Frage.') +
+  cell(withSheet({ step: 'main', cat: 'party', name: 'Jules 24.', where: 'place', first: false }), '<b>In einem Place mit Deal.</b> Das Ziel der Strecke ist der Deal, in Pflaume. Statt der drei Zeilen: „Noch was dazu?“ mit dem Tisch.') +
+  cell(withSheet({ step: 'share', name: 'Kicken' }), '<b>Danach: das Teilen.</b> Derselbe Moment wie „Dein Plan steht.“, dieselben Knöpfe.');
+document.getElementById('g3').innerHTML =
+  cell(withSheet({ step: 'table', cat: 'party', where: 'place' }), '<b>Tisch anfragen.</b> Ein Schritt im selben Sheet. Geht auch später von der Einladung aus, wenn man weiß, wie viele kommen.') +
+  cell(withSheet({ step: 'main', cat: 'party', name: 'Jules 24.', where: 'place', first: false, asked: true }), '<b>Angefragt.</b> Die Zeile trägt den Stand.') +
+  cell(hostPage, '<b>Zugesagt.</b> Der Tisch ist eine Zelle der Einladung, die Antwort des Place steht darunter. Abgelehnt hieße: „Geht an dem Abend nicht“ und der Weg zu einer anderen Zeit.');
+document.getElementById('g4').innerHTML =
+  cell(vSet, '<b>Mein Place → Place → Reservierungen.</b> Der Place wählt den Weg. „Per E-Mail“ braucht nur eine Adresse.') +
+  cell(vToday, '<b>Weg 1, über mitda.</b> Die Anfrage steht in „Heute“ mit zwei Knöpfen, dazu eine Mitteilung.') +
+  cell(vMail, '<b>Weg 2, per E-Mail.</b> Die Mail schreiben wir. Ein Tipp auf einen Knopf oder eine Antwort auf die Mail reicht, ohne Anmeldung.');
+
+// The live phone.
+const live = document.getElementById('live');
+let s = null, tipOn = true;
+const draw = () => { live.innerHTML = phone(plaene(!s && tipOn) + (s ? sheet({ ...s, live: true }) : '')); const q = document.getElementById('q'); if (q) { q.focus(); q.setSelectionRange(q.value.length, q.value.length); } };
+live.addEventListener('input', (e) => { if (e.target.id === 'q') { s.q = e.target.value; document.getElementById('cats').innerHTML = catRows(s.q); } });
+live.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act],[data-cat],[data-where],[data-who]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.act === 'open') { s = { ...base }; tipOn = false; }
+  else if (d.act === 'close') s = null;
+  else if (d.act === 'main') s = { ...s, step: 'main', edit: true };
+  else if (d.act === 'asked') s = { ...s, step: 'main', asked: true, first: false };
+  else if (d.act) s = { ...s, step: d.act };
+  else if (d.cat) { const q = s.q.trim(); s = { ...s, cat: d.cat, name: q ? q[0].toUpperCase() + q.slice(1) : '', step: s.edit ? 'main' : 'when' }; }
+  else if (d.where) s = { ...s, where: d.where, who: d.where === 'home' && s.who === 'open' ? 'link' : s.who, first: d.where === 'place' ? false : s.first };
+  else if (d.who) s = { ...s, who: d.who };
+  draw();
+});
+draw();
+
+document.body.classList.add('m');
+const dark = document.getElementById('dark');
+dark.onclick = () => { const on = document.body.classList.toggle('dark'); dark.setAttribute('aria-pressed', on); };
+</script>

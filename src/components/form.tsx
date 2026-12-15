@@ -593,19 +593,23 @@ export function DateTimeField({
   onChange,
   mode,
   error,
+  min,
 }: {
   label: string;
   value: number | undefined;
   onChange: (value: number) => void;
   mode: Mode;
   error?: string;
+  /** Nothing before this can be picked: the pickers hide it where the platform can (Android's clock cannot), and an earlier pick becomes this. */
+  min?: number;
 }) {
   // shortcut: device-local time (venue timezone = device timezone), upgrade when a second city in another timezone exists.
   const [step, setStep] = useState<'date' | 'time'>(); // Android: which dialog is open
   // Unset: the pickers open at the next full hour (fixed per mount).
   const [fallback] = useState(() => Math.ceil(Date.now() / HOUR) * HOUR);
   const date = new Date(value ?? fallback);
-  const set = (d: Date) => onChange(mode === 'date' ? new Date(d).setHours(0, 0, 0, 0) : d.getTime());
+  const set = (d: Date) => onChange(Math.max(mode === 'date' ? new Date(d).setHours(0, 0, 0, 0) : d.getTime(), min ?? -Infinity));
+  const minimumDate = min === undefined ? undefined : new Date(min);
 
   let picker: ReactNode;
   if (os === 'web') {
@@ -615,6 +619,7 @@ export function DateTimeField({
         type={mode === 'datetime' ? 'datetime-local' : mode}
         aria-label={label}
         aria-invalid={!!error}
+        min={minimumDate && (mode === 'date' ? localIso(minimumDate).slice(0, 10) : mode === 'time' ? localIso(minimumDate).slice(11) : localIso(minimumDate))}
         value={value === undefined ? '' : mode === 'date' ? iso.slice(0, 10) : mode === 'time' ? iso.slice(11) : iso}
         onChange={(e) => {
           const v = e.target.value;
@@ -635,7 +640,7 @@ export function DateTimeField({
       />
     );
   } else if (os === 'ios' && value !== undefined) {
-    picker = <DateTimePicker value={date} mode={mode} display="compact" onValueChange={(_, d) => set(d)} />;
+    picker = <DateTimePicker value={date} mode={mode} display="compact" minimumDate={minimumDate} onValueChange={(_, d) => set(d)} />;
   } else {
     picker = (
       <Button
@@ -659,6 +664,7 @@ export function DateTimeField({
           value={date}
           mode={step}
           is24Hour
+          minimumDate={minimumDate}
           onValueChange={(_, d) => {
             set(d);
             // Android has no combined picker: the date dialog is followed by the time dialog.

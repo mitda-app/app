@@ -5,7 +5,9 @@
 //   --y     scroll the page's scroller to this offset first (sticky and scroll-linked motion show their real state)
 //   --ua    pose as that phone (pages that read the visitor's platform: /hello/testflight)
 //   --click press the first button or link with this text before the shot (a later step of a flow)
+//   --after ms to wait after that click (default 2500; less to catch a transition on its way)
 //   --press press the nth..th controls with this accessible name, one after the other: --press "Zum Plan:0,2;Dein Plan" (an app flow; `;` between names)
+//           a control without an accessible name is found by its exact text (a button's label)
 //   --full  one tall picture of the whole page (the viewport grows to the page; sticky things sit where they start)
 // One run at a time (a lock in the temp folder): two Chromes at once make Metro answer "Requiring unknown module".
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -61,7 +63,7 @@ try {
   const click = rest.includes('--click') ? rest[rest.indexOf('--click') + 1] : '';
   if (click) {
     await send('Runtime.evaluate', { expression: `[...document.querySelectorAll('[data-m=site] [role=button], [data-m=site] a')].find((e) => e.textContent.includes(${JSON.stringify(click)}))?.click()` });
-    await sleep(2500);
+    await sleep(num('after', 2500));
   }
   // An app flow: press controls by their accessible name, in order, each with time to settle.
   const press = rest.includes('--press') ? rest[rest.indexOf('--press') + 1] : '';
@@ -72,7 +74,7 @@ try {
       const [name, picks = '0'] = step.split(':');
       for (const n of picks.split(',')) {
         // A real pointer press at the control's middle (not `click()`): the app reads where it was tapped.
-        const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = [...document.querySelectorAll('[aria-label]')].filter((e) => e.getAttribute('aria-label').includes(${JSON.stringify(name)}))[${Number(n)}]; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()` });
+        const { result } = await send('Runtime.evaluate', { returnByValue: true, expression: `(() => { const e = [...document.querySelectorAll('[aria-label]')].filter((e) => e.getAttribute('aria-label').includes(${JSON.stringify(name)}))[${Number(n)}] ?? [...document.querySelectorAll('[role=button], a')].filter((e) => e.textContent.trim() === ${JSON.stringify(name)})[${Number(n)}]; if (!e) return null; e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; })()` });
         if (result.value) for (const type of ['mousePressed', 'mouseReleased']) await send('Input.dispatchMouseEvent', { type, ...result.value, button: 'left', clickCount: 1 });
         await sleep(settle);
       }

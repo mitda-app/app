@@ -8,7 +8,8 @@ import { store } from './guest';
  * dismissed, then never again on this device. `seen(tip)` counts showings for the ones that go after a few.
  */
 // `askHome`: Konto's "Wo ist Zuhause?" card, closed with its X. `ask`: the plan sheet's "what happens next" lines, until the first plan has gone out.
-const TIPS = ['intro', 'vote', 'deal', 'swipe', 'doubleTap', 'peek', 'askHome', 'ask'] as const;
+// `gather`: the + on Pläne, until an invitation was started. `gatherNext`: the invitation sheet's "what happens next" lines.
+const TIPS = ['intro', 'vote', 'deal', 'swipe', 'doubleTap', 'peek', 'askHome', 'ask', 'gather', 'gatherNext'] as const;
 export type Tip = (typeof TIPS)[number];
 
 // Read once per tip, written through: every card asks on each render.

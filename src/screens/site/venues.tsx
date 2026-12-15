@@ -47,6 +47,7 @@ export function Venues() {
   const focused = useIsFocused();
   return (
     <SitePage
+      curtain
       top="ink"
       overlay={<JoinBar top="join-top" bottom="join" text={t('site.venues.bar')} cta={t('site.venues.cta')} onPress={join} />}>
       {/* The ink hero runs up under the app's bar in light and dark: its clock and battery go light. */}

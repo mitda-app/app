@@ -17,7 +17,7 @@ const steps = (keys: readonly string[], base: string) => keys.map((k, i) => ({ t
 /** /hello/creator: the video guide we send to creators and local pages before they post about mitda. Linked from nowhere and never indexed. */
 export function Creator() {
   return (
-    <SitePage>
+    <SitePage curtain>
       <SiteHero tone="poster" size="loose" eyebrow={t('site.creator.pageTitle')} art={null}>
         <ThemedText {...m('in', 1)} variant="display" accessibilityRole="header" aria-level={1} style={[siteShell.type.statement, { color: onPoster.label }]}>
           {t('site.creator.title')}

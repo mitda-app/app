@@ -16,7 +16,7 @@ export const de = {
   someVenue: 'dieser Place',
 
   // A row
-  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Place-Konto', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', foundPlace: 'Neuer Place', found: 'Neues Event' },
+  kind: { report: 'Meldung', thread: 'Nachricht', join: 'Neues Place-Konto', claim: 'Übernahme', event: 'Event', deal: 'Deal', series: 'Serie', placeChange: 'Place-Änderung', place: 'Beschreibung', page: 'Link-Seite', awareness: 'Awareness', mail: 'Mail', ask: 'Frage', foundPlace: 'Neuer Place', found: 'Neues Event' },
   trust: { new: 'neu', trusted: 'vertraut', partner: 'Partner' },
   venueLine: '%{name} (%{trust})',
   live: 'schon live',
@@ -56,6 +56,18 @@ export const de = {
   // Look
   lookLine: 'Schon live: %{venue} ist vertraut. Schau kurz drüber.',
   seen: 'Gesehen',
+  // A Place's link page in the look lane (cards.tsx `PageLook`).
+  page: {
+    fresh: 'neu',
+    logo: 'Logo',
+    line: 'Satz unter dem Namen',
+    open: 'Seite ansehen',
+    notLive: 'Der Place ist noch nicht live: nur sein Team und wir sehen sie.',
+    take: '%{title} entfernen',
+    takeTitle: '%{title} entfernen?',
+    takeHint: 'Das nimmt es sofort von der Seite. Der Grund geht als Nachricht an %{venue}; die Stufe bleibt.',
+    taken: 'Entfernt.',
+  },
   seenDone: 'Gesehen.',
   pull: 'Ausblenden',
   pullTitle: 'Warum nimmst du es raus?',
@@ -231,7 +243,7 @@ export const en: typeof de = {
   venueChip: 'Only %{name}',
   someVenue: 'this place',
 
-  kind: { report: 'Report', thread: 'Message', join: 'New place account', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', awareness: 'Awareness', mail: 'Mail', ask: 'Question', foundPlace: 'New place', found: 'New event' },
+  kind: { report: 'Report', thread: 'Message', join: 'New place account', claim: 'Claim', event: 'Event', deal: 'Deal', series: 'Series', placeChange: 'Place change', place: 'Description', page: 'Link page', awareness: 'Awareness', mail: 'Mail', ask: 'Question', foundPlace: 'New place', found: 'New event' },
   trust: { new: 'new', trusted: 'trusted', partner: 'partner' },
   venueLine: '%{name} (%{trust})',
   live: 'already live',
@@ -267,6 +279,17 @@ export const en: typeof de = {
 
   lookLine: 'Already live: %{venue} is trusted. Take a quick look.',
   seen: 'Seen',
+  page: {
+    fresh: 'new',
+    logo: 'Logo',
+    line: 'Sentence under the name',
+    open: 'View page',
+    notLive: 'The Place is not live yet: only its team and we see it.',
+    take: 'Remove %{title}',
+    takeTitle: 'Remove %{title}?',
+    takeHint: 'This takes it off the page at once. The reason goes to %{venue} as a message; its level stays.',
+    taken: 'Removed.',
+  },
   seenDone: 'Seen.',
   pull: 'Hide',
   pullTitle: 'Why are you taking it down?',

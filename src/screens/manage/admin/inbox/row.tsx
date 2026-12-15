@@ -13,6 +13,7 @@ import { dueIn, isFound, lacks, waited } from './logic';
 
 const ICON: Record<Entry['kind'], keyof typeof icons> = {
   report: 'flag',
+  page: 'link',
   thread: 'crew',
   join: 'store',
   claim: 'store',
@@ -69,6 +70,8 @@ function detail(e: Entry): Line {
     case 'place':
     case 'foundPlace':
       return e.card.address;
+    case 'page':
+      return e.card.handle && `@${e.card.handle}`;
   }
 }
 

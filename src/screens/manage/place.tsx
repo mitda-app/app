@@ -176,12 +176,16 @@ function OnePlace({ org, placeId }: { org: string; placeId: string }) {
           <ListRow icon="eye" title={t('manage.shell.viewPublic')} href={publicPath as Href} />
           <ListRow icon="share" title={t('manage.shell.sharePublic')} onPress={share} />
           <ListRow icon="copy" title={t('manage.shell.copyPublic')} onPress={copy} />
+          {/* The link page for the bio, mitda.de/@handle (link-page.tsx). */}
+          <ListRow icon="link" title={t('manage.link.row')} subtitle={t('manage.link.rowHint')} onPress={() => router.push(`/manage/${org}/link/${place._id}` as Href)} />
           {/* The printed sign for the door or the tables (door-sign.tsx). */}
           <ListRow icon="qr" title={t('manage.sign.row')} subtitle={t('manage.sign.rowHint')} onPress={() => router.push(`/manage/${org}/sign/${place._id}` as Href)} />
         </Section>
       ) : (
         <Section>
           <ListRow icon="eyeOff" title={t('manage.shell.notPublic')} subtitle={t('manage.shell.notPublicHint')} />
+          {/* Made before the Place is live, public with it (link-page.tsx). */}
+          <ListRow icon="link" title={t('manage.link.row')} subtitle={t('manage.link.rowHint')} onPress={() => router.push(`/manage/${org}/link/${place._id}` as Href)} />
           {/* Already there, so the venue knows it is coming, and dimmed: nothing to tap yet (paper for a page nobody can open would be a dead end). */}
           <ListRow
             leading={<Icon name="qr" size="button" color={colors.tertiaryLabel} />}

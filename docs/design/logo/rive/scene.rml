@@ -1,0 +1,204 @@
+<Rive version="1" kind="fragment">
+    <!-- The mitda hand, round 8 (../concepts/round8/build8.py draws the outline; `rive svg` turned it into the path below).
+         Rest pose = the logo. One outline skinned to five bones: the palm holds the heel and the gap bottoms, each
+         finger bone holds its tip, so a finger bends from its base and the gaps stay round.
+         Rotation is radians; positive swings the hand to the right (clockwise). -->
+    <Artboard defaultStateMachineId="0:7" styleId="0:5" width="640" height="640" name="Hand" id="0:1">
+        <LayoutComponentStyle name="Artboard Style" id="0:5"/>
+
+        <!-- The 512 logo tile sits in the middle of a 640 artboard, so the swing has room on every side. -->
+        <Node x="64" y="64" name="Mark" id="0:12">
+            <!-- The wave turns around the wrist (the heel of the palm). -->
+            <Node x="320.5" y="409.6" name="Wrist" id="0:10">
+                <RootBone x="0.0" y="0.0" rotation="-1.57080" length="150.0" name="Palm" id="0:20"/>
+                <RootBone x="-157.6" y="-172.3" rotation="-1.96544" length="108.1" name="Pinky" id="0:21"/>
+                <RootBone x="-78.3" y="-193.9" rotation="-1.87353" length="121.9" name="Middle" id="0:22"/>
+                <RootBone x="4.8" y="-205.0" rotation="-1.72156" length="99.8" name="Index" id="0:23"/>
+                <RootBone x="88.8" y="-84.6" rotation="-0.70651" length="85.4" name="Thumb" id="0:24"/>
+
+                <Shape x="-26.906" y="-156.026" name="Hand" id="0:11">
+                    <!-- Weights: 1 palm, 2 pinky, 3 middle, 4 index, 5 thumb (tendon order below, plus one). -->
+                    <PointsPath isClosed="true" name="Outline">
+                        <CubicAsymmetricVertex x="-184.314" y="-70.0036" rotation="-2.09996" inDistance="45.1893" outDistance="18.5813"><CubicWeight indices="2" inIndices="2" outIndices="2"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="-172.254" y="-116.034" rotation="-0.528887" inDistance="18.5813" outDistance="18.59"><CubicWeight indices="2" inIndices="2" outIndices="2"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="-126.214" y="-103.974" rotation="1.04161" inDistance="18.5813" outDistance="25.1964"><CubicWeight indices="2" inIndices="2" outIndices="2"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="-101.644" y="-33.2336" rotation="1.43042" inDistance="25.2056" outDistance="4.6457"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicAsymmetricVertex>
+                        <CubicDetachedVertex x="-92.4341" y="-26.0436" inRotation="3.03593" inDistance="4.64592" outRotation="-0.103524" outDistance="4.64486"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicDetachedVertex>
+                        <CubicDetachedVertex x="-84.9841" y="-35.5736" inRotation="1.49964" inDistance="4.64175" outRotation="-1.6405" outDistance="25.7024"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicDetachedVertex>
+                        <CubicAsymmetricVertex x="-104.084" y="-109.604" rotation="-2.00629" inDistance="25.6982" outDistance="18.5846"><CubicWeight indices="3" inIndices="3" outIndices="3"/></CubicAsymmetricVertex>
+                        <CubicMirroredVertex x="-87.7641" y="-154.304" rotation="-0.435489" distance="18.5846"><CubicWeight indices="3" inIndices="3" outIndices="3"/></CubicMirroredVertex>
+                        <CubicAsymmetricVertex x="-43.0641" y="-137.984" rotation="1.13536" inDistance="18.5804" outDistance="33.9257"><CubicWeight indices="3" inIndices="3" outIndices="3"/></CubicAsymmetricVertex>
+                        <CubicDetachedVertex x="-17.8441" y="-40.2736" inRotation="-1.64074" inDistance="33.9129" outRotation="1.50194" outDistance="4.65102"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicDetachedVertex>
+                        <CubicAsymmetricVertex x="-9.15405" y="-32.4536" rotation="-0.0344667" inDistance="4.65275" outDistance="4.64274"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="-1.06406" y="-41.4436" rotation="-1.5708" inDistance="4.64" outDistance="22.17"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="-8.52405" y="-107.324" rotation="-1.79659" inDistance="22.1719" outDistance="18.5816"><CubicWeight indices="4" inIndices="4" outIndices="4"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="16.7459" y="-147.644" rotation="-0.22579" inDistance="18.5794" outDistance="18.5817"><CubicWeight indices="4" inIndices="4" outIndices="4"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="57.076" y="-122.384" rotation="1.34532" inDistance="18.5816" outDistance="47.5024"><CubicWeight indices="4" inIndices="4" outIndices="4"/></CubicAsymmetricVertex>
+                        <CubicDetachedVertex x="61.2059" y="18.6964" inRotation="-1.40371" inDistance="47.5015" outRotation="1.80258" outDistance="28.1221"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicDetachedVertex>
+                        <CubicAsymmetricVertex x="93.6159" y="45.9864" rotation="-0.401394" inDistance="28.1483" outDistance="16.8927"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="133.196" y="12.6064" rotation="-0.71569" inDistance="32.5284" outDistance="18.5784"><CubicWeight indices="5" inIndices="5" outIndices="5"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="180.666" y="15.9264" rotation="0.855105" inDistance="18.5859" outDistance="18.5784"><CubicWeight indices="5" inIndices="5" outIndices="5"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="177.346" y="63.3964" rotation="2.42589" inDistance="18.5859" outDistance="43.359"><CubicWeight indices="5" inIndices="5" outIndices="5"/></CubicAsymmetricVertex>
+                        <CubicAsymmetricVertex x="73.2459" y="141.406" rotation="2.67036" inDistance="33.9713" outDistance="43.0634"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicAsymmetricVertex>
+                        <CubicMirroredVertex x="-49.9341" y="146.246" rotation="-2.74893" distance="43.0678"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicMirroredVertex>
+                        <CubicAsymmetricVertex x="-133.604" y="55.7264" rotation="-1.88508" inDistance="43.0683" outDistance="5.07875"><CubicWeight indices="1" inIndices="1" outIndices="1"/></CubicAsymmetricVertex>
+
+                        <!-- Bind pose: where the path and each bone stand on the artboard (Mark's 64 included). -->
+                        <Skin tx="357.594" ty="317.574" name="Skin">
+                            <Tendon boneId="0:20" xx="0.000000" xy="-1.000000" yx="1.000000" yy="0.000000" tx="384.5" ty="473.6" name="Palm"/>
+                            <Tendon boneId="0:21" xx="-0.384479" xy="-0.923134" yx="0.923134" yy="-0.384479" tx="226.9" ty="301.3" name="Pinky"/>
+                            <Tendon boneId="0:22" xx="-0.298134" xy="-0.954524" yx="0.954524" yy="-0.298134" tx="306.2" ty="279.7" name="Middle"/>
+                            <Tendon boneId="0:23" xx="-0.150197" xy="-0.988656" yx="0.988656" yy="-0.150197" tx="389.3" ty="268.6" name="Index"/>
+                            <Tendon boneId="0:24" xx="0.760631" xy="-0.649184" yx="0.649184" yy="0.760631" tx="473.3" ty="389" name="Thumb"/>
+                        </Skin>
+                    </PointsPath>
+                    <Fill name="Fill">
+                        <SolidColor colorValue="FF004AFD" name="Color"/>
+                    </Fill>
+                </Shape>
+            </Node>
+
+            <!-- Motion lines: streaks on circles around the wrist, so they lie on the path the hand swings along.
+                 They stay behind when the wrist turns. -->
+            <GroupEffect name="Streak" id="0:34">
+                <TrimPath start="0.83611" end="0.86944" name="Trim" id="0:31"/>
+            </GroupEffect>
+            <Shape x="320.5" y="409.6" name="Streak Outer" id="0:30">
+                <Ellipse width="669.6" height="669.6" originX="0.5" originY="0.5" name="Circle"/>
+                <Stroke thickness="23.6" cap="round" name="Stroke">
+                    <SolidColor colorValue="FF004AFD" name="Color"/>
+                    <TargetEffect targetId="0:34" name="Streak"/>
+                </Stroke>
+            </Shape>
+            <!-- Turned 3.75 deg back: on its smaller circle the hand's edge sits that much further round. -->
+            <Shape x="320.5" y="409.6" rotation="-0.06545" name="Streak Inner" id="0:32">
+                <Ellipse width="578.8" height="578.8" originX="0.5" originY="0.5" name="Circle"/>
+                <Stroke thickness="23.6" cap="round" name="Stroke">
+                    <SolidColor colorValue="FF004AFD" name="Color"/>
+                    <TargetEffect targetId="0:34" name="Streak"/>
+                </Stroke>
+            </Shape>
+        </Node>
+
+        <!-- Waves once when it appears, then rests as the logo. Fire `wave` (or click the hand) to wave again. -->
+        <StateMachine name="Wave" id="0:7">
+            <StateMachineTrigger name="wave" id="0:9"/>
+            <StateMachineListenerSingle targetId="0:11" listenerTypeValue="click" name="Click">
+                <ListenerTriggerChange inputId="0:9"/>
+            </StateMachineListenerSingle>
+            <StateMachineLayer name="Wave" id="0:8">
+                <AnyState x="0" y="-200"/>
+                <ExitState x="200" y="-200"/>
+                <EntryState x="0" y="0"><StateTransition stateToId="0:50"/></EntryState>
+                <AnimationState x="200" y="0" animationId="0:40" id="0:50">
+                    <StateTransition stateToId="0:51" enableExitTime="true" exitTimeIsPercetange="true" exitTime="100"/>
+                </AnimationState>
+                <AnimationState x="400" y="0" animationId="0:41" id="0:51">
+                    <StateTransition stateToId="0:50"><TransitionTriggerCondition inputId="0:9"/></StateTransition>
+                </AnimationState>
+            </StateMachineLayer>
+        </StateMachine>
+
+        <!-- One wave, 1.9 s, ending in the logo. Lean left (anticipation), three swings, land with a small overshoot. -->
+        <LinearAnimation duration="123" name="Wave" id="0:40">
+            <!-- Written by ../rive-wordmark/build.py: lean left, three swings that lose strength, a spring into the logo. -->
+            <KeyedObject objectId="0:10">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="0" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.4" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.11" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.3" frame="24" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.23" frame="39" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.18" frame="54" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.13" frame="68" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.5" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.039" frame="81" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.0117" frame="94" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0" frame="107" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:21">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-1.96544" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.93574" frame="8" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-2.07614" frame="20" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.82234" frame="35" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-2.07614" frame="50" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.88174" frame="65" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-2.01107" frame="78" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.95175" frame="91" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.9686" frame="104" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.96544" frame="115" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:22">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-1.87353" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.84828" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.96762" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.75189" frame="34" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.96762" frame="49" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.80238" frame="64" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.91232" frame="77" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.86189" frame="90" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.87622" frame="103" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.87353" frame="114" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:23">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-1.72156" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.70077" frame="6" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.79905" frame="18" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.62139" frame="33" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.79905" frame="48" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.66297" frame="63" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.7535" frame="76" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.71198" frame="89" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.72377" frame="102" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-1.72156" frame="113" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:24">
+                <KeyedProperty property="rotation">
+                    <KeyFrameDouble value="-0.70651" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.69166" frame="7" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.76186" frame="19" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.63496" frame="34" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.76186" frame="49" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.66466" frame="64" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.72933" frame="77" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.69967" frame="90" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.70809" frame="103" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="-0.70651" frame="114" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:31">
+                <KeyedProperty property="end">
+                    <KeyFrameDouble value="0.86944" frame="0" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.83611" frame="6" interpolationType="hold"/>
+                    <KeyFrameDouble value="0.85193" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.91719" frame="24" interpolationType="hold"/>
+                    <KeyFrameDouble value="0.83283" frame="39" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.89809" frame="54" interpolationType="hold"/>
+                    <KeyFrameDouble value="0.84875" frame="68" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.87565" frame="81" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.86758" frame="94" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.86944" frame="107" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+            <KeyedObject objectId="0:31">
+                <KeyedProperty property="start">
+                    <KeyFrameDouble value="0.83611" frame="0" interpolationType="hold"/>
+                    <KeyFrameDouble value="0.85193" frame="9" interpolationType="cubic"><CubicEaseInterpolator x1="0.6" y1="0" x2="0.85" y2="0.55"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.90519" frame="24" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.91719" frame="28" interpolationType="hold"/>
+                    <KeyFrameDouble value="0.83283" frame="39" interpolationType="cubic"><CubicEaseInterpolator x1="0.6" y1="0" x2="0.85" y2="0.55"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.88609" frame="54" interpolationType="cubic"><CubicEaseInterpolator x1="0.3" y1="0" x2="0.6" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.89809" frame="58" interpolationType="hold"/>
+                    <KeyFrameDouble value="0.84875" frame="68" interpolationType="cubic"><CubicEaseInterpolator x1="0.37" y1="0" x2="0.63" y2="1"/></KeyFrameDouble>
+                    <KeyFrameDouble value="0.83611" frame="86" interpolationType="hold"/>
+                </KeyedProperty>
+            </KeyedObject>
+        </LinearAnimation>
+        <LinearAnimation duration="1" name="Rest" id="0:41"/>
+    </Artboard>
+</Rive>

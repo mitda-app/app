@@ -67,7 +67,7 @@ export function VenueStart() {
   const mail = `mailto:${CONTACT}?subject=${encodeURIComponent(k('mailSubject', { name: name || k('mailPlace') }))}&body=${encodeURIComponent(k('mailBody', { name: name || k('mailPlace') }))}`;
 
   return (
-    <SitePage>
+    <SitePage curtain>
       {/* The frame of /for-places' hero: the nav, the step on the left edge, what comes next beside it (under it on a phone). The band is as tall as the longest step, so the footer stays put from step to step; spare room falls below both blocks. */}
       <Band tone="poster" grow style={{ paddingTop: space.lg, gap: space.xxl, minHeight: site.measure }}>
         <SiteNav />

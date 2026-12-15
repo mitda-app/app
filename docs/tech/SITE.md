@@ -142,7 +142,7 @@ There are no testimonials and no user counts before launch, and PRODUCT §4 forb
 
 ## Motion
 
-CSS in `src/screens/site/motion.tsx` plus one `<Css>` stylesheet per block, server-rendered, web only. Moves: the hero's typed objections, the board flipping in as it scrolls into view, throwable stickers, the pinned phone, answers dropping in, the waving hand, scroll-linked reveals. Rules and reduce motion: [MOTION.md "The public site"](../design/MOTION.md#the-public-site).
+CSS in `src/screens/site/motion.tsx` plus one `<Css>` stylesheet per block, server-rendered, web only. Moves: the hero's typed objections, the board flipping in as it scrolls into view, throwable stickers, the pinned phone, answers dropping in, the waving hand, scroll-linked reveals, the curtain (splash and page swap) on /hello, /about and /for-places. Rules and reduce motion: [MOTION.md "The public site"](../design/MOTION.md#the-public-site).
 
 ## Counting
 

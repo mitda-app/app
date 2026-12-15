@@ -92,6 +92,8 @@ export const de = {
     visibleHint: 'Das machen wir: Wir setzen ihn auf die Karte und schalten ihn frei.',
     event: 'Erstes Event',
     deal: 'Erster Deal',
+    link: 'Dein Link für die Bio',
+    linkHint: 'Events, Deal und deine Links auf einer Seite.',
     fillProfile: 'Profil ausfüllen',
     guide: 'So funktioniert mitda',
     guideShort: 'So funktioniert’s', // beside the status card's button: has to fit on its line
@@ -396,6 +398,8 @@ export const en: typeof de = {
     visibleHint: 'That is on us: we put it on the map and publish it.',
     event: 'First event',
     deal: 'First deal',
+    link: 'Your link for the bio',
+    linkHint: 'Events, deal and your links on one page.',
     fillProfile: 'Fill in your profile',
     guide: 'How mitda works',
     guideShort: 'How it works',

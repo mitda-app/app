@@ -197,6 +197,24 @@
         ],
         "createdAt": "2026-12-14T13:46:46.695Z",
         "reason": "Claude: the Konto stage gradient the owner approved in konto-head-5.html on 2026-12-13, reused"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/place-link.html"
+        ],
+        "createdAt": "2026-12-14T21:27:44.548Z",
+        "reason": "agent: fixed-height pills and rows centred by flex, 9-20px side padding; checked in the render"
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "docs/design/mockups/place-link-2.html"
+        ],
+        "createdAt": "2026-12-15T16:29:07.389Z",
+        "reason": "agent: icons centred in fixed-size discs and tiles, and the phone frame; checked in the render"
       }
     ]
   }

@@ -23,7 +23,7 @@ import { eveningStop } from './schema';
  * A plan follows its planner (docs/tech/AGE.md): a planner too young for the deal gets its alcohol-free variant, or none.
  * The first tier at the top (what older builds read), every tier in `tiers` for the vote page's progress (SHARING.md "Deal progress").
  */
-function planDeal(deal: Doc<'deals'>, plannerAge: number | undefined) {
+export function planDeal(deal: Doc<'deals'>, plannerAge: number | undefined) {
   const d = publicDeal(deal);
   const first = d.tiers[0];
   if (!first) return null;

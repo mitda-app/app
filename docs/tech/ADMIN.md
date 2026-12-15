@@ -28,6 +28,7 @@ One list, `inbox.list`. Every entry has a `lane`, an `urgency` (higher first) an
 | `request` | Join and claim requests | Annehmen (join: pin + publish in the same card) / Ablehnen |
 | `review` | Events, deals, series of venues at trust level *Neu*; name/address changes; awareness claims | Freigeben / Anpassen & freigeben / Zurückgeben |
 | `look` | New or edited items of venues at level *Vertraut*: already live | Gesehen / Rausnehmen |
+| `look`, kind `page` | A Place's link page with a new link, sentence or logo, of a venue at any level: already live ([PLACE_LINK.md](PLACE_LINK.md#our-look-at-a-page)) | Gesehen / the bin on one row. No demotion |
 | `mail` | Inbound mail we could not put into a conversation | Zuordnen / Verwerfen |
 
 **Urgency** (pure, `convex/lib/inbox.ts`, tested): reports first; then messages and nudged requests by how long they wait; an item whose event starts or whose deal becomes valid within 48 hours beats one further out; otherwise oldest first. `look` entries come last and never block "alles erledigt".

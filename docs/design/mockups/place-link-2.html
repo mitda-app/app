@@ -1,0 +1,207 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Place link, round 2: the footer, the editor, links without asking</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Round 2, 2026-12-15. Owner: not converting enough, the page needs a real footer; customization is limited and must be perfect; links publish at once and land in our queue.
+     Round 1, 2026-12-14. Owner: a branded link page for businesses, with a clear link, all events and infos of the Place, and a notice to load mitda. */
+  .m{--bg:#FFFCFD;--sf:#F4EEF1;--fill:#EDE4E9;--label:#2A0A1E;--l2:rgba(42,10,30,.64);--l3:rgba(42,10,30,.4);--sep:#E6DBE1;--blue:#004AFD;--plum:#A5467C;--flamingo:#FAC7E1;--ink:#2A0A1E;
+     --soft:#DDD0FF;--strong:#6B3FE0;font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif}
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;font-style:normal;font-weight:normal}
+  .ic.o{font-variation-settings:'FILL' 0} .m .ic{flex:none}
+  .hd{width:1em;height:1em;fill:currentColor;flex:none}
+  h2.sec{font:800 17px/1.2 Unbounded,system-ui;margin:38px 0 4px;color:var(--foreground,CanvasText)} h2.sec:first-of-type{margin-top:4px}
+  p.lead{margin:0 0 16px;font-size:13.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas));max-width:640px}
+  .rowx{display:flex;gap:18px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{width:330px;flex:none} .col.s{width:158px}
+  .cap{font:600 13px system-ui;margin:0 0 8px;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .cap b{color:var(--foreground,CanvasText)}
+  .fx{margin:8px 2px 0;font-size:12.5px;line-height:1.5;color:var(--muted-foreground,color-mix(in srgb,CanvasText 68%,Canvas))} .fx b{color:var(--foreground,CanvasText);font-weight:600}
+
+  /* the phone, opened from an Instagram bio: the in-app browser's bar on top */
+  .ph{width:330px;height:660px;border-radius:38px;overflow:hidden;position:relative;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .iab{height:46px;display:flex;align-items:center;padding:0 14px;background:#fff;border-bottom:1px solid #e9e9e9;color:#111;position:relative;z-index:2}
+  .iab .u{flex:1;text-align:center;font-size:13px;font-weight:700;line-height:1.2} .iab .u small{display:block;font-weight:400;font-size:11.5px;color:#6b6b6b}
+  .scr{position:absolute;inset:46px 0 0 0;overflow-y:auto;scrollbar-width:none} .scr::-webkit-scrollbar{display:none}
+  .disp{font:800 26px/1.08 Unbounded,system-ui;letter-spacing:-.02em}
+  .logo{width:72px;height:72px;border-radius:50%;background:var(--ink);color:var(--soft);display:grid;place-items:center;font:800 22px Unbounded,system-ui;letter-spacing:-.04em;flex:none}
+  .st{display:flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:var(--l2)} .st i{width:8px;height:8px;border-radius:50%;background:#1F8F5F}
+  .pill{height:44px;padding:0 20px;border-radius:99px;background:var(--blue);color:#fff;font-weight:700;font-size:15px;display:inline-flex;align-items:center;gap:7px;border:0;cursor:pointer} .pill .ic{font-size:19px}
+  .tile{width:52px;height:52px;border-radius:15px;flex:none;display:grid;place-items:center;color:var(--ink)} .tile .ic{font-size:25px}
+  .y{background:#FFE9A3} .b{background:#C9D8FF} .p{background:#FAC7E1} .g{background:#C6F0D6} .o{background:#FFD3B8} .v{background:#DDD0FF}
+  .chip{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 9px;border-radius:99px;font-size:12px;font-weight:700;background:rgba(42,10,30,.07);margin-top:5px}
+  .h{font-size:18px;font-weight:700;margin:24px 16px 10px}
+  .sig{display:flex;align-items:center;justify-content:center;gap:7px;padding:26px 0 30px;font-size:13px;color:var(--l2);font-weight:600} .sig .hd{font-size:20px;color:var(--blue)} .sig b{font:800 14px Unbounded,system-ui;color:var(--label);letter-spacing:-.02em}
+
+  /* A · link list */
+  .heroA{background:var(--soft);padding:24px 20px 22px;display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center}
+  .now{display:flex;align-items:center;gap:12px;margin:14px 14px 0;padding:12px;border-radius:24px;background:var(--ink);color:#FFF0F8}
+  .now .tx{flex:1;min-width:0;font-weight:700;font-size:16.5px} .now small{display:block;font-weight:600;font-size:13px;color:rgba(255,240,248,.68)}
+  .now .chip{background:rgba(255,184,217,.16);color:#FFB8D9} .now>.ic{color:rgba(255,240,248,.5)}
+  .deal{display:flex;align-items:center;gap:12px;margin:8px 14px 0;padding:0 16px;height:58px;border-radius:20px;background:var(--plum);color:#fff;font-weight:700;font-size:15.5px}
+  .deal b{font:800 19px Unbounded,system-ui;width:38px} .deal span{flex:1} .deal small{display:block;font-weight:500;font-size:12.5px;opacity:.86}
+  .lk{display:flex;align-items:center;gap:12px;margin:8px 14px 0;padding:0 14px;height:56px;border-radius:20px;background:var(--sf);font-weight:600;font-size:15.5px}
+  .lk .d{width:32px;height:32px;border-radius:10px;background:var(--soft);display:grid;place-items:center} .lk .d .ic{font-size:18px} .lk span{flex:1} .lk>.ic{color:var(--l3);font-size:18px}
+
+  /* B · programme */
+  .pic{height:150px;background:radial-gradient(120px 90px at 78% 40%,rgba(255,255,255,.35),transparent 70%),linear-gradient(135deg,#6B5AA8 0%,#C59BD9 38%,#E0886A 66%,#3F3A7A 100%)}
+  .headB{padding:0 16px;margin-top:-36px;position:relative} .headB .logo{border:4px solid var(--bg);width:76px;height:76px} .headB .disp{margin:8px 0 5px}
+  .quick{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:16px 16px 0;text-align:center;font-size:12px;font-weight:600}
+  .quick i{display:grid;place-items:center;height:50px;border-radius:17px;background:var(--sf);margin-bottom:5px;font-style:normal} .quick .ic{font-size:23px}
+  .evs{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .ev{display:flex;align-items:center;gap:12px;padding:10px;position:relative} .ev+.ev::before{content:"";position:absolute;top:0;left:74px;right:0;height:1px;background:var(--sep)}
+  .ev .tx{flex:1;min-width:0;font-weight:700;font-size:15.5px} .ev small{display:block;font-weight:400;font-size:13px;color:var(--l2);margin-top:1px}
+  .bell{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--l2);background:var(--bg);flex:none} .bell.set{background:var(--ink);color:var(--flamingo)}
+  .hem{display:inline-flex;align-items:center;gap:5px;height:22px;padding:0 9px;border-radius:99px;background:var(--plum);color:#fff;font-size:12px;font-weight:700;margin-top:5px} .hem{white-space:nowrap} .hem b{font:800 11px Unbounded,system-ui}
+  .dock{position:absolute;left:0;right:0;bottom:0;display:flex;align-items:center;gap:10px;padding:10px 12px 14px 18px;background:rgba(255,252,253,.86);backdrop-filter:blur(16px);border-top:1px solid var(--sep);font-weight:700;font-size:14.5px;line-height:1.3}
+  .dock>span{flex:1} .dock small{display:block;font-weight:400;font-size:12.5px;color:var(--l2)}
+
+  /* C · the question */
+  .heroC{background:var(--soft);padding:16px 18px 22px}
+  .by{display:flex;align-items:center;gap:9px;font-weight:700;font-size:14.5px;margin-bottom:26px} .by .logo{width:36px;height:36px;font-size:11px} .by .st{margin-left:auto;font-size:13px}
+  .heroC .when{font-weight:700;font-size:15px} .heroC .disp{font-size:31px;margin:3px 0 10px}
+  .seats{display:flex;align-items:center;gap:8px;margin:16px 0 8px}
+  .seat{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:rgba(255,255,255,.62);color:var(--l3)} .seat.me{background:var(--ink);color:#fff;font-weight:800;font-size:13px}
+  .heroC .hem{height:28px;font-size:13px;margin:0;padding:0 12px} .heroC .hem b{font-size:13px}
+  .goal{font-size:14px;font-weight:600;margin:0 0 16px}
+  .pill.w{width:100%;justify-content:center;height:52px;font-size:16.5px}
+  .under{text-align:center;font-size:13px;color:var(--l2);margin-top:9px}
+  .grp{margin:0 14px;border-radius:24px;background:var(--sf);overflow:hidden}
+  .r{display:flex;align-items:center;gap:12px;padding:0 14px;height:52px;font-weight:600;font-size:15.5px;position:relative} .r+.r::before{content:"";position:absolute;top:0;left:58px;right:0;height:1px;background:var(--sep)}
+  .r .d{width:30px;height:30px;border-radius:9px;background:var(--soft);display:grid;place-items:center} .r .d .ic{font-size:17px} .r span{flex:1} .r small{font-weight:400;font-size:13px;color:var(--l2)} .r>.ic{color:var(--l3);font-size:18px}
+
+  /* after the tap */
+  .dim{position:absolute;inset:46px 0 0 0;background:rgba(8,2,6,.5)}
+  .sheet{position:absolute;left:0;right:0;bottom:0;background:#fff;border-radius:30px 30px 0 0;padding:8px 16px 16px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);margin:0 auto 14px}
+  .thing{display:flex;align-items:center;gap:12px;padding:10px;border-radius:20px;background:var(--sf)} .thing .logo{width:52px;height:52px;font-size:15px}
+  .thing .tx{flex:1;font-weight:700;font-size:15.5px} .thing small{display:block;font-weight:400;font-size:13px;color:var(--l2)}
+  .badge{width:40px;height:40px;border-radius:50%;flex:none;display:grid;place-items:center;color:var(--plum);position:relative}
+  .badge::before{content:"";position:absolute;inset:0;border-radius:50%;border:2px solid var(--plum);opacity:.5;animation:pulse 1.8s infinite cubic-bezier(.3,.9,.4,1)}
+  @keyframes pulse{0%{transform:scale(.8);opacity:.7}70%,100%{transform:scale(1.25);opacity:0}}
+  .sh{font:800 19px/1.15 Unbounded,system-ui;letter-spacing:-.02em;margin:16px 2px 5px}
+  .gain{margin:0 2px 14px;font-size:14.5px;line-height:1.4;color:var(--l2)} .gain b{color:var(--label);font-weight:600}
+  .field{height:50px;border-radius:99px;background:var(--sf);display:flex;align-items:center;padding:0 20px;font-size:16px;color:var(--l2);margin-bottom:8px}
+  .alt{display:flex;gap:8px;margin-top:8px} .alt div{flex:1;height:46px;border-radius:99px;border:1px solid var(--sep);display:grid;place-items:center;font-weight:600;font-size:14.5px}
+  .trust{text-align:center;font-size:13px;font-weight:600;margin-top:12px} .legal{font-size:11px;color:var(--l2);text-align:center;margin-top:6px}
+  .toast{position:absolute;left:14px;right:14px;bottom:92px;height:50px;border-radius:99px;background:var(--flamingo);color:var(--ink);display:flex;align-items:center;gap:10px;padding:0 18px 0 14px;font-weight:700;font-size:14.5px;animation:up .6s cubic-bezier(.3,1.4,.4,1) both} .toast .hd{font-size:26px;color:var(--blue)}
+  @keyframes up{from{transform:translateY(30px);opacity:0}}
+  .quiet{margin:14px;padding:18px;border-radius:24px;background:var(--sf)} .quiet b{display:block;font-size:17px;margin-bottom:3px} .quiet p{margin:0 0 14px;font-size:14.5px;color:var(--l2)}
+
+  /* the Place's own look */
+  .mini{width:158px;height:268px;border-radius:24px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .mini .heroA{padding:18px 10px 16px;gap:6px} .mini .logo{width:48px;height:48px;font-size:14px} .mini .disp{font-size:15px} .mini .st{font-size:11.5px} .mini .pill{height:30px;font-size:12px;padding:0 14px}
+  .mini .now{margin:8px 8px 0;padding:8px;border-radius:16px;gap:8px} .mini .tile{width:34px;height:34px;border-radius:10px} .mini .tile .ic{font-size:18px} .mini .now .tx{font-size:11.5px;white-space:nowrap} .mini .now small{font-size:10.5px}
+  .mini .lk{margin:6px 8px 0;height:34px;border-radius:13px;font-size:11.5px;padding:0 9px;gap:8px} .mini .lk .d{width:20px;height:20px;border-radius:6px} .mini .lk .d .ic{font-size:12px}
+  .mini.night{--bg:#140810;--sf:#241320;--label:#FFF0F8;--l2:rgba(255,240,248,.66);--sep:#3A2532;--blue:#3A67FF} .mini.night .heroA{background:var(--ink);color:var(--soft)} .mini.night .logo{background:var(--soft);color:var(--ink)} .mini.night .st{color:rgba(255,240,248,.7)} .mini.night .now{background:var(--soft);color:var(--ink)} .mini.night .now small{color:rgba(42,10,30,.64)}
+
+  /* wide */
+  .wide{max-width:692px;margin:0 auto;border-radius:18px;overflow:hidden;border:1px solid var(--sep);background:var(--bg);color:var(--label)}
+  .wbar{height:34px;background:#fff;border-bottom:1px solid #e9e9e9;display:flex;align-items:center;gap:6px;padding:0 12px} .wbar i{width:9px;height:9px;border-radius:50%;background:#ddd} .wbar span{margin:0 auto;font-size:12px;color:#555;background:#f1f1f1;border-radius:8px;padding:3px 40px}
+  .wgrid{display:grid;grid-template-columns:250px 1fr;gap:22px;padding:22px}
+  .wleft{background:var(--soft);border-radius:26px;padding:22px 18px;display:flex;flex-direction:column;align-items:flex-start;gap:8px} .wleft .disp{font-size:23px}
+  .qrc{margin-top:14px;display:flex;align-items:center;gap:12px;background:#fff;border-radius:18px;padding:10px;font-size:13px;font-weight:600;line-height:1.3;width:100%} .qr{width:74px;height:74px;flex:none;color:var(--ink)} .qr svg{display:block}
+  .wide .h{margin:0 2px 10px} .wide .evs{margin:0}
+
+  /* Mein Place */
+  .app{background:#F7F1F4} .app .scr{inset:0} .big{font:800 25px/1.05 Unbounded,system-ui;letter-spacing:-.02em;padding:54px 16px 12px}
+  .card{margin:0 14px 10px;border-radius:24px;background:#fff;padding:16px}
+  .url{font:800 17px Unbounded,system-ui;letter-spacing:-.02em;margin-bottom:12px} .url span{color:var(--l2)}
+  .acts{display:flex;gap:8px} .acts .pill{flex:1;justify-content:center;padding:0;height:42px;font-size:14px} .acts .pill.q{background:var(--sf);color:var(--label)}
+  .cells{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:0 14px 10px} .cells div{background:#fff;border-radius:20px;padding:12px;font-size:12.5px;color:var(--l2);line-height:1.25} .cells b{display:block;font:800 19px Unbounded,system-ui;color:var(--label);margin-bottom:3px}
+  .app .h{margin:18px 18px 8px;font-size:17px} .app .grp{background:#fff} .app .r small{display:block}
+  .r .tx{flex:1;line-height:1.2} .r.add{color:var(--blue)} .r.add .d{background:none;color:var(--blue)} .r.add .d .ic{font-size:24px}
+  .sw{display:flex;gap:9px;padding:14px;justify-content:space-between} .sw i{width:36px;height:36px;border-radius:50%;display:grid;place-items:center} .sw i.on{box-shadow:0 0 0 3px #fff,0 0 0 5.5px var(--ink)}
+  .okk{color:#1F8F5F;font-size:20px}
+  @media (prefers-reduced-motion:reduce){.badge::before,.toast{animation:none}}
+</style>
+
+<svg width="0" height="0" style="position:absolute"><symbol id="hand" viewBox="0 0 512 512"><path d="M301.97 420.31C198.88 434.8 123.95 360.01 104.76 223.5C102.09 204.51 95.44 186.29 85.24 170.05C75.39 154.36 81.17 134.89 99 123.69C116.83 112.5 136.88 115.75 146.73 131.44C162.37 156.35 172.56 184.27 176.66 213.39C177.35 218.35 181.61 221.68 186.59 221.15C191.58 220.63 194.98 215.87 194.63 210.86C192.59 181.64 184.9 153.08 172 126.78C163.84 110.14 171.62 91.38 190.52 82.11C209.43 72.84 229.02 78.17 237.18 94.8C254.21 129.53 264.36 167.22 267.06 205.8C267.41 210.8 271.42 214.41 276.43 214.24C281.44 214.06 285.16 209.55 285.16 204.53C285.16 178.98 282.08 153.53 275.98 128.71C271.56 110.72 283.16 94.05 303.61 89.03C324.05 84 342.06 93.39 346.49 111.38C359.66 164.97 361.32 220.74 351.35 275.02C344.97 301.19 358.15 314.28 384.29 307.76C402.64 303.19 405.21 292.18 428.74 267.81C441.29 254.81 461.07 255.73 475.84 269.99C490.6 284.25 492.21 303.99 479.66 316.98C460.26 337.08 464.07 397.53 301.97 420.31Z"/><path d="M71.35 291.7C72.71 330.7 86.73 368.19 111.29 398.52C116.02 404.36 124.59 405.26 130.43 400.53C136.28 395.8 137.18 387.23 132.44 381.38C111.61 355.65 99.72 323.84 98.56 290.75C98.3 283.24 91.99 277.36 84.48 277.62C76.97 277.89 71.09 284.19 71.35 291.7ZM27.5 324.83C32.55 353.52 43.09 380.96 58.52 405.66C62.51 412.04 70.91 413.98 77.28 409.99C83.66 406.01 85.6 397.61 81.61 391.24C68.03 369.5 58.76 345.35 54.31 320.1C53 312.7 45.94 307.76 38.54 309.06C31.13 310.37 26.19 317.43 27.5 324.83Z"/></symbol></svg>
+
+
+<style>
+  .foot{margin-top:26px;padding:26px 18px 22px}
+  .foot .ft{font:800 22px/1.1 Unbounded,system-ui;letter-spacing:-.02em;margin:0 0 8px}
+  .foot p{margin:0 0 16px;font-size:14.5px;line-height:1.45}
+  .why{display:flex;gap:12px;align-items:flex-start;margin-bottom:12px;font-size:14.5px;line-height:1.35} .why b{display:block;font-size:15px} .why .ic{font-size:22px;margin-top:1px}
+  .foot .tr{text-align:center;font-size:12.5px;margin-top:10px;font-weight:600}
+  .foot .mk{display:flex;align-items:center;gap:6px;font:800 15px Unbounded,system-ui;letter-spacing:-.02em;margin-bottom:16px} .foot .mk .hd{font-size:22px}
+  .f1{background:var(--ink);color:#FFF0F8} .f1 p,.f1 .why span{color:rgba(255,240,248,.72)} .f1 .why b{color:#FFF0F8} .f1 .why .ic{color:var(--flamingo)} .f1 .mk .hd{color:var(--flamingo)} .f1 .tr{color:rgba(255,240,248,.72)} .f1 .more{color:#FFF0F8}
+  .f2{background:radial-gradient(130% 90% at 100% 100%,rgba(165,70,124,.55),transparent 60%),var(--flamingo);color:var(--ink)} .f2 .mk .hd{color:var(--blue)} .f2 .field{background:rgba(255,255,255,.7);color:var(--l2)}
+  .f3{background:var(--sf)} .f3 .mk .hd{color:var(--blue)}
+  .step{display:flex;gap:12px;align-items:center;background:var(--bg);border-radius:18px;padding:10px;margin-bottom:8px;font-size:14px;line-height:1.3} .step b{display:block;font-size:15px} .step .tile{width:44px;height:44px;border-radius:13px}
+  .more{display:block;text-align:center;font-weight:700;font-size:14.5px;margin-top:12px;text-decoration:underline;text-underline-offset:3px}
+  .tail{height:96px;overflow:hidden;opacity:.55}
+  /* the editor, as the dashboard looks: dark */
+  .ed{--bg:#0F0A0D;--sf:#1D171A;--fill:#2A2226;--label:#FFF5FA;--l2:rgba(255,245,250,.66);--l3:rgba(255,245,250,.38);--sep:#342B30;--blue:#3A67FF;background:var(--bg);color:var(--label);border-radius:22px;border:1px solid var(--sep);padding:18px;max-width:700px;margin:0 auto}
+  .ed .cols{display:grid;grid-template-columns:1fr 236px;gap:18px;align-items:start}
+  .ed h3{font:800 20px Unbounded,system-ui;letter-spacing:-.02em;margin:0 0 14px}
+  .ed .gt{font-weight:700;font-size:15.5px;margin:18px 2px 2px} .ed .gh{font-size:13px;color:var(--l2);margin:0 2px 8px;line-height:1.4}
+  .ed .box{background:var(--sf);border-radius:20px;overflow:hidden}
+  .ed .r{height:auto;min-height:54px;padding:8px 14px} .ed .r .d{background:var(--fill)} .ed .r small{display:block;font-weight:400;font-size:12.5px;color:var(--l2)} .ed .r .tx{flex:1}
+  .ed .r.add,.ed .r.add .d{color:#8FA8FF}
+  .ed .n{font:800 12px Unbounded,system-ui;color:var(--l2);white-space:nowrap}
+  .urlf{display:flex;align-items:center;gap:8px;padding:12px 14px;font:800 15px Unbounded,system-ui;letter-spacing:-.02em} .urlf span{color:var(--l2)} .urlf em{margin-left:auto;font:600 12.5px system-ui;color:#6FD9A6;display:flex;align-items:center;gap:4px}
+  .ed .sw{padding:12px 14px;gap:6px} .ed .sw i{width:34px;height:34px} .ed .sw i.on{box-shadow:0 0 0 2.5px var(--sf),0 0 0 5px var(--label)} .ed .sw .cust{width:auto;padding:0 12px;border-radius:99px;background:var(--fill);font:600 12.5px system-ui;font-style:normal;color:var(--label)}
+  .lead3{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:10px} .lead3 div{border-radius:14px;background:var(--fill);padding:10px 8px;font-size:12.5px;font-weight:600;text-align:center;line-height:1.25} .lead3 div.on{background:var(--label);color:var(--bg)} .lead3 .ic{display:block;margin:0 auto 4px}
+  .prev{position:sticky;top:8px} .prev .cap2{font-size:12px;color:var(--l2);margin:0 0 6px;display:flex;align-items:center;gap:5px} .prev .cap2 i{width:7px;height:7px;border-radius:50%;background:#6FD9A6}
+  .prev .mini{width:236px;height:430px;--bg:#FFFCFD;--sf:#F4EEF1;--label:#2A0A1E;--l2:rgba(42,10,30,.64);--sep:#E6DBE1;--blue:#004AFD;border:0}
+  .prev .mini .heroA{padding:20px 12px 16px} .prev .mini .disp{font-size:19px} .prev .mini .lk{height:40px;font-size:12.5px} .prev .mini .now .tx{font-size:13px}
+  .flash{outline:2px solid #6FD9A6;outline-offset:2px}
+  .tiles3{display:grid;grid-template-columns:repeat(3,1fr);gap:8px} .tiles3 div{background:var(--sf);border-radius:18px;padding:12px;font-size:12.5px;color:var(--l2);line-height:1.25} .tiles3 b{display:block;font:800 19px Unbounded,system-ui;color:var(--label);margin-bottom:3px}
+  .todo{display:flex;align-items:center;gap:10px;padding:10px 14px;font-size:14px;font-weight:600;position:relative} .todo+.todo::before{content:"";position:absolute;top:0;left:44px;right:0;height:1px;background:var(--sep)} .todo small{display:block;font-weight:400;color:var(--l2);font-size:12.5px} .todo .tx{flex:1} .todo .ok{color:#6FD9A6} .todo .no{color:var(--l3)}
+  .dk{--bg:#0F0A0D;--sf:#1D171A;--fill:#2A2226;--label:#FFF5FA;--l2:rgba(255,245,250,.66);--l3:rgba(255,245,250,.38);--sep:#342B30;--blue:#3A67FF}
+  .dk .sheet{background:#241C20} .dk .field{background:var(--fill);color:var(--label)} .dk .iab{display:none} .dk .scr{inset:0} .dk .dim{inset:0}
+  .kinds{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px} .kinds div{border-radius:14px;background:var(--fill);padding:9px 4px;font-size:11.5px;font-weight:600;text-align:center} .kinds div.on{background:var(--label);color:var(--bg)} .kinds .ic{display:block;margin:0 auto 3px;font-size:20px}
+  .lbl{font-size:12.5px;color:var(--l2);margin:0 4px 4px}
+  .qcard{background:var(--sf);border-radius:20px;padding:14px;margin:14px}
+  .qcard .k{font-size:12.5px;color:var(--l2);margin-bottom:2px} .qcard .t{font-weight:700;font-size:16px;margin-bottom:10px}
+  .ql{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--sep);font-size:14px} .ql .tx{flex:1;min-width:0} .ql small{display:block;color:var(--l2);font-size:12.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap} .ql .new{font-size:11.5px;font-weight:700;color:#6FD9A6} .ql .ic{color:var(--l2)}
+  .qa{display:flex;gap:8px;margin-top:12px} .qa .pill{flex:1;justify-content:center;height:42px;font-size:13.5px;padding:0;white-space:nowrap} .qa .pill.q{background:var(--fill);color:var(--label)}
+</style>
+<div class="m">
+<h2 class="sec">1 · The footer</h2>
+<p class="lead">The foot of the Linkliste, in place of the one-line signature. Each answers, in order: why is this a mitda page, what is mitda, what do I get, why sign up. Nothing about another Place.</p>
+<div class="rowx">
+<div class="col"><p class="cap"><b>A · The pitch</b> · three gains, one button</p><div class="ph" style="height:790px"><div class="iab"><span class="ic">close</span><div class="u">Weltecho<small>mitda.de/@weltecho</small></div><span class="ic">more_horiz</span></div><div class="scr"><div class="tail"><div class="lk"><div class="d"><span class="ic">photo_camera</span></div><span>Instagram</span><span class="ic">arrow_outward</span></div><div class="lk"><div class="d"><span class="ic">directions</span></div><span>Route</span><span class="ic">chevron_right</span></div><div class="lk"><div class="d"><span class="ic">directions_bus</span></div><span>Letzte Bahn heim</span><span class="ic">chevron_right</span></div></div><div class="foot f1"><div class="mk"><svg class="hd"><use href="#hand"/></svg>mitda</div><div class="ft">Weltecho ist mitda. Du auch?</div><p>mitda ist die App fürs Rausgehen: was heute geht, wer mitkommt und wie ihr heimkommt.</p><div class="why"><span class="ic">how_to_vote</span><div><b>Abstimmen statt 40 Nachrichten</b><span>Ein Link in den Gruppenchat, alle tippen an, fertig.</span></div></div><div class="why"><span class="ic">group</span><div><b>Gruppen-Deals</b><span>Zu viert im Weltecho: eine Runde aufs Haus.</span></div></div><div class="why"><span class="ic">directions_bus</span><div><b>Letzte Bahn heim</b><span>Wir sagen dir, wann du los musst.</span></div></div><button class="pill w" style="margin-top:6px"><span class="ic o">notifications</span>Weltecho folgen</button><div class="tr">Kostenlos, kein Abo. Konto jederzeit löschbar.</div><span class="more">Was ist mitda?</span></div></div></div><p class="fx"><b>Bet:</b> the visitor trusts the Place, so the Place vouches ("Weltecho ist mitda"). The gains are things, not adjectives, and one of them is this Place's own deal. The button is the same "Folgen" as on top, so there is one thing to learn. An ink base, as on the start page.</p></div>
+<div class="col"><p class="cap"><b>B · The field</b> · the mail is asked right here</p><div class="ph" style="height:790px"><div class="iab"><span class="ic">close</span><div class="u">Weltecho<small>mitda.de/@weltecho</small></div><span class="ic">more_horiz</span></div><div class="scr"><div class="tail"><div class="lk"><div class="d"><span class="ic">photo_camera</span></div><span>Instagram</span><span class="ic">arrow_outward</span></div><div class="lk"><div class="d"><span class="ic">directions</span></div><span>Route</span><span class="ic">chevron_right</span></div><div class="lk"><div class="d"><span class="ic">directions_bus</span></div><span>Letzte Bahn heim</span><span class="ic">chevron_right</span></div></div><div class="foot f2"><div class="mk"><svg class="hd"><use href="#hand"/></svg>mitda</div><div class="ft">Nichts mehr im Weltecho verpassen.</div><p>Wir schreiben dir, wenn ein neues Event oder ein Deal ansteht. Dafür gibt es mitda: die App fürs Rausgehen mit deinen Leuten.</p><div class="field">deine@mail.de</div><button class="pill w">Schick’s mir</button><div class="tr">Kostenlos, kein Abo. Konto jederzeit löschbar.</div><span class="more">Was ist mitda?</span></div></div></div><p class="fx"><b>Bet:</b> every extra step loses people, so the mail field is in the page, as on the vote page. The reason to sign up is this Place, mitda comes second. <b>Weak spot:</b> says least about what mitda is.</p></div>
+<div class="col"><p class="cap"><b>C · So geht’s</b> · the product in three steps</p><div class="ph" style="height:790px"><div class="iab"><span class="ic">close</span><div class="u">Weltecho<small>mitda.de/@weltecho</small></div><span class="ic">more_horiz</span></div><div class="scr"><div class="tail"><div class="lk"><div class="d"><span class="ic">photo_camera</span></div><span>Instagram</span><span class="ic">arrow_outward</span></div><div class="lk"><div class="d"><span class="ic">directions</span></div><span>Route</span><span class="ic">chevron_right</span></div><div class="lk"><div class="d"><span class="ic">directions_bus</span></div><span>Letzte Bahn heim</span><span class="ic">chevron_right</span></div></div><div class="foot f3"><div class="mk"><svg class="hd"><use href="#hand"/></svg>mitda</div><div class="ft">So wird aus dem Link ein Abend.</div><p>Diese Seite läuft mit mitda, der App fürs Rausgehen mit deinen Leuten.</p><div class="step"><div class="tile y"><span class="ic">search</span></div><div><b>Finden</b>Was heute im Weltecho und drumherum geht.</div></div><div class="step"><div class="tile b"><span class="ic">how_to_vote</span></div><div><b>Abstimmen</b>Ein Link in den Chat, deine Leute tippen an.</div></div><div class="step"><div class="tile p"><span class="ic">group</span></div><div><b>Zusammen hin</b>Mit Gruppen-Deal und der letzten Bahn heim.</div></div><button class="pill w" style="margin-top:8px">Bist du mitda?</button><div class="tr">Kostenlos, kein Abo.</div></div></div></div><p class="fx"><b>Bet:</b> people who don’t know mitda need to see what it does before any ask. <b>Weak spot:</b> the longest; the button is the furthest down and not tied to this Place.</p></div>
+</div>
+
+<h2 class="sec">2 · The editor</h2>
+<p class="lead">"Dein Link" in Mein Place, at desk width: the form left, the Place’s page right, and the page changes while they type (the new link is marked on both sides here). Every block says in one line why it is worth doing, and the numbers stand first. On a phone the preview is a button "Vorschau" pinned at the foot.</p>
+<div class="ed"><h3>Dein Link.</h3><div class="cols"><div>
+<div class="box"><div class="urlf"><span>mitda.de/@</span>weltecho<em><span class="ic" style="font-size:16px">check_circle</span>frei</em></div><div class="acts" style="padding:0 12px 12px"><button class="pill"><span class="ic">content_copy</span>Kopieren</button><button class="pill q" style="background:var(--fill);color:var(--label)"><span class="ic">qr_code_2</span>QR-Code</button></div></div>
+<div class="gt">Was es dir bringt</div><div class="gh">Die letzten 30 Tage. Wer folgt, bekommt jedes neue Event von dir als Mitteilung.</div>
+<div class="tiles3"><div><b>214</b>haben die Seite geöffnet</div><div><b>61</b>haben etwas angetippt</div><div><b>12</b>folgen dir neu</div></div>
+<div class="gt">Dein Auftritt</div><div class="gh">Logo und Farbe machen die Seite zu deiner. Gäste erkennen dich aus dem Feed wieder.</div>
+<div class="box"><div class="r"><div class="logo" style="width:38px;height:38px;font-size:11px;background:#DDD0FF;color:#2A0A1E">we</div><div class="tx">Logo<small>Rund, wie dein Profilbild bei Instagram</small></div><span class="ic">chevron_right</span></div>
+<div class="sw"><i class="p"></i><i class="b"></i><i class="v on"><span class="ic" style="font-size:17px;color:#2A0A1E">check</span></i><i class="y"></i><i class="g"></i><i class="o"></i><i class="cust">Eigene</i></div>
+<div class="r"><div class="d"><span class="ic">short_text</span></div><div class="tx">Ein Satz zu dir<small>„Kultur, Bar und Hof seit 2006“</small></div><span class="ic">chevron_right</span></div></div>
+<div class="gt">Ganz oben</div><div class="gh">Der oberste Platz wird am häufigsten angetippt. Such aus, was dort steht.</div>
+<div class="box"><div class="lead3"><div class="on"><span class="ic">event</span>Nächstes Event</div><div><span class="ic">group</span>Dein Deal</div><div><span class="ic">link</span>Ein Link</div></div></div>
+<div class="gt">Deine Links</div><div class="gh">So viele, wie du brauchst, in deiner Reihenfolge. Die Zahl zeigt, wie oft jeder angetippt wurde.</div>
+<div class="box flash"><div class="r"><div class="d"><span class="ic">restaurant_menu</span></div><div class="tx">Speisekarte<small>weltecho.de/karte</small></div><span class="n">38</span><span class="ic">drag_handle</span></div><div class="r"><div class="d"><span class="ic">table_restaurant</span></div><div class="tx">Tisch reservieren<small>weltecho.de/tisch</small></div><span class="n">14</span><span class="ic">drag_handle</span></div><div class="r"><div class="d"><span class="ic">photo_camera</span></div><div class="tx">Instagram<small>@weltecho</small></div><span class="n">9</span><span class="ic">drag_handle</span></div><div class="r"><div class="d"><span class="ic">link</span></div><div class="tx">Hofflohmarkt: Stand anmelden<small>forms.gle/…</small></div><span class="n">neu</span><span class="ic">drag_handle</span></div><div class="r add"><div class="d"><span class="ic">add_circle</span></div><span>Link dazu</span></div></div>
+<div class="gt">Noch mehr rausholen</div>
+<div class="box"><div class="todo"><span class="ic ok">check_circle</span><div class="tx">Link in die Instagram-Bio<small>Erledigt: 214 kamen von dort.</small></div></div><div class="todo"><span class="ic o no">radio_button_unchecked</span><div class="tx">QR-Code auf die Tische<small>Wer da ist, folgt am ehesten.</small></div><span class="ic no">chevron_right</span></div><div class="todo"><span class="ic o no">radio_button_unchecked</span><div class="tx">Einmal in die Story<small>Fertiges Bild mit deinem Link.</small></div><span class="ic no">chevron_right</span></div></div>
+</div>
+<div class="prev"><div class="cap2"><i></i>So sehen es deine Gäste</div><div class="mini"><div class="heroA"><div class="logo">we</div><div class="disp">Weltecho</div><div class="st" style="font-size:11.5px">Kultur, Bar und Hof seit 2006</div><button class="pill">Folgen</button></div><div class="now"><div class="tile y"><span class="ic">quiz</span></div><div class="tx"><small>Heute, 19:00</small>Kneipenquiz</div></div><div class="lk"><div class="d"><span class="ic">restaurant_menu</span></div>Speisekarte</div><div class="lk"><div class="d"><span class="ic">table_restaurant</span></div>Tisch reservieren</div><div class="lk"><div class="d"><span class="ic">photo_camera</span></div>Instagram</div><div class="lk flash"><div class="d"><span class="ic">link</span></div>Hofflohmarkt: Stand anmelden</div></div></div>
+</div></div>
+<p class="fx" style="max-width:700px;margin:10px auto 0"><b>New for the Place:</b> a logo, a sentence under the name, as many links as it needs with its own words and order, and the choice of what stands on top. <b>What it brings:</b> opened, tapped, new followers, and taps per link next to each link. <b>Next steps</b> as a short list that ticks itself.</p>
+
+<h2 class="sec">3 · A link, and what we see of it</h2>
+<p class="lead">Every Place can add links from day one. They are live at once; each change lands in our "Ansehen" lane, where one tap deletes a single link or sentence.</p>
+<div class="rowx">
+<div class="col"><p class="cap"><b>Link dazu</b> · one sheet, in Mein Place</p><div class="ph dk" style="height:600px"><div class="scr"><div class="big" style="font:800 23px Unbounded,system-ui;padding:50px 16px 10px">Dein Link.</div></div><div class="dim"></div><div class="sheet"><div class="grab"></div><div class="sh" style="margin-top:0">Link dazu</div>
+<div class="kinds"><div><span class="ic">restaurant_menu</span>Karte</div><div><span class="ic">table_restaurant</span>Tisch</div><div><span class="ic">confirmation_number</span>Tickets</div><div><span class="ic">photo_camera</span>Instagram</div><div><span class="ic">music_note</span>TikTok</div><div><span class="ic">chat</span>WhatsApp</div><div><span class="ic">shopping_bag</span>Shop</div><div class="on"><span class="ic">link</span>Eigener</div></div>
+<div class="lbl">Was steht drauf?</div><div class="field">Hofflohmarkt: Stand anmelden</div><div class="lbl">Wohin führt er?</div><div class="field">https://forms.gle/…</div>
+<p class="gain" style="font-size:13px;margin:6px 4px 12px">Der Link ist sofort auf deiner Seite. Wir schauen kurz drauf und melden uns nur, wenn etwas nicht passt.</p><button class="pill w" style="height:50px">Speichern</button></div></div><p class="fx">Kinds as picture tiles; a known kind fills in its word and icon, "Eigener" asks for the words. The last line says what happens after saving.</p></div>
+<div class="col"><p class="cap"><b>Ansehen</b> · in our inbox</p><div class="ph dk" style="height:600px"><div class="scr"><div class="big" style="font:800 23px Unbounded,system-ui;padding:50px 16px 0">Ansehen.</div>
+<div class="qcard"><div class="k">Link-Seite · schon live</div><div class="t">Weltecho</div>
+<div class="ql"><span class="ic">link</span><div class="tx">Hofflohmarkt: Stand anmelden<small>https://forms.gle/a8Kd…</small></div><span class="new">neu</span><span class="ic">delete</span></div>
+<div class="ql"><span class="ic">restaurant_menu</span><div class="tx">Speisekarte<small>https://weltecho.de/karte</small></div><span class="ic">delete</span></div>
+<div class="ql"><span class="ic">short_text</span><div class="tx">Ein Satz<small>„Kultur, Bar und Hof seit 2006“</small></div><span class="new">neu</span><span class="ic">delete</span></div>
+<div class="qa"><button class="pill">Gesehen</button><button class="pill q">Seite ansehen</button></div></div></div></div><p class="fx">One card per Place, what is new is marked. Deleting a row takes it off the page and sends the Place our reason; "Gesehen" clears the card.</p></div>
+</div>
+</div>

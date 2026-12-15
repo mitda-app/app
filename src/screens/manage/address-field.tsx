@@ -24,12 +24,14 @@ export function AddressField({
   onChangeText,
   onPick,
   placeholder,
+  maxLength = 200,
 }: {
   label: string;
   value: string;
   onChangeText: (text: string) => void;
   onPick?: (spot: { lat: number; lng: number } | null) => void;
   placeholder?: string;
+  maxLength?: number;
 }) {
   const search = useAction(api.transit.search);
   const { city } = useCity();
@@ -80,7 +82,7 @@ export function AddressField({
 
   return (
     <View>
-      <Field label={label} value={value} onChangeText={type} placeholder={placeholder} autoComplete="street-address" maxLength={200} />
+      <Field label={label} value={value} onChangeText={type} placeholder={placeholder} autoComplete="street-address" maxLength={maxLength} />
       {asking && hits?.q === q
         ? hits.spots.map((s) => (
             // They come and go with the typing: each fades, what is below glides.

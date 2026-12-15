@@ -113,6 +113,12 @@ export const forgetEvening = (token: string) => store.set('mitda.evenings', JSON
 export const rememberEvening = (token: string) =>
   rememberedEvenings().includes(token) || store.set('mitda.evenings', JSON.stringify([token, ...rememberedEvenings()].slice(0, 20)));
 
+// Einladungen this device made or opened (convex/gatherings.ts `mine`), newest first, like the plans above.
+export const rememberedGatherings = () => store.json<string[]>('mitda.gatherings', []);
+export const forgetGathering = (token: string) => store.set('mitda.gatherings', JSON.stringify(rememberedGatherings().filter((x) => x !== token)));
+export const rememberGathering = (token: string) =>
+  rememberedGatherings().includes(token) || store.set('mitda.gatherings', JSON.stringify([token, ...rememberedGatherings()].slice(0, 20)));
+
 // Birth month + year and the feed's age card (docs/tech/AGE.md). Not reactive: components read it through src/hooks/use-age.ts.
 export const savedBirth = () => parseBirth(store.get('mitda.birth'));
 export const saveBirth = (birth: Birth | null) => store.set('mitda.birth', birth ? serializeBirth(birth) : '');

@@ -198,10 +198,22 @@ export default defineSchema({
     phone: v.optional(v.string()), // '+49371123456': digits with an optional leading plus (lib/manage.ts checkPhone)
     ...awarenessFields,
     unseen: v.optional(v.literal(true)), // a trusted venue's new description is live and no admin has looked yet: the inbox's `look` lane
+    // The link page, mitda.de/@handle (convex/placePage.ts, docs/tech/PLACE_LINK.md). All three set by the Place.
+    handle: v.optional(v.string()), // 'weltecho': lower case, unique among places
+    pageColor: v.optional(v.string()), // '#6B3FE0': the Place's own colour; the page's ground is its soft tone (lib/placePage.ts)
+    pageLinks: v.optional(v.array(v.object({ id: v.string(), kind: v.string(), label: v.optional(v.string()), url: v.string() }))), // in the Place's order (lib/placePage.ts `checkLinks`)
+    pageLine: v.optional(v.string()), // one sentence under the name
+    pageLead: v.optional(v.string()), // what stands on top: 'event' (unset) | 'deal' | 'link'
+    pageLogoId: v.optional(v.id('_storage')), // the round picture; unset = the Place's own picture
+    // Links, sentence and logo are live at once and looked at afterwards: the inbox's `look` lane (convex/inbox.ts, kind 'page').
+    pageUnseen: v.optional(v.literal(true)),
+    pageNew: v.optional(v.array(v.string())), // what is new since we last looked: link ids, 'line', 'logo'
     signCode: v.optional(v.string()), // the printed sign's address, mitda.de/s/<code> (convex/scans.ts): made once, never changed, so paper keeps working after a rename
     origins,
   })
     .index('by_sign_code', ['signCode'])
+    .index('by_handle', ['handle'])
+    .index('by_page_unseen', ['pageUnseen'])
     .index('by_city_status', ['cityId', 'status']) // also every status of a city (cityId prefix)
     .index('by_city_status_town', ['cityId', 'status', 'townId']) // cities.list: is anything on in a town (one read per town)
     .index('by_status_verified', ['status', 'verifiedAt']) // admin: stale places
@@ -355,6 +367,45 @@ export default defineSchema({
     userId: v.optional(v.id('users')), // set when the guest signs up (users.claimGuestVotes)
   })
     .index('by_plan_guest', ['planId', 'guestToken'])
+    .index('by_guest', ['guestToken'])
+    .index('by_user', ['userId']),
+
+  // Einladungen (docs/tech/INVITATIONS.md): what a person starts themselves, shared by link like a plan. No account
+  // needed: `hostGuest` is the device that made it. Deleted with its replies 90 days after its start (convex/gatherings.ts).
+  gatherings: defineTable({
+    cityId: v.id('cities'),
+    shareToken: v.string(),
+    title: v.string(),
+    note: v.optional(v.string()),
+    category: v.string(), // one of GATHER_CATEGORIES: the picture and colour
+    startsAt: v.number(),
+    endsAt: v.optional(v.number()),
+    where: v.union(
+      v.object({ kind: v.literal('place'), placeId: v.id('places') }),
+      v.object({ kind: v.literal('spot'), label: v.string() }),
+      // Private: only the host and guests who said yes read it. Unset two days after the start (ADDRESS_KEEP_MS).
+      v.object({ kind: v.literal('home'), address: v.optional(v.string()) }),
+    ),
+    status: v.union(v.literal('open'), v.literal('cancelled')),
+    hostId: v.optional(v.id('users')),
+    hostGuest: v.optional(v.string()), // never leaves the server
+    hostName: v.optional(v.string()),
+    removed: v.optional(v.array(v.string())), // guest tokens the host took out: they read no address and no names again
+  })
+    .index('by_token', ['shareToken'])
+    .index('by_host', ['hostId'])
+    .index('by_host_guest', ['hostGuest'])
+    .index('by_starts', ['startsAt']),
+
+  // One answer per guest and invitation; the guest can change it. guestToken never leaves the server.
+  gatheringReplies: defineTable({
+    gatheringId: v.id('gatherings'),
+    guestToken: v.string(),
+    displayName: v.string(),
+    answer: v.union(v.literal('yes'), v.literal('maybe'), v.literal('no')),
+    userId: v.optional(v.id('users')), // set when the guest signs up (users.claimGuestVotes)
+  })
+    .index('by_gathering_guest', ['gatheringId', 'guestToken'])
     .index('by_guest', ['guestToken'])
     .index('by_user', ['userId']),
 
@@ -893,6 +944,10 @@ export default defineSchema({
   // Scans of a Place's printed sign (convex/scans.ts, docs/tech/MANAGE.md "The sign"): how often per day (YYYY-MM-DD, UTC)
   // and sign (door or table). No user, no device, no IP, no time of day.
   signScans: defineTable({ placeId: v.id('places'), source: v.union(v.literal('door'), v.literal('table')), day: v.string(), count: v.number() }).index('by_place_day', ['placeId', 'day']),
+
+  // Views of a Place's link page and taps on its rows (convex/placePage.ts): how often per day (YYYY-MM-DD, UTC) and
+  // kind (lib/placePage.ts HIT_KINDS). No user, no device, no IP, no time of day.
+  pageHits: defineTable({ placeId: v.id('places'), what: v.string(), day: v.string(), count: v.number() }).index('by_place_day', ['placeId', 'day']),
 
   // One row per app install, signed in or not (convex/pulse.ts, docs/tech/NUMBERS.md): when it was first and last open,
   // for the active and returning counts. key = its own salted hash of the install id, not the one in `devices`, so the two can't be joined. No user, no IP:

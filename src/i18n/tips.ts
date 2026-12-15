@@ -15,6 +15,8 @@ export const de = {
   swipe: { title: 'Schneller: wischen', message: 'Wisch eine Zeile nach rechts, dann ist sie im Plan.' },
   doubleTap: { title: 'Doppeltipp zum Merken', message: 'Tipp zweimal aufs Bild, dann ist es gemerkt. Mit zwei Fingern zoomst du rein.' },
   peek: { title: 'Erst mal reinschauen', message: 'Halt eine Karte gedrückt, dann siehst du sie vorab.' },
+  // Pläne's + (docs/tech/INVITATIONS.md).
+  gather: { title: 'Selbst was starten', message: 'WG-Party, Geburtstag, Kicken im Park: Lad deine Leute per Link ein, ohne App.' },
 };
 
 export const en: typeof de = {
@@ -31,4 +33,5 @@ export const en: typeof de = {
   swipe: { title: 'Faster: swipe', message: 'Swipe a row to the right and it’s in the plan.' },
   doubleTap: { title: 'Double-tap to save', message: 'Tap the picture twice and it’s saved. Pinch with two fingers to zoom in.' },
   peek: { title: 'Take a peek first', message: 'Press and hold a card to see it before you open it.' },
+  gather: { title: 'Start something yourself', message: 'House party, birthday, a kickabout in the park: invite your people by link, no app needed.' },
 };

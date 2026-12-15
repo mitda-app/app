@@ -109,6 +109,23 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
       'Erstellt am': iso(l._creationTime),
       Einträge: await Promise.all(l.items.map((i) => named(i.kind === 'event' ? 'events' : 'places', i.id))),
     })),
+    // Einladungen (convex/gatherings.ts): the ones they host, with the address while it is kept, and their answers.
+    Einladungen: await all(await ctx.db.query('gatherings').withIndex('by_host', (q) => q.eq('hostId', userId)).order('desc').take(200), async (g) => ({
+      'Erstellt am': iso(g._creationTime),
+      Titel: g.title,
+      Kategorie: g.category,
+      Text: g.note,
+      Beginn: iso(g.startsAt),
+      Status: g.status,
+      'Mein Name': g.hostName,
+      Wo: g.where.kind === 'place' ? await named('places', g.where.placeId) : g.where.kind === 'spot' ? g.where.label : (g.where.address ?? 'Adresse gelöscht'),
+    })),
+    'Antworten auf Einladungen': await all(await ctx.db.query('gatheringReplies').withIndex('by_user', (q) => q.eq('userId', userId)).order('desc').take(500), async (r) => ({
+      'Abgegeben am': iso(r._creationTime),
+      'Mein Name': r.displayName,
+      Antwort: r.answer,
+      Einladung: (await ctx.db.get(r.gatheringId))?.title,
+    })),
     'Gespeicherte Abende': await all(evenings, async (e) => ({
       'Erstellt am': iso(e._creationTime),
       'Mein Name': e.creatorName,

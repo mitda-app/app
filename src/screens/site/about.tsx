@@ -70,7 +70,7 @@ export function About() {
   // After the first sentence (the whole text if it is one).
   const cut = why1.indexOf('. ') + 1 || why1.length;
   return (
-    <SitePage>
+    <SitePage curtain>
       <Band tone="poster" style={{ paddingTop: space.lg, gap: space.xxl }}>
         <SiteNav />
         <CityPhoto>

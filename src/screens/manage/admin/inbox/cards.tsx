@@ -12,12 +12,14 @@ import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
 import { OUTCOMES, REASON_MAX, type Outcome } from '@convex/lib/report';
 import { Button } from '@/components/button';
-import { ChoiceChips, Field, Section } from '@/components/form';
+import { ChoiceChips, Field, ListRow, Section } from '@/components/form';
+import { IconButton } from '@/components/icon-button';
+import { Photo } from '@/components/media';
 import { Appear } from '@/components/motion';
 import { Sheet, SheetHost } from '@/components/sheet';
 import { Skeleton } from '@/components/skeleton';
 import { ThemedText } from '@/components/themed-text';
-import { space } from '@/constants/theme';
+import { avatar, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
 import { formatDate, formatPrice, formatWeekdays } from '@/utils/format';
@@ -289,6 +291,69 @@ function Look({ entry, onDecided, onKeys, wide, locked }: KindProps<'event' | 'd
             run(() => pull({ kind: entry.kind, id: entry.id, reason: reason! }), t('manage.inbox.pulled', { venue }));
           }}
           onClose={() => setAsking(false)}
+        />
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * look: a Place's link page with a new link, sentence or logo (convex/placePage.ts). All of it is live already, also
+ * for a new Place (owner, 2026-12-15). One row per thing, what is new marked; a row's bin takes that one thing off the
+ * page and sends the Place our words. Nothing here lowers the Place's level.
+ */
+function PageLook({ entry, onDecided, onKeys, wide, locked }: KindProps<'page'>) {
+  const run = useRowAction();
+  const { pageSeen, pageTake } = useDecisions();
+  const [taking, setTaking] = useState<{ item: string; title: string }>();
+  const { card } = entry;
+  const venue = venueName(entry);
+  const fresh = (on: boolean) => (on ? { label: t('manage.inbox.page.fresh'), tone: 'default' as const } : undefined);
+  const bin = (item: string, title: string) => (locked ? undefined : <IconButton icon="trash" label={t('manage.inbox.page.take', { title })} onPress={() => setTaking({ item, title })} />);
+  return (
+    <>
+      <Section>
+        {card.logo ? (
+          <ListRow
+            leading={
+              <View style={{ width: avatar.size.lg, height: avatar.size.lg, borderRadius: radius.full, overflow: 'hidden' }}>
+                <Photo uri={card.logo.url} frame={1} />
+              </View>
+            }
+            title={t('manage.inbox.page.logo')}
+            badge={fresh(card.logo.fresh)}
+            accessory={null}
+            trailing={bin('logo', t('manage.inbox.page.logo'))}
+          />
+        ) : null}
+        {card.line ? <ListRow icon="edit" title={card.line.text} subtitle={t('manage.inbox.page.line')} badge={fresh(card.line.fresh)} accessory={null} trailing={bin('line', t('manage.inbox.page.line'))} /> : null}
+        {card.links.map((l) => (
+          <ListRow key={l.id} icon="link" title={l.label || t(`placeLink.links.${l.kind}`, { defaultValue: l.kind })} subtitle={l.url} badge={fresh(l.fresh)} accessory={null} trailing={bin(l.id, l.label || t(`placeLink.links.${l.kind}`, { defaultValue: l.kind }))} />
+        ))}
+        {card.handle ? <ListRow icon="eye" title={t('manage.inbox.page.open')} subtitle={card.live ? undefined : t('manage.inbox.page.notLive')} href={`/@${card.handle}` as Href} /> : null}
+      </Section>
+      <Decide
+        locked={locked}
+        onKeys={onKeys}
+        wide={wide}
+        mainKey="seen"
+        main={{
+          label: t('manage.inbox.seen'),
+          run: () => {
+            onDecided();
+            run(() => pageSeen({ placeId: entry.id }), t('manage.inbox.seenDone'));
+          },
+        }}
+      />
+      {taking && !locked ? (
+        <WordsSheet
+          title={t('manage.inbox.page.takeTitle', { title: taking.title })}
+          hint={t('manage.inbox.page.takeHint', { venue })}
+          action={t('common.remove')}
+          fill={{ venue, title: entry.title }}
+          required
+          onSubmit={(reason) => run(() => pageTake({ placeId: entry.id, item: taking.item, reason: reason! }), t('manage.inbox.page.taken'))}
+          onClose={() => setTaking(undefined)}
         />
       ) : null}
     </>
@@ -700,6 +765,9 @@ export function InboxCard(props: Props & { clock: number }) {
       break;
     case 'place':
       body = <Look {...p} entry={entry} />;
+      break;
+    case 'page':
+      body = <PageLook {...p} entry={entry} />;
       break;
     case 'placeChange':
       body = <Review {...p} entry={entry} />;

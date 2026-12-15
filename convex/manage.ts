@@ -249,7 +249,7 @@ export const home = query({
         role: access.role,
         asAdmin: access.asAdmin,
       },
-      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null, gaps: placeGaps(p) })),
+      places: places.map((p) => ({ _id: p._id, name: p.name, status: p.status, pendingChange: p.pendingChange ?? null, reviewNote: p.reviewNote ?? null, gaps: placeGaps(p), hasLink: !!p.handle })),
       events: events.map((e) => eventOut(e, placeNames)),
       deals: deals.flat(),
     };

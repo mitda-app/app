@@ -89,7 +89,20 @@ ${steps.map((d) => `[data-m=reveal][data-d="${d}"]{${range(d * sh.reveal.step, s
 [data-m=para]{animation:mitda-para linear both;animation-timeline:view();animation-range:cover 0% cover 100%}
 }
 @supports (animation-timeline:scroll()){[data-m=sink]{animation:mitda-sink linear both;animation-timeline:scroll(nearest);animation-range:0px ${sm.sinkOver}px}}
-@media (prefers-reduced-motion:reduce){[data-m],[data-m]>*{animation:none!important;transition:none!important}}
+@keyframes mitda-curtain-up{to{transform:translateY(-100%);visibility:hidden}}
+@keyframes mitda-curtain-out{to{opacity:0;visibility:hidden}}
+[data-m=splash],[data-m=swap]{position:fixed;inset:0;z-index:30;display:flex;align-items:center;justify-content:center}
+[data-m=splash-bg],[data-m=swap]{background-color:var(--site-bg);background-image:var(--site-glow)}
+[data-m=splash]{transition:opacity ${sm.curtain.lift}ms ease;animation:mitda-curtain-out ${sm.curtain.lift}ms ease ${sm.curtain.giveUp}ms forwards}
+[data-m=splash-bg]{position:absolute;inset:0;transition:opacity ${sm.curtain.lift}ms ease}
+[data-m=splash-mark]{transition:transform ${sm.curtain.lift}ms ${sm.out}}
+[data-m=splash][data-d="1"]{pointer-events:none}
+:root[data-splash] [data-mark=home]{visibility:hidden}
+[data-m=splash][data-d="1"] [data-m=splash-bg],[data-m=splash][data-d="2"]{opacity:0}
+[data-m=swap]{pointer-events:none;animation:mitda-curtain-up ${sm.curtain.lift}ms ${sm.out} ${sm.curtain.hold}ms forwards}
+@media (min-width:${sm.curtain.wide}px){[data-m=splash-mark]{transform:scale(1.5)}}
+@media (min-width:${sm.curtain.wider}px){[data-m=splash-mark]{transform:scale(2)}}
+@media (prefers-reduced-motion:reduce){[data-m],[data-m]>*{animation:none!important;transition:none!important}[data-m=splash],[data-m=swap]{display:none!important}}
 `;
 
 /** The stylesheet, once per page (web only). The same text on server and client, so hydration keeps it. */

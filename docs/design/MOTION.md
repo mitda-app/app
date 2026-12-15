@@ -93,7 +93,9 @@ Exported from the theme as `spring.*`, `ease.*`, `duration.*`, `stagger`, `shift
 | `parallax` | `factor` 0.12, `scale` 1.16 | Drift of the lead picture |
 | `pop` | `from` 0.92, `art` 1.06 | Arrival pop (`Pop`): text and cards grow from `from` to 1 and never past it; brand art may overshoot to `art` |
 | `shuffle` | see the theme | The Überrasch mich shuffle ([delight moments](#delight-moments)) |
-| `wave` | `beat` 180 ms, `angles` −14° / 12° / −8° / 0° | The hand's wave (`WavingHand`); `haptic.wave` pulses on the same beat |
+| `wave` | `beat` 180 ms, `angles` −14° / 12° / −8° / 0° | A button's friendly wiggle, and the beat `glint` and `haptic.crowd` count in |
+| `handWave` | 116 frames at 60 fps (1.9 s), `bleed` an eighth of the box | The hand's wave (`WavingHand`): a lean left, three swings around the wrist that lose strength, the fingers trailing, a spring into the logo. Drawn in Rive (`docs/design/logo/rive`), played as a sheet of frames; `haptic.wave` pulses at its two right turns and its landing |
+| `assets/motion/wordmark.json` | "wave" 121 frames (2 s), "arrive" 220 frames (3.7 s), at 60 fps | The wordmark's two animations (`WavingWordmark`, `HelloWordmark`), every value per frame, written by `docs/design/logo/rive-wordmark/build.py` ([logo README](logo/README.md#the-animated-wordmark)). Never tuned in a component |
 | `stickerFloat` | `rise` 4, `sway` 1.5, `period` 2600 ms, `stagger` 230 ms, `cascade` 70 ms, `off` 0.93, `on` 0.99 | Interest stickers on the brand screens bob gently; a picked one grows from `off` to `on` (both below 1) |
 | `marquee` | `speed` 28 pt/s | The one-line run of interest stickers on the account card |
 | `glint` | `ms` 3 × `wave.beat`, `band` 0.55, `angle` 105°, `light` `onDealEdge` | "Ganze Bande": the light sweeping a deal's top tier ([delight moments](#delight-moments)) |
@@ -150,7 +152,7 @@ Which outcome gets which haptic is one map: [COMPONENTS.md](COMPONENTS.md#feedba
 
 - Android picks the constant by API level (`src/utils/haptics-android.ts`: the crispest one each level has, e.g. `segment-tick` from API 34, `clock-tick` below), because expo-haptics throws below the level a constant was added in. The table above lists the newest.
 - Android always uses `Haptics.performAndroidHapticsAsync(AndroidHaptics.*)` (system haptic constants: crisp, no VIBRATE permission). Never `impactAsync`/`notificationAsync` on Android (Vibrator-simulated, buzzy), never `Vibration`. **No haptic beats a buzzy one.** Wrap both platforms in one `haptic.success()` / `haptic.select()` … helper.
-- On the brand screens (sign-in, setup) every press gets `haptic.tap()`. **`haptic.wave()`** (three soft pulses on the hand's wave beat) is reserved for the one signature moment: the end of setup ("Lena ist mitda.").
+- On the brand screens (sign-in, setup) every press gets `haptic.tap()`. **`haptic.wave()`** (three soft pulses: the hand's two turns at the right and its landing) is reserved for the one signature moment: the end of setup ("Lena ist mitda.").
 - **One haptic per user action, in the same frame as the visual, never the only feedback.** Never on scroll, per frame, or on animations the user didn't cause.
 - From a worklet: `scheduleOnRN(fn)`, in `onEnd`, never in `onUpdate`.
 
@@ -199,9 +201,11 @@ The start page, `/about` and `/for-places` ([SITE.md](../tech/SITE.md)) are a br
   - The answers drop in, set in display type.
   - Headlines and tiles rise in as they scroll into view (`animation-timeline: view()`).
   - The closing hand leans toward the pointer and waves.
+  - **The curtain** (owner, 2026-12-15; `curtain.tsx`, `siteMotion.curtain`) on /hello and under it, /about, /for-places and under it (`SitePage curtain`). A document's first page opens behind a splash: the poster and the hand alone, in the server's HTML. Once the script and the pictures are there the hand hops onto the i and the letters spring out (`WavingWordmark kind="splash"`, one second, the hop being the hand's last swing); then the poster fades while the wordmark flies onto the nav's own, which waits hidden until it has landed. Nothing in it cuts (owner, 2026-12-15): the still hand fades into the moving one, and the splash ends as the page's own wordmark. A tap fades it at once, and CSS fades it after 8 s if the script never comes. A later page of the same visit opens behind a short one: a waving hand, then up. Going back shows none (that page is still mounted). Not on /hello/testflight (it has its own intro), /get, the lists or the legal pages.
+  - The nav's wordmark waves hello (`HelloWordmark`): once after the first page of a visit, and under the pointer.
   - **Parallax** (owner, 2026-11-28): `m('para', depth)` drifts a node against its block while it crosses the window (`view()` timeline), `m('sink', depth)` does it over the first `siteMotion.sinkOver` px for the hero, which is already on screen at load (`scroll()` timeline). Depth × `siteMotion.depth` px; negative = further back. Used on: the hero's phone (sinks) and its stickers (rise), the city photo behind "Chemnitz ist nicht tot.", the illustration on top of each tile card, the /about sofa, the closing hand. Decoration only, never text you read, and never on anything pinned.
   - The poster colours follow the clock (day, dusk, night) and are set before the first paint.
-- **Reduce Motion:** one media query stops every animation and transition on the site. The carousel and the board stop paging on their own, and the phone screens swap with a plain fade.
+- **Reduce Motion:** one media query stops every animation and transition on the site, and there is no curtain. The carousel and the board stop paging on their own, and the phone screens swap with a plain fade.
 
 ## 6. Reduced motion & accessibility
 

@@ -10,10 +10,10 @@ export const CLAIM_MS = 10 * MIN;
 /** An event starting or a deal becoming valid this soon beats everything that can wait. */
 export const SOON_MS = 48 * HOUR;
 
-/** '<lane>:<id>'; awareness claims sit on a place or event that may also wait as an item, so theirs ends in ':awareness'. */
-export const claimKey = (lane: Lane, id: string, kind?: string) => `${lane}:${id}${kind === 'awareness' ? ':awareness' : ''}`;
+/** '<lane>:<id>'; awareness claims sit on a place or event that may also wait as an item, so theirs ends in ':awareness'; a Place's link page (kind 'page') in ':page' for the same reason. */
+export const claimKey = (lane: Lane, id: string, kind?: string) => `${lane}:${id}${kind === 'awareness' ? ':awareness' : kind === 'page' ? ':page' : ''}`;
 // 'find': what the sources ask and found, which the screen adds as a lane of its own (a claim on open; no row in `inbox.list`).
-export const isClaimKey = (key: string) => key.length <= 80 && /^(report|message|request|review|look|mail|find):[A-Za-z0-9_-]+(:awareness)?$/.test(key);
+export const isClaimKey = (key: string) => key.length <= 80 && /^(report|message|request|review|look|mail|find):[A-Za-z0-9_-]+(:awareness|:page)?$/.test(key);
 
 // Urgency = tier, then a score inside the tier (both higher first). Scores stay below TIER: timestamps are ~1.8e12.
 const TIER = 1e13;

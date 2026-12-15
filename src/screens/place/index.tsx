@@ -1,4 +1,5 @@
 import { useQuery } from 'convex/react';
+import type { FunctionReturnType } from 'convex/server';
 import { useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -59,7 +60,7 @@ function EntranceRow({ place, name, at }: { place: string; name: string; at: { l
  * "Hinkommen": the address with the route, the hours as one row that unfolds the week (`useHoursRows`). A component of
  * its own because the hours' rows come from a hook, and the page has no place before it loads.
  */
-function WhereSection({ place, onRoute }: { place: Parameters<typeof useHoursRows>[0] & { address: string }; onRoute: () => void }) {
+export function WhereSection({ place, onRoute }: { place: Parameters<typeof useHoursRows>[0] & { address: string }; onRoute: () => void }) {
   const hours = useHoursRows(place);
   return (
     <Section>
@@ -72,9 +73,82 @@ function WhereSection({ place, onRoute }: { place: Parameters<typeof useHoursRow
 /** How many of a place's events show before "Alle … Termine" opens the rest. */
 const EVENTS_SHOWN = 3;
 
+/**
+ * A place's programme as rows: the date as a tile, the time, the price. A long one (a cinema's fortnight) folds like the
+ * opening hours: the next few, and one row that opens the rest. Also on the Place's link page (screens/place-link).
+ */
+export function PlaceEvents({ events: all, onOpen }: { events: NonNullable<FunctionReturnType<typeof api.places.get>>['events']; onOpen?: () => void }) {
+  const router = useRouter();
+  const { age } = useAge();
+  const [allEvents, setAllEvents] = useState(false);
+  const folded = all.length > EVENTS_SHOWN + 1 && !allEvents;
+  const events = folded ? all.slice(0, EVENTS_SHOWN) : all;
+  return (
+    <Animated.View layout={slide}>
+      <Section>
+        {events.map((e, i) => {
+          const fits = fitsAge(e, age);
+          const price = formatPrice(e);
+          // Simply on (over several days): "bis So" instead of a time, as on the cards.
+          const run = formatRun(e);
+          return (
+            <StaggerIn key={e._id} index={i}>
+              {/* Outside the viewer's age: greyed, with the badge saying why (docs/tech/AGE.md). */}
+              <View style={fits ? undefined : { opacity: unfitOpacity }}>
+                <ListRow
+                  accessibilityRole="link"
+                  accessibilityLabel={fits ? undefined : [e.title, run ?? formatShort(e.startsAt), t('feed.ageNoFit')].join(', ')}
+                  // The date as a tile in the event's category colour; the row says the time.
+                  leading={<StubTile caption={formatDay(e.startsAt)} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
+                  meta={run ?? formatTime(e.startsAt)}
+                  title={e.title}
+                  badges={
+                    fits
+                      ? undefined
+                      : [
+                          ...(e.ageMin != null ? [{ label: t('feed.age', { age: e.ageMin }), tone: 'default' as const }] : []),
+                          ...(e.ageMax != null ? [{ label: t('feed.ageMax', { age: e.ageMax }), tone: 'default' as const }] : []),
+                        ]
+                  }
+                  trailing={
+                    price ? (
+                      <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
+                        {price}
+                      </ThemedText>
+                    ) : undefined
+                  }
+                  onPress={() => {
+                    onOpen?.();
+                    router.push({ pathname: '/e/[id]', params: { id: e._id } });
+                  }}
+                />
+              </View>
+            </StaggerIn>
+          );
+        })}
+        {/* The same row opens and closes the list, like the hours' week. */}
+        {all.length > EVENTS_SHOWN + 1 ? (
+          <ListRow
+            key="all"
+            icon="calendar"
+            title={folded ? t('place.allEvents', { count: all.length }) : t('place.fewerEvents')}
+            expanded={!folded}
+            accessory={null}
+            trailing={
+              <View style={{ transform: [{ rotate: folded ? '0deg' : '180deg' }] }}>
+                <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
+              </View>
+            }
+            onPress={() => setAllEvents(folded)}
+          />
+        ) : null}
+      </Section>
+    </Animated.View>
+  );
+}
+
 export function PlaceDetail({ id }: { id: string }) {
   const router = useRouter();
-  const [allEvents, setAllEvents] = useState(false);
   // Fixed per mount so the subscription isn't recreated every render.
   const [now] = useState(() => queryClock());
   const place = useQuery(api.places.get, { id, now });
@@ -83,7 +157,6 @@ export function PlaceDetail({ id }: { id: string }) {
   // their answer on their first render.
   useQuery(api.links.forItem, { placeId: id });
   useQuery(api.follows.state, { placeId: id });
-  const { age } = useAge();
   const signals = useSignals();
   const near = useNearText(place);
   const route = useRoute(place);
@@ -128,9 +201,6 @@ export function PlaceDetail({ id }: { id: string }) {
   // The quick actions under the title, in their fixed places: Route · Folgen · Website · Teilen, as on an event page.
   const acts = pickActions(['route', 'follow', place.website && 'website', 'share']);
   const tour = place.categories.includes('bar');
-  // A long programme (a cinema's fortnight) folds like the opening hours: the next few, and one row that opens the rest.
-  const folded = place.events.length > EVENTS_SHOWN + 1 && !allEvents;
-  const events = folded ? place.events.slice(0, EVENTS_SHOWN) : place.events;
 
   // Same `Swap` as the skeleton's above, so the skeleton fades out as the page fades in.
   return (
@@ -231,67 +301,14 @@ export function PlaceDetail({ id }: { id: string }) {
           {/* The deal: the page's one coloured block, before any chapter. */}
           {dealClaim ? <DealBox claim={dealClaim} /> : null}
 
+          {/* "Hierher einladen" (docs/tech/INVITATIONS.md): where one thinks of the group, with this Place filled in. */}
+          <Section>
+            <ListRow icon="group" title={t('gather.here')} subtitle={t(dealClaim ? 'gather.hereHint' : 'gather.hereHintPlain')} href={`/gather?place=${place._id}&placeName=${encodeURIComponent(place.name)}` as Href} />
+          </Section>
+
           {/* What is on here: it is why most people open a place. Nothing on: no chapter, never a header over a void. */}
           {place.events.length ? <DetailChapter title={t('facts.chapter.on')} /> : null}
-          {place.events.length ? (
-            <Animated.View layout={slide}>
-              <Section>
-                {events.map((e, i) => {
-                  const fits = fitsAge(e, age);
-                  const price = formatPrice(e);
-                  // Simply on (over several days): "bis So" instead of a time, as on the cards.
-                  const run = formatRun(e);
-                  return (
-                    <StaggerIn key={e._id} index={i}>
-                      {/* Outside the viewer's age: greyed, with the badge saying why (docs/tech/AGE.md). */}
-                      <View style={fits ? undefined : { opacity: unfitOpacity }}>
-                        <ListRow
-                          accessibilityRole="link"
-                          accessibilityLabel={fits ? undefined : [e.title, run ?? formatShort(e.startsAt), t('feed.ageNoFit')].join(', ')}
-                          // The date as a tile in the event's category colour; the row says the time.
-                          leading={<StubTile caption={formatDay(e.startsAt)} big={formatDayOfMonth(e.startsAt)} color={categoryColor(e.categories).soft} />}
-                          meta={run ?? formatTime(e.startsAt)}
-                          title={e.title}
-                          badges={
-                            fits
-                              ? undefined
-                              : [
-                                  ...(e.ageMin != null ? [{ label: t('feed.age', { age: e.ageMin }), tone: 'default' as const }] : []),
-                                  ...(e.ageMax != null ? [{ label: t('feed.ageMax', { age: e.ageMax }), tone: 'default' as const }] : []),
-                                ]
-                          }
-                          trailing={
-                            price ? (
-                              <ThemedText variant="subhead" tone="secondaryLabel" style={{ fontVariant: ['tabular-nums'] }}>
-                                {price}
-                              </ThemedText>
-                            ) : undefined
-                          }
-                          onPress={() => router.push({ pathname: '/e/[id]', params: { id: e._id } })}
-                        />
-                      </View>
-                    </StaggerIn>
-                  );
-                })}
-                {/* The same row opens and closes the list, like the hours' week. */}
-                {place.events.length > EVENTS_SHOWN + 1 ? (
-                  <ListRow
-                    key="all"
-                    icon="calendar"
-                    title={folded ? t('place.allEvents', { count: place.events.length }) : t('place.fewerEvents')}
-                    expanded={!folded}
-                    accessory={null}
-                    trailing={
-                      <View style={{ transform: [{ rotate: folded ? '0deg' : '180deg' }] }}>
-                        <Icon name="chevronDown" size="inline" color={colors.tertiaryLabel} />
-                      </View>
-                    }
-                    onPress={() => setAllEvents(folded)}
-                  />
-                ) : null}
-              </Section>
-            </Animated.View>
-          ) : null}
+          {place.events.length ? <PlaceEvents events={place.events} /> : null}
 
           {place.description || tags.length || awareness.length ? <DetailChapter title={t('facts.chapter.place')} /> : null}
 

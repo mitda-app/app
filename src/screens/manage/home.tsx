@@ -208,6 +208,15 @@ function Journey({ org, home, check }: { org: string; home: Home; check: Check }
       hint: t('manage.shell.setup.dealHint'),
       path: 'deal/new',
     },
+    // Last: the link is worth putting in a bio once there is something behind it (docs/tech/PLACE_LINK.md).
+    {
+      key: 'link',
+      done: places.some((p) => p.hasLink),
+      hint: t('manage.shell.journey.linkHint'),
+      // Before the Place is live too: the page is made now and goes public with the Place (placePage.get `preview`).
+      // A Place-Konto without a Place has no page to make: the Place tab says so and how to get one. Never a dead row.
+      path: places[0] ? `link/${places[0]._id}` : 'place',
+    },
   ];
   return (
     <Block

@@ -1,0 +1,370 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Einladungen: selbst was starten</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;700&family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,0..1,0&display=swap" rel="stylesheet">
+<style>
+  /* Same family as plan-tray-crew.html: the .m token block (light, .dark), the icon font, the phone, the Dark control.
+     Values are the app's own (src/constants/palette.ts, theme.ts, iOS type scale). A phone is drawn at 402 pt and zoomed. */
+  .m { --bg:#FFFCFD; --sf:#F7F1F4; --raised:#FFFFFF; --fill:#EEE6EA; --label:#2A0A1E; --l2:rgba(42,10,30,.64); --l3:rgba(42,10,30,.32); --sep:#E0D6DB;
+       --blue:#004AFD; --plum:#A5467C; --cont:#FAC7E1; --onCont:#2A0A1E; --sel:#2A0A1E; --onSel:#FAC7E1; --red:#D7263D;
+       --glass:rgba(255,255,255,.72); --scrim:rgba(0,0,0,.3); }
+  .m.dark { --bg:#0D090B; --sf:#1C1619; --raised:#2A2227; --fill:#382F34; --label:#FFF5FA; --l2:rgba(255,245,250,.64); --l3:rgba(255,245,250,.32); --sep:#3A3035;
+       --blue:#3A67FF; --cont:#3A1430; --onCont:#FAC7E1; --sel:#FAC7E1; --onSel:#2A0A1E; --red:#FF6B7A;
+       --glass:rgba(58,46,53,.7); --scrim:rgba(0,0,0,.55); }
+  .m *{box-sizing:border-box}
+  .ic{font-family:'Material Symbols Rounded';font-weight:normal;font-style:normal;font-size:20px;line-height:1;display:inline-block;font-variation-settings:'FILL' 1;flex:none;user-select:none}
+  .ic.s{font-size:16px} .ic.b{font-size:24px} .ic.o{font-variation-settings:'FILL' 0}
+  .ctl{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px} .ctl button{padding:7px 12px;border-radius:99px;border:0;background:var(--secondary,#eee);color:var(--secondary-foreground,#111);font:600 12px system-ui;cursor:pointer}
+  .ctl button[aria-pressed=true]{background:var(--foreground,#111);color:var(--background,#fff)}
+  .grp{font:600 16px/1.4 system-ui;color:var(--foreground,inherit);margin:0 0 4px 2px}
+  .lead{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:0 2px 14px;max-width:62ch}
+  .grid{display:flex;flex-wrap:wrap;gap:24px 16px;margin:0 0 40px}
+  .cell{width:342px;max-width:100%}
+  .fit{width:342px;height:743px}
+  .cap{font:14px/1.45 system-ui;color:var(--muted-foreground,#777);margin:10px 2px 0} .cap b{color:var(--foreground,#111)}
+
+  .ph{width:402px;height:874px;zoom:.85;background:var(--bg);color:var(--label);border-radius:54px;overflow:hidden;position:relative;border:1px solid var(--sep);
+      font:17px/22px -apple-system,"SF Pro Text",system-ui,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+  .sb{position:absolute;top:0;left:0;right:0;height:84px;z-index:5;display:flex;justify-content:space-between;align-items:flex-start;padding:22px 32px 0 46px;font-weight:600;background:linear-gradient(var(--bg) 56px,transparent);pointer-events:none}
+  .pic .sb{background:none;color:#2A0A1E}
+  .sb .r{display:flex;gap:6px;align-items:center} .sb .ic{font-size:18px}
+  .bat{width:25px;height:12px;border-radius:4px;background:currentColor}
+  .home{position:absolute;bottom:8px;left:50%;width:140px;height:5px;margin-left:-70px;border-radius:9px;background:var(--label);z-index:9}
+  .scr{position:absolute;inset:0;overflow-y:auto;scrollbar-width:none} .scr::-webkit-scrollbar{display:none}
+  .pg{padding:66px 16px 130px;display:flex;flex-direction:column;gap:20px}
+  .pg.sub{padding-top:108px}
+
+  .disp{font:800 34px/41px Unbounded,system-ui;letter-spacing:-.5px;margin:0}
+  .disp.m2{font-size:28px;line-height:34px}
+  .ttl{font-size:22px;line-height:28px;font-weight:700}
+  .hl{font-size:17px;line-height:22px;font-weight:600}
+  .sh{font-size:15px;line-height:20px}
+  .lb{font-size:15px;line-height:20px;font-weight:600}
+  .cp{font-size:12px;line-height:16px}
+  .l2{color:var(--l2)}
+  .clip{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .ch{font-size:22px;line-height:28px;font-weight:700;margin:6px 0 -8px}
+
+  .btn{min-height:48px;padding:0 20px;display:inline-flex;gap:8px;align-items:center;justify-content:center;border-radius:99px;font-size:15px;line-height:20px;font-weight:600;white-space:nowrap;cursor:pointer;color:var(--label);flex:none}
+  .btn.f{background:var(--blue);color:#fff} .btn.t{background:var(--fill)} .btn.p{color:var(--blue);padding:0 12px} .btn.off{background:var(--fill);color:var(--l3)} .btn.w{flex:1}
+  .ib{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--l2);cursor:pointer} .ib .ic{font-size:24px}
+  .card{background:var(--sf);border-radius:20px;overflow:hidden}
+  .row{display:flex;align-items:center;gap:12px;padding:10px 12px;min-height:56px;position:relative}
+  .row+.row::before{content:"";position:absolute;top:0;left:80px;right:0;height:1px;background:var(--sep)}
+  .row.i+.row.i::before{left:52px}
+  .row .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .row>.ic:first-child{width:28px;text-align:center;font-size:22px;color:var(--l2)}
+  .acc{color:var(--l3)}
+  .badge{flex:none;border-radius:8px;padding:2px 8px;background:var(--fill);font-size:12px;line-height:16px;font-weight:600}
+  .badge.ink{background:var(--sel);color:var(--onSel)} .badge.plum{background:var(--cont);color:var(--onCont)}
+
+  /* Brand art for media without a photo. */
+  .art{position:relative;overflow:hidden;background:var(--a1);display:grid;place-items:center;color:#2A0A1E;flex:none}
+  .art::before{content:"";position:absolute;width:84%;aspect-ratio:1;border-radius:50%;background:var(--a2);right:-14%;top:30%}
+  .art::after{content:"";position:absolute;width:13%;aspect-ratio:1;border-radius:50%;background:#2A0A1E;left:11%;top:36%}
+  .art>.ic{position:relative;z-index:1;font-size:26px}
+  .art.th{width:56px;height:56px;border-radius:12px} .art.th>.ic{font-size:22px}
+  .art.sm{width:40px;height:40px;border-radius:10px} .art.sm>.ic{font-size:18px}
+  .art.hero{height:270px;margin:-66px -16px 0} .art.hero>.ic{font-size:84px}
+  .c-quiz{--a1:#FFE9A3;--a2:#D99A00} .c-musik{--a1:#C9D8FF;--a2:#004AFD} .c-party{--a1:#FAC7E1;--a2:#A5467C} .c-bar{--a1:#FFD3B8;--a2:#E8591C} .c-spiel{--a1:#C6F0D6;--a2:#1F8F5F} .c-kultur{--a1:#DDD0FF;--a2:#6B3FE0}
+
+  .days{display:flex;gap:8px;overflow:hidden} .days span{padding:8px 14px;border-radius:99px;background:var(--fill);font-size:15px;font-weight:600;flex:none} .days .on{background:var(--sel);color:var(--onSel)}
+  .ev{display:flex;align-items:center;gap:12px;padding:10px;background:var(--sf);border-radius:20px}
+  .ev .art{width:76px;height:76px;border-radius:14px}
+  .ev .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+  .deal{align-self:flex-start;margin-top:2px;border-radius:8px;padding:2px 8px;background:var(--cont);color:var(--onCont);font-size:12px;line-height:16px;font-weight:600}
+  .plus{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:var(--fill);color:var(--label);flex:none}
+  .list{display:flex;flex-direction:column;gap:10px}
+
+  .tabs{position:absolute;left:22px;right:22px;bottom:26px;z-index:6;display:flex;gap:10px}
+  .tabs>div,.gb{background:var(--glass);backdrop-filter:blur(18px) saturate(1.6);-webkit-backdrop-filter:blur(18px) saturate(1.6);box-shadow:0 4px 16px rgba(0,0,0,.12),inset 0 0 0 .5px rgba(255,255,255,.35);border-radius:99px}
+  .tabs .caps{flex:1;display:flex;padding:4px} .tabs .srch{width:62px;height:62px;display:grid;place-items:center} .tabs .srch .ic{font-size:26px}
+  .tab{flex:1;height:54px;border-radius:99px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;font-size:10px;line-height:12px;font-weight:500;position:relative}
+  .tab .ic{font-size:25px} .tab.on{background:var(--fill);color:var(--sel);font-weight:600}
+
+  /* Native bar of a pushed page, and a bar button on a tab root. */
+  .nb{position:absolute;top:52px;left:16px;right:16px;z-index:6;display:flex;align-items:center;gap:8px;pointer-events:none}
+  .nb .hl{flex:1;text-align:center} .nb .sp{flex:1}
+  .gb{width:44px;height:44px;display:grid;place-items:center;flex:none;color:var(--label);pointer-events:auto;cursor:pointer} .gb .ic{font-size:24px}
+  .hot{box-shadow:0 0 0 3px var(--blue),0 4px 16px rgba(0,0,0,.12)}
+
+  /* Pinned actions at the foot of a page. */
+  .foot{position:absolute;left:0;right:0;bottom:0;z-index:6;padding:28px 16px 30px;background:linear-gradient(transparent,var(--bg) 34%);display:flex;gap:8px;align-items:center}
+
+  /* Sheet. */
+  .scrim{position:absolute;inset:0;background:var(--scrim);z-index:7}
+  .sheet{position:absolute;left:0;right:0;bottom:0;height:620px;z-index:8;background:var(--bg);border-radius:38px 38px 0 0;padding:8px 16px 30px;display:flex;flex-direction:column;gap:16px}
+  .grab{width:36px;height:5px;border-radius:9px;background:var(--l3);align-self:center;flex:none}
+  .shd{display:flex;align-items:center;min-height:44px;margin:-4px 0 -8px -8px} .shd .ttl{flex:1} .shd .ib{color:var(--label)} .shd .gap{width:16px}
+  .body{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
+  .q{font-size:17px;line-height:22px;font-weight:600;margin:4px 4px 0}
+  .fld{background:var(--sf);border-radius:14px;padding:13px 16px;min-height:48px;display:flex;align-items:center;gap:10px} .fld .ph0{color:var(--l3)} .fld .caret{width:2px;height:22px;background:var(--blue);margin-left:-8px}
+  .hint{display:flex;gap:8px;align-items:flex-start;color:var(--l2);padding:0 4px} .hint .ic{font-size:16px;margin-top:2px}
+  .kinds{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .kind{display:flex;align-items:center;gap:10px;padding:8px;border-radius:16px;background:var(--sf);cursor:pointer;transition:background .2s,color .2s} .kind.on{background:var(--sel);color:var(--onSel)}
+  .opt{display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:20px;background:var(--sf);cursor:pointer;transition:box-shadow .2s}
+  .opt .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px} .opt>.ic:last-child{font-size:24px;color:var(--l3)}
+  .opt.on{box-shadow:inset 0 0 0 2px var(--sel)} .opt.on>.ic:last-child{color:var(--sel)}
+  .opt.dis{opacity:.45;cursor:default}
+  .step{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:52px;position:relative} .step+.step::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+  .step .tx{flex:1} .pill{padding:6px 12px;border-radius:10px;background:var(--fill);font-weight:600;font-size:17px}
+  .stp{display:flex;align-items:center;gap:14px} .stp i{width:32px;height:32px;border-radius:50%;background:var(--fill);display:grid;place-items:center;font-style:normal}
+  .mini{display:flex;gap:12px;align-items:center;padding:12px;border-radius:20px;background:var(--sf)}
+
+  /* People. */
+  .av{width:36px;height:36px;border-radius:50%;background:var(--cont);color:var(--onCont);display:grid;place-items:center;font-size:14px;font-weight:700;flex:none}
+  .av.s{width:24px;height:24px;font-size:11px} .av.b2{background:#C9D8FF;color:#2A0A1E} .av.b3{background:#C6F0D6;color:#2A0A1E} .av.b4{background:#FFE9A3;color:#2A0A1E}
+  .stack{display:flex} .stack .av{box-shadow:0 0 0 2px var(--sf)} .stack .av+.av{margin-left:-10px}
+  .host{display:flex;align-items:center;gap:8px;margin-top:-10px}
+  .ppl{display:flex;flex-wrap:wrap;gap:14px 10px;padding:14px 12px} .ppl>div{width:58px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;line-height:16px} .ppl .av{width:44px;height:44px;font-size:16px}
+  .say{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:16px;background:var(--sel);color:var(--onSel)}
+  .on-art{position:relative} .on-art .av{position:absolute;right:-6px;bottom:-6px;box-shadow:0 0 0 2.5px var(--sf)}
+
+  /* Fact cells on the host's page: see at a glance, fix where it is. */
+  .cells{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .fc{background:var(--sf);border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:2px;position:relative;min-height:72px} .fc .ic.e{position:absolute;top:10px;right:10px;font-size:16px;color:var(--l3)}
+
+  /* Deal: the tier list, the group's tier in plum. */
+  .tier{display:flex;gap:12px;align-items:center;padding:12px 16px;position:relative} .tier+.tier::before{content:"";position:absolute;top:0;left:16px;right:0;height:1px;background:var(--sep)}
+  .tier .n{width:44px;font-weight:700} .tier .tx{flex:1} .tier.on{background:var(--cont);color:var(--onCont)} .tier.on+.tier::before,.tier.on::before{display:none}
+  .hem{background:var(--plum);color:#fff;padding:10px 16px;display:flex;gap:8px;align-items:center;font-size:15px;font-weight:600}
+</style>
+
+<div class="ctl"><button id="dark" aria-pressed="false">Dark</button></div>
+
+<p class="grp">Zum Ausprobieren</p>
+<p class="lead">Das + in Pläne öffnet das Sheet. Vier kurze Fragen, dann teilen: alles in einem Sheet, der Titel bleibt stehen.</p>
+<div class="grid"><div class="cell"><div class="fit" id="live"></div></div>
+  <div class="cell" style="align-self:center"><p class="cap"><b>Die Idee in einem Satz.</b><br>Places und Veranstalter machen Events. Leute machen Einladungen: WG-Party, Geburtstag, Spieleabend, Kicken im Park. Eine Einladung lebt als Link, wie die Abstimmung, und braucht bei den Gästen keine App.<br><br><b>Drei Stufen, wer sie sieht.</b><br>Nur mit Link · Meine Crew · Offen für alle (nur an öffentlichen Orten, wir schauen vorher drauf).</p></div>
+</div>
+
+<p class="grp">1 · Wo man sie startet</p>
+<p class="lead">Ein fester Ort (Pläne) und zwei Momente, in denen man von selbst drauf kommt. Alle drei öffnen dasselbe Sheet. Der blaue Ring markiert nur hier, was neu ist.</p>
+<div class="grid" id="g1"></div>
+
+<p class="grp">2 · Anlegen: ein Sheet, vier Fragen</p>
+<p class="lead">Was, wann, wo, wer. Danach ist die Einladung da und das Sheet bietet das Teilen an.</p>
+<div class="grid" id="g2"></div>
+
+<p class="grp">3 · Die Einladung</p>
+<p class="lead">Eine Seite für alle: im Web ohne Konto, in der App dieselbe. Die Adresse einer Wohnung und die Namen sieht nur, wer zugesagt hat.</p>
+<div class="grid" id="g3"></div>
+
+<p class="grp">4 · Wo sie auftaucht</p>
+<p class="lead">Private Einladungen nur in Pläne. Offene stehen in Entdecken in der Zeitleiste, mit dem Gesicht der Person statt eines Place.</p>
+<div class="grid" id="g4"></div>
+
+<script>
+const ic = (n, c = '') => `<span class="ic ${c}">${n}</span>`;
+const art = (c, i, cls) => `<div class="art ${cls} ${c}">${ic(i)}</div>`;
+const av = (n, c = '') => `<span class="av ${c}">${n}</span>`;
+const sb = `<div class="sb"><span>9:41</span><span class="r">${ic('signal_cellular_alt')}${ic('wifi')}<span class="bat"></span></span></div>`;
+const tabs = (on) => `<div class="tabs"><div class="caps">${[['auto_awesome', 'Entdecken'], ['map', 'Karte'], ['waving_hand', 'Pläne'], ['account_circle', 'Konto']]
+  .map(([i, l], k) => `<span class="tab ${k === on ? 'on' : ''}">${ic(i)}${l}</span>`).join('')}</div><div class="srch">${ic('search')}</div></div><div class="home"></div>`;
+const phone = (inner, cls = '') => `<div class="ph ${cls}">${sb}${inner}</div>`;
+const bar = (title, right = '') => `<div class="nb"><span class="gb">${ic('arrow_back_ios_new')}</span><span class="hl clip">${title}</span>${right || '<span style="width:44px"></span>'}</div>`;
+const row = (lead, t, s, end = ic('chevron_right', 'acc')) => `<div class="row">${lead}<div class="tx"><span class="hl clip">${t}</span><span class="sh l2 clip">${s}</span></div>${end}</div>`;
+const irow = (i, t, s, end = '') => `<div class="row i">${ic(i)}<div class="tx"><span class="hl">${t}</span>${s ? `<span class="sh l2">${s}</span>` : ''}</div>${end}</div>`;
+
+const KINDS = [
+  { id: 'wg', c: 'c-party', i: 'celebration', l: 'WG-Party' },
+  { id: 'bday', c: 'c-bar', i: 'cake', l: 'Geburtstag' },
+  { id: 'game', c: 'c-quiz', i: 'casino', l: 'Spieleabend' },
+  { id: 'food', c: 'c-kultur', i: 'restaurant', l: 'Kochen & Essen' },
+  { id: 'out', c: 'c-spiel', i: 'park', l: 'Draußen' },
+  { id: 'sport', c: 'c-musik', i: 'sports_soccer', l: 'Sport' },
+];
+const kind = (id) => KINDS.find((k) => k.id === id);
+
+/* ---- Pläne ---------------------------------------------------------------------------------------------------- */
+const plaene = (hot) => `<div class="nb"><span class="sp"></span><span class="gb ${hot ? 'hot' : ''}" data-act="open">${ic('add')}</span></div>
+  <div class="scr"><div class="pg" style="padding-top:108px">
+  <h1 class="disp">Sa. steht.</h1>
+  <div class="ch">Braucht dich</div>
+  <div class="card">${row(`<div class="on-art">${art('c-quiz', 'casino', 'th')}${av('T', 's b2')}</div>`, 'Spieleabend', 'Tom lädt ein · Do. 19:30', `<span class="badge ink">Antworten</span>`)}</div>
+  <div class="ch">Als Nächstes</div>
+  <div class="card">${row(art('c-party', 'celebration', 'th'), 'WG-Party', 'Sa. 21 Uhr · bei dir')}
+    <div class="row" style="min-height:48px"><div class="stack">${av('M')}${av('J', 'b2')}${av('A', 'b3')}${av('K', 'b4')}</div><div class="tx"><span class="sh">Max, Jule, Anh und Kim sind dabei</span></div></div></div>
+  <div class="card">${row(art('c-musik', 'music_note', 'th'), 'Jazz Session', 'Fr. 21 Uhr · Weltecho')}</div>
+  <div class="card">${irow('bookmark', 'Gemerkt', '', `<span class="sh l2">7</span>${ic('chevron_right', 'acc')}`)}${irow('group', 'Crew', '', ic('chevron_right', 'acc'))}</div>
+  </div></div>${tabs(2)}`;
+
+/* ---- The sheet ------------------------------------------------------------------------------------------------ */
+const STEPS = ['what', 'when', 'where', 'who', 'share'];
+function sheet(s) {
+  const k = kind(s.kind);
+  const title = s.step === 'share' ? 'Einladung steht' : 'Selbst was starten';
+  const back = s.step !== 'what' && s.step !== 'share' ? `<span class="ib" data-act="back">${ic('arrow_back_ios_new')}</span>` : '<span class="gap"></span>';
+  let body = '', cta = 'Weiter';
+  if (s.step === 'what')
+    body = `<div class="q">Was geht bei dir?</div>
+      <div class="kinds">${KINDS.map((x) => `<div class="kind ${x.id === s.kind ? 'on' : ''}" data-kind="${x.id}">${art(x.c, x.i, 'sm')}<span class="lb">${x.l}</span></div>`).join('')}</div>
+      <div class="q">Wie heißt's?</div>
+      <div class="fld"><span>${k.l}${s.kind === 'wg' ? ' am Kaßberg' : ''}</span><span class="caret"></span></div>
+      <div class="fld" style="align-items:flex-start;min-height:74px"><span class="ph0">Ein Satz dazu (wenn du magst)</span></div>`;
+  if (s.step === 'when')
+    body = `<div class="q">Wann?</div>
+      <div class="days"><span>Heute</span><span>Morgen</span><span>Fr.</span><span class="on">Sa.</span><span>So.</span><span>${ic('calendar_month', 's')}</span></div>
+      <div class="card"><div class="step"><span class="tx hl">Los geht's</span><span class="pill">21:00</span></div>
+        <div class="step"><span class="tx hl">Ende</span><span class="sh l2">Offen</span>${ic('chevron_right', 'acc')}</div></div>
+      <div class="hint sh">${ic('info')}<span>Bis zu 8 Wochen im Voraus. Verschiebst du später, sagen wir allen Bescheid, die zugesagt haben.</span></div>`;
+  if (s.step === 'where') {
+    const o = (id, c, i, t, d) => `<div class="opt ${s.where === id ? 'on' : ''}" data-where="${id}">${art(c, i, 'th')}<div class="tx"><span class="hl">${t}</span><span class="sh l2">${d}</span></div>${ic(s.where === id ? 'check_circle' : 'radio_button_unchecked', s.where === id ? '' : 'o')}</div>`;
+    const more = {
+      home: `<div class="fld">${ic('home')}<span>Reitbahnstr. 84</span></div><div class="hint sh">${ic('lock')}<span>Die Adresse sieht nur, wer zugesagt hat. Alle anderen lesen „Kaßberg“. Zwei Tage danach löschen wir sie.</span></div>`,
+      place: `<div class="fld">${ic('search')}<span class="ph0">Place suchen</span></div><div class="hint sh">${ic('sell')}<span>Hat der Place einen Gruppendeal, zeigt die Einladung, wie viele noch fehlen.</span></div>`,
+      out: `<div class="fld">${ic('location_on')}<span>Schlossteichpark, an der Insel</span></div><div class="hint sh">${ic('map')}<span>Pin auf der Karte setzen und in einem Satz sagen, wo genau.</span></div>`,
+    }[s.where];
+    body = `<div class="q">Wo?</div>${o('place', 'c-bar', 'local_bar', 'In einem Place', 'Bar, Café, Kegelbahn')}${o('out', 'c-spiel', 'park', 'Draußen', 'Park, Platz, See')}${o('home', 'c-party', 'home', 'Bei mir', 'Wohnung, WG, Garten')}${more}`;
+  }
+  if (s.step === 'who') {
+    const priv = s.where === 'home';
+    const o = (id, i, t, d, dis) => `<div class="opt ${s.who === id ? 'on' : ''} ${dis ? 'dis' : ''}" ${dis ? '' : `data-who="${id}"`}><span class="art sm c-party" style="background:var(--fill)">${ic(i)}</span><div class="tx"><span class="hl">${t}</span><span class="sh l2">${d}</span></div>${ic(s.who === id ? 'check_circle' : 'radio_button_unchecked', s.who === id ? '' : 'o')}</div>`;
+    body = `<div class="q">Wer darf kommen?</div>
+      ${o('link', 'link', 'Nur mit Link', 'Wer den Link hat, kann zusagen. Auch ohne App.')}
+      ${o('crew', 'group', 'Meine Crew', 'Steht bei deiner Crew in Pläne, mit Mitteilung.')}
+      ${o('open', 'public', 'Offen für alle', priv ? 'Geht nur an öffentlichen Orten, nicht bei dir zu Hause.' : 'Steht in Entdecken. Wir schauen vorher kurz drauf.', priv)}
+      <div class="card"><div class="step"><span class="tx hl">Plätze</span><div class="stp"><i>${ic('remove')}</i><span class="hl">12</span><i>${ic('add')}</i></div></div></div>`;
+    cta = 'Einladung erstellen';
+  }
+  if (s.step === 'share') {
+    body = `<div class="mini">${art(k.c, k.i, 'th')}<div class="tx" style="flex:1;min-width:0"><div class="hl clip">${k.l}${s.kind === 'wg' ? ' am Kaßberg' : ''}</div><div class="sh l2">Sa. 21 Uhr · ${{ home: 'bei dir', place: 'Aaltra', out: 'Schlossteichpark' }[s.where]}</div></div></div>
+      <div class="q">Jetzt die Leute holen.</div>
+      <div class="btn f" style="width:100%">${ic('ios_share')}Link teilen</div>
+      <div class="btn t" style="width:100%">${ic('qr_code_2')}Code zeigen</div>
+      <div class="btn t" style="width:100%">${ic('photo_camera')}In deine Story</div>
+      <div class="hint sh" style="margin-top:4px">${ic('notifications')}<span>Du hörst von jeder Zusage. Ändern, verschieben und absagen kannst du auf der Einladung.</span></div>`;
+    cta = 'Zur Einladung';
+  }
+  return `<div class="scrim" data-act="close"></div><div class="sheet"><div class="grab"></div>
+    <div class="shd">${back}<span class="ttl">${title}</span></div>
+    <div class="body">${body}</div>
+    <div class="btn ${s.step === 'share' ? 't' : 'f'}" data-act="next">${cta}</div></div><div class="home"></div>`;
+}
+
+/* ---- The invitation page -------------------------------------------------------------------------------------- */
+const facts = (rows) => `<div class="card">${rows.join('')}</div>`;
+function invite(v) {
+  const foot = {
+    ask: `<div class="foot"><span class="btn f w">${ic('check')}Bin dabei</span><span class="btn t">Vielleicht</span><span class="btn p">Kann nicht</span></div>`,
+    yes: `<div class="foot"><span class="btn t w" style="background:var(--sel);color:var(--onSel)">${ic('check_circle')}Du bist dabei</span><span class="btn t">${ic('person_add')}+1</span></div>`,
+    host: `<div class="foot"><span class="btn f w">${ic('ios_share')}Einladen</span><span class="btn t">${ic('campaign')}Bescheid sagen</span></div>`,
+    deal: `<div class="foot"><span class="btn t w" style="background:var(--sel);color:var(--onSel)">${ic('check_circle')}Du bist dabei</span><span class="btn t">${ic('person_add')}+1</span></div>`,
+  }[v];
+  const ppl = `<div class="card"><div class="ppl">${[['L', 'Lena', ''], ['M', 'Max', 'b2'], ['J', 'Jule', 'b3'], ['A', 'Anh', 'b4'], ['K', 'Kim', ''], ['D', 'Du', 'b2']].map(([a, n, c]) => `<div>${av(a, c)}<span>${n}</span></div>`).join('')}</div>
+    <div class="row i" style="min-height:44px">${ic('help')}<div class="tx"><span class="sh l2">Vielleicht: Paul, Mia</span></div></div></div>`;
+  if (v === 'deal')
+    return phone(`${bar('', `<span class="gb">${ic('ios_share')}</span>`)}<div class="scr"><div class="pg">
+      ${art('c-bar', 'cake', 'hero')}
+      <h1 class="disp m2">Jules 24. im Aaltra.</h1>
+      <div class="host">${av('J', 's b3')}<span class="sh l2">Jule lädt ein</span></div>
+      ${facts([irow('event', 'Fr., 18. Dez. · 20 Uhr', 'In den Kalender', ic('chevron_right', 'acc')), row(art('c-bar', 'local_bar', 'sm'), 'Aaltra', 'Brühl 20 · 12 Min zu Fuß')])}
+      <div class="ch">Der Deal für euch</div>
+      <div class="card"><div class="tier"><span class="n">ab 3</span><span class="tx">Pizza 2 für 1</span>${ic('check', 's')}</div>
+        <div class="tier on"><span class="n">ab 6</span><span class="tx hl">Eine Runde aufs Haus</span><span class="lb">Das seid ihr</span></div>
+        <div class="tier"><span class="n">ab 8</span><span class="tx">Tisch + Pitcher</span></div>
+        <div class="hem">${ic('group')}6 dabei · noch 2 bis Tisch + Pitcher</div></div>
+      <div class="ch">Wer kommt</div>${ppl}
+      </div></div>${foot}<div class="home"></div>`, 'pic');
+  const head = `${art('c-party', 'celebration', 'hero')}
+      <h1 class="disp m2">WG-Party am Kaßberg.</h1>
+      <div class="host">${av('L', 's')}<span class="sh l2">${v === 'host' ? 'Deine Einladung · nur mit Link' : 'Lena lädt ein'}</span></div>`;
+  if (v === 'ask')
+    return phone(`${bar('', `<span class="gb">${ic('ios_share')}</span>`)}<div class="scr"><div class="pg">${head}
+      <div class="sh">Einweihung, endlich. Bringt mit, was ihr trinken wollt, für den Rest ist gesorgt.</div>
+      ${facts([irow('event', 'Sa., 19. Dez. · 21 Uhr', ''), irow('lock', 'Kaßberg', 'Die Adresse gibt’s nach deiner Zusage'), irow('group', 'Noch Plätze frei', 'Sag zu, dann siehst du, wer kommt')])}
+      <div class="sh l2" style="padding:0 4px">Stimmt was nicht? <u>Melden</u></div>
+      </div></div>${foot}<div class="home"></div>`, 'pic');
+  if (v === 'yes')
+    return phone(`${bar('', `<span class="gb">${ic('ios_share')}</span>`)}<div class="scr"><div class="pg">${head}
+      <div class="say">${av('L', 's')}<span class="sh" style="flex:1"><b>Lena:</b> Geht 30 Min später los</span><span class="cp">18:42</span></div>
+      ${facts([irow('event', 'Sa., 19. Dez. · 21:30 Uhr', 'In den Kalender', ic('chevron_right', 'acc')), irow('home', 'Reitbahnstr. 84', 'Bei Schmidt klingeln, 3. Stock', `<span class="btn t" style="min-height:36px;padding:0 14px">Route</span>`), irow('directions_bus', 'Heim: letzte Bahn 1:12 Uhr', 'Ab Reitbahnstraße, 4 Min zu Fuß', ic('chevron_right', 'acc'))])}
+      <div class="ch">Wer kommt</div>${ppl}
+      </div></div>${foot}<div class="home"></div>`, 'pic');
+  return phone(`${bar('', `<span class="gb">${ic('more_horiz')}</span>`)}<div class="scr"><div class="pg">${head}
+      <div class="cells">
+        <div class="fc">${ic('edit', 'e')}<span class="sh l2">Wann</span><span class="hl">Sa. 21 Uhr</span></div>
+        <div class="fc">${ic('edit', 'e')}<span class="sh l2">Wo</span><span class="hl">Reitbahnstr. 84</span></div>
+        <div class="fc">${ic('edit', 'e')}<span class="sh l2">Wer darf</span><span class="hl">Nur mit Link</span></div>
+        <div class="fc">${ic('edit', 'e')}<span class="sh l2">Plätze</span><span class="hl">6 von 12</span></div>
+      </div>
+      <div class="ch">Zusagen</div>
+      <div class="card">${[['M', 'Max', 'b2', ''], ['J', 'Jule', 'b3', 'bringt 1 mit'], ['A', 'Anh', 'b4', ''], ['K', 'Kim', '', '']].map(([a, n, c, x]) => `<div class="row i" style="min-height:52px">${av(a, c)}<div class="tx"><span class="hl">${n}</span>${x ? `<span class="sh l2">${x}</span>` : ''}</div>${ic('more_horiz', 'acc')}</div>`).join('')}
+        <div class="row i" style="min-height:44px">${ic('help')}<div class="tx"><span class="sh l2">Vielleicht: Paul, Mia · Kann nicht: Ben</span></div></div></div>
+      </div></div>${foot}<div class="home"></div>`, 'pic');
+}
+
+/* ---- Entry points and surfaces -------------------------------------------------------------------------------- */
+const ev = (c, i, t, m, d, who) => `<div class="ev">${who ? `<div class="on-art">${art(c, i, '')}${av(who[0], 's b3')}</div>` : art(c, i, '')}<div class="tx"><span class="hl clip">${t}</span><span class="sh l2 clip">${m}</span>${d ? `<span class="deal">${d}</span>` : ''}${who ? `<span class="badge" style="align-self:flex-start;margin-top:2px">Von ${who} · offen für alle</span>` : ''}</div>${who ? ic('chevron_right', 'acc') : `<span class="plus">${ic('add', 'o')}</span>`}</div>`;
+const entdeckenEnd = `<div class="scr"><div class="pg">
+  <div class="days" style="margin-top:8px"><span class="on">Heute</span><span>Morgen</span><span>Wochenende</span><span>Do.</span><span>Fr.</span></div>
+  <div class="list">${ev('c-musik', 'music_note', 'Jazz Session', '21:00 · Weltecho')}${ev('c-party', 'nightlife', 'Indie Disko', '23:00 · Atomino')}</div>
+  <div class="card" style="padding:16px;display:flex;flex-direction:column;gap:12px;align-items:flex-start;box-shadow:0 0 0 3px var(--blue)">
+    <div><div class="ttl">Nichts dabei?</div><div class="sh l2">Dann mach selbst was und lad deine Leute ein.</div></div>
+    <span class="btn t">${ic('add')}Selbst was starten</span></div>
+  <div class="ch">Orte, die immer gehen</div>
+  <div class="list">${ev('c-bar', 'local_bar', 'Aaltra', 'Offen bis 1 Uhr · 12 Min', 'ab 3: Pizza 2 für 1')}</div>
+  </div></div>${tabs(0)}`;
+const placePage = `${bar('Aaltra', `<span class="gb">${ic('ios_share')}</span>`)}<div class="scr"><div class="pg sub">
+  <div style="display:flex;gap:8px">${[['directions', 'Route'], ['notifications', 'Folgen'], ['language', 'Website'], ['ios_share', 'Teilen']].map(([i, l]) => `<div class="card" style="flex:1;padding:10px 4px;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12px;font-weight:600">${ic(i, 'b')}${l}</div>`).join('')}</div>
+  <div class="ch">Gruppendeal</div>
+  <div class="card"><div class="tier"><span class="n">ab 3</span><span class="tx">Pizza 2 für 1</span></div><div class="tier"><span class="n">ab 6</span><span class="tx">Eine Runde aufs Haus</span></div><div class="tier"><span class="n">ab 8</span><span class="tx">Tisch + Pitcher</span></div></div>
+  <div class="btn f" style="width:100%">${ic('sell')}Deal sichern</div>
+  <div class="card" style="box-shadow:0 0 0 3px var(--blue)">${irow('celebration', 'Hierher einladen', 'Geburtstag oder einfach so. Die Einladung zählt mit, wie viele zum Deal fehlen.', ic('chevron_right', 'acc'))}</div>
+  <div class="ch">Was läuft</div>
+  <div class="list">${ev('c-spiel', 'sports_soccer', 'Tischkicker-Turnier', 'Do. 19:30')}</div>
+  </div></div><div class="home"></div>`;
+const entdeckenOpen = `<div class="scr"><div class="pg">
+  <div class="days" style="margin-top:8px"><span>Heute</span><span>Morgen</span><span class="on">Wochenende</span><span>Do.</span><span>Fr.</span></div>
+  <div class="ch">Sa. nach Zeit</div>
+  <div class="list">${ev('c-kultur', 'menu_book', 'Lesebühne', '15:00 · Lokomov')}${ev('c-spiel', 'sports_soccer', 'Kicken im Schlossteichpark', '16:00 · Schlossteichpark', '', 'Jonas')}${ev('c-quiz', 'quiz', 'Kneipenquiz', '20:00 · Lienau’s Pub', 'ab 4: Runde Shots')}${ev('c-quiz', 'casino', 'Brettspiele, wer mag', '20:00 · Café Moskau', '', 'Mia')}${ev('c-party', 'nightlife', 'Indie Disko', '23:00 · Atomino')}</div>
+  </div></div>${tabs(0)}`;
+
+/* ---- Mount ---------------------------------------------------------------------------------------------------- */
+const cell = (html, cap) => `<div class="cell"><div class="fit">${html}</div><p class="cap">${cap}</p></div>`;
+const base = { step: 'what', kind: 'wg', where: 'home', who: 'link' };
+const withSheet = (s) => phone(plaene(false) + sheet({ ...base, ...s }));
+
+document.getElementById('g1').innerHTML =
+  cell(phone(plaene(true)), '<b>Pläne: das + oben.</b> Der feste Ort. Hier stehen danach auch die Einladungen, die eigenen und die bekommenen.') +
+  cell(phone(placePage), '<b>Seite eines Place.</b> Unter dem Deal, wo man an die Gruppe denkt. Der Place ist dann schon eingetragen.') +
+  cell(phone(entdeckenEnd), '<b>Entdecken, am Ende des Abends.</b> Wer bis hier gescrollt hat, hat nichts gefunden. Kein Banner oben.');
+document.getElementById('g2').innerHTML =
+  cell(withSheet({ step: 'what' }), '<b>Was.</b> Die Art wählt Bild und Farbe und schlägt den Namen vor.') +
+  cell(withSheet({ step: 'when' }), '<b>Wann.</b> Dieselben Tage wie in Entdecken, die Uhrzeit ist das Rad des Systems.') +
+  cell(withSheet({ step: 'where' }), '<b>Wo.</b> Drei Arten von Ort. Bei „Bei mir“ bleibt die Adresse zu, bis jemand zusagt.') +
+  cell(withSheet({ step: 'who' }), '<b>Wer.</b> „Offen für alle“ gibt es zu Hause nicht.') +
+  cell(withSheet({ step: 'share' }), '<b>Teilen.</b> Im selben Sheet, wie beim Plan.');
+document.getElementById('g3').innerHTML =
+  cell(invite('ask'), '<b>Eingeladen, noch keine Antwort.</b> Stadtteil statt Adresse, keine Namen, keine Zahl.') +
+  cell(invite('yes'), '<b>Zugesagt.</b> Adresse, wer kommt, der Weg heim. Lenas Nachricht ist eine von festen Sätzen, kein Chat.') +
+  cell(invite('host'), '<b>Die eigene Einladung.</b> Dieselbe Seite; die Fakten sind Zellen, die man antippt und an Ort und Stelle ändert.') +
+  cell(invite('deal'), '<b>In einem Place mit Deal.</b> Die Zusagen zeigen, welche Stufe die Gruppe hat und was zur nächsten fehlt.');
+document.getElementById('g4').innerHTML =
+  cell(phone(plaene(false)), '<b>Pläne.</b> Bekommene unter „Braucht dich“, bis man geantwortet hat; eigene und zugesagte unter „Als Nächstes“.') +
+  cell(phone(entdeckenOpen), '<b>Entdecken, nur offene.</b> In der Zeitleiste, nie im Aufmacher, in „Für dich“ oder im Drop. Kein +: eine Einladung ist keine Option in einer Abstimmung.');
+
+// The live phone.
+const live = document.getElementById('live');
+let s = null;
+const draw = () => { live.innerHTML = phone(plaene(!s) + (s ? sheet(s) : '')); };
+live.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-act],[data-kind],[data-where],[data-who]');
+  if (!t) return;
+  const d = t.dataset;
+  if (d.act === 'open') s = { ...base };
+  else if (d.act === 'close') s = null;
+  else if (d.act === 'next') s = s.step === 'share' ? null : { ...s, step: STEPS[STEPS.indexOf(s.step) + 1] };
+  else if (d.act === 'back') s = { ...s, step: STEPS[STEPS.indexOf(s.step) - 1] };
+  else if (d.kind) s = { ...s, kind: d.kind };
+  else if (d.where) s = { ...s, where: d.where, who: d.where === 'home' && s.who === 'open' ? 'link' : s.who };
+  else if (d.who) s = { ...s, who: d.who };
+  draw();
+});
+draw();
+
+document.body.classList.add('m');
+const dark = document.getElementById('dark');
+dark.onclick = () => { const on = document.body.classList.toggle('dark'); dark.setAttribute('aria-pressed', on); };
+</script>

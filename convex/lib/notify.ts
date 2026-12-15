@@ -279,6 +279,23 @@ const TEXT = {
       footer: by(l, 'Du hast bei diesem Plan abgestimmt, darum sagen wir dir, wie er ausgeht. Mehr Mails dazu kommen nicht.', 'You voted in this plan, so we tell you how it ends. No more mails about it will follow.'),
     }),
   },
+  // Einladungen (convex/gatherings.ts). `answer`: yes, maybe or no; `title`: the invitation's.
+  'gathering.reply': {
+    kind: 'plans',
+    text: (a, l) => {
+      const name = str(a.name) ?? by(l, 'Jemand', 'Someone');
+      const said = a.answer === 'yes' ? by(l, `${name} ist dabei`, `${name} is in`) : a.answer === 'maybe' ? by(l, `${name} kommt vielleicht`, `${name} might come`) : by(l, `${name} kann nicht`, `${name} can’t make it`);
+      return { title: said, body: str(a.title) ?? '' };
+    },
+  },
+  'gathering.changed': {
+    kind: 'plans',
+    text: (a, l) => ({ title: by(l, `Geändert: ${str(a.title) ?? ''}`, `Changed: ${str(a.title) ?? ''}`), body: [moment(a, l), str(a.place)].filter(Boolean).join(' · ') }),
+  },
+  'gathering.cancelled': {
+    kind: 'plans',
+    text: (a, l) => ({ title: by(l, `Abgesagt: ${str(a.title) ?? ''}`, `Cancelled: ${str(a.title) ?? ''}`), body: str(a.name) ? by(l, `${str(a.name)} hat abgesagt.`, `${str(a.name)} called it off.`) : by(l, 'Die Einladung fällt aus.', 'The invitation is off.') }),
+  },
   // `news`: the deal line or who is in front, built by the caller in both languages (lib/plan.ts dealNews).
   'plan.vote': {
     kind: 'plans',

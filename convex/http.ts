@@ -180,6 +180,13 @@ postRoute('/scan', async (ctx, body, req) => {
   await ctx.runMutation(internal.scans.count, { segment: strOf(body)('code').slice(0, 16), ipHash: await ipOf(req) });
 });
 
+/** One view of a Place's link page or one tap on it (convex/placePage.ts), sent by the page behind mitda.de/@handle. */
+postRoute('/hit', async (ctx, body, req) => {
+  if (isBot(req.headers.get('user-agent'))) return;
+  const str = strOf(body);
+  await ctx.runMutation(internal.placePage.count, { handle: str('handle').slice(0, 40), what: str('what').slice(0, 20), ipHash: await ipOf(req) });
+});
+
 /**
  * Resend "Receiving" webhook (docs/tech/ADMIN.md "Mail in"): Svix signature over the raw body, so its own route, no CORS.
  * Answers fast; the body is fetched and filed by inbound.fetch. 503 without a secret (fail closed), 400 for a bad signature.

@@ -1,6 +1,6 @@
 {
   "name": "mitda",
-  "version": "1.49.3",
+  "version": "1.51.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@convex-dev/auth": "^2.1.0",

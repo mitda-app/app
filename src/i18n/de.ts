@@ -21,7 +21,9 @@ import { de as konto } from './konto';
 import { de as signIns } from './sign-ins';
 import { de as site } from './site';
 import { de as social } from './social';
+import { de as gather } from './gather';
 import { de as tips } from './tips';
+import { de as placeLink } from './place-link';
 import { de as tonight } from './tonight';
 import { de as visits } from './visits';
 import { de as weather } from './weather';
@@ -917,6 +919,8 @@ export const de = {
   },
   notifications,
   tips,
+  // Einladungen (docs/tech/INVITATIONS.md): ./gather.ts
+  gather,
   // Live Activity / Android Live Update for the way home: ./live.ts. Way home in plans and Überrasch mich: ./evening.ts
   live,
   evening,
@@ -924,6 +928,8 @@ export const de = {
   hours,
   weather,
   tonight,
+  // A Place's link page, mitda.de/@handle: ./place-link.ts
+  placeLink,
   // Konto → "Anmeldung": ./sign-ins.ts
   signIns,
   // The Konto tab since 1.47: ./konto.ts

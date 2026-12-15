@@ -14,6 +14,7 @@ import { OnSoft, ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
 import { WavingHand } from '@/components/waving-hand';
+import { HelloWordmark } from '@/components/waving-wordmark';
 import {
   brandBody,
   brandBodyBold,
@@ -39,6 +40,7 @@ import { t } from '@/i18n';
 import { launched } from '@/utils/app-links';
 import { START_PATH } from '@/utils/start';
 
+import { Curtain } from './curtain';
 import { Css, m, SiteMotion } from './motion';
 
 const web = process.env.EXPO_OS === 'web';
@@ -122,9 +124,9 @@ export function Band({ tone = 'canvas', size = 'normal', grow, children, style }
  * A page: the bands, then the footer. The native bar (back button) is the root layout's; the web has `SiteNav`.
  * `overlay`: what floats over the page, outside its scroller (the start page's sticky action). `top`: the first band's
  * tone, which runs on up under the native bar and into the pull-down. The content fills at least the screen, so a short
- * page's last band can `grow` and the footer sits at the bottom.
+ * page's last band can `grow` and the footer sits at the bottom. `curtain`: on /hello, /about and /for-places (owner, 2026-12-15).
  */
-export function SitePage({ children, overlay, top = 'poster' }: { children: ReactNode; overlay?: ReactNode; top?: Tone }) {
+export function SitePage({ children, overlay, top = 'poster', curtain }: { children: ReactNode; overlay?: ReactNode; top?: Tone; /** The brand's pages open behind the curtain (`Curtain`): the splash, or the swap from another of them. */ curtain?: boolean }) {
   return (
     <ThemedView style={{ flex: 1 }} {...m('site')}>
       <SiteMotion />
@@ -135,6 +137,7 @@ export function SitePage({ children, overlay, top = 'poster' }: { children: Reac
         <Footer />
       </ScrollView>
       {overlay}
+      {curtain ? <Curtain /> : null}
     </ThemedView>
   );
 }
@@ -147,7 +150,7 @@ const row = {
   rowGap: space.xs,
 } as const;
 
-/** The wordmark as the way home (the start page). Both colour versions on a poster: a picture cannot take the phase's colour. */
+/** The wordmark as the way home (the start page); it waves hello on the first page of a visit and under the pointer. Both colour versions on a poster: a picture cannot take the phase's colour. */
 function Home() {
   const tone = useContext(BandTone);
   return (
@@ -157,16 +160,16 @@ function Home() {
           <>
             <View {...m('day')}>
               {/* Native: the poster follows light and dark, so does the mark. */}
-              <BrandMark kind="wordmark" scheme={web ? 'light' : undefined} />
+              <HelloWordmark scheme={web ? 'light' : undefined} />
             </View>
             {web ? (
               <View {...m('night')}>
-                <BrandMark kind="wordmark" scheme="dark" />
+                <HelloWordmark scheme="dark" />
               </View>
             ) : null}
           </>
         ) : (
-          <BrandMark kind="wordmark" scheme={tone === 'ink' ? 'dark' : undefined} />
+          <HelloWordmark scheme={tone === 'ink' ? 'dark' : undefined} />
         )}
       </Touchable>
     </Link>

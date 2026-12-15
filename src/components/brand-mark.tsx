@@ -10,7 +10,7 @@ const marks = {
     light: web ? require('@/assets/images/brand/wordmark.svg') : require('@/assets/images/brand/wordmark.png'),
     dark: web ? require('@/assets/images/brand/wordmark-dark.svg') : require('@/assets/images/brand/wordmark-dark.png'),
     w: 89,
-    h: 24,
+    h: (89 * 1033) / 3780, // the wordmark file's own shape, so `WavingWordmark`'s letters land on it
   },
   symbol: {
     light: web ? require('@/assets/images/brand/symbol.svg') : require('@/assets/images/brand/symbol.png'),

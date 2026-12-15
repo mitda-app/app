@@ -79,6 +79,8 @@ type Row =
   /** "Von der Redaktion": the house's curated lists (docs/tech/GUIDES.md), under the day and above "Bald". */
   | { type: 'guides'; items: GuideCardData[] }
   | { type: 'surprise' }
+  // Under the evening's rows: "Nichts dabei?" leads into an invitation of one's own (docs/tech/INVITATIONS.md).
+  | { type: 'gather' }
   /** "Aus Chemnitz": press and posts admins put in the feed (docs/tech/LINKS.md). */
   | { type: 'links'; items: LinkCardData[] }
   /** `places`: the heading of the places, which offers "In der Nähe". */
@@ -128,7 +130,7 @@ const ABOVE: Record<Row['type'], number> = {
   soon: space.lg,
   later: space.xxl,
   guides: space.xxl,
-  surprise: space.xl,
+  surprise: space.xl, gather: space.xl,
   links: space.xl,
   header: space.xxl,
   group: space.lg,
@@ -360,6 +362,8 @@ export function Feed() {
         if (g !== group) list.push({ type: 'group', title: (group = g) });
         list.push({ type: 'row', item: event });
       }
+      // Who read the whole evening and found nothing: start something yourself.
+      list.push({ type: 'gather' });
     }
     list.push(...guideRail, ...laterRail);
     // A place on the deal rail is not on the places' rail again.
@@ -609,6 +613,22 @@ export function Feed() {
               title={t('feed.surprise')}
               subtitle={t('feed.surpriseAsk')}
               href={'/surprise' as Href}
+            />
+          </Section>
+        );
+      case 'gather':
+        return (
+          // The same row as "Überrasch mich": the tile has the list rows' thumbnail size.
+          <Section>
+            <ListRow
+              leading={
+                <View style={{ width: timelineRow.thumb, height: timelineRow.thumb, alignItems: 'center', justifyContent: 'center', borderRadius: radius.sm, borderCurve: 'continuous', backgroundColor: colors.fill }}>
+                  <Icon name="add" size="button" />
+                </View>
+              }
+              title={t('gather.nothing')}
+              subtitle={t('gather.nothingBody')}
+              href={'/gather' as Href}
             />
           </Section>
         );

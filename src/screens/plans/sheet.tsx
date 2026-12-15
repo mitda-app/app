@@ -34,20 +34,21 @@ const ROWS = 4;
  * the group (the next thing to do, the only bold one), and the evening itself, which is the deal when a pick has one.
  * The line starts out filled past the first point: a task that is already under way gets finished more often than one
  * at "step 1 of 3", and the reward is named where the line ends.
+ * `progress`: how far the line has come, for a sheet whose questions fill it on the way (an invitation's); it glides to each new value.
  * Motion: the line runs out to its head start when the sheet opens (`spring.slow`); the goal's words swap in place.
  * Reduce Motion: the line is simply there.
  */
-function Track({ goal, deal }: { goal: string; deal: boolean }) {
+export function Track({ goal, deal, steps = [t('plan.step.done'), t('plan.step.ask'), t('plan.step.set')], progress = HEAD_START }: { goal: string; deal: boolean; /** The three points' words; the plan's by default (an invitation has its own). */ steps?: [string, string, string]; /** 0 to 1 of the way to the second point. */ progress?: number }) {
   const brand = useBrand();
   const fill = useSharedValue(0);
   useEffect(() => {
-    fill.set(withSpring(HEAD_START, spring.slow));
-  }, [fill]);
+    fill.set(withSpring(progress, spring.slow));
+  }, [fill, progress]);
   const run = useAnimatedStyle(() => ({ width: `${fill.get() * 100}%` }));
   const point = { width: space.xl, height: space.xl, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' } as const;
   const line = { flex: 1, height: space.xs, borderRadius: radius.full, backgroundColor: colors.fill, overflow: 'hidden' } as const;
   return (
-    <View accessible accessibilityLabel={[t('plan.step.done'), t('plan.step.ask'), goal].join(', ')} style={{ gap: space.sm }}>
+    <View accessible accessibilityLabel={[steps[0], steps[1], goal].join(', ')} style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
         <View style={[point, { backgroundColor: brand.selected }]}>
           <Icon name="check" size="inline" color={brand.onSelected} />
@@ -63,13 +64,13 @@ function Track({ goal, deal }: { goal: string; deal: boolean }) {
       {/* Three equal columns, so the middle word sits under the middle point whatever the words' lengths. */}
       <View style={{ flexDirection: 'row', gap: space.sm }}>
         <ThemedText variant="caption" tone="secondaryLabel" style={{ flex: 1 }}>
-          {t('plan.step.done')}
+          {steps[0]}
         </ThemedText>
         <ThemedText variant="captionStrong" style={{ flex: 1, textAlign: 'center' }}>
-          {t('plan.step.ask')}
+          {steps[1]}
         </ThemedText>
         <ThemedText variant="caption" tone="secondaryLabel" style={{ flex: 1, textAlign: 'right' }}>
-          {t('plan.step.set')}
+          {steps[2]}
         </ThemedText>
       </View>
       <Swap id={goal}>
@@ -82,9 +83,8 @@ function Track({ goal, deal }: { goal: string; deal: boolean }) {
 }
 
 /** What happens after the tap, in three plain lines: shown until the first plan has gone out, then never again. */
-function NextSteps({ one }: { one: boolean }) {
+export function NextSteps({ lines }: { lines: string[] }) {
   const brand = useBrand();
-  const lines = [t('plan.next.send'), t(one ? 'plan.next.answerOne' : 'plan.next.answer'), t('plan.next.fix')];
   return (
     <View style={{ gap: space.sm }}>
       {lines.map((text, i) => (
@@ -178,7 +178,7 @@ export function PlanSheet() {
               <Button icon="share" label={t('plan.ask')} busy={busy} onPress={ask} />
               {firstTime ? (
                 <Appear>
-                  <NextSteps one={count === 1} />
+                  <NextSteps lines={[t('plan.next.send'), t(count === 1 ? 'plan.next.answerOne' : 'plan.next.answer'), t('plan.next.fix')]} />
                 </Appear>
               ) : null}
               <Animated.View layout={slide}>

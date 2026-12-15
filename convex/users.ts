@@ -267,6 +267,17 @@ export const claimGuestVotes = mutation({
       .withIndex('by_creator_guest', (q) => q.eq('creatorGuest', guestToken))
       .take(50);
     await Promise.all(evenings.filter((e) => !e.creatorId).map((e) => ctx.db.patch(e._id, { creatorId: userId })));
+    // And for Einladungen (convex/gatherings.ts): the ones this device hosts, and its answers.
+    const hosted = await ctx.db
+      .query('gatherings')
+      .withIndex('by_host_guest', (q) => q.eq('hostGuest', guestToken))
+      .take(50);
+    await Promise.all(hosted.filter((g) => !g.hostId).map((g) => ctx.db.patch(g._id, { hostId: userId })));
+    const replies = await ctx.db
+      .query('gatheringReplies')
+      .withIndex('by_guest', (q) => q.eq('guestToken', guestToken))
+      .take(100);
+    await Promise.all(replies.filter((r) => !r.userId).map((r) => ctx.db.patch(r._id, { userId })));
     return mine.length;
   },
 });
@@ -280,6 +291,7 @@ const OWN = [
   ['devices', 'by_user', 'userId'],
   ['attestChallenges', 'by_user', 'userId'],
   ['votes', 'by_user', 'userId'],
+  ['gatheringReplies', 'by_user', 'userId'],
   ['signIns', 'by_user', 'userId'],
   ['linkIntents', 'by_user', 'userId'],
   // "Wie komm ich heim?" set on their device: the reminder stays the device's, without the account (it goes after the night).
@@ -289,6 +301,8 @@ const OWN = [
   // Their plans and evenings stay for the others until their cleanup, but without their account or name (privacy text § 16).
   ['plans', 'by_creator', 'creatorId', { creatorId: undefined, creatorName: undefined }],
   ['evenings', 'by_creator', 'creatorId', { creatorId: undefined, creatorName: undefined }],
+  // Their Einladungen stay for the guests until their cleanup, without the account or name, like their plans.
+  ['gatherings', 'by_host', 'hostId', { hostId: undefined, hostName: undefined }],
   // What they wrote for a Place stays the Place's conversation; who wrote it, from which address and the mail as sent do not.
   ['messages', 'by_user', 'userId', { userId: undefined, sender: undefined, raw: undefined }],
 ] as const;

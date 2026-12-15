@@ -6,6 +6,8 @@ const crons = cronJobs();
 
 // GDPR minimisation (SHARING.md): plans and guest votes go after 90 days.
 crons.daily('delete old plans', { hourUTC: 3, minuteUTC: 0 }, internal.plans.cleanup, {});
+// Einladungen: a private address two days after the start, the invitation 90 days after (docs/tech/INVITATIONS.md).
+crons.daily('delete old invitations', { hourUTC: 3, minuteUTC: 2 }, internal.gatherings.cleanup, {});
 // Rate-limit windows after a day; audit log and redemptions after 3 years (convex/retention.ts).
 crons.daily('retention', { hourUTC: 3, minuteUTC: 5 }, internal.retention.cleanup, {});
 // Deal claims that ran out without activation (MANAGE.md "Redemption").

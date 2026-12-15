@@ -259,9 +259,9 @@ export function useTitleScroll() {
  * One floating control in a tab's pinned row (the filter button, the days, the map's hints): a Liquid Glass capsule on
  * iOS (solid raised before iOS 26), plain on Android and web, where `TitledScreen`'s bar is the surface.
  * No overflow or opacity on or around the glass.
- * @use Around each control in a `TitledScreen`'s `below` row: the filter button, the days, the map's hints.
+ * @use Around each control in a `TitledScreen`'s `below` row: the filter button, the days, the map's hints. And around the one control drawn over a tab root (Pläne's +, `GatherStart`).
  * @not Cards, rows, backgrounds or anything in the content layer: glass is for controls only (`Card` for a padded surface). A button over a map (`MapControl`). Glass inside glass.
- * @limit Only over a tab root's content, in the pinned row. iOS draws the capsule; Android and web get a plain `View`. No `overflow` or `opacity` on it or its parents.
+ * @limit Only over a tab root's content: in the pinned row, or the one control drawn over the tab. iOS draws the capsule; Android and web get a plain `View`. No `overflow` or `opacity` on it or its parents.
  */
 export function Floating({ style, children }: { style?: ViewStyle; children: ReactNode }) {
   // The app's scheme, not what is under each capsule: neighbours never flip to light and dark one by one.

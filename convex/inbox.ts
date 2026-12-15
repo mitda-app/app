@@ -14,6 +14,7 @@ import { CLAIM_MS, claimKey, clearClaim, isClaimKey, LANES, urgency, type Lane }
 import { checkReason } from './lib/manage';
 import { addDays, occurrences, startMs } from './lib/series';
 import { post, threadFor } from './lib/thread';
+import { pageOf } from './placePage';
 import { CITY_TZ, localDate } from './lib/time';
 import { trustOf } from './lib/trust';
 
@@ -31,12 +32,13 @@ type LookKind = 'event' | 'deal' | 'series' | 'place';
  * a card (which claims it) does not rerun and resend this whole list. Older builds send nothing and get them as before.
  */
 export const list = query({
-  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()) },
-  handler: async (ctx, { now, lane: only, claims: withClaims }) => {
+  // `pages`: also the link pages to look at (kind 'page', since 1.50). Older builds have no card for them and send nothing.
+  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()) },
+  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages }) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
-    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims] = await Promise.all([
+    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages] = await Promise.all([
       pendingQueue(ctx, N),
       pendingChanges(ctx, N),
       awarenessQueue(ctx),
@@ -69,6 +71,12 @@ export const list = query({
       ]),
       // shortcut: a claim lives 10 minutes and there are a handful of admins, so the whole table is small; index by user past 500
       withClaims === false ? [] : ctx.db.query('adminClaims').take(500),
+      withPages
+        ? ctx.db
+            .query('places')
+            .withIndex('by_page_unseen', (q) => q.eq('pageUnseen', true))
+            .take(N)
+        : [],
     ]);
 
     const venue = async (id: Id<'organizers'> | null | undefined) => {
@@ -217,6 +225,25 @@ export const list = query({
         unseen[3]
           .filter((p) => p.status === 'published')
           .map(async (p) => entry('look', 'place', p._id, { waitingSince: p.verifiedAt, title: p.name, venue: await venue(p.organizerId), card: await placeLookOut(ctx, get, p) })),
+      ),
+      // look: a Place's link page with a new link, sentence or logo, live already (placePage.save). Before the Place is live too.
+      Promise.all(
+        pages.map(async (p) => {
+          const fresh = new Set(p.pageNew ?? []);
+          const page = await pageOf(ctx, p);
+          return entry('look', 'page', p._id, {
+            waitingSince: p.verifiedAt,
+            title: p.name,
+            venue: await venue(p.organizerId),
+            card: {
+              handle: p.handle ?? null,
+              live: p.status === 'published',
+              line: page.line && { text: page.line, fresh: fresh.has('line') },
+              logo: page.logo && { url: page.logo, fresh: fresh.has('logo') },
+              links: page.links.map((l) => ({ ...l, fresh: fresh.has(l.id) })),
+            },
+          });
+        }),
       ),
       // mail we could not put into a conversation
       Promise.all(

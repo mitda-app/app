@@ -22,7 +22,9 @@ import { en as konto } from './konto';
 import { en as signIns } from './sign-ins';
 import { en as site } from './site';
 import { en as social } from './social';
+import { en as gather } from './gather';
 import { en as tips } from './tips';
+import { en as placeLink } from './place-link';
 import { en as tonight } from './tonight';
 import { en as visits } from './visits';
 import { en as weather } from './weather';
@@ -848,11 +850,15 @@ export const en: Strings = {
   },
   notifications,
   tips,
+  // Einladungen (docs/tech/INVITATIONS.md): ./gather.ts
+  gather,
   live,
   evening,
   hours,
   weather,
   tonight,
+  // A Place's link page, mitda.de/@handle: ./place-link.ts
+  placeLink,
   signIns,
   // The Konto tab since 1.47: ./konto.ts
   konto,
