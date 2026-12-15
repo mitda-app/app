@@ -15,3 +15,9 @@ test('titleVariant: the largest step at which the title fits in two lines with w
   // Too long for any step: the smallest, and it wraps on.
   assert.equal(titleVariant('Good Feeling - Die 2010er Party Dez 26 mit allen Hits'), 'displaySmall');
 });
+
+test('titleVariant, one line preferred: a sheet title steps down before it leaves one word on a second line', () => {
+  assert.equal(titleVariant('Wann?', 1), 'display');
+  assert.equal(titleVariant('Was hast du vor?', 1), 'displayMedium');
+  assert.equal(titleVariant('Von wem kommt die Einladung?', 1), 'displayMedium');
+});

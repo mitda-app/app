@@ -7,7 +7,7 @@ import Animated from 'react-native-reanimated';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { takesReplies, type Answer } from '@convex/lib/gathering';
+import { takesReplies, type Answer, PUBLISH_LEAD_MS } from '@convex/lib/gathering';
 import { isOver } from '@convex/lib/plan';
 import { AvatarStack } from '@/components/avatar-stack';
 import { Button } from '@/components/button';
@@ -38,8 +38,13 @@ const SAID = { yes: 'gather.page.saidYes', maybe: 'gather.page.saidMaybe', no: '
 const YOU = { yes: 'gather.page.youYes', maybe: 'gather.page.youMaybe', no: 'gather.page.youNo' } as const;
 
 /** Where it is, in one line, as much as this viewer may read: a home is "Bei Lena" until they said yes. */
-export const whereLine = (g: Pick<Gathering, 'where' | 'hostName' | 'mine'>) =>
-  g.where.kind === 'place' ? (g.where.name ?? '') : g.where.kind === 'spot' ? g.where.label : g.mine ? t('gather.where.atHome') : g.hostName ? t('gather.page.homeOf', { name: g.hostName }) : t('gather.page.home');
+export const whereLine = (g: Pick<Gathering, 'where' | 'hostName' | 'mine' | 'district'>) =>
+  g.where.kind === 'place'
+    ? (g.where.name ?? '')
+    : g.where.kind === 'spot'
+      ? g.where.label
+      : // A home shown in Entdecken names its part of town, never more.
+        [g.mine ? t('gather.where.atHome') : g.hostName ? t('gather.page.homeOf', { name: g.hostName }) : t('gather.page.home'), g.district].filter(Boolean).join(' · ');
 
 /**
  * The invitation page (/g/<token>, docs/tech/INVITATIONS.md; mock-up einladungen.html section 3): one page for
@@ -72,6 +77,7 @@ function Content({ g, device }: { g: Gathering; device: string }) {
   const leave = useMutation(api.gatherings.leave);
   const cancel = useMutation(api.gatherings.cancel);
   const kick = useMutation(api.gatherings.kick);
+  const update = useMutation(api.gatherings.update);
   const [now] = useState(Date.now);
 
   const { token } = g;
@@ -112,7 +118,15 @@ function Content({ g, device }: { g: Gathering; device: string }) {
   };
 
   // Time and place change from their own rows; the name has none, so it is the menu's one entry.
-  const hostMenu: PageMenuItem[] = [{ title: t('gather.page.editWhat'), icon: 'edit', onPress: () => edit('what') }];
+  // "In Entdecken zeigen" is asked for from its row (./publish.tsx). Taking it back is at once and asks nothing: the
+  // link is untouched and the request can be sent again.
+  const askPublish = () => router.push(`/gather-publish?token=${token}` as Href);
+  const hostMenu: PageMenuItem[] = [
+    { title: t('gather.page.editWhat'), icon: 'edit', onPress: () => edit('what') },
+    ...(g.publish === 'asked' || g.publish === 'public' ? [{ title: t('gather.ask.stop'), icon: 'eyeOff' as const, onPress: () => void run(() => update({ token, guestToken: device, askPublic: false }), t('gather.ask.stopped')) }] : []),
+  ];
+  // We need two days to look at a request: sooner than that the row says so instead of offering it.
+  const late = g.startsAt - now < PUBLISH_LEAD_MS;
 
   const bar = !live || past ? undefined : g.mine ? (
     <Button icon="share" label={t('gather.invite')} style={{ flex: 1 }} onPress={share} />
@@ -175,8 +189,33 @@ function Content({ g, device }: { g: Gathering; device: string }) {
       {past && live ? <ThemedText tone="secondaryLabel">{t('gather.page.over', { date: formatDayDate(g.startsAt) })}</ThemedText> : null}
       {g.removed ? <ThemedText tone="secondaryLabel">{t('gather.page.closed')}</ThemedText> : null}
 
+      {/* The host's line on "In Entdecken zeigen": the way into the request, then where it stands (a tap changes it or asks again). */}
+      {g.mine && live && !past ? (
+        <Section>
+          {g.publish ? (
+            <ListRow
+              icon={g.publish === 'public' ? 'eye' : g.publish === 'asked' ? 'time' : 'eyeOff'}
+              title={t(`gather.ask.state.${g.publish}`)}
+              // Our own words when we said no.
+              subtitle={(g.publish === 'declined' && g.publishReply) || t(`gather.ask.stateBody.${g.publish}`)}
+              titleLines={2}
+              accessibilityLabel={`${t(`gather.ask.state.${g.publish}`)}, ${t(g.publish === 'declined' ? 'gather.ask.again' : 'gather.ask.change')}`}
+              accessory={late ? null : 'chevron'}
+              onPress={late ? undefined : askPublish}
+            />
+          ) : late ? (
+            <ListRow icon="eyeOff" title={t('gather.ask.late')} subtitle={t('gather.ask.lateBody')} accessory={null} />
+          ) : (
+            <ListRow icon="eye" title={t('gather.ask.entry')} subtitle={t('gather.ask.entryBody')} onPress={askPublish} />
+          )}
+        </Section>
+      ) : null}
+
       <Section>
         <ListRow key="when" icon="calendar" title={whenTitle} accessory={g.mine && live ? 'chevron' : null} onPress={g.mine && live ? () => edit('when') : undefined} />
+        {/* What the listing in Entdecken promised a stranger. */}
+        {g.publish === 'public' && g.adultsOnly ? <ListRow key="adults" icon="shield" title={t('gather.ask.adultsOnly')} accessory={null} /> : null}
+        {g.publish === 'public' && g.seats ? <ListRow key="seats" icon="crew" title={t('gather.ask.seats', { count: g.seats })} accessory={null} /> : null}
         {w.kind === 'place' ? (
           <ListRow key="where" icon="place" title={w.name ?? ''} subtitle={w.address ?? undefined} accessibilityRole="link" href={`/p/${w.placeId}` as Href} />
         ) : w.kind === 'spot' ? (

@@ -3,10 +3,12 @@ import { ConvexError, v } from 'convex/values';
 import { internal } from './_generated/api';
 import type { Doc, Id } from './_generated/dataModel';
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from './_generated/server';
-import { authUserId, optionalUser } from './lib/access';
+import { audit, authUserId, optionalUser, requireAdmin } from './lib/access';
 import { cityBySlug } from './lib/city';
 import { dealAt } from './lib/deals';
-import { ADDRESS_KEEP_MS, checkCategory, checkNote, checkTimes, checkTitle, checkWhere, isNews, MAX_REPLIES, replyTally, sees, takesReplies } from './lib/gathering';
+import { ADDRESS_KEEP_MS, checkCategory, checkDescription, checkNote, checkRequest, checkTimes, checkTitle, checkWhere, isNews, MAX_REPLIES, PUBLISH_LEAD_MS, publishAfter, replyTally, sees, takesReplies } from './lib/gathering';
+import { checkReason } from './lib/manage';
+import { claimKey, clearClaim } from './lib/inbox';
 import { imageFor } from './lib/images';
 import { pushTo } from './lib/notify';
 import { checkName, checkToken, newShareToken, PLAN_KEEP_MS, type Viewer } from './lib/plan';
@@ -85,6 +87,15 @@ async function view(ctx: QueryCtx, g: Gathering, viewer: Viewer) {
     status: g.status,
     mine,
     hostName: g.hostName ?? null,
+    // "In mitda zeigen": the host reads where the request stands, everyone else only that it is public.
+    publish: mine ? (g.publish ?? null) : g.publish === 'public' ? ('public' as const) : null,
+    // The host's own request, to change it, and our reason for a no. The contact never leaves for anyone else.
+    request: mine ? (g.publishRequest ?? null) : null,
+    publishReply: mine ? (g.publishReply ?? null) : null,
+    // What the listing promised: who it is for, how many, and a home's part of town.
+    adultsOnly: g.publishRequest?.adultsOnly ?? false,
+    seats: g.publishRequest?.maxGuests ?? null,
+    district: g.publishRequest?.district ?? null,
     title: g.title,
     note: g.note ?? null,
     category: g.category,
@@ -205,6 +216,9 @@ export const reply = mutation({
     if (hosts(g, { userId, guestToken })) throw new ConvexError('host');
     const before = await repliesOf(ctx, g._id);
     const own = before.find((r) => isMine(r, { userId, guestToken }));
+    // The seats the host set with the request: a yes more than that is refused, whoever it comes from.
+    const seats = g.publishRequest?.maxGuests;
+    if (args.answer === 'yes' && own?.answer !== 'yes' && seats !== undefined && before.filter((r) => r.answer === 'yes').length >= seats) throw new ConvexError('invitation full');
     if (own) {
       await ctx.db.patch(own._id, { answer: args.answer, displayName, userId: own.userId ?? userId ?? undefined });
       return;
@@ -254,6 +268,8 @@ export const update = mutation({
     endsAt: v.optional(v.union(v.number(), v.null())),
     where: v.optional(whereV),
     name: v.optional(v.string()),
+    // false: "Nicht mehr zeigen", the request and what came with it are gone. Asking is `requestPublish`.
+    askPublic: v.optional(v.boolean()),
   },
   handler: async (ctx, { token, guestToken, ...args }) => {
     const g = await hosted(ctx, token, guestToken);
@@ -263,15 +279,21 @@ export const update = mutation({
     const endsAt = args.endsAt === null ? undefined : (args.endsAt ?? (args.startsAt === undefined ? g.endsAt : undefined));
     const times = args.startsAt !== undefined || args.endsAt !== undefined ? checkTimes(startsAt, endsAt, Date.now()) : { startsAt, endsAt };
     const where = args.where ? await whereOf(ctx, g.cityId, args.where) : g.where;
+    const [whereBefore, whereNow] = await Promise.all([whereKey(ctx, g.where), whereKey(ctx, where)]);
+    // What we said yes to was these words at this place: other ones wait for us again.
+    const rewritten = (args.title !== undefined && args.title.trim() !== g.title) || (args.note !== undefined && args.note.trim() !== (g.note ?? '')) || whereBefore !== whereNow;
+    const publish = publishAfter(g.publish, args.askPublic, rewritten);
     await ctx.db.patch(g._id, {
       ...times,
       where,
+      ...(publish !== g.publish && { publish, publishAskedAt: publish === 'asked' ? Date.now() : undefined }),
+      ...(publish === undefined && { publishRequest: undefined, publishReply: undefined }),
       ...(args.title !== undefined && { title: checkTitle(args.title) }),
       ...(args.category !== undefined && { category: checkCategory(args.category) }),
       ...(args.note !== undefined && { note: checkNote(args.note) }),
       ...(args.name !== undefined && { hostName: checkName(args.name) }),
     });
-    if (!isNews({ startsAt: g.startsAt, where: await whereKey(ctx, g.where) }, { startsAt: times.startsAt, where: await whereKey(ctx, where) })) return;
+    if (!isNews({ startsAt: g.startsAt, where: whereBefore }, { startsAt: times.startsAt, where: whereNow })) return;
     const city = await ctx.db.get(g.cityId);
     await pushTo(ctx, await coming(ctx, g), 'gathering.changed', { title: args.title ?? g.title, at: times.startsAt, tz: city?.timezone ?? CITY_TZ, place: (await whereLabel(ctx, where)) || undefined }, `/g/${token}`);
   },
@@ -305,6 +327,94 @@ export const kick = mutation({
 });
 
 /**
+ * Entdecken: the invitations we said yes to (`publish: 'public'`) that start in the window, soonest first. What the
+ * link's page tells someone who has not answered, and no more: never a home's address, no names but the host's.
+ */
+export const open = query({
+  args: { citySlug: v.string(), from: v.number(), to: v.number() },
+  handler: async (ctx, { citySlug, from, to }) => {
+    const city = await cityBySlug(ctx, citySlug);
+    if (!city) return [];
+    const found = await ctx.db
+      .query('gatherings')
+      .withIndex('by_publish', (q) => q.eq('publish', 'public').gte('startsAt', from).lt('startsAt', to))
+      .take(60);
+    return Promise.all(
+      found
+        .filter((g) => g.cityId === city._id && g.status === 'open')
+        .slice(0, 20)
+        .map(async (g) => ({
+          token: g.shareToken,
+          title: g.title,
+          category: g.category,
+          startsAt: g.startsAt,
+          hostName: g.hostName ?? null,
+          kind: g.where.kind,
+          // A home is its part of town here, never more.
+          place: (await whereLabel(ctx, g.where)) || g.publishRequest?.district || null,
+          adultsOnly: g.publishRequest?.adultsOnly ?? false,
+        })),
+    );
+  },
+});
+
+/**
+ * "In Entdecken zeigen" (docs/tech/INVITATIONS.md): the host of an invitation that exists hands us what a public listing
+ * needs (its name, what it is about, when it ends, how many and who may come, a home's part of town) and how we reach
+ * them. It waits for our yes (`reviewPublish`); sent again it replaces the request and waits again. Not for something
+ * that starts within `PUBLISH_LEAD_MS`: we could not answer in time.
+ */
+export const requestPublish = mutation({
+  args: {
+    token: v.string(),
+    guestToken: v.optional(v.string()),
+    title: v.string(),
+    description: v.string(),
+    endsAt: v.number(),
+    district: v.optional(v.string()),
+    maxGuests: v.number(),
+    adultsOnly: v.boolean(),
+    homeConsent: v.optional(v.boolean()),
+    hostAdult: v.boolean(),
+    contact: v.object({ name: v.string(), email: v.string(), phone: v.optional(v.string()) }),
+  },
+  handler: async (ctx, { token, guestToken, title, description, endsAt, ...request }) => {
+    const g = await hosted(ctx, token, guestToken);
+    const now = Date.now();
+    if (g.status !== 'open') throw new ConvexError('invitation closed');
+    if (g.startsAt - now < PUBLISH_LEAD_MS) throw new ConvexError('too late');
+    if (!(await tryHit(ctx, `gatherAsk:${g._id}`, 5, DAY))) throw new ConvexError('rate limited');
+    await ctx.db.patch(g._id, {
+      title: checkTitle(title),
+      note: checkDescription(description),
+      ...checkTimes(g.startsAt, endsAt, now),
+      publish: 'asked',
+      publishAskedAt: now,
+      publishRequest: checkRequest(request, g.where.kind === 'home', now),
+      publishReply: undefined,
+    });
+  },
+});
+
+/**
+ * The admin inbox's decision on "In mitda zeigen" (convex/inbox.ts, kind 'gathering'): yes lists it in Entdecken, no
+ * leaves it an invitation by link. The host hears either way.
+ */
+export const reviewPublish = mutation({
+  // `reason`: our words to the host when we say no; their page shows them.
+  args: { id: v.id('gatherings'), accept: v.boolean(), reason: v.optional(v.string()) },
+  handler: async (ctx, { id, accept, reason }) => {
+    const user = await requireAdmin(ctx);
+    const g = await ctx.db.get(id);
+    if (!g || g.publish !== 'asked') throw new ConvexError('not found');
+    await ctx.db.patch(id, { publish: accept ? 'public' : 'declined', publishAskedAt: undefined, publishReply: accept ? undefined : checkReason(reason ?? '') || undefined });
+    await clearClaim(ctx, claimKey('review', id));
+    await audit(ctx, { user }, `admin.gathering.${accept ? 'publish' : 'decline'}`, { target: id, detail: g.title });
+    if (g.hostId) await pushTo(ctx, [g.hostId], accept ? 'gathering.published' : 'gathering.declined', { title: g.title }, `/g/${g.shareToken}`);
+  },
+});
+
+/**
  * Daily (convex/crons.ts): a private address goes two days after the start (`ADDRESS_KEEP_MS`), the invitation with its
  * replies 90 days after (`PLAN_KEEP_MS`, as a plan).
  */
@@ -318,6 +428,8 @@ export const cleanup = internalMutation({
       .withIndex('by_starts', (q) => q.gt('startsAt', now - ADDRESS_KEEP_MS - 3 * DAY).lt('startsAt', now - ADDRESS_KEEP_MS))
       .take(200);
     await Promise.all(recent.filter((g) => g.where.kind === 'home' && g.where.address !== undefined).map((g) => ctx.db.patch(g._id, { where: { kind: 'home' as const } })));
+    // The contact a request came with has no use after the evening either.
+    await Promise.all(recent.filter((g) => g.publishRequest?.contact).map((g) => ctx.db.patch(g._id, { publishRequest: { ...g.publishRequest!, contact: undefined } })));
     const old = await ctx.db
       .query('gatherings')
       .withIndex('by_starts', (q) => q.lt('startsAt', now - PLAN_KEEP_MS))

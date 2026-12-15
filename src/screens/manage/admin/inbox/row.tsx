@@ -14,6 +14,7 @@ import { dueIn, isFound, lacks, waited } from './logic';
 const ICON: Record<Entry['kind'], keyof typeof icons> = {
   report: 'flag',
   page: 'link',
+  gathering: 'crew',
   thread: 'crew',
   join: 'store',
   claim: 'store',
@@ -72,6 +73,8 @@ function detail(e: Entry): Line {
       return e.card.address;
     case 'page':
       return e.card.handle && `@${e.card.handle}`;
+    case 'gathering':
+      return dots(t('manage.inbox.gathering.asks'), e.card.where === 'home' ? t('manage.inbox.gathering.where.home') : e.card.place);
   }
 }
 

@@ -5,7 +5,7 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
-import { GATHER_CATEGORIES, type GatherCategory } from '@convex/lib/gathering';
+import { GATHER_CATEGORIES, PUBLISH_LEAD_MS, type GatherCategory } from '@convex/lib/gathering';
 import { atOn, daysAhead, defaultAt } from '@convex/lib/plan';
 import { CITY_TZ, HOUR, wallClock } from '@convex/lib/time';
 import { BrandMark } from '@/components/brand-mark';
@@ -62,6 +62,7 @@ const whereArg = (w: Where) => (w.kind === 'place' ? { kind: 'place' as const, p
  * The way (`Track`) stands at the top from the first question on and its line runs on with every answer.
  * `?place=<id>&placeName=<name>`: started on a Place's page, so "where" is answered.
  * `?edit=<token>&step=what|when|where`: the host changes one answer of an invitation that exists; "Fertig" saves and closes.
+ * Nothing here asks about showing it in the app (owner, 2026-12-15): that is its own request on the finished page (./publish.tsx).
  */
 export function GatherSheet() {
   const params = useLocalSearchParams<{ place?: string; placeName?: string; edit?: string; step?: string }>();
@@ -177,6 +178,15 @@ export function GatherSheet() {
           <Section>
             <ListRow leading={thumb} title={title} titleLines={2} meta={whenText} subtitle={where ? whereTitle(where) : undefined} accessory={null} />
           </Section>
+          {/* The one moment the wider offer fits: the invitation stands. It leaves this sheet for the request's own (./publish.tsx). */}
+          <Section>
+            {startsAt - now >= PUBLISH_LEAD_MS ? (
+              <ListRow key="ask" icon="eye" title={t('gather.ask.entry')} subtitle={t('gather.ask.entryBody')} onPress={() => router.replace(`/gather-publish?token=${token}` as Href)} />
+            ) : (
+              // Sooner than we can look at it: said here too, so the offer is known for the next one.
+              <ListRow key="late" icon="eyeOff" title={t('gather.ask.late')} subtitle={t('gather.ask.lateBody')} accessory={null} />
+            )}
+          </Section>
           {nameKnown && from === undefined ? null : (
             <Appear>
               <Section>
@@ -206,14 +216,14 @@ export function GatherSheet() {
       accessibilityRole="checkbox"
       selected={where?.kind === kind}
       accessory={where?.kind === kind ? 'check' : null}
-      onPress={() => where?.kind !== kind && setWhere(make())}
+      onPress={() => setWhere(where?.kind === kind ? null : make())}
     />
   );
 
   const body = {
     what: {
       title: t('gather.what.title'),
-      footnote: text.trim() ? t('gather.what.fineNamed', { name: text.trim() }) : t('gather.what.fine'),
+      footnote: undefined,
       actions: undefined,
       children: (
         <View style={column}>
@@ -259,14 +269,16 @@ export function GatherSheet() {
     },
     where: {
       title: t('gather.where.title'),
-      footnote: where?.kind === 'home' ? t('gather.where.addressFine') : where?.kind === 'place' ? t('gather.where.placeFine') : undefined,
+      // The one line of small print that stays: who reads a home's address.
+      footnote: where?.kind === 'home' ? t('gather.where.addressFine') : undefined,
       actions: <Button label={t(editing ? 'gather.done' : 'gather.next')} busy={busy} disabled={!whereValid(where)} onPress={afterWhere} />,
       children: (
         <View style={column}>
+          {/* Picked: only that kind stays (a tap brings the three back), so the field and what it finds have the sheet's room. */}
           <Section>
-            {kindRow('place', 'store', () => ({ kind: 'place', placeId: '', name: '' }))}
-            {kindRow('spot', 'skyClear', () => ({ kind: 'spot', label: '' }))}
-            {kindRow('home', 'home', () => ({ kind: 'home', address: '' }))}
+            {!where || where.kind === 'place' ? kindRow('place', 'store', () => ({ kind: 'place', placeId: '', name: '' })) : null}
+            {!where || where.kind === 'spot' ? kindRow('spot', 'skyClear', () => ({ kind: 'spot', label: '' })) : null}
+            {!where || where.kind === 'home' ? kindRow('home', 'home', () => ({ kind: 'home', address: '' })) : null}
           </Section>
           {where?.kind === 'place' ? (
             <Appear key="place">
@@ -299,7 +311,7 @@ export function GatherSheet() {
     },
     main: {
       title: t('gather.yours'),
-      footnote: t('gather.fine'),
+      footnote: undefined,
       actions: (
         <View style={actions}>
           <Button icon="share" label={t('gather.invite')} busy={busy} onPress={invite} />
@@ -318,15 +330,24 @@ export function GatherSheet() {
             <ListRow key="when" icon="calendar" title={whenText} onPress={() => setStep('when')} />
             {where ? <ListRow key="where" icon={where.kind === 'home' ? 'home' : where.kind === 'spot' ? 'where' : 'place'} title={whereTitle(where)} subtitle={where.kind === 'home' ? t('gather.where.private') : undefined} titleLines={2} onPress={() => setStep('where')} /> : null}
           </Section>
+          {/* Asked for: we look first. At a home the warning stands there too, as a yes opens the address to anyone. */}
         </View>
       ),
     },
   }[step];
 
+  const before: Step | undefined = step === 'main' ? (fromPlace ? 'when' : 'where') : seen ? 'main' : step === 'where' ? 'when' : step === 'when' ? 'what' : undefined;
   return (
-    <Sheet title={body.title} status={{ text: error, error: true }} footnote={body.footnote} actions={body.actions ? <Swap id={step}>{body.actions}</Swap> : undefined}>
+    <Sheet
+      title={body.title}
+      // The status line keeps its room only where an action can fail: a step without one has no gap under it.
+      status={body.actions || error ? { text: error, error: true } : undefined}
+      footnote={body.footnote}
+      // One change of an invitation that exists has no step before it; a question opened from "Deine Einladung" leads back there.
+      onBack={editing || !before ? undefined : () => setStep(before)}
+      actions={body.actions ? <Swap id={step}>{body.actions}</Swap> : undefined}>
       {/* One change of an invitation that exists is no way to walk: no track then. */}
-      {editing ? null : <Track goal={t(step === 'main' ? 'gather.goal' : `gather.goalAt.${step}`)} deal={false} steps={[t('gather.step.done'), t('gather.step.ask'), t('gather.step.set')]} progress={PROGRESS[step]} />}
+      {editing ? null : <Track deal={false} steps={[t('gather.step.done'), t('gather.step.ask'), t('gather.step.set')]} progress={PROGRESS[step]} />}
       <Swap id={step}>{body.children}</Swap>
     </Sheet>
   );

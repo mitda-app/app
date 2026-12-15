@@ -330,7 +330,6 @@ export const en: Strings = {
     roomForMore: 'Add more?',
     choice: { one: '1 to choose from', other: '%{count} to choose from' },
     step: { done: 'Collected', ask: 'Ask your people', set: 'It’s on' },
-    goal: 'Two more steps and the evening is on.',
     goalDeal: 'Two more steps to the deal: %{perk} from %{count} people.',
     more: 'Would fit too',
     moreOne: 'Something else to choose from?',
@@ -545,6 +544,7 @@ export const en: Strings = {
     contact: 'Contact',
     version: 'Version %{version}',
     madeIn: 'Made in Chemnitz.',
+    social: 'mitda on %{name}',
   },
   auth: {
     apple: 'Sign in with Apple',

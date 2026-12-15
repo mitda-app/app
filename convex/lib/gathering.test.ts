@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { checkCategory, checkTimes, checkWhere, isNews, replyTally, sees, takesReplies } from './gathering.ts';
+import { checkCategory, checkRequest, checkTimes, checkWhere, isNews, publishAfter, replyTally, sees, takesReplies } from './gathering.ts';
 
 const HOUR = 3_600_000;
 const now = Date.UTC(2026, 11, 14, 12);
@@ -44,4 +44,26 @@ test('answers close when it is cancelled or long past; a small shift is no news'
   assert.equal(isNews({ startsAt: now, where: 'a' }, { startsAt: now + 10 * 60_000, where: 'a' }), false);
   assert.equal(isNews({ startsAt: now, where: 'a' }, { startsAt: now + 30 * 60_000, where: 'a' }), true);
   assert.equal(isNews({ startsAt: now, where: 'a' }, { startsAt: now, where: 'b' }), true);
+});
+
+test('asking to be shown in the app: a public one that is rewritten waits for us again', () => {
+  assert.equal(publishAfter(undefined, true, false), 'asked');
+  assert.equal(publishAfter('declined', true, false), 'asked');
+  assert.equal(publishAfter('public', true, false), 'public');
+  assert.equal(publishAfter('public', undefined, true), 'asked');
+  assert.equal(publishAfter('public', undefined, false), 'public');
+  assert.equal(publishAfter('asked', false, false), undefined);
+  assert.equal(publishAfter('declined', undefined, true), 'declined');
+});
+
+test('a request to be shown: of age, a real mail, seats in bounds, and at a home the part of town and a yes to the address', () => {
+  const ok = { maxGuests: 10, adultsOnly: false, hostAdult: true, contact: { name: 'Lena Schmidt', email: ' lena@example.org ' } };
+  assert.equal(checkRequest(ok, false, now).contact.email, 'lena@example.org');
+  assert.equal(checkRequest(ok, false, now).district, undefined);
+  assert.throws(() => checkRequest({ ...ok, hostAdult: false }, false, now));
+  assert.throws(() => checkRequest({ ...ok, contact: { name: 'Lena Schmidt', email: 'lena' } }, false, now));
+  assert.throws(() => checkRequest({ ...ok, maxGuests: 61 }, false, now));
+  assert.throws(() => checkRequest(ok, true, now), /consent/);
+  assert.throws(() => checkRequest({ ...ok, homeConsent: true, district: 'Kaßberg', maxGuests: 31 }, true, now));
+  assert.equal(checkRequest({ ...ok, homeConsent: true, district: 'Kaßberg' }, true, now).homeConsentAt, now);
 });

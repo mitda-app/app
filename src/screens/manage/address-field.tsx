@@ -14,7 +14,7 @@ const MAX_HITS = 4;
 
 /**
  * An address field that offers matching addresses while typing (the home picker's search, leaning toward the city);
- * a tap fills the field with "street number, town". Typing on is always allowed: where the search knows nothing
+ * a tap fills the field with "street number, town" (a street alone is filled in to go on with its number). Typing on is always allowed: where the search knows nothing
  * (outside the timetable's area, offline), it is a plain field. `onPick` gets the picked address's position, and null
  * once the text is typed over (the position was the picked address's).
  */
@@ -40,6 +40,7 @@ export function AddressField({
   const [settled, setSettled] = useState(value);
   const q = value.trim();
   const asking = q.length >= MIN && value !== settled;
+  const town = city?.name;
   const lat = city?.lat;
   const lng = city?.lng;
 
@@ -52,6 +53,7 @@ export function AddressField({
         text: q,
         near: lat != null && lng != null ? { lat, lng } : undefined,
         guestToken: guestToken(),
+        only: 'address',
       })
         .catch(() => [])
         .then(
@@ -59,7 +61,11 @@ export function AddressField({
             live &&
             setHits({
               q,
-              spots: spots.filter((s) => s.kind === 'address').slice(0, MAX_HITS),
+              // The city's own streets first; a street that is typed out already is no suggestion.
+              spots: spots
+                .filter((s) => s.kind === 'address' && s.name.toLowerCase() !== q.toLowerCase())
+                .sort((a, b) => Number(b.area === town) - Number(a.area === town))
+                .slice(0, MAX_HITS),
             }),
         );
     }, 250);
@@ -67,9 +73,11 @@ export function AddressField({
       live = false;
       clearTimeout(timer);
     };
-  }, [asking, q, search, lat, lng]);
+  }, [asking, q, search, lat, lng, town]);
 
   const pick = (s: Spot) => {
+    // A street without its house: it goes into the field, and typing the number finds the houses.
+    if (!/\d/.test(s.name)) return onChangeText(`${s.name} `);
     const text = s.area ? `${s.name}, ${s.area}` : s.name;
     setSettled(text);
     onChangeText(text);

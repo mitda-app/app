@@ -66,6 +66,7 @@ test('clip keeps a short description and cuts a long one at a word', () => {
 test('siteLd names the site and its publisher', () => {
   const [org, site] = siteLd()['@graph'];
   assert.equal(org.name, 'mitda');
+  assert.deepEqual(org.sameAs, ['https://www.instagram.com/mitda.de', 'https://www.tiktok.com/@mitda.de']);
   assert.equal((site.publisher as { '@id': string })['@id'], org['@id']);
 });
 

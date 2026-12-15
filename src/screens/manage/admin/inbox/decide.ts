@@ -55,7 +55,7 @@ const sessionNow = () => (opened ||= Date.now());
 export function useInbox({ finds = true }: { finds?: boolean } = {}) {
   const [now] = useState(sessionNow);
   // `pages`: the link pages to look at too (this build has their card).
-  const inbox = useQuery(api.inbox.list, { now, claims: false, pages: true });
+  const inbox = useQuery(api.inbox.list, { now, claims: false, pages: true, gatherings: true });
   const queue = useQuery(api.finds.queue, finds ? {} : 'skip');
   const places = useQuery(api.finds.foundPlaces, finds ? {} : 'skip');
   const claims = useQuery(api.inbox.claims, {});
@@ -116,6 +116,8 @@ export function useDecisions() {
     // A Place's link page (convex/placePage.ts): "Gesehen" clears the card; taking one thing off leaves it open.
     pageSeen: useMutation(api.placePage.seen).withOptimisticUpdate((s, a) => dropKey(s, claimKey('look', a.placeId, 'page'))),
     pageTake: useMutation(api.placePage.take),
+    // A person's invitation that asks to be shown in the app (convex/gatherings.ts).
+    gathering: useMutation(api.gatherings.reviewPublish).withOptimisticUpdate((s, a) => dropKey(s, claimKey('review', a.id))),
     resolve: useMutation(api.reports.resolve).withOptimisticUpdate((s, a) => dropKey(s, claimKey('report', a.id))),
     approveRequest: useMutation(api.admin.approveRequest).withOptimisticUpdate((s, a) => dropKey(s, claimKey('request', a.requestId))),
     rejectRequest: useMutation(api.admin.rejectRequest).withOptimisticUpdate((s, a) => dropKey(s, claimKey('request', a.requestId))),

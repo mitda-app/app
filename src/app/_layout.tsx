@@ -176,6 +176,7 @@ function RootLayout() {
           {/* Einladungen (docs/tech/INVITATIONS.md): the sheet one is made or changed in, and a guest's name. */}
           <Stack.Screen name="gather" options={{ title: t('gather.yours'), ...sheetScreenOptions }} />
           <Stack.Screen name="gather-name" options={{ title: t('gather.page.askName'), ...sheetScreenOptions }} />
+          <Stack.Screen name="gather-publish" options={{ title: t('gather.ask.entry'), ...sheetScreenOptions }} />
           {/* Entdecken's filters, opened by the button next to its title: five groups, and a sheet cannot scroll, so a modal page; the dialog on web. */}
           <Stack.Screen name="filter" options={{ title: t('filter.open'), ...(process.env.EXPO_OS === 'web' ? sheetScreenOptions : { presentation: 'modal' }) }} />
           {/* Where: the pin next to the filter button (a town, a distance, or a search for another city). */}

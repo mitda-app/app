@@ -5,6 +5,7 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import type { Id } from '@convex/_generated/dataModel';
+import { siteName } from '@convex/lib/socials';
 import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@convex/lib/images';
 import { isUrl, LABEL_MAX, LEADS, LINE_MAX, LINK_KINDS, MAX_LINKS, newLinkId, type Lead, type LinkKind, type PageLink } from '@convex/lib/placePage';
 import { Button } from '@/components/button';
@@ -16,6 +17,7 @@ import { Appear, Swap } from '@/components/motion';
 import { QrCode } from '@/components/qr-code';
 import { OfflineMessage, useOffline } from '@/components/screen-state';
 import { Sheet, SheetHost } from '@/components/sheet';
+import { SocialMark } from '@/components/social-links';
 import { StatTile, StatTiles } from '@/components/stat-tile';
 import { ThemedText } from '@/components/themed-text';
 import { useToast } from '@/components/toast';
@@ -158,6 +160,12 @@ function LinkSheet({ link, at, of, onApply, onMove, onRemove, onClose }: { link:
           </>
         }>
         <ChoiceChips single options={KINDS} value={[kind]} onChange={([next]) => (next ? setKind(next) : undefined)} />
+        {/* What a profile will look like, as soon as the address says where it is. */}
+        {kind === 'social' ? (
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {isUrl(address) ? t('manage.link.sheet.socialIs', { name: siteName(address) }) : t('manage.link.sheet.socialHint')}
+          </ThemedText>
+        ) : null}
         <Section>
           {own ? <Field label={t('manage.link.sheet.label')} value={label} onChangeText={setLabel} maxLength={LABEL_MAX} /> : null}
           <Field label={t('manage.link.sheet.url')} value={url} onChangeText={setUrl} autoCapitalize="none" keyboardType="url" maxLength={500} placeholder={t('manage.link.sheet.urlExample')} error={address && !isUrl(address) ? t('manage.error.badUrl') : undefined} />
@@ -317,7 +325,8 @@ function LinkForm({ org, placeId, page, now }: { org: string; placeId: string; p
             return (
               <ListRow
                 key={l.id}
-                icon={LINK_ICONS[l.kind] ?? 'link'}
+                // A profile shows as its platform's logo here too, as on the page.
+                {...(l.kind === 'social' ? { leading: <SocialMark url={l.url} color={colors.label} /> } : { icon: LINK_ICONS[l.kind] ?? 'link' })}
                 title={linkLabel(l)}
                 subtitle={l.url.replace(/^https?:\/\//, '')}
                 trailing={

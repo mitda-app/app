@@ -55,7 +55,7 @@ export function Start() {
   const venueTitle = t('site.venueBand.title').split('\n');
 
   return (
-    <SitePage curtain overlay={open ? null : <JoinBar top="join-top" bottom="join" />}>
+    <SitePage curtain top="canvas" overlay={open ? null : <JoinBar top="join-top" bottom="join" />}>
       <Hero onGo={open ? go : undefined} />
       {launched ? (
         <>

@@ -33,12 +33,13 @@ type LookKind = 'event' | 'deal' | 'series' | 'place';
  */
 export const list = query({
   // `pages`: also the link pages to look at (kind 'page', since 1.50). Older builds have no card for them and send nothing.
-  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()) },
-  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages }) => {
+  // `gatherings`: also people's invitations that ask to be shown in the app (kind 'gathering', since 1.51); as `pages`.
+  args: { now: v.number(), lane: v.optional(lane), claims: v.optional(v.boolean()), pages: v.optional(v.boolean()), gatherings: v.optional(v.boolean()) },
+  handler: async (ctx, { now, lane: only, claims: withClaims, pages: withPages, gatherings: withGatherings }) => {
     const me = await requireAdmin(ctx);
     const get = cached(ctx);
     const placesOf = placesByCity(ctx);
-    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages] = await Promise.all([
+    const [[requests, events, deals, activeSeries], changes, awareness, reports, threads, mails, unseen, claims, pages, gatherings] = await Promise.all([
       pendingQueue(ctx, N),
       pendingChanges(ctx, N),
       awarenessQueue(ctx),
@@ -75,6 +76,12 @@ export const list = query({
         ? ctx.db
             .query('places')
             .withIndex('by_page_unseen', (q) => q.eq('pageUnseen', true))
+            .take(N)
+        : [],
+      withGatherings
+        ? ctx.db
+            .query('gatherings')
+            .withIndex('by_publish', (q) => q.eq('publish', 'asked'))
             .take(N)
         : [],
     ]);
@@ -244,6 +251,34 @@ export const list = query({
             },
           });
         }),
+      ),
+      // review: a person's invitation that asks to be shown in the app (gatherings.reviewPublish). A home's address is
+      // part of what we look at: it is why the host was warned.
+      Promise.all(
+        gatherings
+          .filter((g) => g.status === 'open')
+          .map(async (g) => {
+            const place = g.where.kind === 'place' ? await get(g.where.placeId) : null;
+            return entry('review', 'gathering', g._id, {
+              waitingSince: g.publishAskedAt ?? g._creationTime,
+              title: g.title,
+              venue: null,
+              due: g.startsAt,
+              card: {
+                token: g.shareToken,
+                category: g.category,
+                note: g.note ?? null,
+                startsAt: g.startsAt,
+                hostName: g.hostName ?? null,
+                account: !!g.hostId,
+                // What came with the request; none: asked by a build before the request had a form.
+                request: g.publishRequest ?? null,
+                endsAt: g.endsAt ?? null,
+                where: g.where.kind,
+                place: g.where.kind === 'place' ? (place?.name ?? null) : g.where.kind === 'spot' ? g.where.label : (g.where.address ?? null),
+              },
+            });
+          }),
       ),
       // mail we could not put into a conversation
       Promise.all(

@@ -194,7 +194,7 @@ The start page, `/about` and `/for-places` ([SITE.md](../tech/SITE.md)) are a br
 
 - **CSS, not Reanimated.** One stylesheet (`src/screens/site/motion.tsx`), hooked onto nodes by `m('…')` (a `data-m` attribute). The server's HTML already carries it, so the hero plays before the JS has loaded and nothing flashes on hydration. Native ignores the attributes: in the app the pages stand still. Values: `siteMotion` in the theme.
 - **Moves:**
-  - The hero is a dialogue: a friend's objection and "Doch." stand from the first paint; then the objection leaves and the next is typed letter by letter at a human pace, with a caret, while "Doch." stands pale and lands again when the message is complete. Three objections, then it rests on the first, about 25 s; it waits while the hero is off screen or the tab is hidden.
+  - The hero arrives once, in reading order (the headline word by word, the three faces beside its last word, the sentence, the action, the phones), and then stands. Only the faces keep moving: every 2.4 s the first circle leaves and comes back as the last, the row keeping its width; they wait while the hero is off screen or the tab is hidden. A phone lifts under the pointer. Values: `siteHero`.
   - The board's cells flip like a split-flap display as it scrolls into view and on each page.
   - The category stickers pop in and can be thrown; they spring back home.
   - The "So geht's" phone stays pinned while its screens swap, and the pieces inside each screen arrive on beats (`phone-in`, `phone-pop`, `phone-out`).

@@ -4,6 +4,7 @@
 // Black / Helvetica. The wordmark is a PNG from the site: Gmail and Outlook drop SVG; blocked images show "mitda" as text.
 import { env } from './env.ts';
 import type { Lang } from './notify.ts';
+import { SOCIALS } from './profiles.ts';
 
 /** A line of small print, or one that ends in a link ("Doch nicht? Adresse löschen"). */
 export type Fine = string | { text: string; link: { label: string; url: string } };
@@ -118,7 +119,8 @@ export function render(m: Mail, site: string = env.SITE_URL): { html: string; te
 ${p(esc(m.footer), 12, C.muted)}
 <div style="height:1px;background:${C.line};margin:4px 0 16px"></div>
 ${p(`${ask} ${a(CONTACT, `mailto:${CONTACT}`, C.muted)}.`, 12, C.muted, 8)}
-${p(legal, 12, C.muted, 0)}
+${p(legal, 12, C.muted, 16)}
+${p(SOCIALS.map((s) => `<a href="${s.url}" style="text-decoration:none"><img src="${esc(site)}/mail/${s.name.toLowerCase()}.png" width="24" height="24" alt="${s.name}" style="border:0;margin:0 8px;font:12px/24px ${BODY};color:${C.muted}"></a>`).join(''), 12, C.muted, 0)}
 </td></tr></table>
 </td></tr></table></body></html>`;
   const text = [
@@ -127,7 +129,7 @@ ${p(legal, 12, C.muted, 0)}
     ...(m.cta ? [`${m.cta.label.replace(/\s*›$/, '')}: ${m.cta.url}`] : []),
     ...(m.code ? [m.codeLabel ? `${m.codeLabel} ${m.code}` : m.code] : []),
     ...(m.after ?? []).map((f) => (typeof f === 'string' ? f : `${f.text} ${f.link.url}`)),
-    `--\n${claim}\n\n${m.footer}\n${ask} ${CONTACT}.\n\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}`,
+    `--\n${claim}\n\n${m.footer}\n${ask} ${CONTACT}.\n\n${LEGAL.map(([label, path]) => `${label}: ${site}${path}`).join('\n')}\n${SOCIALS.map((s) => `${s.name}: ${s.url}`).join('\n')}`,
   ].join('\n\n');
   return { html, text };
 }

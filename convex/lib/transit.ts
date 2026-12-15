@@ -113,8 +113,10 @@ export function toSpots(hits: GeoHit[], max = 8): Spot[] {
 const SPOT_RANK = { address: 0, stop: 1, place: 2 } as const;
 
 /** The geocoder's question. `near` leans the ranking toward a spot (the event, or the city); it never hides a far match. */
-export function geocodeUrl(text: string, near?: LatLng) {
+export function geocodeUrl(text: string, near?: LatLng, only?: 'address') {
   const q = new URLSearchParams({ text, language: 'de' });
+  // Streets and houses alone: among everything, stops and shops crowd a half-typed street out of the few hits.
+  if (only) q.set('type', 'ADDRESS');
   if (near) q.set('place', `${near.lat},${near.lng}`);
   return `/api/v1/geocode?${q}`;
 }

@@ -296,6 +296,15 @@ const TEXT = {
     kind: 'plans',
     text: (a, l) => ({ title: by(l, `Abgesagt: ${str(a.title) ?? ''}`, `Cancelled: ${str(a.title) ?? ''}`), body: str(a.name) ? by(l, `${str(a.name)} hat abgesagt.`, `${str(a.name)} called it off.`) : by(l, 'Die Einladung fällt aus.', 'The invitation is off.') }),
   },
+  // "In mitda zeigen" (gatherings.reviewPublish): our answer to the host.
+  'gathering.published': {
+    kind: 'plans',
+    text: (a, l) => ({ title: by(l, 'Jetzt in mitda zu sehen', 'Now showing in mitda'), body: str(a.title) ?? '' }),
+  },
+  'gathering.declined': {
+    kind: 'plans',
+    text: (a, l) => ({ title: by(l, 'Bleibt eine Einladung per Link', 'Stays an invitation by link'), body: by(l, `„${str(a.title) ?? ''}“ zeigen wir nicht öffentlich. Dein Link gilt weiter.`, `We are not listing “${str(a.title) ?? ''}” publicly. Your link still works.`) }),
+  },
   // `news`: the deal line or who is in front, built by the caller in both languages (lib/plan.ts dealNews).
   'plan.vote': {
     kind: 'plans',

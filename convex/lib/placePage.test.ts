@@ -51,7 +51,7 @@ test('links: cleaned, and what is refused', () => {
   assert.throws(() => checkLinks([{ id, kind: 'custom', url: 'https://a.de/x' }]), /bad label/);
   assert.throws(() => checkLinks([{ id, kind: 'menu', url: 'javascript:alert(1)' }]), /bad url/);
   assert.throws(() => checkLinks([{ id, kind: 'nope', url: 'https://a.de' }]), /bad links/);
-  assert.throws(() => checkLinks([{ id, kind: 'menu', url: 'https://a.de' }, { id, kind: 'shop', url: 'https://b.de' }]), /bad links/);
+  assert.throws(() => checkLinks([{ id, kind: 'menu', url: 'https://a.de' }, { id, kind: 'social', url: 'https://b.de' }]), /bad links/);
   assert.throws(() => checkLinks(Array.from({ length: 13 }, () => ({ id: newLinkId(), kind: 'menu', url: 'https://a.de' }))), /bad links/);
 });
 

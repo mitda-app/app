@@ -118,6 +118,7 @@ export async function myData(ctx: MutationCtx, userId: Id<'users'>): Promise<str
       Beginn: iso(g.startsAt),
       Status: g.status,
       'Mein Name': g.hostName,
+      'Anfrage für Entdecken': g.publishRequest && { Stand: g.publish, Plätze: g.publishRequest.maxGuests, 'Nur ab 18': g.publishRequest.adultsOnly, Stadtteil: g.publishRequest.district, Kontakt: g.publishRequest.contact, 'Unsere Antwort': g.publishReply },
       Wo: g.where.kind === 'place' ? await named('places', g.where.placeId) : g.where.kind === 'spot' ? g.where.label : (g.where.address ?? 'Adresse gelöscht'),
     })),
     'Antworten auf Einladungen': await all(await ctx.db.query('gatheringReplies').withIndex('by_user', (q) => q.eq('userId', userId)).order('desc').take(500), async (r) => ({

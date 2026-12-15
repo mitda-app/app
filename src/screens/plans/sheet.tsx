@@ -38,7 +38,7 @@ const ROWS = 4;
  * Motion: the line runs out to its head start when the sheet opens (`spring.slow`); the goal's words swap in place.
  * Reduce Motion: the line is simply there.
  */
-export function Track({ goal, deal, steps = [t('plan.step.done'), t('plan.step.ask'), t('plan.step.set')], progress = HEAD_START }: { goal: string; deal: boolean; /** The three points' words; the plan's by default (an invitation has its own). */ steps?: [string, string, string]; /** 0 to 1 of the way to the second point. */ progress?: number }) {
+export function Track({ goal, deal, steps = [t('plan.step.done'), t('plan.step.ask'), t('plan.step.set')], progress = HEAD_START }: { /** The reward where the line ends, when there is one (a deal). No sentence otherwise: the points say it (owner, 2026-12-15). */ goal?: string; deal: boolean; /** The three points' words; the plan's by default (an invitation has its own). */ steps?: [string, string, string]; /** 0 to 1 of the way to the second point. */ progress?: number }) {
   const brand = useBrand();
   const fill = useSharedValue(0);
   useEffect(() => {
@@ -48,7 +48,7 @@ export function Track({ goal, deal, steps = [t('plan.step.done'), t('plan.step.a
   const point = { width: space.xl, height: space.xl, borderRadius: radius.full, alignItems: 'center', justifyContent: 'center' } as const;
   const line = { flex: 1, height: space.xs, borderRadius: radius.full, backgroundColor: colors.fill, overflow: 'hidden' } as const;
   return (
-    <View accessible accessibilityLabel={[steps[0], steps[1], goal].join(', ')} style={{ gap: space.sm }}>
+    <View accessible accessibilityLabel={[steps[0], steps[1], goal ?? steps[2]].join(', ')} style={{ gap: space.sm }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
         <View style={[point, { backgroundColor: brand.selected }]}>
           <Icon name="check" size="inline" color={brand.onSelected} />
@@ -73,11 +73,13 @@ export function Track({ goal, deal, steps = [t('plan.step.done'), t('plan.step.a
           {steps[2]}
         </ThemedText>
       </View>
-      <Swap id={goal}>
-        <ThemedText variant="subhead" tone="secondaryLabel">
-          {goal}
-        </ThemedText>
-      </Swap>
+      {goal ? (
+        <Swap id={goal}>
+          <ThemedText variant="subhead" tone="secondaryLabel">
+            {goal}
+          </ThemedText>
+        </Swap>
+      ) : null}
     </View>
   );
 }
@@ -144,7 +146,7 @@ export function PlanSheet() {
 
   // The reward at the end of the line: the first pick's deal that this viewer gets (docs/tech/AGE.md).
   const tier = tray.map((id) => teaserFor(planFace(id)?.deal as FeedItem['deal'], age)?.firstTier).find(Boolean);
-  const goal = tier ? t('plan.goalDeal', { perk: perkText(tier.perk), count: tier.minGroupSize }) : t('plan.goal');
+  const goal = tier ? t('plan.goalDeal', { perk: perkText(tier.perk), count: tier.minGroupSize }) : undefined;
 
   const ask = async () => {
     making.current = true;

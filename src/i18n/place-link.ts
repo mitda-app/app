@@ -1,7 +1,9 @@
 // A Place's link page, mitda.de/@handle (docs/tech/PLACE_LINK.md). Keys: t('placeLink.<key>').
 export const de = {
   // The Place's own links: fixed kinds with our words, so there is no free label to review.
-  links: { menu: 'Speisekarte', booking: 'Tisch reservieren', tickets: 'Tickets', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', shop: 'Shop', custom: 'Link', website: 'Website', phone: 'Anrufen' },
+  links: { menu: 'Speisekarte', booking: 'Tisch reservieren', tickets: 'Tickets', shop: 'Shop', social: 'Social Media', custom: 'Eigener Link', website: 'Website', phone: 'Anrufen' },
+  // A profile's logo, for screen readers: whose and where.
+  social: '%{place} auf %{name}',
   // Nothing listed: the reason to follow.
   quiet: { title: 'Gerade steht nichts an.', body: 'Wir sagen dir, wenn’s im %{name} wieder losgeht.' },
   // Before the Place is live, shown to its team only.
@@ -20,7 +22,8 @@ export const de = {
 };
 
 export const en: typeof de = {
-  links: { menu: 'Menu', booking: 'Book a table', tickets: 'Tickets', instagram: 'Instagram', tiktok: 'TikTok', whatsapp: 'WhatsApp', shop: 'Shop', custom: 'Link', website: 'Website', phone: 'Call' },
+  links: { menu: 'Menu', booking: 'Book a table', tickets: 'Tickets', shop: 'Shop', social: 'Social media', custom: 'Your own link', website: 'Website', phone: 'Call' },
+  social: '%{place} on %{name}',
   quiet: { title: 'Nothing on right now.', body: 'We’ll tell you when things start again at %{name}.' },
   preview: { title: 'Preview', body: 'Only your team sees this page. It goes live as soon as your Place is live.' },
   foot: {

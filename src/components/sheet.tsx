@@ -1,7 +1,8 @@
+import MaskedView from '@react-native-masked-view/masked-view';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentType, type ReactElement, type ReactNode } from 'react';
 import { BottomSheet } from '@expo/ui';
-import { Keyboard, ScrollView, useWindowDimensions, View } from 'react-native';
+import { BackHandler, Keyboard, ScrollView, useWindowDimensions, View, type LayoutChangeEvent, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { IconButton } from '@/components/icon-button';
@@ -11,8 +12,24 @@ import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
 import { colors, glassSheet, MaxContentWidth, radius, sheetFrame, space } from '@/constants/theme';
 import { t } from '@/i18n';
+import { titleVariant } from '@/utils/title-fit';
+
+import { titleBreak } from './screen-title';
 
 const os = process.env.EXPO_OS;
+// The library's own types predate React 19's JSX checks.
+const Masked = MaskedView as unknown as ComponentType<{ style?: ViewStyle; maskElement: ReactElement; children: ReactNode }>;
+/** How far a tall sheet's content runs out softly at the scroller's two ends (owner, 2026-12-15: never simply cut off). */
+const FADE = space.xl;
+/** iOS: the scroller's soft ends as a real alpha mask, as the sheet is glass and has no colour to fade to (`EdgeMask`). */
+const softEnds = (
+  <View style={{ flex: 1 }}>
+    <View style={{ height: FADE, backgroundImage: 'linear-gradient(to top, black, transparent)' }} />
+    {/* design-ok: a mask, where black means opaque, not a colour */}
+    <View style={{ flex: 1, backgroundColor: 'black' }} />
+    <View style={{ height: FADE, backgroundImage: 'linear-gradient(to bottom, black, transparent)' }} />
+  </View>
+);
 
 /** Back, or home when there is nothing to go back to (a page opened directly on web, a deep link). */
 export function useGoBack() {
@@ -44,6 +61,9 @@ function useKeyboardHeight(on: boolean) {
  * No Cancel button: swiping down is cancel. Web has no swipe, so it gets the close button. `closable`: the close button
  * on iOS and Android too, for the one sheet that stays open over a live page (the map's Place preview), where nothing
  * else on screen says how it goes away.
+ * A sheet with steps hands `onBack` on every step but its first: the back button at the top left, and Android's back
+ * key, then lead one step back instead of closing (owner, 2026-12-15).
+ * The title steps down a size until it fits one line, and a title of two lines breaks into even ones (`titleBreak`).
  * iOS: no ScrollView while the sheet fits, it would collapse the measured height of a fit-to-content sheet. A sheet
  * that grows past the screen (many options, large text) takes the screen's height instead and scrolls everything above
  * its actions, which stay pinned: nothing is ever cut off out of reach. Android and web routes: the sheet
@@ -64,6 +84,7 @@ export function Sheet({
   footnote,
   onClose,
   closable,
+  onBack,
 }: {
   kind?: 'ask' | 'moment';
   /** `moment` only: the hand, the logo, a sticker. */
@@ -74,6 +95,8 @@ export function Sheet({
   children?: ReactNode;
   /** How the action went. Its line is always reserved, so the sheet never jumps. Omit on sheets with nothing to report. */
   status?: { text?: string; error?: boolean };
+  /** A later step of a sheet with steps: one step back. The first step leaves it out. */
+  onBack?: () => void;
   /** One filled primary first, at most one quiet alternative, destructive last as red text. */
   actions?: ReactNode;
   footnote?: string;
@@ -90,15 +113,31 @@ export function Sheet({
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardHeight(framed && os === 'android');
-  // Unframed (iOS, a BottomSheet): taller than the screen can show. Stays once true, so the sheet doesn't flip back and
+  // Unframed (iOS, a BottomSheet): taller than the screen can show. Stays until the content fits again by a margin (`fitsAgain`), so the sheet doesn't flip back and
   // forth around the limit; the content mounts again once when it turns (it moves into the scroller).
   const room = height - insets.top - sheetFrame.gap;
-  // Its height once it turned: the screen's room, or what the system gave the sheet when that is less.
-  const [tall, setTall] = useState<number>();
-  const [given, setGiven] = useState(0);
-  const padTop = space.xxl;
-  // iOS 26 floats the sheet with its own margin over the home indicator: less room under the last line.
-  const padBottom = glassSheet ? space.lg : space.xl;
+  const [tall, setTall] = useState(false);
+  // Tall, and the content has become shorter than the scroller by a clear margin (a step with less on it, suggestions
+  // gone): the sheet fits its content again, so no empty room stands between content and actions (owner, 2026-12-15).
+  // The margin keeps it from flipping back and forth around the limit.
+  const scroller = useRef({ view: 0, content: 0 });
+  const fitsAgain = (size: Partial<{ view: number; content: number }>) => {
+    Object.assign(scroller.current, size);
+    const { view, content } = scroller.current;
+    if (view > 0 && content > 0 && content < view - space.xxxl) {
+      scroller.current = { view: 0, content: 0 };
+      setTall(false);
+    }
+  };
+  const measure = { onLayout: (e: LayoutChangeEvent) => fitsAgain({ view: e.nativeEvent.layout.height }), onContentSizeChange: (_: number, h: number) => fitsAgain({ content: h }) };
+  // Android's back key takes the step back too, before it closes the sheet.
+  useEffect(() => {
+    if (!onBack) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => (onBack(), true));
+    return () => sub.remove();
+  }, [onBack]);
+  const breaks = titleBreak();
+  const backButton = onBack ? <IconButton icon="back" label={t('common.goBack')} onPress={onBack} style={{ alignSelf: 'flex-start' }} /> : null;
 
   const closeButton =
     os === 'web' || closable ? <IconButton icon="close" label={t('common.close')} onPress={close} style={{ position: 'absolute', top: space.lg, right: space.lg, zIndex: 1 }} /> : null;
@@ -108,7 +147,7 @@ export function Sheet({
       <View style={{ gap: space.sm, alignItems: centred ? 'center' : undefined, paddingRight: !centred && closeButton ? space.xxxl : 0 }}>
         {/* A sheet that moves on a step (asked → done) cross-fades its words in place. */}
         <Swap id={title}>
-          <ThemedText variant={centred ? 'displaySmall' : 'display'} accessibilityRole="header" aria-level={2} style={{ textAlign: centred ? 'center' : 'left' }}>
+          <ThemedText variant={centred ? 'displaySmall' : titleVariant(title, 1)} accessibilityRole="header" aria-level={2} {...breaks} style={[breaks.style, { textAlign: centred ? 'center' : 'left' }]}>
             {title}
           </ThemedText>
         </Swap>
@@ -145,41 +184,44 @@ export function Sheet({
   if (!framed) {
     return (
       <View
-        onLayout={
-          tall
-            ? undefined
-            : (e) => {
-                const h = e.nativeEvent.layout.height;
-                if (h > room) setTall(room);
-                else setGiven(h);
-              }
-        }
+        onLayout={tall ? undefined : (e) => e.nativeEvent.layout.height > room && setTall(true)}
         style={{
           ...column,
           padding: space.xl,
-          paddingTop: padTop,
-          paddingBottom: padBottom,
+          // Tall: the scroller's soft top end stands in this room, and its content starts clear of it.
+          paddingTop: space.xxl - (tall && os === 'ios' ? FADE : 0),
+          // iOS 26 floats the sheet with its own margin over the home indicator: less room under the last line.
+          paddingBottom: glassSheet ? space.lg : space.xl,
           // iOS 26+: the system's glass sheet shows through. Everywhere else the sheet is our surface.
           backgroundColor: glassSheet ? undefined : colors.background,
           // A set height, not a limit: the scroller inside takes what is left of it and cannot collapse.
-          ...(tall && { height: tall }),
+          ...(tall && { height: room }),
         }}>
         {/* Nothing of ours behind the content on a glass sheet (owner, 2026-12-09): the system's Liquid Glass is the surface. */}
         {closeButton}
+        {backButton}
         {tall ? (
-          <ScrollView style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
-            {top}
-          </ScrollView>
-        ) : (
-          // The system caps a sheet before `room` on some devices and the content then ran on under the actions
-          // (owner, 2026-12-15): this block never shrinks, so its height is what the content needs, and more than the
-          // sheet was given turns the sheet tall at that height.
-          <View style={{ gap: space.lg, flexShrink: 0 }} onLayout={(e) => given > 0 && e.nativeEvent.layout.height > given - padTop - padBottom + 1 && setTall(given)}>
-            {top}
-            {bottom}
+          // The native sheet stretches a scroll view it finds as a first child over the whole sheet, and the list then
+          // ran on under the actions (owner, 2026-12-15; RNSScreen.mm `tryFindDescendantScrollView`). It follows first
+          // children only: these two views that may not be flattened away keep the scroller out of its sight.
+          <View collapsable={false} style={{ flex: 1 }}>
+            <View collapsable={false} />
+            {os === 'ios' ? (
+              <Masked style={{ flex: 1 }} maskElement={softEnds}>
+                <ScrollView {...measure} style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg, paddingVertical: FADE }} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+                  {top}
+                </ScrollView>
+              </Masked>
+            ) : (
+              <ScrollView {...measure} style={{ flex: 1 }} contentContainerStyle={{ gap: space.lg }} fadingEdgeLength={FADE} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag">
+                {top}
+              </ScrollView>
+            )}
           </View>
+        ) : (
+          top
         )}
-        {tall ? bottom : null}
+        {bottom}
       </View>
     );
   }
@@ -199,11 +241,14 @@ export function Sheet({
         }}>
         {os === 'android' ? <View style={{ alignSelf: 'center', ...sheetFrame.handle, borderRadius: radius.full, backgroundColor: colors.secondaryLabel }} /> : null}
         {closeButton}
+        {/* Web: level with the close button, which sits above the content's top padding. */}
+        {backButton ? <View style={{ paddingHorizontal: space.xl, marginTop: os === 'web' ? space.lg - space.xxl : 0 }}>{backButton}</View> : null}
         <ScrollView
           style={{ flexGrow: 0 }}
           contentContainerStyle={{ gap: space.lg, paddingHorizontal: space.xl }}
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="on-drag"
+          fadingEdgeLength={FADE}
           // Android: the content scrolls before the sheet starts to follow the finger.
           nestedScrollEnabled>
           {top}

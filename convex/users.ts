@@ -302,7 +302,7 @@ const OWN = [
   ['plans', 'by_creator', 'creatorId', { creatorId: undefined, creatorName: undefined }],
   ['evenings', 'by_creator', 'creatorId', { creatorId: undefined, creatorName: undefined }],
   // Their Einladungen stay for the guests until their cleanup, without the account or name, like their plans.
-  ['gatherings', 'by_host', 'hostId', { hostId: undefined, hostName: undefined }],
+  ['gatherings', 'by_host', 'hostId', { hostId: undefined, hostName: undefined, publish: undefined, publishRequest: undefined, publishReply: undefined }],
   // What they wrote for a Place stays the Place's conversation; who wrote it, from which address and the mail as sent do not.
   ['messages', 'by_user', 'userId', { userId: undefined, sender: undefined, raw: undefined }],
 ] as const;

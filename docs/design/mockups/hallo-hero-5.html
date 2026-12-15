@@ -1,0 +1,217 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>/hello hero: four new directions (Plakat, Bild, Abstimmung, Abend)</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-15: "4 new mockups for the hero section of our main page, entirely different".
+     Four directions that share nothing but the brand: type only, a picture, a vote you take part in, an evening as
+     one line. Each keeps what the five earlier rounds taught (docs/tech/SITE.md "The hero"): one column read top to
+     bottom, motion that has a cause and then stops, the action on a band of the page. Every direction at desktop and
+     phone width; "Nach dem Start" swaps the waitlist for the button. Images load from this checkout; names, times
+     and the tram are examples. */
+  .mk{font:14px/1.5 var(--font-sans,system-ui);color:var(--foreground)} .mk *{box-sizing:border-box}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{font:600 14px var(--font-sans,system-ui);padding:8px 14px;border-radius:99px;border:1px solid var(--border);background:transparent;color:var(--foreground);cursor:pointer}
+  .tabs button[aria-pressed=true]{background:var(--foreground);color:var(--background)} .tabs .sp{flex:1}
+  .mk section[hidden]{display:none} .mk h2{font:700 18px/1.3 var(--font-sans,system-ui);margin:0 0 2px} .mk .feel{margin:0 0 12px;opacity:.75}
+  .vp{container-type:inline-size;overflow:hidden;position:relative;background:#FFFBFD}
+  .vp.d{width:1280px;height:720px;zoom:.556;border-radius:24px}
+  .vp.p{width:390px;height:780px;zoom:.8;border-radius:40px;flex:none}
+  .row{display:flex;gap:20px;margin-top:14px;align-items:flex-start}
+  .notes{margin:0;font-size:13.5px} .notes dt{font-weight:700} .notes dd{margin:0 0 10px;opacity:.82}
+  .mk.live .pre,.mk:not(.live) .post{display:none}
+
+  /* Shared: the poster, the nav, the base and the one action */
+  .h{--fl:#FAC7E1;--ink:#2A0A1E;--bg:var(--fl);--fg:var(--ink);--mut:rgba(42,10,30,.72);--pop:cubic-bezier(.34,1.56,.64,1);
+     position:relative;min-height:100%;display:flex;flex-direction:column;padding:28px 24px 0;font:400 17px/25px 'DM Sans',system-ui;color:var(--fg);
+     background:radial-gradient(130% 100% at 100% 100%,#EBA9CF 0%,rgba(250,199,225,0) 60%),var(--bg)}
+  .h.dark{--bg:var(--ink);--fg:var(--fl);--mut:rgba(250,199,225,.72);background:radial-gradient(120% 90% at 100% 0%,#5A1F45 0%,rgba(42,10,30,0) 60%),var(--bg)}
+  .h p,.h h1,.h h2{margin:0}
+  .u{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.035em}
+  .nav{display:flex;align-items:center;justify-content:space-between;flex:none} .nav img{height:26px} .nav span{font-weight:700;font-size:15px;margin-left:22px}
+  .h .wd,.h.dark .wl{display:none} .h.dark .wd{display:block}
+  .col{flex:1;display:flex;flex-direction:column;justify-content:center;padding:26px 0}
+  .base{margin:0 -24px;padding:22px 24px 26px;border-radius:32px 32px 0 0;background:var(--ink);color:var(--fl);--mut:rgba(250,199,225,.72)}
+  .base.fl{background:var(--fl);color:var(--ink);--mut:rgba(42,10,30,.72)}
+  .base h2{font:700 20px/26px 'DM Sans';margin:0 0 4px} .base .t{margin:0 0 16px;font-size:15.5px;line-height:22px;color:var(--mut)}
+  .field{display:flex;border-radius:99px;padding:5px;height:60px;width:100%;background:#FFFBFD}
+  .field i{flex:1;font-style:normal;align-self:center;padding-left:18px;font-size:16px;color:rgba(42,10,30,.6);white-space:nowrap;overflow:hidden}
+  .field b,.go{background:#004AFD;color:#fff;border-radius:99px;padding:0 20px;display:flex;align-items:center;font-size:15.5px;font-weight:700;white-space:nowrap}
+  .cta{display:flex;align-items:center;gap:20px;font-weight:700} .go{height:56px;padding:0 28px;font-size:17px}
+  .fine{font-size:13px;line-height:18px;color:var(--mut);margin-top:10px}
+  @keyframes pop{from{transform:scale(0)}} @keyframes rise{from{opacity:0;transform:translateY(10px)}}
+  @keyframes drawX{from{transform:scaleX(0)}} @keyframes drawY{from{transform:scaleY(0)}}
+
+  /* 1 · Plakat: type only. Each line is as wide as the column (fit() below). */
+  .v1 .now{font-weight:700;font-size:14px;color:var(--mut);margin-bottom:10px}
+  .v1 h1{font-size:44px;line-height:1} .v1 h1 span{display:block;width:max-content;white-space:nowrap;line-height:1.06} .v1 .dk{display:none}
+  .v1 .pitch{font:700 21px/28px 'DM Sans';margin-top:16px}
+
+  /* 2 · Bild: tonight's real event is the poster */
+  .v2{background:var(--ink);color:#fff;--mut:rgba(255,255,255,.78)}
+  .v2 .pic{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .v2 .shade{position:absolute;inset:0;background:linear-gradient(to top,#2A0A1E 0%,rgba(42,10,30,.95) 30%,rgba(42,10,30,.5) 60%,rgba(42,10,30,.15) 80%,rgba(42,10,30,.6) 100%)}
+  .v2 .nav,.v2 .col,.v2 .base{position:relative} .v2 .col{justify-content:flex-end;padding-bottom:18px}
+  .v2 .ask{font:500 19px/26px 'DM Sans'} .v2 .doch{font-size:92px;line-height:1.02;color:var(--fl);margin:0 0 14px -4px}
+  .v2 .proof{display:flex;align-items:center;gap:12px} .v2 .proof .u{font-size:20px}
+  .v2 .proof div{flex:1;min-width:0} .v2 .proof strong{display:block;font-size:17px;line-height:22px} .v2 .proof small{display:block;font-size:13.5px;line-height:18px;color:var(--mut)}
+  .v2 .ticks{display:flex;gap:4px} .v2 .ticks i{width:18px;height:3px;border-radius:2px;background:rgba(255,255,255,.35)} .v2 .ticks i:first-child{background:#fff}
+  .v2 .base{background:none;border-radius:0;border-top:1px solid rgba(255,255,255,.22);color:#fff;--mut:rgba(255,255,255,.78)}
+
+  /* 3 · Abstimmung: the vote page as the hero, and the visitor votes */
+  .v3 h1{font-size:31px;line-height:1.1;min-height:2.2em} .v3 .lead{font-weight:500;margin:8px 0 14px;min-height:50px}
+  .opts{display:flex;flex-direction:column;gap:8px}
+  .o{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:52px 1fr auto;column-gap:12px;align-items:center;background:rgba(255,255,255,.6);border-radius:22px;padding:10px 14px 10px 10px;overflow:hidden;transition:background .25s,color .25s,transform .15s}
+  .o:active{transform:scale(.98)}
+  .o .art{width:52px;height:52px;border-radius:14px;background:var(--c);position:relative;overflow:hidden}
+  .o .art::before,.o .art::after{content:'';position:absolute;border-radius:50%;background:var(--s)}
+  .o .art::before{width:64%;aspect-ratio:1;left:-14%;bottom:-22%} .o .art::after{width:30%;aspect-ratio:1;right:12%;top:14%;opacity:.55}
+  .o .tx b{display:block;font-size:17px;line-height:22px} .o .tx small{font-size:13.5px;line-height:18px;color:var(--mut)} .o .tx .u{font-size:12.5px;margin-right:6px}
+  .votes{display:flex;padding-left:8px} .votes>*{width:28px;height:28px;border-radius:50%;background:#fff;box-shadow:0 0 0 2px var(--fl);margin-left:-8px;animation:pop .4s var(--pop)}
+  .votes img{padding:2px} .votes .me{background:var(--ink);color:var(--fl);font:700 10.5px/28px 'DM Sans';text-align:center}
+  .o .hem{grid-column:1/-1;margin:10px -14px -10px -10px;padding:6px 14px;background:#A5467C;color:#fff;font-size:13px;font-weight:700} .o .hem .u{font-size:12px;margin-right:4px}
+  .o.win{background:var(--ink);color:var(--fl);--mut:rgba(250,199,225,.72)} .o.win .votes>*{box-shadow:0 0 0 2px var(--ink)} .o.win .me{background:var(--fl);color:var(--ink)}
+
+  /* 4 · Abend: the three promises as one evening, drawn once */
+  .v4 h1{font-size:38px;line-height:1.05} .v4 .lead{font-weight:500;color:var(--mut);margin:10px 0 24px}
+  .way{list-style:none;margin:0;padding:0 0 0 34px;position:relative;display:flex;flex-direction:column;gap:20px}
+  .way::before{content:'';position:absolute;left:9px;top:10px;bottom:54px;width:4px;border-radius:2px;background:var(--fl);transform-origin:0 0}
+  .way li{position:relative} .way li::before{content:'';position:absolute;left:-34px;top:2px;width:22px;height:22px;border-radius:50%;background:var(--c);box-shadow:0 0 0 4px var(--ink)}
+  .way em{display:block;font-style:normal;font-size:12.5px;line-height:16px;font-weight:700;color:var(--c)}
+  .way .u{font-size:22px;line-height:30px;margin-right:8px;color:#fff} .way strong{font-size:18px} .way span{display:block;font-size:14.5px;line-height:20px;color:var(--mut)}
+  @media (prefers-reduced-motion:no-preference){
+    .way::before{animation:drawY 1.5s cubic-bezier(.6,0,.2,1) both}
+    .way li{animation:rise .5s both;animation-delay:calc(var(--i)*.5s + .15s)} .way li::before{animation:pop .45s var(--pop) both;animation-delay:inherit}
+  }
+
+  @container (min-width:700px){
+    .h{padding:36px 96px 0;font-size:20px;line-height:30px} .nav img{height:30px} .nav span{font-size:16px;margin-left:32px}
+    .base{margin:0 -96px;padding:28px 96px 32px;border-radius:44px 44px 0 0;display:grid;grid-template-columns:1fr 460px;column-gap:64px;align-items:center}
+    .base h2{font-size:25px;line-height:32px} .base .t{margin:0;font-size:18px;line-height:26px}
+    .field{height:64px} .field i{padding-left:24px;font-size:17px} .field b{padding:0 26px;font-size:16.5px} .fine{margin-left:24px} .cta+.fine{margin-left:0}
+
+    .v1 .now{font-size:16px} .v1 .dk{display:block} .v1 .ph{display:none} .v1 .pitch{font-size:30px;line-height:38px;margin-top:20px}
+    .v2 .ask{font-size:28px;line-height:36px} .v2 .doch{font-size:190px;margin-left:-8px} .v2 .proof{max-width:560px;gap:16px} .v2 .proof .u{font-size:26px}
+    .v2 .proof strong{font-size:20px;line-height:26px} .v2 .proof small{font-size:15px;line-height:20px} .v2 .base{border-radius:0}
+    .v3 h1{font-size:56px;min-height:1.1em} .v3 .lead{margin:10px 0 22px;min-height:30px}
+    .opts{flex-direction:row;gap:16px} .o{flex:1;grid-template-columns:1fr auto;grid-template-rows:auto 1fr;row-gap:12px;align-items:end;padding:14px;border-radius:28px}
+    .o .art{grid-column:1/-1;width:100%;height:96px;border-radius:18px} .o .art::before{width:26%} .o .art::after{width:10%}
+    .o .tx b{font-size:21px;line-height:28px} .o .tx small{font-size:15.5px} .o .tx .u{font-size:15px} .votes>*{width:34px;height:34px} .votes .me{line-height:34px;font-size:12px}
+    .o .hem{margin:2px -14px -14px;padding:8px 16px;font-size:15px} .o .hem .u{font-size:14px}
+    .v4 h1{font-size:92px} .v4 .lead{font-size:23px;line-height:31px;margin:14px 0 40px}
+    .way{flex-direction:row;gap:32px;padding:38px 0 0} .way::before{left:0;right:calc((100% - 64px)/3 - 11px);top:9px;bottom:auto;width:auto;height:4px;animation-name:drawX}
+    .way li{flex:1} .way li::before{left:0;top:-38px} .way em{font-size:14px;line-height:20px} .way .u{display:block;font-size:46px;line-height:54px} .way strong{font-size:22px} .way span{font-size:17px;line-height:24px}
+  }
+</style>
+
+<div hidden>
+  <img id="av-lena" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt=""><img id="av-anton" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><img id="av-jonas" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt="">
+  <img id="wm" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt=""><img id="wmd" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark-dark.svg" alt="">
+  <img id="city" src="C:/Users/Felix/Coding Projects/chems/assets/images/site-chemnitz.jpg" alt="">
+</div>
+
+<template id="top"><div class="nav"><img class="wl" data-src="wm" alt="mitda"><img class="wd" data-src="wmd" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div></template>
+<template id="act">
+  <div class="field pre"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine pre">Genau eine Mail zum Start, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p>
+  <div class="cta post"><span class="go">Was geht heute?</span><span>App holen ›</span></div><p class="fine post">Kostenlos. Kein Abo. Kein Konto nötig.</p>
+</template>
+<template id="soon"><h2 class="pre">Die App kommt bald und ist kostenlos.</h2><p class="t pre">Trag dich ein, dann schreiben wir dir zum Start.</p></template>
+<template id="pitch"><h2>mitda zeigt dir, was heute in Chemnitz geht.</h2><p class="t pre">Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.</p><p class="t post">Und wo deine Gruppe einen Deal bekommt und wie du nachts wieder heimkommst.</p></template>
+
+<template id="t-1"><div class="h v1"><div class="col">
+  <p class="now"></p>
+  <h1 class="u"><span data-fit>Rausgehen.</span><span class="dk" data-fit>Mit deinen Leuten.</span><span class="ph" data-fit>Mit deinen</span><span class="ph" data-fit>Leuten.</span></h1>
+  <p class="pitch">mitda zeigt dir, was heute in Chemnitz geht.</p>
+</div>
+<div class="base"><div data-tpl="soon"><h2 class="post">Und wo deine Gruppe einen Deal bekommt.</h2><p class="t post">Und wie du nachts wieder heimkommst.</p></div><div data-tpl="act"></div></div></div></template>
+
+<template id="t-2"><div class="h v2 dark"><img class="pic" data-src="city" alt=""><div class="shade"></div><div class="col">
+  <p class="ask">Hier ist nix los?</p>
+  <div class="doch u">Doch.</div>
+  <div class="proof"><b class="u">20:00</b><div><strong>Kneipenquiz im Weltecho ›</strong><small>Heute. Kein Beispiel, das läuft wirklich.</small></div><span class="ticks"><i></i><i></i><i></i></span></div>
+</div>
+<div class="base"><div data-tpl="pitch"></div><div data-tpl="act"></div></div></div></template>
+
+<template id="t-3"><div class="h v3"><div class="col">
+  <h1 class="u">Freitag. Wer ist mitda?</h1>
+  <p class="lead">Lena schlägt drei Sachen vor. Tipp eine an.</p>
+  <div class="opts">
+    <button class="o" data-what="Kneipenquiz, 20:00" style="--c:#FFE9A3;--s:#D99A00"><span class="art"></span><span class="tx"><b>Kneipenquiz</b><small><span class="u">20:00</span>Weltecho</small></span><span class="votes"><img data-src="av-lena" alt=""></span><span class="hem"><span class="u">4+</span> Nachos aufs Haus</span></button>
+    <button class="o" data-what="Open Mic, 21:00" style="--c:#C9D8FF;--s:#004AFD"><span class="art"></span><span class="tx"><b>Open Mic</b><small><span class="u">21:00</span>Lokomov</small></span><span class="votes"></span></button>
+    <button class="o" data-what="Bouldern, 18:30" style="--c:#C6F0D6;--s:#1F8F5F"><span class="art"></span><span class="tx"><b>Bouldern</b><small><span class="u">18:30</span>Boulderlounge</small></span><span class="votes"></span></button>
+  </div>
+</div>
+<div class="base"><div data-tpl="pitch"></div><div data-tpl="act"></div></div></div></template>
+
+<template id="t-4"><div class="h v4 dark"><div class="col">
+  <h1 class="u">Heute Abend.</h1>
+  <p class="lead">Was geht, wo deine Gruppe einen Deal bekommt und wie du heimkommst.</p>
+  <ol class="way">
+    <li style="--i:0;--c:#FFE9A3"><em>Was geht</em><b class="u">19:30</b><strong>Kneipenquiz</strong><span>Weltecho, heute</span></li>
+    <li style="--i:1;--c:#FAC7E1"><em>Der Deal</em><b class="u">4+</b><strong>Nachos aufs Haus</strong><span>für eure Gruppe, kostenlos</span></li>
+    <li style="--i:2;--c:#C6F0D6"><em>Und heim kommst du auch.</em><b class="u">00:12</b><strong>Linie 4 fährt noch</strong><span>ab Zentralhaltestelle</span></li>
+  </ol>
+</div>
+<div class="base fl"><div data-tpl="soon"><h2 class="post">mitda zeigt dir das jeden Abend.</h2><p class="t post">Schau direkt rein, ohne Konto.</p></div><div data-tpl="act"></div></div></div></template>
+
+<div class="mk" lang="de">
+  <div class="tabs"></div>
+  <section data-t="1"><h2>1 · Plakat</h2><p class="feel">Nothing but the line you liked, as big as the page. The quiet one.</p></section>
+  <section data-t="2"><h2>2 · Bild</h2><p class="feel">Tonight's real event fills the hero. "Doch." stands on its proof.</p></section>
+  <section data-t="3"><h2>3 · Abstimmung</h2><p class="feel">The hero is a vote, and the visitor is in it. Tap an option.</p></section>
+  <section data-t="4"><h2>4 · Abend</h2><p class="feel">What's on, the deal and the way home as one evening, drawn once.</p></section>
+</div>
+<script>
+  const NOTES = {
+    1: [['The idea', '"Rausgehen. Mit deinen Leuten." set as a lock-up: every line as wide as the column. Over it the one live thing, the day, the time and how much is still on tonight; under it the pitch as the second-biggest text on the page, so it cannot get lost. The ink base holds only the action.'],
+        ['Why it could look right', 'One thing to read at a time, on one left edge, and no object that needs explaining. It is the opposite of "just colourful": two colours and type.'],
+        ['Risk', 'Nobody is in it. It is alive only through the clock line, so it leans on the board right under it for proof. "Doch." leaves the hero and would move to the "Ja, aber" section.']],
+    2: [['The idea', 'The photo of a real event that is on tonight, edge to edge, with the fade the "Als Nächstes" card in Pläne uses. The objection small, "Doch." in flamingo, and directly under it the event that proves it, as a link. Up to three events take turns (the ticks), then it rests on the first.'],
+        ['Why it could look right', 'People doing something, without drawing them: the picture is the scene. Question, answer and proof are in one place. It is dark and photographic, unlike everything else on the site.'],
+        ['Risk', 'It stands or falls with the photos Places upload; a weak one is the first thing a visitor sees, so it needs a hand-picked flag per event and the flamingo poster as the fallback. The picture here is a stand-in (our Markt photo), not an event photo.']],
+    3: [['The idea', 'The vote page itself, with the share card\'s headline. Lena has voted; the visitor taps one, Anton and Jonas follow, the winner turns ink and the headline becomes "Freitag steht.". Then it stops. Three cards in a row on a desktop, three rows on a phone.'],
+        ['Why it could look right', 'It reacts to the visitor and shows the product\'s core in one tap: a link, everyone votes, no account. Untouched it still reads as what it is, because one vote is already there.'],
+        ['Risk', 'It is the closest to the toys you threw out ("Worauf hast du Lust?"): its job is to explain, and it has to be judged on that. It speaks about planning, and the lines about planning were the ones you rejected in 2026-11; the headline does not answer "nix los".']],
+    4: [['The idea', 'The app\'s own title, "Heute Abend.", on the night poster, and under it the pitch as three stops of one evening: something that is on, the group deal there, the last tram home. The line draws once from the first stop to the last and stays. After launch the stops are tonight\'s real ones.'],
+        ['Why it could look right', 'The three things only mitda has together become one picture with a direction, instead of a sentence with two "und". It ends on the approved line "Und heim kommst du auch.".'],
+        ['Risk', 'Before launch the stops are examples, on a site that otherwise shows only real events. It is near the discarded "sofa to door" idea, though this is a clock line and not a scroll journey.']],
+  };
+  const mk = document.querySelector('.mk'), tabs = mk.querySelector('.tabs'), secs = [...mk.querySelectorAll('section')], tpl = (id) => document.getElementById(id).content.cloneNode(true);
+  const pic = (id) => `<img src="${document.getElementById(id).src}" alt="">`;
+  for (const s of secs) s.insertAdjacentHTML('beforeend', `<div class="vp d"></div><div class="row"><div class="vp p"></div><dl class="notes">${NOTES[s.dataset.t].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`);
+  // Every line of the lock-up as wide as its column.
+  const fit = () => mk.querySelectorAll('[data-fit]').forEach((el) => { if (el.offsetWidth) el.style.fontSize = parseFloat(getComputedStyle(el).fontSize) * 0.995 * el.parentElement.clientWidth / el.offsetWidth + 'px'; });
+  // Fills the visible frames again, which also restarts what moves.
+  const build = () => {
+    const now = new Date(), day = now.toLocaleDateString('de-DE', { weekday: 'long' }), time = now.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' });
+    for (const s of secs) s.querySelectorAll('.vp').forEach((vp) => {
+      vp.replaceChildren(tpl('t-' + s.dataset.t));
+      vp.querySelector('.h').prepend(tpl('top'));
+      vp.querySelectorAll('[data-tpl]').forEach((el) => el.prepend(tpl(el.dataset.tpl)));
+      vp.querySelectorAll('.now').forEach((el) => (el.textContent = `${day}, ${time}. Heute geht noch 14-mal was.`));
+    });
+    mk.querySelectorAll('img[data-src]').forEach((i) => (i.src = document.getElementById(i.dataset.src).src));
+    fit();
+  };
+  // The vote: the visitor's pick, then the two friends, then it is fixed.
+  mk.addEventListener('click', async (e) => {
+    const o = e.target.closest('.o'), h = o?.closest('.v3');
+    if (!h || h.classList.contains('done')) return;
+    h.classList.add('done');
+    const add = (html) => o.querySelector('.votes').insertAdjacentHTML('beforeend', html), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+    add('<span class="me">Du</span>'); await wait(550);
+    add(pic('av-anton')); await wait(450);
+    add(pic('av-jonas')); await wait(500);
+    o.classList.add('win');
+    h.querySelector('h1').textContent = 'Freitag steht.';
+    h.querySelector('.lead').textContent = `${o.dataset.what}. Ein Link, alle stimmen ab, ohne Konto.`;
+  });
+  const show = (n) => { secs.forEach((s, i) => { s.hidden = i !== n; tabs.children[i].setAttribute('aria-pressed', i === n); }); build(); };
+  secs.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.querySelector('h2').textContent; b.onclick = () => show(i); tabs.append(b); });
+  tabs.insertAdjacentHTML('beforeend', '<span class="sp"></span><button id="live" aria-pressed="false">Nach dem Start</button><button id="again">Noch mal abspielen</button>');
+  document.getElementById('live').onclick = (e) => e.target.setAttribute('aria-pressed', mk.classList.toggle('live'));
+  document.getElementById('again').onclick = build;
+  show(+new URLSearchParams(location.search).get('t') || 0);
+  document.fonts.ready.then(fit);
+</script>

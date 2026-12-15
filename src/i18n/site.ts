@@ -17,19 +17,11 @@ export const de = {
     partnersBody: 'Die Bedingungen für Places und Veranstalter, die ihre Events und Deals auf mitda zeigen.',
   },
   hero: {
-    // The hero is a dialogue (src/screens/site/hero.tsx, script in hero-chat.ts): a friend types a reason to stay home,
-    // mitda answers "Doch.". `says` are the friends' messages, written the way people text (lowercase, no full stop),
-    // phrased so that "Doch." answers them and short enough for one line on a phone (`MAX_LETTERS`, tested). Each name
-    // picks its own profile picture, so a new name needs a look at the page. `ask` + `answer` is the headline a screen reader hears.
-    names: { lena: 'Lena', anton: 'Anton', jonas: 'Jonas' },
-    says: { on: 'hier ist eh nix los', money: 'ohne Geld geht eh nix', home: 'nachts kommt man nicht heim' },
-    ask: 'Hier ist nix los?',
-    answer: 'Doch.',
+    // The hero (src/screens/site/hero.tsx): the headline (a line break is a `\n`; the faces stand beside its last word),
+    // the one sentence of what mitda does, and the action.
+    title: 'Rausgehen.\nMit deinen Leuten.',
+    lead: 'mitda zeigt dir, was heute in Chemnitz geht, wo deine Gruppe einen Deal bekommt und wie du nachts heimkommst.',
     shot: 'So sieht mitda aus',
-    // The hero's base: what it is, in one line, and under it the rest. Before launch (`soon`): that it is not out yet and what the address is for.
-    pitch: 'mitda zeigt dir, was heute in Chemnitz geht.',
-    soon: 'Die App kommt bald und ist kostenlos. Trag dich ein, dann schreiben wir dir zum Start.',
-    body: 'Und wo deine Gruppe einen Deal bekommt und wie du nachts wieder heimkommst.',
     cta: 'Was geht heute?',
     fine: 'Kostenlos. Kein Abo. Kein Konto nötig.',
     // Real counts from the feed, shown only when they are worth showing (src/screens/site/index.tsx).
@@ -83,7 +75,7 @@ export const de = {
   // What you get, as the app's welcome card (src/screens/site/features.tsx).
   features: {
     eyebrow: 'Was dich erwartet',
-    title: 'Rausgehen. Mit deinen Leuten.',
+    title: 'Alles für euren Abend.',
     find: { t: 'Alles an einem Ort', d: 'Konzert, Quiz, Flohmarkt, Café: was heute und am Wochenende in Chemnitz geht.' },
     vote: { t: 'Abstimmen per Link', d: 'Deine Leute stimmen im Browser ab. Ohne App, ohne Konto.' },
     deal: { t: 'Deals für Gruppen', d: 'Ab ein paar Leuten gibt’s bei Partnern was aufs Haus.' },
@@ -145,8 +137,8 @@ export const de = {
     fine: 'Genau eine Mail, danach löschen wir deine Adresse. Ab 16 Jahren.',
     privacy: 'Datenschutz',
     bar: 'Bald da. Sei dabei.',
-    sentTitle: 'Fast geschafft.',
-    sent: 'Schau in dein Postfach und tipp auf den Link. Erst dann stehst du auf der Liste.',
+    sentTitle: 'Du bist mitda.',
+    sent: 'Fast: Tipp noch auf den Link in deinem Postfach, dann stehst du auf der Liste.',
     error: 'Das hat nicht geklappt. Versuch’s noch mal.',
     pageTitle: 'Warteliste',
     okTitle: 'Du bist dabei.',
@@ -421,14 +413,9 @@ export const en: typeof de = {
     partnersBody: 'The terms for places and organizers who show their events and deals on mitda.',
   },
   hero: {
-    names: { lena: 'Lena', anton: 'Anton', jonas: 'Jonas' },
-    says: { on: 'nothing’s on here anyway', money: 'nothing’s on without money', home: 'there’s no way home at night' },
-    ask: 'Nothing on here?',
-    answer: 'There is.',
+    title: 'Go out.\nWith your people.',
+    lead: 'mitda shows you what’s on in Chemnitz today, where your group gets a deal and how you get home at night.',
     shot: 'What mitda looks like',
-    pitch: 'mitda shows you what’s on in Chemnitz today.',
-    soon: 'The app is coming soon and it’s free. Sign up and we’ll email you at launch.',
-    body: 'And where your group gets a deal and how you get home at night.',
     cta: 'What’s on tonight?',
     fine: 'Free. No subscription. No account needed.',
     countBoth: 'Tonight: %{today} things. This week: %{week}.',
@@ -474,7 +461,7 @@ export const en: typeof de = {
   },
   features: {
     eyebrow: 'What you get',
-    title: 'Go out. With your people.',
+    title: 'Everything for your night out.',
     find: { t: 'Everything in one place', d: 'Gigs, quizzes, flea markets, cafés: what’s on in Chemnitz today and this weekend.' },
     vote: { t: 'Vote by link', d: 'Your group votes in the browser. No app, no account.' },
     deal: { t: 'Deals for groups', d: 'Come as a group and partners put something on the house.' },
@@ -532,8 +519,8 @@ export const en: typeof de = {
     fine: 'Exactly one email, then we delete your address. Ages 16 and up.',
     privacy: 'Privacy',
     bar: 'Coming soon. Be in.',
-    sentTitle: 'Almost there.',
-    sent: 'Check your inbox and tap the link. Only then are you on the list.',
+    sentTitle: 'You’re mitda.',
+    sent: 'Almost: tap the link in your inbox and you’re on the list.',
     error: 'That didn’t work. Try again.',
     pageTitle: 'Waitlist',
     okTitle: 'You’re in.',

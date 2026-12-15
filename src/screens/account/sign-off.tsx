@@ -5,6 +5,7 @@ import { View } from 'react-native';
 import Animated, { useReducedMotion } from 'react-native-reanimated';
 
 import { Swap } from '@/components/motion';
+import { SocialLinks } from '@/components/social-links';
 import { ThemedText } from '@/components/themed-text';
 import { categoryColors, colors, duration, space, stagger } from '@/constants/theme';
 import { useColorScheme } from '@/hooks/use-color-scheme';
@@ -88,6 +89,7 @@ export function SignOff({ lit = 0, line }: { lit?: number; line?: string }) {
             </ThemedText>
           </Swap>
         ) : null}
+        <SocialLinks />
         <ThemedText variant={line ? 'caption' : 'subhead'} tone="secondaryLabel">
           {t('settings.madeIn')}
         </ThemedText>

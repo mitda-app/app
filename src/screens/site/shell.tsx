@@ -13,6 +13,7 @@ import { LegalNote } from '@/components/legal';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Touchable } from '@/components/touchable';
+import { SocialLinks } from '@/components/social-links';
 import { WavingHand } from '@/components/waving-hand';
 import { HelloWordmark } from '@/components/waving-wordmark';
 import {
@@ -180,6 +181,9 @@ function Home() {
  * The end of every page: the way home, the other pages, what mitda is not, the legal pages. Calm: the closing poster was
  * the last word. In the app only the fine print: the bar's back button is the way home.
  */
+/** Inside the footer's band, so the logos take its colour. */
+const FooterSocial = () => <SocialLinks color={useOn().fg} />;
+
 function Footer() {
   return (
     <Band style={{ gap: space.lg, paddingVertical: space.xxxl }}>
@@ -192,6 +196,7 @@ function Footer() {
                 <SiteLink href="/for-places" label={t('site.nav.venues')} />
                 <SiteLink href="/about" label={t('site.nav.about')} />
                 {launched ? <SiteLink href="/get" label={t('site.nav.app')} /> : null}
+                <FooterSocial />
               </View>
             </View>
             <View style={{ height: StyleSheet.hairlineWidth, backgroundColor: colors.separator }} />

@@ -9,14 +9,14 @@ import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { api } from '@convex/_generated/api';
 import { cardSurface } from '@/components/card';
 import { DetailChapter, DetailScroll } from '@/components/detail';
-import { Icon } from '@/components/icon';
 import { Photo } from '@/components/media';
 import { Appear, Spotlight } from '@/components/motion';
 import { Rail } from '@/components/rail';
 import { StaggerIn } from '@/components/stagger-in';
 import { ThemedText } from '@/components/themed-text';
+import { SocialMark } from '@/components/social-links';
 import { Touchable } from '@/components/touchable';
-import { colors, duration, railCard, space, type icons } from '@/constants/theme';
+import { colors, duration, railCard, space } from '@/constants/theme';
 import { t } from '@/i18n';
 
 type Platform = 'instagram' | 'tiktok' | 'web';
@@ -25,9 +25,6 @@ const PICTURE = 1.6;
 export type LinkCardData = FunctionReturnType<typeof api.links.forItem>[number] & {
   about?: { kind: 'event' | 'place'; _id: string; name: string } | null;
 };
-
-// shortcut: no play / newspaper glyph in the icon map yet; add them to `icons` (theme.ts) for a sharper mark.
-const platformIcon: Record<Platform, keyof typeof icons> = { instagram: 'image', tiktok: 'image', web: 'link' };
 
 /**
  * Opens a "Presse & Posts" link. Instagram and TikTok go to the OS (universal links / app links hand them to the
@@ -76,7 +73,8 @@ export function LinkCard({ link, href, wide }: { link: LinkCardData; href?: Href
       ) : null}
       <View style={{ padding: space.md, gap: space.xxs }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space.xs }}>
-          <Icon name={platformIcon[platform]} size="inline" color={colors.secondaryLabel} />
+          {/* The platform's own logo for a post; an article keeps the link icon (both from the address). */}
+          <SocialMark url={link.url} size="inline" />
           <ThemedText variant="captionStrong" tone="secondaryLabel" numberOfLines={1} style={{ flexShrink: 1 }}>
             {source}
           </ThemedText>

@@ -115,6 +115,14 @@ for (const [name, glyph] of [['surprise', 'casino'], ['plans', 'waving_hand'], [
 // Mail (convex/lib/mail.ts): Gmail and Outlook drop SVG, so the header wordmark is a PNG served from the site.
 mkdirSync('public/mail', { recursive: true });
 png(src('mitda-wordmark'), 'public/mail/wordmark.png', 360);
+
+// Platform logos (convex/lib/socials.ts): black for the app, which tints them (SocialLogo). Outlines from Simple Icons
+// (CC0), one path on 24×24. Our own two (convex/lib/profiles.ts) also in the mails' muted grey, as a mail cannot tint.
+for (const mark of ['instagram', 'tiktok', 'facebook', 'youtube', 'whatsapp', 'spotify', 'soundcloud', 'x', 'threads', 'telegram', 'linkedin', 'twitch', 'bandcamp', 'mixcloud', 'applemusic', 'pinterest', 'snapchat', 'bluesky', 'discord']) {
+  const svg = readFileSync(`scripts/${mark}.svg`, 'utf8');
+  for (const d of [1, 2, 3]) png(svg, `${img}/brand/${mark}${d > 1 ? `@${d}x` : ''}.png`, 24 * d);
+  if (mark === 'instagram' || mark === 'tiktok') png(svg.replace('<path ', '<path fill="#6E5A66" '), `public/mail/${mark}.png`, 72);
+}
 // BIMI (docs/tech/MAIL.md): the square icon as SVG Tiny PS, the profile inbox logos must use (no width/height, x/y, role or aria).
 writeFileSync(
   'public/bimi.svg',

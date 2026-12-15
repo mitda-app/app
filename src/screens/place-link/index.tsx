@@ -6,6 +6,7 @@ import { View } from 'react-native';
 
 import { api } from '@convex/_generated/api';
 import { softTone, type HitKind, type LinkKind } from '@convex/lib/placePage';
+import { siteName } from '@convex/lib/socials';
 import NotFound from '@/app/+not-found';
 import { BrandMark } from '@/components/brand-mark';
 import { Button } from '@/components/button';
@@ -20,9 +21,10 @@ import { openLink } from '@/components/link-card';
 import { Media, Photo } from '@/components/media';
 import { Swap } from '@/components/motion';
 import { Page } from '@/components/page';
+import { SocialLogo } from '@/components/social-links';
 import { OnSoft, ThemedText } from '@/components/themed-text';
 import { Touchable } from '@/components/touchable';
-import { avatar, brandSurface, categoryColor, type icons, radius, space, useBrand } from '@/constants/theme';
+import { avatar, brandSurface, categoryColor, type icons, onSoft, radius, space, useBrand } from '@/constants/theme';
 import { busyLabel } from '@/hooks/use-tonight';
 import { t } from '@/i18n';
 import { FollowButton } from '@/screens/crew';
@@ -40,9 +42,9 @@ import { placeLd } from '@/utils/structured-data';
 export type LinkPlace = NonNullable<FunctionReturnType<typeof api.placePage.get>>;
 
 /** A known kind's icon; `custom` and anything newer than this build: the plain link. */
-export const LINK_ICONS: Record<LinkKind, keyof typeof icons> = { menu: 'catFood', booking: 'calendar', tickets: 'tickets', instagram: 'image', tiktok: 'live', whatsapp: 'send', shop: 'store', custom: 'link' };
-/** What a link says: the Place's own words, else our word for its kind. */
-export const linkLabel = (l: { kind: string; label?: string }): string => l.label || t(`placeLink.links.${l.kind}`, { defaultValue: t('placeLink.links.custom') }) || '';
+export const LINK_ICONS: Record<LinkKind, keyof typeof icons> = { menu: 'catFood', booking: 'calendar', tickets: 'tickets', shop: 'store', social: 'link', custom: 'link' };
+/** What a link says: the Place's own words; a profile: its platform ("Instagram"), else the site; else our word for its kind. */
+export const linkLabel = (l: { kind: string; label?: string; url: string }): string => l.label || (l.kind === 'social' ? siteName(l.url) : t(`placeLink.links.${l.kind}`, { defaultValue: siteName(l.url) })) || '';
 
 /** One anonymous count for the Place, fire and forget (as utils/funnel.ts): a missing count never keeps a guest from a link. */
 function hit(handle: string, what: HitKind) {
@@ -113,6 +115,8 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
   // What the Place put on top, or the next thing down when there is none of it: a link page's top slot takes the most taps.
   const top = place.lead === 'deal' && dealClaim ? 'deal' : place.lead === 'link' && place.links[0] ? 'link' : next ? 'event' : null;
   const first = top === 'link' ? place.links[0] : null;
+  // Its profiles stand as their platforms' logos under the name, as on every link page; they are no rows of the list.
+  const socials = place.links.filter((l) => l.kind === 'social' && l !== first);
   // "Heute was los" while it is true, then whether it is open. The address is a row further down.
   const live = [busyLabel(place), place.hours ? hoursLabel(place.hours) : null].filter(Boolean).join(' · ');
   // The Place's own colour let down to a ground ink reads on; without one its category's, as on its page in the app.
@@ -123,7 +127,7 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
   };
   // Its own links in its order, then what the Place's profile already holds (unless a link of that kind is there).
   const rows: { key: string; what: HitKind; icon: keyof typeof icons; label: string; url: string; tel?: boolean }[] = [
-    ...place.links.filter((l) => l !== first).map((l) => ({ key: l.id, what: `l:${l.id}` as HitKind, icon: LINK_ICONS[l.kind] ?? 'link', label: linkLabel(l), url: l.url })),
+    ...place.links.filter((l) => l !== first && l.kind !== 'social').map((l) => ({ key: l.id, what: `l:${l.id}` as HitKind, icon: LINK_ICONS[l.kind] ?? 'link', label: linkLabel(l), url: l.url })),
     ...(place.bookingUrl && !place.links.some((l) => l.kind === 'booking') ? [{ key: 'booking', what: 'booking' as HitKind, icon: 'calendar' as const, label: t('placeLink.links.booking'), url: place.bookingUrl }] : []),
     ...(place.website ? [{ key: 'website', what: 'website' as HitKind, icon: 'link' as const, label: t('placeLink.links.website'), url: place.website }] : []),
     ...(place.phone ? [{ key: 'phone', what: 'phone' as HitKind, icon: 'call' as const, label: t('placeLink.links.phone'), url: `tel:${place.phone}`, tel: true }] : []),
@@ -182,6 +186,13 @@ export function PlaceLinkBody({ place, now, still }: { place: LinkPlace; now: nu
             <ThemedText variant="label" tone="secondaryLabel" style={{ textAlign: 'center' }}>
               {live}
             </ThemedText>
+          ) : null}
+          {socials.length ? (
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center' }}>
+              {socials.map((l) => (
+                <SocialLogo key={l.id} url={l.url} label={t('placeLink.social', { place: place.name, name: siteName(l.url) })} color={onSoft.label} onPressIn={() => count(`l:${l.id}`)} />
+              ))}
+            </View>
           ) : null}
           {/* With nothing on, Folgen moves into the card that says so. */}
           {next ? <View style={{ marginTop: space.sm }}>{follow}</View> : null}

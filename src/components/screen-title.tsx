@@ -66,10 +66,15 @@ const os = process.env.EXPO_OS;
 /**
  * Props of every display title (`ScreenTitle`, `PageTitle`): break between words first, then hyphenate a long compound
  * ("Familien-nachmittag"), never mid-word. Web: CSS hyphenation in the app's language; Android: the platform's
- * hyphenator. iOS breaks well by itself. Spread before the title's own `style`.
+ * hyphenator. Two lines come out even, never one word alone on the second (owner, 2026-12-15): `text-wrap: balance`
+ * on the web, the platform's balanced and push-out strategies on Android and iOS. Spread before the title's own `style`.
  */
-export const titleBreak = (): Pick<TextProps, 'android_hyphenationFrequency' | 'style'> =>
-  os === 'web' ? ({ lang: i18n.locale, style: { hyphens: 'auto' } } as object) : os === 'android' ? { android_hyphenationFrequency: 'normal' } : {};
+export const titleBreak = (): Pick<TextProps, 'android_hyphenationFrequency' | 'textBreakStrategy' | 'lineBreakStrategyIOS' | 'style'> =>
+  os === 'web'
+    ? ({ lang: i18n.locale, style: { hyphens: 'auto', textWrap: 'balance' } } as object)
+    : os === 'android'
+      ? { android_hyphenationFrequency: 'normal', textBreakStrategy: 'balanced' }
+      : { lineBreakStrategyIOS: 'push-out' };
 
 /**
  * A tab's root screen (owner, 2026-11-27, one mould for every tab): the display title sits at the top and scrolls

@@ -1,6 +1,7 @@
 // Einladungen (docs/tech/INVITATIONS.md): what a person starts themselves. Pure rules, shared by server and app.
 import { ConvexError } from 'convex/values';
 
+import { isEmail } from './loginCode.ts';
 import { text } from './manage.ts';
 import { checkPublicName } from './names.ts';
 import { isOver, saneAt } from './plan.ts';
@@ -61,6 +62,46 @@ export function sees(viewer: { mine: boolean; answer: Answer | null; removed: bo
 
 /** Open for answers: not cancelled and its start not long past (`isOver`, as a plan's evening). */
 export const takesReplies = (g: { status: string; startsAt: number }, now: number) => g.status === 'open' && !isOver(g.startsAt, now);
+
+export type Publish = 'asked' | 'public' | 'declined';
+/** We need this long to look at a request: nothing that starts sooner can ask to be shown (docs/tech/INVITATIONS.md). */
+export const PUBLISH_LEAD_MS = 2 * DAY;
+/** Strangers at a home: fewer than an invitation by link takes. */
+export const HOME_SEATS = 30;
+
+export type RequestIn = { district?: string; maxGuests: number; adultsOnly: boolean; homeConsent?: boolean; hostAdult: boolean; contact: { name: string; email: string; phone?: string } };
+/**
+ * "In Entdecken zeigen": what the host hands us with the request, checked. The host is of age and says so; at a home
+ * they name the part of town (the listing's place) and agree that whoever says yes reads the address. The contact is
+ * ours alone. Returns what is stored.
+ */
+export function checkRequest(r: RequestIn, home: boolean, now: number) {
+  if (!r.hostAdult) throw new ConvexError('adults only');
+  if (home && !r.homeConsent) throw new ConvexError('no consent');
+  if (!Number.isInteger(r.maxGuests) || r.maxGuests < 2 || r.maxGuests > (home ? HOME_SEATS : MAX_REPLIES)) throw new ConvexError('bad seats');
+  const email = r.contact.email.trim();
+  if (!isEmail(email)) throw new ConvexError('bad email');
+  const phone = r.contact.phone?.trim();
+  return {
+    district: home ? checkPublicName(text(r.district ?? '', 2, 40, 'district 2–40 chars')) : undefined,
+    maxGuests: r.maxGuests,
+    adultsOnly: r.adultsOnly,
+    homeConsentAt: home ? now : undefined,
+    contact: { name: text(r.contact.name, 2, 60, 'name 2–60 chars'), email, phone: phone ? text(phone, 5, 30, 'phone 5–30 chars') : undefined },
+  };
+}
+/** A public listing needs words a stranger can decide by. */
+export const checkDescription = (raw: string) => checkPublicName(text(raw, 20, 200, 'description 20–200 chars'));
+/**
+ * Where "In mitda zeigen" stands after the host's change. `ask` true: asked for (what is public stays public, a no can
+ * be asked again); false: taken back. `rewritten`: the words or the place changed, so what we looked at is not what
+ * stands there any more and a public one waits for us again.
+ */
+export function publishAfter(now: Publish | undefined, ask: boolean | undefined, rewritten: boolean): Publish | undefined {
+  if (ask === false) return undefined;
+  if (ask === true) return now === 'public' && !rewritten ? 'public' : 'asked';
+  return now === 'public' && rewritten ? 'asked' : now;
+}
 
 /** A change the people who said yes or maybe must hear of: the start moved by 30 minutes or more, or the place changed. */
 export const isNews = (before: { startsAt: number; where: string }, after: { startsAt: number; where: string }) =>

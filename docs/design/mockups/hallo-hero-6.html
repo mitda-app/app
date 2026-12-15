@@ -1,0 +1,348 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>/hello hero, round 6: Bühne, Staffel, Lichter, Frage</title>
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@800&family=DM+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  /* Owner, 2026-12-15, second ask the same day: four more heroes, entirely different, the pitch may change, pretty
+     first. Round 5 (hallo-hero-5.html: Plakat, Bild, Abstimmung, Abend) stays as it is; these four differ from it and
+     from each other in what they sell first: the app itself, the group deal, the city tonight, the brand's question.
+     Kept from the earlier rounds (docs/tech/SITE.md "The hero"): one column, motion with a cause that then stops, both
+     widths shown. "Nach dem Start" swaps the waitlist for the button. Names, times, deals and the tram are examples. */
+  .mk{font:14px/1.5 var(--font-sans,system-ui);color:var(--foreground)} .mk *{box-sizing:border-box}
+  .tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+  .tabs button{font:600 14px var(--font-sans,system-ui);padding:8px 14px;border-radius:99px;border:1px solid var(--border,#8884);background:transparent;color:var(--foreground);cursor:pointer}
+  .tabs button[aria-pressed=true]{background:var(--foreground,#222);color:var(--background,#fff)} .tabs .sp{flex:1}
+  .mk section[hidden]{display:none} .mk h2{font:700 18px/1.3 var(--font-sans,system-ui);margin:0 0 2px} .mk .feel{margin:0 0 12px;opacity:.75}
+  .vp{container-type:inline-size;overflow:hidden;position:relative;background:#FFFBFD}
+  .vp.d{width:1440px;height:900px;zoom:.49;border-radius:28px}
+  .vp.p{width:390px;height:800px;zoom:.8;border-radius:40px;flex:none}
+  .row{display:flex;gap:20px;margin-top:14px;align-items:flex-start}
+  .notes{margin:0;font-size:13.5px} .notes dt{font-weight:700} .notes dd{margin:0 0 10px;opacity:.82}
+  .mk.live .pre,.mk:not(.live) .post{display:none}
+
+  /* Shared: tokens, nav, the base band and the one action */
+  .h{--fl:#FAC7E1;--ink:#2A0A1E;--plum:#A5467C;--blue:#004AFD;--paper:#FFFBFD;--fg:var(--ink);--mut:rgba(42,10,30,.72);
+     --pop:cubic-bezier(.34,1.56,.64,1);--out:cubic-bezier(.22,1,.36,1);
+     position:relative;height:100%;display:flex;flex-direction:column;padding:24px 24px 0;font:400 17px/25px 'DM Sans',system-ui;color:var(--fg);overflow:hidden}
+  .h p,.h h1,.h h2,.h h3,.h h4{margin:0} .h button{font:inherit;color:inherit;border:0;cursor:pointer}
+  .u{font-family:Unbounded,system-ui;font-weight:800;letter-spacing:-.035em}
+  .nav{display:flex;align-items:center;justify-content:space-between;flex:none;width:100%;position:relative;z-index:2} .nav img{height:26px;display:block} .nav span{font-weight:700;font-size:15px;margin-left:22px}
+  .h .wd,.h.dark .wl{display:none} .h.dark .wd{display:block}
+  .col{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;padding:22px 0}
+  .lead{font-weight:500;color:var(--mut)}
+  .base{flex:none;margin:0 -24px;padding:20px 24px 24px;border-radius:32px 32px 0 0;background:var(--ink);color:var(--fl);--mut:rgba(250,199,225,.74);position:relative;z-index:1}
+  .base h2{font:700 20px/26px 'DM Sans';margin:0 0 4px} .base .t{margin:0 0 14px;font-size:15.5px;line-height:22px;color:var(--mut)}
+  .field{display:flex;border-radius:99px;padding:5px;height:60px;width:100%;background:#fff;color:var(--ink);text-align:left}
+  .field i{flex:1;font-style:normal;align-self:center;padding-left:18px;font-size:16px;color:rgba(42,10,30,.6);white-space:nowrap;overflow:hidden}
+  .field b,.go{background:var(--blue);color:#fff;border-radius:99px;padding:0 20px;display:flex;align-items:center;font-size:15.5px;font-weight:700;white-space:nowrap}
+  .cta{display:flex;align-items:center;gap:20px;font-weight:700} .h .go{height:56px;padding:0 28px;font-size:17px;color:#fff;transition:transform .15s} .go:active{transform:scale(.96)}
+  .fine{font-size:13px;line-height:18px;color:var(--mut);margin-top:10px}
+  .dkbr{display:none}
+  @keyframes pop{from{transform:scale(0)}} @keyframes rise{from{opacity:0;transform:translateY(14px)}}
+
+  /* 1 · Bühne: the app is the picture. Paper ground, the three screens stand on the fold. */
+  .v1{align-items:center;text-align:center;background:radial-gradient(90% 52% at 50% 104%,#FAC7E1 0%,rgba(250,199,225,0) 72%),var(--paper)}
+  .v1 .top{flex:none;display:flex;flex-direction:column;align-items:center;padding-top:26px;width:100%}
+  .v1 h1{font-size:35px;line-height:1.06} .v1 .lead{margin:12px 0 18px;max-width:30em}
+  .v1 .field{box-shadow:0 0 0 1.5px rgba(42,10,30,.12),0 10px 30px -8px rgba(42,10,30,.18)} .v1 .cta{justify-content:center}
+  .phones{flex:1;min-height:0;display:flex;justify-content:center;align-items:flex-start;gap:40px;margin-top:22px;width:100%}
+  .ph{flex:none;width:270px;height:640px;border-radius:46px 46px 0 0;border:9px solid var(--ink);border-bottom:0;background:var(--paper);overflow:hidden;text-align:left;font-size:13px;line-height:18px;box-shadow:0 30px 70px -12px rgba(42,10,30,.35)}
+  .ph.side{display:none}
+  .scr{padding:12px 16px;height:100%} .scr.fl{background:radial-gradient(130% 70% at 100% 100%,#EBA9CF 0%,rgba(250,199,225,0) 60%),var(--fl)}
+  .sb{display:flex;justify-content:space-between;align-items:center;font-weight:700;font-size:12px;margin-bottom:16px} .sb i{width:74px;height:22px;border-radius:11px;background:var(--ink)}
+  .scr h3{font-size:23px;line-height:1.1;margin-bottom:12px}
+  .days{display:flex;gap:6px;margin-bottom:14px;white-space:nowrap} .days>*{padding:6px 11px;border-radius:99px;background:rgba(42,10,30,.06);font-weight:700;font-size:12px} .days b{background:var(--ink);color:var(--fl)}
+  .card{border-radius:20px;overflow:hidden;background:#fff;box-shadow:0 1px 0 rgba(42,10,30,.06),0 8px 22px -10px rgba(42,10,30,.22)}
+  .art{display:block;position:relative;overflow:hidden;background:var(--c);height:112px}
+  .art::before,.art::after{content:'';position:absolute;border-radius:50%;background:var(--s)}
+  .art::before{width:46%;aspect-ratio:1;left:-8%;bottom:-34%} .art::after{width:17%;aspect-ratio:1;right:14%;top:18%;opacity:.55}
+  .art em{position:absolute;left:10px;top:10px;font-style:normal;font-weight:700;font-size:11px;padding:5px 10px;border-radius:99px;background:#fff}
+  .card .bd{padding:10px 12px 12px} .card strong{display:block;font-size:15.5px;line-height:20px} .card .bd p{color:var(--mut)} .card .bd .u{color:var(--ink);font-size:13px;margin-right:6px}
+  .hem{background:var(--plum);color:#fff;font-weight:700;padding:7px 12px} .hem .u{font-size:12.5px;margin-right:4px}
+  .scr h4{font:700 14px/20px 'DM Sans';margin:16px 0 8px}
+  .rail{display:flex;gap:10px} .rail .card{flex:none;width:150px} .rail .art{height:74px}
+  .opt{display:grid;grid-template-columns:44px 1fr auto;gap:10px;align-items:center;background:rgba(255,255,255,.62);border-radius:18px;padding:8px 12px 8px 8px;margin-bottom:8px}
+  .opt .art{width:44px;height:44px;border-radius:12px} .opt b{display:block;font-size:14.5px} .opt small{color:var(--mut);font-size:12px}
+  .avs{display:flex;padding-left:8px} .avs img,.avs b{width:26px;height:26px;border-radius:50%;background:#fff;padding:2px;margin-left:-8px;box-shadow:0 0 0 2px var(--fl)}
+  .scr .go{height:46px;justify-content:center;margin-top:14px;font-size:15px}
+  .home{border-radius:22px;background:var(--ink);color:var(--fl);padding:16px;margin-bottom:12px} .home small{display:block;font-weight:700;opacity:.74} .home .u{display:block;font-size:46px;line-height:54px}
+  .home .bar{display:block;height:6px;border-radius:3px;background:rgba(250,199,225,.2);margin:12px 0 6px} .home .bar i{display:block;width:38%;height:100%;border-radius:3px;background:#C6F0D6}
+  .trip{display:flex;align-items:baseline;gap:10px;padding:11px 4px;border-bottom:1px solid rgba(42,10,30,.08)} .trip .u{font-size:15px} .trip span{color:var(--mut)}
+
+  /* 2 · Staffel: the group deal first. Plum ground, the deal as a paper ticket you fill with people. */
+  .v2{color:#fff;--mut:rgba(255,255,255,.84);background:radial-gradient(90% 70% at 0% 0%,#BE6497 0%,rgba(190,100,151,0) 62%),radial-gradient(90% 80% at 100% 100%,#7C2D5A 0%,rgba(124,45,90,0) 62%),var(--plum)}
+  .v2 .nav img{filter:brightness(0) invert(1)}
+  .v2 h1{font-size:36px;line-height:1.04} .v2 .lead{margin:10px 0 18px}
+  .deal{background:var(--paper);color:var(--ink);--mut:rgba(42,10,30,.72);border-radius:28px;padding:16px;box-shadow:0 30px 60px -24px rgba(42,10,30,.55)}
+  .dh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14.5px;line-height:20px;margin-bottom:12px} .dh span{color:var(--mut);white-space:nowrap}
+  .seats{display:flex;justify-content:space-between;gap:4px}
+  .seat{all:unset;box-sizing:border-box;cursor:pointer;flex:1;max-width:64px;aspect-ratio:1;border-radius:50%;background:rgba(42,10,30,.07);display:grid;place-items:center;transition:background .3s}
+  .seat img{width:84%;transform:scale(0);transition:transform .45s var(--pop)} .seat.on{background:var(--fl)} .seat.on img{transform:none}
+  .step{display:flex;align-items:center;gap:10px;margin:12px 0}
+  .step button{flex:none;width:44px;height:44px;border-radius:50%;background:var(--ink);color:#fff;font:700 24px/1 'DM Sans';display:grid;place-items:center;transition:transform .15s,opacity .2s} .step button:active{transform:scale(.9)} .step button:disabled{opacity:.25}
+  .st{flex:1;text-align:center;font-weight:700;font-size:15.5px;line-height:20px;min-height:40px;display:grid;place-items:center}
+  .tiers{display:flex;gap:6px;position:relative;overflow:hidden;border-radius:18px}
+  .tier{flex:1;border-radius:18px;padding:10px 10px 11px;background:rgba(165,70,124,.11);transition:background .35s,color .35s}
+  .tier .u{display:block;font-size:19px;line-height:24px;color:var(--plum);transition:color .35s} .tier span{display:block;font-size:13px;line-height:17px;font-weight:700}
+  .tier.on{background:var(--plum);color:#fff;animation:bump .45s var(--pop)} .tier.on .u{color:#fff}
+  @keyframes bump{50%{transform:scale(1.05)}}
+  /* "Ganze Bande": the light across the row when the top tier is reached, once */
+  .tiers::after{content:'';position:absolute;inset:0;background:linear-gradient(100deg,rgba(255,255,255,0) 35%,rgba(255,255,255,.55) 50%,rgba(255,255,255,0) 65%);transform:translateX(-100%);pointer-events:none}
+  .deal.all .tiers::after{animation:shine .9s .15s var(--out)} @keyframes shine{to{transform:translateX(100%)}}
+
+  /* 3 · Lichter: the city at night. The windows come on one after another, each one something that is on. */
+  .v3{--fg:var(--fl);--mut:rgba(250,199,225,.78);background:radial-gradient(120% 62% at 50% 88%,#B25389 0%,#6B2752 38%,rgba(42,10,30,0) 78%),#1E0715}
+  .v3 .col{justify-content:flex-start;padding:26px 0 0} .v3 h1{font-size:37px;line-height:1.04} .v3 .lead{margin-top:10px}
+  .skywrap{flex:1;min-height:150px;position:relative}
+  .sky{position:absolute;bottom:-1px;right:-16px;width:172%;aspect-ratio:360/104}
+  .sky svg{display:block;width:100%;height:100%;overflow:visible}
+  .sky .back{fill:#200716} .sky .front{fill:#431637} .sky .face{fill:#200716} .sky .line{stroke:#431637}
+  .w{fill:rgba(250,199,225,.09);transition:fill .5s} .w.on{fill:#FFE9A3}
+  .chip{position:absolute;left:calc(var(--x)/360*100%);bottom:calc((104 - var(--y))/104*100% + 12px);transform:translateX(-50%);background:var(--c);color:var(--ink);border-radius:99px;padding:5px 12px 5px 10px;font-size:13.5px;line-height:20px;font-weight:700;white-space:nowrap;transform-origin:50% 130%}
+  .chip .u{font-size:12px;margin-right:5px} .chip::after{content:'';position:absolute;left:50%;top:100%;width:2px;height:12px;margin-left:-1px;background:var(--c)}
+  .chip.far{display:none}
+  .v3 .base{background:#16040F;border-radius:0}
+  @media (prefers-reduced-motion:no-preference){ .chip{animation:chip .5s var(--pop) both;animation-delay:var(--d)} }
+  @keyframes chip{from{transform:translateX(-50%) scale(0)}}
+
+  /* 4 · Frage: the brand's own question is the headline, and the answer is the action. */
+  .v4{background:radial-gradient(130% 100% at 100% 100%,#EBA9CF 0%,rgba(250,199,225,0) 60%),var(--fl)}
+  .v4 .col{justify-content:center}
+  .inv{display:flex;align-items:center;gap:10px;font-weight:700;font-size:15px;line-height:20px;margin-bottom:14px} .inv .avs{flex:none} .inv .avs>*{width:34px;height:34px;animation:pop .4s var(--pop)}
+  .inv .me{display:grid;place-items:center;background:var(--ink);color:var(--fl);font:700 11px 'DM Sans';padding:0}
+  .v4 h1{line-height:1} .v4 h1 .a,.v4 h1 .b{display:block;width:max-content;white-space:nowrap;font-size:60px;line-height:1.08}
+  .wm{height:1.04em;width:auto;vertical-align:-.02em;overflow:visible} .wm .hand{transform-box:fill-box;transform-origin:60% 100%}
+  .v4.wave .hand{animation:wave 1s var(--out)} @keyframes wave{20%{transform:rotate(-16deg)}45%{transform:rotate(12deg)}70%{transform:rotate(-8deg)}}
+  .v4 .pitch{font:700 20px/27px 'DM Sans';margin:16px 0 20px}
+  .ans{min-height:126px} .ans[data-s=ask] .got,.ans[data-s=got] .ask{display:none}
+  .ask{display:flex;align-items:center;gap:20px;font-weight:700} .ask .go{height:60px;padding:0 34px;font-size:18px}
+  .got{animation:rise .45s var(--out)} .got .t{font-weight:700;margin-bottom:10px;font-size:16px;line-height:22px}
+
+  @container (min-width:700px){
+    .phbr{display:none} .dkbr{display:inline}
+    .h{padding:34px 96px 0;font-size:20px;line-height:30px} .nav img{height:32px} .nav span{font-size:17px;margin-left:36px}
+    .base{margin:0 -96px;padding:28px 96px 32px;border-radius:44px 44px 0 0;display:grid;grid-template-columns:1fr 480px;column-gap:64px;align-items:center}
+    .base h2{font-size:26px;line-height:34px} .base .t{margin:0;font-size:18px;line-height:26px}
+    .field{height:66px} .field i{padding-left:24px;font-size:17px} .field b{padding:0 26px;font-size:16.5px} .fine{margin-left:24px} .cta+.fine{margin-left:0}
+
+    .v1 .top{padding-top:44px} .v1 h1{font-size:82px;line-height:1.03} .v1 .lead{margin:20px 0 28px;font-size:22px;line-height:32px} .v1 .field{width:500px} .v1 .fine{margin-left:0}
+    .phones{gap:44px;margin-top:40px} .ph{width:312px} .ph.side{display:block;margin-top:72px}
+    @media (prefers-reduced-motion:no-preference){ .ph{animation:up .9s var(--out) both;animation-delay:calc(var(--i)*.12s + .1s)} }
+
+    .v2 .col{align-items:center;text-align:center} .v2 h1{font-size:74px} .v2 .lead{font-size:22px;line-height:32px;margin:16px 0 30px}
+    .deal{width:820px;padding:26px 28px 28px;border-radius:40px;text-align:left} .dh{font-size:18px;line-height:26px;margin-bottom:18px}
+    .seats{gap:12px} .seat{max-width:none} .step{margin:18px 0;gap:16px} .step button{width:52px;height:52px} .st{font-size:21px;line-height:28px}
+    .tiers{gap:10px;border-radius:22px} .tier{border-radius:22px;padding:14px 18px 16px} .tier .u{font-size:28px;line-height:36px} .tier span{font-size:17px;line-height:24px}
+
+    .v3 .col{align-items:center;text-align:center;padding-top:30px} .v3 h1{font-size:80px} .v3 .lead{font-size:22px;line-height:32px;margin-top:16px;max-width:31em}
+    .skywrap{min-height:0} .sky{left:50%;right:auto;width:1180px;margin-left:-590px} .chip{font-size:17px;line-height:26px;padding:6px 16px 6px 14px} .chip .u{font-size:15px;margin-right:7px} .chip.far{display:block}
+    .v3 .base{border-radius:0}
+
+    .inv{font-size:20px;line-height:28px;gap:14px;margin-bottom:10px} .inv .avs>*{width:44px;height:44px;margin-left:-10px} .inv .avs{padding-left:10px}
+    .v4 h1 .line{display:block;width:max-content;white-space:nowrap;font-size:120px;line-height:1.1} .v4 h1 .a,.v4 h1 .b{display:inline;font-size:inherit}
+    .v4 .pitch{font-size:30px;line-height:38px;margin:14px 0 30px} .ans{min-height:140px} .ask{gap:32px;font-size:19px} .ask .go{height:68px;padding:0 44px;font-size:21px}
+    .got{display:grid;grid-template-columns:1fr 480px;column-gap:64px;align-items:center} .got .t{font-size:22px;line-height:30px;margin:0}
+  }
+  @keyframes up{from{opacity:0;transform:translateY(110px)}}
+</style>
+
+<div hidden>
+  <img id="av0" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-green600.png" alt=""><img id="av1" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-orange600.png" alt=""><img id="av2" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow500.png" alt="">
+  <img id="av3" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-lime600.png" alt=""><img id="av4" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-yellow600.png" alt=""><img id="av5" src="C:/Users/Felix/Coding Projects/chems/assets/images/avatars/bush-grass600.png" alt="">
+  <img id="wm" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark.svg" alt=""><img id="wmd" src="C:/Users/Felix/Coding Projects/chems/assets/images/brand/wordmark-dark.svg" alt="">
+</div>
+
+<template id="top"><div class="nav"><img class="wl" data-src="wm" alt="mitda"><img class="wd" data-src="wmd" alt="mitda"><div><span>Für Places</span><span>Über uns</span></div></div></template>
+<template id="act">
+  <div class="field pre"><i>deine@mail.de</i><b>Sag mir Bescheid</b></div><p class="fine pre">Genau eine Mail zum Start, danach löschen wir deine Adresse. Ab 16 Jahren. <u>Datenschutz</u></p>
+  <div class="cta post"><span class="go">Was geht heute?</span><span>App holen ›</span></div><p class="fine post">Kostenlos. Kein Abo. Kein Konto nötig.</p>
+</template>
+<template id="soon"><h2 class="pre">Die App kommt bald und ist kostenlos.</h2><p class="t pre">Trag dich ein, dann schreiben wir dir zum Start.</p></template>
+<!-- The wordmark inline, so its hand can wave (assets/images/brand/wordmark.svg, pasted by hand) -->
+<template id="wmi"><svg class="wm" viewBox="0 0 3780 1033" aria-hidden="true"><path fill="#2A0A1E" d="M0 443.1L229 443.1L268 680.1L268 1016.1L39 1016.1L39 645.1ZM461 426.1Q541 426.1 597 459.1Q653 492.1 682.5 552.6Q712 613.1 712 694.1L712 1016.1L483 1016.1L483 727.1Q483 671.1 456.5 641.1Q430 611.1 381 611.1Q346 611.1 320.5 627.1Q295 643.1 281.5 672.1Q268 701.1 268 742.1L199 706.1Q212 613.1 249.5 551.1Q287 489.1 342 457.6Q397 426.1 461 426.1ZM904 426.1Q984 426.1 1040.5 459.1Q1097 492.1 1126.5 552.6Q1156 613.1 1156 694.1L1156 1016.1L927 1016.1L927 727.1Q927 671.1 900.5 641.1Q874 611.1 825 611.1Q790 611.1 764.5 627.1Q739 643.1 725.5 672.1Q712 701.1 712 742.1L643 706.1Q656 613.1 693.5 551.1Q731 489.1 785.5 457.6Q840 426.1 904 426.1ZM1253 432.1 1368 456.1 1482 432.1L1482 1016.1L1253 1016.1ZM1541 611.1L1541 512.1L1655 460.1L1755 288.1L1885 288.1L1885 443.1L2117 443.1L2117 611.1L1885 611.1L1885 754.1Q1885 812.1 1907.5 836.1Q1930 860.1 1996 860.1Q2037 860.1 2069 853.6Q2101 847.1 2127 837.1L2127 1006.1Q2095 1016.1 2046 1024.6Q1997 1033.1 1943 1033.1Q1845 1033.1 1781.5 1003.1Q1718 973.1 1686.5 917.1Q1655 861.1 1655 785.1L1655 611.1ZM2709 1016.1 2681 802.1 2718 732.1 2681 639.1 2731 246.1L2969 246.1L2908 711.1L2947 1016.1ZM2755 730.1Q2743 821.1 2702.5 889.6Q2662 958.1 2598.5 995.6Q2535 1033.1 2453 1033.1Q2370 1033.1 2306 995.1Q2242 957.1 2206.5 888.6Q2171 820.1 2171 730.1Q2171 638.1 2206.5 569.6Q2242 501.1 2306 463.6Q2370 426.1 2453 426.1Q2535 426.1 2598.5 463.1Q2662 500.1 2703 568.6Q2744 637.1 2755 730.1ZM2402 730.1Q2402 768.1 2417.5 797.1Q2433 826.1 2461 843.1Q2489 860.1 2525 860.1Q2562 860.1 2596 843.1Q2630 826.1 2656 797.1Q2682 768.1 2694 730.1Q2682 692.1 2656 662.6Q2630 633.1 2596 616.1Q2562 599.1 2525 599.1Q2489 599.1 2461 616.1Q2433 633.1 2417.5 662.6Q2402 692.1 2402 730.1ZM3542 1016.1 3515 812.1 3543 730.1 3515 649.1 3542 443.1L3780 443.1L3742 729.1L3780 1016.1ZM3593 730.1Q3581 821.1 3540.5 889.6Q3500 958.1 3436.5 995.6Q3373 1033.1 3291 1033.1Q3208 1033.1 3144 995.1Q3080 957.1 3044.5 888.6Q3009 820.1 3009 730.1Q3009 638.1 3044.5 569.6Q3080 501.1 3144 463.6Q3208 426.1 3291 426.1Q3373 426.1 3436.5 463.1Q3500 500.1 3541 568.6Q3582 637.1 3593 730.1ZM3240 730.1Q3240 768.1 3255.5 797.1Q3271 826.1 3299 843.1Q3327 860.1 3363 860.1Q3400 860.1 3434 843.1Q3468 826.1 3494 797.1Q3520 768.1 3532 730.1Q3520 692.1 3494 662.6Q3468 633.1 3434 616.1Q3400 599.1 3363 599.1Q3327 599.1 3299 616.1Q3271 633.1 3255.5 662.6Q3240 692.1 3240 730.1Z"/><g class="hand"><path fill="#004AFD" d="M1157.53 109.41C1145.79 89.34 1152.55 63.54 1172.62 51.81C1192.7 40.07 1218.49 46.82 1230.23 66.9C1246.15 94.13 1256.6 124.2 1260.99 155.42C1261.79 161.18 1266.73 165.04 1272.51 164.43C1278.29 163.82 1282.24 158.29 1281.84 152.49C1279.59 120.42 1271.49 89.02 1257.93 59.86C1248.12 38.77 1257.27 13.73 1278.35 3.92C1299.44 -5.89 1324.49 3.26 1334.3 24.34C1352.2 62.83 1362.89 104.28 1365.85 146.62C1366.26 152.42 1370.91 156.61 1376.72 156.41C1382.53 156.2 1386.86 150.96 1386.86 145.15C1386.86 117.41 1383.72 89.75 1377.52 62.71C1372.31 40.04 1386.47 17.45 1409.14 12.25C1431.81 7.04 1454.4 21.2 1459.6 43.87C1472.9 101.81 1474.66 161.8 1464.78 220.42C1456.69 254.67 1472.91 268.33 1505.33 254.57C1524.79 246.31 1524.14 239.5 1554.87 212.79C1572.42 197.53 1599.02 199.39 1614.27 216.94C1629.53 234.5 1627.67 261.1 1610.12 276.35C1569.17 311.95 1517.72 354.68 1479.85 373.98C1431.82 398.45 1375.5 400.66 1325.7 380.03C1275.91 359.41 1237.64 318.01 1220.99 266.75C1219.02 260.71 1186.07 158.23 1157.53 109.41Z"/><path fill="#004AFD" d="M1104.62 96.45C1083.95 118.62 1065.66 142.89 1050.05 168.87C1045.86 175.85 1048.12 184.9 1055.1 189.09C1062.07 193.29 1071.13 191.03 1075.32 184.05C1089.87 159.84 1106.92 137.22 1126.18 116.56C1131.74 110.6 1131.41 101.28 1125.46 95.72C1119.5 90.17 1110.18 90.5 1104.62 96.45Z"/><path fill="#004AFD" d="M1129.98 153.8C1113.32 174.2 1098.84 196.28 1086.78 219.69C1083.05 226.93 1085.9 235.82 1093.13 239.55C1100.37 243.27 1109.26 240.43 1112.99 233.19C1124.1 211.61 1137.45 191.25 1152.81 172.45C1157.96 166.15 1157.02 156.86 1150.72 151.71C1144.42 146.56 1135.13 147.5 1129.98 153.8Z"/></g></svg></template>
+
+<template id="t-1"><div class="h v1">
+  <div class="top">
+    <h1 class="u">Rausgehen.<br>Mit deinen <br class="phbr">Leuten.</h1>
+    <p class="lead">mitda zeigt dir, was heute in Chemnitz geht, wo deine Gruppe einen Deal bekommt und wie du nachts heimkommst.</p>
+    <div data-tpl="act"></div>
+  </div>
+  <div class="phones">
+    <div class="ph side" style="--i:1"><div class="scr fl"><div class="sb"><b>9:41</b><i></i><b>5G</b></div>
+      <h3 class="u">Freitag. Wer ist mitda?</h3><p style="margin:-4px 0 14px;font-weight:500">Lena hat 3 Pläne vorgeschlagen.</p>
+      <div class="opt"><span class="art" style="--c:#FFE9A3;--s:#D99A00"></span><span><b>Kneipenquiz</b><small>20:00 · Weltecho</small></span><span class="avs"><img data-src="av0" alt=""><img data-src="av1" alt=""></span></div>
+      <div class="opt"><span class="art" style="--c:#C9D8FF;--s:#004AFD"></span><span><b>Open Mic</b><small>21:00 · Lokomov</small></span><span class="avs"><img data-src="av2" alt=""></span></div>
+      <div class="opt"><span class="art" style="--c:#C6F0D6;--s:#1F8F5F"></span><span><b>Bouldern</b><small>18:30 · Boulderlounge</small></span><span class="avs"></span></div>
+      <div class="go">Abstimmen</div>
+    </div></div>
+    <div class="ph" style="--i:0"><div class="scr"><div class="sb"><b>9:41</b><i></i><b>5G</b></div>
+      <h3 class="u">Heute Abend.</h3>
+      <div class="days"><b>Heute</b><span>Morgen</span><span>Wochenende</span><span>Do.</span></div>
+      <div class="card"><span class="art" style="--c:#FFE9A3;--s:#D99A00"><em>Event</em></span><div class="bd"><strong>Kneipenquiz im Weltecho</strong><p><b class="u">20:00</b>Weltecho · 6 Min.</p></div><div class="hem"><span class="u">4+</span> Nachos aufs Haus</div></div>
+      <h4>Für dich</h4>
+      <div class="rail">
+        <div class="card"><span class="art" style="--c:#C9D8FF;--s:#004AFD"><em>Event</em></span><div class="bd"><strong>Open Mic</strong><p><b class="u">21:00</b>Lokomov</p></div></div>
+        <div class="card"><span class="art" style="--c:#FFD3B8;--s:#E8591C"><em>Place</em></span><div class="bd"><strong>Aaltra</strong><p>Offen bis 2 Uhr</p></div></div>
+      </div>
+    </div></div>
+    <div class="ph side" style="--i:2"><div class="scr"><div class="sb"><b>9:41</b><i></i><b>5G</b></div>
+      <h3 class="u">Und heim kommst du auch.</h3>
+      <div class="home"><small>Letzte Bahn heim</small><b class="u">00:12</b><p>Linie 4 ab Zentralhaltestelle</p><span class="bar"><i></i></span><small>Wir sagen dir 20 Min. vorher Bescheid.</small></div>
+      <div class="trip"><b class="u">23:12</b><span>Linie 4 · 6 Min. Fußweg</span></div>
+      <div class="trip"><b class="u">23:42</b><span>Linie 4 · 6 Min. Fußweg</span></div>
+      <div class="trip"><b class="u">00:12</b><span>Linie 4 · die letzte</span></div>
+    </div></div>
+  </div>
+</div></template>
+
+<template id="t-2"><div class="h v2"><div class="col">
+  <h1 class="u">Zu viert <br class="phbr">gibt’s mehr.</h1>
+  <p class="lead">Places in Chemnitz geben Gruppen was aus. mitda zeigt dir, wo. Kostenlos und ohne Abo.</p>
+  <div class="deal">
+    <div class="dh"><b>Kneipenquiz im Weltecho</b><span>Heute, 20:00</span></div>
+    <div class="seats"></div>
+    <div class="step"><button class="minus" aria-label="Eine Person weniger">−</button><p class="st" aria-live="polite"></p><button class="plus" aria-label="Eine Person mehr">+</button></div>
+    <div class="tiers"><div class="tier" data-at="4"><b class="u">4+</b><span>Nachos aufs Haus</span></div><div class="tier" data-at="6"><b class="u">6+</b><span>Pitcher aufs Haus</span></div><div class="tier" data-at="8"><b class="u">8+</b><span>Eigener Tisch</span></div></div>
+  </div>
+</div>
+<div class="base"><div data-tpl="soon"><h2 class="post">Jeden Abend neue Gruppen-Deals.</h2><p class="t post">Und was sonst geht und wie du heimkommst.</p></div><div data-tpl="act"></div></div></div></template>
+
+<template id="t-3"><div class="h v3 dark"><div class="col">
+  <h1 class="u">Hier brennt <br>noch Licht.</h1>
+  <p class="lead">Chemnitz ist nicht tot. Man kriegt es nur nicht mit. mitda zeigt dir, was heute Abend geht.</p>
+</div>
+<div class="skywrap"><div class="sky">
+  <svg viewBox="0 0 360 104" aria-hidden="true">
+    <g class="back"><rect x="4" y="74" width="40" height="26" rx="4"/><rect x="148" y="66" width="62" height="34" rx="4"/><path d="M128 100V64q0-2 1-3l12-18q2-3 4 0l12 18q1 1 1 3v36z"/><path d="M170 100V44q0-3 3-3h1l5-34q1-3 2 0l5 34h1q3 0 3 3v56z"/><path d="M215 12a6 6 0 0 1 10-4 6 6 0 0 1 10-1 5 5 0 0 1 3 9h-19a4 4 0 0 1-4-4z"/><rect x="252" y="12" width="22" height="88" rx="4"/><rect x="266" y="26" width="56" height="74" rx="4"/><rect x="316" y="56" width="40" height="44" rx="4"/><rect x="-200" y="97" width="760" height="8"/></g>
+    <rect x="228" y="20" width="10" height="24" rx="2" fill="#D99A00"/><rect x="228" y="42" width="10" height="16" fill="#6B3FE0"/><rect x="228" y="58" width="10" height="14" fill="#E8591C"/><rect x="228" y="72" width="10" height="13" fill="#004AFD"/><rect x="228" y="85" width="10" height="13" fill="#1F8F5F"/>
+    <g class="front"><rect x="18" y="44" width="30" height="56" rx="3"/><rect x="14" y="40" width="38" height="7" rx="3.5"/><path d="M18 42c0-11 7-17 15-17s15 6 15 17z"/><rect x="29" y="16" width="8" height="12" rx="2"/><rect x="32.25" y="6" width="1.5" height="12" rx="0.75"/><circle cx="33" cy="7" r="2.5"/></g>
+    <g transform="translate(95 98) scale(0.86) translate(-89 -98)">
+      <g class="front"><rect x="58" y="80" width="62" height="18" rx="3"/><path d="M66 80c-6-6-8-14-6-22-4-8-3-20 3-27 6-8 15-12 26-12s20 4 26 12c6 7 7 19 3 27 2 8 0 16-6 22z"/></g>
+      <path class="face" d="M72 39c0-7 8-11 17-11s17 4 17 11v13c0 3-2 5-5 5-5-3-19-3-24 0-3 0-5-2-5-5z"/>
+      <g class="front"><circle cx="82" cy="46" r="2.2"/><circle cx="96" cy="46" r="2.2"/><path d="M87.5 47h3l.8 5h-4.6z"/></g>
+      <path class="line" fill="none" stroke-width="2.4" stroke-linecap="round" d="M77 40l8 1.8M93 41.8l8-1.8"/>
+    </g>
+    <g class="wins"></g>
+  </svg>
+  <div class="chip far" style="--x:33;--y:4;--c:#FFE9A3;--d:.9s"><span class="u">20:00</span>Kneipenquiz</div>
+  <div class="chip far" style="--x:95;--y:30;--c:#C9D8FF;--d:1.5s"><span class="u">21:00</span>Open Mic</div>
+  <div class="chip" style="--x:180;--y:7;--c:#C6F0D6;--d:2.1s"><span class="u">18:30</span>Bouldern</div>
+  <div class="chip" style="--x:284;--y:12;--c:#FFD3B8;--d:2.7s"><span class="u">22:00</span>Karaoke</div>
+</div></div>
+<div class="base"><div data-tpl="soon"><h2 class="post">Schau, was heute noch geht.</h2><p class="t post">Mit Gruppen-Deals und dem Weg nach Hause.</p></div><div data-tpl="act"></div></div></div></template>
+
+<template id="t-4"><div class="h v4"><div class="col">
+  <p class="inv"><span class="avs"><img data-src="av0" alt=""><img data-src="av1" alt=""><img data-src="av2" alt=""></span><span class="who">Lena, Anton und Jonas gehen Freitag zum Kneipenquiz.</span></p>
+  <h1 class="u" aria-label="Bist du mitda?"><span class="line"><span class="a">Bist du</span> <span class="b"><span data-wm></span><span class="qm">?</span></span></span></h1>
+  <p class="pitch">mitda zeigt dir, was heute in Chemnitz geht. <br class="dkbr">Und wo deine Gruppe was aufs Haus bekommt.</p>
+  <div class="ans" data-s="ask">
+    <div class="ask"><button class="go yes">Bin mitda</button><span>Was ist mitda? ↓</span></div>
+    <div class="got"><p class="t"><span class="pre">Die App kommt bald und ist kostenlos. Wohin sollen wir schreiben, wenn’s losgeht?</span><span class="post">Dann los. Kostenlos, und ein Konto brauchst du nicht.</span></p><div data-tpl="act"></div></div>
+  </div>
+</div></div></template>
+
+<div class="mk" lang="de">
+  <div class="tabs"></div>
+  <section data-t="1"><h2>1 · Bühne</h2><p class="feel">The app is the picture. Paper white, one centred column, three real screens standing on the fold.</p></section>
+  <section data-t="2"><h2>2 · Staffel</h2><p class="feel">New pitch: the group deal first. Add people with + and watch what the group gets.</p></section>
+  <section data-t="3"><h2>3 · Lichter</h2><p class="feel">The city at night. Window after window comes on; four of them say what is on.</p></section>
+  <section data-t="4"><h2>4 · Frage</h2><p class="feel">The brand's own question as the headline, and the answer is the button. Press "Bin mitda".</p></section>
+</div>
+<script>
+  const NOTES = {
+    1: [['The idea', 'Sell the product by showing it. "Rausgehen. Mit deinen Leuten." centred on a nearly white page, the pitch and the field right under it, and the three things only mitda has together as three screens that rise once and stand on the fold: the vote, Entdecken, the way home. On a phone only Entdecken.'],
+        ['Why it could convert', 'The visitor reads one column from top to bottom and has the field before the picture. The screens answer "what is this?" without a word, and it is the first hero that is not pink: it reads as a finished product, not a campaign.'],
+        ['Risk', 'It is the calmest of the four and has nobody in it. It also needs real screenshots to be honest; the screens here are drawn. It is not "headline left, phone right", but it is still phones.']],
+    2: [['The idea', 'A different pitch: what a group gets. A deal as a paper ticket on plum, the colour deals have in the app. Three people sit down by themselves, then it waits: "Noch 1, dann gibt\'s Nachos aufs Haus." The visitor adds people with + (or a tap on a seat), the Staffel fills, and the eighth gets the light of "Ganze Bande".'],
+        ['Why it could convert', 'It is the one thing no other app here has, and the visitor understands it by doing it once. "Noch 1" is the same pull the app uses. It reacts, it has people in it, and the toy has a job: it explains the deal.'],
+        ['Risk', 'Before launch the deal is an example, and the page then promises deals before a Place has signed. It leaves "nix los" behind, the motif that worked so far. Blue may not touch plum, so the action has to stay on the ink band.']],
+    3: [['The idea', 'Our own drawing of Chemnitz, full width, at night. "Hier brennt noch Licht." answers "tote Hose" without "Doch.". The windows come on one after another, and four lights get a name and a time. Then it rests. A window lights when the pointer passes it. The action stands on the street.'],
+        ['Why it could convert', 'It is local at first sight and nobody else can have it. The proof is in the picture: the city is on. After launch the four chips are tonight\'s real events and link to them.'],
+        ['Risk', 'It shows a city, not people, and it says nothing about groups or deals until the band. The drawing was made small for Konto; at this size it needs a pass by hand (more houses, the hotel\'s windows drawn in).']],
+    4: [['The idea', '"Bist du mitda?" has been the last line of the page; here it is the first, with the wordmark as the word and its hand waving. Over it the reason to ask: three people are going on Friday. The one button is the answer. Pressed, the visitor joins the three, the line becomes "Du bist mitda." and only then the mail field comes.'],
+        ['Why it could convert', 'A yes before the form: somebody who has answered is far more likely to leave the address than somebody facing a field. The headline is the name, so nobody leaves without knowing how it is spelled.'],
+        ['Risk', 'The question only works if the invitation over it is read first. It is the pinkest of the four, and you called the page "just colourful". After launch the two steps are one too many: the button then goes straight to the feed.']],
+  };
+  const mk = document.querySelector('.mk'), tabs = mk.querySelector('.tabs'), secs = [...mk.querySelectorAll('section')], tpl = (id) => document.getElementById(id).content.cloneNode(true);
+  const q = new URLSearchParams(location.search), still = matchMedia('(prefers-reduced-motion:reduce)').matches || q.has('still'), wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+  const av = (i) => `<img src="${document.getElementById('av' + (i % 6)).src}" alt="">`;
+  for (const s of secs) s.insertAdjacentHTML('beforeend', `<div class="vp d"></div><div class="row"><div class="vp p"></div><dl class="notes">${NOTES[s.dataset.t].map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('')}</dl></div>`);
+
+  // 2 · the deal: n people at the table.
+  const TEXT = (n) => n < 4 ? `Noch ${4 - n}, dann gibt’s Nachos aufs Haus.` : n < 6 ? `Nachos aufs Haus. Noch ${6 - n} bis zum Pitcher.` : n < 8 ? `Pitcher aufs Haus. Noch ${8 - n} bis zum eigenen Tisch.` : 'Ganze Bande. Der Tisch gehört euch.';
+  const setDeal = (d, n) => {
+    d.dataset.n = n = Math.max(1, Math.min(8, n));
+    d.querySelectorAll('.seat').forEach((s, i) => s.classList.toggle('on', i < n));
+    d.querySelectorAll('.tier').forEach((t) => t.classList.toggle('on', +t.dataset.at <= n));
+    d.classList.toggle('all', n === 8);
+    d.querySelector('.st').textContent = TEXT(n);
+    d.querySelector('.minus').disabled = n === 1; d.querySelector('.plus').disabled = n === 8;
+  };
+  const deal = async (d) => {
+    d.querySelector('.seats').innerHTML = Array.from({ length: 8 }, (_, i) => `<button class="seat" aria-label="${i + 1} Leute">${av(i)}</button>`).join('');
+    if (still) return setDeal(d, 3);
+    for (let n = 1; n <= 3 && d.isConnected; n++) { await wait(n === 1 ? 500 : 380); if (+d.dataset.n > n) return; setDeal(d, n); }
+  };
+  // 3 · the windows, and the order they come on in (a fixed shuffle, so every load looks the same).
+  const sky = (s) => {
+    const w = (x, y, a = 4, b = 4.5) => `<rect class="w" x="${x}" y="${y}" width="${a}" height="${b}" rx="1"/>`;
+    let out = '';
+    for (let r = 0; r < 8; r++) for (let c = 0; c < 7; c++) out += w(271.5 + c * 7, 32 + r * 8);
+    for (let r = 0; r < 10; r++) out += w(257, 19 + r * 8);
+    for (let r = 0; r < 4; r++) for (let c = 0; c < 4; c++) out += w(328 + c * 7, 63 + r * 8);
+    out += w(194, 74, 3.5, 9) + w(201, 74, 3.5, 9) + w(141, 68, 4, 9) + w(8, 82) + w(31, 54, 4, 9) + w(31, 72, 4, 9);
+    s.querySelector('.wins').innerHTML = out;
+    const all = [...s.querySelectorAll('.w')];
+    let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const pick = all.map((el) => [rnd(), el]).sort((a, b) => a[0] - b[0]).slice(0, 34).map((p) => p[1]);
+    if (still) return pick.forEach((el) => el.classList.add('on'));
+    pick.forEach((el, i) => setTimeout(() => el.classList.add('on'), 500 + i * 95));
+    s.addEventListener('pointerover', (e) => e.target.classList.contains('w') && e.target.classList.add('on'));
+  };
+  // 4 · every line of the question as wide as its column; one line on a desktop, two on a phone.
+  const fit = (h) => {
+    const wide = h.closest('.vp').clientWidth >= 700, els = wide ? [h.querySelector('.line')] : [...h.querySelectorAll('.a,.b')];
+    for (const el of els) { el.style.fontSize = ''; const box = h.querySelector('h1').clientWidth; if (el.offsetWidth) el.style.fontSize = parseFloat(getComputedStyle(el).fontSize) * 0.995 * box / el.offsetWidth + 'px'; }
+  };
+  const wave = (h) => { h.classList.remove('wave'); void h.offsetWidth; h.classList.add('wave'); };
+
+  // Fills the visible frames again, which also restarts what moves.
+  const build = () => {
+    for (const s of secs) s.querySelectorAll('.vp').forEach((vp) => {
+      vp.replaceChildren(tpl('t-' + s.dataset.t));
+      vp.querySelector('.h').prepend(tpl('top'));
+      vp.querySelectorAll('[data-tpl]').forEach((el) => el.prepend(tpl(el.dataset.tpl)));
+      vp.querySelectorAll('[data-wm]').forEach((el) => el.replaceWith(tpl('wmi')));
+    });
+    mk.querySelectorAll('img[data-src]').forEach((i) => (i.src = document.getElementById(i.dataset.src).src));
+    mk.querySelectorAll('section:not([hidden]) .deal').forEach(deal);
+    mk.querySelectorAll('section:not([hidden]) .sky').forEach(sky);
+    mk.querySelectorAll('section:not([hidden]) .v4').forEach((h) => { fit(h); setTimeout(() => wave(h), 600); });
+  };
+  mk.addEventListener('click', (e) => {
+    const d = e.target.closest('.deal');
+    if (d) {
+      const seat = e.target.closest('.seat');
+      if (seat) setDeal(d, [...d.querySelectorAll('.seat')].indexOf(seat) + 1);
+      else if (e.target.closest('.plus')) setDeal(d, +d.dataset.n + 1);
+      else if (e.target.closest('.minus')) setDeal(d, +d.dataset.n - 1);
+    }
+    const yes = e.target.closest('.yes'), h = yes?.closest('.v4');
+    if (h) {
+      h.querySelector('.inv .avs').insertAdjacentHTML('beforeend', '<b class="me">Du</b>');
+      h.querySelector('.who').textContent = 'Lena, Anton, Jonas und du gehen Freitag zum Kneipenquiz.';
+      h.querySelector('.a').textContent = 'Du bist'; h.querySelector('.qm').textContent = '.';
+      h.querySelector('.ans').dataset.s = 'got';
+      fit(h); wave(h);
+    }
+  });
+  const show = (n) => { secs.forEach((s, i) => { s.hidden = i !== n; tabs.children[i].setAttribute('aria-pressed', i === n); }); build(); };
+  secs.forEach((s, i) => { const b = document.createElement('button'); b.textContent = s.querySelector('h2').textContent; b.onclick = () => show(i); tabs.append(b); });
+  tabs.insertAdjacentHTML('beforeend', '<span class="sp"></span><button id="live" aria-pressed="false">Nach dem Start</button><button id="again">Noch mal abspielen</button>');
+  document.getElementById('live').onclick = (e) => e.target.setAttribute('aria-pressed', mk.classList.toggle('live'));
+  document.getElementById('again').onclick = build;
+  show(+q.get('t') || 0);
+  if (q.get('click')) mk.querySelectorAll(q.get('click')).forEach((el) => el.click()); // ?click=.yes shows a later state in a screenshot
+  document.fonts.ready.then(() => mk.querySelectorAll('section:not([hidden]) .v4').forEach(fit));
+</script>

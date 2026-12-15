@@ -3,9 +3,10 @@
 
 /**
  * The kinds of link a Place can add. A known kind brings its word and icon; `custom` carries the Place's own words.
+ * `social`: a profile, on any platform; the page shows it as that platform's logo, told from the address (lib/socials.ts).
  * Since 1.50 the Place sets as many as it needs, in its own order, live at once and looked at afterwards (owner, 2026-12-15).
  */
-export const LINK_KINDS = ['menu', 'booking', 'tickets', 'instagram', 'tiktok', 'whatsapp', 'shop', 'custom'] as const;
+export const LINK_KINDS = ['menu', 'booking', 'tickets', 'shop', 'social', 'custom'] as const;
 export type LinkKind = (typeof LINK_KINDS)[number];
 export type PageLink = { id: string; kind: LinkKind; label?: string; url: string };
 export const MAX_LINKS = 12;

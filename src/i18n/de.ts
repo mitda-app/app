@@ -358,7 +358,6 @@ export const de = {
     choice: { one: '1 zur Wahl', other: '%{count} zur Wahl' },
     // The way to the evening (the sheet's track): done, the next thing, the goal.
     step: { done: 'Gesammelt', ask: 'Leute fragen', set: 'Steht' },
-    goal: 'Noch zwei Schritte, dann steht der Abend.',
     goalDeal: 'Noch zwei Schritte bis zum Deal: %{perk} ab %{count}.',
     more: 'Passt auch dazu',
     moreOne: 'Noch was zur Wahl?',
@@ -589,6 +588,7 @@ export const de = {
     version: 'Version %{version}',
     // Under the drawing of the city at the foot of the page (src/screens/account/sign-off.tsx).
     madeIn: 'Gemacht in Chemnitz.',
+    social: 'mitda auf %{name}',
   },
   auth: {
     apple: 'Mit Apple anmelden',

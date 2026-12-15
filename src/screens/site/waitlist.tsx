@@ -10,7 +10,7 @@ import { Button } from '@/components/button';
 import { Appear } from '@/components/motion';
 import { StatusLine } from '@/components/status-line';
 import { ThemedText } from '@/components/themed-text';
-import { brandBody, brandBodyBold, control, onPoster, radius, shadow, site, siteShell, space, type } from '@/constants/theme';
+import { brandBody, control, onPoster, radius, shadow, site, siteShell, space, type } from '@/constants/theme';
 import { useRun } from '@/hooks/use-run';
 import { i18n, t } from '@/i18n';
 import { haptic } from '@/utils/haptics';
@@ -40,7 +40,7 @@ export function Waitlist({ center, id }: { center?: boolean; id?: string }) {
   if (sent)
     return (
       <Appear style={{ gap: space.xs, maxWidth: site.measure, ...(center ? { alignSelf: 'center' } : null) }}>
-        <ThemedText variant="headline" accessibilityRole="header" aria-level={3} accessibilityLiveRegion="polite" style={[brandBodyBold, { color: onPoster.label }, align]}>
+        <ThemedText variant="displaySmall" accessibilityRole="header" aria-level={3} accessibilityLiveRegion="polite" style={[{ color: onPoster.label }, align]}>
           {t('site.wait.sentTitle')}
         </ThemedText>
         <ThemedText style={[brandBody, { color: onPoster.secondaryLabel }, align]}>{t('site.wait.sent')}</ThemedText>

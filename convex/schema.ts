@@ -391,11 +391,26 @@ export default defineSchema({
     hostGuest: v.optional(v.string()), // never leaves the server
     hostName: v.optional(v.string()),
     removed: v.optional(v.array(v.string())), // guest tokens the host took out: they read no address and no names again
+    // "In mitda zeigen": the host asked ('asked', waits in the admin inbox), we said yes ('public', Entdecken lists it) or no.
+    publish: v.optional(v.union(v.literal('asked'), v.literal('public'), v.literal('declined'))),
+    publishAskedAt: v.optional(v.number()),
+    // What the host handed us with the request (lib/gathering.ts checkRequest). `contact` is ours alone and goes with the address.
+    publishRequest: v.optional(
+      v.object({
+        district: v.optional(v.string()),
+        maxGuests: v.number(),
+        adultsOnly: v.boolean(),
+        homeConsentAt: v.optional(v.number()),
+        contact: v.optional(v.object({ name: v.string(), email: v.string(), phone: v.optional(v.string()) })),
+      }),
+    ),
+    publishReply: v.optional(v.string()), // our reason when we say no, shown to the host
   })
     .index('by_token', ['shareToken'])
     .index('by_host', ['hostId'])
     .index('by_host_guest', ['hostGuest'])
-    .index('by_starts', ['startsAt']),
+    .index('by_starts', ['startsAt'])
+    .index('by_publish', ['publish', 'startsAt']),
 
   // One answer per guest and invitation; the guest can change it. guestToken never leaves the server.
   gatheringReplies: defineTable({

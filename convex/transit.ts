@@ -154,11 +154,12 @@ export const home = action({
 /** Home picker search: addresses, stops and places. Name, town and position only, never MOTIS ids (they change per import). */
 export const search = action({
   // `near`: the event or place the sheet was opened from, else the city (older builds send none: no lean).
-  args: { text: v.string(), near: v.optional(latLng), guestToken: v.optional(v.string()) },
-  handler: async (ctx, { text, near, guestToken }): Promise<Spot[]> => {
+  // `only`: an address field asks for streets and houses alone (since 1.51; older builds send none and get everything).
+  args: { text: v.string(), near: v.optional(latLng), guestToken: v.optional(v.string()), only: v.optional(v.literal('address')) },
+  handler: async (ctx, { text, near, guestToken, only }): Promise<Spot[]> => {
     const q = text.trim();
     if (q.length < 2 || q.length > 80 || !(await allowed(ctx, 'transitGeo', guestToken, 60, 1000))) return [];
-    const res = await motis<GeoHit[]>(geocodeUrl(q, near && inArea(near) ? near : undefined));
+    const res = await motis<GeoHit[]>(geocodeUrl(q, near && inArea(near) ? near : undefined, only));
     return toSpots(res ?? []);
   },
 });

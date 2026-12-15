@@ -22,7 +22,7 @@ import { ThemedText } from '@/components/themed-text';
 import { avatar, radius, space } from '@/constants/theme';
 import { t } from '@/i18n';
 import { confirm } from '@/utils/confirm';
-import { formatDate, formatPrice, formatWeekdays } from '@/utils/format';
+import { formatDate, formatDayDate, formatPrice, formatTime, formatWeekdays } from '@/utils/format';
 import { formatEuro } from '@/utils/money';
 
 import { EventTile } from '../../facts/event';
@@ -422,6 +422,65 @@ type ThreadPage = FunctionReturnType<typeof api.threads.adminGet>;
 // A tile shows the end of the conversation, enough to know what to answer.
 const TALK = 3;
 
+/**
+ * review: a person's invitation that asks to be shown in the app (docs/tech/INVITATIONS.md "In mitda zeigen"): what it
+ * says, when, where (a home's address too: it is what a yes would open to anyone) and who asks. "Veröffentlichen" lists
+ * it in Entdecken; "Ablehnen" leaves it an invitation by link.
+ */
+function Gathering({ entry, onDecided, onKeys, wide, locked }: KindProps<'gathering'>) {
+  const run = useRowAction();
+  const { gathering } = useDecisions();
+  const [declining, setDeclining] = useState(false);
+  const g = entry.card;
+  const r = g.request;
+  const g18 = (key: string, options?: Record<string, unknown>) => t(`manage.inbox.gathering.${key}`, options);
+  const decide = (accept: boolean, reason?: string) => {
+    onDecided();
+    run(() => gathering({ id: entry.id as Id<'gatherings'>, accept, reason }), g18(accept ? 'published' : 'declined'));
+  };
+  return (
+    <>
+      <Tile leading={<ThumbIcon icon="crew" />} title={entry.title} subtitle={category(g.category)} kind={t('manage.inbox.kind.gathering')}>
+        <View style={stack}>
+          {g.note ? words(g.note) : null}
+          <Section>
+            <ListRow icon="calendar" title={dots(`${formatDayDate(g.startsAt)} · ${formatTime(g.startsAt)}`, g.endsAt ? g18('until', { time: formatTime(g.endsAt) }) : null) ?? ''} accessory={null} />
+            <ListRow icon={g.where === 'home' ? 'home' : 'place'} title={g.place ?? g18(`where.${g.where}`)} subtitle={dots(g.place && g18(`where.${g.where}`), r?.district && g18('listed', { district: r.district })) ?? undefined} titleLines={2} accessory={null} />
+            {r ? <ListRow icon="crew" title={g18('seats', { count: r.maxGuests })} subtitle={g18(r.adultsOnly ? 'adults' : 'allAges')} accessory={null} /> : null}
+            <ListRow icon="person" title={g.hostName ? g18('host', { name: g.hostName }) : g18('noName')} subtitle={g18(g.account ? 'account' : 'noAccount')} accessory={null} />
+            <ListRow icon="eye" title={g18('open')} href={`/g/${g.token}` as Href} />
+          </Section>
+          {r?.contact ? (
+            <Section title={g18('contact')}>
+              <ListRow icon="person" title={r.contact.name} accessory={null} />
+              <ListRow icon="mail" title={r.contact.email} accessory="external" href={`mailto:${r.contact.email}` as Href} />
+              {r.contact.phone ? <ListRow icon="phone" title={r.contact.phone} accessory="external" href={`tel:${r.contact.phone}` as Href} /> : null}
+            </Section>
+          ) : (
+            quiet(g18('noRequest'))
+          )}
+          {g.where === 'home' ? quiet(g18('homeWarn')) : null}
+          {/* Declining is by hand and with a word to the host: a key must not turn someone's evening down. */}
+          <Decide locked={locked} onKeys={onKeys} wide={wide} main={{ label: g18('yes'), run: () => decide(true) }} no={{ label: g18('no'), key: false, run: () => setDeclining(true) }} />
+        </View>
+      </Tile>
+      {declining && !locked ? (
+        <ReasonSheet
+          title={g18('declineTitle')}
+          hint={g18('declineHint')}
+          presets={[g18('declineThin'), g18('declineHome'), g18('declineTrade')]}
+          action={g18('no')}
+          onClose={() => setDeclining(false)}
+          onSubmit={(reason) => {
+            setDeclining(false);
+            decide(false, reason);
+          }}
+        />
+      ) : null}
+    </>
+  );
+}
+
 /** A conversation to read, in a tile: its last messages (`whole`: all of them). Writing is the thread page's. `wait`: there are messages, so their room is held while they load. */
 function Talk({ target, whole, wait }: { target: ThreadTarget; whole?: boolean; wait?: boolean }) {
   const pages = useThreadPages<ThreadPage>(api.threads.adminGet, target);
@@ -768,6 +827,9 @@ export function InboxCard(props: Props & { clock: number }) {
       break;
     case 'page':
       body = <PageLook {...p} entry={entry} />;
+      break;
+    case 'gathering':
+      body = <Gathering {...p} entry={entry} />;
       break;
     case 'placeChange':
       body = <Review {...p} entry={entry} />;

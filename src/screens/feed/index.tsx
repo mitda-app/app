@@ -9,6 +9,9 @@ import { holidayOn } from '@convex/lib/holidays';
 import { openRank } from '@convex/lib/hours';
 import { pickRail, rank, type Ranked, type Reason, type Viewer } from '@convex/lib/rank';
 import { CITY_TZ, feedWindow, wallClock } from '@convex/lib/time';
+import type { FunctionReturnType } from 'convex/server';
+import { CategoryThumb } from '@/screens/gather/sheet';
+import { formatTime } from '@/utils/format';
 import { dayWindow, FORECAST_MS } from '@convex/lib/weather';
 import { Announcement, useAnnouncement } from '@/components/announcement';
 import { useLargeText } from '@/components/card-frame';
@@ -81,6 +84,8 @@ type Row =
   | { type: 'surprise' }
   // Under the evening's rows: "Nichts dabei?" leads into an invitation of one's own (docs/tech/INVITATIONS.md).
   | { type: 'gather' }
+  /** "Von Leuten": people's invitations we said yes to showing (docs/tech/INVITATIONS.md "In mitda zeigen"). */
+  | { type: 'open'; items: FunctionReturnType<typeof api.gatherings.open> }
   /** "Aus Chemnitz": press and posts admins put in the feed (docs/tech/LINKS.md). */
   | { type: 'links'; items: LinkCardData[] }
   /** `places`: the heading of the places, which offers "In der Nähe". */
@@ -130,7 +135,7 @@ const ABOVE: Record<Row['type'], number> = {
   soon: space.lg,
   later: space.xxl,
   guides: space.xxl,
-  surprise: space.xl, gather: space.xl,
+  surprise: space.xl, gather: space.xl, open: space.xl,
   links: space.xl,
   header: space.xxl,
   group: space.lg,
@@ -183,6 +188,8 @@ export function Feed() {
   const holiday = dayNoon === null ? null : holidayOn(wallClock(dayNoon, tz));
   const large = useLargeText();
   const links = useQuery(api.links.feed, { citySlug: slug, now });
+  const span = feedWindow(range, now, tz);
+  const openOnes = useQuery(api.gatherings.open, { citySlug: slug, from: span[0], to: span[1] });
 
   const place = placeIn(filters, slug);
   // The context line: where first, then what.
@@ -362,9 +369,10 @@ export function Feed() {
         if (g !== group) list.push({ type: 'group', title: (group = g) });
         list.push({ type: 'row', item: event });
       }
-      // Who read the whole evening and found nothing: start something yourself.
-      list.push({ type: 'gather' });
     }
+    if (openOnes?.length) list.push({ type: 'open', items: openOnes });
+    // Who read the whole evening and found nothing: start something yourself.
+    if (e.length > 0) list.push({ type: 'gather' });
     list.push(...guideRail, ...laterRail);
     // A place on the deal rail is not on the places' rail again.
     const rest = p.filter((x) => !rails.deals.includes(x));
@@ -374,7 +382,7 @@ export function Feed() {
       for (const place of p) list.push({ type: 'row', item: place });
     } else if (rest.length > 0) list.push({ type: 'places', items: rest.slice(0, RAIL_MAX) });
     return list;
-  }, [knowsTaste, loading, events, places, next, later, kind, range, today, age, askAge, hasDrop, rainPlan, placesTitle, dealsOnly, freeOnly, scores, from, links, guides, evening, now, tz]);
+  }, [knowsTaste, loading, events, places, next, later, kind, range, today, age, askAge, hasDrop, rainPlan, placesTitle, dealsOnly, freeOnly, scores, from, links, openOnes, guides, evening, now, tz]);
   // Another day or filter is a fade-through (MOTION.md §3 "Reload"): the last page fades out with the keys it had (so
   // its rows don't remount and arrive again on their way out), the next one arrives once it is there. No skeleton when
   // the answer is fast.
@@ -614,6 +622,23 @@ export function Feed() {
               subtitle={t('feed.surpriseAsk')}
               href={'/surprise' as Href}
             />
+          </Section>
+        );
+      case 'open':
+        return (
+          <Section title={t('gather.fromPeople.title')}>
+            {row.items.map((g) => (
+              <ListRow
+                key={g.token}
+                leading={<CategoryThumb category={g.category} size={timelineRow.thumb} />}
+                title={g.title}
+                titleLines={1}
+                // A home is never named here: only whose it is.
+                subtitle={[formatTime(g.startsAt), g.place ?? (g.hostName ? t('gather.fromPeople.at', { name: g.hostName }) : t('gather.fromPeople.atSomeone'))].join(' · ')}
+                badge={g.adultsOnly ? { label: t('gather.ask.adultsOnly'), tone: 'default' } : undefined}
+                href={`/g/${g.token}` as Href}
+              />
+            ))}
           </Section>
         );
       case 'gather':

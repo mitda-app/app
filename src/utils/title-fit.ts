@@ -26,6 +26,8 @@ function lines(title: string, letters: number) {
   return n;
 }
 
-export function titleVariant(title: string) {
-  return (TITLE_STEPS.find((step) => lines(title, step.letters) <= 2) ?? TITLE_STEPS[TITLE_STEPS.length - 1]).variant;
+/** `prefer` 1: a short title steps down until it stands on one line (a sheet's question), before two lines are tried. */
+export function titleVariant(title: string, prefer: 1 | 2 = 2) {
+  const fits = (max: number) => TITLE_STEPS.find((step) => lines(title, step.letters) <= max);
+  return ((prefer === 1 && fits(1)) || fits(2) || TITLE_STEPS[TITLE_STEPS.length - 1]).variant;
 }

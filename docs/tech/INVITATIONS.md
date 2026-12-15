@@ -7,7 +7,7 @@ Product context: [../PRODUCT.md §7](../PRODUCT.md). Decided with the owner on 2
 ## What is built (slice 1, 1.51)
 
 - **Start** from three places, all into the one sheet `/gather`: the + on Pläne (`GatherStart`: a glass + at the top on iOS, a disc on the web, the extended FAB on Android; the system's tip `gather` points at it once), "Hierher einladen" under a Place's deal (`/gather?place=<id>&placeName=<name>`), and "Nichts dabei?" under Entdecken's evening rows.
-- **The sheet** (`src/screens/gather/sheet.tsx`) is the plan sheet's parts (`Track`, `NextSteps` from `src/screens/plans/sheet.tsx`). The way (`Track`) stands at the top from the first question on, and its line runs on with every answer (`progress`). Three questions fill it:
+- **The sheet** (`src/screens/gather/sheet.tsx`) is the plan sheet's parts (`Track`, `NextSteps` from `src/screens/plans/sheet.tsx`). The way (`Track`) stands at the top from the first question on, and its line runs on with every answer (`progress`). Every step after the first has the sheet's back button (`Sheet`'s `onBack`, for any sheet with steps). No small print except who reads a home's address (owner, 2026-12-15). Three questions fill it:
   - *Was hast du vor?* A field over our event categories (`GATHER_CATEGORIES`: ours without the kinds of place). A category is found by its name and by the words people type for it (`gather.words`). What was typed is the invitation's name; without it the category's first word. The category gives picture and colour. Four categories show at once; "Andere zeigen" turns to the next four.
   - *Wann?* A day of the next seven and the platform's time picker. Nothing that has passed: the earliest start is the next five-minute mark (`DateTimeField`'s `min`; Android's clock cannot hide times, an earlier pick becomes the earliest).
   - *Wo?* In a Place (search), outside (words), or at home (an address, with the home picker's address search: `AddressField`). Started on a Place's page, this is answered.
@@ -16,6 +16,22 @@ Product context: [../PRODUCT.md §7](../PRODUCT.md). Decided with the owner on 2
 - **In a Place with a group deal** the page lists the deal's tiers, marks the one the group has ("Das seid ihr": the host and every yes) and says what is missing for the next.
 - **Pläne** lists invitations by day with the other dated things: one's own with who is in, a received one with who invites and "Antworten" until answered.
 - **Pushes** (accounts only, kind `plans`): the host hears of each guest's first answer; everyone who said yes or maybe hears of a start moved by 30 minutes or more, another place, or a cancellation.
+
+## In Entdecken zeigen (asking to be public)
+
+Owner, 2026-12-15: a host may ask for the invitation to be shown in the app; we look first, and a yes makes it public. Making an invitation asks nothing about it; the request is its own flow, in which the host hands us everything we decide by and how we reach them. No "are you sure": what has a consequence is a switch that states the fact.
+
+- **Entry:** a row on the host's finished page, "In Entdecken zeigen". Less than two days before the start (`PUBLISH_LEAD_MS`, also checked by the server) it says "Zu kurzfristig" instead.
+- **The request** (`/gather-publish?token=`, `src/screens/gather/publish.tsx`), three steps in one sheet:
+  1. *So steht es in Entdecken:* name, "Worum geht es?" (20 to 200 characters, the invitation's `note`), end, and at a home the part of town (the listing's place).
+  2. *Wer kann kommen?:* seats (2 to 60, at a home at most 30; a yes beyond them is refused in `reply`), "Nur ab 18", and at a home the switch "Fremde dürfen meine Adresse lesen", without which the request cannot go on.
+  3. *So erreichen wir dich:* first and last name, mail (prefilled from the account), phone if they like, "Ich bin 18 oder älter"; two rows say that only we read it and that the answer takes a day or two and may be a no or a question.
+  Then "Ist bei uns". Opened again it starts from what was sent; sending again replaces the request and waits again.
+- **State:** `gatherings.publish`: `asked` → `public` or `declined`, with `publishRequest` (district, seats, 18 only, when the home was agreed to, the contact) and `publishReply` (our reason for a no). `checkRequest` and `publishAfter` in `convex/lib/gathering.ts` are tested. A public invitation whose name, text or place is rewritten waits for us again; a moved time does not. "Nicht mehr in Entdecken zeigen" (the page's menu) takes it back at once and deletes the request.
+- **Review:** the admin inbox, lane `review`, kind `gathering` (`inbox.list` with `gatherings: true`; card `Gathering` in `inbox/cards.tsx`): what, when, where (a home's address too), seats and age, who, the contact with mail and phone links, the page. "Veröffentlichen", or "Ablehnen" with a reason the host reads on their page (`gatherings.reviewPublish`). A host with an account gets a push either way.
+- **Public:** Entdecken lists the day's public invitations as "Von Leuten" (`gatherings.open`), with "Nur ab 18" as a badge; a home is its part of town there and on the page. The page's rule does not change: a home's address and the names only after a yes.
+- **The contact** is read by admins and the host only, is in the data export, and is deleted with the address two days after the start and with the account.
+- **Not built:** "we have a question" as a state (we write to the mail by hand), a mail with our answer, the address only after the host confirms each guest (the safer rule for homes, to follow), a meeting point in place of the address, reporting a public invitation, taking one down from the admin side, guest age checks, search and the map.
 
 ## Who reads what
 
@@ -51,7 +67,7 @@ Account: signing in makes the device's invitations and answers the account's (`u
 
 ## Not built yet
 
-- **"Meine Crew" and "Offen für alle"** as audiences (owner: undecided for v1). Open invitations would stand in Entdecken's timeline, only at a Place or a public spot, reviewed by us first, with the round's age rules.
+- **"Meine Crew"** as an audience. (Public: see "In mitda zeigen" above.)
 - **Reservations** (mock-up 2, sections 3 and 4): "Tisch anfragen" in the sheet and on the page; the Place chooses in Mein Place how requests arrive (in the app, by a mail we write, its own link or phone, or none). Open: whether a confirmed table is a promise, and answering from the mail without signing in.
 - **"Stimmt was nicht?" on an invitation.** Reports know events, places and rounds only (`convex/reports.ts`). Needed before release: this is content a person wrote.
 - A description ("Ein Satz dazu": the backend takes `note`, the sheet has no field), a seat limit, +1, the host's preset messages ("Bescheid sagen"), the way home and the calendar entry on the page, the story share and the QR code, a share card as the link's preview picture.

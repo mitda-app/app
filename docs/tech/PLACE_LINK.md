@@ -22,11 +22,11 @@ Mock-ups: [../design/mockups/place-link-2.html](../design/mockups/place-link-2.h
 
 `src/app/[handle].tsx` → `PlaceLink` (`src/screens/place-link/index.tsx`). Web only: in the app the address redirects to the Place's own page (`/p/<id>`). `PlaceLinkBody` is the page's content; the editor's preview renders the same component. Top to bottom:
 
-1. The block in the Place's colour: its logo in a circle (without one: its picture, else brand art), the name, its sentence, "Heute was los" and whether it is open, **Folgen** (the sign-in ask is the app's own, `FollowButton`).
+1. The block in the Place's colour: its logo in a circle (without one: its picture, else brand art), the name, its sentence, **its profiles as their platforms' logos** (owner, 2026-12-15: every `social` link, in the block's ink, as our own profiles are shown; `SocialLogo`), "Heute was los" and whether it is open, **Folgen** (the sign-in ask is the app's own, `FollowButton`).
 2. **The top slot**, as an ink card: what the Place chose (`lead`): the next event (default), its deal, or its first link. If there is none of that right now, the next event stands there. A link page's top slot takes the most taps.
 3. The rest of the programme (`PlaceEvents`, shared with the place page). Nothing on: a card "Gerade steht nichts an." that holds Folgen.
 4. The deal (`DealBox`, with its claim), unless it is on top.
-5. The links: the Place's own in its order, then what its profile already holds (booking link unless a link of that kind is there, website, phone).
+5. The links: the Place's own in its order (without its profiles, which stand under the name), then what its profile already holds (booking link unless a link of that kind is there, website, phone).
 6. Address and hours (`WhereSection`), the way home.
 7. **The foot** (`Foot`): the wordmark, "%{name} ist mitda. Du auch?", one line on what mitda is, three gains (the vote, group deals with this Place's own first tier when it has a deal, the last ride home), Folgen, the trust line, "Was ist mitda?" → `/hello`. Ink in light and dark. Nothing about another Place.
 
@@ -36,7 +36,7 @@ The app banner is off here (`QUIET` in `app-banner.tsx`) and there is no bar: it
 
 ## Data
 
-On `places`: `handle` (lower case, 3–30 of `a-z 0-9 . _ -`, unique, index `by_handle`; a few names of ours are reserved), `pageColor` (`#RRGGBB`), `pageLinks` (a list of `{ id, kind, label?, url }`, at most 12; kinds: menu, booking, tickets, instagram, tiktok, whatsapp, shop, custom; only `custom` carries the Place's own words, 2–40 characters), `pageLine` (one sentence, 80 at most), `pageLead` (`deal` or `link`; unset = event), `pageLogoId` (an upload), `pageUnseen` and `pageNew` (what waits for our look; index `by_page_unseen`). Rules and the colour maths: `convex/lib/placePage.ts` (tested).
+On `places`: `handle` (lower case, 3–30 of `a-z 0-9 . _ -`, unique, index `by_handle`; a few names of ours are reserved), `pageColor` (`#RRGGBB`), `pageLinks` (a list of `{ id, kind, label?, url }`, at most 12; kinds: menu, booking, tickets, shop, social, custom; only `custom` carries the Place's own words, 2–40 characters; a `social` link is a profile on any platform), `pageLine` (one sentence, 80 at most), `pageLead` (`deal` or `link`; unset = event), `pageLogoId` (an upload), `pageUnseen` and `pageNew` (what waits for our look; index `by_page_unseen`). Rules and the colour maths: `convex/lib/placePage.ts` (tested).
 
 `convex/placePage.ts`:
 
@@ -52,6 +52,10 @@ On `places`: `handle` (lower case, 3–30 of `a-z 0-9 . _ -`, unique, index `by_
 ## Our look at a page
 
 A venue's save with a new or changed link, a new sentence or a new logo sets `pageUnseen` and names what is new in `pageNew` (`pageChanges`: moving or removing is nothing to look at; an admin's own save neither). `inbox.list` lists these pages as kind `page` in the `look` lane, only for a client that asks with `pages: true` (older admin builds have no card for the kind). The card (`PageLook` in `admin/inbox/cards.tsx`) shows logo, sentence and links with "neu" on what is new; a row's bin asks for our words and calls `take`, which removes that one thing and posts the words into the venue's conversation. "Gesehen" clears the card. A page shows up here before its Place is live, too. Nothing in this lane demotes the venue.
+
+## Platform logos
+
+`convex/lib/socials.ts` (tested) tells the platform from a link's address: Instagram, TikTok, Facebook, YouTube, WhatsApp, Spotify, SoundCloud, X, Threads, Telegram, LinkedIn, Twitch, Bandcamp, Mixcloud, Apple Music, Pinterest, Snapchat, Bluesky, Discord. An address on none of them shows the plain link icon. The outlines are from Simple Icons (CC0), `scripts/<slug>.svg`, rendered by the loop in `scripts/brand-assets.mjs`; one colour only, the surface's own. `SocialMark` is the logo alone and also marks a post's card (`LinkCard`). A new platform: a row in `PLATFORMS`, the outline, the slug in that loop and in `LOGOS`.
 
 ## Counting
 

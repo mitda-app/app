@@ -1,6 +1,7 @@
 // schema.org data and preview lines for event and place pages (docs/tech/SEO.md). Pure: tested in structured-data.test.ts.
 import { priceText } from '../../convex/lib/euro.ts';
 import { CITY_TZ, deDateTime } from '../../convex/lib/time.ts';
+import { SOCIALS } from '../../convex/lib/profiles.ts';
 import { WEB_ORIGIN as WEB } from './origins.ts';
 
 /** `path` on the public site. Behind the proxy the request's own URL carries the internal host, so the origin comes from the env. */
@@ -70,7 +71,7 @@ export function siteLd() {
   return {
     '@context': 'https://schema.org',
     '@graph': [
-      { '@type': 'Organization', '@id': `${url}#org`, name: 'mitda', url, logo: siteUrl('/apple-touch-icon.png') },
+      { '@type': 'Organization', '@id': `${url}#org`, name: 'mitda', url, logo: siteUrl('/apple-touch-icon.png'), sameAs: SOCIALS.map((s) => s.url) },
       { '@type': 'WebSite', name: 'mitda', alternateName: ['mit da', 'mitda.de'], url, inLanguage: 'de-DE', publisher: { '@id': `${url}#org` } },
     ],
   };

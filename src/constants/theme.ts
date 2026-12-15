@@ -370,6 +370,9 @@ export const siteMotion = {
   barFade: 200,
   out: 'cubic-bezier(0.23, 1, 0.32, 1)',
   pop: 'cubic-bezier(0.34, 1.56, 0.64, 1)',
+  /** A spring's own curve (damping 0.55, about 13 % past its target, settled at the end), for browsers that take `linear()`; write `pop` before it as the fallback. `back`: a short wind-up before something leaves. */
+  spring: 'linear(0,0.031,0.111,0.224,0.355,0.49,0.622,0.744,0.85,0.938,1.008,1.06,1.096,1.117,1.126,1.125,1.117,1.104,1.088,1.071,1.054,1.038,1.024,1.012,1.002,0.995,0.989,0.986,0.984,0.984,0.985,0.986,1)',
+  back: 'cubic-bezier(0.6, -0.28, 0.74, 0.05)',
   /**
    * The curtain over a page (src/screens/site/curtain.tsx). `splash`: a document's first page, the wordmark arriving,
    * `mark` wide (bigger from `wide` and `wider` px of window on); then the poster fades and the wordmark flies onto
@@ -415,28 +418,23 @@ export const sitePhone = {
 } as const;
 
 /**
- * The start page's hero (src/screens/site/hero.tsx): a friend's objection, typed live, and mitda's "Doch.", on an ink
- * base that holds the pitch and the action. `ask`: the objection's type. `caret`: its width and one blink in ms.
- * `leave` ms and `shift` px: the old objection going. While the next one is typed "Doch." stands at `wait` opacity
- * (`fade` ms), then lands over `land` ms from `landFrom` of its size. `shout`: "Doch." is set as wide as its column:
- * `em` = the room one of its letters gets ("Doch." takes 0.70 each, "There is." 0.57), `pad` em of bubble beside it,
- * `round` / `tail` em its corners, `max` px its cap, `leading` its line height. `pitch`: the base's first line.
- * `gap` between the base's two halves, `form` the widest its action gets. `tail`: the objection bubble's corner at its speaker.
+ * The start page's hero (src/screens/site/hero.tsx; mock-up docs/design/mockups/hallo-hero-7.html): the headline
+ * centred on the canvas with three faces beside its last word, the pitch, the action, and three phones standing on
+ * the fold. `title`: the headline's type. `column`: the widest the hero runs (the headline's second line needs more
+ * than a band's column). `form`: the widest the action gets. `faces`, in em of the headline: a circle's `size`, the
+ * `step` from one to the next (they overlap), its `pad` around the picture, the `ring` around it, the `gap` to the
+ * word. Every `every` ms the first leaves (`leave` ms, `siteMotion.back`) and comes back as the last, the others moving up, on a spring (`turn` ms, `siteMotion.spring`). `word`: ms between two
+ * words of the headline arriving. `phones`: a phone's `width`, the `gap` between two, how much lower the side ones
+ * stand (`drop`), the room they get above the fold (`show`), the px of window from which the side ones show (`side`),
+ * the px one rises under the pointer (`lift`, over `liftMs`), and the light under them (`glow`, in the accent container's colour).
  */
 export const siteHero = {
-  ask: { fontSize: fluid(19, 2.65, 34, 19), lineHeight: fluid(28, 3.45, 44, 28) },
-  caret: { width: 2, ms: 1000 },
-  leave: 220,
-  shift: 6,
-  wait: 0.16,
-  fade: 250,
-  land: 500,
-  landFrom: 0.94,
-  shout: { em: 0.74, pad: 0.26, round: 0.46, tail: 0.1, max: 190, leading: 1.1 },
-  pitch: { fontSize: fluid(20, 2, 25, 20), lineHeight: fluid(26, 2.5, 32, 26) },
-  gap: 56,
-  form: 460,
-  tail: 8,
+  title: { fontFamily: DISPLAY_FONT, fontSize: fluid(34, 5.3, 74, 36), lineHeight: fluid(38, 5.7, 80, 42), letterSpacing: web ? -1.5 : -0.5 },
+  column: 1248,
+  form: 500,
+  faces: { size: 0.84, step: 0.64, pad: 0.09, ring: 0.05, gap: 0.16, every: 2400, turn: 750, leave: 280 },
+  word: 90,
+  phones: { width: fluid(224, 21, 300, 260), gap: fluid(16, 3, 44, 16), drop: 72, show: fluid(320, 32, 440, 320), side: 900, lift: 14, liftMs: 500, glow: '62% 95% at 50% 100%' },
 } as const;
 
 /**
