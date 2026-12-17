@@ -39,5 +39,5 @@ Before launch it has to go: hiding the Place alone is not enough, its dated even
 ## A capture run
 
 1. Pick a Friday or Saturday, so Fernlicht's night is in "Heute" and its deal runs.
-2. Run the simulator check with `flow` = `store` and the links of the Lichthupe event (`deal=`), a vote that holds it (`vote=`) and the event once more for the way home (`home=`).
+2. Run the simulator check with `flow` = `store` and the links of the Lichthupe event (`deal=`), a vote that holds it (`vote=`) and the event once more for the way home (`home=`). Links are the app's own (`mitda://e/<event id>`): the simulator build opens no web links.
 3. Copy the captures into `captures/<platform>/` and run `npm run store:shots`.

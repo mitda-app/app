@@ -13,6 +13,12 @@ appId: de.mitda.app
     optional: true
 - waitForAnimationToEnd:
     timeout: 5000
+# A page's picture comes in after its text (the store run caught an event with an empty head): wait for a text
+# that never comes, which is Maestro's way to sleep.
+- extendedWaitUntil:
+    visible: 'no such text on any page'
+    timeout: 4000
+    optional: true
 - takeScreenshot: out/${MODE}/${NAME}
 - scroll
 - waitForAnimationToEnd:
