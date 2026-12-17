@@ -73,3 +73,32 @@ export function mapsWeek(rows: string[]): { week: Range[][]; unset?: number[] } 
   if (unset.length > MAX_UNSET) return null;
   return { week: week.map((d) => d ?? []), ...(unset.length > 0 && { unset }) };
 }
+
+const OSM_DAYS = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const hm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`;
+
+/**
+ * A week in OpenStreetMap's syntax ("Mo-Th off; Fr,Sa 23:00-05:00; Su off"): how a found place's hours stand on its
+ * card in Funde, the same as OpenStreetMap's (older builds show it too). Equal days next to each other share a rule.
+ */
+export function osmHoursOf(week: Range[][]) {
+  const text = (ranges: Range[]) => (ranges.length === 0 ? 'off' : ranges.map((r) => `${hm(r.from)}-${r.to === 0 ? '24:00' : hm(r.to)}`).join(','));
+  const rules: { from: number; to: number; text: string }[] = [];
+  week.forEach((ranges, day) => {
+    const last = rules[rules.length - 1];
+    if (last && last.text === text(ranges) && last.to === day - 1) last.to = day;
+    else rules.push({ from: day, to: day, text: text(ranges) });
+  });
+  return rules.map((r) => `${OSM_DAYS[r.from]}${r.to > r.from ? `${r.to === r.from + 1 ? ',' : '-'}${OSM_DAYS[r.to]}` : ''} ${r.text}`).join('; ');
+}
+
+/**
+ * The panel's address with the town instead of the district: Maps writes "Annaberger Str. 73, 09111 Altchemnitz", its
+ * Plus Code line names the town ("RWHC+94 Chemnitz"). Gives "Annaberger Str. 73, 09111 Chemnitz", the way
+ * OpenStreetMap's addresses read. Without both parts the address stays as Maps wrote it.
+ */
+export function fullAddress(address: string | undefined, plus: string | undefined) {
+  const town = plus?.replace(/^\S+\s+/, '').split(',')[0].trim();
+  const m = address && /^(.*?),\s*(\d{5})\s+[^,]+$/.exec(address.trim());
+  return m && town && plus!.trim().includes(' ') ? `${m[1]}, ${m[2]} ${town}` : address?.trim() || undefined;
+}

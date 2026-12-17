@@ -4,7 +4,7 @@
 //
 //   GET /search?q=Bar&lat=50.83&lng=12.92   → { items: [{ key, name, lat, lng, lines }] }   the result list, scrolled to its end
 //   GET /place?q=Name, Adresse&name=…&lat=…&lng=…[&key=0x…:0x…]
-//                                           → { place: { key, name, lat, lng, url, address, website, phone, hours, category, closed } | null }
+//                                           → { place: { key, name, lat, lng, url, address, plus, website, phone, hours, category, closed } | null }
 //     found by a search; from a result list the entry with that Maps id, else the one with that name nearest the pin.
 //     (A place opened by its id alone has no pin in its address: hence always the search.)
 //   503 { error: 'blocked' } when Google shows its bot check; 500 { error } on anything else.
@@ -67,6 +67,7 @@ const panelOf = () => {
     name: document.querySelector('h1')?.textContent?.trim() ?? '',
     category: document.querySelector('button[jsaction*="category"]')?.textContent?.trim() || undefined,
     address: label('[data-item-id="address"]'),
+    plus: label('[data-item-id="oloc"]'), // "RWHC+94 Chemnitz": names the town where the address names the district
     website: document.querySelector('a[data-item-id="authority"]')?.href || undefined,
     phone: document.querySelector('[data-item-id^="phone:tel:"]')?.getAttribute('data-item-id')?.slice('phone:tel:'.length) || undefined,
     hours: [...main.querySelectorAll('[aria-label$="Öffnungszeiten kopieren"]')].map((e) => e.getAttribute('aria-label')),

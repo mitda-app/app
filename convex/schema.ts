@@ -125,6 +125,7 @@ export const spot = v.object({
   week: v.optional(v.array(hourRanges)), // the week's hours, read from the place panel
   phone: v.optional(v.string()), // '+49…'
   closed: v.optional(v.boolean()), // "Dauerhaft geschlossen"
+  readAt: v.optional(v.number()), // when its place panel was read (convex/maps.ts `took`): what the daily list leaves alone
 });
 
 // Who set each guest-visible fact of a place or an event, or why it has none (convex/lib/facts.ts `Mark`): fact name →

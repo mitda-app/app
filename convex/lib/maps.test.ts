@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { listItem, mapsCategory, mapsWeek } from './maps.ts';
+import { fullAddress, listItem, mapsCategory, mapsWeek, osmHoursOf } from './maps.ts';
 
 const item = (lines: string[]) => ({ key: '0x1:0x2', name: 'X', lat: 50.8, lng: 12.9, lines });
 
@@ -57,4 +57,18 @@ test('too little to go on: nothing', () => {
   assert.equal(mapsWeek([row('Donnerstag', 'Geschlossen')]), null);
   assert.equal(mapsWeek([]), null);
   assert.equal(mapsWeek(['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'].map((d) => row(d, '25:00 bis 26:00'))), null);
+});
+
+test('a week as OpenStreetMap writes it', () => {
+  const h = (from: number, to: number) => ({ from: from * 60, to: to * 60 });
+  assert.equal(osmHoursOf([[], [], [], [], [h(23, 5)], [h(23, 5)], []]), 'Mo-Th off; Fr,Sa 23:00-05:00; Su off');
+  assert.equal(osmHoursOf([[h(18, 0)], [{ from: 690, to: 840 }, h(17, 22)], [], [], [], [], [{ from: 0, to: 0 }]]), 'Mo 18:00-24:00; Tu 11:30-14:00,17:00-22:00; We-Sa off; Su 00:00-24:00');
+});
+
+test('the town from the Plus Code instead of the district', () => {
+  assert.equal(fullAddress('Annaberger Str. 73, 09111 Altchemnitz', 'RWHC+94 Chemnitz'), 'Annaberger Str. 73, 09111 Chemnitz');
+  assert.equal(fullAddress('Markt 1, 09337 Hohenstein-Ernstthal', 'Q6V2+3C Hohenstein-Ernstthal, Sachsen'), 'Markt 1, 09337 Hohenstein-Ernstthal');
+  assert.equal(fullAddress('Neumarkt 2, 09111 Zentrum', undefined), 'Neumarkt 2, 09111 Zentrum');
+  assert.equal(fullAddress('Neumarkt 2', 'RWMC+8C Chemnitz'), 'Neumarkt 2');
+  assert.equal(fullAddress(undefined, 'RWMC+8C Chemnitz'), undefined);
 });
