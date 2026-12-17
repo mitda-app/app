@@ -74,8 +74,8 @@ function problem(s: Source) {
   }
   const [kind, code = ''] = (s.error ?? '').split(' ');
   const http = code === '401' || code === '403' ? 'blocked' : code === '404' || code === '410' ? 'missing' : 'http';
-  // Google Maps (convex/maps.ts): 'maps off' (no service set up), 'maps blocked' (Google's bot check), 'maps none', 'maps 500'.
-  const maps = ({ off: 'mapsOff', blocked: 'mapsBlocked', none: 'mapsNone' } as Record<string, string>)[code] ?? 'maps';
+  // Google Maps (convex/maps.ts): 'maps off' (no service set up), 'maps unreachable' (set up, not answering), 'maps blocked' (Google's bot check), 'maps none', 'maps 500'.
+  const maps = ({ off: 'mapsOff', unreachable: 'mapsDown', blocked: 'mapsBlocked', none: 'mapsNone' } as Record<string, string>)[code] ?? 'maps';
   const key = kind === 'http' ? http : kind === 'gemini' ? (code === '429' ? 'limit' : 'gemini') : kind === 'overpass' ? 'osm' : kind === 'maps' ? maps : PROBLEMS[s.error ?? ''];
   return dots(key ? f(`problem.${key}`, { code }) : (s.error ?? f('failed')), s.fails > 1 && f('problem.since', { count: s.fails }));
 }
@@ -118,8 +118,8 @@ function SourceTile({ s, now, onOpen }: { s: Source; now: number; onOpen: () => 
         <Fact label={g('found')} value={s.count != null ? f(s.kind === 'web' ? 'events' : 'places', { count: s.count }) : t('manage.inbox.none')} state={s.count ? 'ok' : 'missing'} />
         <Fact label={g('read')} value={ago ? dots(ago, s.reader && f(`reader.${s.reader}`, { defaultValue: s.reader })) : s.active ? f('reading') : g('never')} state={ago ? 'ok' : s.active ? 'waiting' : 'missing'} />
         <Fact label={g('next')} value={next ?? g('paused')} state={next ? 'ok' : 'missing'} />
-        {/* How much we approved as the source brought it: what to look at before "automatisch". */}
-        <Fact label={g('unchanged')} value={share ?? g('noStats')} state={share ? 'ok' : 'missing'} />
+        {/* How much we approved as the source brought it: what to look at before "automatisch". Events only: places are never approved that way. */}
+        {s.kind === 'web' ? <Fact label={g('unchanged')} value={share ?? g('noStats')} state={share ? 'ok' : 'missing'} /> : null}
       </Facts>
       {issue ? (
         // A problem is an icon and words, never a colour.

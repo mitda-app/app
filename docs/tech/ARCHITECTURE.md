@@ -46,7 +46,7 @@ Current dev backend (since 2026-11-25): a remote self-hosted test instance. Its 
 1. Start Docker Desktop, then `docker compose up -d` (official self-hosted compose file, backend on :3210, dashboard on :6791).
 2. `docker compose exec backend ./generate_admin_key.sh` → copy `.env.example` to `.env.local` and paste the key.
 3. `npx convex dev` (pushes functions, regenerates `convex/_generated`).
-4. The app starts empty: venues add their own places and events (or the finder does). `npx convex run seed:clear` wipes leftovers from older seeds.
+4. `npx convex run cities:seedChemnitzTowns` creates the launch region (Chemnitz and its towns; every admin screen fails with "no city" without it). Otherwise the app starts empty: venues add their own places and events (or the finder does). `npx convex run seed:clear` wipes leftovers from older seeds.
 5. `npx expo start`. After changing `.env.local`, or if the web app shows outdated code, restart with `npx expo start --clear` (env is read at start; split route bundles can go stale).
 
 Tests: `npm test` runs every test file (`convex/**/*.test.ts`, `src/**/*.test.ts`, `scripts/**/*.test.mjs`). CI (`.github/workflows/ci.yml`) runs it on every push to `main` and every pull request, with `npx tsc --noEmit`, `npm run lint`, `design:check`, `api:check`, `flags:check` and the version check.

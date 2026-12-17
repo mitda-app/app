@@ -120,6 +120,7 @@ Today there is one self-hosted Convex backend on Coolify, used for development. 
   | `AUTH_GOOGLE_CLIENT_ID`, `AUTH_GOOGLE_CLIENT_SECRET` | From §2 |
   | `IP_HASH_SALT` | **New** random value (not the dev one) |
   | `TRANSIT_URL` | `http://motis:8080` |
+  | `MAPS_URL` | `http://maps:8080` (the Google Maps browser, `maps/Dockerfile`; docs/tech/FINDS.md "Google Maps") |
   | `GEMINI_API_KEY` | A Google AI Studio key. The finder reads source pages without structured data with it ([FINDS.md](tech/FINDS.md)). Optional `GEMINI_MODEL`, default `gemini-3.5-flash-lite` |
   | `APNS_KEY_ID`, `APNS_TEAM_ID`, `APNS_KEY_P8`, `APNS_BUNDLE_ID=de.mitda.app` | From §2 |
   | `APNS_PRODUCTION` | `1` (store and TestFlight builds use production APNs) |

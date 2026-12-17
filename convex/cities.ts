@@ -88,12 +88,16 @@ const CHEMNITZ_TOWNS: [string, string, number, number][] = [
   ['zschopau', 'Zschopau', 50.748, 13.069],
 ];
 
-/** Adds the towns around Chemnitz (idempotent by slug), then gives every place its town. `npx convex run cities:seedChemnitzTowns` */
+/**
+ * Sets up the launch region on a backend: the city itself if missing (a fresh backend has none, and every admin screen
+ * needs it), the towns around it (idempotent by slug), then every place's town. `npx convex run cities:seedChemnitzTowns`
+ */
 export const seedChemnitzTowns = internalMutation({
   args: {},
   handler: async (ctx) => {
-    const city = await cityBySlug(ctx, 'chemnitz');
-    if (!city) return 0;
+    const city =
+      (await cityBySlug(ctx, 'chemnitz')) ??
+      (await ctx.db.get(await ctx.db.insert('cities', { name: 'Chemnitz', slug: 'chemnitz', timezone: 'Europe/Berlin', lat: 50.8322, lng: 12.9252 })))!;
     const have = new Set((await townsOf(ctx, city._id)).map((t) => t.slug));
     for (const [slug, name, lat, lng] of CHEMNITZ_TOWNS) if (!have.has(slug)) await ctx.db.insert('towns', { cityId: city._id, slug, name, lat, lng });
     return assignTowns(ctx, city._id);

@@ -239,7 +239,7 @@ Facts only, as with every source (PRODUCT §8): no reviews, ratings, photos or t
 
 Errors on the source (Quellen explains them): `maps off` (no `MAPS_URL`), `maps unreachable`, `maps blocked`, `maps 500`, `maps none` (nothing of our kinds found).
 
-Setup: deploy `maps/Dockerfile` on Coolify (base directory `/`, no domain), then `npx convex env set MAPS_URL http://<its service name>:8080`, then add the source in Quellen. Try the browser alone: `npm run maps:browser -- --try "Brauclub, Neumarkt 2, Chemnitz"` or `-- --search Bar`.
+Setup (like MOTIS): a Coolify application from this repository, build pack Dockerfile, base directory `/`, Dockerfile location `/maps/Dockerfile`, port 8080, **no domain**; under Network, connect it to the `coolify` network with the alias `maps` (as MOTIS has `motis`). The dev backend has `MAPS_URL=http://maps:8080` since 2026-12-18. Until the container answers, the source says "Der Browser für Google Maps antwortet nicht." (`maps unreachable`); then "Jetzt lesen" on the source, or the next daily read. Try the browser alone: `npm run maps:browser -- --try "Brauclub, Neumarkt 2, Chemnitz"` or `-- --search Bar`.
 
 shortcut: the selectors and German labels are what Maps showed on 2026-12-17; when Maps changes its page, searches find nothing (`maps none`) or panels stop matching, and `--try` / `--search` show what is missing. shortcut: searches cover the city centre's 7 km like OSM; the towns around need searches of their own.
 
