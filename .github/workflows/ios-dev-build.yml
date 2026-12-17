@@ -49,7 +49,7 @@ jobs:
         run: |
           mkdir Payload && cp -R build/Build/Products/$CONFIG-iphoneos/mitda.app Payload/
           zip -qr mitda-$CONFIG.ipa Payload
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: mitda-${{ inputs.configuration }}-ipa
           path: mitda-${{ inputs.configuration }}.ipa
