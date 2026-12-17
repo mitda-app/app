@@ -1,0 +1,63 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>mitda store slides</title>
+<style>
+  /* The store listing's pictures (docs/tech/DEVICE_TESTING.md "Store screenshots"; mock-up docs/design/mockups/store-screens.html).
+     Open this file in a browser for the contact sheet; `npm run store:shots` renders each slide to a PNG (?p=ios&s=feed).
+     Every size inside a slide is in cqw (1 % of the slide's width), so one markup serves every export size.
+     The fonts are the app's own files, so a render needs no network. */
+  @font-face{font-family:Unbounded;font-weight:800;src:url(../node_modules/@expo-google-fonts/unbounded/800ExtraBold/Unbounded_800ExtraBold.ttf)}
+  @font-face{font-family:"DM Sans";font-weight:700;src:url(../node_modules/@expo-google-fonts/dm-sans/700Bold/DMSans_700Bold.ttf)}
+  *{box-sizing:border-box}
+  body{margin:24px;display:grid;grid-template-columns:repeat(auto-fill,300px);gap:24px;background:#888}
+  body.one{margin:0;display:block;background:none}
+  .one .s,.one .fg{width:100vw;height:100vh;aspect-ratio:auto}
+
+  .s{--ink:#2A0A1E;--fg:var(--ink);--body:var(--ink);container-type:inline-size;aspect-ratio:1320/2868;position:relative;overflow:hidden;background:var(--g);color:var(--fg)}
+  .s.flamingo{--g:#FAC7E1} .s.yellow{--g:#FFE9A3} .s.blue{--g:#C9D8FF}
+  .s.plum{--g:#A5467C;--fg:#fff}
+  .s.night{--g:#2A0A1E;--fg:#FAC7E1;--body:#FAC7E1}
+  .q{position:absolute;left:8cqw;right:8cqw;top:11cqw;font:800 7cqw/1.1 Unbounded;letter-spacing:-.02em;margin:0}
+  .a{display:block;font-size:19cqw;line-height:1;letter-spacing:-.04em;margin-top:3cqw}
+  .ph{position:absolute;left:11cqw;width:78cqw;top:70cqw;padding:2.4cqw;border-radius:13cqw;background:var(--body);box-shadow:0 5cqw 12cqw rgba(42,10,30,.28)}
+  .s.night .ph{box-shadow:none}
+  .sc{position:relative;aspect-ratio:1179/2556;border-radius:10.6cqw;overflow:hidden;background:#FFFCFD}
+  /* A simulator's screenshot has no camera in it: the island on iOS, the punch hole on Android. */
+  .sc::after{content:"";position:absolute;top:2.6cqw;left:50%;width:21cqw;height:6cqw;margin-left:-10.5cqw;border-radius:9cqw;background:#000}
+  .android .sc::after{top:2.8cqw;width:4.4cqw;height:4.4cqw;margin-left:-2.2cqw}
+  .sc img{display:block;width:100%;height:100%;object-fit:cover;object-position:top}
+
+  .end{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:0 8cqw}
+  .end .wm{width:56cqw} .end h1{font:800 11.5cqw/1.05 Unbounded;letter-spacing:-.03em;margin:14cqw 0 0}
+  .end .faces{display:flex;margin-top:9cqw} .end .faces img{width:19cqw;height:19cqw;border-radius:50%;background:#FFFCFD;padding:2.4cqw;margin:0 -1.6cqw;box-shadow:0 0 0 1.2cqw #FAC7E1}
+  .end p{font:700 5.4cqw/1.3 "DM Sans";margin:10cqw 0 0}
+
+  /* Play's feature graphic, 1024 x 500 */
+  .fg{container-type:inline-size;aspect-ratio:1024/500;grid-column:span 2;background:#FAC7E1;color:#2A0A1E;position:relative;overflow:hidden}
+  .fg p{position:absolute;left:6cqw;top:50%;transform:translateY(-50%);margin:0;font:800 4.2cqw/1.1 Unbounded;letter-spacing:-.02em}
+  .fg p b{display:block;font-size:13cqw;line-height:1;letter-spacing:-.04em;margin-top:1.4cqw}
+  .fg img{position:absolute;right:6cqw;top:50%;transform:translateY(-50%);width:30cqw}
+</style>
+
+<!-- The ids are the slide names, in the store's order; data-shot is the capture's file name in captures/<platform>/. -->
+<div class="s flamingo" id="feed"><p class="q">Hier ist nix los?<span class="a">Doch.</span></p><div class="ph"><div class="sc"><img data-shot="feed" alt=""></div></div></div>
+<div class="s yellow" id="map"><p class="q">Heute noch was?<span class="a">Doch.</span></p><div class="ph"><div class="sc"><img data-shot="map" alt=""></div></div></div>
+<div class="s plum" id="deal"><p class="q">Zu viert was aufs Haus?<span class="a">Doch.</span></p><div class="ph"><div class="sc"><img data-shot="deal" alt=""></div></div></div>
+<div class="s blue" id="vote"><p class="q">Die Gruppe wird sich nie einig?<span class="a">Doch.</span></p><div class="ph"><div class="sc"><img data-shot="vote" alt=""></div></div></div>
+<div class="s night" id="home"><p class="q">Kommt man da nachts heim?<span class="a">Doch.</span></p><div class="ph"><div class="sc"><img data-shot="home" alt=""></div></div></div>
+<div class="s flamingo" id="end"><div class="end">
+  <img class="wm" src="../docs/design/logo/final/mitda-wordmark.svg" alt="mitda">
+  <h1>Bist du mitda?</h1>
+  <div class="faces"><img src="../assets/images/avatars/bush-green600.png" alt=""><img src="../assets/images/avatars/bush-orange600.png" alt=""><img src="../assets/images/avatars/bush-yellow500.png" alt=""></div>
+  <p>Kostenlos. Kein Abo. Nie.</p></div></div>
+<div class="fg" id="graphic"><p>Hier ist nix los?<b>Doch.</b></p><img src="../docs/design/logo/final/mitda-wordmark.svg" alt="mitda"></div>
+
+<script>
+  const q = new URLSearchParams(location.search), platform = q.get('p') ?? 'ios', slide = q.get('s');
+  document.body.className = platform + (slide ? ' one' : '');
+  for (const img of document.querySelectorAll('img[data-shot]')) {
+    img.onerror = () => img.remove(); // no capture yet: an empty screen, and the render script names it
+    img.src = `captures/${platform}/${img.dataset.shot}.png`;
+  }
+  if (slide) for (const el of document.querySelectorAll('body > [id]')) el.hidden = el.id !== slide;
+</script>

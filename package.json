@@ -82,6 +82,7 @@
     "api:check": "node scripts/api-check.mjs",
     "api:save": "node scripts/api-check.mjs --save",
     "reader:check": "node --no-warnings scripts/reader-check.mjs",
+    "store:shots": "node --no-warnings scripts/store-shots.mjs",
     "design:check": "node --no-warnings scripts/design-check.mjs",
     "design:test": "node --no-warnings --test scripts/design-check.test.mjs src/constants/palette.test.ts",
     "flags:check": "node --no-warnings scripts/flags-check.mjs",
